@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+# Nightly backup of the primary stack and every secondary city on this host.
+# Run by /etc/cron.d/civicdesk with /etc/civicdesk/backup.env loaded; see
+# backup-offsite.sh for the settings. Each city is backed up even if another
+# fails; the exit status is non-zero if any did.
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+STACKS_DIR="${STACKS_DIR:-/etc/civicdesk/stacks}"
+PRIMARY_STACK="${STACK_NAME:-civicdesk}"
+FAILED=""
+
+STACK_NAME="$PRIMARY_STACK" "${SCRIPT_DIR}/backup-offsite.sh" || FAILED="$PRIMARY_STACK"
+
+for stack_env in "$STACKS_DIR"/*.env; do
+  [ -e "$stack_env" ] || continue
+  slug="$(basename "$stack_env" .env)"
+  [[ "$slug" =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]] && [ "$slug" != "$PRIMARY_STACK" ] || continue
+  # restic snapshots are tagged per stack; plain snapshots need a directory each,
+  # and not one inside the primary's, which prunes its own old subdirectories.
+  # shellcheck disable=SC1090
+  (
+    prefix="$(unset CIVICDESK_SECRET_PREFIX; . "$stack_env" >/dev/null 2>&1; printf '%s' "${CIVICDESK_SECRET_PREFIX-${slug}_}")"
+    STACK_NAME="$slug" \
+    CIVICDESK_SECRET_PREFIX="$prefix" \
+    BACKUP_DIR="${BACKUP_DIR:+${BACKUP_DIR%/}-${slug}}" \
+    BACKUP_RCLONE_REMOTE="${BACKUP_RCLONE_REMOTE:+${BACKUP_RCLONE_REMOTE%/}/${slug}}" \
+      "${SCRIPT_DIR}/backup-offsite.sh"
+  ) || FAILED="${FAILED} ${slug}"
+done
+
+if [ -n "$FAILED" ]; then
+  echo "ERROR: Backup failed for: ${FAILED}" >&2
+  exit 1
+fi

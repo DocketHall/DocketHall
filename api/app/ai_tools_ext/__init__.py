@@ -22,6 +22,7 @@ from .declarations import (
     EXT_READ_ONLY_TOOLS,
     EXT_TOOL_ACCESS,
     EXT_TOOL_DECLARATIONS,
+    describe_action_values,
     describe_ext_action,
 )
 from .exec_admin import execute_admin_ext_tool
@@ -41,6 +42,7 @@ __all__ = [
     "EXT_READ_ONLY_TOOLS",
     "EXT_TOOL_ACCESS",
     "EXT_TOOL_DECLARATIONS",
+    "describe_action_values",
     "describe_ext_action",
     "execute_ext_tool",
 ]

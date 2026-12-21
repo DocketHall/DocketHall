@@ -8,7 +8,10 @@ cd "$ROOT_DIR"
 
 if [ -d .git ]; then
   echo "==> Fetching latest changes..."
-  git fetch -q origin main
+  # shellcheck source=scripts/release-tag.sh
+  . "${ROOT_DIR}/scripts/release-tag.sh"
+  fetch_branch_and_release_tags main
+  TARGET_REF="origin/main"
   if [ -d /etc/civicdesk/gnupg ]; then
     export GNUPGHOME=/etc/civicdesk/gnupg
   fi
@@ -18,9 +21,16 @@ if [ -d .git ]; then
       echo "ERROR: CIVICDESK_VERIFY_GIT_SIG=true but no GPG release signing keys are imported in ${GNUPGHOME:-~/.gnupg}." >&2
       exit 1
     fi
-    git verify-commit FETCH_HEAD
+    if ! git verify-commit "$TARGET_REF"; then
+      if ! RELEASE_TAG="$(newest_signed_release_tag)"; then
+        echo "ERROR: ${TARGET_REF} is not signed with a release key, and there is no signed release tag newer than the installed version." >&2
+        exit 1
+      fi
+      TARGET_REF="refs/tags/${RELEASE_TAG}"
+      echo "==> Using signed release ${RELEASE_TAG}"
+    fi
   fi
-  git merge --ff-only FETCH_HEAD
+  git merge --ff-only "$TARGET_REF"
 fi
 
 echo "==> Rebuilding and restarting demo containers..."

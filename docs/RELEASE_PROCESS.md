@@ -6,7 +6,7 @@ DocketHall uses **release branches (`release/<major>.<minor>`)** alongside a mov
 - **`main`** *(protected)* — Active integration branch for the next release (`1.1+`). New features and bug fixes enter `main` via Pull Request only.
 - **`feat/*`, `fix/*`, `docs/*`** — Short-lived working branches created from `main` and merged back via PR once CI passes.
 - **`release/<major>.<minor>`** *(protected, e.g., `release/1.0`)* — Long-lived maintenance branch for a shipped minor release. Receives **bug fixes and security patches only** (no new features).
-- **`v<major>.<minor>.<patch>`** *(annotated Git tags, e.g., `v1.0.0`, `v1.0.1`)* — Immutable release points on `release/*` branches.
+- **`v<major>.<minor>.<patch>`** *(signed, annotated Git tags, e.g., `v1.0.0`, `v1.0.1`)* — Immutable release points on `release/*` branches. Sign them (`git tag -s`) with the key published in `scripts/release-signing-key.asc`: self-hosted servers upgrade to a release tag only if its signature verifies.
 
 ---
 
@@ -33,7 +33,7 @@ DocketHall uses **release branches (`release/<major>.<minor>`)** alongside a mov
 3. Open a PR into `release/1.0`. After it merges and CI passes, tag the patch release:
    ```bash
    git checkout release/1.0 && git pull
-   git tag -a v1.0.1 -m "DocketHall 1.0.1"
+   git tag -s v1.0.1 -m "DocketHall 1.0.1"
    git push origin v1.0.1
    ```
 
@@ -42,7 +42,7 @@ DocketHall uses **release branches (`release/<major>.<minor>`)** alongside a mov
    ```bash
    git checkout main && git pull
    git branch release/1.1
-   git tag -a v1.1.0 -m "DocketHall 1.1.0"
+   git tag -s v1.1.0 -m "DocketHall 1.1.0"
    git push origin release/1.1 v1.1.0
    ```
 2. `main` immediately continues toward `1.2`.

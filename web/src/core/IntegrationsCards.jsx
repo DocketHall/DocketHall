@@ -16,7 +16,7 @@
  */
 
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { confirmAction } from './ConfirmDialog.jsx';
 import { api } from './api.js';
 
@@ -97,6 +97,16 @@ export function BulletinComposer({ topics, showToast }) {
   );
 }
 
+function LoadError({ message, onRetry }) {
+  if (!message) return null;
+  return (
+    <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
+      The saved settings could not be loaded, so they cannot be changed yet. {message}{' '}
+      <button type="button" className="btn sm" onClick={onRetry}>Try again</button>
+    </div>
+  );
+}
+
 export function StripePaymentsCard({ showToast }) {
   const [cfg, setCfg] = useState(null);
   const [secretKey, setSecretKey] = useState('');
@@ -108,7 +118,10 @@ export function StripePaymentsCard({ showToast }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState({ text: '', isError: false });
 
-  useEffect(() => {
+  const [loadError, setLoadError] = useState('');
+
+  const load = useCallback(() => {
+    setLoadError('');
     api('/api/payments/admin/stripe')
       .then((d) => {
         setCfg(d);
@@ -117,8 +130,10 @@ export function StripePaymentsCard({ showToast }) {
         setExtUrl(d.external_payment_url || '');
         setEnabled(Boolean(d.has_secret_key && d.enabled));
       })
-      .catch(() => {});
+      .catch((err) => setLoadError(err.message || 'Request failed.'));
   }, []);
+
+  useEffect(() => { load(); }, [load]);
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -167,6 +182,8 @@ export function StripePaymentsCard({ showToast }) {
         )}
       </div>
 
+      <LoadError message={loadError} onRetry={load} />
+
       {cfg?.last_status && (
         <div className="muted" style={{ fontSize: '.82rem', marginBottom: '.65rem' }}>
           Status: {cfg.last_status}{cfg.secret_key_masked ? ` · Key: ${cfg.secret_key_masked}` : ''}
@@ -200,7 +217,7 @@ export function StripePaymentsCard({ showToast }) {
         <div className="row">
           <div className="field" style={{ flex: 1, minWidth: 220 }}>
             <label htmlFor="stripe-wh">
-              {cfg?.has_webhook_secret ? 'Replace Webhook Secret (whsec_..., optional)' : 'Webhook Signing Secret (whsec_..., optional)'}
+              {cfg?.has_webhook_secret ? 'Replace Webhook Signing Secret (leave blank to keep current)' : 'Webhook Signing Secret (whsec_..., required for online payments)'}
             </label>
             <input
               id="stripe-wh"
@@ -242,7 +259,7 @@ export function StripePaymentsCard({ showToast }) {
         </label>
 
         <div>
-          <button type="submit" className="btn primary" disabled={busy}>
+          <button type="submit" className="btn primary" disabled={busy || !cfg}>
             {busy ? 'Validating…' : 'Save & Validate Stripe'}
           </button>
         </div>
@@ -254,8 +271,16 @@ export function StripePaymentsCard({ showToast }) {
   );
 }
 
+const MAIL_API_URLS = {
+  lob: 'https://api.lob.com/v1/letters',
+  postgrid: 'https://api.postgrid.com/print-mail/v1/letters',
+  custom_webhook: '',
+};
+
 export function PrintMailCard({ showToast }) {
   const [cfg, setCfg] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [webhookSecret, setWebhookSecret] = useState('');
   const [enabled, setEnabled] = useState(false);
   const [vendor, setVendor] = useState('lob');
   const [apiUrl, setApiUrl] = useState('https://api.lob.com/v1/letters');
@@ -269,23 +294,53 @@ export function PrintMailCard({ showToast }) {
   const [color, setColor] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    api('/api/integrations/print-mail')
-      .then((d) => {
-        setCfg(d);
-        setEnabled(Boolean(d.enabled));
-        setVendor(d.vendor || 'lob');
-        setApiUrl(d.api_url || 'https://api.lob.com/v1/letters');
-        setFromName(d.from_name || '');
-        setFromLine1(d.from_address_line1 || '');
-        setFromCity(d.from_city || '');
-        setFromState(d.from_state || '');
-        setFromZip(d.from_zip || '');
-        setPlacement(d.address_placement || 'insert_blank_page');
-        setColor(Boolean(d.color));
-      })
-      .catch(() => {});
+  const showConfig = useCallback((d) => {
+    setCfg(d);
+    setEnabled(Boolean(d.enabled));
+    setVendor(d.vendor || 'lob');
+    setApiUrl(d.api_url || MAIL_API_URLS.lob);
+    setFromName(d.from_name || '');
+    setFromLine1(d.from_address_line1 || '');
+    setFromCity(d.from_city || '');
+    setFromState(d.from_state || '');
+    setFromZip(d.from_zip || '');
+    setPlacement(d.address_placement || 'insert_blank_page');
+    setColor(Boolean(d.color));
+    setApiKey('');
+    setWebhookSecret('');
   }, []);
+
+  const load = useCallback(() => {
+    setLoadError('');
+    api('/api/integrations/print-mail')
+      .then(showConfig)
+      .catch((err) => setLoadError(err.message || 'Request failed.'));
+  }, [showConfig]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const changeVendor = (next) => {
+    setVendor(next);
+    setApiUrl(cfg?.vendor === next && cfg.api_url ? cfg.api_url : MAIL_API_URLS[next]);
+  };
+
+  const removeConfig = async () => {
+    if (!(await confirmAction({
+      title: 'Remove Print & Mail?',
+      message: 'This deletes the saved API key and return address, and utility statements stop being mailed automatically.',
+      confirmLabel: 'Remove',
+      danger: true,
+    }))) return;
+    setBusy(true);
+    try {
+      showConfig(await api('/api/integrations/print-mail', { method: 'DELETE' }));
+      showToast('Print & Mail configuration removed', 'ok');
+    } catch (err) {
+      showToast(err.message || 'Could not remove the configuration', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="card" style={{ marginTop: '1rem' }}>
@@ -301,6 +356,8 @@ export function PrintMailCard({ showToast }) {
         </span>
       </div>
 
+      <LoadError message={loadError} onRetry={load} />
+
       <form
         style={{ display: 'grid', gap: '.75rem' }}
         onSubmit={async (e) => {
@@ -314,6 +371,7 @@ export function PrintMailCard({ showToast }) {
                 vendor,
                 api_url: apiUrl.trim(),
                 api_key: apiKey.trim() || undefined,
+                webhook_secret: webhookSecret.trim() || undefined,
                 from_name: fromName.trim(),
                 from_address_line1: fromLine1.trim(),
                 from_city: fromCity.trim(),
@@ -323,8 +381,7 @@ export function PrintMailCard({ showToast }) {
                 color,
               }),
             });
-            setCfg(updated);
-            setApiKey('');
+            showConfig(updated);
             showToast('Print & Mail settings saved', 'ok');
           } catch (err) {
             showToast(err.message, 'error');
@@ -336,7 +393,7 @@ export function PrintMailCard({ showToast }) {
         <div className="row">
           <div className="field" style={{ flex: 1, minWidth: 160 }}>
             <label htmlFor="mail-vendor">Mail Vendor</label>
-            <select id="mail-vendor" value={vendor} onChange={(e) => setVendor(e.target.value)}>
+            <select id="mail-vendor" value={vendor} onChange={(e) => changeVendor(e.target.value)}>
               <option value="lob">Lob Letters API</option>
               <option value="postgrid">PostGrid Letters API</option>
               <option value="custom_webhook">Custom Print-Mail Webhook</option>
@@ -344,7 +401,7 @@ export function PrintMailCard({ showToast }) {
           </div>
           <div className="field" style={{ flex: 2, minWidth: 220 }}>
             <label htmlFor="mail-api-url">API Endpoint URL</label>
-            <input id="mail-api-url" value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} />
+            <input id="mail-api-url" type="url" value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} />
           </div>
         </div>
 
@@ -370,6 +427,19 @@ export function PrintMailCard({ showToast }) {
           <div className="field" style={{ flex: 1, minWidth: 220 }}>
             <label htmlFor="mail-webhook-url">Delivery Webhook URL</label>
             <input id="mail-webhook-url" readOnly value={`${window.location.origin}/api/utilities/mail-webhook`} />
+          </div>
+          <div className="field" style={{ flex: 1, minWidth: 220 }}>
+            <label htmlFor="mail-webhook-secret">
+              Delivery Webhook Secret {cfg?.has_webhook_secret ? '(saved)' : '(needed for delivery updates)'}
+            </label>
+            <input
+              id="mail-webhook-secret"
+              type="password"
+              autoComplete="new-password"
+              placeholder={cfg?.has_webhook_secret ? 'Leave blank to keep existing secret' : 'From your mail vendor dashboard'}
+              value={webhookSecret}
+              onChange={(e) => setWebhookSecret(e.target.value)}
+            />
           </div>
         </div>
 
@@ -408,7 +478,7 @@ export function PrintMailCard({ showToast }) {
         </div>
 
         <div className="actions">
-          <button type="submit" className="btn primary" disabled={busy}>
+          <button type="submit" className="btn primary" disabled={busy || !cfg}>
             {busy ? 'Saving…' : 'Save Print & Mail Settings'}
           </button>
           {cfg?.has_api_key && (
@@ -416,17 +486,7 @@ export function PrintMailCard({ showToast }) {
               type="button"
               className="btn danger"
               disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  const res = await api('/api/integrations/print-mail', { method: 'DELETE' });
-                  setCfg(res);
-                  setEnabled(false);
-                  showToast('Print & Mail configuration removed', 'ok');
-                } finally {
-                  setBusy(false);
-                }
-              }}
+              onClick={removeConfig}
             >
               Remove
             </button>

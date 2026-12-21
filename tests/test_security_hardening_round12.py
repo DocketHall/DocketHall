@@ -127,8 +127,8 @@ class SecurityAuditRound12StaticGuards(unittest.TestCase):
 
     def test_ai_add_permit_fee_validates_entry_type_and_finite_amount(self):
         """AI add_permit_fee tool must enforce finite bounded amounts and allowlisted entry_type."""
-        src = self._read("api/app/ai_tools_ext/exec_civic.py")
-        self.assertIn("math.isfinite(amt)", src)
+        src = self._read("api/app/ai_assistant/rest_actions.py")
+        self.assertIn("math.isfinite(amount)", src)
         self.assertIn('{"fee", "payment", "refund", "waiver", "adjustment"}', src)
 
 
@@ -193,10 +193,8 @@ class SecurityAuditRound12RuntimeTests(unittest.TestCase):
 
     @unittest.skipUnless(_HAS_FASTAPI, "Requires FastAPI and backend dependencies")
     def test_ai_add_permit_fee_rejects_invalid_inputs(self):
-        from app.ai_tools_ext.exec_civic import execute_civic_ext_tool
+        from app.ai_assistant.rest_actions import run_rest_action
 
-        fake_conn = mock.MagicMock()
-        fake_conn.execute.return_value.fetchone.return_value = (42, "issued")
         user = {"id": 1, "username": "clerk", "role": "admin"}
 
         for bad_args in (
@@ -206,7 +204,7 @@ class SecurityAuditRound12RuntimeTests(unittest.TestCase):
             {"permit_number": "PRM-1", "amount_dollars": 2_000_000, "entry_type": "fee", "description": "Bad"},
             {"permit_number": "PRM-1", "amount_dollars": 50, "entry_type": "arbitrary_type", "description": "Bad"},
         ):
-            res, action = execute_civic_ext_tool(fake_conn, "add_permit_fee", bad_args, user, "clerk")
+            res, action = run_rest_action("add_permit_fee", bad_args, user)
             self.assertFalse(res["ok"])
             self.assertIsNone(action)
 

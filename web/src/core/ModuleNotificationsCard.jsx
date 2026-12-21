@@ -26,34 +26,39 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
+  const [loadError, setLoadError] = useState('');
+
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const [userList, routing] = await Promise.all([
         api('/api/integrations/notification-users'),
         api(`/api/integrations/notifications/${moduleId}`),
       ]);
       setUsers(Array.isArray(userList) ? userList : []);
+      // Someone chosen earlier may since have been disabled. They are not listed, so drop them.
+      const activeIds = new Set((Array.isArray(userList) ? userList : []).map((u) => u.id));
       const initial = {};
       const loadedRules = routing?.rules || {};
       for (const ev of events) {
         const existing = loadedRules[ev.key] || {};
         initial[ev.key] = {
-          user_ids: Array.isArray(existing.user_ids) ? existing.user_ids : [],
+          user_ids: (Array.isArray(existing.user_ids) ? existing.user_ids : []).filter((id) => activeIds.has(id)),
           extra_emails: existing.extra_emails || '',
           email_enabled: existing.email_enabled !== false,
           gavel_enabled: existing.gavel_enabled !== false,
         };
       }
       setRules(initial);
+    } catch (err) {
+      setLoadError(err.message || 'Could not load notification settings.');
     } finally {
       setLoading(false);
     }
   }, [moduleId, events]);
 
-  useEffect(() => {
-    load().catch((e) => showToast(e.message, 'error'));
-  }, [load, showToast]);
+  useEffect(() => { load(); }, [load]);
 
   function toggleUser(eventKey, userId) {
     setRules((prev) => {
@@ -123,6 +128,10 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
 
       {loading ? (
         <p className="muted">Loading notification settings…</p>
+      ) : loadError ? (
+        <div className="error-msg" role="alert">
+          {loadError} <button type="button" className="btn sm" onClick={load}>Try again</button>
+        </div>
       ) : (
         <form onSubmit={handleSave} style={{ display: 'grid', gap: '1rem' }}>
           {events.map((ev) => {

@@ -109,8 +109,8 @@ class TestRound43AiToolsParityHardening(unittest.TestCase):
         self.assertIn("FROM council_submissions WHERE id = %s FOR UPDATE", civic_src)
         self.assertNotIn("VALUES ('TEMP'", civic_src)
         self.assertIn("REC-{year}-TMP-", civic_src)
-        self.assertIn("SELECT id, status FROM permits WHERE permit_number = %s FOR UPDATE", civic_src)
-        self.assertIn('{"denied", "withdrawn", "expired", "closed"}', civic_src)
+        rest_src = (REPO_ROOT / "api/app/ai_assistant/rest_actions.py").read_text(encoding="utf-8")
+        self.assertIn("add_fee_entry(", rest_src)  # the REST route, which refuses closed permits
 
         admin_src = (REPO_ROOT / "api/app/ai_tools_ext/exec_admin.py").read_text(encoding="utf-8")
         self.assertIn("validate_optional_email", admin_src)
@@ -123,25 +123,8 @@ class TestRound43AiToolsParityHardening(unittest.TestCase):
         )
 
     @unittest.skipUnless(_HAS_API_DEPS, "API dependencies not installed in host Python")
-    def test_ai_tools_block_terminal_permit_bad_email_and_bad_due_date(self):
+    def test_ai_tools_block_bad_email_and_bad_due_date(self):
         from app.ai_tools_ext.exec_admin import execute_admin_ext_tool
-        from app.ai_tools_ext.exec_civic import execute_civic_ext_tool
-
-        conn = MagicMock()
-        res_row = MagicMock()
-        res_row.fetchone.return_value = (12, "closed")
-        conn.execute.return_value = res_row
-
-        out, action = execute_civic_ext_tool(
-            conn,
-            "add_permit_fee",
-            {"permit_number": "PRM-2026-0001", "amount_dollars": 50.0, "description": "Late fee"},
-            {"id": 1, "role": "admin", "permissions": ["*"]},
-            "admin",
-        )
-        self.assertFalse(out["ok"])
-        self.assertIn("closed", out["error"].lower())
-        self.assertIsNone(action)
 
         out_email, _ = execute_admin_ext_tool(
             MagicMock(),
@@ -265,12 +248,16 @@ class TestRound43BillingDelinquencyAndStripeHardening(unittest.TestCase):
         self.assertIn("paid_amount_cents", mark_src)
 
         verify_src = _func_source("api/app/payments/stripe_routes.py", "verify_checkout_session")
-        self.assertIn("conn.transaction()", verify_src)
-        self.assertIn("paid_amount_cents=int(raw_total)", verify_src)
+        self.assertIn("_settle_captured_payment(", verify_src)
+        self.assertIn("int(raw_total)", verify_src)
 
         wh_src = _func_source("api/app/payments/stripe_routes.py", "stripe_webhook")
-        self.assertIn("conn.transaction()", wh_src)
-        self.assertIn("paid_amount_cents=int(raw_total)", wh_src)
+        self.assertIn("_settle_captured_payment(", wh_src)
+        self.assertIn("int(raw_total)", wh_src)
+
+        settle_src = _func_source("api/app/payments/stripe_routes.py", "_settle_captured_payment")
+        self.assertIn("conn.transaction()", settle_src)
+        self.assertIn("paid_amount_cents=amount_cents", settle_src)
 
 
 class TestRound43RecordsExpirationAndDateValidation(unittest.TestCase):

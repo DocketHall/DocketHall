@@ -404,28 +404,21 @@ def toggle_module_admin(
     mod = _REGISTERED[module_id]
     valid_keys = {f["key"] for f in mod.features}
     with pool.connection() as conn:
-        cur = conn.execute(
-            "SELECT enabled, features FROM core_modules WHERE module_id = %s",
-            (module_id,),
-        ).fetchone()
-        cur_enabled = bool(cur[0]) if cur else True
-        cur_feats = dict(cur[1]) if (cur and isinstance(cur[1], dict)) else {}
-
-        new_enabled = cur_enabled if body.enabled is None else bool(body.enabled)
         applied: dict[str, bool] = {}
         if body.features is not None:
             for k, v in body.features.items():
                 if k in valid_keys:
-                    val = bool(v)
-                    cur_feats[k] = val
-                    applied[k] = val
+                    applied[k] = bool(v)
 
-        conn.execute(
+        # Merge in the database: two toggles saved at the same moment must both survive.
+        new_enabled = conn.execute(
             "INSERT INTO core_modules (module_id, enabled, features, updated_at) "
-            "VALUES (%s, %s, %s, now()) "
-            "ON CONFLICT (module_id) DO UPDATE SET enabled = EXCLUDED.enabled, features = EXCLUDED.features, updated_at = now()",
-            (module_id, new_enabled, Jsonb(cur_feats)),
-        )
+            "VALUES (%s, COALESCE(%s, TRUE), %s, now()) "
+            "ON CONFLICT (module_id) DO UPDATE SET enabled = COALESCE(%s, core_modules.enabled), "
+            "features = COALESCE(core_modules.features, '{}'::jsonb) || EXCLUDED.features, updated_at = now() "
+            "RETURNING enabled",
+            (module_id, body.enabled, Jsonb(applied), body.enabled),
+        ).fetchone()[0]
     if body.enabled is not None:
         record_audit(
             admin["username"],

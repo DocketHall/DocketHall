@@ -20,6 +20,8 @@ import logging
 import os
 import re
 import tempfile
+import threading
+import time
 import urllib.error
 import urllib.request
 
@@ -41,6 +43,10 @@ def _current_commit() -> str:
     return raw[:7] if raw and raw != "unknown" else "unknown"
 
 
+# The host updater always writes a final state; one this old was cut off by a reboot or a kill.
+_UPGRADE_STALE_SECONDS = 3600
+
+
 def _read_upgrade_state() -> tuple[bool, dict, str]:
     supported = (
         os.path.isdir(UPGRADE_DIR)
@@ -53,9 +59,17 @@ def _read_upgrade_state() -> tuple[bool, dict, str]:
     try:
         fd = os.open(status_path, s_flags)
         with os.fdopen(fd, "r", encoding="utf-8") as f:
+            age = time.time() - os.fstat(f.fileno()).st_mtime
             loaded = json.load(f)
             if isinstance(loaded, dict):
                 status_data = loaded
+        if status_data.get("state") in ("queued", "running") and age > _UPGRADE_STALE_SECONDS:
+            status_data = {
+                **status_data,
+                "state": "failed",
+                "message": "The last upgrade stopped before it finished. Check the server, then try again.",
+                "interrupted": True,
+            }
     except Exception:
         pass
     return supported, status_data, ""
@@ -99,10 +113,28 @@ def _fetch_github_commits(repo: str) -> tuple[list[dict], str]:
         return [], "Unable to reach GitHub API"
 
 
+# The page polls while an upgrade runs; GitHub allows only 60 anonymous requests an hour.
+_COMMITS_TTL_SECONDS = 300
+_COMMITS_ERROR_TTL_SECONDS = 60
+_commits_cache: dict[str, tuple[float, tuple[list[dict], str]]] = {}
+_commits_lock = threading.Lock()
+
+
+def _cached_github_commits(repo: str) -> tuple[list[dict], str]:
+    with _commits_lock:
+        hit = _commits_cache.get(repo)
+        if hit and hit[0] > time.monotonic():
+            return hit[1]
+        result = _fetch_github_commits(repo)
+        ttl = _COMMITS_ERROR_TTL_SECONDS if result[1] else _COMMITS_TTL_SECONDS
+        _commits_cache[repo] = (time.monotonic() + ttl, result)
+        return result
+
+
 @router.get("/updates")
 def get_system_updates(_: dict = Depends(require_infra_admin)):
     current = _current_commit()
-    commits, gh_error = _fetch_github_commits(GITHUB_REPO)
+    commits, gh_error = _cached_github_commits(GITHUB_REPO)
     latest = commits[0]["sha"] if commits else ""
     update_available = bool(latest and current != "unknown" and latest != current)
     supported, upgrade_status, upgrade_log = _read_upgrade_state()
@@ -149,6 +181,8 @@ def trigger_system_upgrade(
     }
     req_path = os.path.join(UPGRADE_DIR, "request.json")
     status_path = os.path.join(UPGRADE_DIR, "status.json")
+    if cur_status.get("interrupted") and os.path.lexists(req_path):
+        os.unlink(req_path)
     if os.path.lexists(req_path):
         raise HTTPException(status_code=409, detail="An upgrade is already in progress.")
 

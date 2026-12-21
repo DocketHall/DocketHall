@@ -139,12 +139,12 @@ function CustomFieldsEditor({ permitType, onSave }) {
                   <input aria-label="Section"
                     placeholder="Section"
                     value={editDraft.section || ''}
-                    onChange={(e) => setEditDraft(d => ({ ...d, section: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setEditDraft(d => ({ ...d, section: value })); }}
                     style={{ fontSize: '.76rem', padding: '3px 6px' }}
                   />
                   <select aria-label="Field type"
                     value={editDraft.type || 'text'}
-                    onChange={(e) => setEditDraft(d => ({ ...d, type: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setEditDraft(d => ({ ...d, type: value })); }}
                     style={{ fontSize: '.76rem', padding: '3px 6px' }}
                   >
                     <option value="text">Short Text</option>
@@ -157,7 +157,7 @@ function CustomFieldsEditor({ permitType, onSave }) {
                   <input aria-label="Question / Field Label"
                     placeholder="Question / Field Label"
                     value={editDraft.label || ''}
-                    onChange={(e) => setEditDraft(d => ({ ...d, label: e.target.value }))}
+                    onChange={(e) => { const { value } = e.target; setEditDraft(d => ({ ...d, label: value })); }}
                     style={{ fontSize: '.76rem', padding: '3px 6px', gridColumn: '1 / -1' }}
                   />
                   <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.25rem', fontSize: '.75rem' }}>
@@ -165,7 +165,7 @@ function CustomFieldsEditor({ permitType, onSave }) {
                       type="checkbox"
                       style={{ width: 'auto' }}
                       checked={Boolean(editDraft.required)}
-                      onChange={(e) => setEditDraft(d => ({ ...d, required: e.target.checked }))}
+                      onChange={(e) => { const { checked } = e.target; setEditDraft(d => ({ ...d, required: checked })); }}
                     />
                     Required
                   </label>
@@ -711,7 +711,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
                     <input
                       aria-label="Item name"
                       value={useDraft.name}
-                      onChange={(e) => setUseDraft(d => ({ ...d, name: e.target.value }))}
+                      onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, name: value })); }}
                       style={{ fontSize: '.85rem', padding: '3px 6px' }}
                     />
                   </td>
@@ -720,7 +720,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
                       aria-label="Fee"
                       placeholder="$75"
                       value={useDraft.fee_amount}
-                      onChange={(e) => setUseDraft(d => ({ ...d, fee_amount: e.target.value }))}
+                      onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, fee_amount: value })); }}
                       style={{ fontSize: '.85rem', padding: '3px 6px', width: 95 }}
                     />
                   </td>
@@ -729,7 +729,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
                       aria-label="GL Code"
                       placeholder="100-32100"
                       value={useDraft.gl_account_code || ''}
-                      onChange={(e) => setUseDraft(d => ({ ...d, gl_account_code: e.target.value }))}
+                      onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, gl_account_code: value })); }}
                       style={{ fontSize: '.85rem', padding: '3px 6px', width: 100 }}
                     />
                   </td>
@@ -745,7 +745,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
                             type="checkbox"
                             style={{ width: 'auto' }}
                             checked={Boolean(useDraft[prop])}
-                            onChange={(e) => setUseDraft(d => ({ ...d, [prop]: e.target.checked }))}
+                            onChange={(e) => { const { checked } = e.target; setUseDraft(d => ({ ...d, [prop]: checked })); }}
                           />
                           {lbl}
                         </label>
@@ -998,33 +998,33 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
         <form onSubmit={handleSaveSettings}>
           <div className="field" style={{ marginBottom: '.75rem' }}>
             <label htmlFor="permitcatalogadminpage-general-instructions">General Instructions</label>
-            <textarea id="permitcatalogadminpage-general-instructions" rows={3} value={settings.general_instructions} onChange={(e) => setSettings(s => ({ ...s, general_instructions: e.target.value }))} />
+            <textarea id="permitcatalogadminpage-general-instructions" rows={3} value={settings.general_instructions} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, general_instructions: value })); }} />
           </div>
           <div className="field" style={{ marginBottom: '.75rem' }}>
             <label htmlFor="permitcatalogadminpage-required-documents-checklist">Required Documents Checklist</label>
-            <textarea id="permitcatalogadminpage-required-documents-checklist" rows={3} value={settings.required_documents_note} onChange={(e) => setSettings(s => ({ ...s, required_documents_note: e.target.value }))} />
+            <textarea id="permitcatalogadminpage-required-documents-checklist" rows={3} value={settings.required_documents_note} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, required_documents_note: value })); }} />
           </div>
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 1, minWidth: '200px' }}>
               <label htmlFor="permitcatalogadminpage-fee-schedule-link-label">Fee Schedule Link Label</label>
-              <input id="permitcatalogadminpage-fee-schedule-link-label" value={settings.fee_schedule_label} onChange={(e) => setSettings(s => ({ ...s, fee_schedule_label: e.target.value }))} />
+              <input id="permitcatalogadminpage-fee-schedule-link-label" value={settings.fee_schedule_label} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, fee_schedule_label: value })); }} />
             </div>
             <div className="field" style={{ flex: 2, minWidth: '240px' }}>
               <label htmlFor="permitcatalogadminpage-fee-schedule-url-optional-pd">Fee Schedule URL (optional PDF or webpage)</label>
-              <input id="permitcatalogadminpage-fee-schedule-url-optional-pd" placeholder="https://..." value={settings.fee_schedule_url} onChange={(e) => setSettings(s => ({ ...s, fee_schedule_url: e.target.value }))} />
+              <input id="permitcatalogadminpage-fee-schedule-url-optional-pd" placeholder="https://..." value={settings.fee_schedule_url} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, fee_schedule_url: value })); }} />
             </div>
           </div>
           <div className="row" style={{ marginBottom: '.85rem' }}>
             <div className="field" style={{ flex: 2, minWidth: '240px' }}>
               <label htmlFor="permitcatalogadminpage-payment-instructions">Payment Instructions</label>
-              <input id="permitcatalogadminpage-payment-instructions" value={settings.payment_instructions} onChange={(e) => setSettings(s => ({ ...s, payment_instructions: e.target.value }))} />
+              <input id="permitcatalogadminpage-payment-instructions" value={settings.payment_instructions} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, payment_instructions: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '220px' }}>
               <label htmlFor="permitcatalogadminpage-external-payment-url-optiona">External Payment URL (optional)</label>
               <input id="permitcatalogadminpage-external-payment-url-optiona"
                 placeholder="https://secure.cpteller.com/terminal/portal/?op=..."
                 value={settings.payment_url}
-                onChange={(e) => setSettings(s => ({ ...s, payment_url: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, payment_url: value })); }}
               />
               <small className="muted">CP Teller / IntelliPay links automatically pre-fill Permit #, applicant info, and flat fees.</small>
             </div>

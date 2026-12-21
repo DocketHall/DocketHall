@@ -1,0 +1,421 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+"""Host scripts: upgrades, multi-city isolation, saved settings, backups and SSH access.
+
+The scripts run for real against a throwaway git repository. Docker and the host
+commands are replaced by stubs, so nothing outside the temporary directory changes.
+"""
+
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS = ROOT / "scripts"
+HAS_GIT = shutil.which("git") is not None
+HAS_GPG = HAS_GIT and shutil.which("gpg") is not None
+
+# Read by deploy.sh or docker-stack.yml but not a setting to carry over: secrets
+# (kept as Swarm secrets) and values computed on every run.
+NOT_PERSISTED = {
+    "ADMIN_INITIAL_PASSWORD", "CIVICDESK_ENV_FILE", "CIVICDESK_UPGRADE_COMMIT", "DB_INIT_CONFIG_HASH",
+    "GEMINI_API_KEY", "PLATFORM_ADMIN_TOKEN", "PLATFORM_SUPPORT_PASSWORD", "POSTGRES_PASSWORD",
+    "S3_ACCESS_KEY", "S3_SECRET_KEY", "SECRETS_ENCRYPTION_KEY", "SESSION_SECRET", "SMTP_PASSWORD",
+}
+
+DOCKER_STUB = """#!/usr/bin/env bash
+S="@STATE@"
+case "$*" in
+  *UpdateStatus*)
+    svc="${@: -1}"
+    if [ -f "$S/state.$svc" ]; then cat "$S/state.$svc"; else echo completed; fi ;;
+  *ContainerSpec.Image*) echo "reg/civicdesk:sha-$(git -C "@INSTALL@" rev-parse HEAD)" ;;
+  "service ls"*) for s in civicdesk northfield; do echo "${s}_api 1/1"; echo "${s}_web 1/1"; done ;;
+  "ps -q"*) echo cid ;;
+  "inspect"*) echo "CIVICDESK_COMMIT=$(cat "$S/running" 2>/dev/null || git -C "@INSTALL@" rev-parse --short HEAD)" ;;
+esac
+"""
+
+
+def run(cmd, **kw):
+    return subprocess.run([str(c) for c in cmd], capture_output=True, text=True, **kw)
+
+
+def write_exec(path: Path, text: str) -> None:
+    path.write_text(text, encoding="utf-8")
+    path.chmod(0o755)
+
+
+@unittest.skipUnless(HAS_GIT, "Requires git")
+class HostCheckoutTestCase(unittest.TestCase):
+    """An "origin" repository, a clone of it, and stub host commands."""
+
+    def setUp(self) -> None:
+        # A short path: gpg-agent sockets do not fit in long ones.
+        self.tmp = Path(tempfile.mkdtemp(prefix="dh", dir="/tmp"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.origin, self.install = self.tmp / "origin", self.tmp / "install"
+        self.state, self.bin = self.tmp / "state", self.tmp / "bin"
+        self.stacks, self.upgrade_dir = self.tmp / "stacks", self.tmp / "upgrade"
+        for d in (self.origin / "scripts", self.state, self.bin, self.stacks, self.upgrade_dir, self.tmp / "gnupg"):
+            d.mkdir(parents=True)
+        (self.tmp / "gnupg").chmod(0o700)
+        self.env = {
+            "PATH": f"{self.bin}:{os.environ['PATH']}",
+            "HOME": str(self.tmp),
+            "GNUPGHOME": str(self.tmp / "gnupg"),
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "UPGRADE_DIR": str(self.upgrade_dir),
+            "INSTALL_DIR": str(self.install),
+            "ENV_FILE": str(self.tmp / "upgrade.env"),
+            "STACKS_DIR": str(self.stacks),
+            "CRON_FILE": str(self.tmp / "cron"),
+            "LOG_DIR": str(self.tmp / "log"),
+            "CIVICDESK_UPGRADE_POLL_SECONDS": "0",
+            "CIVICDESK_UPGRADE_TIMEOUT": "1",
+        }
+        write_exec(
+            self.bin / "docker",
+            DOCKER_STUB.replace("@STATE@", str(self.state)).replace("@INSTALL@", str(self.install)),
+        )
+        for name in ("upgrade.sh", "release-tag.sh", "demo-reset.sh"):
+            shutil.copy(SCRIPTS / name, self.origin / "scripts" / name)
+        # The real settings loader of deploy.sh, then a record of what it would deploy.
+        loader = (SCRIPTS / "deploy.sh").read_text(encoding="utf-8").split("# 1. Swarm mode", 1)[0]
+        write_exec(self.origin / "scripts" / "deploy.sh", loader + f'\nenv > "{self.state}/$STACK_NAME.env"\n')
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.email", "test@example.org")
+        self.git("config", "user.name", "Test")
+        self.git("config", "commit.gpgsign", "false")
+        self.commit("one")
+        proc = run(["git", "clone", "-q", self.origin, self.install], env=self.env)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def git(self, *args: str) -> str:
+        proc = run(["git", *args], cwd=self.origin, env=self.env)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return proc.stdout.strip()
+
+    def commit(self, name: str, *args: str) -> str:
+        (self.origin / "version").write_text(name, encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", name, *args)
+        return self.git("rev-parse", "HEAD")
+
+    def installed(self) -> str:
+        return run(["git", "rev-parse", "HEAD"], cwd=self.install, env=self.env).stdout.strip()
+
+    def upgrade(self, **env: str) -> tuple[int, dict]:
+        proc = run(["bash", self.install / "scripts" / "upgrade.sh"], env={**self.env, **env})
+        self.log = "".join(p.read_text(encoding="utf-8") for p in (self.tmp / "log").glob("*.log"))
+        return proc.returncode, json.loads((self.upgrade_dir / "status.json").read_text(encoding="utf-8"))
+
+    def deployed(self, stack: str) -> dict:
+        text = (self.state / f"{stack}.env").read_text(encoding="utf-8")
+        return dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
+
+
+class UpgradeStatusTests(HostCheckoutTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.env["CIVICDESK_VERIFY_GIT_SIG"] = "false"
+
+    def test_success_is_reported_for_the_running_commit(self) -> None:
+        new = self.commit("two")
+        Path(self.env["ENV_FILE"]).write_text("CIVICDESK_TAG=old\n", encoding="utf-8")
+        code, status = self.upgrade()
+        self.assertEqual((code, status["state"]), (0, "succeeded"), self.log)
+        self.assertEqual(self.installed(), new)
+        self.assertIn(f"CIVICDESK_TAG=sha-{new}", Path(self.env["ENV_FILE"]).read_text(encoding="utf-8"))
+
+    def test_refusals_leave_a_failed_status(self) -> None:
+        (self.install / "local-change").write_text("x", encoding="utf-8")
+        code, status = self.upgrade()
+        self.assertNotEqual(code, 0)
+        self.assertEqual(status["state"], "failed")
+        self.assertIn("dirty", status["message"])
+
+    def test_rejected_request_file_leaves_a_failed_status(self) -> None:
+        (self.upgrade_dir / "request.json").symlink_to(self.tmp / "elsewhere")
+        code, status = self.upgrade()
+        self.assertNotEqual(code, 0)
+        self.assertEqual(status["state"], "failed")
+
+    def test_rollback_is_not_reported_as_success(self) -> None:
+        self.commit("two")
+        env_file = Path(self.env["ENV_FILE"])
+        env_file.write_text("CIVICDESK_TAG=old\n", encoding="utf-8")
+        for state in ("rollback_started", "rollback_completed", "paused", "updating"):
+            (self.state / "state.civicdesk_api").write_text(state, encoding="utf-8")
+            code, status = self.upgrade()
+            self.assertNotEqual(code, 0, state)
+            self.assertEqual(status["state"], "failed", state)
+        self.assertEqual(env_file.read_text(encoding="utf-8"), "CIVICDESK_TAG=old\n")
+
+    def test_another_running_commit_is_not_reported_as_success(self) -> None:
+        self.commit("two")
+        (self.state / "running").write_text("deadbeef", encoding="utf-8")
+        code, status = self.upgrade()
+        self.assertNotEqual(code, 0)
+        self.assertEqual(status["state"], "failed")
+
+    def test_secondary_city_keeps_its_own_settings(self) -> None:
+        self.commit("two")
+        Path(self.env["ENV_FILE"]).write_text(
+            "CIVICDESK_PORT=9000\nAPP_BASE_URL=https://primary.example.org\nSTORAGE_BACKEND=local\nS3_REPLICAS=0\n"
+            "SMTP_HOST=smtp.primary.example.org\nMULTI_TENANT=true\nCIVICDESK_UPGRADE_SOURCE=/primary\n"
+            "CIVICDESK_REGISTRY=registry.example.org/\n",
+            encoding="utf-8",
+        )
+        (self.stacks / "northfield.env").write_text(
+            "CIVICDESK_PORT=8081\nAPP_BASE_URL=https://northfield.example.org\n", encoding="utf-8"
+        )
+        code, _ = self.upgrade()
+        self.assertEqual(code, 0, self.log)
+        self.assertEqual(self.deployed("civicdesk")["CIVICDESK_PORT"], "9000")
+        city = self.deployed("northfield")
+        self.assertEqual(city["CIVICDESK_PORT"], "8081")
+        self.assertEqual(city["APP_BASE_URL"], "https://northfield.example.org")
+        for name in ("STORAGE_BACKEND", "SMTP_HOST", "MULTI_TENANT", "CIVICDESK_UPGRADE_SOURCE"):
+            self.assertNotIn(name, city)
+        self.assertEqual(city["S3_REPLICAS"], "1")
+        # Where images come from belongs to the host, not to a city.
+        self.assertEqual(city["CIVICDESK_REGISTRY"], "registry.example.org/")
+
+    def test_failed_city_is_named_and_others_still_upgrade(self) -> None:
+        self.commit("two")
+        for slug in ("birch", "northfield"):
+            (self.stacks / f"{slug}.env").write_text("CIVICDESK_PORT=8081\n", encoding="utf-8")
+        (self.state / "state.birch_api").write_text("rollback_completed", encoding="utf-8")
+        code, status = self.upgrade()
+        self.assertNotEqual(code, 0)
+        self.assertEqual(status["state"], "failed")
+        self.assertIn("birch", status["message"])
+        self.assertNotIn("northfield", status["message"])
+        self.assertIn("CIVICDESK_TAG=", (self.stacks / "northfield.env").read_text(encoding="utf-8"))
+
+    def test_older_nightly_job_is_extended_to_every_city(self) -> None:
+        cron = Path(self.env["CRON_FILE"])
+        cron.write_text("15 2 * * * root /opt/civicdesk/scripts/backup-offsite.sh\n", encoding="utf-8")
+        self.assertEqual(self.upgrade()[0], 0, self.log)
+        self.assertEqual(cron.read_text(encoding="utf-8"), "15 2 * * * root /opt/civicdesk/scripts/backup-all.sh\n")
+
+
+@unittest.skipUnless(HAS_GPG, "Requires git and gpg")
+class SignedReleaseTests(HostCheckoutTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        proc = run(
+            ["gpg", "--batch", "--pinentry-mode", "loopback", "--passphrase", "", "--quick-generate-key",
+             "Test <test@example.org>", "ed25519", "sign", "never"],
+            env=self.env,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.addCleanup(run, ["gpgconf", "--kill", "gpg-agent"], env=dict(self.env))
+
+    def test_unsigned_main_upgrades_to_newest_signed_release(self) -> None:
+        self.commit("two")
+        self.git("tag", "-s", "v1.9.0", "-m", "1.9.0")
+        release = self.commit("three")
+        self.git("tag", "-s", "v1.10.0", "-m", "1.10.0")
+        self.commit("four")
+        self.git("tag", "-a", "v1.11.0", "-m", "not signed")
+        code, status = self.upgrade()
+        self.assertEqual((code, status["state"]), (0, "succeeded"), self.log)
+        self.assertEqual(self.installed(), release)
+
+    def test_signed_main_is_preferred(self) -> None:
+        self.git("tag", "-s", "v1.0.0", "-m", "1.0.0")
+        tip = self.commit("two", "-S")
+        self.assertEqual(self.upgrade()[0], 0, self.log)
+        self.assertEqual(self.installed(), tip)
+
+    def test_unsigned_code_is_refused(self) -> None:
+        before = self.installed()
+        self.commit("two")
+        self.git("tag", "v1.1.0")
+        code, status = self.upgrade()
+        self.assertNotEqual(code, 0)
+        self.assertEqual(status["state"], "failed")
+        self.assertEqual(self.installed(), before)
+        self.assertFalse((self.state / "civicdesk.env").exists())
+
+    def test_never_moves_back_to_an_older_release(self) -> None:
+        self.git("tag", "-s", "v1.0.0", "-m", "1.0.0")
+        # An old signed tag published again under a newer name.
+        self.git("update-ref", "refs/tags/v9.0.0", self.git("rev-parse", "refs/tags/v1.0.0"))
+        newer = self.commit("two")
+        run(["git", "pull", "-q"], cwd=self.install, env=self.env)
+        self.commit("three")
+        code, status = self.upgrade()
+        self.assertNotEqual(code, 0)
+        self.assertEqual(status["state"], "failed")
+        self.assertEqual(self.installed(), newer)
+
+    def test_shallow_install_finds_the_release(self) -> None:
+        shutil.rmtree(self.install)
+        run(["git", "clone", "-q", "--depth", "1", f"file://{self.origin}", self.install], env=self.env)
+        release = self.commit("two")
+        self.git("tag", "-s", "v1.1.0", "-m", "1.1.0")
+        self.commit("three")
+        self.assertEqual(self.upgrade()[0], 0, self.log)
+        self.assertEqual(self.installed(), release)
+
+    def test_demo_reset_continues_on_installed_code_when_unverified(self) -> None:
+        before = self.installed()
+        self.commit("two")
+        snap = self.tmp / "snap"
+        snap.mkdir()
+        (snap / "demo_seed.sql").write_text("", encoding="utf-8")
+        (snap / "demo_files.tar.gz").write_text("", encoding="utf-8")
+        write_exec(self.bin / "docker", f'#!/usr/bin/env bash\necho "$*" >> "{self.state}/calls"\n')
+        write_exec(self.bin / "curl", "#!/bin/sh\nexit 0\n")
+        proc = run(["bash", self.install / "scripts" / "demo-reset.sh"], env={**self.env, "SNAP_DIR": str(snap)})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("Demo reset complete", proc.stdout)
+        self.assertEqual(self.installed(), before)
+        self.assertIn("DROP SCHEMA public", (self.state / "calls").read_text(encoding="utf-8"))
+
+
+class SavedSettingsTests(unittest.TestCase):
+    def test_every_setting_deploy_reads_is_saved(self) -> None:
+        deploy = (SCRIPTS / "deploy.sh").read_text(encoding="utf-8")
+        stack = (ROOT / "docker-stack.yml").read_text(encoding="utf-8")
+        loader = deploy.split("for _k in ", 1)[1].split("; do", 1)[0]
+        used = set(re.findall(r"\$\{([A-Z][A-Z0-9_]+)(?=[:}+-])", stack))
+        used |= set(loader.replace("\\", " ").split())
+        used -= NOT_PERSISTED
+        self.assertIn("CIVICDESK_PORT", used)
+
+        installer = (SCRIPTS / "install-vps.sh").read_text(encoding="utf-8")
+        block = installer.split("write_env_file /etc/civicdesk/upgrade.env", 1)[1].split("==> Deploying", 1)[0]
+        # The provisioner's own list ends where the file is handed to deploy.sh.
+        provision = (SCRIPTS / "provision-city.sh").read_text(encoding="utf-8")
+        saved = provision.split("for _kv_name in ", 1)[1].split("; do", 1)[0]
+        for name in sorted(used):
+            self.assertRegex(block, rf"\b{name}\b", "install-vps.sh must save it")
+            self.assertRegex(saved, rf"\b{name}\b", "provision-city.sh must save it")
+            self.assertRegex(loader, rf"\b{name}\b", "deploy.sh must let the caller override it")
+
+    def test_unsaved_port_is_taken_from_the_running_stack(self) -> None:
+        loader = (SCRIPTS / "deploy.sh").read_text(encoding="utf-8").split("# 1. Swarm mode", 1)[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            write_exec(Path(tmp) / "docker", '#!/bin/sh\n[ "$5" = "civicdesk_web" ] && echo "9443 "\n')
+            for extra, want in (({}, "9443"), ({"CIVICDESK_PORT": "8500"}, "8500"), ({"STACK_NAME": "new"}, "8080")):
+                proc = run(
+                    ["bash", "-c", loader + '\nprintf "%s" "$CIVICDESK_PORT"'],
+                    env={"PATH": f"{tmp}:{os.environ['PATH']}", "CIVICDESK_ENV_FILE": "/nonexistent", **extra},
+                )
+                self.assertEqual((proc.returncode, proc.stdout), (0, want), proc.stderr)
+
+
+class InstallerRerunTests(unittest.TestCase):
+    def rerun(self, saved: str, **caller: str) -> list[str]:
+        installer = (SCRIPTS / "install-vps.sh").read_text(encoding="utf-8")
+        block = installer.split("# Re-running the installer", 1)[1].split('\nDOMAIN="${DOMAIN:-}"', 1)[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "upgrade.env").write_text(saved, encoding="utf-8")
+            script = "set -euo pipefail\n#" + block.replace("/etc/civicdesk", tmp) + (
+                '\nprintf "%s|" "${DOMAIN:-}" "${COOKIE_SECURE:-}" "${SMTP_HOST:-}" "${CIVICDESK_TAG:-}" "${CIVICDESK_PORT:-}"'
+            )
+            proc = run(["bash", "-c", script], env={"PATH": os.environ["PATH"], **caller})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return proc.stdout.split("|")[:-1]
+
+    SAVED = "DOMAIN=a.example.org\nCOOKIE_SECURE=true\nSMTP_HOST=smtp.example.org\nCIVICDESK_TAG=sha-old\nCIVICDESK_PORT=9000\n"
+
+    def test_saved_settings_survive_and_the_caller_wins(self) -> None:
+        self.assertEqual(self.rerun(self.SAVED), ["a.example.org", "true", "smtp.example.org", "", "9000"])
+        self.assertEqual(
+            self.rerun(self.SAVED, CIVICDESK_PORT="9100", CIVICDESK_TAG="v2"),
+            ["a.example.org", "true", "smtp.example.org", "v2", "9100"],
+        )
+
+    def test_adding_a_domain_does_not_keep_the_plain_http_cookie_setting(self) -> None:
+        self.assertEqual(
+            self.rerun("DOMAIN=''\nCOOKIE_SECURE=false\n", DOMAIN="b.example.org")[:2], ["b.example.org", ""]
+        )
+
+
+class BackupAllTests(unittest.TestCase):
+    def test_every_stack_is_backed_up_even_if_one_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base / "stacks").mkdir()
+            shutil.copy(SCRIPTS / "backup-all.sh", base / "backup-all.sh")
+            write_exec(
+                base / "backup-offsite.sh",
+                "#!/usr/bin/env bash\n"
+                f'echo "$STACK_NAME|${{CIVICDESK_SECRET_PREFIX-}}|$BACKUP_DIR|$BACKUP_RCLONE_REMOTE" >> "{base}/calls"\n'
+                '[ "$STACK_NAME" != "civicdesk" ]\n',
+            )
+            (base / "stacks" / "birch.env").write_text("CIVICDESK_PORT=8081\n", encoding="utf-8")
+            (base / "stacks" / "northfield.env").write_text("CIVICDESK_SECRET_PREFIX=nf_\n", encoding="utf-8")
+            proc = run(
+                ["bash", base / "backup-all.sh"],
+                env={
+                    "PATH": os.environ["PATH"], "STACKS_DIR": str(base / "stacks"),
+                    "BACKUP_DIR": "/backups/city", "BACKUP_RCLONE_REMOTE": "remote:bucket",
+                },
+            )
+            self.assertEqual(proc.returncode, 1)
+            self.assertIn("civicdesk", proc.stderr)
+            self.assertEqual(
+                (base / "calls").read_text(encoding="utf-8").splitlines(),
+                [
+                    "civicdesk||/backups/city|remote:bucket",
+                    "birch|birch_|/backups/city-birch|remote:bucket/birch",
+                    "northfield|nf_|/backups/city-northfield|remote:bucket/northfield",
+                ],
+            )
+
+    def test_installer_schedules_every_stack(self) -> None:
+        installer = (SCRIPTS / "install-vps.sh").read_text(encoding="utf-8")
+        cron = installer.split("cat >/etc/cron.d/civicdesk", 1)[1].split("\nEOF", 1)[0]
+        self.assertIn("scripts/backup-all.sh", cron)
+
+
+class FirewallSshPortTests(unittest.TestCase):
+    def ports(self, sshd: str = "", ss: str = "", connection: str = "") -> list[str]:
+        installer = (SCRIPTS / "install-vps.sh").read_text(encoding="utf-8")
+        func = "ssh_ports() {" + installer.split("ssh_ports() {", 1)[1].split("\n}\n", 1)[0] + "\n}\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            write_exec(Path(tmp) / "sshd", f"#!/bin/sh\nprintf '%s' '{sshd}'\n")
+            write_exec(Path(tmp) / "ss", f"#!/bin/sh\nprintf '%s' '{ss}'\n")
+            env = {"PATH": f"{tmp}:{os.environ['PATH']}"}
+            if connection:
+                env["SSH_CONNECTION"] = connection
+            proc = run(["bash", "-c", f"set -euo pipefail\n{func}ssh_ports"], env=env)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return proc.stdout.split()
+
+    def test_custom_ports_stay_open(self) -> None:
+        self.assertEqual(self.ports(sshd="port 2222\nport 2200\npermitrootlogin no\n"), ["2222", "2200"])
+        self.assertEqual(self.ports(connection="198.51.100.7 50000 203.0.113.5 2022"), ["2022"])
+        self.assertEqual(self.ports(ss='LISTEN 0 128 [::]:2222 [::]:* users:(("sshd",pid=1,fd=4))\n'), ["2222"])
+
+    def test_falls_back_to_the_default_port(self) -> None:
+        self.assertEqual(self.ports(), ["22"])
+
+
+if __name__ == "__main__":
+    unittest.main()

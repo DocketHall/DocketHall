@@ -241,35 +241,35 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           >
             <div className="field" style={{ minWidth: '140px' }}>
               <label htmlFor="permitsreviewpage-parcel-id">Parcel ID *</label>
-              <input id="permitsreviewpage-parcel-id" required placeholder="e.g. 12-030-21" value={newParcel.parcel_id} onChange={(e) => setNewParcel(p => ({ ...p, parcel_id: e.target.value }))} />
+              <input id="permitsreviewpage-parcel-id" required placeholder="e.g. 12-030-21" value={newParcel.parcel_id} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, parcel_id: value })); }} />
             </div>
             <div className="field" style={{ flex: 2, minWidth: '180px' }}>
               <label htmlFor="permitsreviewpage-address">Address</label>
-              <input id="permitsreviewpage-address" placeholder="101 Main St" value={newParcel.address} onChange={(e) => setNewParcel(p => ({ ...p, address: e.target.value }))} />
+              <input id="permitsreviewpage-address" placeholder="101 Main St" value={newParcel.address} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, address: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '130px' }}>
               <label htmlFor="permitsreviewpage-owner-name">Owner Name</label>
-              <input id="permitsreviewpage-owner-name" value={newParcel.owner_name} onChange={(e) => setNewParcel(p => ({ ...p, owner_name: e.target.value }))} />
+              <input id="permitsreviewpage-owner-name" value={newParcel.owner_name} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, owner_name: value })); }} />
             </div>
             <div className="field" style={{ minWidth: '110px' }}>
               <label htmlFor="permitsreviewpage-building">Building</label>
-              <input id="permitsreviewpage-building" value={newParcel.building_name} onChange={(e) => setNewParcel(p => ({ ...p, building_name: e.target.value }))} />
+              <input id="permitsreviewpage-building" value={newParcel.building_name} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, building_name: value })); }} />
             </div>
             <div className="field" style={{ minWidth: '90px' }}>
               <label htmlFor="permitsreviewpage-suite-unit">Suite/Unit</label>
-              <input id="permitsreviewpage-suite-unit" value={newParcel.suite_name} onChange={(e) => setNewParcel(p => ({ ...p, suite_name: e.target.value }))} />
+              <input id="permitsreviewpage-suite-unit" value={newParcel.suite_name} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, suite_name: value })); }} />
             </div>
             <div className="field" style={{ minWidth: '120px' }}>
               <label htmlFor="permitsreviewpage-zoning">Zoning</label>
-              <input id="permitsreviewpage-zoning" placeholder="e.g. R-1" value={newParcel.zoning_district} onChange={(e) => setNewParcel(p => ({ ...p, zoning_district: e.target.value }))} />
+              <input id="permitsreviewpage-zoning" placeholder="e.g. R-1" value={newParcel.zoning_district} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, zoning_district: value })); }} />
             </div>
             <div className="field" style={{ width: '95px' }}>
               <label htmlFor="permitsreviewpage-lat">Lat</label>
-              <input id="permitsreviewpage-lat" type="number" step="any" placeholder="45.0" value={newParcel.latitude} onChange={(e) => setNewParcel(p => ({ ...p, latitude: e.target.value }))} />
+              <input id="permitsreviewpage-lat" type="number" step="any" placeholder="45.0" value={newParcel.latitude} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, latitude: value })); }} />
             </div>
             <div className="field" style={{ width: '95px' }}>
               <label htmlFor="permitsreviewpage-lon">Lon</label>
-              <input id="permitsreviewpage-lon" type="number" step="any" placeholder="-92.9" value={newParcel.longitude} onChange={(e) => setNewParcel(p => ({ ...p, longitude: e.target.value }))} />
+              <input id="permitsreviewpage-lon" type="number" step="any" placeholder="-92.9" value={newParcel.longitude} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, longitude: value })); }} />
             </div>
             <button type="submit" className="btn sm primary" disabled={busy}>Save Parcel</button>
           </form>

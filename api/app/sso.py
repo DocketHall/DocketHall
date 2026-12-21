@@ -139,6 +139,13 @@ def get_o365_config(request: Request, _: dict = Depends(require_admin)):
 @router.put("/api/integrations/o365")
 def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Modifying Microsoft 365 SSO configuration")
+    # A setting that is not sent keeps its saved value.
+    with pool.connection() as conn:
+        saved = _load_o365_config(conn)
+    body = O365ConfigIn(**{
+        **{k: saved[k] for k in O365ConfigIn.model_fields if k != "client_secret"},
+        **body.model_dump(include=body.model_fields_set),
+    })
     try:
         tid = _validate_o365_tenant_id(body.tenant_id)
     except ValueError as exc:

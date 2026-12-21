@@ -99,7 +99,10 @@ class SecurityAuditRound23StaticTests(unittest.TestCase):
 
     def test_ai_exec_ops_permits_validates_status_and_module_id(self):
         src = (API_APP / "ai_assistant" / "exec_ops_permits.py").read_text(encoding="utf-8")
-        self.assertIn("PERMIT_STATUSES", src)
+        rest_src = (API_APP / "ai_assistant" / "rest_actions.py").read_text(encoding="utf-8")
+        self.assertIn("apply_permit_status_change(", rest_src)
+        helpers_src = (API_APP / "permits" / "helpers.py").read_text(encoding="utf-8")
+        self.assertIn("new_status not in PERMIT_STATUSES", helpers_src)
         self.assertIn("get_all_registered_modules", src)
 
 

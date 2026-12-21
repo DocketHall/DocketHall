@@ -33,7 +33,7 @@ const SECTION_GUIDES = {
     subtitle: 'Conduct on-site inspections with offline caching, photos, and signatures.',
     steps: [
       { bold: 'Pick a Scheduled Inspection:', text: 'Select an inspection from the queue or map view.' },
-      { bold: 'Record Findings & Photos:', text: 'Mark Pass, Fail, or Corrections Needed, attach site photos, and capture signatures (works offline too).' },
+      { bold: 'Record Findings & Photos:', text: 'Mark Pass, Fail, or Corrections Needed, attach site photos, and capture signatures (keeps working if the connection drops while the page is open).' },
       { bold: 'Sync Results:', text: 'Saved drafts automatically sync back to the ', link: { label: 'Permit Review Queue', route: '#permits-review' }, after: ' once online.' },
     ],
   },
@@ -226,7 +226,7 @@ const SECTION_GUIDES = {
   },
   audit: {
     title: 'Getting Started with the Audit Log',
-    subtitle: 'Review a tamper-evident trail of administrative and staff actions.',
+    subtitle: 'Review a read-only record of administrative and staff actions.',
     steps: [
       { bold: 'Filter by Action or User:', text: 'Search login events, permission changes, record updates, and exports.' },
     ],
@@ -235,13 +235,13 @@ const SECTION_GUIDES = {
     title: 'Getting Started with SLA & Escalations',
     subtitle: 'Set response-time targets and automatic overdue alerts for permits, complaints, and FOIA.',
     steps: [
-      { bold: 'Define Target Turnaround:', text: 'Set business-day thresholds for initial review and resolution.' },
+      { bold: 'Define Target Turnaround:', text: 'Set how many calendar days each request may stay open.' },
       { bold: 'Monitor Overdue Alerts:', text: 'Check the active alerts list to catch items approaching or past their deadline.' },
     ],
   },
   'preferences-backup': {
     title: 'Getting Started with Backup & Restore',
-    subtitle: 'Download full encrypted-ready snapshots of your city data and restore safely.',
+    subtitle: 'Download full copies of your city data, and restore from them. Archives are not encrypted, so store them somewhere safe.',
     steps: [
       { bold: 'Download a Snapshot:', text: 'Export a complete ZIP archive of database records and uploaded files.' },
       { bold: 'Set Reminder Cadence:', text: 'Configure how often DocketHall reminds administrators to take an off-site backup.' },

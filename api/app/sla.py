@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .audit import record_audit
 from .auth import current_user, has_permission, is_demo_mode, require_not_demo_mode, require_permission
+from .civic_time import city_today
 from .db import pool
 from .forms import normalize_forward_emails, parse_and_validate_forward_emails
 from .integrations import send_direct_email, send_notification_email
@@ -119,7 +120,7 @@ def _load_rules_map(conn) -> dict[str, dict]:
 
 def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:
     rules = _load_rules_map(conn)
-    today = date.today()
+    today = city_today(conn)
     alerts: list[dict] = []
 
     # 1. FOIA / Public Records Requests
@@ -153,7 +154,7 @@ def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:
                 "due_date": due_d.isoformat(),
                 "days_remaining": days_rem,
                 "severity": severity,
-                "link_hash": "#records",
+                "link_hash": "#records-repo/foia",
             })
 
     # 2. 311 / Complaints
@@ -358,15 +359,16 @@ def get_sla_alerts(user: dict = Depends(_require_sla_viewer)):
 
 def run_sla_escalation_digest(request: Request | None = None) -> dict:
     if is_demo_mode():
-        return {"sent": False, "overdue_count": 0, "warning_count": 0, "emailed_rules": [], "summary": []}
+        return {"sent": False, "recipient_count": 0, "overdue_count": 0, "warning_count": 0, "emailed_rules": [], "summary": []}
     with pool.connection() as conn:
         rules = _load_rules_map(conn)
         res = evaluate_sla_alerts(conn)
     alerts = res["alerts"]
     if not alerts:
-        return {"sent": False, "overdue_count": 0, "warning_count": 0, "emailed_rules": [], "summary": []}
+        return {"sent": False, "recipient_count": 0, "overdue_count": 0, "warning_count": 0, "emailed_rules": [], "summary": []}
 
     emailed_rules: list[str] = []
+    recipient_count = 0
     summary_lines: list[str] = []
     for rk, rule in rules.items():
         if not rule["enabled"] or not rule["auto_escalate"] or not is_module_enabled(rule["module_id"]):
@@ -385,17 +387,19 @@ def run_sla_escalation_digest(request: Request | None = None) -> dict:
                 f"  - [{a['severity'].upper()}] {a['reference']} — {a['title']} (Due {a['due_date']}, {a['days_remaining']}d)"
                 for a in r_alerts[:25]
             ]
-            send_direct_email(
+            queued = send_direct_email(
                 recipients,
                 f"[DocketHall SLA Escalation] {rule['label']} ({len(overdue)} overdue)",
                 f"{line}\n\n" + "\n".join(detail_lines),
                 link_path="/app#sla-rules",
                 request=request,
             )
-            emailed_rules.append(rk)
+            if queued:
+                emailed_rules.append(rk)
+                recipient_count += queued
 
     if summary_lines:
-        send_notification_email(
+        recipient_count += send_notification_email(
             "sla_digest",
             f"[DocketHall] Daily SLA & Overdue Escalation Digest ({res['summary']['overdue']} overdue)",
             "Cross-module SLA & deadline summary:\n\n" + "\n".join(summary_lines),
@@ -404,7 +408,8 @@ def run_sla_escalation_digest(request: Request | None = None) -> dict:
         )
 
     return {
-        "sent": bool(summary_lines),
+        "sent": recipient_count > 0,
+        "recipient_count": recipient_count,
         "overdue_count": res["summary"]["overdue"],
         "warning_count": res["summary"]["warning"],
         "emailed_rules": emailed_rules,
@@ -435,6 +440,6 @@ def trigger_sla_digest(
         "sla.run_digest",
         "sla_digest",
         "",
-        f"sent={res['sent']}, overdue={res['overdue_count']}, warning={res['warning_count']}",
+        f"recipients={res['recipient_count']}, overdue={res['overdue_count']}, warning={res['warning_count']}",
     )
     return res

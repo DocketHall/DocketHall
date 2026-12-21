@@ -282,21 +282,21 @@ export default function ContractorsManagePage({ initialTab = '' }) {
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
               <label htmlFor="ctr-lic">License Number *</label>
-              <input id="ctr-lic" required placeholder="e.g. MN-GC-40821" value={form.license_number} onChange={(e) => setForm((f) => ({ ...f, license_number: e.target.value }))} />
+              <input id="ctr-lic" required placeholder="e.g. MN-GC-40821" value={form.license_number} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, license_number: value })); }} />
             </div>
             <div className="field" style={{ flex: 2, minWidth: 200 }}>
               <label htmlFor="ctr-biz">Business / Contractor Name *</label>
-              <input id="ctr-biz" required placeholder="e.g. Northshore Builders LLC" value={form.business_name} onChange={(e) => setForm((f) => ({ ...f, business_name: e.target.value }))} />
+              <input id="ctr-biz" required placeholder="e.g. Northshore Builders LLC" value={form.business_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, business_name: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
               <label htmlFor="ctr-type">License Type</label>
-              <select id="ctr-type" value={form.license_type} onChange={(e) => setForm((f) => ({ ...f, license_type: e.target.value }))}>
+              <select id="ctr-type" value={form.license_type} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, license_type: value })); }}>
                 {LICENSE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
             <div className="field" style={{ flex: 1, minWidth: 130 }}>
               <label htmlFor="ctr-status">Status</label>
-              <select id="ctr-status" value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}>
+              <select id="ctr-status" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
                 <option value="active">Active</option>
                 <option value="pending">Pending</option>
                 <option value="suspended">Suspended</option>
@@ -308,53 +308,53 @@ export default function ContractorsManagePage({ initialTab = '' }) {
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
               <label htmlFor="ctr-contact">Primary Contact</label>
-              <input id="ctr-contact" value={form.contact_name} onChange={(e) => setForm((f) => ({ ...f, contact_name: e.target.value }))} />
+              <input id="ctr-contact" value={form.contact_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, contact_name: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 180 }}>
               <label htmlFor="ctr-email">Email</label>
-              <input id="ctr-email" type="email" autoComplete="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
+              <input id="ctr-email" type="email" autoComplete="email" value={form.email} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, email: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 140 }}>
               <label htmlFor="ctr-phone">Phone</label>
-              <input id="ctr-phone" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
+              <input id="ctr-phone" value={form.phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, phone: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 180 }}>
               <label htmlFor="ctr-addr">Address</label>
-              <input id="ctr-addr" value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} />
+              <input id="ctr-addr" value={form.address} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, address: value })); }} />
             </div>
           </div>
 
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 1, minWidth: 150 }}>
               <label htmlFor="ctr-lic-exp">License Expiration</label>
-              <input id="ctr-lic-exp" type="date" value={form.license_expires_at} onChange={(e) => setForm((f) => ({ ...f, license_expires_at: e.target.value }))} />
+              <input id="ctr-lic-exp" type="date" value={form.license_expires_at} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, license_expires_at: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 170 }}>
               <label htmlFor="ctr-ins-co">Insurance Carrier</label>
-              <input id="ctr-ins-co" value={form.insurance_carrier} onChange={(e) => setForm((f) => ({ ...f, insurance_carrier: e.target.value }))} />
+              <input id="ctr-ins-co" value={form.insurance_carrier} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, insurance_carrier: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 140 }}>
               <label htmlFor="ctr-ins-pol">Policy #</label>
-              <input id="ctr-ins-pol" value={form.insurance_policy_no} onChange={(e) => setForm((f) => ({ ...f, insurance_policy_no: e.target.value }))} />
+              <input id="ctr-ins-pol" value={form.insurance_policy_no} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, insurance_policy_no: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 150 }}>
               <label htmlFor="ctr-ins-exp">COI / Insurance Exp.</label>
-              <input id="ctr-ins-exp" type="date" value={form.insurance_expires_at} onChange={(e) => setForm((f) => ({ ...f, insurance_expires_at: e.target.value }))} />
+              <input id="ctr-ins-exp" type="date" value={form.insurance_expires_at} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, insurance_expires_at: value })); }} />
             </div>
           </div>
 
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 1, minWidth: 140 }}>
               <label htmlFor="ctr-bond-amt">Bond Amount</label>
-              <input id="ctr-bond-amt" placeholder="e.g. $50,000" value={form.bond_amount} onChange={(e) => setForm((f) => ({ ...f, bond_amount: e.target.value }))} />
+              <input id="ctr-bond-amt" placeholder="e.g. $50,000" value={form.bond_amount} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, bond_amount: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 150 }}>
               <label htmlFor="ctr-bond-exp">Bond Expiration</label>
-              <input id="ctr-bond-exp" type="date" value={form.bond_expires_at} onChange={(e) => setForm((f) => ({ ...f, bond_expires_at: e.target.value }))} />
+              <input id="ctr-bond-exp" type="date" value={form.bond_expires_at} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, bond_expires_at: value })); }} />
             </div>
             <div className="field" style={{ flex: 2, minWidth: 220 }}>
               <label htmlFor="ctr-notes">Notes</label>
-              <input id="ctr-notes" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
+              <input id="ctr-notes" value={form.notes} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, notes: value })); }} />
             </div>
           </div>
 

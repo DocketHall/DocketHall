@@ -750,7 +750,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
               <input id="propertyprofilepage-parcel-id"
                 required
                 value={editingParcel.parcel_id}
-                onChange={(e) => setEditingParcel((p) => ({ ...p, parcel_id: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setEditingParcel((p) => ({ ...p, parcel_id: value })); }}
                 placeholder="e.g. 1903021330001"
               />
             </div>
@@ -758,7 +758,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
               <label htmlFor="propertyprofilepage-street-address">Street Address</label>
               <input id="propertyprofilepage-street-address"
                 value={editingParcel.address}
-                onChange={(e) => setEditingParcel((p) => ({ ...p, address: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setEditingParcel((p) => ({ ...p, address: value })); }}
                 placeholder="e.g. 127 WILDWOOD AVE"
               />
             </div>
@@ -766,7 +766,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
               <label htmlFor="propertyprofilepage-owner-name">Owner Name</label>
               <input id="propertyprofilepage-owner-name"
                 value={editingParcel.owner_name}
-                onChange={(e) => setEditingParcel((p) => ({ ...p, owner_name: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setEditingParcel((p) => ({ ...p, owner_name: value })); }}
               />
             </div>
           </div>
@@ -775,28 +775,28 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
               <label htmlFor="propertyprofilepage-zoning-district">Zoning District</label>
               <input id="propertyprofilepage-zoning-district"
                 value={editingParcel.zoning_district}
-                onChange={(e) => setEditingParcel((p) => ({ ...p, zoning_district: e.target.value }))}
+                onChange={(e) => { const { value } = e.target; setEditingParcel((p) => ({ ...p, zoning_district: value })); }}
                 placeholder="e.g. R-1"
               />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 90 }}>
               <label htmlFor="propertyprofilepage-lot">Lot</label>
-              <input id="propertyprofilepage-lot" value={editingParcel.lot} onChange={(e) => setEditingParcel((p) => ({ ...p, lot: e.target.value }))} />
+              <input id="propertyprofilepage-lot" value={editingParcel.lot} onChange={(e) => { const { value } = e.target; setEditingParcel((p) => ({ ...p, lot: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 90 }}>
               <label htmlFor="propertyprofilepage-block">Block</label>
-              <input id="propertyprofilepage-block" value={editingParcel.block} onChange={(e) => setEditingParcel((p) => ({ ...p, block: e.target.value }))} />
+              <input id="propertyprofilepage-block" value={editingParcel.block} onChange={(e) => { const { value } = e.target; setEditingParcel((p) => ({ ...p, block: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 90 }}>
               <label htmlFor="propertyprofilepage-section">Section</label>
-              <input id="propertyprofilepage-section" value={editingParcel.section} onChange={(e) => setEditingParcel((p) => ({ ...p, section: e.target.value }))} />
+              <input id="propertyprofilepage-section" value={editingParcel.section} onChange={(e) => { const { value } = e.target; setEditingParcel((p) => ({ ...p, section: value })); }} />
             </div>
           </div>
           <div className="field" style={{ marginBottom: '.65rem' }}>
             <label htmlFor="propertyprofilepage-notes">Notes</label>
             <input id="propertyprofilepage-notes"
               value={editingParcel.notes}
-              onChange={(e) => setEditingParcel((p) => ({ ...p, notes: e.target.value }))}
+              onChange={(e) => { const { value } = e.target; setEditingParcel((p) => ({ ...p, notes: value })); }}
               placeholder="Plat, acreage, easements, or property notes"
             />
           </div>

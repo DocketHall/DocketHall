@@ -28,13 +28,21 @@ from ..audit import record_audit
 from ..auth import is_demo_mode, require_infra_admin, require_not_demo_mode, require_permission, require_recent_reauth
 from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
+from ..integrations import _load_email_state
 from ..storage import BotoS3StorageClient
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix
 
 logger = logging.getLogger(__name__)
 
 
-from .archive import _DEFAULT_BACKUP_POLICY, _SLUG_RE, _build_backup_zip
+from .archive import (
+    _DEFAULT_BACKUP_POLICY,
+    _SLUG_RE,
+    _build_backup_zip,
+    _load_backup_status,
+    _record_backup_warning,
+    _restore_problems,
+)
 
 router = APIRouter()
 
@@ -265,13 +273,21 @@ def update_backup_policy(
     _reauth: dict = Depends(require_recent_reauth),
 ):
     require_not_demo_mode("Modifying offsite backup policy")
+    # Only fields that were sent change; validation then runs on the merged result.
+    sent = body.model_fields_set
+    with pool.connection() as conn:
+        saved, _ = _load_backup_policy(conn)
+    body = BackupPolicyIn(**{
+        **{k: v for k, v in saved.items() if k in BackupPolicyIn.model_fields and v is not None},
+        **body.model_dump(include=sent),
+    })
     freq = body.schedule_frequency if body.schedule_frequency in ("daily", "weekly") else "daily"
     ttype = body.target_type if body.target_type in ("local_s3", "s3_compatible") else "local_s3"
     s3_ep = body.s3_endpoint.strip()
     allow_private = os.environ.get("ALLOW_PRIVATE_S3_ENDPOINT", "").strip().lower() in ("1", "true", "yes")
     if ttype == "s3_compatible" and not body.s3_secure and not allow_private:
         raise HTTPException(status_code=400, detail="Public S3-compatible backups require TLS (s3_secure=true)")
-    if s3_ep:
+    if s3_ep and sent & {"target_type", "s3_endpoint", "s3_secure"}:
         try:
             _validate_s3_endpoint(s3_ep, require_https=not allow_private)
         except ValueError as exc:
@@ -307,10 +323,10 @@ def update_backup_policy(
             "ON CONFLICT (provider) DO UPDATE SET "
             "enabled = EXCLUDED.enabled, api_key = EXCLUDED.api_key, config = EXCLUDED.config, "
             "updated_by = EXCLUDED.updated_by, updated_at = now()",
-            (bool(body.enabled), encrypt_secret(next_secret), Jsonb(next_cfg), user["username"]),
+            (bool(next_cfg["enabled"]), encrypt_secret(next_secret), Jsonb(next_cfg), user["username"]),
         )
         saved_cfg, _ = _load_backup_policy(conn)
-    record_audit(user["username"], "backup.update_policy", "backup_policy", "offsite_backup_policy", f"Scheduled={body.enabled}, retention={body.retention_enabled}")
+    record_audit(user["username"], "backup.update_policy", "backup_policy", "offsite_backup_policy", f"Scheduled={saved_cfg['enabled']}, retention={saved_cfg['retention_enabled']}")
     return {"policy": saved_cfg}
 
 
@@ -338,9 +354,11 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
         _record_offsite_error(conn_or_none=None, actor_username=actor_username, error_msg=err_msg)
         raise HTTPException(status_code=400, detail=err_msg)
 
-    tmp_path = _build_backup_zip(include_users=False, exported_by=actor_username)
+    tmp_path = ""
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     try:
+        tmp_path = _build_backup_zip(include_users=False, exported_by=actor_username)
+        problems = _restore_problems(tmp_path)
         client, bucket, full_prefix = _get_offsite_s3_client(cfg, secret)
         if not client.bucket_exists(bucket):
             try:
@@ -374,7 +392,7 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
         _record_offsite_error(conn_or_none=None, actor_username=actor_username, error_msg=safe_msg)
         raise
     finally:
-        if os.path.exists(tmp_path):
+        if tmp_path and os.path.exists(tmp_path):
             os.unlink(tmp_path)
 
     now_iso = datetime.now(timezone.utc).isoformat()
@@ -392,7 +410,14 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
             "ON CONFLICT (provider) DO UPDATE SET config = EXCLUDED.config, updated_at = now()",
             (bool(cur_cfg.get("enabled")), encrypt_secret(cur_secret), Jsonb(cur_cfg), actor_username),
         )
-    return {"ran": True, "object_key": obj_key, "size_bytes": size_bytes, "pruned_snapshots": pruned}
+        _record_backup_warning(conn, problems)
+    return {
+        "ran": True,
+        "object_key": obj_key,
+        "size_bytes": size_bytes,
+        "pruned_snapshots": pruned,
+        "warning": " ".join(problems),
+    }
 
 
 def _record_offsite_error(*, conn_or_none=None, actor_username: str = "system", error_msg: str = "") -> None:
@@ -545,15 +570,13 @@ def get_launch_readiness(_: dict = Depends(require_permission("settings.manage",
     branding = agendas.get_preferences_branding() or {}
     city_title_set = bool((branding.get("city_title") or "").strip())
     logo_set = bool(branding.get("has_city_logo"))
-    reminder_days = int(branding.get("backup_reminder_days") or 0)
 
     with pool.connection() as conn:
         admin_row = conn.execute("SELECT is_default_password FROM users WHERE username = 'admin'").fetchone()
         default_pw = bool(admin_row and admin_row[0])
-        smtp_row = conn.execute("SELECT enabled FROM core_integrations WHERE provider = 'gmail_smtp'").fetchone()
-        smtp_configured = bool(smtp_row and smtp_row[0])
+        smtp_configured = _load_email_state(conn)["configured"]
         policy, _ = _load_backup_policy(conn)
-        backup_configured = bool(policy.get("enabled") or reminder_days > 0)
+        backup_configured = bool(policy.get("enabled") or _load_backup_status(conn)["reminder_days"] > 0)
 
         def _count(sql: str) -> int:
             try:

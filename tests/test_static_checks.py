@@ -89,7 +89,7 @@ class StaticChecksTest(unittest.TestCase):
         files = glob.glob(os.path.join(WEB_SRC, "modules", "**", "*Page.jsx"), recursive=True)
         unsynced = []
         id_prop_re = re.compile(r"\binitial(?:Id|FormId|NoticeId|SectionId|ItemId)\b")
-        sync_re = re.compile(r"\b(?:useUrlItemId|history\.pushState|onNavigate)\b")
+        sync_re = re.compile(r"\b(?:useUrlItemId|pushAppUrl|history\.pushState|onNavigate)\b")
         for path in sorted(files):
             with open(path, "r", encoding="utf-8") as f:
                 txt = f.read()
@@ -169,6 +169,20 @@ class StaticChecksTest(unittest.TestCase):
                     if n.id.startswith("_") and not n.id.startswith("__") and n.id not in defined:
                         missing.append((os.path.relpath(path, ROOT), n.lineno, n.id))
         self.assertEqual(missing, [], f"Undefined private names (missed by import *): {missing}")
+
+    def test_input_values_are_read_before_state_updaters(self):
+        """React may restore a controlled input before a queued updater runs, losing the change."""
+        lazy = re.compile(r"\bset[A-Z]\w*\(\(?\w+\)? =>[^\n]*\b(?:e|ev|evt|event)\.target\.(?:value|checked)\b")
+        self.assertRegex("setForm((f) => ({ ...f, on: e.target.checked }))", lazy)
+        found = []
+        for path in glob.glob(os.path.join(WEB_SRC, "**", "*.jsx"), recursive=True):
+            if "__tests__" in path:
+                continue
+            with open(path, encoding="utf-8") as fh:
+                for number, line in enumerate(fh, 1):
+                    if lazy.search(line):
+                        found.append(f"{os.path.relpath(path, ROOT)}:{number}")
+        self.assertEqual(found, [], f"Read e.target before calling the state updater: {found}")
 
 
 if __name__ == "__main__":

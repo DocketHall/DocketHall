@@ -3,8 +3,9 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import ModalDialog from './ModalDialog.jsx';
+import TimezoneSelect from './TimezoneSelect.jsx';
 import { api } from './api.js';
 import { useToast } from './toast.jsx';
 
@@ -16,40 +17,70 @@ const STEPS = [
   { key: 'launch', title: '5. Team & Migration' },
 ];
 
+const EMAIL_STATUS_LABELS = {
+  checking: 'Checking…',
+  configured: 'Configured',
+  missing: 'Not Configured',
+  unknown: 'Could not check',
+};
+
 export default function SetupWizardModal({ open, onClose, onNavigate }) {
   const showToast = useToast();
   const [step, setStep] = useState(0);
-  const [cityTitle, setCityTitle] = useState('');
-  const [tagline, setTagline] = useState('');
-  const [emailConfigured, setEmailConfigured] = useState(false);
+  const [saved, setSaved] = useState(null);
+  const [form, setForm] = useState({ city_title: '', home_heading: '', city_timezone: '' });
+  const [timezoneInUse, setTimezoneInUse] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [emailStatus, setEmailStatus] = useState('checking');
   const [saving, setSaving] = useState(false);
+
+  const loadBranding = useCallback(async () => {
+    setLoadError('');
+    try {
+      const b = await api('/api/branding');
+      const current = {
+        city_title: b.city_title || '',
+        home_heading: b.home_heading || '',
+        city_timezone: b.city_timezone || '',
+      };
+      setSaved(current);
+      setForm(current);
+      setTimezoneInUse(b.city_timezone_effective || '');
+    } catch (err) {
+      setLoadError(err.message || 'Could not load the current settings.');
+    }
+  }, []);
 
   useEffect(() => {
     if (!open) return;
-    api('/api/branding')
-      .then((b) => {
-        setCityTitle(b.city_title || '');
-        setTagline(b.tagline || '');
-      })
-      .catch(() => {});
+    loadBranding();
+    setEmailStatus('checking');
     api('/api/integrations/email')
-      .then((e) => setEmailConfigured(Boolean(e?.configured || e?.smtp_host)))
-      .catch(() => {});
-  }, [open]);
+      .then((e) => setEmailStatus(e?.configured ? 'configured' : 'missing'))
+      .catch(() => setEmailStatus('unknown'));
+  }, [open, loadBranding]);
 
   if (!open) return null;
 
+  const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
+
   const saveBranding = async () => {
+    const changes = {};
+    for (const [key, value] of Object.entries(form)) {
+      if (value.trim() !== saved[key]) changes[key] = value.trim();
+    }
+    if (!Object.keys(changes).length) {
+      setStep(1);
+      return;
+    }
     setSaving(true);
     try {
-      await api('/api/branding', {
-        method: 'PUT',
-        body: JSON.stringify({ city_title: cityTitle.trim(), tagline: tagline.trim() }),
-      });
-      showToast('City branding saved', 'ok');
+      await api('/api/branding', { method: 'PUT', body: JSON.stringify(changes) });
+      setSaved({ ...saved, ...changes });
+      showToast('City settings saved', 'ok');
       setStep(1);
     } catch (err) {
-      showToast(err.message || 'Failed to save branding', 'error');
+      showToast(err.message || 'Failed to save city settings', 'error');
     } finally {
       setSaving(false);
     }
@@ -61,7 +92,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
       const res = await api('/api/pages/seed-legal-templates', { method: 'POST' });
       showToast(
         res.created?.length
-          ? `Created ${res.created.length} legal/accessibility page(s)`
+          ? `Created ${res.created.length} draft legal/accessibility page(s). Review and publish them under City Pages.`
           : 'Legal & accessibility pages already present',
         'ok',
       );
@@ -114,21 +145,36 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
               <input
                 id="wiz-city-title"
                 placeholder="e.g. City of Millbrook"
-                value={cityTitle}
-                onChange={(e) => setCityTitle(e.target.value)}
+                value={form.city_title}
+                onChange={(e) => setField('city_title', e.target.value)}
               />
             </div>
             <div className="field">
-              <label htmlFor="wiz-tagline">Public Portal Tagline</label>
+              <label htmlFor="wiz-home-heading">Public Portal Welcome Heading</label>
               <input
-                id="wiz-tagline"
-                placeholder="e.g. Official Agendas, Permits & Resident Services"
-                value={tagline}
-                onChange={(e) => setTagline(e.target.value)}
+                id="wiz-home-heading"
+                placeholder={form.city_title.trim() ? `Welcome to ${form.city_title.trim()}` : 'City Services & Community Hub'}
+                value={form.home_heading}
+                onChange={(e) => setField('home_heading', e.target.value)}
               />
             </div>
+            <div className="field">
+              <label htmlFor="wiz-timezone">City Time Zone (used for deadlines and due dates)</label>
+              <TimezoneSelect
+                id="wiz-timezone"
+                value={form.city_timezone}
+                effective={timezoneInUse}
+                onChange={(v) => setField('city_timezone', v)}
+              />
+            </div>
+            {loadError && (
+              <div className="error-msg" role="alert">
+                The current settings could not be loaded. {loadError}{' '}
+                <button type="button" className="btn sm" onClick={loadBranding}>Try again</button>
+              </div>
+            )}
             <div className="actions">
-              <button type="button" className="btn primary" disabled={saving} onClick={saveBranding}>
+              <button type="button" className="btn primary" disabled={saving || !saved} onClick={saveBranding}>
                 {saving ? 'Saving…' : 'Save & Continue'}
               </button>
             </div>
@@ -153,8 +199,8 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
           <div style={{ display: 'grid', gap: '.75rem' }}>
             <p className="muted" style={{ margin: 0 }}>
               SMTP Email Status:{' '}
-              <span className={`badge ${emailConfigured ? 'active' : 'draft'}`}>
-                {emailConfigured ? 'Configured' : 'Not Configured'}
+              <span className={`badge ${emailStatus === 'configured' ? 'active' : 'draft'}`}>
+                {EMAIL_STATUS_LABELS[emailStatus]}
               </span>
             </p>
             <div className="actions">

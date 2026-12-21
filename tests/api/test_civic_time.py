@@ -47,3 +47,16 @@ def test_invalid_time_zones_are_rejected():
     assert civic_time.is_valid_timezone("America/Chicago")
     for bad in ("", "Mars/Base", "../etc/passwd", "/etc/passwd"):
         assert not civic_time.is_valid_timezone(bad)
+
+
+def test_sql_and_python_agree_on_the_city_date(api_client):
+    from app.db import pool
+
+    with pool.connection() as conn:
+        conn.execute("INSERT INTO agenda_preferences (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+        try:
+            for zone in ("", "Pacific/Kiritimati", "Pacific/Pago_Pago"):  # always on different dates
+                conn.execute("UPDATE agenda_preferences SET city_timezone = %s WHERE id = 1", (zone,))
+                assert conn.execute(f"SELECT {civic_time.CITY_TODAY_SQL}").fetchone()[0] == civic_time.city_today(conn)
+        finally:
+            conn.execute("UPDATE agenda_preferences SET city_timezone = '' WHERE id = 1")

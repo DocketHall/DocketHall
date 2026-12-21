@@ -3,31 +3,16 @@
 # writes /var/lib/civicdesk-upgrade/request.json.
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 UPGRADE_DIR="${UPGRADE_DIR:-/var/lib/civicdesk-upgrade}"
 INSTALL_DIR="${INSTALL_DIR:-/opt/civicdesk}"
 ENV_FILE="${ENV_FILE:-/etc/civicdesk/upgrade.env}"
+STACKS_DIR="${STACKS_DIR:-/etc/civicdesk/stacks}"
+CRON_FILE="${CRON_FILE:-/etc/cron.d/civicdesk}"
 STATUS_FILE="${UPGRADE_DIR}/status.json"
 LOG_DIR="${LOG_DIR:-/var/log/civicdesk}"
 LOG_FILE="${LOG_DIR}/upgrade.log"
 REQUEST_FILE="${UPGRADE_DIR}/request.json"
-
-mkdir -p "$UPGRADE_DIR"
-mkdir -p "$LOG_DIR"
-chmod 700 "$LOG_DIR"
-if [ -L "$REQUEST_FILE" ]; then
-  rm -f "$REQUEST_FILE"
-  echo "ERROR: Symlink request.json rejected." >&2
-  exit 1
-fi
-# Open request.json with O_NOFOLLOW if present to guard against TOCTOU symlink replacement
-if [ -e "$REQUEST_FILE" ]; then
-  python3 -c '
-import os, sys
-fd = os.open(sys.argv[1], os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
-os.close(fd)
-' "$REQUEST_FILE"
-fi
-rm -f "$REQUEST_FILE"
 
 write_status() {
   local state="$1"
@@ -62,12 +47,47 @@ except Exception:
 ' "$state" "$msg" "$commit" "$STATUS_FILE"
 }
 
+# Whatever ends this script, the Admin UI must never be left showing "running".
+STATUS_FINAL=false
+FAIL_REASON=""
+finalise_status() {
+  local code=$?
+  [ "$STATUS_FINAL" = "true" ] && return 0
+  write_status "failed" \
+    "Upgrade failed. ${FAIL_REASON:+${FAIL_REASON} }Check /var/log/civicdesk/upgrade.log for details." \
+    "$(git -C "$INSTALL_DIR" rev-parse --short HEAD 2>/dev/null || true)" || true
+  exit "$((code == 0 ? 1 : code))"
+}
+trap finalise_status EXIT
+trap 'FAIL_REASON="The updater was interrupted."; exit 143' HUP INT TERM
+
+fail() {
+  FAIL_REASON="$1"
+  echo "ERROR: $1" >&2
+  exit 1
+}
+
+mkdir -p "$UPGRADE_DIR"
+mkdir -p "$LOG_DIR"
+chmod 700 "$LOG_DIR"
+if [ -L "$REQUEST_FILE" ]; then
+  rm -f "$REQUEST_FILE"
+  fail "Symlink request.json rejected."
+fi
+# Open request.json with O_NOFOLLOW if present to guard against TOCTOU symlink replacement
+if [ -e "$REQUEST_FILE" ]; then
+  python3 -c '
+import os, sys
+fd = os.open(sys.argv[1], os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+os.close(fd)
+' "$REQUEST_FILE"
+fi
+rm -f "$REQUEST_FILE"
+
 umask 077
 : > "$LOG_FILE"
 chmod 600 "$LOG_FILE"
 exec >> "$LOG_FILE" 2>&1
-
-trap 'write_status "failed" "Upgrade failed. Check /var/log/civicdesk/upgrade.log for details." "$(git -C "$INSTALL_DIR" rev-parse --short HEAD 2>/dev/null || true)"' ERR
 
 echo "==> Starting CivicDesk upgrade at $(date -u)"
 write_status "running" "Pulling latest code from GitHub..."
@@ -81,26 +101,31 @@ fi
 
 cd "$INSTALL_DIR"
 if [ -n "$(git status --porcelain)" ]; then
-  echo "ERROR: Working tree is dirty; refusing automated upgrade."
-  exit 1
+  fail "Working tree is dirty; refusing automated upgrade."
 fi
 if [ -d /etc/civicdesk/gnupg ]; then
   export GNUPGHOME=/etc/civicdesk/gnupg
 fi
 UPGRADE_BRANCH="${CIVICDESK_UPGRADE_BRANCH:-main}"
 if ! [[ "$UPGRADE_BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]]; then
-  echo "ERROR: Invalid CIVICDESK_UPGRADE_BRANCH '${UPGRADE_BRANCH}'" >&2
-  exit 1
+  fail "Invalid CIVICDESK_UPGRADE_BRANCH '${UPGRADE_BRANCH}'."
 fi
-git fetch --prune origin "$UPGRADE_BRANCH"
+# shellcheck source=scripts/release-tag.sh
+. "${SCRIPT_DIR}/release-tag.sh"
+fetch_branch_and_release_tags "$UPGRADE_BRANCH"
 REMOTE_REF="origin/${UPGRADE_BRANCH}"
 # Verify git commit signatures by default; set CIVICDESK_VERIFY_GIT_SIG=false in $ENV_FILE only for unsigned dev branches.
 if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
   if ! gpg --batch --list-keys --with-colons 2>/dev/null | grep -q '^pub:'; then
-    echo "ERROR: CIVICDESK_VERIFY_GIT_SIG=true but no GPG release signing keys are imported in ${GNUPGHOME:-~/.gnupg}." >&2
-    exit 1
+    fail "CIVICDESK_VERIFY_GIT_SIG=true but no GPG release signing keys are imported in ${GNUPGHOME:-~/.gnupg}."
   fi
-  git verify-commit "$REMOTE_REF"
+  if ! git verify-commit "$REMOTE_REF"; then
+    echo "==> ${REMOTE_REF} is not signed with a release key; looking for a signed release tag"
+    RELEASE_TAG="$(newest_signed_release_tag)" \
+      || fail "${REMOTE_REF} is not signed with a release key, and there is no signed release tag newer than the installed version."
+    REMOTE_REF="refs/tags/${RELEASE_TAG}"
+    echo "==> Using signed release ${RELEASE_TAG}"
+  fi
 fi
 git merge --ff-only "$REMOTE_REF"
 FULL_COMMIT="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
@@ -129,29 +154,94 @@ update_persisted_tag() {
   )
 }
 
+# Deploys are detached, so watch Swarm until the new containers are in service.
+# Returns non-zero if the update rolls back, stalls, or runs another commit.
+wait_for_stack() {  # stack
+  local stack="$1" deadline=$((SECONDS + ${CIVICDESK_UPGRADE_TIMEOUT:-900}))
+  local svc state image replicas cid commit pending
+  while :; do
+    pending=""
+    for svc in "${stack}_api" "${stack}_web"; do
+      state="$(docker service inspect --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}' "$svc" 2>/dev/null || true)"
+      case "$state" in
+        rollback*|paused)
+          echo "ERROR: ${svc} did not start on the new version (update state: ${state})." >&2
+          return 1
+          ;;
+      esac
+      image="$(docker service inspect --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' "$svc" 2>/dev/null || true)"
+      replicas="$(docker service ls --filter "label=com.docker.stack.namespace=${stack}" --format '{{.Name}} {{.Replicas}}' \
+        | awk -v s="$svc" '$1==s {print $2; exit}')"
+      if [ "$state" != "completed" ] || [[ "$image" != *":sha-${FULL_COMMIT}"* ]] \
+        || [ "${replicas%%/*}" != "${replicas##*/}" ] || [ "${replicas%%/*}" = "0" ]; then
+        pending="${pending} ${svc}(${state:-starting}, ${replicas:-0/0})"
+      fi
+    done
+    if [ -z "$pending" ]; then
+      cid="$(docker ps -q --filter "label=com.docker.swarm.service.name=${stack}_api" --filter status=running | head -n 1)"
+      commit="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$cid" 2>/dev/null | sed -n 's/^CIVICDESK_COMMIT=//p' | head -n 1 || true)"
+      if [ "${#commit}" -ge 7 ] && [[ "$FULL_COMMIT" == "$commit"* ]]; then
+        return 0
+      fi
+      echo "ERROR: ${stack}_api is running commit '${commit:-unknown}', expected ${FULL_COMMIT}." >&2
+      return 1
+    fi
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      echo "ERROR: Timed out waiting for:${pending}" >&2
+      return 1
+    fi
+    sleep "${CIVICDESK_UPGRADE_POLL_SECONDS:-5}"
+  done
+}
+
 CIVICDESK_ENV_FILE="$ENV_FILE" CIVICDESK_UPGRADE_COMMIT="$FULL_COMMIT" ./scripts/deploy.sh
-if [[ "$FULL_COMMIT" =~ ^[0-9a-fA-F]{40}$ ]]; then
-  update_persisted_tag "$ENV_FILE" "sha-${FULL_COMMIT}"
+write_status "running" "Waiting for containers to become healthy..." "$NEW_COMMIT"
+PRIMARY_STACK="${STACK_NAME:-civicdesk}"
+wait_for_stack "$PRIMARY_STACK" || fail "The new version did not start; Docker kept or restored the previous containers."
+update_persisted_tag "$ENV_FILE" "sha-${FULL_COMMIT}"
+
+# Each secondary city is deployed from its own env file in a clean environment:
+# deploy.sh lets existing variables win, so nothing sourced above may reach it.
+# Only where images come from is shared by the whole host.
+deploy_secondary_stack() {  # slug env-file
+  local slug="$1" stack_env="$2" name
+  local vars=(PATH="$PATH" HOME="${HOME:-/root}")
+  for name in DOCKER_HOST DOCKER_CONFIG; do
+    if [ -n "${!name:-}" ]; then vars+=("${name}=${!name}"); fi
+  done
+  for name in CIVICDESK_PULL_ONLY CIVICDESK_REGISTRY CIVICDESK_VERIFY_IMAGE_SIG CIVICDESK_COSIGN_KEY \
+              CIVICDESK_COSIGN_OIDC_ISSUER CIVICDESK_COSIGN_IDENTITY_REGEXP; do
+    if [ -n "${!name:-}" ] && ! grep -q "^${name}=" "$stack_env"; then vars+=("${name}=${!name}"); fi
+  done
+  env -i "${vars[@]}" \
+    STACK_NAME="$slug" \
+    CIVICDESK_ENV_FILE="$stack_env" \
+    CIVICDESK_UPGRADE_COMMIT="$FULL_COMMIT" \
+    ./scripts/deploy.sh
+}
+
+FAILED_STACKS=""
+for stack_env in "$STACKS_DIR"/*.env; do
+  [ -r "$stack_env" ] || continue
+  stack_slug="$(basename "$stack_env" .env)"
+  [[ "$stack_slug" =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]] || continue
+  echo "==> Upgrading secondary stack '${stack_slug}' to ${NEW_COMMIT}"
+  write_status "running" "Updating ${stack_slug} to ${NEW_COMMIT}..." "$NEW_COMMIT"
+  if deploy_secondary_stack "$stack_slug" "$stack_env" && wait_for_stack "$stack_slug"; then
+    update_persisted_tag "$stack_env" "sha-${FULL_COMMIT}"
+  else
+    echo "ERROR: Upgrade of stack '${stack_slug}' failed." >&2
+    FAILED_STACKS="${FAILED_STACKS} ${stack_slug}"
+  fi
+done
+
+# Older installers scheduled a nightly backup of the primary stack only.
+if [ -w "$CRON_FILE" ]; then
+  sed -i.bak 's#/scripts/backup-offsite\.sh#/scripts/backup-all.sh#' "$CRON_FILE" && rm -f "${CRON_FILE}.bak"
 fi
 
-if [ -d /etc/civicdesk/stacks ]; then
-  for stack_env in /etc/civicdesk/stacks/*.env; do
-    [ -r "$stack_env" ] || continue
-    stack_slug="$(basename "$stack_env" .env)"
-    if [[ "$stack_slug" =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]]; then
-      echo "==> Upgrading secondary stack '${stack_slug}' to ${NEW_COMMIT}"
-      (
-        STACK_NAME="$stack_slug" \
-        CIVICDESK_ENV_FILE="$stack_env" \
-        CIVICDESK_UPGRADE_COMMIT="$FULL_COMMIT" \
-        ./scripts/deploy.sh
-      )
-      if [[ "$FULL_COMMIT" =~ ^[0-9a-fA-F]{40}$ ]]; then
-        update_persisted_tag "$stack_env" "sha-${FULL_COMMIT}"
-      fi
-    fi
-  done
-fi
+[ -z "$FAILED_STACKS" ] || fail "${PRIMARY_STACK} was upgraded to ${NEW_COMMIT}, but these stacks were not:${FAILED_STACKS}."
 
 write_status "succeeded" "Upgraded to ${NEW_COMMIT}." "$NEW_COMMIT"
+STATUS_FINAL=true
 echo "==> Upgrade complete at $(date -u)"

@@ -104,11 +104,21 @@ if [ "$STACK_NAME" != "civicdesk" ] && [ -d /etc/civicdesk ] && [ -w /etc/civicd
     mkdir -p "$STACKS_DIR"
     chmod 700 "$STACKS_DIR"
     install -m 600 /dev/null "$STACK_ENV_FILE"
-    for _kv_name in STACK_NAME CIVICDESK_PORT APP_BASE_URL COOKIE_SECURE SEED_CITY_PROFILE \
-                    FRONTEND_SUBNET TRUSTED_PROXIES TRUST_DOCKER_HOST_GATEWAY \
-                    WEB_TRUSTED_PROXIES STORAGE_BACKEND S3_REPLICAS \
-                    CIVICDESK_PULL_ONLY CIVICDESK_REGISTRY CIVICDESK_TAG \
-                    SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_SENDER_EMAIL; do
+    # Every setting deploy.sh and docker-stack.yml read, so an upgrade keeps them.
+    for _kv_name in STACK_NAME CIVICDESK_PORT CIVICDESK_TAG \
+                    CIVICDESK_REGISTRY CIVICDESK_PULL_ONLY CIVICDESK_ALLOW_MUTABLE_LATEST \
+                    CIVICDESK_VERIFY_IMAGE_SIG CIVICDESK_COSIGN_KEY \
+                    CIVICDESK_COSIGN_OIDC_ISSUER CIVICDESK_COSIGN_IDENTITY_REGEXP \
+                    APP_BASE_URL DOMAIN COOKIE_SECURE STORAGE_BACKEND S3_REPLICAS \
+                    SEED_CITY_PROFILE MULTI_TENANT TENANT_BASE_DOMAIN ALLOW_TENANT_HEADER \
+                    FRONTEND_SUBNET TRUSTED_PROXIES FORWARDED_ALLOW_IPS \
+                    WEB_TRUSTED_PROXIES TRUST_DOCKER_HOST_GATEWAY \
+                    DEFAULT_FEE_SCHEDULE_URL DEFAULT_FEE_SCHEDULE_LABEL \
+                    SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_SENDER_EMAIL MANAGED_HOSTING \
+                    DAILY_DIGEST_ENABLED PLATFORM_SUPPORT_USERNAME CIVICDESK_GITHUB_REPO \
+                    CIVICDESK_UPGRADE_SOURCE CIVICDESK_SECRET_PREFIX \
+                    PLATFORM_ADMIN_TOKEN_FILE SESSION_SECRET_FILE SECRETS_ENCRYPTION_KEY_FILE \
+                    SMTP_PASSWORD_FILE GEMINI_API_KEY_FILE PLATFORM_SUPPORT_PASSWORD_FILE; do
       if [ -n "${!_kv_name+x}" ]; then
         printf '%s=%q\n' "$_kv_name" "${!_kv_name}" >> "$STACK_ENV_FILE"
       fi
@@ -117,6 +127,12 @@ if [ "$STACK_NAME" != "civicdesk" ] && [ -d /etc/civicdesk ] && [ -w /etc/civicd
   export CIVICDESK_ENV_FILE="$STACK_ENV_FILE"
   if [ -x /usr/local/sbin/dockethall-firewall.sh ]; then
     /usr/local/sbin/dockethall-firewall.sh || true
+  fi
+  # The nightly job must cover this city too (older installers scheduled only the primary stack).
+  if [ -w /etc/cron.d/civicdesk ]; then
+    sed -i 's#/scripts/backup-offsite\.sh#/scripts/backup-all.sh#' /etc/cron.d/civicdesk
+  else
+    echo "WARNING: /etc/cron.d/civicdesk not found; schedule scripts/backup-all.sh yourself to back this city up nightly." >&2
   fi
 fi
 

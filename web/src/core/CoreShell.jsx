@@ -67,6 +67,9 @@ const ADVANCED_SECTIONS = new Set([
   'audit',
 ]);
 
+// Matches validate_password_strength() in the API, which asks more of staff accounts.
+const PRIVILEGED_ROLES = new Set(['admin', 'admin_staff', 'non_admin_staff', 'council_member']);
+
 function getWorkspaceRoute() {
   const p = location.pathname || '';
   if (p.startsWith('/app/')) {
@@ -419,7 +422,7 @@ export default function CoreShell() {
     if (basePath === 'preferences-general' && canManageSettings) {
       return {
         component: GeneralPrefsPage,
-        props: { onBrandingChange: applyBranding, initialTab: subSeg },
+        props: { user: me, onBrandingChange: applyBranding, initialTab: subSeg },
         activeSection: 'preferences-general',
       };
     }
@@ -1130,7 +1133,7 @@ export default function CoreShell() {
             </div>
           )}
 
-          {backupStatus.overdue && canManageSettings && (
+          {backupStatus.overdue && me?.can_manage_infra && (
             <div className="banner show" role="alert" style={{ background: '#fef2f2', borderColor: '#fca5a5', color: '#991b1b', marginBottom: '1rem' }}>
               <span>
                 {backupStatus.last_backup_at
@@ -1228,12 +1231,12 @@ export default function CoreShell() {
               <input id="cur-pw" type="password" required autoComplete="current-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={curPw} onChange={(e) => setCurPw(e.target.value)} />
             </div>
             <div className="field">
-              <label htmlFor="new-pw">New password (min 8 chars)</label>
-              <input id="new-pw" type="password" required minLength={8} autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={newPw} onChange={(e) => setNewPw(e.target.value)} />
+              <label htmlFor="new-pw">New password (at least {PRIVILEGED_ROLES.has(me?.role) ? 12 : 8} characters)</label>
+              <input id="new-pw" type="password" required minLength={PRIVILEGED_ROLES.has(me?.role) ? 12 : 8} autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={newPw} onChange={(e) => setNewPw(e.target.value)} />
             </div>
             <div className="field">
               <label htmlFor="confirm-pw">Confirm new password</label>
-              <input id="confirm-pw" type="password" required minLength={8} autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} />
+              <input id="confirm-pw" type="password" required autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} />
             </div>
             {pwMsg.text && <div id="pw-dialog-msg" className={pwMsg.isError ? 'error-msg' : 'ok-msg'} role={pwMsg.isError ? 'alert' : 'status'}>{pwMsg.text}</div>}
             <div className="modal-footer">

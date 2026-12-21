@@ -17,7 +17,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { scrollBehavior } from './a11y.js';
-import { api, apiFetch } from './api.js';
+import { aiHistoryPayload } from './aiHistory.js';
+import { api, apiFetch, formatApiError } from './api.js';
 import { useToast } from './toast.jsx';
 import { MarkdownMessage } from './MarkdownMessage.jsx';
 
@@ -101,10 +102,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
   async function runPrompt(rawText) {
     const text = String(rawText || '').trim();
     if (!text || busyRef.current) return;
-    const historyPayload = messagesRef.current.map((m) => ({
-      role: m.role === 'assistant' ? 'model' : 'user',
-      text: m.text,
-    }));
+    const historyPayload = aiHistoryPayload(messagesRef.current);
     setMessages((prev) => [
       ...prev,
       { role: 'user', text },
@@ -138,14 +136,8 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
         }),
       });
       if (!resp.ok || !resp.body) {
-        let errDetail = `HTTP ${resp.status}`;
-        try {
-          const errJson = await resp.json();
-          if (errJson?.detail) errDetail = errJson.detail;
-        } catch {
-          // ignore
-        }
-        throw new Error(errDetail);
+        const errJson = await resp.json().catch(() => null);
+        throw new Error(formatApiError(errJson, `HTTP ${resp.status}`));
       }
 
       const reader = resp.body.getReader();
@@ -625,6 +617,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
           aria-label="AI Admin Command"
           placeholder={status.configured ? 'Type a command…' : 'Configure Gemini key in Email & Integrations…'}
           value={prompt}
+          maxLength={2000}
           disabled={!status.configured || busy}
           onChange={(e) => setPrompt(e.target.value)}
           style={{ flex: 1, minWidth: 0 }}

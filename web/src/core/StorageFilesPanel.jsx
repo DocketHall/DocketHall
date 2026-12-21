@@ -200,7 +200,6 @@ export default function StorageFilesPanel() {
             <option value={24}>Grace window: 24 hours</option>
             <option value={1}>Grace window: 1 hour</option>
             <option value={168}>Grace window: 7 days</option>
-            <option value={0}>Grace window: None (0h)</option>
           </select>
           <input aria-label="Filter by key, module, or reference"
             type="search"

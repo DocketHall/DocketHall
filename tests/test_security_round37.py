@@ -258,9 +258,9 @@ class TestRound37AIAuditAndCodeSectionRevisions(unittest.TestCase):
         op_fn = ast.get_source_segment(op_src, _find_func(op_tree, "execute_ops_permits_tool")) or ""
         self.assertIn("record_audit(", op_fn)
 
-        cv_src, cv_tree = _parse_file("ai_tools_ext/exec_civic.py")
-        cv_fn = ast.get_source_segment(cv_src, _find_func(cv_tree, "execute_civic_ext_tool")) or ""
-        self.assertIn("INSERT INTO code_revisions", cv_fn)
+        cv_src, cv_tree = _parse_file("ai_assistant/rest_actions.py")
+        cv_fn = ast.get_source_segment(cv_src, _find_func(cv_tree, "_update_code_section")) or ""
+        self.assertIn("update_section(", cv_fn)  # the REST route, which records the revision
         self.assertIn("Multiple code sections match", cv_fn)
 
     @unittest.skipUnless(_HAS_API_DEPS, "API dependencies not installed in host Python")
@@ -268,7 +268,7 @@ class TestRound37AIAuditAndCodeSectionRevisions(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             sys.path.insert(0, str(API_ROOT))
         from app.ai_assistant.exec_ops_permits import execute_ops_permits_tool
-        from app.ai_tools_ext.exec_civic import execute_civic_ext_tool
+        from app.ai_assistant import rest_actions
 
         # 1. toggle_module records audit entry
         class _ModConn:
@@ -299,61 +299,19 @@ class TestRound37AIAuditAndCodeSectionRevisions(unittest.TestCase):
         self.assertEqual(mock_audit.call_args.args[1], "module.disabled")
 
         # 2. update_code_section rejects empty identifier
-        res_empty, _ = execute_civic_ext_tool(
-            _ModConn(),
-            "update_code_section",
-            {"title": "New Title"},
-            {"id": 1, "role": "admin"},
-            "admin",
-        )
+        admin = {"id": 1, "role": "admin", "username": "admin"}
+        res_empty, _ = rest_actions.run_rest_action("update_code_section", {"title": "New Title"}, admin)
         self.assertFalse(res_empty["ok"])
 
         # 3. update_code_section rejects ambiguous section_number across chapters
-        class _AmbigConn:
-            def execute(self, q, params=()):
-                r = MagicMock()
-                r.fetchall.return_value = [
-                    (10, "100.01", "A", "old1", "", ""),
-                    (20, "100.01", "B", "old2", "", ""),
-                ]
-                return r
-
-        res_ambig, _ = execute_civic_ext_tool(
-            _AmbigConn(),
-            "update_code_section",
-            {"section_number": "100.01", "body": "updated"},
-            {"id": 1, "role": "admin"},
-            "admin",
-        )
+        with patch.object(rest_actions, "pool") as fake_pool:
+            conn = fake_pool.connection.return_value.__enter__.return_value
+            conn.execute.return_value.fetchall.return_value = [(10,), (20,)]
+            res_ambig, _ = rest_actions.run_rest_action(
+                "update_code_section", {"section_number": "100.01", "body": "updated"}, admin
+            )
         self.assertFalse(res_ambig["ok"])
         self.assertIn("Multiple code sections", res_ambig["error"])
-
-        # 4. update_code_section inserts code_revisions on body update
-        class _SingleConn:
-            def __init__(self):
-                self.queries = []
-
-            def execute(self, q, params=()):
-                s = q.as_string(None) if hasattr(q, "as_string") else str(q)
-                self.queries.append((s, params))
-                r = MagicMock()
-                if s.startswith("SELECT id, section_number"):
-                    r.fetchall.return_value = [(10, "100.01", "Old Title", "Old body", "Ord-1", "2026-01-01")]
-                elif s.startswith("UPDATE code_sections"):
-                    r.fetchone.return_value = (10, "100.01", "Old Title", "New body", "Ord-1", "2026-01-01")
-                return r
-
-        s_conn = _SingleConn()
-        res_ok, _ = execute_civic_ext_tool(
-            s_conn,
-            "update_code_section",
-            {"section_number": "100.01", "body": "New body"},
-            {"id": 1, "role": "admin"},
-            "admin",
-        )
-        self.assertTrue(res_ok["ok"])
-        rev_inserts = [q for q, _ in s_conn.queries if "INSERT INTO code_revisions" in q]
-        self.assertEqual(len(rev_inserts), 1)
 
 
 if __name__ == "__main__":

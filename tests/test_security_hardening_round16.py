@@ -4,6 +4,7 @@ import importlib.util
 from pathlib import Path
 import sys
 import unittest
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 API_DIR = REPO_ROOT / "api"
@@ -111,8 +112,9 @@ class SecurityAuditRound16StaticGuards(unittest.TestCase):
         self.assertIn("CONTRACTOR_STATUSES", civic_src)
         self.assertIn("WO_STATUSES", civic_src)
         self.assertIn("WO_PRIORITIES", civic_src)
-        self.assertIn("FOIA_STATUSES", civic_src)
-        self.assertIn("fee_estimate = %s", civic_src)
+        foia_src = self._func_src("api/app/ai_assistant/rest_actions.py", "_update_foia_request")
+        self.assertIn("FOIA_STATUSES", foia_src)
+        self.assertIn('fields["fee_estimate"]', foia_src)
 
 
 class _DummyCursor:
@@ -261,25 +263,15 @@ class SecurityAuditRound16RuntimeTests(unittest.TestCase):
         self.assertFalse(res["ok"])
         self.assertEqual(len(conn.executed), 0)
 
-        # update_foia_request invalid status
-        conn = _DummyConn()
-        res, _ = execute_civic_ext_tool(
-            conn, "update_foia_request", {"request_number": "FOIA-1", "status": "secret_state"}, admin_user, "admin"
-        )
-        self.assertFalse(res["ok"])
-        self.assertEqual(len(conn.executed), 0)
+        # update_foia_request refuses an invalid status before touching the database
+        from app.ai_assistant import rest_actions
 
-        # update_foia_request maps estimated_fee -> fee_estimate
-        conn = _DummyConn(update_row=(5, "FOIA-1", "in_review"))
-        res, _ = execute_civic_ext_tool(
-            conn, "update_foia_request",
-            {"request_number": "FOIA-1", "status": "in_review", "estimated_fee": "$25.00"},
-            admin_user, "admin",
-        )
-        self.assertTrue(res["ok"])
-        self.assertEqual(len(conn.executed), 1)
-        self.assertIn("fee_estimate", str(conn.executed[0][0]))
-        self.assertNotIn("estimated_fee", str(conn.executed[0][0]))
+        with mock.patch.object(rest_actions, "pool") as fake_pool:
+            res, _ = rest_actions.run_rest_action(
+                "update_foia_request", {"request_number": "FOIA-1", "status": "secret_state"}, admin_user
+            )
+            self.assertFalse(res["ok"])
+            fake_pool.connection.assert_not_called()
 
 
 if __name__ == "__main__":

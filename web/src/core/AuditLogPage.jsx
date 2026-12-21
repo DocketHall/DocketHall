@@ -27,33 +27,58 @@ export default function AuditLogPage() {
   const [q, setQ] = useState('');
   const [targetType, setTargetType] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const pg = usePagination(items, 25);
 
   const reqSeqRef = useRef(0);
+
+  const fetchEvents = useCallback((beforeId = 0) => {
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    if (targetType) params.set('target_type', targetType);
+    if (beforeId) params.set('before_id', String(beforeId));
+    const qs = params.toString();
+    return api(`/api/audit${qs ? `?${qs}` : ''}`);
+  }, [q, targetType]);
 
   const load = useCallback(async () => {
     const seq = ++reqSeqRef.current;
     setLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (q.trim()) params.set('q', q.trim());
-      if (targetType) params.set('target_type', targetType);
-      const qs = params.toString();
-      const data = await api(`/api/audit${qs ? `?${qs}` : ''}`);
+      const data = await fetchEvents();
       if (seq !== reqSeqRef.current) return;
       setItems(Array.isArray(data.items) ? data.items : []);
       setTargetTypes(Array.isArray(data.target_types) ? data.target_types : []);
+      setHasMore(Boolean(data.has_more));
+      setLoadError('');
+    } catch (err) {
+      if (seq === reqSeqRef.current) setLoadError(err.message || 'Could not load the audit log.');
     } finally {
       if (seq === reqSeqRef.current) setLoading(false);
     }
-  }, [q, targetType]);
+  }, [fetchEvents]);
+
+  const loadOlder = async () => {
+    const seq = reqSeqRef.current;
+    setLoadingMore(true);
+    try {
+      const data = await fetchEvents(items[items.length - 1].id);
+      if (seq !== reqSeqRef.current) return;
+      setItems((prev) => [...prev, ...(data.items || [])]);
+      setHasMore(Boolean(data.has_more));
+    } catch (err) {
+      showToast(err.message || 'Could not load older events.', 'error');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   useEffect(() => {
-    const t = setTimeout(() => {
-      load().catch((e) => showToast(e.message, 'error'));
-    }, 150);
+    const t = setTimeout(load, 150);
     return () => clearTimeout(t);
-  }, [load, showToast]);
+  }, [load]);
 
   return (
     <section id="section-audit">
@@ -64,7 +89,7 @@ export default function AuditLogPage() {
             Read-only compliance trail of user, module, agenda, permit, and enforcement actions.
           </p>
         </div>
-        <button type="button" className="btn sm" onClick={() => load().catch((e) => showToast(e.message, 'error'))}>
+        <button type="button" className="btn sm" onClick={load}>
           Refresh
         </button>
       </div>
@@ -94,8 +119,12 @@ export default function AuditLogPage() {
 
         {loading ? (
           <p className="muted">Loading audit log…</p>
+        ) : loadError ? (
+          <div className="error-msg" role="alert">
+            {loadError} <button type="button" className="btn sm" onClick={load}>Try again</button>
+          </div>
         ) : !items.length ? (
-          <p className="muted">No audit events recorded yet.</p>
+          <p className="muted">{q.trim() || targetType ? 'No audit events match this search.' : 'No audit events recorded yet.'}</p>
         ) : (
           <>
           <div role="region" tabIndex={0} aria-label="Audit log" style={{ overflowX: 'auto' }}>
@@ -130,6 +159,14 @@ export default function AuditLogPage() {
             onPageChange={pg.setPage}
             onPageSizeChange={pg.setPageSize}
           />
+          {hasMore && (
+            <div className="actions" style={{ marginTop: '.6rem' }}>
+              <button type="button" className="btn sm" disabled={loadingMore} onClick={loadOlder}>
+                {loadingMore ? 'Loading…' : 'Load older events'}
+              </button>
+              <span className="muted" style={{ fontSize: '.85rem' }}>Showing the newest {items.length}. Older events are not listed yet.</span>
+            </div>
+          )}
           </>
         )}
       </div>

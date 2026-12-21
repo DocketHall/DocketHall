@@ -78,7 +78,9 @@ class SecurityAuditRound7Tests(unittest.TestCase):
         self.assertNotIn("pool.connection()", verify_block)
 
         logout_block = auth_src.split("def logout(", 1)[1].split("def me(", 1)[0]
-        self.assertIn("raw_connection()", logout_block)
+        self.assertIn("_revoke_platform_token(token)", logout_block)
+        revoke_block = auth_src.split("def _revoke_platform_token(", 1)[1].split("\ndef ", 1)[0]
+        self.assertIn("raw_connection()", revoke_block)
 
     def test_round7_static_guards(self):
         item_docs = (API_APP / "agendas" / "item_documents.py").read_text(encoding="utf-8")

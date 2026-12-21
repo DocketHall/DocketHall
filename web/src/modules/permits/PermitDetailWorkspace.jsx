@@ -803,30 +803,30 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                 >
                   <div className="field">
                     <label htmlFor="permitdetailworkspace-applicant-name">Applicant Name *</label>
-                    <input id="permitdetailworkspace-applicant-name" required value={details.applicant_name} onChange={(e) => setDetails(d => ({ ...d, applicant_name: e.target.value }))} />
+                    <input id="permitdetailworkspace-applicant-name" required value={details.applicant_name} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, applicant_name: value })); }} />
                   </div>
                   <div className="row">
                     <div className="field" style={{ flex: 1 }}>
                       <label htmlFor="permitdetailworkspace-email">Email</label>
-                      <input id="permitdetailworkspace-email" type="email" autoComplete="email" value={details.applicant_email} onChange={(e) => setDetails(d => ({ ...d, applicant_email: e.target.value }))} />
+                      <input id="permitdetailworkspace-email" type="email" autoComplete="email" value={details.applicant_email} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, applicant_email: value })); }} />
                     </div>
                     <div className="field" style={{ flex: 1 }}>
                       <label htmlFor="permitdetailworkspace-phone">Phone</label>
-                      <input id="permitdetailworkspace-phone" value={details.applicant_phone} onChange={(e) => setDetails(d => ({ ...d, applicant_phone: e.target.value }))} />
+                      <input id="permitdetailworkspace-phone" value={details.applicant_phone} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, applicant_phone: value })); }} />
                     </div>
                   </div>
                   <div className="field">
                     <label htmlFor="permitdetailworkspace-permit-permit-kind-annual-li">{permit.permit_kind === 'annual_license' ? 'Location / Rack / Resident Address' : 'Land Address'}</label>
-                    <input id="permitdetailworkspace-permit-permit-kind-annual-li" value={details.property_address} onChange={(e) => setDetails(d => ({ ...d, property_address: e.target.value }))} />
+                    <input id="permitdetailworkspace-permit-permit-kind-annual-li" value={details.property_address} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, property_address: value })); }} />
                   </div>
                   <div className="row">
                     <div className="field" style={{ flex: 1 }}>
                       <label htmlFor="permitdetailworkspace-permit-permit-kind-annual-li-2">{permit.permit_kind === 'annual_license' ? 'Beach / Zone' : 'Building Name'}</label>
-                      <input id="permitdetailworkspace-permit-permit-kind-annual-li-2" value={details.building_name} onChange={(e) => setDetails(d => ({ ...d, building_name: e.target.value }))} />
+                      <input id="permitdetailworkspace-permit-permit-kind-annual-li-2" value={details.building_name} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, building_name: value })); }} />
                     </div>
                     <div className="field" style={{ flex: 1 }}>
                       <label htmlFor="permitdetailworkspace-permit-permit-kind-annual-li-3">{permit.permit_kind === 'annual_license' ? 'Rack / Slot / Tag #' : 'Suite / Unit ID'}</label>
-                      <input id="permitdetailworkspace-permit-permit-kind-annual-li-3" value={details.suite_name} onChange={(e) => setDetails(d => ({ ...d, suite_name: e.target.value }))} />
+                      <input id="permitdetailworkspace-permit-permit-kind-annual-li-3" value={details.suite_name} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, suite_name: value })); }} />
                     </div>
                   </div>
                   {permit.permit_kind !== 'annual_license' && (
@@ -834,11 +834,11 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                       <div className="row">
                         <div className="field" style={{ flex: 1 }}>
                           <label htmlFor="permitdetailworkspace-parcel-id">Parcel ID</label>
-                          <input id="permitdetailworkspace-parcel-id" value={details.parcel_id} onChange={(e) => setDetails(d => ({ ...d, parcel_id: e.target.value }))} />
+                          <input id="permitdetailworkspace-parcel-id" value={details.parcel_id} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, parcel_id: value })); }} />
                         </div>
                         <div className="field" style={{ flex: 1 }}>
                           <label htmlFor="permitdetailworkspace-owner-name">Owner Name</label>
-                          <input id="permitdetailworkspace-owner-name" value={details.owner_name} onChange={(e) => setDetails(d => ({ ...d, owner_name: e.target.value }))} />
+                          <input id="permitdetailworkspace-owner-name" value={details.owner_name} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, owner_name: value })); }} />
                         </div>
                       </div>
                       {registeredContractors.length > 0 && (
@@ -869,26 +869,26 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                       <div className="row">
                         <div className="field" style={{ flex: 1 }}>
                           <label htmlFor="permitdetailworkspace-contractor-name">Contractor Name</label>
-                          <input id="permitdetailworkspace-contractor-name" value={details.contractor_name} onChange={(e) => setDetails(d => ({ ...d, contractor_name: e.target.value }))} />
+                          <input id="permitdetailworkspace-contractor-name" value={details.contractor_name} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, contractor_name: value })); }} />
                         </div>
                         <div className="field" style={{ flex: 1 }}>
                           <label htmlFor="permitdetailworkspace-contractor-license">Contractor License #</label>
-                          <input id="permitdetailworkspace-contractor-license" value={details.contractor_license} onChange={(e) => setDetails(d => ({ ...d, contractor_license: e.target.value }))} />
+                          <input id="permitdetailworkspace-contractor-license" value={details.contractor_license} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, contractor_license: value })); }} />
                         </div>
                       </div>
                       <div className="field">
                         <label htmlFor="permitdetailworkspace-estimated-value">Estimated Value</label>
-                        <input id="permitdetailworkspace-estimated-value" value={details.estimated_value} onChange={(e) => setDetails(d => ({ ...d, estimated_value: e.target.value }))} />
+                        <input id="permitdetailworkspace-estimated-value" value={details.estimated_value} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, estimated_value: value })); }} />
                       </div>
                     </>
                   )}
                   <div className="field">
                     <label htmlFor="permitdetailworkspace-project-name">Project Name</label>
-                    <input id="permitdetailworkspace-project-name" value={details.project_name} onChange={(e) => setDetails(d => ({ ...d, project_name: e.target.value }))} />
+                    <input id="permitdetailworkspace-project-name" value={details.project_name} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, project_name: value })); }} />
                   </div>
                   <div className="field">
                     <label htmlFor="permitdetailworkspace-permit-permit-kind-annual-li-4">{permit.permit_kind === 'annual_license' ? 'Vessel / Item Details' : 'Project Description'}</label>
-                    <textarea id="permitdetailworkspace-permit-permit-kind-annual-li-4" rows={3} value={details.project_description} onChange={(e) => setDetails(d => ({ ...d, project_description: e.target.value }))} />
+                    <textarea id="permitdetailworkspace-permit-permit-kind-annual-li-4" rows={3} value={details.project_description} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, project_description: value })); }} />
                   </div>
                   <div className="actions">
                     <button type="submit" className="btn sm primary" disabled={busy}>Save Details</button>

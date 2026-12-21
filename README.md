@@ -54,7 +54,7 @@ Once running:
 - **Public Portal:** <http://localhost:8080>
 - **Permits Portal:** <http://localhost:8080/portal>
 - **City Code:** <http://localhost:8080/code>
-- **Workspace:** <http://localhost:8080/app> (default first-run login: `admin` / `admin` — change immediately)
+- **Workspace:** <http://localhost:8080/app> (first-run login: `admin`, with the random password that `deploy.sh` writes to `.initial-admin-password`, or `/etc/civicdesk/initial-admin-password` on a VPS install)
 
 For production VPS deployment (automatic Caddy HTTPS, `ufw` + `fail2ban`, `unattended-upgrades`, offsite backups) and environment configuration, see the **[Self-Hosting Guide](docs/SELF_HOSTING.md)**.
 

@@ -24,7 +24,7 @@ import { InlineEditable } from './InlineEditable.jsx';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
 
-const USERS_TABS = ['directory', 'add'];
+const USERS_TABS = ['directory', 'add', 'security'];
 
 const MODULE_LABELS = {
   core: 'Core & Settings',
@@ -48,6 +48,7 @@ function moduleTitle(modId) {
 export default function UsersPage({ me, permissionsCatalog = [], initialTab = '' }) {
   const [tab, setTab] = useUrlTab('users', USERS_TABS, 'directory', initialTab);
   const [users, setUsers] = useState([]);
+  const [loadError, setLoadError] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
@@ -93,13 +94,19 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
   }, [users, userSearch, roleFilter]);
 
   const loadUsers = useCallback(async () => {
-    const list = await api('/api/users');
-    setUsers(Array.isArray(list) ? list : []);
+    try {
+      const list = await api('/api/users');
+      setUsers(Array.isArray(list) ? list : []);
+      setLoadError('');
+    } catch (error) {
+      setLoadError(error.message);
+      throw error;
+    }
   }, []);
 
   useEffect(() => {
-    loadUsers().catch(e => showToast(e.message, 'error'));
-  }, [loadUsers, showToast]);
+    loadUsers().catch(() => {});
+  }, [loadUsers]);
 
   useEffect(() => {
     const onAiAction = () => loadUsers().catch(() => {});
@@ -168,6 +175,23 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
     }
   };
 
+  const changeRole = async (u, nextRole) => {
+    const grants = (u.permissions || []).length;
+    const ok = await confirmAction({
+      title: 'Change user type',
+      message: `Change ${u.username} from ${ROLE_LABELS[u.role] || u.role} to ${ROLE_LABELS[nextRole] || nextRole}?${grants ? ` Their ${grants} extra module grant(s) will be removed.` : ''}`,
+      confirmLabel: 'Change User Type',
+      danger: false,
+    });
+    if (!ok) return;
+    try {
+      await api(`/api/users/${u.id}`, { method: 'PATCH', body: JSON.stringify({ role: nextRole }) });
+      await loadUsers();
+    } catch (error) {
+      showToast(error.message, 'error');
+    }
+  };
+
   return (
     <section id="section-users">
       <h1>Manage Users</h1>
@@ -210,6 +234,11 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
         <button role="tab" aria-selected={tab === 'add'} tabIndex={tab === 'add' ? 0 : -1} type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
           + Add User
         </button>
+        {!me?.is_platform_support && (
+          <button role="tab" aria-selected={tab === 'security'} tabIndex={tab === 'security' ? 0 : -1} type="button" className={`btn sm${tab === 'security' ? ' active' : ''}`} onClick={() => setTab('security')}>
+            Two-Factor Sign-In
+          </button>
+        )}
       </div>
 
       {tab === 'add' && (
@@ -302,6 +331,14 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
       </div>
       )}
 
+      {tab === 'security' && !me?.is_platform_support && (
+        <TwoFactorCard
+          enabled={Boolean(users.find((u) => u.id === me?.id)?.totp_enabled)}
+          loaded={users.length > 0}
+          onChanged={loadUsers}
+        />
+      )}
+
       {tab === 'directory' && (
       <div className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.75rem', marginBottom: '.85rem' }}>
@@ -346,7 +383,14 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
             </tr>
           </thead>
           <tbody>
-            {filteredUsers.length === 0 ? (
+            {loadError ? (
+              <tr>
+                <td colSpan={8} role="alert" className="error-msg">
+                  Could not load users: {loadError}{' '}
+                  <button type="button" className="btn sm" onClick={() => loadUsers().catch(() => {})}>Try again</button>
+                </td>
+              </tr>
+            ) : filteredUsers.length === 0 ? (
               <tr><td colSpan={8} className="muted">No users match your search or filter.</td></tr>
             ) : filteredUsers.map(u => {
               const isSelf = me && u.id === me.id;
@@ -420,17 +464,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                         value={u.role}
                         aria-label={`User type for ${u.username}`}
                         style={{ padding: '.25rem .45rem', fontSize: '.85rem' }}
-                        onChange={async (e) => {
-                          try {
-                            await api(`/api/users/${u.id}`, {
-                              method: 'PATCH',
-                              body: JSON.stringify({ role: e.target.value }),
-                            });
-                            await loadUsers();
-                          } catch (error) {
-                            showToast(error.message, 'error');
-                          }
-                        }}
+                        onChange={(e) => changeRole(u, e.target.value)}
                       >
                         <option value="council_member">Council Member</option>
                         <option value="admin_staff">Administrative Staff</option>
@@ -489,6 +523,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                     <span className={`badge ${u.is_active ? 'active' : 'disabled'}`}>
                       {u.is_active ? 'Active' : 'Disabled'}
                     </span>
+                    {u.totp_enabled && <span className="badge" title="Two-factor sign-in is on" style={{ marginLeft: '.35rem' }}>2FA</span>}
                   </td>
                   <td data-label="Last Login">{formatDate(u.last_login_at)}</td>
                   <td data-label="Actions">
@@ -499,11 +534,21 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                           className="btn sm"
                           aria-label={`${u.is_active ? 'Disable' : 'Enable'} user ${u.username}`}
                           onClick={async () => {
-                            await api(`/api/users/${u.id}`, {
-                              method: 'PATCH',
-                              body: JSON.stringify({ is_active: !u.is_active }),
-                            });
-                            await loadUsers();
+                            if (u.is_active && !(await confirmAction({
+                              title: 'Disable user',
+                              message: `Disable "${u.username}"? They are signed out immediately and cannot sign in until enabled again.`,
+                              confirmLabel: 'Disable User',
+                              danger: true,
+                            }))) return;
+                            try {
+                              await api(`/api/users/${u.id}`, {
+                                method: 'PATCH',
+                                body: JSON.stringify({ is_active: !u.is_active }),
+                              });
+                              await loadUsers();
+                            } catch (error) {
+                              showToast(`"${u.username}" was not changed: ${error.message}`, 'error');
+                            }
                           }}
                         >
                           {u.is_active ? 'Disable' : 'Enable'}
@@ -527,27 +572,43 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                           Verify Email
                         </button>
                       )}
-                      <button
-                        type="button"
-                        className="btn sm"
-                        aria-label={`Reset password for ${u.username}`}
-                        onClick={async () => {
-                          const res = await api(`/api/users/${u.id}/reset-password`, { method: 'POST' });
-                          setPwBanner({ username: res.username, password: res.generated_password });
-                          setCopied(false);
-                        }}
-                      >
-                        Reset Password
-                      </button>
-                      {!isSelf && (
+                      {!isSelf && u.role !== 'admin' && (
+                        <button
+                          type="button"
+                          className="btn sm"
+                          aria-label={`Reset password for ${u.username}`}
+                          onClick={async () => {
+                            if (!(await confirmAction({
+                              title: 'Reset password',
+                              message: `Reset the password for "${u.username}"? Their current password stops working and they are signed out.`,
+                              confirmLabel: 'Reset Password',
+                              danger: true,
+                            }))) return;
+                            try {
+                              const res = await api(`/api/users/${u.id}/reset-password`, { method: 'POST' });
+                              setPwBanner({ username: res.username, password: res.generated_password });
+                              setCopied(false);
+                            } catch (error) {
+                              showToast(`Password was not reset: ${error.message}`, 'error');
+                            }
+                          }}
+                        >
+                          Reset Password
+                        </button>
+                      )}
+                      {!isSelf && u.role !== 'admin' && (
                         <button
                           type="button"
                           className="btn sm danger"
                           aria-label={`Remove user ${u.username}`}
                           onClick={async () => {
                             if (!(await confirmAction(`Remove user "${u.username}"? This cannot be undone.`))) return;
-                            await api(`/api/users/${u.id}`, { method: 'DELETE' });
-                            await loadUsers();
+                            try {
+                              await api(`/api/users/${u.id}`, { method: 'DELETE' });
+                              await loadUsers();
+                            } catch (error) {
+                              showToast(`"${u.username}" was not removed: ${error.message}`, 'error');
+                            }
                           }}
                         >
                           Remove
@@ -635,5 +696,101 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
         </ModalDialog>
       )}
     </section>
+  );
+}
+
+/** Turn two-factor sign-in on or off for the signed-in administrator. */
+function TwoFactorCard({ enabled, loaded, onChanged }) {
+  const [setup, setSetup] = useState(null);
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const showToast = useToast();
+
+  // A wrong password answers 401 here, which must not be mistaken for an expired session.
+  const post = (path, body) => api(path, {
+    method: 'POST',
+    skipAuthRedirect: true,
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+
+  const run = async (fn) => {
+    setBusy(true);
+    setError('');
+    try {
+      await fn();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submit = (e) => {
+    e.preventDefault();
+    run(async () => {
+      await post(`/api/auth/totp/${enabled ? 'disable' : 'enable'}`, { password, code: code.trim() });
+      setSetup(null);
+      setPassword('');
+      setCode('');
+      showToast(enabled ? 'Two-factor sign-in is off.' : 'Two-factor sign-in is on. Other sessions were signed out.', 'success');
+      await onChanged().catch(() => {});
+    });
+  };
+
+  return (
+    <div className="card" style={{ maxWidth: 620 }}>
+      <h2>Two-Factor Sign-In for Your Account</h2>
+      <p className="muted">
+        Adds a 6-digit code from an authenticator app to your password. Status:{' '}
+        <span className={`badge ${enabled ? 'active' : 'draft'}`}>{!loaded ? 'Loading…' : enabled ? 'On' : 'Off'}</span>
+      </p>
+      {!enabled && !setup && (
+        <button
+          type="button"
+          className="btn primary"
+          disabled={busy || !loaded}
+          onClick={() => run(async () => setSetup(await post('/api/auth/totp/setup')))}
+        >
+          Set Up Two-Factor Sign-In
+        </button>
+      )}
+      {!enabled && setup && (
+        <div>
+          <p>1. Scan this code with an authenticator app, or type the key into it.</p>
+          {setup.qr_svg && (
+            <img
+              src={`data:image/svg+xml;utf8,${encodeURIComponent(setup.qr_svg)}`}
+              alt="QR code for your authenticator app. The same key is shown as text below."
+              width={180}
+              height={180}
+              style={{ background: '#fff', padding: 8 }}
+            />
+          )}
+          <p>Key: <code style={{ wordBreak: 'break-all' }}>{setup.secret}</code></p>
+          <p className="muted">
+            Keep a copy of this key somewhere safe. If you lose your phone, you need it to set up the app again.
+          </p>
+          <p>2. Enter your password and the code the app shows.</p>
+        </div>
+      )}
+      {(enabled || setup) && (
+        <form onSubmit={submit}>
+          <div className="field">
+            <label htmlFor="totp-password">Password</label>
+            <input id="totp-password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="totp-code">6-digit code</label>
+            <input id="totp-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={16} required value={code} onChange={(e) => setCode(e.target.value)} />
+          </div>
+          <button type="submit" className={`btn ${enabled ? 'danger' : 'primary'}`} disabled={busy}>
+            {enabled ? 'Turn Off Two-Factor Sign-In' : 'Turn On Two-Factor Sign-In'}
+          </button>
+        </form>
+      )}
+      {error && <div className="error-msg" role="alert">{error}</div>}
+    </div>
   );
 }

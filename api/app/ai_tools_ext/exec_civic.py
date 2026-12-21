@@ -165,24 +165,6 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
             {"tool": name, "summary": f"Updated todo '{row[1]}' ({row[2]})", "route": "/app/backlog"},
         )
 
-    if name == "assign_todo_to_agenda":
-        tid, ag_id = int(args["todo_id"]), int(args["agenda_id"])
-        sec = str(args.get("section_name") or "New Business").strip() or "New Business"
-        err = _check_agenda_mutable(conn, ag_id)
-        if err:
-            return {"ok": False, "error": err}, None
-        next_pos = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s", (ag_id,)).fetchone()[0]
-        row = conn.execute(
-            "UPDATE agenda_items SET agenda_id = %s, section = %s, position = %s WHERE id = %s AND agenda_id IS NULL RETURNING id, title",
-            (ag_id, sec, next_pos, tid),
-        ).fetchone()
-        if not row:
-            return {"ok": False, "error": f"Backlog todo #{tid} not found"}, None
-        return (
-            {"ok": True, "item_id": row[0], "agenda_id": ag_id, "title": row[1]},
-            {"tool": name, "summary": f"Assigned '{row[1]}' to agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
-        )
-
     if name == "list_council_submissions":
         from ..auth import has_permission
         lim = max(1, min(int(args.get("limit") or 12), 25))
@@ -289,49 +271,6 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
             {"tool": name, "summary": f"Updated agenda proposal '{new_title}'", "route": "/app/council"},
         )
 
-    if name == "decide_council_submission":
-        sid = int(args["submission_id"])
-        dec = str(args["decision"]).strip().lower()
-        if dec not in ("accept", "decline"):
-            return {"ok": False, "error": "Invalid decision. Must be 'accept' or 'decline'."}, None
-        note = str(args.get("review_note") or "").strip()
-        sub = conn.execute("SELECT id, title, description, section, recommended_motion, fiscal_impact, status FROM council_submissions WHERE id = %s FOR UPDATE", (sid,)).fetchone()
-        if not sub:
-            return {"ok": False, "error": f"Submission #{sid} not found"}, None
-        if sub[6] != "pending":
-            return {"ok": False, "error": f"Submission #{sid} has already been {sub[6]}"}, None
-        from ..auth import db_user_id
-        actor_uid = db_user_id(user)
-        if dec == "decline":
-            conn.execute(
-                "UPDATE council_submissions SET status = 'declined', reviewed_by = %s, reviewed_username = %s, review_note = %s, reviewed_at = now() WHERE id = %s",
-                (actor_uid, username, note, sid),
-            )
-            return (
-                {"ok": True, "submission_id": sid, "status": "declined"},
-                {"tool": name, "summary": f"Declined submission '{sub[1]}'", "route": "/app/council"},
-            )
-        ag_id = int(args["agenda_id"])
-        err = _check_agenda_mutable(conn, ag_id)
-        if err:
-            return {"ok": False, "error": err}, None
-        next_pos = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s", (ag_id,)).fetchone()[0]
-        it = conn.execute(
-            "INSERT INTO agenda_items (agenda_id, position, section, title, description, recommended_motion, fiscal_impact) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
-            (ag_id, next_pos, sub[3] or "New Business", sub[1], sub[2], sub[4], sub[5]),
-        ).fetchone()
-        conn.execute(
-            "UPDATE council_submissions SET status = 'accepted', accepted_agenda_id = %s, accepted_item_id = %s, reviewed_by = %s, reviewed_username = %s, review_note = %s, reviewed_at = now() WHERE id = %s",
-            (ag_id, it[0], actor_uid, username, note, sid),
-        )
-        from ..agendas.helpers import _touch_agenda
-        _touch_agenda(conn, ag_id)
-        return (
-            {"ok": True, "submission_id": sid, "status": "accepted", "agenda_id": ag_id, "item_id": it[0]},
-            {"tool": name, "summary": f"Accepted submission '{sub[1]}' onto agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
-        )
-
     if name == "archive_item_to_records":
         from ..auth import has_permission, is_demo_mode
         from ..registry import is_module_enabled
@@ -405,38 +344,6 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         return (
             {"ok": True, "inspection_id": row[0], "inspection_type": row[1], "result": row[2]},
             {"tool": name, "summary": f"Updated inspection #{row[0]} ({row[1]}: {row[2]})", "route": "/app/field-inspector"},
-        )
-
-    if name == "add_permit_fee":
-        import math
-        pnum = str(args["permit_number"]).strip()
-        p = conn.execute("SELECT id, status FROM permits WHERE permit_number = %s FOR UPDATE", (pnum,)).fetchone()
-        if not p:
-            return {"ok": False, "error": f"Permit {pnum} not found"}, None
-        p_status = (p[1] or "").strip().lower()
-        if p_status in {"denied", "withdrawn", "expired", "closed"}:
-            return {"ok": False, "error": f"Cannot modify fee ledger on a {p_status} permit"}, None
-        try:
-            amt = float(args["amount_dollars"])
-        except (TypeError, ValueError):
-            return {"ok": False, "error": "Invalid amount_dollars"}, None
-        if not math.isfinite(amt) or amt <= 0 or amt > 1_000_000.0:
-            return {"ok": False, "error": "amount_dollars must be a finite value between $0.01 and $1,000,000"}, None
-        cents = int(round(amt * 100))
-        etype = str(args.get("entry_type") or "fee").strip().lower()
-        if etype not in {"fee", "payment", "refund", "waiver", "adjustment"}:
-            return {"ok": False, "error": f"Invalid entry_type '{etype}'"}, None
-        desc = str(args["description"]).strip()
-        notes = str(args.get("notes") or "").strip()
-        row = conn.execute(
-            "INSERT INTO permit_fee_entries (permit_id, entry_type, description, amount_cents, recorded_by, notes) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
-            (p[0], etype, desc, cents, username, notes),
-        ).fetchone()
-        from ..permits import _sync_permit_fee_totals
-        _sync_permit_fee_totals(conn, p[0])
-        return (
-            {"ok": True, "fee_entry_id": row[0], "permit_number": pnum, "amount_cents": cents},
-            {"tool": name, "summary": f"Added ${cents / 100:.2f} {etype} to {pnum}", "route": "/app/permits-review"},
         )
 
     if name == "send_permit_message":
@@ -685,41 +592,6 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
             {"tool": name, "summary": f"Updated work order {row[1]} ({row[2]})", "route": "/app/complaints-manage"},
         )
 
-    if name == "update_foia_request":
-        from ..records import FOIA_STATUSES
-        rnum = str(args["request_number"]).strip()
-        sets, params = [sql.SQL("updated_at = now()")], []
-        foia_status = None
-        if args.get("status") is not None:
-            foia_status = str(args["status"]).strip().lower()
-            if foia_status not in FOIA_STATUSES:
-                return {"ok": False, "error": f"Invalid status '{foia_status}'. Must be one of: {', '.join(FOIA_STATUSES)}"}, None
-            sets.append(sql.SQL("status = %s"))
-            params.append(foia_status)
-        for k in ("assigned_to", "response_notes"):
-            if args.get(k) is not None:
-                sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
-                params.append(str(args[k]).strip())
-        fee_val = args.get("fee_estimate") if args.get("fee_estimate") is not None else args.get("estimated_fee")
-        if fee_val is not None:
-            sets.append(sql.SQL("fee_estimate = %s"))
-            params.append(str(fee_val).strip())
-        if foia_status in {"fulfilled", "denied"}:
-            sets.append(sql.SQL("fulfilled_at = now()"))
-        params.append(rnum)
-        row = conn.execute(
-            sql.SQL("UPDATE public_records_requests SET {} WHERE request_number = %s RETURNING id, request_number, status").format(
-                sql.SQL(", ").join(sets)
-            ),
-            tuple(params),
-        ).fetchone()
-        if not row:
-            return {"ok": False, "error": f"FOIA request {rnum} not found"}, None
-        return (
-            {"ok": True, "request_id": row[0], "request_number": row[1], "status": row[2]},
-            {"tool": name, "summary": f"Updated FOIA {row[1]} ({row[2]})", "route": "/app/records-repo"},
-        )
-
     if name == "update_public_record":
         did = int(args["doc_id"])
         sets, params = [sql.SQL("updated_at = now()")], []
@@ -778,66 +650,6 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         return (
             {"ok": True, "section_id": row[0], "section_number": snum, "title": title},
             {"tool": name, "summary": f"Created code section {snum}: {title}", "route": "/app/codification"},
-        )
-
-    if name == "update_code_section":
-        sid = args.get("section_id")
-        snum = str(args.get("section_number") or "").strip()
-        if sid is None and not snum:
-            return {"ok": False, "error": "Either section_id or section_number is required"}, None
-        if sid is not None:
-            matches = conn.execute(
-                "SELECT id, section_number, title, body, ordinance_ref, effective_date "
-                "FROM code_sections WHERE id = %s",
-                (int(sid),),
-            ).fetchall()
-        else:
-            matches = conn.execute(
-                "SELECT id, section_number, title, body, ordinance_ref, effective_date "
-                "FROM code_sections WHERE LOWER(section_number) = LOWER(%s) LIMIT 2",
-                (snum,),
-            ).fetchall()
-        if not matches:
-            return {"ok": False, "error": "Code section not found"}, None
-        if len(matches) > 1:
-            return {"ok": False, "error": f"Multiple code sections match '{snum}'; specify section_id"}, None
-        target_id, _, _, prev_body, prev_ord, prev_eff = matches[0]
-        sets, params = [sql.SQL("updated_at = now()")], []
-        for k in ("title", "body", "summary", "ordinance_ref"):
-            if args.get(k) is not None:
-                sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
-                params.append(str(args[k]).strip())
-        if args.get("is_published") is not None:
-            sets.append(sql.SQL("is_published = %s"))
-            params.append(bool(args["is_published"]))
-        params.append(target_id)
-        row = conn.execute(
-            sql.SQL(
-                "UPDATE code_sections SET {} WHERE id = %s "
-                "RETURNING id, section_number, title, body, ordinance_ref, effective_date"
-            ).format(sql.SQL(", ").join(sets)),
-            tuple(params),
-        ).fetchone()
-        if not row:
-            return {"ok": False, "error": "Code section not found"}, None
-        if any(args.get(k) is not None for k in ("body", "title", "ordinance_ref")):
-            conn.execute(
-                "INSERT INTO code_revisions "
-                "(section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                (
-                    target_id,
-                    row[4] if row[4] is not None else (prev_ord or ""),
-                    row[5] if row[5] is not None else (prev_eff or ""),
-                    "Section updated via AI assistant",
-                    prev_body or "",
-                    row[3] if row[3] is not None else (prev_body or ""),
-                    username,
-                ),
-            )
-        return (
-            {"ok": True, "section_id": row[0], "section_number": row[1], "title": row[2]},
-            {"tool": name, "summary": f"Updated code section {row[1]}: {row[2]}", "route": "/app/codification"},
         )
 
     if name == "update_calendar_event":

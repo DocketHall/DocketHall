@@ -46,7 +46,11 @@ load_stack_env_defaults() {
             FRONTEND_SUBNET TRUSTED_PROXIES FORWARDED_ALLOW_IPS \
             WEB_TRUSTED_PROXIES TRUST_DOCKER_HOST_GATEWAY \
             DEFAULT_FEE_SCHEDULE_URL DEFAULT_FEE_SCHEDULE_LABEL \
-            SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_SENDER_EMAIL MANAGED_HOSTING; do
+            SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_SENDER_EMAIL MANAGED_HOSTING \
+            DAILY_DIGEST_ENABLED PLATFORM_SUPPORT_USERNAME CIVICDESK_GITHUB_REPO \
+            CIVICDESK_UPGRADE_SOURCE CIVICDESK_SECRET_PREFIX \
+            PLATFORM_ADMIN_TOKEN_FILE SESSION_SECRET_FILE SECRETS_ENCRYPTION_KEY_FILE \
+            SMTP_PASSWORD_FILE GEMINI_API_KEY_FILE PLATFORM_SUPPORT_PASSWORD_FILE; do
     if [ -n "${!_k+x}" ]; then
       eval "_PRE_${_k}=\"\${!_k}\""
       _saved_vars="${_saved_vars} ${_k}"
@@ -79,6 +83,12 @@ if [ -z "${CIVICDESK_SECRET_PREFIX+x}" ]; then
   fi
 fi
 export CIVICDESK_SECRET_PREFIX
+# Env files written by older installers do not record the port: keep the one the
+# running stack already publishes, or the host's reverse proxy loses the site.
+if [ -z "${CIVICDESK_PORT:-}" ] && command -v docker >/dev/null 2>&1; then
+  CIVICDESK_PORT="$(docker service inspect --format '{{range .Endpoint.Ports}}{{.PublishedPort}} {{end}}' "${STACK_NAME}_web" 2>/dev/null | awk '{print $1; exit}' || true)"
+  if ! [[ "$CIVICDESK_PORT" =~ ^[0-9]+$ ]]; then CIVICDESK_PORT=""; fi
+fi
 export CIVICDESK_PORT="${CIVICDESK_PORT:-8080}"
 export S3_REPLICAS="${S3_REPLICAS:-1}"
 export CIVICDESK_TAG="${CIVICDESK_TAG:-latest}"

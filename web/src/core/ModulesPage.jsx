@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
+import { confirmAction } from './ConfirmDialog.jsx';
 import ServiceIcon from './ServiceIcon.jsx';
 import { useToast } from './toast.jsx';
 
@@ -24,7 +25,8 @@ export default function ModulesPage({ onModulesChanged }) {
   const [modules, setModules] = useState([]);
   const [presets, setPresets] = useState([]);
   const [expanded, setExpanded] = useState({});
-  const [busyId, setBusyId] = useState(null);
+  const [busyIds, setBusyIds] = useState(() => new Set());
+  const [loadError, setLoadError] = useState('');
   const [busyPreset, setBusyPreset] = useState('');
   const showToast = useToast();
 
@@ -34,12 +36,23 @@ export default function ModulesPage({ onModulesChanged }) {
       api('/api/modules/admin/presets').catch(() => []),
     ]);
     setModules(Array.isArray(list) ? list : []);
+    setLoadError('');
     setPresets(Array.isArray(presetList) ? presetList : []);
   }, []);
 
-  useEffect(() => {
-    loadAll().catch(e => showToast(e.message, 'error'));
-  }, [loadAll, showToast]);
+  const reload = useCallback(
+    () => loadAll().catch((e) => setLoadError(e.message || 'Could not load modules.')),
+    [loadAll],
+  );
+
+  useEffect(() => { reload(); }, [reload]);
+
+  const setBusy = (id, busy) => setBusyIds((prev) => {
+    const next = new Set(prev);
+    if (busy) next.add(id);
+    else next.delete(id);
+    return next;
+  });
 
   useEffect(() => {
     const onAiAction = () => loadAll().catch(() => {});
@@ -47,42 +60,65 @@ export default function ModulesPage({ onModulesChanged }) {
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [loadAll]);
 
+  const applyModule = (list, id) => {
+    const fresh = (Array.isArray(list) ? list : []).find((m) => m.id === id);
+    if (fresh) setModules((prev) => prev.map((m) => (m.id === id ? { ...m, enabled: fresh.enabled } : m)));
+  };
+
   const handleToggle = async (mod) => {
-    setBusyId(mod.id);
+    if (mod.enabled && !(await confirmAction({
+      title: `Disable ${mod.name}?`,
+      message: `${mod.name} disappears from the public site and the staff menu. Its records are kept.`,
+      confirmLabel: 'Disable',
+      danger: true,
+    }))) return;
+    setBusy(mod.id, true);
     try {
       const updated = await api(`/api/modules/admin/${mod.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ enabled: !mod.enabled }),
       });
-      setModules(Array.isArray(updated) ? updated : []);
+      applyModule(updated, mod.id);
       showToast(`${mod.name} ${!mod.enabled ? 'enabled' : 'disabled'}`, 'ok');
       await onModulesChanged?.();
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
-      setBusyId(null);
+      setBusy(mod.id, false);
     }
   };
 
   const handleFeatureToggle = async (mod, feat) => {
     const key = `${mod.id}:${feat.key}`;
-    setBusyId(key);
+    setBusy(key, true);
     try {
       const updated = await api(`/api/modules/admin/${mod.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ features: { [feat.key]: !feat.enabled } }),
       });
-      setModules(Array.isArray(updated) ? updated : []);
+      const fresh = (Array.isArray(updated) ? updated : []).find((m) => m.id === mod.id);
+      const enabled = fresh?.features?.find((f) => f.key === feat.key)?.enabled ?? !feat.enabled;
+      // Only this feature: another toggle may still be saving, and its answer may arrive out of order.
+      setModules((prev) => prev.map((m) => (m.id !== mod.id ? m : {
+        ...m,
+        features: m.features.map((f) => (f.key === feat.key ? { ...f, enabled } : f)),
+      })));
       showToast(`${feat.label} ${!feat.enabled ? 'enabled' : 'disabled'}`, 'ok');
       await onModulesChanged?.();
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
-      setBusyId(null);
+      setBusy(key, false);
     }
   };
 
   const handleApplyPreset = async (preset) => {
+    if (!(await confirmAction({
+      title: `Apply "${preset.label}"?`,
+      message: 'This replaces your current choice of modules and capabilities. Modules outside the preset are turned off. No records are deleted.',
+      confirmLabel: 'Apply preset',
+      danger: true,
+    }))) return;
     setBusyPreset(preset.id);
     try {
       const updated = await api('/api/modules/admin/preset', {
@@ -102,6 +138,11 @@ export default function ModulesPage({ onModulesChanged }) {
   return (
     <section id="section-modules">
       <h1>Manage Modules</h1>
+      {loadError && (
+        <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
+          {loadError} <button type="button" className="btn sm" onClick={reload}>Try again</button>
+        </div>
+      )}
 
       {presets.length > 0 && (
         <div className="card">
@@ -183,6 +224,8 @@ export default function ModulesPage({ onModulesChanged }) {
                         <button
                           type="button"
                           className="btn sm"
+                          aria-expanded={isOpen}
+                          aria-label={`${isOpen ? 'Hide' : 'Configure'} ${m.name} capabilities (${onCount} of ${feats.length} on)`}
                           onClick={() => setExpanded(prev => ({ ...prev, [m.id]: !prev[m.id] }))}
                         >
                           {isOpen ? 'Hide' : 'Configure'} ({onCount}/{feats.length})
@@ -200,7 +243,8 @@ export default function ModulesPage({ onModulesChanged }) {
                       <button
                         type="button"
                         className={`btn sm${m.enabled ? ' danger' : ' primary'}`}
-                        disabled={busyId === m.id}
+                        aria-label={`${m.enabled ? 'Disable' : 'Enable'} ${m.name}`}
+                        disabled={busyIds.has(m.id)}
                         onClick={() => handleToggle(m)}
                       >
                         {m.enabled ? 'Disable' : 'Enable'}
@@ -228,10 +272,11 @@ export default function ModulesPage({ onModulesChanged }) {
                                 cursor: 'pointer',
                               }}
                             >
-                              <input aria-label="Select modules option"
+                              <input
                                 type="checkbox"
+                                aria-label={f.label}
                                 checked={!!f.enabled}
-                                disabled={busyId === `${m.id}:${f.key}`}
+                                disabled={busyIds.has(`${m.id}:${f.key}`)}
                                 onChange={() => handleFeatureToggle(m, f)}
                                 style={{ width: 'auto', marginTop: '.2rem' }}
                               />
