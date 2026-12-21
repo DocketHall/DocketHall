@@ -17,6 +17,7 @@
 
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ROLE_LABELS } from './api.js';
+import ServiceIcon from './ServiceIcon.jsx';
 
 function getInitials(user) {
   const name = String(user?.full_name || user?.username || user?.email || 'U').trim();
@@ -107,10 +108,12 @@ export default function AccountMenu({
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '.15rem' }}>
             <a className="account-menu-item" href="/app#my-account" onClick={() => setOpen(false)}>
-              My Account
+              <ServiceIcon id="account" size={16} />
+              <span>My Account</span>
             </a>
             <a className="account-menu-item" href="/app#my-permits" onClick={() => setOpen(false)}>
-              My Permits
+              <ServiceIcon id="permits" size={16} />
+              <span>My Permits</span>
             </a>
             {inWorkspace ? (
               <a className="account-menu-item" href="/" onClick={() => setOpen(false)}>
@@ -118,7 +121,8 @@ export default function AccountMenu({
               </a>
             ) : (
               <a className="account-menu-item" href="/app" onClick={() => setOpen(false)}>
-                {isStaff ? 'Go to Staff Workspace' : 'Go to Workspace'}
+                <ServiceIcon id="workspace" size={16} />
+                <span>{isStaff ? 'Go to Staff Workspace' : 'Go to Workspace'}</span>
               </a>
             )}
             {onChangePassword && (

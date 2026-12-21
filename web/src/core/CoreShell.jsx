@@ -543,7 +543,7 @@ export default function CoreShell() {
       if (hash.split('?')[0] === 'my-account/contractor') {
         return { groupLabel: 'Licensing & Contractors', itemLabel: 'Contractor Registration', iconId: 'contractors' };
       }
-      return { groupLabel: 'Account', itemLabel: 'My Account', iconId: 'users' };
+      return { groupLabel: 'Account', itemLabel: 'My Account', iconId: 'account' };
     }
     if (activeSection === 'help') {
       return { groupLabel: 'Support', itemLabel: 'Help & Docs', iconId: 'audit' };
@@ -644,8 +644,10 @@ export default function CoreShell() {
               className={`btn sm${activeSection === 'my-account' ? ' primary' : ''}`}
               onClick={() => navigate('my-account')}
               title="Open My Account & Profile"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}
             >
-              My Account
+              <ServiceIcon id="account" size={15} inheritColor={activeSection === 'my-account'} />
+              <span>My Account</span>
             </button>
           )}
           <button
@@ -838,7 +840,7 @@ export default function CoreShell() {
                   onClick={() => navigate('#my-account')}
                   style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
                 >
-                  <ServiceIcon id="users" size={15} />
+                  <ServiceIcon id="account" size={15} />
                   <span>My Account</span>
                 </button>
               </div>
