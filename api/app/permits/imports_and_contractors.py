@@ -105,20 +105,22 @@ def create_or_update_parcel(body: ParcelIn, user: dict = Depends(require_permiss
     pid = body.parcel_id.strip()
     if not pid:
         raise HTTPException(status_code=400, detail="Parcel ID is required")
+    cols = ("address", "building_name", "suite_name", "owner_name", "lot", "block", "section", "notes", "zoning_district", "latitude", "longitude")
+    values = {c: (v.strip() if isinstance(v := getattr(body, c), str) else v) for c in cols}
+    # Saving a parcel ID that already exists changes only the fields that were sent.
+    sent = [c for c in cols if c in body.model_fields_set and not (c in ("latitude", "longitude") and values[c] is None)]
+    updates = sql.SQL(", ").join(
+        sql.SQL("{0} = EXCLUDED.{0}").format(sql.Identifier(c)) for c in (sent or ["parcel_id"])
+    )
     with pool.connection() as conn:
         row = conn.execute(
-            "INSERT INTO permit_parcels (parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-            "ON CONFLICT (parcel_id) DO UPDATE SET "
-            "address = EXCLUDED.address, building_name = EXCLUDED.building_name, "
-            "suite_name = EXCLUDED.suite_name, owner_name = EXCLUDED.owner_name, "
-            "lot = EXCLUDED.lot, block = EXCLUDED.block, section = EXCLUDED.section, notes = EXCLUDED.notes, "
-            "zoning_district = EXCLUDED.zoning_district, latitude = COALESCE(EXCLUDED.latitude, permit_parcels.latitude), "
-            "longitude = COALESCE(EXCLUDED.longitude, permit_parcels.longitude) "
-            "RETURNING id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude",
-            (pid, body.address.strip(), body.building_name.strip(), body.suite_name.strip(),
-             body.owner_name.strip(), body.lot.strip(), body.block.strip(), body.section.strip(), body.notes.strip(),
-             body.zoning_district.strip(), body.latitude, body.longitude),
+            sql.SQL(
+                "INSERT INTO permit_parcels (parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                "ON CONFLICT (parcel_id) DO UPDATE SET {} "
+                "RETURNING id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude"
+            ).format(updates),
+            (pid, *(values[c] for c in cols)),
         ).fetchone()
     record_audit(user["username"], "permits.parcel_upserted", "permit_parcels", str(row[0]), f"Parcel {pid}")
     return {
@@ -130,9 +132,25 @@ def create_or_update_parcel(body: ParcelIn, user: dict = Depends(require_permiss
 
 
 @router.delete("/parcels/{parcel_pk}")
-def delete_parcel(parcel_pk: int, user: dict = Depends(require_permission("permits.manage"))):
+def delete_parcel(
+    parcel_pk: int,
+    delete_surveys: bool = False,
+    user: dict = Depends(require_permission("permits.manage")),
+):
     require_not_demo_mode("Deleting parcels")
-    with pool.connection() as conn:
+    orphaned_keys: list[str] = []
+    with pool.connection() as conn, conn.transaction():
+        if not conn.execute("SELECT id FROM permit_parcels WHERE id = %s FOR UPDATE", (parcel_pk,)).fetchone():
+            raise HTTPException(status_code=404, detail="Parcel not found")
+        survey_keys = [
+            r[0]
+            for r in conn.execute("SELECT object_key FROM property_surveys WHERE property_id = %s", (parcel_pk,)).fetchall()
+        ]
+        if survey_keys and not delete_surveys:
+            raise HTTPException(
+                status_code=409,
+                detail=f"This parcel has {len(survey_keys)} survey record(s), which would be deleted with it.",
+            )
         row = conn.execute("DELETE FROM permit_parcels WHERE id = %s RETURNING id, parcel_id, address", (parcel_pk,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Parcel not found")
@@ -141,9 +159,22 @@ def delete_parcel(parcel_pk: int, user: dict = Depends(require_permission("permi
             "permits.parcel_deleted",
             "permit_parcels",
             parcel_pk,
-            f"Deleted parcel {row[1] or ''} ({row[2] or ''})".strip(),
+            f"Deleted parcel {row[1] or ''} ({row[2] or ''})".strip()
+            + (f" and {len(survey_keys)} survey record(s)" if survey_keys else ""),
             conn=conn,
         )
+        # A survey uploaded on a permit shares its stored file with the permit document, which stays.
+        orphaned_keys = [
+            r[0]
+            for r in conn.execute(
+                "SELECT k FROM unnest(%s::text[]) AS k WHERE k <> '' "
+                "AND NOT EXISTS (SELECT 1 FROM permit_documents d WHERE d.object_key = k) "
+                "AND NOT EXISTS (SELECT 1 FROM property_surveys s WHERE s.object_key = k)",
+                (survey_keys,),
+            ).fetchall()
+        ]
+    if orphaned_keys:
+        _remove_storage_objects(orphaned_keys)
     return {"deleted": True, "id": parcel_pk}
 
 

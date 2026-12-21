@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
 from ..auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
+from ..civic_time import city_today
 from ..db import pool
 from ..integrations import send_direct_email
 from ..registry import is_module_enabled
@@ -40,6 +41,7 @@ from .helpers import (
     _build_payment_context,
     _check_permit_access,
     _compute_valuation_fee,
+    _ensure_quoted_fee_entry,
     _get_permit_or_404,
     _load_settings,
     _maybe_auto_issue_permit,
@@ -65,8 +67,8 @@ def _lock_mutable_permit(conn, permit_id: int) -> None:
 def _require_mutable_fee_entry(entry_type: str, status: str, payment_method: str, *, action: str) -> None:
     if (payment_method or "").strip().lower() == "stripe":
         raise HTTPException(status_code=409, detail=f"Cannot {action} an online Stripe payment ledger entry")
-    if (entry_type or "").strip().lower() == "payment" and (status or "").strip().lower() == "paid":
-        raise HTTPException(status_code=409, detail=f"Cannot {action} a paid payment ledger entry")
+    if (entry_type or "").strip().lower() in ("payment", "refund"):
+        raise HTTPException(status_code=409, detail=f"Cannot {action} a paid payment ledger entry. Record a refund to correct it.")
 
 
 @router.post("/{permit_id}/fees", status_code=201)
@@ -82,7 +84,9 @@ def add_fee_entry(
     cat = (body.category or "other").strip().lower()
     if cat not in FEE_CATEGORIES:
         raise HTTPException(status_code=400, detail="Invalid fee category")
-    item_status = (body.status or ("paid" if etype == "payment" else ("waived" if etype == "waiver" else "unpaid"))).strip().lower()
+    # A payment, refund, or waiver has already happened, whatever status the client sent.
+    forced_status = {"payment": "paid", "refund": "paid", "waiver": "waived"}.get(etype)
+    item_status = forced_status or body.status.strip().lower() or "unpaid"
     if item_status not in FEE_ITEM_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid fee item status")
     desc = body.description.strip()
@@ -93,6 +97,12 @@ def add_fee_entry(
         raise HTTPException(status_code=400, detail="Amount must be greater than zero")
     with pool.connection() as conn, conn.transaction():
         _lock_mutable_permit(conn, permit_id)
+        if etype != "fee":
+            _ensure_quoted_fee_entry(conn, permit_id, user["username"])
+        if etype == "refund":
+            received = _get_permit_or_404(conn, permit_id)["fee_summary"]["payments_cents"]
+            if cents > received:
+                raise HTTPException(status_code=400, detail=f"Refund is more than the ${received / 100:,.2f} received")
         conn.execute(
             "INSERT INTO permit_fee_entries "
             "(permit_id, entry_type, category, description, amount_cents, status, invoice_ref, "
@@ -132,7 +142,7 @@ def add_fee_entry(
                 ),
             )
         _sync_permit_fee_totals(conn, permit_id)
-        if etype in ("payment", "waiver") or item_status == "paid":
+        if etype in ("payment", "waiver") or (etype == "fee" and item_status == "paid"):
             _maybe_auto_issue_permit(conn, permit_id, user["username"])
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
@@ -575,26 +585,32 @@ class RenewalsGenerateIn(BaseModel):
         return _validate_positive_fee(v)
 
 
+# Items that lapsed longer ago than this are treated as abandoned and are not billed.
+_RENEWAL_LOOKBACK_DAYS = 90
+
+
 def _collect_upcoming_renewals(conn, days_ahead: int = 60) -> list[dict]:
-    today = date.today()
+    today = city_today(conn)
     cutoff = today + timedelta(days=max(1, min(days_ahead, 365)))
+    earliest = today - timedelta(days=_RENEWAL_LOOKBACK_DAYS)
     items: list[dict] = []
 
-    # 1. Expiring permits / business licenses
+    # 1. Expiring annual licenses. Construction permits expire too, but they are not renewed yearly.
     p_rows = conn.execute(
         "SELECT id, permit_number, permit_type_name, permit_kind, applicant_name, applicant_email, "
         "       property_address, fee_amount, expires_at "
         "FROM permits "
-        "WHERE expires_at IS NOT NULL AND expires_at <= %s AND status IN ('approved', 'issued') "
+        "WHERE permit_kind = 'annual_license' AND expires_at BETWEEN %s AND %s AND status IN ('approved', 'issued') "
+        "AND NOT EXISTS (SELECT 1 FROM permits n WHERE n.renewed_from_id = permits.id AND n.status NOT IN ('denied', 'withdrawn')) "
         "ORDER BY expires_at ASC, id ASC",
-        (cutoff,),
+        (earliest, cutoff),
     ).fetchall()
     for r in p_rows:
         exp_d = r[8]
         yr = exp_d.year if exp_d else today.year
         items.append({
             "category": "business_license",
-            "category_label": "Business License / Permit",
+            "category_label": "Annual License",
             "source_id": r[0],
             "reference": r[1],
             "bill_reference": f"REN-LIC-{r[0]}-{yr}",
@@ -612,9 +628,9 @@ def _collect_upcoming_renewals(conn, days_ahead: int = 60) -> list[dict]:
     c_rows = conn.execute(
         "SELECT id, program_type, property_address, owner_name, local_agent_name, local_agent_email, next_inspection_date "
         "FROM recurring_compliance_programs "
-        "WHERE status = 'active' AND next_inspection_date IS NOT NULL AND next_inspection_date <= %s "
+        "WHERE status = 'active' AND next_inspection_date BETWEEN %s AND %s "
         "ORDER BY next_inspection_date ASC, id ASC",
-        (cutoff,),
+        (earliest, cutoff),
     ).fetchall()
     for r in c_rows:
         exp_d = r[6]
@@ -639,9 +655,9 @@ def _collect_upcoming_renewals(conn, days_ahead: int = 60) -> list[dict]:
     ctr_rows = conn.execute(
         "SELECT id, license_number, business_name, contact_name, email, address, license_expires_at "
         "FROM contractor_licenses "
-        "WHERE license_expires_at IS NOT NULL AND license_expires_at <= %s "
+        "WHERE status IN ('active', 'expired') AND license_expires_at BETWEEN %s AND %s "
         "ORDER BY license_expires_at ASC, id ASC",
-        (cutoff,),
+        (earliest, cutoff),
     ).fetchall()
     for r in ctr_rows:
         exp_d = r[6]
@@ -708,6 +724,7 @@ def run_recurring_renewals(
     pending_emails: list[tuple[str, str, str]] = []
     with pool.connection() as conn:
         items = _collect_upcoming_renewals(conn, days_ahead=days_ahead)
+        pay_note = (_load_settings(conn).get("payment_instructions") or "").strip() if send_emails and items else ""
         has_bills = conn.execute("SELECT to_regclass('municipal_bills')").fetchone()
         bills_ok = bool(has_bills and has_bills[0])
         created_bills = 0
@@ -763,11 +780,13 @@ def run_recurring_renewals(
                     f"- Description: {it['description']}\n"
                     f"- Renewal Fee: {amt}\n"
                     f"- Payment Reference #: {it['bill_reference']}\n\n"
-                    "You can pay this renewal securely online using your Payment Reference # or sign in to My Account.",
+                    f"To pay, sign in to My Account with this email address ({it['email']}) and open this bill, "
+                    "or contact City Hall and quote the Payment Reference #."
+                    + (f"\n\n{pay_note}" if pay_note else ""),
                 ))
 
     for recipient, subject, body_txt in pending_emails:
-        send_direct_email([recipient], subject, body_txt, link_path="/#pay", request=request)
+        send_direct_email([recipient], subject, body_txt, link_path="/app/my-account", request=request)
         emailed += 1
 
     return {

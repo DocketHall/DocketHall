@@ -737,6 +737,11 @@ def get_certificate_of_occupancy(
         i for i in latest_by_type.values()
         if i.get("result") in ("failed", "scheduled", "partial")
     ]
+    if not any(i.get("result") == "passed" for i in latest_by_type.values()) and not (is_mgr and force):
+        raise HTTPException(
+            status_code=400,
+            detail="At least one passed inspection is required before issuing Certificate of Occupancy / Completion.",
+        )
     if open_or_failed and not (is_mgr and force):
         raise HTTPException(
             status_code=400,

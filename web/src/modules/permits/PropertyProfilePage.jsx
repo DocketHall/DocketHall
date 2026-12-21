@@ -18,12 +18,27 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, formatDate } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { permitStatusBadge } from './MyPermitsPage.jsx';
 import ParcelAutocompleteInput from './ParcelAutocompleteInput.jsx';
+import { changedFields } from './useRecordForm.js';
 
 const TILE_SIZE = 256;
+const GEOCODE_DELAY_MS = 800;
+
+/** `[minX, maxX, minY, maxY]` in one pass; spreading a large layer into Math.min overflows the stack. */
+export function pointBounds(points) {
+  const b = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const [x, y] of points) {
+    if (x < b[0]) b[0] = x;
+    if (x > b[1]) b[1] = x;
+    if (y < b[2]) b[2] = y;
+    if (y > b[3]) b[3] = y;
+  }
+  return points.length ? b : [0, 1, 0, 1];
+}
 
 function lonToWorldX(lon, zoom) {
   return ((lon + 180) / 360) * (2 ** zoom) * TILE_SIZE;
@@ -120,6 +135,8 @@ function ParcelTileMap({ centerLat, centerLon, zoom, onZoomChange, pins, selecte
 export default function PropertyProfilePage({ onNavigate, initialParcel = '', initialAddress = '' }) {
   const [parcels, setParcels] = useState([]);
   const [mapParcels, setMapParcels] = useState([]);
+  const [parcelsError, setParcelsError] = useState('');
+  const [profileQuery, setProfileQuery] = useState(null);
   const [showMap, setShowMap] = useState(false);
   const [mapView, setMapView] = useState('map');
   const [mapZoom, setMapZoom] = useState(15);
@@ -166,18 +183,24 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
       showToast('Parcel ID is required', 'error');
       return;
     }
+    const { original, ...values } = editingParcel;
+    // Saving under another ID creates or updates that parcel; it does not rename this one.
+    if (original && pid !== original.parcel_id && !(await confirmAction({
+      message: `Save these details as parcel ${pid}? Parcel ${original.parcel_id} stays unchanged.`,
+      confirmLabel: 'Save Parcel',
+    }))) return;
     setSavingParcel(true);
     try {
       const saved = await api('/api/permits/parcels', {
         method: 'POST',
-        body: JSON.stringify(editingParcel),
+        body: JSON.stringify({ ...changedFields(values, original && pid === original.parcel_id ? original : {}), parcel_id: pid }),
       });
       showToast(`Saved parcel ${saved.parcel_id}`, 'ok');
       setEditingParcel(null);
       setParcelId(saved.parcel_id || '');
       setAddress(saved.address || '');
       loadParcels();
-      await loadProfile(saved.parcel_id || '', saved.address || '');
+      loadProfile(saved.parcel_id || '', saved.address || '');
     } catch (err) {
       showToast(err.message || 'Failed to save parcel', 'error');
     } finally {
@@ -187,8 +210,11 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
 
   const loadParcels = useCallback(() => {
     api('/api/permits/parcels')
-      .then((rows) => setParcels(Array.isArray(rows) ? rows : []))
-      .catch(() => {});
+      .then((rows) => {
+        setParcels(Array.isArray(rows) ? rows : []);
+        setParcelsError('');
+      })
+      .catch((err) => setParcelsError(err.message || 'Saved parcels could not be loaded.'));
     api('/api/permits/parcels/map')
       .then((rows) => setMapParcels(Array.isArray(rows) ? rows : []))
       .catch(() => {});
@@ -242,37 +268,46 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
     if (activeMapParcel && activeMapParcel.latitude != null && activeMapParcel.longitude != null) {
       return undefined;
     }
-    if (geoCache[activeMapQuery] !== undefined) return undefined;
+    if (!activeMapQuery || geoCache[activeMapQuery] !== undefined) return undefined;
     const ctrl = new AbortController();
-    fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(activeMapQuery)}`, {
-      signal: ctrl.signal,
-    })
-      .then((r) => (r.ok ? r.json() : []))
-      .then((rows) => {
-        const first = Array.isArray(rows) && rows[0];
-        setGeoCache((prev) => ({
-          ...prev,
-          [activeMapQuery]: first ? { lat: Number(first.lat), lon: Number(first.lon) } : null,
-        }));
+    // Wait until typing stops: every lookup goes to an outside service.
+    const timer = setTimeout(() => {
+      fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(activeMapQuery)}`, {
+        signal: ctrl.signal,
       })
-      .catch(() => {});
-    return () => ctrl.abort();
+        .then((r) => (r.ok ? r.json() : []))
+        .then((rows) => {
+          const first = Array.isArray(rows) && rows[0];
+          setGeoCache((prev) => ({
+            ...prev,
+            [activeMapQuery]: first ? { lat: Number(first.lat), lon: Number(first.lon) } : null,
+          }));
+        })
+        .catch(() => {});
+    }, GEOCODE_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
   }, [showMap, mapView, activeMapParcel, activeMapQuery, geoCache]);
 
-  const loadProfile = useCallback(async (pid, addr) => {
-    if (!pid.trim() && !addr.trim()) return;
+  const loadProfile = useCallback((pid, addr) => {
+    if (pid.trim() || addr.trim()) setProfileQuery({ pid: pid.trim(), addr: addr.trim() });
+  }, []);
+
+  useEffect(() => {
+    if (!profileQuery) return undefined;
+    let active = true;
     setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (pid.trim()) params.set('parcel_id', pid.trim());
-      if (addr.trim()) params.set('address', addr.trim());
-      setProfile(await api(`/api/permits/parcels/profile?${params.toString()}`));
-    } catch (err) {
-      showToast(err.message, 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [showToast]);
+    const params = new URLSearchParams();
+    if (profileQuery.pid) params.set('parcel_id', profileQuery.pid);
+    if (profileQuery.addr) params.set('address', profileQuery.addr);
+    api(`/api/permits/parcels/profile?${params.toString()}`)
+      .then((res) => { if (active) setProfile(res); })
+      .catch((err) => { if (active) showToast(err.message, 'error'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [profileQuery, showToast]);
 
   useEffect(() => {
     if (initialParcel || initialAddress) {
@@ -309,11 +344,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
           for (const mp of mapParcels) {
             if (mp.longitude != null && mp.latitude != null) allPts.push([Number(mp.longitude), Number(mp.latitude)]);
           }
-          const hasGeo = allPts.length > 0;
-          const minX = hasGeo ? Math.min(...allPts.map((p) => p[0])) : 0;
-          const maxX = hasGeo ? Math.max(...allPts.map((p) => p[0])) : 1;
-          const minY = hasGeo ? Math.min(...allPts.map((p) => p[1])) : 0;
-          const maxY = hasGeo ? Math.max(...allPts.map((p) => p[1])) : 1;
+          const [minX, maxX, minY, maxY] = pointBounds(allPts);
           const spanX = Math.max(0.0001, maxX - minX);
           const spanY = Math.max(0.0001, maxY - minY);
           const proj = (lon, lat) => [30 + ((lon - minX) / spanX) * 540, 270 - ((lat - minY) / spanY) * 240];
@@ -551,6 +582,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
               )}
               <div className="muted" style={{ fontSize: '.8rem', marginTop: '.4rem' }}>
                 Showing: <strong>{mapQuery}</strong>. Click any parcel to focus the map and open its Property &amp; Parcel Profile. Colors: Green = clear, Blue = active permits, Red = open code enforcement.
+                {mapView === 'map' && ' Addresses without saved coordinates are looked up with OpenStreetMap, an outside service, which receives the address.'}
               </div>
             </div>
           );
@@ -619,6 +651,12 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             + Add Property
           </button>
         </form>
+
+        {parcelsError && (
+          <div className="error-msg" role="alert" style={{ marginTop: '.75rem' }}>
+            {parcelsError} <button type="button" className="btn sm" onClick={loadParcels}>Try Again</button>
+          </div>
+        )}
 
         {allParcels.length > 0 && (() => {
           const q = parcelQueryNorm;
@@ -703,7 +741,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
       {editingParcel && (
         <form className="card" onSubmit={saveParcel}>
           <div className="between" style={{ marginBottom: '.65rem' }}>
-            <h2 style={{ margin: 0 }}>{profile?.parcel?.id ? 'Edit Property / Parcel' : 'Register Property / Parcel'}</h2>
+            <h2 style={{ margin: 0 }}>{editingParcel.original ? 'Edit Property / Parcel' : 'Register Property / Parcel'}</h2>
             <button type="button" className="btn sm" onClick={() => setEditingParcel(null)}>Cancel</button>
           </div>
           <div className="row" style={{ marginBottom: '.55rem' }}>
@@ -801,6 +839,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                     building_name: profile.parcel.building_name || '',
                     suite_name: profile.parcel.suite_name || '',
                     notes: profile.parcel.notes || '',
+                    original: profile.parcel.id ? profile.parcel : null,
                   })}
                 >
                   Edit Property
@@ -878,7 +917,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                     setSurveyorName('');
                     setSurveyNotes('');
                     setSurveyFile(null);
-                    await loadProfile(profile.parcel.parcel_id, profile.parcel.address);
+                    loadProfile(profile.parcel.parcel_id, profile.parcel.address);
                     showToast('Historical survey uploaded', 'ok');
                   } catch (err) {
                     showToast(err.message, 'error');

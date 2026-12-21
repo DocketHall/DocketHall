@@ -25,7 +25,9 @@ from typing import Any
 from fastapi import HTTPException, Request
 from psycopg import sql
 
+from ..audit import record_audit
 from ..auth import has_permission
+from ..civic_time import city_today
 from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
 from ..payments.schema import _load_stripe_row, _parse_cents
@@ -34,6 +36,7 @@ from .schema import (
     DEFAULT_LICENSE_WORKFLOW_TEMPLATE,
     DEFAULT_VALUATION_BRACKETS,
     DEFAULT_WORKFLOW_TEMPLATE,
+    PERMIT_STATUSES,
     _DEFAULT_PORTAL_SETTINGS,
 )
 
@@ -441,7 +444,9 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             if lp["direction"] == "prerequisite" and lp["status"] not in _SATISFIED_PREREQ_STATUSES
         ]
         f_entries = fees_by_permit.get(r[0], [])
-        fee_summary = compute_permit_ledger_cents(f_entries)
+        fee_summary = compute_permit_ledger_cents(
+            f_entries if r[21] == "draft" else _with_quoted_fee(f_entries, r[22], r[23])
+        )
         out.append({
             "id": r[0],
             "permit_number": r[1],
@@ -467,7 +472,7 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "status": r[21],
             "fee_amount": r[22],
             "payment_status": r[23],
-            "review_notes": r[24] if include_internal else "",
+            "review_notes": r[24],
             "reviewed_by": r[25] if include_internal else "",
             "assigned_to": r[26],
             "created_at": r[27].isoformat() if r[27] else None,
@@ -762,6 +767,33 @@ def _resolve_contractor_link(
     return None, name, lic
 
 
+def _next_contractor_link(conn, body, cur: dict) -> tuple[int | None, str, str]:
+    """Contractor link after an edit that may send any of contractor_id, _name, and _license.
+
+    A contractor_id of 0 or null unlinks; changing only the license looks the contractor up again.
+    """
+    cur_link = (cur.get("contractor_id"), cur.get("contractor_name") or "", cur.get("contractor_license") or "")
+    name = body.contractor_name.strip() if body.contractor_name is not None else None
+    lic = body.contractor_license.strip() if body.contractor_license is not None else None
+    if "contractor_id" in body.model_fields_set:
+        if body.contractor_id == 0:
+            return None, name or "", lic or ""
+        if body.contractor_id is None:
+            return _resolve_contractor_link(conn, None, name or "", lic or "")
+        if body.contractor_id != cur_link[0]:
+            return _resolve_contractor_link(conn, body.contractor_id, name or "", lic or "")
+    elif name is None and lic is None:
+        return cur_link
+    elif name == "" and lic == "":
+        return None, "", ""
+    next_name = cur_link[1] if name is None else name
+    if lic is not None and lic.lower() != cur_link[2].lower() and "contractor_id" not in body.model_fields_set:
+        return _resolve_contractor_link(conn, None, next_name, lic)
+    if cur_link[0] is None:
+        return _resolve_contractor_link(conn, None, next_name, cur_link[2] if lic is None else lic)
+    return _resolve_contractor_link(conn, cur_link[0], next_name, cur_link[2] if lic is None else lic)
+
+
 def _attach_contractor_documents(conn, contractors: list[dict]) -> list[dict]:
     if not contractors:
         return contractors
@@ -902,7 +934,13 @@ def build_external_payment_url(base_url: str, permit: dict) -> str:
     fee_raw = (permit.get("fee_amount") or "").strip()
     m_amt = re.match(r"^\$?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*$", fee_raw)
     if m_amt:
-        params["Amount"] = [m_amt.group(1).replace(",", "")]
+        summary = permit.get("fee_summary") or {}
+        if summary.get("fees_assessed_cents"):
+            balance = int(summary.get("balance_due_cents") or 0)
+            if balance > 0:
+                params["Amount"] = [f"{balance / 100:.2f}"]
+        else:
+            params["Amount"] = [m_amt.group(1).replace(",", "")]
     full_name = (permit.get("applicant_name") or "").strip()
     if full_name:
         parts = full_name.split(None, 1)
@@ -923,9 +961,12 @@ def build_external_payment_url(base_url: str, permit: dict) -> str:
 
 
 def _has_payable_fee(permit: dict) -> bool:
-    """Return True when the permit is unpaid and has a positive dollar fee amount."""
+    """Return True when the permit is unpaid and has a positive dollar balance."""
     if (permit.get("payment_status") or "unpaid") != "unpaid":
         return False
+    summary = permit.get("fee_summary") or {}
+    if summary.get("fees_assessed_cents"):
+        return int(summary.get("balance_due_cents") or 0) > 0
     return _parse_cents(permit.get("fee_amount") or "") > 0
 
 
@@ -956,6 +997,9 @@ def _send_permit_payment_request(
     if not applicant_email or not pay_ctx.get("payable"):
         return
     pnum = permit.get("permit_number") or f"#{permit.get('id')}"
+    summary = permit.get("fee_summary") or {}
+    if not balance_due_text and (summary.get("payments_cents") or summary.get("waivers_cents")):
+        balance_due_text = f"${int(summary.get('balance_due_cents') or 0) / 100:,.2f}"
     amt_label = balance_due_text or (permit.get("fee_amount") or "").strip()
     lines = [
         f"A fee of {amt_label} has been assessed for your permit application {pnum} "
@@ -1035,6 +1079,51 @@ def compute_permit_ledger_cents(entries) -> dict[str, int]:
     }
 
 
+def _with_quoted_fee(entries: list[dict], fee_amount: str, payment_status: str) -> list[dict]:
+    """Add the fee held only in `permits.fee_amount` when the ledger has no fee entry yet."""
+    if any((e.get("entry_type") or "") == "fee" for e in entries):
+        return entries
+    cents = _parse_cents(fee_amount or "")
+    if cents <= 0:
+        return entries
+    status = payment_status if payment_status in ("paid", "waived") else "unpaid"
+    return [*entries, {"entry_type": "fee", "amount_cents": cents, "status": status}]
+
+
+def _ensure_quoted_fee_entry(conn, permit_id: int, recorded_by: str) -> bool:
+    """Move a quoted `permits.fee_amount` into the ledger before any payment, waiver, or escrow entry.
+
+    Totals are recomputed from the ledger, so without this row the quoted fee would become $0.00.
+    """
+    row = conn.execute(
+        "SELECT fee_amount, payment_status, "
+        "EXISTS (SELECT 1 FROM permit_fee_entries e WHERE e.permit_id = permits.id AND e.entry_type = 'fee'), "
+        "EXISTS (SELECT 1 FROM permit_fee_entries e WHERE e.permit_id = permits.id AND e.entry_type = 'payment') "
+        "FROM permits WHERE id = %s",
+        (permit_id,),
+    ).fetchone()
+    if not row or row[2]:
+        return False
+    cents = _parse_cents(row[0] or "")
+    if cents <= 0:
+        return False
+    status = row[1] if row[1] in ("paid", "waived") else "unpaid"
+    conn.execute(
+        "INSERT INTO permit_fee_entries "
+        "(permit_id, entry_type, category, description, amount_cents, status, recorded_by, paid_at) "
+        "VALUES (%s, 'fee', 'base_permit', 'Assessed permit fee', %s, %s, %s, CASE WHEN %s = 'paid' THEN now() ELSE NULL END)",
+        (permit_id, cents, status, recorded_by, status),
+    )
+    if status == "paid" and not row[3]:
+        conn.execute(
+            "INSERT INTO permit_fee_entries "
+            "(permit_id, entry_type, category, description, amount_cents, status, recorded_by, paid_at) "
+            "VALUES (%s, 'payment', 'base_permit', 'Payment for Assessed permit fee', %s, 'paid', %s, now())",
+            (permit_id, cents, recorded_by),
+        )
+    return True
+
+
 def _sync_permit_fee_totals(conn, permit_id: int) -> None:
     rows = conn.execute(
         "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s",
@@ -1070,32 +1159,189 @@ def _sync_permit_fee_totals(conn, permit_id: int) -> None:
         )
 
 
+def _expiration_for_rule(conn, permit_type_id: int | None) -> date | None:
+    """Default expiration date for a newly issued permit of this type, or None."""
+    if not permit_type_id:
+        return None
+    row = conn.execute("SELECT expiration_rule FROM permit_types WHERE id = %s", (permit_type_id,)).fetchone()
+    rule = row[0] if row else "none"
+    if rule == "calendar_year":
+        return date(city_today(conn).year, 12, 31)
+    if rule == "one_year":
+        return city_today(conn) + timedelta(days=365)
+    return None
+
+
+def _enforce_status_gates(
+    conn,
+    permit: dict,
+    new_status: str,
+    *,
+    override_compliance: bool = False,
+    override_gates: bool = False,
+    override_unpaid_balance: bool = False,
+) -> None:
+    """Raise HTTP 400 when `permit` may not move to `new_status`."""
+    if new_status == "closed":
+        if permit.get("requires_as_built") and permit.get("as_built_status") != "approved":
+            raise HTTPException(status_code=400, detail="Waiting on approved As-Built drawing.")
+        bal_cents = int((permit.get("fee_summary") or {}).get("balance_due_cents") or 0)
+        if bal_cents > 0 and not override_unpaid_balance:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Balance due of ${bal_cents / 100:,.2f} remains unpaid. Record payment or check the override option to close.",
+            )
+    if new_status == "issued":
+        if permit.get("unmet_prerequisites") and not override_gates:
+            prereq_list = ", ".join(p["permit_number"] for p in permit["unmet_prerequisites"])
+            raise HTTPException(
+                status_code=400,
+                detail=f"Prerequisite permit(s) must be approved before issuance: {prereq_list}",
+            )
+        cid = permit.get("contractor_id")
+        lic = permit.get("contractor_license") or ""
+        if (cid is not None or lic) and not override_compliance:
+            comp = _check_contractor_compliance(conn, lic, contractor_id=cid)
+            if comp["matched"] and not comp["compliant"]:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Contractor Compliance Gate failed before issuance: " + "; ".join(comp["issues"]),
+                )
+
+
+def apply_permit_status_change(
+    conn,
+    permit_id: int,
+    new_status: str,
+    user: dict,
+    *,
+    review_notes: str | None = None,
+    override_compliance: bool = False,
+    override_gates: bool = False,
+    override_unpaid_balance: bool = False,
+    set_expiration: bool = True,
+    log_activity: bool = True,
+) -> dict:
+    """Change a permit's status under the same rules everywhere.
+
+    Run inside a transaction. Raises HTTPException (400 or 404) when the change is not allowed.
+    Nothing is emailed here: pass the returned dict to `notify_permit_status_change` after commit.
+    """
+    if new_status not in PERMIT_STATUSES:
+        raise HTTPException(status_code=400, detail="Invalid permit status")
+    if not conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone():
+        raise HTTPException(status_code=404, detail="Permit not found")
+    permit = _get_permit_or_404(conn, permit_id)
+    previous = permit["status"]
+    changed = previous != new_status
+    notes = review_notes.strip() if review_notes is not None else None
+    if changed:
+        _enforce_status_gates(
+            conn,
+            permit,
+            new_status,
+            override_compliance=override_compliance,
+            override_gates=override_gates,
+            override_unpaid_balance=override_unpaid_balance,
+        )
+    new_exp = None
+    if changed and new_status == "issued" and set_expiration and not permit.get("expires_at"):
+        new_exp = _expiration_for_rule(conn, permit.get("permit_type_id"))
+    if changed or notes is not None:
+        conn.execute(
+            "UPDATE permits SET status = %s, "
+            "issued_at = CASE WHEN %s THEN COALESCE(issued_at, now()) ELSE issued_at END, "
+            "closed_at = CASE WHEN %s THEN COALESCE(closed_at, now()) ELSE closed_at END, "
+            "expires_at = COALESCE(%s::date, expires_at), "
+            "review_notes = COALESCE(%s, review_notes), "
+            "reviewed_by = %s, updated_at = now() WHERE id = %s",
+            (
+                new_status,
+                changed and new_status == "issued",
+                changed and new_status == "closed",
+                new_exp,
+                notes,
+                user["username"],
+                permit_id,
+            ),
+        )
+        if log_activity:
+            conn.execute(
+                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, %s, %s, %s)",
+                (permit_id, f"Status -> {new_status}" if changed else "Review Updated", user["username"], notes or ""),
+            )
+    if new_status == "issued":
+        _maybe_trigger_as_built_pending(conn, permit_id)
+    if changed:
+        record_audit(
+            user["username"],
+            "permit.status_changed",
+            "permits",
+            permit["permit_number"],
+            f"{permit['permit_number']}: {previous} -> {new_status}",
+            conn=conn,
+        )
+    return {
+        "id": permit_id,
+        "permit_number": permit["permit_number"],
+        "property_address": permit["property_address"],
+        "previous_status": previous,
+        "status": new_status,
+        "changed": changed,
+        "applicant_email": _resolve_applicant_email(conn, permit),
+    }
+
+
+def notify_permit_status_change(change: dict, *, request: Request | None = None) -> None:
+    """Send the webhook and applicant email for a committed `apply_permit_status_change` result."""
+    if not change.get("changed"):
+        return
+    from ..webhooks import dispatch_webhook_event
+
+    dispatch_webhook_event(
+        "permit.status_changed",
+        {"id": change["id"], "permit_number": change["permit_number"], "status": change["status"]},
+    )
+    if change.get("applicant_email"):
+        label = change["status"].replace("_", " ")
+        send_direct_email(
+            [change["applicant_email"]],
+            f"[DocketHall] Permit {change['permit_number']} Status Updated: {label.title()}",
+            f"Your permit application {change['permit_number']} ({change['property_address']}) status was updated to '{label}'.",
+            link_path="/app#my-permits",
+            request=request,
+        )
+
+
 def _maybe_auto_issue_permit(conn, permit_id: int, actor_username: str) -> bool:
     row = conn.execute(
-        "SELECT p.status, p.payment_status, p.expires_at, pt.pricing_mode, pt.auto_issue_on_payment, pt.expiration_rule "
+        "SELECT p.status, p.payment_status, p.permit_type_id, pt.pricing_mode, pt.auto_issue_on_payment "
         "FROM permits p LEFT JOIN permit_types pt ON pt.id = p.permit_type_id "
         "WHERE p.id = %s",
         (permit_id,),
     ).fetchone()
     if not row:
         return False
-    cur_status, pay_status, expires_at, pricing_mode, auto_issue, exp_rule = row
+    cur_status, pay_status, type_id, pricing_mode, auto_issue = row
     if (
         pricing_mode == "fixed_instant"
         and bool(auto_issue)
         and pay_status == "paid"
         and cur_status in ("submitted", "under_review", "in_review", "approved")
     ):
-        new_exp = expires_at
-        if not new_exp:
-            if exp_rule == "calendar_year":
-                new_exp = date(date.today().year, 12, 31)
-            elif exp_rule == "one_year":
-                new_exp = date.today() + timedelta(days=365)
+        try:
+            _enforce_status_gates(conn, _get_permit_or_404(conn, permit_id), "issued")
+        except HTTPException as exc:
+            conn.execute(
+                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+                "VALUES (%s, 'Auto-Issue Held', %s, %s)",
+                (permit_id, actor_username, f"Payment received, but staff must issue this permit: {exc.detail}"),
+            )
+            return False
         conn.execute(
             "UPDATE permits SET status = 'issued', issued_at = COALESCE(issued_at, now()), "
             "expires_at = COALESCE(expires_at, %s), updated_at = now() WHERE id = %s",
-            (new_exp, permit_id),
+            (_expiration_for_rule(conn, type_id), permit_id),
         )
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "

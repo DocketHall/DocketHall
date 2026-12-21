@@ -43,6 +43,7 @@ from .helpers import (
     _CONTRACTOR_COLS,
     _compute_statutory_clock,
     _row_to_contractor,
+    compute_permit_ledger_cents,
 )
 
 from .compliance import _COMP_COLS, _row_to_comp_program
@@ -94,12 +95,16 @@ def _build_operational_report(conn, *, include_code_enforcement: bool | None = N
         elif sc["urgency"] == "warning":
             stat_warning += 1
 
-    fee_rows = conn.execute("SELECT entry_type, amount_cents FROM permit_fee_entries").fetchall()
-    fees_assessed = sum(r[1] for r in fee_rows if r[0] == "fee")
-    waivers = sum(r[1] for r in fee_rows if r[0] == "waiver")
-    payments = sum(r[1] for r in fee_rows if r[0] == "payment")
-    escrow_dep = sum(r[1] for r in fee_rows if r[0] == "escrow_deposit")
-    escrow_ref = sum(r[1] for r in fee_rows if r[0] == "escrow_refund")
+    # Per permit, so that a waived fee is not outstanding and an overpayment does not hide another balance.
+    ledgers: dict[int, list[tuple]] = {}
+    for pid, *entry in conn.execute(
+        "SELECT permit_id, entry_type, amount_cents, status FROM permit_fee_entries ORDER BY id"
+    ).fetchall():
+        ledgers.setdefault(pid, []).append(tuple(entry))
+    revenue: dict[str, int] = dict.fromkeys(compute_permit_ledger_cents([]), 0)
+    for entries in ledgers.values():
+        for key, cents in compute_permit_ledger_cents(entries).items():
+            revenue[key] += cents
 
     insp_rows = conn.execute("SELECT result, COUNT(*) FROM permit_inspections GROUP BY result").fetchall()
     insp_by_result = {r[0]: int(r[1]) for r in insp_rows}
@@ -145,15 +150,7 @@ def _build_operational_report(conn, *, include_code_enforcement: bool | None = N
             "statutory_overdue": stat_overdue,
             "statutory_warning": stat_warning,
         },
-        "revenue": {
-            "fees_assessed_cents": fees_assessed,
-            "waivers_cents": waivers,
-            "payments_cents": payments,
-            "balance_due_cents": max(0, fees_assessed - waivers - payments),
-            "escrow_deposited_cents": escrow_dep,
-            "escrow_refunded_cents": escrow_ref,
-            "escrow_held_cents": max(0, escrow_dep - escrow_ref),
-        },
+        "revenue": revenue,
         "inspections": {
             "scheduled": insp_by_result.get("scheduled", 0),
             "passed": insp_by_result.get("passed", 0),
@@ -330,15 +327,15 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
     ).fetchall()
 
     permit_ids = [r[0] for r in rows]
-    fees_by_permit: dict[int, list[tuple[str, str, int]]] = {}
+    fees_by_permit: dict[int, list[tuple[str, str, int, str]]] = {}
     if permit_ids:
         f_rows = conn.execute(
-            "SELECT permit_id, entry_type, description, amount_cents "
+            "SELECT permit_id, entry_type, description, amount_cents, category "
             "FROM permit_fee_entries WHERE permit_id = ANY(%s) ORDER BY id ASC",
             (permit_ids,),
         ).fetchall()
-        for pid, etype, desc, cents in f_rows:
-            fees_by_permit.setdefault(pid, []).append((etype or "", desc or "", int(cents or 0)))
+        for pid, etype, desc, cents, category in f_rows:
+            fees_by_permit.setdefault(pid, []).append((etype or "", desc or "", int(cents or 0), category or "other"))
 
     out_rows: list[dict] = []
     tot_val = 0.0
@@ -361,15 +358,19 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
         has_fee_entries = False
         has_surcharge_entry = False
 
-        for etype, desc, cents in entries:
+        for etype, desc, cents, category in entries:
             dl = desc.lower()
             if etype == "payment":
                 paid_cents += cents
+            elif etype == "refund":
+                paid_cents -= cents
             elif etype == "fee":
                 has_fee_entries = True
-                if "plan" in dl and ("check" in dl or "ck" in dl or "review" in dl):
+                # The category decides. The description is only a fallback for entries saved under the
+                # entry form's default categories.
+                if category not in ("state_surcharge", "base_permit") and "plan" in dl and ("check" in dl or "ck" in dl or "review" in dl):
                     plan_cents += cents
-                elif "surcharge" in dl or "doli" in dl:
+                elif category == "state_surcharge" or (category in ("other", "consultant") and ("surcharge" in dl or "doli" in dl)):
                     surcharge_cents += cents
                     has_surcharge_entry = True
                 else:
@@ -745,7 +746,7 @@ def _build_inspector_rows(
     end_date: date | None,
 ) -> list[dict]:
     insp_filter = inspector.strip()
-    clauses = [sql.SQL("p.status IN ('submitted', 'in_review', 'approved', 'issued')")]
+    clauses = [sql.SQL("p.status IN ('submitted', 'under_review', 'approved', 'issued')")]
     params: list = []
     if status == "issued":
         clauses.append(sql.SQL("p.status = 'issued'"))

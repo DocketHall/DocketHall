@@ -17,6 +17,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { api, formatDate } from '../../../core/api.js';
+import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { InlineEditable } from '../../../core/InlineEditable.jsx';
 import { useToast } from '../../../core/toast.jsx';
 
@@ -177,9 +178,9 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
               <input id="permitworkflowtab-review-step" placeholder="e.g. Zoning Review, Plan Check, Engineering" required value={wfName} onChange={(e) => setWfName(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '170px' }}>
-              <label>Assignee</label>
+              <label htmlFor="permitworkflowtab-assignee">Assignee</label>
               {staffUsers.length > 0 ? (
-                <select aria-label="Assignee"
+                <select id="permitworkflowtab-assignee"
                   value={wfAssign}
                   onChange={(e) => setWfAssign(e.target.value)}
                 >
@@ -191,7 +192,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                   ))}
                 </select>
               ) : (
-                <input aria-label="Wf Assign" placeholder="e.g. City Engineer" value={wfAssign} onChange={(e) => setWfAssign(e.target.value)} />
+                <input id="permitworkflowtab-assignee" placeholder="e.g. City Engineer" value={wfAssign} onChange={(e) => setWfAssign(e.target.value)} />
               )}
             </div>
             <button type="submit" className="btn sm primary" disabled={busy}>Add Step</button>
@@ -213,7 +214,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                   <td>{w.department || '—'}</td>
                   <td>
                     {isManager && staffUsers.length > 0 ? (
-                      <select aria-label="Filter permit workflow"
+                      <select aria-label={`Assignee for ${w.step_name}`}
                         className="btn sm"
                         style={{ width: 'auto' }}
                         value={w.assigned_to || ''}
@@ -247,7 +248,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                   </td>
                   <td>
                     {isManager ? (
-                      <select aria-label="Status"
+                      <select aria-label={`Status of ${w.step_name}`}
                         className="btn sm"
                         style={{ width: 'auto' }}
                         value={w.status}
@@ -289,7 +290,10 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                         className="btn sm danger"
                         aria-label={`Remove workflow step ${w.step_name || w.id}`}
                         disabled={busy}
-                        onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/workflow/${w.id}`, { method: 'DELETE' }))}
+                        onClick={async () => {
+                          if (!(await confirmAction({ message: `Remove the review step "${w.step_name}"?`, confirmLabel: 'Remove', danger: true }))) return;
+                          onUpdated(await api(`/api/permits/${permit.id}/workflow/${w.id}`, { method: 'DELETE' }));
+                        }}
                       >
                         Remove
                       </button>

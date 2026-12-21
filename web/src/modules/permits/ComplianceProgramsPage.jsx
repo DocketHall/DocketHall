@@ -15,12 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
-import { api } from '../../core/api.js';
+import { api, todayIso } from '../../core/api.js';
+import ModalDialog from '../../core/ModalDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import { changedFields } from './useRecordForm.js';
 
 const COMPLIANCE_TABS = ['directory', 'add'];
 
@@ -51,6 +53,81 @@ const EMPTY_FORM = {
   notes: '',
 };
 
+const RESULT_EFFECTS = {
+  passed: 'Moves the next due date forward by one cycle and issues a compliance certificate.',
+  conditional: 'Sets a follow-up inspection 30 days out. No new certificate is issued.',
+  failed: 'Marks the program non-compliant and sets a re-inspection 30 days out.',
+};
+
+function RecordInspectionDialog({ program, onClose, onSaved }) {
+  const [form, setForm] = useState({ result: '', inspected_date: todayIso(), inspector: program.inspector || '', notes: '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const set = (key) => (e) => {
+    const { value } = e.target;
+    setForm((f) => ({ ...f, [key]: value }));
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/api/permits/compliance-programs/${program.id}/record-inspection`, {
+        method: 'POST',
+        body: JSON.stringify(form),
+      });
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+      return;
+    }
+    await onSaved(form.result);
+  };
+
+  return (
+    <ModalDialog
+      onClose={onClose}
+      ariaLabelledBy="record-inspection-title"
+      style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(15, 23, 42, 0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
+    >
+      <form className="card" style={{ width: '100%', maxWidth: 480, margin: 0 }} onSubmit={submit}>
+        <h2 id="record-inspection-title" style={{ marginTop: 0 }}>Record Inspection</h2>
+        <p className="muted" style={{ marginTop: 0 }}>{program.program_type} — {program.property_address}</p>
+        <div className="field" style={{ marginBottom: '.65rem' }}>
+          <label htmlFor="record-inspection-result">Result *</label>
+          <select id="record-inspection-result" required value={form.result} onChange={set('result')}>
+            <option value="">Choose a result…</option>
+            <option value="passed">Passed</option>
+            <option value="conditional">Conditional</option>
+            <option value="failed">Failed</option>
+          </select>
+          {form.result && <small className="muted">{RESULT_EFFECTS[form.result]}</small>}
+        </div>
+        <div className="row" style={{ marginBottom: '.65rem' }}>
+          <div className="field" style={{ flex: 1, minWidth: 150 }}>
+            <label htmlFor="record-inspection-date">Inspection Date *</label>
+            <input id="record-inspection-date" type="date" required max={todayIso()} value={form.inspected_date} onChange={set('inspected_date')} />
+          </div>
+          <div className="field" style={{ flex: 1, minWidth: 150 }}>
+            <label htmlFor="record-inspection-inspector">Inspector</label>
+            <input id="record-inspection-inspector" value={form.inspector} onChange={set('inspector')} />
+          </div>
+        </div>
+        <div className="field" style={{ marginBottom: '.85rem' }}>
+          <label htmlFor="record-inspection-notes">Notes (replaces the program&rsquo;s notes when filled in)</label>
+          <textarea id="record-inspection-notes" rows={3} value={form.notes} onChange={set('notes')} />
+        </div>
+        {error && <div className="error-msg" role="alert">{error}</div>}
+        <div className="actions" style={{ justifyContent: 'flex-end' }}>
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save Result'}</button>
+        </div>
+      </form>
+    </ModalDialog>
+  );
+}
+
 export default function ComplianceProgramsPage({ initialTab = '' }) {
   const [items, setItems] = useState([]);
   const [tab, setTab] = useUrlTab('compliance-programs', COMPLIANCE_TABS, 'directory', initialTab);
@@ -59,22 +136,31 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
   const [statusFilter, setStatusFilter] = useState('');
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [editId, setEditId] = useState(null);
+  const [original, setOriginal] = useState(null);
+  const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [recording, setRecording] = useState(null);
   const showToast = useToast();
 
+  const loadSeqRef = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
     if (typeFilter) params.set('program_type', typeFilter);
     if (statusFilter) params.set('status', statusFilter);
     const qs = params.toString() ? `?${params.toString()}` : '';
     const rows = await api(`/api/permits/compliance-programs${qs}`);
-    setItems(Array.isArray(rows) ? rows : []);
+    if (seq === loadSeqRef.current) setItems(Array.isArray(rows) ? rows : []);
   }, [q, typeFilter, statusFilter]);
 
   useEffect(() => {
-    load().catch((e) => showToast(e.message, 'error'));
-  }, [load, showToast]);
+    let active = true;
+    load()
+      .then(() => { if (active) setLoadError(''); })
+      .catch((e) => { if (active) setLoadError(e.message || 'The list could not be loaded.'); });
+    return () => { active = false; };
+  }, [load]);
 
   useEffect(() => {
     const onAiAction = () => load().catch(() => {});
@@ -102,7 +188,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
         notes: form.notes.trim(),
       };
       if (editId) {
-        await api(`/api/permits/compliance-programs/${editId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        await api(`/api/permits/compliance-programs/${editId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, original)) });
         showToast('Compliance program updated', 'ok');
       } else {
         await api('/api/permits/compliance-programs', { method: 'POST', body: JSON.stringify(payload) });
@@ -283,7 +369,12 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
           </div>
         </div>
 
-        {items.length === 0 ? (
+        {loadError ? (
+          <div className="error-msg" role="alert">
+            {loadError}{' '}
+            <button type="button" className="btn sm" onClick={() => load().then(() => setLoadError('')).catch((e) => setLoadError(e.message))}>Try Again</button>
+          </div>
+        ) : items.length === 0 ? (
           <p className="muted">No compliance programs match your filter.</p>
         ) : (
           <div role="region" tabIndex={0} aria-label="Registered Compliance Properties" style={{ overflowX: 'auto' }}>
@@ -333,17 +424,10 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                       <button
                         type="button"
                         className="btn sm primary"
-                        aria-label={`Pass Cycle for ${p.property_address}`}
-                        onClick={async () => {
-                          await api(`/api/permits/compliance-programs/${p.id}/record-inspection`, {
-                            method: 'POST',
-                            body: JSON.stringify({ result: 'passed' }),
-                          });
-                          showToast('Inspection passed & next due date advanced', 'ok');
-                          await load();
-                        }}
+                        aria-label={`Record inspection for ${p.property_address}`}
+                        onClick={() => setRecording(p)}
                       >
-                        Pass Cycle
+                        Record Inspection
                       </button>
                       <button
                         type="button"
@@ -351,8 +435,9 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                         aria-label={`Edit compliance program for ${p.property_address}`}
                         onClick={() => {
                           setEditId(p.id);
+                          setOriginal(p);
                           setTab('add');
-                          setForm({ ...p });
+                          setForm(Object.fromEntries(Object.keys(EMPTY_FORM).map((k) => [k, p[k] ?? EMPTY_FORM[k]])));
                         }}
                       >
                         Edit
@@ -378,6 +463,18 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
           </div>
         )}
       </div>
+      )}
+
+      {recording && (
+        <RecordInspectionDialog
+          program={recording}
+          onClose={() => setRecording(null)}
+          onSaved={async (result) => {
+            setRecording(null);
+            showToast(result === 'passed' ? 'Inspection passed & next due date advanced' : `Inspection recorded as ${result}`, 'ok');
+            await load();
+          }}
+        />
       )}
     </section>
   );

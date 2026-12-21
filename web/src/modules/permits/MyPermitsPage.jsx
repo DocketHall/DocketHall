@@ -18,10 +18,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../core/api.js';
 import { safeHttpUrl } from '../../core/safeUrl.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
-import { buildPermitPaymentUrl, hasPayableFee } from './paymentUrl.js';
+import { buildPermitPaymentUrl, payableAmount } from './paymentUrl.js';
 
 export function permitStatusBadge(status) {
   if (status === 'issued' || status === 'approved' || status === 'closed') return 'badge active';
@@ -47,6 +48,9 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
   const [permits, setPermits] = useState([]);
   const pg = usePagination(permits, 25);
   const [selectedId, setSelectedId] = useState(initialId || null);
+  const [loadError, setLoadError] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const [renewingId, setRenewingId] = useState(null);
   const [paymentInfo, setPaymentInfo] = useState({ instructions: '', url: '' });
   const showToast = useToast();
 
@@ -71,9 +75,22 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
     });
   }, []);
 
+  const refresh = useCallback(async () => {
+    try {
+      await loadPermits();
+      setLoadError('');
+    } catch (err) {
+      setLoadError(err.message || 'Your permits could not be loaded.');
+    } finally {
+      setLoaded(true);
+    }
+  }, [loadPermits]);
+
   useEffect(() => {
-    loadPermits().catch(e => showToast(e.message, 'error'));
-  }, [loadPermits, showToast]);
+    refresh();
+    window.addEventListener('dockethall:payment-verified', refresh);
+    return () => window.removeEventListener('dockethall:payment-verified', refresh);
+  }, [refresh]);
 
   const selectedPermit = useMemo(
     () => permits.find(p => p.id === selectedId) || null,
@@ -119,7 +136,14 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
         </div>
       )}
 
-      {!permits.length ? (
+      {loadError && (
+        <div className="card error-msg" role="alert">
+          {loadError} <button type="button" className="btn sm" onClick={refresh}>Try Again</button>
+        </div>
+      )}
+      {!loaded ? (
+        <div className="card muted" role="status">Loading your permits…</div>
+      ) : !permits.length ? !loadError && (
         <div className="card muted">
           You have not submitted any permit applications yet.
         </div>
@@ -190,6 +214,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                             className="btn sm danger"
                             aria-label={`Delete draft permit ${p.permit_number}`}
                             onClick={async () => {
+                              if (!(await confirmAction({ message: `Delete draft ${p.permit_number}? Its answers and documents are deleted permanently.`, confirmLabel: 'Delete', danger: true }))) return;
                               await api(`/api/permits/${p.id}`, { method: 'DELETE' });
                               showToast(`Draft ${p.permit_number} deleted`, 'ok');
                               await loadPermits();
@@ -202,7 +227,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                         <>
                           <button type="button" className="btn sm primary" aria-label={`Open permit ${p.permit_number}`} onClick={() => openPermit(p.id)}>Open</button>
                           <a className="btn sm" aria-label={`PDF for permit ${p.permit_number} (opens in new tab)`} href={`/api/permits/${p.id}/pdf`} target="_blank" rel="noreferrer">PDF<span className="sr-only"> (opens in new tab)</span></a>
-                          {safeHttpUrl(paymentInfo.url) && p.payment_status === 'unpaid' && hasPayableFee(p.fee_amount) && (
+                          {safeHttpUrl(paymentInfo.url) && payableAmount(p) && (
                             <a
                               className="btn sm"
                               aria-label={`Pay for permit ${p.permit_number} (opens in new tab)`}
@@ -218,11 +243,17 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                               type="button"
                               className="btn sm"
                               aria-label={`Renew permit ${p.permit_number}`}
+                              disabled={renewingId === p.id}
                               onClick={async () => {
-                                const renewed = await api(`/api/permits/${p.id}/renew`, { method: 'POST' });
-                                showToast(`Renewal ${renewed.permit_number} submitted`, 'ok');
-                                await loadPermits();
-                                openPermit(renewed.id);
+                                setRenewingId(p.id);
+                                try {
+                                  const renewed = await api(`/api/permits/${p.id}/renew`, { method: 'POST' });
+                                  showToast(`Renewal ${renewed.permit_number} submitted`, 'ok');
+                                  await loadPermits();
+                                  openPermit(renewed.id);
+                                } finally {
+                                  setRenewingId(null);
+                                }
                               }}
                             >
                               Renew

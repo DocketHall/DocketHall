@@ -372,6 +372,15 @@ def delete_compliance_program(prog_id: int, user: dict = Depends(require_permiss
 
 
 
+def _address_match_pattern(address: str) -> str:
+    """Case-insensitive regex for one address, with or without a unit or city after it.
+
+    "12 Cedar Lane" matches "12 Cedar Lane, Unit 2" but not "312 Cedar Lane" or "12 Cedar Lane North".
+    """
+    words = r"\s+".join(re.escape(w) for w in address.split())
+    return rf"^\s*{words}\.?\s*($|[,#(;]|(apt|apartment|unit|suite|ste|bldg|building|lot|fl|floor|rm|room)[.\s])"
+
+
 @router.get("/parcels/profile")
 def get_property_profile(
     parcel_id: str = "",
@@ -384,34 +393,35 @@ def get_property_profile(
     if not pid and not addr:
         raise HTTPException(status_code=400, detail="Provide parcel_id or address")
 
-    addr_like = f"%{addr}%" if addr else ""
     with pool.connection() as conn:
         parcel_row = None
         if pid:
             parcel_row = conn.execute(
-                "SELECT id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes "
+                "SELECT id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, "
+                "zoning_district, latitude, longitude "
                 "FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s) LIMIT 1",
                 (pid,),
             ).fetchone()
         if not parcel_row and addr:
             parcel_row = conn.execute(
-                "SELECT id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes "
-                "FROM permit_parcels WHERE address ILIKE %s ORDER BY id ASC LIMIT 1",
-                (addr_like,),
+                "SELECT id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, "
+                "zoning_district, latitude, longitude "
+                "FROM permit_parcels WHERE address ~* %s ORDER BY (LOWER(TRIM(address)) = LOWER(%s)) DESC, id ASC LIMIT 1",
+                (_address_match_pattern(addr), addr),
             ).fetchone()
 
         eff_pid = pid or (parcel_row[1] if parcel_row else "")
         eff_addr = addr or (parcel_row[2] if parcel_row else "")
-        eff_addr_like = f"%{eff_addr}%" if eff_addr else ""
+        eff_addr_re = _address_match_pattern(eff_addr) if eff_addr.strip() else ""
 
         p_clauses = []
         p_params: list = []
         if eff_pid:
             p_clauses.append("LOWER(parcel_id) = LOWER(%s)")
             p_params.append(eff_pid)
-        if eff_addr_like:
-            p_clauses.append("property_address ILIKE %s")
-            p_params.append(eff_addr_like)
+        if eff_addr_re:
+            p_clauses.append("property_address ~* %s")
+            p_params.append(eff_addr_re)
 
         permits_rows = conn.execute(
             "SELECT id, permit_number, permit_type_name, permit_use_name, status, "
@@ -435,9 +445,9 @@ def get_property_profile(
         if eff_pid:
             comp_clauses.append(sql.SQL("LOWER(parcel_id) = LOWER(%s)"))
             comp_params.append(eff_pid)
-        if eff_addr_like:
-            comp_clauses.append(sql.SQL("property_address ILIKE %s"))
-            comp_params.append(eff_addr_like)
+        if eff_addr_re:
+            comp_clauses.append(sql.SQL("property_address ~* %s"))
+            comp_params.append(eff_addr_re)
         comp_rows = conn.execute(
             sql.SQL("SELECT {} FROM recurring_compliance_programs WHERE ({}) ORDER BY id DESC").format(
                 sql.SQL(_COMP_COLS), sql.SQL(" OR ").join(comp_clauses)
@@ -446,14 +456,14 @@ def get_property_profile(
         ).fetchall() if comp_clauses else []
 
         code_cases: list[dict] = []
-        if eff_addr_like and is_module_enabled("complaints") and has_permission(user, "complaints.manage"):
+        if eff_addr_re and is_module_enabled("complaints") and has_permission(user, "complaints.manage"):
             try:
                 ce_rows = conn.execute(
                     "SELECT id, complaint_number, subject_property_address, ordinance_section, "
                     "       status, enforcement_stage, nov_compliance_deadline, reinspection_date, "
                     "       citation_amount, conduct_description, created_at "
-                    "FROM complaints WHERE subject_property_address ILIKE %s ORDER BY id DESC",
-                    (eff_addr_like,),
+                    "FROM complaints WHERE subject_property_address ~* %s ORDER BY id DESC",
+                    (eff_addr_re,),
                 ).fetchall()
                 for cr in ce_rows:
                     code_cases.append({
@@ -511,6 +521,9 @@ def get_property_profile(
                 "block": parcel_row[7],
                 "section": parcel_row[8],
                 "notes": parcel_row[9],
+                "zoning_district": parcel_row[10] or "",
+                "latitude": parcel_row[11],
+                "longitude": parcel_row[12],
             }
             if parcel_row
             else {
@@ -524,6 +537,9 @@ def get_property_profile(
                 "block": "",
                 "section": "",
                 "notes": "",
+                "zoning_district": "",
+                "latitude": None,
+                "longitude": None,
             }
         ),
         "permits": [

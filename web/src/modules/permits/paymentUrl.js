@@ -36,7 +36,7 @@ export function buildPermitPaymentUrl(baseUrl, permit) {
     url.searchParams.set('Comments', pnum);
   }
 
-  const feeRaw = String(permit.fee_amount || '').trim();
+  const feeRaw = payableAmount(permit);
   const amtMatch = feeRaw.match(/^\$?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*$/);
   if (amtMatch) {
     url.searchParams.set('Amount', amtMatch[1].replace(/,/g, ''));
@@ -66,6 +66,33 @@ export function buildPermitPaymentUrl(baseUrl, permit) {
   return url.toString();
 }
 
+const toCents = (value) => {
+  const m = String(value ?? '').trim().match(/^\$?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)$/);
+  return m ? Math.round(Number(m[1].replace(/,/g, '')) * 100) : null;
+};
+const fromCents = (cents) => `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * What the applicant still owes on a permit, as display text, or '' when nothing is due.
+ * Uses the fee ledger's balance; a quote that is not a plain amount is shown as written.
+ */
+export function payableAmount(permit) {
+  const summary = permit?.fee_summary;
+  if (Number(summary?.fees_assessed_cents) > 0) {
+    const balance = Number(summary.balance_due_cents) || 0;
+    return balance > 0 ? fromCents(balance) : '';
+  }
+  const quoted = String(permit?.fee_amount || '').trim();
+  return (permit?.payment_status || 'unpaid') === 'unpaid' && hasPayableFee(quoted) ? quoted : '';
+}
+
+function remainingAmount(item) {
+  const full = item.fee_amount ?? item.amount_due ?? '';
+  const total = toCents(full);
+  const paid = toCents(item.amount_paid);
+  return total !== null && paid ? fromCents(Math.max(0, total - paid)) : full;
+}
+
 /**
  * Build an external payment portal URL (e.g., CPTeller) for any payable item
  * (permit, municipal bill/citation, or facility reservation).
@@ -74,7 +101,8 @@ export function buildItemPaymentUrl(baseUrl, item) {
   if (!item) return safeHttpUrl(baseUrl);
   return buildPermitPaymentUrl(baseUrl, {
     permit_number: item.reference_number || item.permit_number || item.reservation_number || '',
-    fee_amount: item.fee_amount ?? item.amount_due ?? '',
+    fee_amount: remainingAmount(item),
+    fee_summary: item.fee_summary,
     applicant_name: item.applicant_name || item.payer_name || item.requester_name || '',
     property_address: item.property_address || item.service_address || '',
     applicant_email: item.applicant_email || item.payer_email || item.requester_email || '',

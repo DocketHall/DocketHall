@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 
@@ -38,6 +38,7 @@ export default function PermitsReportsPage({ onNavigate }) {
   const currentYear = new Date().getFullYear();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [doliYear, setDoliYear] = useState(currentYear);
   const [doliQuarter, setDoliQuarter] = useState('0');
   const [doliData, setDoliData] = useState(null);
@@ -49,6 +50,7 @@ export default function PermitsReportsPage({ onNavigate }) {
   const [assessorStatus, setAssessorStatus] = useState('all');
   const [assessorRows, setAssessorRows] = useState([]);
   const [assessorLoading, setAssessorLoading] = useState(false);
+  const [listErrors, setListErrors] = useState({ assessor: '', inspector: '' });
   const [inspFilter, setInspFilter] = useState('');
   const [inspStatus, setInspStatus] = useState('all');
   const [inspStart, setInspStart] = useState('');
@@ -75,8 +77,10 @@ export default function PermitsReportsPage({ onNavigate }) {
     try {
       const res = await api(`/api/permits/reports/assessor?${assessorQs}`);
       setAssessorRows(Array.isArray(res?.rows) ? res.rows : []);
-    } catch {
+      setListErrors((prev) => ({ ...prev, assessor: '' }));
+    } catch (err) {
       setAssessorRows([]);
+      setListErrors((prev) => ({ ...prev, assessor: err.message }));
     } finally {
       setAssessorLoading(false);
     }
@@ -87,8 +91,10 @@ export default function PermitsReportsPage({ onNavigate }) {
     try {
       const res = await api(`/api/permits/reports/inspector?${inspectorQs}`);
       setInspRows(Array.isArray(res?.rows) ? res.rows : []);
-    } catch {
+      setListErrors((prev) => ({ ...prev, inspector: '' }));
+    } catch (err) {
       setInspRows([]);
+      setListErrors((prev) => ({ ...prev, inspector: err.message }));
     } finally {
       setInspLoading(false);
     }
@@ -101,9 +107,15 @@ export default function PermitsReportsPage({ onNavigate }) {
   useEffect(() => {
     loadInspector();
   }, [loadInspector]);
+  const ledgerCfgEditedRef = useRef(false);
   const [showLedgerCfg, setShowLedgerCfg] = useState(false);
   const [savingLedgerCfg, setSavingLedgerCfg] = useState(false);
   const showToast = useToast();
+
+  const editLedgerCfg = (change) => {
+    ledgerCfgEditedRef.current = true;
+    setLedgerCfg(change);
+  };
 
   const loadDoli = useCallback(async (yr = doliYear, qtr = doliQuarter) => {
     setDoliLoading(true);
@@ -111,7 +123,8 @@ export default function PermitsReportsPage({ onNavigate }) {
       const qParam = Number(qtr) > 0 ? `&quarter=${Number(qtr)}` : '';
       const res = await api(`/api/permits/reports/doli?year=${Number(yr)}${qParam}`);
       setDoliData(res);
-      if (res?.config) setLedgerCfg({ ...DEFAULT_LEDGER_CFG, ...res.config });
+      // Changing the period reloads the ledger; settings being edited stay as typed.
+      if (res?.config && !ledgerCfgEditedRef.current) setLedgerCfg({ ...DEFAULT_LEDGER_CFG, ...res.config });
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -126,6 +139,7 @@ export default function PermitsReportsPage({ onNavigate }) {
         method: 'PUT',
         body: nextCfg,
       });
+      ledgerCfgEditedRef.current = false;
       setLedgerCfg({ ...DEFAULT_LEDGER_CFG, ...saved });
       showToast('Report configuration saved', 'ok');
       setShowLedgerCfg(false);
@@ -141,15 +155,26 @@ export default function PermitsReportsPage({ onNavigate }) {
     setLoading(true);
     try {
       setData(await api('/api/permits/reports/summary'));
+      setLoadError('');
     } catch (err) {
-      showToast(err.message, 'error');
+      setLoadError(err.message || 'The report could not be loaded.');
     } finally {
       setLoading(false);
     }
-  }, [showToast]);
+  }, []);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { loadDoli(doliYear, doliQuarter); }, [doliYear, doliQuarter, loadDoli]);
+
+  if (loadError) {
+    return (
+      <section id="section-permits-reports">
+        <div className="card error-msg" role="alert">
+          {loadError} <button type="button" className="btn sm" onClick={load} disabled={loading}>Try Again</button>
+        </div>
+      </section>
+    );
+  }
 
   if (loading || !data) {
     return (
@@ -385,7 +410,7 @@ export default function PermitsReportsPage({ onNavigate }) {
                   min="0"
                   max="1"
                   value={ledgerCfg.city_fee_split}
-                  onChange={(e) => setLedgerCfg((c) => ({ ...c, city_fee_split: Number(e.target.value) }))}
+                  onChange={(e) => editLedgerCfg((c) => ({ ...c, city_fee_split: Number(e.target.value) }))}
                 />
               </label>
               <label style={{ fontSize: '.84rem', display: 'flex', flexDirection: 'column', gap: '.25rem' }}>
@@ -396,7 +421,7 @@ export default function PermitsReportsPage({ onNavigate }) {
                   min="0"
                   max="1"
                   value={ledgerCfg.plan_check_split}
-                  onChange={(e) => setLedgerCfg((c) => ({ ...c, plan_check_split: Number(e.target.value) }))}
+                  onChange={(e) => editLedgerCfg((c) => ({ ...c, plan_check_split: Number(e.target.value) }))}
                 />
               </label>
               <label style={{ fontSize: '.84rem', display: 'flex', flexDirection: 'column', gap: '.25rem' }}>
@@ -407,7 +432,7 @@ export default function PermitsReportsPage({ onNavigate }) {
                   min="0"
                   max="0.1"
                   value={ledgerCfg.surcharge_rate}
-                  onChange={(e) => setLedgerCfg((c) => ({ ...c, surcharge_rate: Number(e.target.value) }))}
+                  onChange={(e) => editLedgerCfg((c) => ({ ...c, surcharge_rate: Number(e.target.value) }))}
                 />
               </label>
             </div>
@@ -424,7 +449,7 @@ export default function PermitsReportsPage({ onNavigate }) {
                   <input
                     type="checkbox"
                     checked={Boolean(ledgerCfg[key])}
-                    onChange={(e) => setLedgerCfg((c) => ({ ...c, [key]: e.target.checked }))}
+                    onChange={(e) => editLedgerCfg((c) => ({ ...c, [key]: e.target.checked }))}
                   />
                   <span>{label}</span>
                 </label>
@@ -558,6 +583,10 @@ export default function PermitsReportsPage({ onNavigate }) {
         </div>
         {assessorLoading ? (
           <p className="muted">Loading assessor report…</p>
+        ) : listErrors.assessor ? (
+          <div className="error-msg" role="alert">
+            {listErrors.assessor} <button type="button" className="btn sm" onClick={loadAssessor}>Try Again</button>
+          </div>
         ) : !assessorRows.length ? (
           <p className="muted">No permits match the selected assessor filters.</p>
         ) : (
@@ -635,6 +664,10 @@ export default function PermitsReportsPage({ onNavigate }) {
         </div>
         {inspLoading ? (
           <p className="muted">Loading inspection summary…</p>
+        ) : listErrors.inspector ? (
+          <div className="error-msg" role="alert">
+            {listErrors.inspector} <button type="button" className="btn sm" onClick={loadInspector}>Try Again</button>
+          </div>
         ) : !inspRows.length ? (
           <p className="muted">No active permits match the selected inspection filters.</p>
         ) : (
