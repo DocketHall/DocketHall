@@ -635,12 +635,13 @@ export default function CoreShell() {
           {me && (
             <button
               type="button"
-              className={`btn sm${activeSection === 'my-account' ? ' primary' : ''}`}
+              className="btn sm primary"
+              aria-current={activeSection === 'my-account' ? 'page' : undefined}
               onClick={() => navigate('my-account')}
               title="Open My Account & Profile"
               style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}
             >
-              <ServiceIcon id="account" size={15} inheritColor={activeSection === 'my-account'} />
+              <ServiceIcon id="account" size={15} inheritColor />
               <span>My Account</span>
             </button>
           )}
