@@ -22,7 +22,11 @@ import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from tests.support.paths import REPO
+from tests.support.payments import ok, sql
+from tests.support.permits import permit_with_status, set_status
 
 REPO_ROOT = REPO
 
@@ -48,6 +52,39 @@ class _FakeConnBase:
         return self
 
 
+def renew(client, permit):
+    return client.post(f"/api/permits/{permit['id']}/renew")
+
+
+@pytest.mark.parametrize("status", ["approved", "issued", "closed", "expired", "draft", "submitted", "under_review", "needs_info", "denied", "withdrawn"])
+def test_only_finished_or_running_permits_are_renewed(admin_client, applicant_client, status):
+    permit = permit_with_status(admin_client, applicant_client, status)
+    assert renew(applicant_client, permit).status_code == (201 if status in ("approved", "issued", "closed", "expired") else 400)
+
+
+@pytest.mark.parametrize("table", ["permit_types", "permit_uses"])
+def test_a_permit_is_not_renewed_once_its_type_or_use_is_retired(admin_client, applicant_client, table):
+    permit = permit_with_status(admin_client, applicant_client, "issued")
+    row = permit["permit_type_id" if table == "permit_types" else "permit_use_id"]
+    sql(f"UPDATE {table} SET is_active = FALSE WHERE id = %s", row)
+    res = renew(applicant_client, permit)
+    assert (res.status_code, "no longer active" in res.text) == (400, True)
+
+
+def test_a_renewal_must_meet_the_rules_of_today(admin_client, applicant_client):
+    permit = permit_with_status(admin_client, applicant_client, "issued")
+    sql("UPDATE permit_types SET required_fields = '[\"parcel_id\"]' WHERE id = %s", permit["permit_type_id"])
+    res = renew(applicant_client, permit)
+    assert (res.status_code, "Parcel Number" in res.text) == (400, True)
+
+
+@pytest.mark.parametrize("status", ["submitted", "approved", "issued", "closed", "withdrawn", "expired", "denied"])
+def test_a_permit_is_renewed_again_only_after_the_last_renewal_ended(admin_client, applicant_client, status):
+    permit = permit_with_status(admin_client, applicant_client, "issued")
+    set_status(ok(renew(applicant_client, permit), 201), status)
+    assert renew(applicant_client, permit).status_code == (409 if status in ("submitted", "approved", "issued") else 201)
+
+
 class LinksAndRenewalsTests(unittest.TestCase):
     def test_permit_link_post_is_rate_limited(self):
         rl = _load_module("rate_limit_r118", "api/app/rate_limit.py")
@@ -56,75 +93,6 @@ class LinksAndRenewalsTests(unittest.TestCase):
         self.assertEqual(rule[0], "/api/permits/links")
         self.assertGreater(rule[1], 0)
         self.assertGreater(rule[2], 0)
-
-    def test_renew_permit_rejects_non_renewable_statuses_and_inactive_catalog(self):
-        if str(API_ROOT) not in sys.path:
-            pass
-        from app.permits import workflow_and_inspections as wf
-        from fastapi import HTTPException
-
-        base_src = {
-            "id": 10,
-            "permit_number": "PRM-2026-0010",
-            "applicant_user_id": 7,
-            "applicant_username": "alice",
-            "permit_type_id": 1,
-            "permit_use_id": 2,
-            "permit_type_name": "Building",
-            "permit_use_name": "Deck",
-            "applicant_name": "Alice Smith",
-            "applicant_email": "alice@example.com",
-            "applicant_phone": "555-0100",
-            "property_address": "123 Main St",
-            "building_name": "",
-            "suite_name": "",
-            "parcel_id": "P-1",
-            "owner_name": "Alice Smith",
-            "contractor_id": None,
-            "contractor_name": "",
-            "contractor_license": "",
-            "project_description": "Deck",
-            "estimated_value": "5000",
-            "project_name": "",
-            "custom_data": {},
-            "accepted_terms": True,
-            "fee_amount": "$50.00",
-            "permit_kind": "construction",
-            "status": "draft",
-        }
-        user = {"id": 7, "username": "alice", "role": "applicant", "permissions": ["permits.submit"]}
-
-        class _NoOpConn(_FakeConnBase):
-            def execute(self, *args, **kwargs):
-                res = MagicMock()
-                res.fetchone.return_value = None
-                return res
-
-        fake_pool = MagicMock()
-        fake_pool.connection.return_value = _NoOpConn()
-
-        for bad_status in ("draft", "denied", "submitted", "under_review", "needs_info", "withdrawn"):
-            src = dict(base_src, status=bad_status)
-            with (
-                patch.object(wf, "pool", fake_pool),
-                patch.object(wf, "_get_permit_or_404", return_value=src),
-                patch.object(wf, "_check_permit_access"),
-            ):
-                with self.assertRaises(HTTPException) as ctx:
-                    wf.renew_permit(10, MagicMock(), user)
-                self.assertEqual(ctx.exception.status_code, 400, f"Status {bad_status!r} should be rejected")
-
-        # Issued permit with inactive permit_type is rejected
-        issued_src = dict(base_src, status="issued")
-        with (
-            patch.object(wf, "pool", fake_pool),
-            patch.object(wf, "_get_permit_or_404", return_value=issued_src),
-            patch.object(wf, "_check_permit_access"),
-        ):
-            with self.assertRaises(HTTPException) as ctx:
-                wf.renew_permit(10, MagicMock(), user)
-            self.assertEqual(ctx.exception.status_code, 400)
-            self.assertIn("no longer active", ctx.exception.detail.lower())
 
     def test_renew_permit_validates_and_finalizes_valid_issued_permit(self):
         if str(API_ROOT) not in sys.path:

@@ -1,0 +1,141 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+import pytest
+
+from tests.support.payments import make_permit, ok, sql, uid
+from tests.support.permits import PDF, attach, permit_with_status, stored_files
+
+
+def make_parcel(admin, parcel_id):
+    return ok(admin.post("/api/permits/parcels", json={"parcel_id": parcel_id, "address": f"{uid()} Survey Rd"}), 201)
+
+
+def add_survey(admin, parcel_db_id):
+    return admin.post(f"/api/permits/parcels/{parcel_db_id}/surveys", files={"file": ("old.pdf", PDF, "application/pdf")})
+
+
+def test_uploads_are_off_in_the_demo(admin_client, applicant_client, monkeypatch):
+    permit = make_permit(admin_client, applicant_client)
+    monkeypatch.setenv("DEMO_MODE", "true")
+    assert attach(applicant_client, permit).status_code == 403
+
+
+def test_a_file_can_only_name_an_inspection_of_its_own_permit(admin_client, applicant_client):
+    permit, other = (make_permit(admin_client, applicant_client) for _ in range(2))
+    mine, theirs = (
+        ok(admin_client.post(f"/api/permits/{p['id']}/inspections", json={"inspection_type": "Framing"}), 201)["inspections"][0]["id"]
+        for p in (permit, other)
+    )
+    assert attach(applicant_client, permit, inspection_id=theirs).status_code == 400
+    assert not stored_files(f"permits/{permit['id']}/")
+    ok(attach(applicant_client, permit, inspection_id=mine), 201)
+
+
+def test_applicants_can_only_remove_their_own_files(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client)
+    for client in (applicant_client, applicant_client, admin_client):
+        ok(attach(client, permit), 201)
+    mine, also_mine, staff = sql("SELECT array_agg(id ORDER BY id) FROM permit_documents WHERE permit_id = %s", permit["id"])[0]
+    url = f"/api/permits/{permit['id']}/documents"
+    assert applicant_client.delete(f"{url}/{staff}").status_code == 403
+    ok(applicant_client.delete(f"{url}/{mine}"))
+    ok(admin_client.delete(f"{url}/{also_mine}"))
+
+
+@pytest.mark.parametrize(("before", "after"), [
+    ("pending_submission", "under_review"), ("revision_requested", "under_review"), ("approved", "approved"),
+])
+def test_an_as_built_drawing_asks_for_review_only_when_one_is_due(admin_client, applicant_client, before, after):
+    permit = permit_with_status(admin_client, applicant_client, "issued")
+    sql("UPDATE permit_types SET requires_as_built = TRUE WHERE id = %s", permit["permit_type_id"])
+    sql("UPDATE permits SET as_built_status = %s WHERE id = %s", before, permit["id"])
+    assert ok(attach(applicant_client, permit, "As-Built"), 201)["as_built_status"] == after
+
+
+@pytest.mark.parametrize(("status", "confirmed", "filed"), [
+    ("approved", True, 1), ("issued", True, 1), ("submitted", True, 0), ("under_review", True, 0), ("issued", False, 0),
+])
+def test_an_applicants_survey_is_filed_only_for_an_approved_and_confirmed_parcel(admin_client, applicant_client, status, confirmed, filed):
+    parcel_id = f"P-{uid()}"
+    parcel = make_parcel(admin_client, parcel_id)
+    permit = permit_with_status(admin_client, applicant_client, status, parcel_id=parcel_id)
+    sql("UPDATE permits SET parcel_verified_by = %s WHERE id = %s", "admin" if confirmed else "", permit["id"])
+    ok(attach(applicant_client, permit, "Survey"), 201)
+    assert sql("SELECT count(*) FROM property_surveys WHERE property_id = %s", parcel["id"]) == (filed,)
+
+
+def test_only_a_staff_upload_adds_a_parcel(admin_client, applicant_client):
+    parcel_id = f"P-{uid()}"
+    permit = permit_with_status(admin_client, applicant_client, "issued", parcel_id=parcel_id)
+    sql("UPDATE permits SET parcel_verified_by = 'admin' WHERE id = %s", permit["id"])
+    ok(attach(applicant_client, permit, "Survey"), 201)
+    assert sql("SELECT count(*) FROM permit_parcels WHERE parcel_id = %s", parcel_id) == (0,)
+    ok(attach(admin_client, permit, "Survey"), 201)
+    assert sql("SELECT count(*) FROM permit_parcels WHERE parcel_id = %s", parcel_id) == (1,)
+
+
+@pytest.mark.parametrize(("status", "confirmed", "allowed"), [
+    ("approved", True, True), ("issued", True, True), ("closed", True, True),
+    ("draft", True, False), ("submitted", True, False), ("denied", True, False), ("issued", False, False),
+])
+def test_a_parcels_surveys_open_only_to_a_confirmed_permit_holder(admin_client, applicant_client, status, confirmed, allowed):
+    parcel_id = f"P-{uid()}"
+    survey = ok(add_survey(admin_client, make_parcel(admin_client, parcel_id)["id"]), 201)
+    permit = permit_with_status(admin_client, applicant_client, status, parcel_id=parcel_id)
+    sql("UPDATE permits SET parcel_verified_by = %s WHERE id = %s", "admin" if confirmed else "", permit["id"])
+    assert ok(applicant_client.get(f"/api/permits/surveys/lookup?parcel_id={parcel_id}"))["count"] == int(allowed)
+    assert applicant_client.get(f"/api/permits/surveys/{survey['id']}/download").status_code == (200 if allowed else 403)
+
+
+def test_a_survey_for_an_unknown_parcel_never_reaches_storage(admin_client, monkeypatch):
+    from app.permits import documents
+
+    def fail():
+        raise RuntimeError("storage was used")
+
+    monkeypatch.setattr(documents, "_storage", fail)
+    assert add_survey(admin_client, 999999).status_code == 404
+
+
+def test_a_survey_that_cannot_be_recorded_is_not_kept(admin_client, monkeypatch):
+    from app.permits import documents
+
+    parcel = make_parcel(admin_client, f"P-{uid()}")
+
+    def fail(*_, **__):
+        raise RuntimeError("no audit log")
+
+    monkeypatch.setattr(documents, "record_audit", fail)
+    with pytest.raises(RuntimeError, match="no audit log"):
+        add_survey(admin_client, parcel["id"])
+    assert not stored_files(f"surveys/{parcel['id']}/")
+
+
+def test_a_missing_survey_file_is_not_found(admin_client):
+    from app.agendas import _bucket, _storage
+
+    survey = ok(add_survey(admin_client, make_parcel(admin_client, f"P-{uid()}")["id"]), 201)
+    _storage().remove_object(_bucket(), sql("SELECT object_key FROM property_surveys WHERE id = %s", survey["id"])[0])
+    assert admin_client.get(f"/api/permits/surveys/{survey['id']}/download").status_code == 404
+
+
+def test_storage_cleanup_knows_a_survey_is_in_use(admin_client):
+    survey = ok(add_survey(admin_client, make_parcel(admin_client, f"P-{uid()}")["id"]), 201)
+    key = sql("SELECT object_key FROM property_surveys WHERE id = %s", survey["id"])[0]
+    item, = [i for i in ok(admin_client.get("/api/backup/storage?grace_hours=0"))["items"] if i["key"] == key]
+    assert (item["status"], item["module"]) == ("referenced", "Permits & Contractors")
+    assert admin_client.delete("/api/backup/storage/object", params={"key": key}).status_code == 409

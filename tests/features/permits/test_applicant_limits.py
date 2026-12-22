@@ -1,0 +1,114 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+"""What applicants may still add to a permit, and when only staff may."""
+
+import pytest
+
+from tests.support.payments import make_permit, ok, sql
+from tests.support.permits import attach, permit_with_status, sign_up
+
+
+def link(client, permit, other, relationship="related"):
+    return client.post(f"/api/permits/{permit['id']}/links", json={"related_permit_id": other["id"], "relationship": relationship})
+
+
+def unlink(client, permit):
+    link_id = sql("SELECT id FROM permit_links WHERE source_permit_id = %s OR target_permit_id = %s", permit["id"], permit["id"])[0]
+    return client.delete(f"/api/permits/{permit['id']}/links/{link_id}")
+
+
+@pytest.mark.parametrize("status", ["denied", "withdrawn", "expired", "closed"])
+def test_applicants_cannot_add_to_a_finished_permit(admin_client, applicant_client, status):
+    permit = permit_with_status(admin_client, applicant_client, status)
+    other = make_permit(admin_client, applicant_client)
+    messages = f"/api/permits/{permit['id']}/messages"
+    for res in (
+        attach(applicant_client, permit),
+        applicant_client.post(messages, json={"body": "Hello"}),
+        link(applicant_client, permit, other),
+    ):
+        assert res.status_code == 400 and status in res.json()["detail"]
+    ok(attach(admin_client, permit), 201)
+    ok(admin_client.post(messages, json={"body": "Hello"}), 201)
+    ok(link(admin_client, permit, other))
+
+
+@pytest.mark.parametrize("kind", ["inspections", "messages", "documents", "links"])
+def test_applicants_cannot_add_without_limit(admin_client, applicant_client, monkeypatch, kind):
+    from app.permits import documents, routes, workflow_and_inspections
+
+    for module, limit in (
+        (workflow_and_inspections, "_MAX_INSPECTIONS_PER_PERMIT"), (workflow_and_inspections, "_MAX_MESSAGES_PER_PERMIT"),
+        (documents, "MAX_DOCS_PER_PERMIT"), (routes, "_MAX_LINKS_PER_PERMIT"),
+    ):
+        assert 0 < getattr(module, limit) <= 100
+        monkeypatch.setattr(module, limit, 2)
+    permit = permit_with_status(admin_client, applicant_client, "issued")
+
+    def add(client):
+        if kind == "documents":
+            return attach(client, permit)
+        if kind == "links":
+            return link(client, permit, make_permit(admin_client, applicant_client))
+        return client.post(f"/api/permits/{permit['id']}/{kind}", json={"inspection_type": "Framing", "body": "Hello"})
+
+    assert [add(applicant_client).status_code for _ in range(3)] == [200 if kind == "links" else 201] * 2 + [429]
+    if kind != "documents":  # the file limit is for everyone
+        assert add(admin_client).status_code in (200, 201)
+
+
+@pytest.mark.parametrize(("draft", "limit"), [(True, "_MAX_DRAFTS_PER_USER"), (False, "_MAX_ACTIVE_PERMITS_PER_USER")])
+def test_applicants_cannot_open_permits_without_limit(admin_client, applicant_client, monkeypatch, draft, limit):
+    from app.permits import routes
+
+    assert 0 < getattr(routes, limit) <= 100
+    monkeypatch.setattr(routes, limit, 1)
+    first = make_permit(admin_client, applicant_client, save_as_draft=draft)
+    body = {"permit_type_id": first["permit_type_id"], "permit_use_id": first["permit_use_id"], "applicant_name": "Alex Applicant",
+            "property_address": "1 Main St", "accepted_terms": True, "save_as_draft": draft}
+    assert applicant_client.post("/api/permits", json=body).status_code == 429
+    ok(admin_client.post("/api/permits", json=body), 201)
+
+
+@pytest.mark.parametrize("relationship", ["enables", "enabled_by"])
+def test_only_staff_add_prerequisites_after_submission(admin_client, applicant_client, relationship):
+    permit, other = (make_permit(admin_client, applicant_client) for _ in range(2))
+    assert link(applicant_client, permit, other, relationship).status_code == 403
+    ok(link(applicant_client, permit, other))
+    ok(link(admin_client, permit, other, relationship))
+    draft = make_permit(admin_client, applicant_client, save_as_draft=True)
+    ok(link(applicant_client, draft, other, relationship))
+
+
+def test_applicants_cannot_link_to_or_unlink_from_other_peoples_permits(admin_client, applicant_client, api_app):
+    draft = make_permit(admin_client, applicant_client, save_as_draft=True)
+    theirs = make_permit(admin_client, sign_up(api_app))
+    assert link(applicant_client, draft, theirs).status_code == 403
+    ok(link(admin_client, draft, theirs))
+    assert unlink(applicant_client, draft).status_code == 403
+
+
+@pytest.mark.parametrize(("draft", "relationship", "allowed"), [
+    (True, "related", True), (True, "enables", False), (True, "enabled_by", False), (False, "related", False),
+])
+def test_applicants_can_only_remove_plain_links_from_their_drafts(admin_client, applicant_client, draft, relationship, allowed):
+    permit = make_permit(admin_client, applicant_client, save_as_draft=draft)
+    ok(link(admin_client, permit, make_permit(admin_client, applicant_client), relationship))
+    assert unlink(applicant_client, permit).status_code == (200 if allowed else 403)
+    if not allowed:
+        ok(unlink(admin_client, permit))
+    assert sql("SELECT count(*) FROM permit_activity_log WHERE permit_id = %s AND action = 'Unlinked Permit'", permit["id"]) == (1,)
