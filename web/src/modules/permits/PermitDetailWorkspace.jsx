@@ -1090,7 +1090,8 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   <div className="row" style={{ marginBottom: '.6rem' }}>
                     <div className="field" style={{ flex: 1 }}>
                       <label htmlFor="permitdetailworkspace-assessed-fee">Assessed Fee</label>
-                      <input id="permitdetailworkspace-assessed-fee" placeholder="e.g. $150.00" name="fee_amount" value={fee} onChange={setReview('fee_amount')} />
+                      <input id="permitdetailworkspace-assessed-fee" placeholder="e.g. $150.00" name="fee_amount" value={fee} onChange={setReview('fee_amount')} aria-describedby="permitdetailworkspace-assessed-fee-hint" />
+                      <span id="permitdetailworkspace-assessed-fee-hint" className="muted" style={{ fontSize: '.78rem' }}>Sets the total fee. Changes to itemized fees are recorded as adjustments.</span>
                     </div>
                     <div className="field" style={{ flex: 1 }}>
                       <label htmlFor="permitdetailworkspace-payment-status">Payment Status</label>
