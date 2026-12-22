@@ -163,7 +163,6 @@ def _permit_type(admin):
 SECTIONS = {
     "pages": _page, "notices": _notice, "blog": _post, "forms": _form, "directory": _contact, "agendas": _agenda,
     "codification": _code, "records": _record, "calendar": _event, "permits": _permit_type,
-    "reservations": _program,
 }
 
 
@@ -179,6 +178,13 @@ def test_a_hidden_section_is_gone_from_search_previews_and_its_own_pages(admin_c
     assert seen() == (True, True, *[200] * len(pages))
     hide(card)
     assert seen() == (False, False, *[404] * len(pages))
+
+
+def test_hiding_reservations_closes_the_public_program_list(admin_client, anon_client):
+    _, pages = _program(admin_client)
+    assert [anon_client.get(p).status_code for p in pages] == [200]
+    hide("reservations")
+    assert [anon_client.get(p).status_code for p in pages] == [404]
 
 
 def test_a_module_that_is_off_hides_its_section(admin_client):
