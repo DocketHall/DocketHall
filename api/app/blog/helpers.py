@@ -31,6 +31,7 @@ from ..blog_utils import (
     post_included_in_rss,
     slugify,
 )
+from ..public_names import public_author_name
 
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -266,7 +267,7 @@ def _row_to_public_comment(r) -> dict:
     return {
         "id": r[0],
         "post_id": r[1],
-        "author_name": r[2],
+        "author_name": public_author_name(r[2]),
         "body": r[3],
         "created_at": r[4].isoformat() if r[4] else None,
     }

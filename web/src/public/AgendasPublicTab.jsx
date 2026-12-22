@@ -19,6 +19,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, formatApiError, formatDate, formatDateOnly, formatTime12h } from '../core/api.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
+import { loadKnownContact } from '../core/contactPrefill.js';
 import { scrollBehavior } from '../core/a11y.js';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
 import LiveVotingBoardModal from './LiveVotingBoardModal.jsx';
@@ -64,10 +65,13 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
   const detailRequestRef = React.useRef(0);
   const [commentItemId, setCommentItemId] = useState('');
   const [commentBody, setCommentBody] = useState('');
+  const [typedCommentName, setTypedCommentName] = useState(null);
   const [commentSubmitting, setCommentSubmitting] = useState(false);
   const [commentMsg, setCommentMsg] = useState('');
   const [commentErr, setCommentErr] = useState('');
   const [liveBoardOpen, setLiveBoardOpen] = useState(false);
+  const knownName = useMemo(() => loadKnownContact(me).name, [me]);
+  const commentName = typedCommentName ?? (knownName.includes('@') ? '' : knownName);
   const detailHeadingRef = React.useRef(null);
   const listHeadingRef = React.useRef(null);
 
@@ -115,7 +119,8 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
       return;
     }
     const text = commentBody.trim();
-    if (!text || !selectedAgendaId || commentSubmitting) return;
+    const publicName = commentName.trim();
+    if (!text || !publicName || !selectedAgendaId || commentSubmitting) return;
     const agendaId = selectedAgendaId;
     setCommentSubmitting(true);
     setCommentErr('');
@@ -125,6 +130,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
         method: 'POST',
         body: JSON.stringify({
           agenda_item_id: commentItemId ? Number(commentItemId) : null,
+          author_name: publicName,
           body: text,
         }),
       });
@@ -473,6 +479,22 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                         ))}
                       </select>
                     </div>
+                    <div>
+                      <label htmlFor="public-comment-name" style={{ fontSize: '.86rem' }}>Name shown publicly</label>
+                      <input
+                        id="public-comment-name"
+                        type="text"
+                        autoComplete="name"
+                        maxLength={80}
+                        value={commentName}
+                        onChange={(e) => setTypedCommentName(e.target.value)}
+                        aria-describedby="public-comment-name-help"
+                        required
+                      />
+                      <div id="public-comment-name-help" className="muted" style={{ fontSize: '.82rem' }}>
+                        Everyone can see this name beside your comment. Your email address is never shown. City staff can see which account posted it.
+                      </div>
+                    </div>
                     <textarea
                       rows={3}
                       aria-label="Public comment for the record"
@@ -484,7 +506,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                     {commentErr && <div role="alert" style={{ color: '#b91c1c', fontSize: '.86rem' }}>{commentErr}</div>}
                     {commentMsg && <div role="status" style={{ color: '#15803d', fontSize: '.86rem' }}>{commentMsg}</div>}
                     <div>
-                      <button type="submit" className="btn sm primary" disabled={commentSubmitting || !commentBody.trim()}>
+                      <button type="submit" className="btn sm primary" disabled={commentSubmitting || !commentBody.trim() || !commentName.trim()}>
                         {commentSubmitting ? 'Submitting…' : 'Submit Public Comment'}
                       </button>
                     </div>

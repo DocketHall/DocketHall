@@ -47,6 +47,7 @@ from .helpers import (
     _load_preferences,
     _log_agenda_event,
     _require_agenda_not_finalized,
+    _require_minutes_editable,
     _touch_agenda,
     _validate_doc,
 )
@@ -600,6 +601,7 @@ def accept_council_submission(
                 _log_agenda_event(conn, agenda_id, "created", user["username"], "From council submission")
             else:
                 _require_agenda_not_finalized(conn, agenda_id, "Target agenda not found")
+                _require_minutes_editable(conn, agenda_id, user)
 
             pos = conn.execute(
                 "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",

@@ -15,6 +15,7 @@
 
 """Staff agenda management and supporting document object storage."""
 """Agendas sub-router module."""
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import io
@@ -37,8 +38,10 @@ from ..auth import current_user, has_permission, require_not_demo_mode
 from ..db import pool
 from ..storage import staged_object
 from ..integrations import send_notification_email
+from ..public_names import comment_display_name, public_author_name
 from ..pdf_check import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER, check_pdf_compliance
 from ..registry import require_public_card_enabled
+from ..render_limits import render_gate
 from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context, tenant_object_key
 from .models import *  # noqa: F401,F403
 from .schema import (
@@ -54,6 +57,7 @@ from .helpers import (
     _load_preferences,
     _log_agenda_event,
     _require_agenda_not_finalized,
+    _require_minutes_editable,
 )
 
 router = APIRouter()
@@ -127,73 +131,71 @@ def _agenda_pdf_cache_key(agenda: dict, prefs: dict, kind: str) -> str:
     return tenant_object_key(f"agendas/{agenda.get('id')}/pdf_cache/{kind}_{fp}.pdf")
 
 
-def _get_or_render_packet_bytes(agenda: dict, prefs: dict, summary: bool) -> bytes:
+def _cached_or_rendered_pdf(
+    agenda: dict, prefs: dict, kind: str, render: Callable[[], bytes], public: bool
+) -> bytes:
+    """Return the stored PDF of a finalized agenda, or make it once for everyone asking for it."""
+    key = _agenda_pdf_cache_key(agenda, prefs, kind)
+    finalized = _is_finalized_agenda(agenda)
+    if finalized:
+        try:
+            return _fetch_storage_bytes(key)
+        except Exception:
+            pass
+
+    def render_and_store() -> bytes:
+        pdf_bytes = render()
+        if finalized:
+            try:
+                with staged_object(
+                    _storage(),
+                    _bucket(),
+                    key,
+                    io.BytesIO(pdf_bytes),
+                    length=len(pdf_bytes),
+                    content_type="application/pdf",
+                ):
+                    pass
+            except Exception:
+                logger.debug("Failed to cache agenda PDF %s", key, exc_info=True)
+        return pdf_bytes
+
+    return render_gate.run(f"{get_current_tenant_slug() or 'default'}:{key}", render_and_store, public=public)
+
+
+def _get_or_render_packet_bytes(agenda: dict, prefs: dict, summary: bool, *, public: bool = False) -> bytes:
     uploaded_key = (agenda.get("uploaded_packet_key") or "").strip()
     if not summary and uploaded_key:
         return _fetch_storage_bytes(uploaded_key)
 
-    finalized = _is_finalized_agenda(agenda)
-    cache_key = _agenda_pdf_cache_key(agenda, prefs, "summary" if summary else "packet") if finalized else ""
-    if cache_key:
-        try:
-            return _fetch_storage_bytes(cache_key)
-        except Exception:
-            pass
+    def render() -> bytes:
+        return build_agenda_packet_pdf(
+            agenda,
+            _fetch_storage_bytes,
+            include_item_cover_sheets=prefs["include_item_cover_sheets"],
+            include_page_numbers=prefs["include_page_numbers"],
+            preferences=prefs,
+            summary_only=summary,
+        )
 
-    pdf_bytes = build_agenda_packet_pdf(
-        agenda,
-        _fetch_storage_bytes,
-        include_item_cover_sheets=prefs["include_item_cover_sheets"],
-        include_page_numbers=prefs["include_page_numbers"],
-        preferences=prefs,
-        summary_only=summary,
-    )
-    if cache_key:
-        try:
-            _storage().put_object(
-                _bucket(),
-                cache_key,
-                io.BytesIO(pdf_bytes),
-                length=len(pdf_bytes),
-                content_type="application/pdf",
-            )
-        except Exception:
-            logger.debug("Failed to cache agenda PDF %s", cache_key, exc_info=True)
-    return pdf_bytes
+    return _cached_or_rendered_pdf(agenda, prefs, "summary" if summary else "packet", render, public)
 
 
-def _get_or_render_minutes_bytes(agenda: dict, prefs: dict) -> bytes:
+def _get_or_render_minutes_bytes(agenda: dict, prefs: dict, *, public: bool = False) -> bytes:
     uploaded_key = (agenda.get("uploaded_minutes_key") or "").strip()
     if uploaded_key:
         return _fetch_storage_bytes(uploaded_key)
 
-    finalized = _is_finalized_agenda(agenda)
-    cache_key = _agenda_pdf_cache_key(agenda, prefs, "minutes") if finalized else ""
-    if cache_key:
-        try:
-            return _fetch_storage_bytes(cache_key)
-        except Exception:
-            pass
+    def render() -> bytes:
+        return build_minutes_pdf(
+            agenda,
+            _fetch_storage_bytes,
+            include_page_numbers=prefs["include_page_numbers"],
+            preferences=prefs,
+            watermark_draft=(agenda.get("minutes_status", "draft") != "approved"),
+        )
 
-    pdf_bytes = build_minutes_pdf(
-        agenda,
-        _fetch_storage_bytes,
-        include_page_numbers=prefs["include_page_numbers"],
-        preferences=prefs,
-        watermark_draft=(agenda.get("minutes_status", "draft") != "approved"),
-    )
-    if cache_key:
-        try:
-            _storage().put_object(
-                _bucket(),
-                cache_key,
-                io.BytesIO(pdf_bytes),
-                length=len(pdf_bytes),
-                content_type="application/pdf",
-            )
-        except Exception:
-            logger.debug("Failed to cache minutes PDF %s", cache_key, exc_info=True)
-    return pdf_bytes
+    return _cached_or_rendered_pdf(agenda, prefs, "minutes", render, public)
 
 
 def prewarm_finalized_agenda_pdfs(agenda_id: int) -> None:
@@ -237,7 +239,7 @@ def _build_packet_response(
     *,
     public_cache: bool = False,
 ) -> Response:
-    pdf_bytes = _get_or_render_packet_bytes(agenda, prefs, summary=summary)
+    pdf_bytes = _get_or_render_packet_bytes(agenda, prefs, summary=summary, public=public_cache)
     safe_title = _SAFE_NAME_RE.sub("_", agenda["title"]).strip("._") or f"agenda_{agenda_id}"
     suffix = "_agenda_only" if summary else "_packet"
     disp = "attachment" if download else "inline"
@@ -259,7 +261,7 @@ def _build_minutes_response(
     *,
     public_cache: bool = False,
 ) -> Response:
-    pdf_bytes = _get_or_render_minutes_bytes(agenda, prefs)
+    pdf_bytes = _get_or_render_minutes_bytes(agenda, prefs, public=public_cache)
     safe_title = _SAFE_NAME_RE.sub("_", agenda["title"]).strip("._") or f"agenda_{agenda_id}"
     disp = "attachment" if download else "inline"
     headers = {
@@ -669,7 +671,7 @@ def get_public_agenda_detail(agenda_id: int, response: Response):
                 "agenda_item_id": r[1],
                 "item_position": r[2],
                 "item_title": r[3] or "",
-                "author_name": r[4],
+                "author_name": public_author_name(r[4]),
                 "body": r[5],
                 "created_at": r[6].isoformat() if r[6] else None,
             }
@@ -708,11 +710,14 @@ def submit_public_comment(
     comment_text = body.body.strip()
     if len(comment_text) < 3:
         raise HTTPException(status_code=400, detail="Please enter a comment of at least 3 characters")
-    # Always attribute public comments to the authenticated account; never trust client-supplied author_name.
-    author_name = user["username"]
     with pool.connection() as conn, conn.transaction():
         if not _is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=404, detail="Published agenda not found")
+        # The comment is always tied to the signed-in account; the typed name only sets what the public sees.
+        try:
+            author_name = comment_display_name(conn, user, body.author_name)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
         total_cnt = conn.execute(
             "SELECT COUNT(*) FROM agenda_public_comments WHERE agenda_id = %s AND status != 'hidden'",
@@ -756,7 +761,7 @@ def submit_public_comment(
         send_notification_email(
             "agendas_public_comment",
             f"[DocketHall] New Public Comment on Agenda #{agenda_id}",
-            f"Author: {author_name}\nItem: {item_title or 'General Comment'}\nComment: {comment_text}",
+            f"Author: {author_name}\nAccount: {user['username']}\nItem: {item_title or 'General Comment'}\nComment: {comment_text}",
             link_path=f"/app#agendas/{agenda_id}",
             request=request,
         )
@@ -776,9 +781,10 @@ def list_agenda_comments_staff(agenda_id: int, _: dict = Depends(get_staff_user)
     with pool.connection() as conn:
         rows = conn.execute(
             "SELECT c.id, c.agenda_item_id, i.position, i.title, c.author_name, c.author_email, "
-            "c.author_address, c.body, c.status, c.created_at "
+            "c.author_address, c.body, c.status, c.created_at, u.username "
             "FROM agenda_public_comments c "
             "LEFT JOIN agenda_items i ON i.id = c.agenda_item_id "
+            "LEFT JOIN users u ON u.id = c.author_user_id "
             "WHERE c.agenda_id = %s ORDER BY c.id DESC",
             (agenda_id,),
         ).fetchall()
@@ -794,6 +800,7 @@ def list_agenda_comments_staff(agenda_id: int, _: dict = Depends(get_staff_user)
             "body": r[7],
             "status": r[8],
             "created_at": r[9].isoformat() if r[9] else None,
+            "author_username": r[10] or "",
         }
         for r in rows
     ]
@@ -939,6 +946,7 @@ def send_minutes_for_approval(
         if not target:
             raise HTTPException(status_code=404, detail="Target agenda not found")
         _require_agenda_not_finalized(conn, body.target_agenda_id, not_found_detail="Target agenda not found")
+        _require_minutes_editable(conn, body.target_agenda_id, user)
         prefs = _load_preferences(conn)
 
     pdf_bytes = _get_or_render_minutes_bytes(agenda, prefs)
@@ -965,6 +973,7 @@ def send_minutes_for_approval(
     ):
         with pool.connection() as conn, conn.transaction():
             _require_agenda_not_finalized(conn, body.target_agenda_id, not_found_detail="Target agenda not found")
+            _require_minutes_editable(conn, body.target_agenda_id, user)
             pos_row = conn.execute(
                 "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
                 (body.target_agenda_id,),

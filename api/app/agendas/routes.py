@@ -380,6 +380,9 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
             "meeting date": body.meeting_date or prev[5],
             "meeting time": body.meeting_time.strip() if body.meeting_time is not None else prev[6],
         }
+        if prev_minutes_status == "approved" and user.get("role") != "admin" and tuple(new_details.values()) != tuple(prev[3:7]):
+            # These details are printed at the top of the approved minutes.
+            raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
         amended = [
             f"{label}: {old or '(none)'} → {new or '(none)'}"
             for (label, new), old in zip(new_details.items(), prev[3:7], strict=True)
