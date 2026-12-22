@@ -28,6 +28,7 @@ from psycopg import sql
 
 from ..auth import has_permission
 from ..registry import is_feature_enabled
+from ..spots_core import SOLD_BY_SPOT_MESSAGE, spot_sold_permit_types
 from .declarations import *  # noqa: F401,F403
 from .tool_helpers import *  # noqa: F401,F403
 from .tool_helpers import _wrap_untrusted
@@ -123,6 +124,8 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         if not t_row:
             return {"ok": False, "error": f"Permit type '{req_type}' not found"}, None
         t_id, t_name, t_kind = t_row
+        if t_id in spot_sold_permit_types(conn):
+            return {"ok": False, "error": SOLD_BY_SPOT_MESSAGE}, None
 
         u_row = None
         if req_use:

@@ -124,6 +124,10 @@ _KEY_REF_SPECS: list[tuple[str, str]] = [
         "FROM accessible_html_companions WHERE source_object_key <> ''",
         "Accessible HTML companion: {label}",
     ),
+    (
+        "SELECT attachment_key, order_number FROM spot_orders WHERE attachment_key <> ''",
+        "Spot reservation {label}",
+    ),
 ]
 
 

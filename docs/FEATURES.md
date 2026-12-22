@@ -71,6 +71,7 @@ End-to-end permitting without third-party add-ons:
 - **Public Records & FOIA (`records`)**: Searchable repository for contracts, resolutions, ordinances, and agreements (including direct promotion from finalized agenda items), expiration/renewal alerts, and a **FOIA / Data Requests** workflow.
 - **Complaints, 311 & Work Orders (`complaints`)**: Anonymous, resident, and staff oral complaint intake, confidential complainant data isolation, investigation workbench, reinspection & Notice of Violation (NOV) deadline queue, and 311 Public Works work orders.
 - **Calendar & Facility Reservations (`calendar`)**: Municipal meeting/event calendar, facility catalog, online reservation requests, and `.ics` calendar feeds.
+- **Pick-a-Spot Reservations**: Residents choose numbered spots from a diagram (storage racks, pavilions, seats), pay online or by check, and get a permit when the map calls for one.
 - **Communications Suite (`communications` — `blog`, `notices`, `pages`, `forms`, `directory`)**: City Blog with RSS (`/api/blog/rss.xml`), Public Notices/Bids/Jobs, Custom Pages & Quick Links, Dynamic Forms & Opinion Polls, and City Directory & FAQs.
 - **Utility Billing (`utilities`) & Municipal Citations (`citations`)**: Manage water/sewer/trash bills, municipal code/parking citations, online payments, and hearing/contest requests.
 

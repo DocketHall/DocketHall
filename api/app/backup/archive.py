@@ -469,6 +469,7 @@ _OBJECT_KEY_COLUMNS: dict[str, tuple[str, ...]] = {
     "repository_files": ("object_key",),
     "complaint_documents": ("object_key",),
     "permit_documents": ("object_key",),
+    "spot_orders": ("attachment_key",),
     "property_surveys": ("object_key",),
     "code_sections": ("object_key",),
     "public_records_requests": ("fulfillment_object_key",),

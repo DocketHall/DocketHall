@@ -36,7 +36,7 @@ export async function publicJson(url, opts = {}, fallback = 'The city website co
 
 /**
  * Start an online payment and send the visitor to the checkout page.
- * @param {'reservation' | 'program_registration'} itemType
+ * @param {'reservation' | 'program_registration' | 'spot_order'} itemType
  * @param {number} itemId
  * @param {string} referenceNumber
  */
