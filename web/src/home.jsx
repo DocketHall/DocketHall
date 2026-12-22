@@ -1016,7 +1016,7 @@ function PublicHomePage() {
             {activeTab === 'notices' && (
               <NoticesPublicTab
                 me={me}
-                features={publicFeatures.notices || {}}
+                features={publicFeatures.communications || {}}
                 initialItemId={activeItemSlug}
                 onItemChange={(id) => selectTab('notices', id)}
               />
@@ -1035,7 +1035,7 @@ function PublicHomePage() {
                 onSlugChange={(slug) => selectTab('gallery', slug)}
               />
             )}
-            {activeTab === 'directory' && <DirectoryPublicTab features={publicFeatures.directory || {}} />}
+            {activeTab === 'directory' && <DirectoryPublicTab features={publicFeatures.communications || {}} />}
             {activeTab === 'forms' && (
               <FormsPublicTab
                 me={me}
