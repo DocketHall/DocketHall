@@ -1,7 +1,9 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiCalls, serveApi } from '../../../test/api.js';
+import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
+import { ToastProvider } from '../../../core/toast.jsx';
 import PermitApplyPage from '../PermitApplyPage.jsx';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 
@@ -223,5 +225,225 @@ describe('applying as a resident', () => {
     expect(mockApi).not.toHaveBeenCalledWith('/api/permits', expect.anything());
     fireEvent.click(screen.getByRole('button', { name: 'Submit Without Documents' }));
     await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('#permits-review/90'));
+  });
+});
+
+describe('filling in an application', () => {
+  const PERMITS = '/api/permits';
+  const building = { id: 1, name: 'Building', custom_fields: [{ key: 'depth', section: '', label: 'Depth', type: 'text', required: false, help_text: '' }] };
+  const annual = { id: 2, name: 'Rack Space', kind: 'annual_license' };
+  const catalog = {
+    settings: { required_documents_note: 'Bring a site plan.' },
+    types: [building, annual, { id: 3, name: 'Reserved Rack', sold_by_spot: true }],
+    uses: [
+      { id: 11, permit_type_id: 1, name: 'Deck', requires_plans: true },
+      { id: 12, permit_type_id: 1, name: 'Shed', requires_survey: true },
+      { id: 21, permit_type_id: 2, name: 'Canoe rack' },
+      { id: 31, permit_type_id: 3, name: 'Dock spot' },
+    ],
+  };
+  const onNavigate = vi.fn();
+  const show = async (routes = {}, props = {}) => {
+    serveApi(mockApi, {
+      'GET /api/permits/catalog': catalog, 'GET /api/permits/mine': [], [`POST ${PERMITS}`]: { id: 88, permit_number: 'PRM-88', status: 'submitted' }, ...routes,
+    });
+    render(<ToastProvider><PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={onNavigate} {...props} /></ToastProvider>);
+    await act(async () => {});
+  };
+  const message = (text) => waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(text));
+  const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
+  const sent = () => sentBodies(mockApi, 'POST', PERMITS);
+
+  beforeEach(() => {
+    mockApi.mockReset();
+    onNavigate.mockReset();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('sends every field', async () => {
+    await show({ 'GET /api/permits/link-candidates': [{ id: 41, permit_number: 'PRM-41', permit_type_name: 'Variance', status: 'approved' }] });
+    expect(screen.getByText('Bring a site plan.')).toBeInTheDocument();
+    const values = [
+      [/^Applicant Full Name/, 'applicant_name', 'Pat'], [/^Email/, 'applicant_email', 'pat@example.com'], [/^Phone/, 'applicant_phone', '555-0100'],
+      [/^Land Address/, 'property_address', '5 Elm St'], [/^Building Name/, 'building_name', 'Barn'], [/^Suite/, 'suite_name', 'B'],
+      [/^Parcel Number/, 'parcel_id', '01-2'], [/^Owner Name/, 'owner_name', 'Sam'], [/^Estimated Project Value/, 'estimated_value', '$900'],
+      [/^Contractor Name/, 'contractor_name', 'Elm Co'], [/^Contractor State License/, 'contractor_license', 'GC-9'],
+      [/^Project Name/, 'project_name', 'Yard'], [/^Project Description/, 'project_description', 'New deck'],
+    ];
+    for (const [label, , value] of values) type(label, value);
+    type(/^Prerequisite/, '41');
+    type(/^Depth/, '4 ft');
+    fireEvent.click(screen.getByRole('checkbox', { name: /^I certify/ }));
+    click('Submit Permit Application');
+    await message('Permit PRM-88 submitted');
+    expect(sent()).toEqual([{
+      permit_type_id: 1, permit_use_id: 11, ...Object.fromEntries(values.map(([, key, value]) => [key, value])), contractor_id: null,
+      custom_data: { depth: '4 ft' }, accepted_terms: true, prerequisite_permit_id: 41, save_as_draft: false,
+    }]);
+    expect(onNavigate).toHaveBeenCalledWith('#my-permits');
+  });
+
+  it('keeps what was typed when it is refused', async () => {
+    await show({ [`POST ${PERMITS}`]: new Error('You must accept the terms') });
+    type(/^Applicant Full Name/, 'Pat');
+    type(/^Land Address/, '5 Elm St');
+    fireEvent.submit(screen.getByLabelText(/^Land Address/).closest('form'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('You must accept the terms');
+    expect(screen.getByLabelText(/^Land Address/)).toHaveValue('5 Elm St');
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Submit Permit Application' })).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('says why the permit types could not be loaded', async () => {
+    await show({ 'GET /api/permits/catalog': new Error('Service temporarily unavailable') });
+    await message('Service temporarily unavailable');
+  });
+
+  it('saves an unfinished application as a draft', async () => {
+    await show({ [`POST ${PERMITS}`]: { id: 88, permit_number: 'DRAFT-88', status: 'draft' } });
+    click('Save Draft');
+    await message('Draft DRAFT-88 saved');
+    expect(sent()).toEqual([expect.objectContaining({ save_as_draft: true, accepted_terms: false })]);
+    expect(apiCalls(mockApi, 'POST', `${PERMITS}/88/submit`)).toHaveLength(0);
+  });
+
+  it('continues a saved draft and submits it', async () => {
+    sessionStorage.setItem('dockethall_permit_draft_id', '88');
+    await show({
+      [`GET ${PERMITS}/88`]: {
+        id: 88, permit_number: 'DRAFT-88', status: 'draft', permit_type_id: 1, permit_use_id: 12, applicant_name: 'Pat', property_address: '5 Elm St', owner_name: 'Pat', project_description: 'New shed', custom_data: { depth: '4 ft' }, accepted_terms: true,
+      },
+      [`PATCH ${PERMITS}/88/draft`]: { id: 88, permit_number: 'DRAFT-88', status: 'draft' },
+      [`POST ${PERMITS}/88/submit`]: { id: 88, permit_number: 'PRM-88', status: 'submitted' },
+    }, { initialTypeId: null, initialUseId: null });
+    expect(await screen.findByRole('heading', { name: 'Resume Draft DRAFT-88' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Owner / Self-Performed' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText(/^Project Description/)).toHaveValue('New shed');
+    type(/^Project Description/, 'Bigger shed');
+    click('Submit Permit Application');
+    await message('Permit PRM-88 submitted');
+    expect(sentBodies(mockApi, 'PATCH', `${PERMITS}/88/draft`)).toEqual([expect.objectContaining({
+      permit_type_id: 1, permit_use_id: 12, applicant_name: 'Pat', property_address: '5 Elm St', project_description: 'Bigger shed', custom_data: { depth: '4 ft' }, accepted_terms: true,
+    })]);
+    expect(apiCalls(mockApi, 'POST', `${PERMITS}/88/submit`)).toHaveLength(1);
+    expect(sent()).toHaveLength(0);
+  });
+
+  it('starts a follow-up from the earlier permit', async () => {
+    sessionStorage.setItem(PERMIT_PREFILL_STORAGE_KEY, JSON.stringify({ project_name: 'Yard', property_address: '5 Elm St', parcel_id: '01-2', owner_name: 'Sam', applicant_name: 'Pat', prerequisite_permit_id: 41 }));
+    await show({ 'GET /api/permits/link-candidates': [{ id: 41, permit_number: 'PRM-41', permit_type_name: 'Variance', status: 'approved' }] });
+    expect(screen.getByLabelText(/^Prerequisite/)).toHaveValue('41');
+    click('Save Draft');
+    await waitFor(() => expect(sent()).toEqual([expect.objectContaining({
+      project_name: 'Yard', property_address: '5 Elm St', parcel_id: '01-2', owner_name: 'Sam', applicant_name: 'Pat', prerequisite_permit_id: 41,
+    })]));
+    await message('saved');
+    expect(sessionStorage.getItem(PERMIT_PREFILL_STORAGE_KEY)).toBeNull();
+  });
+
+  describe('finding the right permit', () => {
+    it('chooses the best match for a description', async () => {
+      await show({}, { initialTypeId: null, initialUseId: null });
+      type('Describe your project to find the right permit', 'Put up a shed');
+      click('Find Right Permit');
+      expect(screen.getByRole('status')).toHaveTextContent('Matched permit: Shed');
+      expect(screen.getByLabelText(/^Permit Type/)).toHaveValue('1');
+      expect(screen.getByLabelText(/^Permit Application \/ Use/)).toHaveValue('12');
+      expect(screen.getByLabelText(/^Project Description/)).toHaveValue('Put up a shed');
+    });
+
+    it('says when nothing matches', async () => {
+      await show({}, { initialTypeId: null, initialUseId: null });
+      type('Describe your project to find the right permit', 'zzz');
+      click('Find Right Permit');
+      expect(screen.getByRole('status')).toHaveTextContent('No exact match found');
+      expect(screen.getByLabelText(/^Permit Type/)).toHaveValue('');
+    });
+  });
+
+  it('follows the chosen type: only its uses, its documents and its fields', async () => {
+    await show();
+    const summary = within(screen.getByRole('complementary', { name: 'Application Summary' }));
+    expect(summary.getByRole('listitem')).toHaveTextContent('Design Plans');
+    type(/^Permit Type/, '2');
+    const use = screen.getByLabelText(/^Permit Application \/ Use/);
+    expect(within(use).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose what the permit is for…', 'Canoe rack']);
+    expect(use).toHaveValue('21');
+    expect(screen.queryByLabelText(/^Parcel Number/)).toBeNull();
+    expect(screen.queryByLabelText(/^Depth/)).toBeNull();
+    expect(summary.queryByRole('listitem')).toBeNull();
+  });
+
+  it('sends applicants to the calendar for permits sold by spot', async () => {
+    await show({}, { initialTypeId: 3, initialUseId: 31 });
+    expect(screen.getByRole('link', { name: 'Choose your spot' })).toHaveAttribute('href', '/calendar');
+    for (const name of ['Submit Permit Application', 'Save Draft']) expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
+    click('Save Draft');
+    await act(async () => {});
+    expect(sent()).toHaveLength(0);
+  });
+
+  it('uploads the chosen files under their category before submitting', async () => {
+    const order = [];
+    await show({
+      [`POST ${PERMITS}`]: { id: 88, permit_number: 'DRAFT-88', status: 'draft' },
+      [`POST ${PERMITS}/88/documents`]: (o) => { order.push(Object.fromEntries(o.body)); return {}; },
+      [`POST ${PERMITS}/88/submit`]: () => { order.push('submit'); return { id: 88, permit_number: 'PRM-88' }; },
+    });
+    const [plan, survey, wrong] = ['plan.pdf', 'survey.pdf', 'wrong.pdf'].map((name) => new File(['x'], name));
+    type('Document category', 'Design Plans');
+    fireEvent.change(document.querySelector('input[type=file]'), { target: { files: [plan, wrong] } });
+    type('Document category', 'Land Survey / Photos');
+    fireEvent.drop(screen.getByText(/^Drag & drop supporting documents/), { dataTransfer: { files: [survey] } });
+    click('Remove wrong.pdf');
+    expect(screen.getByText('2 files attached')).toBeInTheDocument();
+    type(/^Applicant Full Name/, 'Pat');
+    type(/^Land Address/, '5 Elm St');
+    fireEvent.submit(screen.getByLabelText(/^Land Address/).closest('form'));
+    await message('Permit PRM-88 submitted');
+    expect(sent()[0]).toMatchObject({ save_as_draft: true });
+    expect(order).toEqual([{ file: plan, doc_category: 'Design Plans' }, { file: survey, doc_category: 'Land Survey / Photos' }, 'submit']);
+  });
+
+  it('mentions a survey City Hall already has', async () => {
+    await show({ 'GET /api/permits/surveys/lookup?address=5+Elm+St': { count: 1, latest: { year: 2019, survey_type: 'boundary' } } });
+    type(/^Land Address/, '5 Elm St');
+    expect(await screen.findByText(/City Hall has a 2019 boundary survey on file/)).toBeInTheDocument();
+    type(/^Land Address/, '');
+    await waitFor(() => expect(screen.queryByText(/City Hall has a 2019/)).toBeNull());
+  });
+
+  describe('who does the work', () => {
+    const registered = { 'GET /api/permits/contractors/registered': [{ id: 7, license_number: 'GC-7', business_name: 'North Builders' }] };
+
+    it('drops the contractor when the owner does it', async () => {
+      await show();
+      type(/^Applicant Full Name/, 'Pat');
+      type(/^Contractor Name/, 'Elm Co');
+      click('Owner / Self-Performed');
+      expect(screen.queryByLabelText(/^Contractor Name/)).toBeNull();
+      expect(screen.getByLabelText(/^Owner Name/)).toHaveValue('Pat');
+      click('Save Draft');
+      await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ owner_name: 'Pat', contractor_id: null, contractor_name: '', contractor_license: '' })]));
+      await message('saved');
+    });
+
+    it('warns about a contractor who is not compliant', async () => {
+      await show({ ...registered, 'GET /api/permits/contractors/check?contractor_id=7': { matched: true, compliant: false, issues: ['License expired on 2020-01-31'], contractor: { id: 7 } } });
+      type(/^Select Registered Contractor/, '7');
+      expect(await screen.findByText(/^Compliance Warning/)).toHaveTextContent('License expired on 2020-01-31');
+    });
+
+    it('takes a contractor who is not on the list', async () => {
+      await show(registered);
+      click('Contractor not listed? Enter manually');
+      type(/^Contractor Name/, 'Elm Co');
+      type(/^Contractor State License/, 'GC-9');
+      click('Save Draft');
+      await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ contractor_id: null, contractor_name: 'Elm Co', contractor_license: 'GC-9' })]));
+      await message('saved');
+    });
   });
 });

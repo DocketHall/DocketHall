@@ -152,6 +152,8 @@ describe('the field checklist', () => {
     expect(screen.getByText('Anchors').parentElement).toHaveTextContent('Anchorspending');
     expect(screen.queryByLabelText('Status of Anchors')).toBeNull();
     expect(screen.queryByLabelText('Add custom checklist item')).toBeNull();
+    expect(screen.queryByLabelText('Result of Framing')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove inspection Framing' })).toBeNull();
   });
 });
 

@@ -18,7 +18,7 @@
 import React, { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { apiCalls, serveApi } from '../../../test/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import PermitDocumentsTab from '../tabs/PermitDocumentsTab.jsx';
 
