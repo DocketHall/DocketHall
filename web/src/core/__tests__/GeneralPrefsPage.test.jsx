@@ -16,8 +16,8 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../test/api.js';
 import GeneralPrefsPage from '../GeneralPrefsPage.jsx';
 
@@ -49,5 +49,306 @@ describe('GeneralPrefsPage', () => {
     render(<GeneralPrefsPage />);
     expect(await screen.findByText(/Offline/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Save/ })).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+/* What GET and PUT /api/branding answer. */
+const branding = {
+  city_title: 'Oakridge', city_timezone: 'America/Chicago', city_timezone_effective: 'America/Chicago', has_city_logo: false, has_hero_image: false,
+  alert_enabled: false, alert_level: 'danger', alert_title: '', alert_message: '', alert_link_url: '', alert_link_label: '',
+  footer_text: 'City Hall, 1 Elm St', city_website_url: '', city_website_label: '', directory_url: '', directory_label: '',
+  home_heading: '', home_intro_body: '', home_hidden_cards: ['blog'],
+  theme_primary: '#1d4ed8', theme_secondary: '#1d4ed8', theme_tint: '#e6f0ff', theme_bg: '#f3f5f8', theme_surface: '#ffffff', theme_header_bg: '#ffffff',
+};
+const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
+const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
+const openTab = (name) => fireEvent.click(screen.getByRole('tab', { name }));
+const save = () => press('Save General Preferences');
+const writes = () => mockApi.mock.calls.filter(([, opts]) => opts?.method && opts.method !== 'GET');
+
+/** Open the page with these settings, saving into them as the server does. The answers may be changed later. */
+async function openPage(settings = {}, routes = {}, props = {}) {
+  const table = { '/api/branding': { ...branding, ...settings }, ...routes };
+  table['PUT /api/branding'] ??= (opts) => { table['/api/branding'] = { ...table['/api/branding'], ...JSON.parse(opts.body) }; return table['/api/branding']; };
+  serve(table);
+  render(<GeneralPrefsPage {...props} />);
+  await settle();
+  return table;
+}
+
+describe('saving general settings', () => {
+  it('saves edits made on several tabs together and tells the rest of the app', async () => {
+    const onBrandingChange = vi.fn();
+    await openPage({}, {}, { onBrandingChange });
+    type(/^City Title/, ' Oakridge Village ');
+    type('City Time Zone', 'America/Denver');
+    openTab('Homepage Text & Alerts');
+    type('Portal Welcome Heading (blank uses default)', 'Hello');
+    fireEvent.click(screen.getByLabelText('Show urgent alert banner on Public Portal'));
+    type('Severity', 'warning');
+    type('Short Title (optional)', 'Snow');
+    type('Alert Message', 'No parking on Elm St.');
+    type('Alert Link URL (optional)', 'https://oakridge.example/snow');
+    type('Link Label (optional)', 'Details');
+    save();
+    expect(await screen.findByText('General preferences saved.')).toBeInTheDocument();
+    expect(sentBody('PUT', '/api/branding')).toEqual({
+      city_title: 'Oakridge Village', city_timezone: 'America/Denver', home_heading: 'Hello', alert_enabled: true, alert_level: 'warning',
+      alert_title: 'Snow', alert_message: 'No parking on Elm St.', alert_link_url: 'https://oakridge.example/snow', alert_link_label: 'Details',
+    });
+    expect(onBrandingChange).toHaveBeenCalledWith(expect.objectContaining({ cityTitle: 'Oakridge Village' }));
+    save();
+    expect(await screen.findByText('No changes to save.')).toBeInTheDocument();
+    expect(writes()).toHaveLength(1);
+  });
+
+  it('sends every footer setting that was changed', async () => {
+    await openPage();
+    type('Footer Contact / Office Hours Text', 'Open 8 to 4');
+    type('Main City Website URL (optional)', 'https://oakridge.example/');
+    type('Website Link Label (optional)', 'Main site');
+    type(/^Contact \/ Directory URL/, 'https://oakridge.example/staff');
+    type('Contact / Directory Label (optional)', 'Staff');
+    save();
+    await screen.findByText('General preferences saved.');
+    expect(sentBody('PUT', '/api/branding')).toEqual({
+      footer_text: 'Open 8 to 4', city_website_url: 'https://oakridge.example/', city_website_label: 'Main site',
+      directory_url: 'https://oakridge.example/staff', directory_label: 'Staff',
+    });
+  });
+
+  it('can turn an alert off and clear a setting', async () => {
+    await openPage({ alert_enabled: true, alert_message: 'Water is off' });
+    openTab('Homepage Text & Alerts');
+    fireEvent.click(screen.getByLabelText('Show urgent alert banner on Public Portal'));
+    type('Alert Message', '');
+    save();
+    await screen.findByText('General preferences saved.');
+    expect(sentBody('PUT', '/api/branding')).toEqual({ alert_enabled: false, alert_message: '' });
+  });
+
+  it('shows a refusal and keeps what was typed', async () => {
+    await openPage({}, { 'PUT /api/branding': new Error('Main city website URL must start with http:// or https://') });
+    type('Main City Website URL (optional)', 'ftp://oakridge.example/');
+    save();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Main city website URL must start with http:// or https://');
+    expect(screen.getByLabelText('Main City Website URL (optional)')).toHaveValue('ftp://oakridge.example/');
+    expect(screen.queryByText('General preferences saved.')).not.toBeInTheDocument();
+  });
+
+  it('can be edited after a failed load is tried again', async () => {
+    const routes = await openPage({}, { '/api/branding': new Error('Offline') });
+    save();
+    await settle();
+    expect(writes()).toEqual([]);
+    routes['/api/branding'] = branding;
+    press('Try again');
+    expect(await screen.findByDisplayValue('Oakridge')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save General Preferences' })).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('keeps unsaved edits when the assistant changes another setting', async () => {
+    const routes = await openPage();
+    type(/^City Title/, 'Half typed');
+    routes['/api/branding'] = { ...branding, footer_text: 'Changed by the assistant' };
+    act(() => { window.dispatchEvent(new Event('dockethall:ai-action')); });
+    expect(await screen.findByDisplayValue('Changed by the assistant')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^City Title/)).toHaveValue('Half typed');
+    save();
+    await screen.findByText('General preferences saved.');
+    expect(sentBody('PUT', '/api/branding')).toEqual({ city_title: 'Half typed' });
+  });
+});
+
+describe('cards on the public home page', () => {
+  it('hides and shows single cards', async () => {
+    await openPage();
+    expect(screen.getByLabelText('Blog & Community Updates')).not.toBeChecked();
+    expect(screen.getByLabelText('City Code')).toBeChecked();
+    fireEvent.click(screen.getByLabelText('Blog & Community Updates'));
+    fireEvent.click(screen.getByLabelText('City Code'));
+    save();
+    await screen.findByText('General preferences saved.');
+    expect(sentBody('PUT', '/api/branding')).toEqual({ home_hidden_cards: ['codification'] });
+  });
+
+  it('hides or shows them all', async () => {
+    await openPage();
+    press('Uncheck All');
+    const cards = screen.getAllByRole('checkbox');
+    for (const card of cards) expect(card).not.toBeChecked();
+    save();
+    await screen.findByText('General preferences saved.');
+    expect(sentBody('PUT', '/api/branding').home_hidden_cards).toHaveLength(cards.length);
+    press('Check All');
+    for (const card of cards) expect(card).toBeChecked();
+    save();
+    await waitFor(() => expect(sentBody('PUT', '/api/branding')).toEqual({ home_hidden_cards: [] }));
+    await settle();
+  });
+});
+
+describe('the colour theme', () => {
+  const boxes = (label) => {
+    const found = screen.getAllByLabelText(label);
+    return { picker: found.find((el) => el.type === 'color'), text: found.find((el) => el.type === 'text') };
+  };
+  const siteColour = (name) => document.documentElement.style.getPropertyValue(name);
+  afterEach(() => document.documentElement.removeAttribute('style'));
+
+  it('previews a preset at once and saves only the colours that differ', async () => {
+    await openPage();
+    openTab('Color Theme');
+    press('Woodland Forest');
+    expect(siteColour('--cd-bg')).toBe('#f4f7f4');
+    expect(writes()).toEqual([]);
+    save();
+    await screen.findByText('General preferences saved.');
+    expect(sentBody('PUT', '/api/branding')).toEqual({ theme_primary: '#2d4a2d', theme_secondary: '#3a6647', theme_tint: '#e8f0e8', theme_bg: '#f4f7f4' });
+  });
+
+  it('takes a colour from the picker or as text, previewing text only when complete', async () => {
+    await openPage();
+    openTab('Color Theme');
+    const { picker, text } = boxes('Page Background');
+    fireEvent.change(picker, { target: { value: '#eeeeee' } });
+    expect(siteColour('--cd-bg')).toBe('#eeeeee');
+    expect(text).toHaveValue('#eeeeee');
+    fireEvent.change(text, { target: { value: '#ddd' } });
+    expect(siteColour('--cd-bg')).toBe('#eeeeee');
+    fireEvent.change(text, { target: { value: '#dddddd' } });
+    expect(siteColour('--cd-bg')).toBe('#dddddd');
+    save();
+    await screen.findByText('General preferences saved.');
+    expect(sentBody('PUT', '/api/branding')).toEqual({ theme_bg: '#dddddd' });
+  });
+
+  it('warns when text would be hard to read', async () => {
+    await openPage();
+    openTab('Color Theme');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.change(boxes(/^Primary Accent/).text, { target: { value: '#ffee00' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Primary Accent (#ffee00) with white button text');
+  });
+});
+
+describe('the logo and banner', () => {
+  const picture = () => new File(['x'], 'picture.png', { type: 'image/png' });
+  const kinds = [
+    ['logo', '/api/branding/logo', 'has_city_logo', /^City Logo \(prints/, 'City Logo', 'Remove Logo', 'City logo uploaded.', 'City logo removed.'],
+    ['banner', '/api/branding/hero', 'has_hero_image', /^Public Portal Hero Banner Image/, 'Public Portal Hero Banner', 'Remove Banner', 'Hero banner image uploaded.', 'Hero banner image removed.'],
+  ];
+
+  it.each(kinds)('uploads a %s and shows it', async (kind, path, flag, label, alt, remove, uploaded) => {
+    const routes = await openPage({}, { [`POST ${path}`]: new Error('Uploaded file is not a valid image') });
+    expect(screen.queryByAltText(alt)).not.toBeInTheDocument();
+    const file = picture();
+    fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Uploaded file is not a valid image');
+    expect(screen.queryByAltText(alt)).not.toBeInTheDocument();
+    routes[`POST ${path}`] = { city_title: 'Oakridge', [flag]: true };
+    fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });
+    expect(await screen.findByText(uploaded)).toBeInTheDocument();
+    expect(screen.getByAltText(alt).getAttribute('src')).toMatch(new RegExp(`^${path}\\?t=`));
+    const sent = calls('POST', path).at(-1)[1].body.get('file');
+    expect(sent.name).toBe('picture.png');
+  });
+
+  it.each(kinds)('removes the %s only after confirming', async (kind, path, flag, label, alt, remove, uploaded, removed) => {
+    const routes = await openPage({ [flag]: true }, { [`DELETE ${path}`]: new Error('Try later') });
+    window.confirm = vi.fn(() => false);
+    press(remove);
+    await settle();
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('upload it again to restore it'));
+    expect(writes()).toEqual([]);
+    window.confirm = vi.fn(() => true);
+    press(remove);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+    expect(screen.getByAltText(alt)).toBeInTheDocument();
+    routes[`DELETE ${path}`] = { city_title: 'Oakridge', [flag]: false };
+    press(remove);
+    expect(await screen.findByText(removed)).toBeInTheDocument();
+    expect(screen.queryByAltText(alt)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: remove })).not.toBeInTheDocument();
+  });
+
+  it.each(kinds)('offers a way out when the saved %s cannot be shown', async (kind, path, flag, label, alt, remove) => {
+    await openPage({ [flag]: true });
+    fireEvent.error(screen.getByAltText(alt));
+    expect(screen.getByRole('status')).toHaveTextContent(/image unavailable — upload a replacement or remove/);
+    expect(screen.getByRole('button', { name: remove })).toBeInTheDocument();
+  });
+
+  it('takes a logo dropped on the page', async () => {
+    const onBrandingChange = vi.fn();
+    await openPage({}, { 'POST /api/branding/logo': { city_title: 'Oakridge', has_city_logo: true } }, { onBrandingChange });
+    fireEvent.drop(screen.getByText(/^Drag & drop a city logo/), { dataTransfer: { files: [picture()] } });
+    expect(await screen.findByText('City logo uploaded.')).toBeInTheDocument();
+    expect(onBrandingChange).toHaveBeenCalledWith(expect.objectContaining({ cityTitle: 'Oakridge', hasLogo: true }));
+  });
+});
+
+describe('system updates', () => {
+  const info = {
+    repo: 'example/dockethall', current_commit: 'aaa1111', latest_commit: 'bbb2222', update_available: true, github_error: '', upgrade_supported: true,
+    upgrade_status: { state: 'idle' }, upgrade_log: '', recent_commits: [{ sha: 'bbb2222', full_sha: 'bbb2222ffff', message: 'Fix the fee table', date: '', url: '' }],
+  };
+  const UPDATES = '/api/system/updates';
+  const openUpdates = (answer, props = {}) => openPage({}, { [UPDATES]: answer }, { initialTab: 'updates', ...props });
+  afterEach(() => vi.useRealTimers());
+
+  it('is not offered to someone the server would refuse', async () => {
+    await openUpdates(info, { user: { can_manage_infra: false } });
+    expect(screen.queryByRole('tab', { name: 'System Updates' })).not.toBeInTheDocument();
+    expect(calls('GET', UPDATES)).toHaveLength(0);
+    expect(screen.getByRole('tab', { name: 'Identity & Footer' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('compares versions, and reports a failed check', async () => {
+    const routes = await openUpdates(info);
+    expect(screen.getByText('Update Available')).toBeInTheDocument();
+    expect(screen.getByText('aaa1111')).toBeInTheDocument();
+    expect(screen.getByRole('listitem', { hidden: true })).toHaveTextContent('bbb2222 — Fix the fee table');
+    routes[UPDATES] = { ...info, current_commit: 'bbb2222', update_available: false };
+    press('Check for Updates');
+    expect(await screen.findByText('Up to Date')).toBeInTheDocument();
+    routes[UPDATES] = new Error('Infrastructure access required');
+    press('Check for Updates');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Infrastructure access required');
+  });
+
+  it('cannot upgrade a site that does not support it, or claim it is up to date when GitHub did not answer', async () => {
+    await openUpdates({ ...info, latest_commit: 'unknown', update_available: false, github_error: 'Unable to reach GitHub API', upgrade_supported: false, recent_commits: [] });
+    expect(screen.queryByRole('button', { name: 'Upgrade Now' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Up to Date')).not.toBeInTheDocument();
+    expect(screen.getByText(/Unable to reach GitHub API/)).toBeInTheDocument();
+  });
+
+  it('upgrades only after confirming, then follows it until it is done', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const routes = await openUpdates(info, {});
+    routes['POST /api/system/upgrade'] = new Error('An upgrade is already in progress.');
+    window.confirm = vi.fn(() => false);
+    press('Upgrade Now');
+    await settle();
+    expect(window.confirm).toHaveBeenCalledTimes(1);
+    expect(writes()).toEqual([]);
+    window.confirm = vi.fn(() => true);
+    press('Upgrade Now');
+    expect(await screen.findByRole('alert')).toHaveTextContent('An upgrade is already in progress.');
+
+    routes['POST /api/system/upgrade'] = () => { routes[UPDATES] = { ...info, upgrade_status: { state: 'queued', message: 'Waiting for the host' } }; return { queued: true }; };
+    press('Upgrade Now');
+    expect(await screen.findByText(/queued — Waiting for the host/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Upgrading…' })).toHaveAttribute('aria-disabled', 'true');
+    routes[UPDATES] = { ...info, current_commit: 'bbb2222', update_available: false, upgrade_status: { state: 'done', message: '' }, upgrade_log: 'All services restarted' };
+    await act(async () => { vi.advanceTimersByTime(3000); });
+    expect(await screen.findByText('Up to Date')).toBeInTheDocument();
+    expect(screen.getByLabelText('Upgrade log')).toHaveTextContent('All services restarted');
+    const checks = calls('GET', UPDATES).length;
+    await act(async () => { vi.advanceTimersByTime(9000); });
+    expect(calls('GET', UPDATES)).toHaveLength(checks);
   });
 });
