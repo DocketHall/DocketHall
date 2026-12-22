@@ -150,9 +150,12 @@ class Round111RuntimeTests(unittest.TestCase):
                 offsite_mod._resolve_s3_endpoint_target("https://unresolvable.internal:9000")
 
     def test_bill_verify_token_matching(self) -> None:
-        fake_row = (1, "UTIL-2026-1234", "utility", "ACCT-1001", "Jane Doe", "", "412 Oak St, Millbrook, MN 55001")
+        fake_row = (1, "UTIL-2026-1234", "utility", "ACCT-1001", "Jane Doe", "", "412 Oak St, Millbrook, MN 55001", "", "$84.17")
         self.assertTrue(bills_mod._matches_bill_verify(fake_row, "412"))
-        self.assertTrue(bills_mod._matches_bill_verify(fake_row, "55001"))
+        self.assertTrue(bills_mod._matches_bill_verify(fake_row, "ACCT-1001"))
+        self.assertTrue(bills_mod._matches_bill_verify(fake_row, "$84.17"))
+        # Most customers in a small city share a ZIP code, so it verifies nothing.
+        self.assertFalse(bills_mod._matches_bill_verify(fake_row, "55001"))
         self.assertTrue(bills_mod._matches_bill_verify(fake_row, "Doe"))
         self.assertFalse(bills_mod._matches_bill_verify(fake_row, "999"))
 

@@ -133,7 +133,7 @@ def test_public_bill_lookup_redacts_statement_meta_pii_and_citation_contest_no_o
             (ref,),
         )
 
-    lk = anon_client.get(f"/api/payments/bills/public-lookup?q={ref}")
+    lk = anon_client.get(f"/api/payments/bills/public-lookup?q={ref}&verify=100")
     assert lk.status_code == 200, lk.text
     bills = lk.json()
     assert len(bills) == 1
@@ -145,12 +145,12 @@ def test_public_bill_lookup_redacts_statement_meta_pii_and_citation_contest_no_o
     # First contest succeeds; second contest must not overwrite dispute_notes
     c1 = anon_client.post(
         "/api/payments/public/bills/contest",
-        json={"reference_number": ref, "reason": "First legitimate dispute"},
+        json={"reference_number": ref, "verify": "100", "reason": "First legitimate dispute"},
     )
     assert c1.status_code == 200, c1.text
     c2 = anon_client.post(
         "/api/payments/public/bills/contest",
-        json={"reference_number": ref, "reason": "Overwritten malicious text"},
+        json={"reference_number": ref, "verify": "100", "reason": "Overwritten malicious text"},
     )
     assert c2.status_code == 409
 

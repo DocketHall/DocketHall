@@ -1875,9 +1875,10 @@ def approve_utility_account(
     account_id: int,
     close_existing_at_address: bool = True,
     force_close_with_balance: bool = False,
+    confirm_close_existing: bool = False,
     user: dict = Depends(_require_utilities_staff),
 ):
-    """Approve a pending utility account application, optionally closing any prior active account at the same meter/address."""
+    """Approve a pending application. Closing another customer's active account at the same meter or address must be confirmed."""
     with pool.connection() as conn, conn.transaction():
         r = conn.execute(
             sql.SQL("SELECT {} FROM utility_accounts WHERE id = %s FOR UPDATE").format(sql.SQL(_ACCOUNT_COLS)),
@@ -1896,20 +1897,30 @@ def approve_utility_account(
         closed_prior_balance = 0.0
         if close_existing_at_address and (acct["meter_id"] or acct["service_address"]):
             prior = conn.execute(
-                "SELECT id, last_read_value, last_read_date, meter_id, previous_balance, account_number FROM utility_accounts "
+                "SELECT id, last_read_value, last_read_date, meter_id, previous_balance, account_number, customer_name, service_address "
+                "FROM utility_accounts "
                 "WHERE id <> %s AND status = 'active' "
                 "AND ((%s <> '' AND meter_id = %s) OR (%s <> '' AND LOWER(service_address) = LOWER(%s))) "
                 "ORDER BY id DESC LIMIT 1 FOR UPDATE",
                 (account_id, acct["meter_id"], acct["meter_id"], acct["service_address"], acct["service_address"]),
             ).fetchone()
             if prior:
+                prior_label = f"{prior[5]} ({', '.join(x for x in (prior[6], prior[7], prior[3] and f'meter {prior[3]}') if x) or 'no customer name'})"
                 closed_prior_balance = float(prior[4] or 0)
                 if closed_prior_balance > 0 and not force_close_with_balance:
                     raise HTTPException(
                         status_code=409,
                         detail=(
-                            f"The prior active account {prior[5]} has an unpaid balance of ${closed_prior_balance:.2f}. "
+                            f"The prior active account {prior_label} has an unpaid balance of ${closed_prior_balance:.2f}. "
                             "Confirm to close it with that balance still owed."
+                        ),
+                    )
+                if not (confirm_close_existing or force_close_with_balance):
+                    raise HTTPException(
+                        status_code=409,
+                        detail=(
+                            f"Approving this application will close active account {prior_label}. "
+                            "If that customer is staying, correct the application's meter ID or service address first."
                         ),
                     )
                 prev_id = prior[0]
@@ -1932,7 +1943,7 @@ def approve_utility_account(
             ).format(sql.SQL(_ACCOUNT_COLS)),
             (prev_id, carry_read, carry_date or "", carry_meter, carry_meter, account_id),
         ).fetchone()
-    record_audit(user["username"], "utilities.approve_account", "utility_account", acct["account_number"], f"Approved utility account {acct['account_number']}")
+    record_audit(user["username"], "utilities.approve_account", "utility_account", acct["account_number"], f"Approved utility account {acct['account_number']}" + (f"; closed prior account {prior_label}" if prev_id is not None else ""))
     out = _row_to_account(updated)
     if prev_id is not None:
         out["closed_prior_balance"] = closed_prior_balance

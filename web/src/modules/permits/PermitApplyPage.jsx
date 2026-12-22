@@ -527,7 +527,10 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
             </div>
             <div className="field" style={{ flex: 1, minWidth: '180px' }}>
               <label htmlFor="perm-app-email">Email{isReq('applicant_email') ? ' *' : ''}</label>
-              <input id="perm-app-email" type="email" autoComplete="email" required={isReq('applicant_email')} value={applicantEmail} onChange={(e) => setApplicantEmail(e.target.value)} />
+              <input id="perm-app-email" type="email" autoComplete="email" required={isReq('applicant_email')} value={applicantEmail} onChange={(e) => setApplicantEmail(e.target.value)} aria-describedby="perm-app-email-help" />
+              <span id="perm-app-email-help" className="muted" style={{ fontSize: '.78rem' }}>
+                Email updates go to your account&rsquo;s verified address.
+              </span>
             </div>
             <div className="field" style={{ flex: 1, minWidth: '160px' }}>
               <label htmlFor="perm-app-phone">Phone{isReq('applicant_phone') ? ' *' : ''}</label>

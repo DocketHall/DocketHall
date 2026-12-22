@@ -56,7 +56,9 @@ _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from .helpers import *  # noqa: F401,F403
 from .helpers import (
     _PERMIT_COLS,
+    _applicant_notice_allowed,
     _build_payment_context,
+    _carry_draft_payment,
     _check_contractor_compliance,
     apply_permit_status_change,
     notify_permit_status_change,
@@ -73,6 +75,8 @@ from .helpers import (
     _load_settings,
     _normalize_valuation_brackets,
     _notify_permit_staff,
+    _permit_payment_received,
+    _require_as_built_approver,
     _resolve_applicant_email,
     _resolve_contractor_link,
     _seed_permit_workflow_steps,
@@ -198,7 +202,9 @@ def _finalize_permit_submission(
     pricing_mode = t_row[6] or "quote_required"
     base_fee_cents = t_row[7]
     surcharge_cents = int(t_row[8] or 0)
-    if pricing_mode in ("fixed_instant", "base_plus_review") and base_fee_cents and base_fee_cents > 0:
+    has_base_fee = pricing_mode in ("fixed_instant", "base_plus_review") and bool(base_fee_cents) and base_fee_cents > 0
+    _carry_draft_payment(conn, permit_id, user["username"], replaces_quote=has_base_fee)
+    if has_base_fee:
         conn.execute(
             "INSERT INTO permit_fee_entries "
             "(permit_id, entry_type, category, description, amount_cents, status, recorded_by) "
@@ -274,7 +280,7 @@ def _send_submission_emails(
     )
     from ..webhooks import dispatch_webhook_event
     dispatch_webhook_event("permit.created", {"id": permit_id, "permit_number": final_num, "status": "submitted"})
-    if applicant_email:
+    if applicant_email and _applicant_notice_allowed(applicant_email):
         email_body = (
             f"Your permit application {final_num} ({type_name} — {use_name}) for {property_address} "
             f"has been received and is now in 'submitted' status."
@@ -383,8 +389,8 @@ def create_permit(
             " applicant_name, applicant_email, applicant_phone, "
             " property_address, building_name, suite_name, parcel_id, owner_name, "
             " contractor_id, contractor_name, contractor_license, project_description, estimated_value, "
-            " accepted_terms, status, fee_amount, permit_kind, project_name, custom_data) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) "
+            " accepted_terms, status, fee_amount, permit_kind, project_name, custom_data, applicant_email_set_by) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s) "
             "RETURNING id",
             (
                 temp_num,
@@ -413,6 +419,7 @@ def create_permit(
                 permit_kind,
                 project_name,
                 json.dumps(custom_data),
+                user["username"] if is_mgr and body.applicant_email.strip() else "",
             ),
         ).fetchone()
         permit_id = row[0]
@@ -497,6 +504,21 @@ def update_draft_permit(
         if not u_row:
             raise HTTPException(status_code=400, detail="Selected permit use not found")
 
+        next_fee = u_row[2] or ""
+        if _permit_payment_received(conn, cur):
+            if t_row[0] != cur.get("permit_type_id") or u_row[0] != cur.get("permit_use_id"):
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        "A payment is already recorded on this application, so its permit type and use cannot be changed. "
+                        "Contact the city to correct it."
+                    ),
+                )
+            next_fee = cur.get("fee_amount") or ""
+
+        next_email = body.applicant_email.strip() if body.applicant_email is not None else None
+        email_changed = next_email is not None and next_email != (cur.get("applicant_email") or "")
+
         next_cid, next_cname, next_clicense = _next_contractor_link(conn, body, cur)
         next_custom = _clean_custom_data(body.custom_data) if body.custom_data is not None else cur.get("custom_data") or {}
         conn.execute(
@@ -505,6 +527,7 @@ def update_draft_permit(
             "permit_kind = %s, fee_amount = %s, "
             "applicant_name = COALESCE(%s, applicant_name), "
             "applicant_email = COALESCE(%s, applicant_email), "
+            "applicant_email_set_by = CASE WHEN %s THEN %s ELSE applicant_email_set_by END, "
             "applicant_phone = COALESCE(%s, applicant_phone), "
             "property_address = COALESCE(%s, property_address), "
             "building_name = COALESCE(%s, building_name), "
@@ -519,9 +542,10 @@ def update_draft_permit(
             "custom_data = %s::jsonb, updated_at = now() "
             "WHERE id = %s",
             (
-                t_row[0], u_row[0], t_row[1], u_row[1], t_row[2] or "construction", u_row[2] or "",
+                t_row[0], u_row[0], t_row[1], u_row[1], t_row[2] or "construction", next_fee,
                 body.applicant_name.strip() if body.applicant_name is not None else None,
-                body.applicant_email.strip() if body.applicant_email is not None else None,
+                next_email,
+                email_changed, user["username"] if is_mgr else "",
                 body.applicant_phone.strip() if body.applicant_phone is not None else None,
                 body.property_address.strip() if body.property_address is not None else None,
                 body.building_name.strip() if body.building_name is not None else None,
@@ -738,6 +762,7 @@ def update_permit(
                 "assigned_to = COALESCE(%s, assigned_to), "
                 "applicant_name = COALESCE(%s, applicant_name), "
                 "applicant_email = COALESCE(%s, applicant_email), "
+                "applicant_email_set_by = CASE WHEN %s THEN %s ELSE applicant_email_set_by END, "
                 "applicant_phone = COALESCE(%s, applicant_phone), "
                 "property_address = COALESCE(%s, property_address), "
                 "building_name = COALESCE(%s, building_name), "
@@ -763,6 +788,8 @@ def update_permit(
                 body.assigned_to.strip() if body.assigned_to is not None else None,
                 body.applicant_name.strip() if body.applicant_name is not None else None,
                 body.applicant_email.strip() if body.applicant_email is not None else None,
+                body.applicant_email is not None and body.applicant_email.strip() != (cur.get("applicant_email") or ""),
+                user["username"],
                 body.applicant_phone.strip() if body.applicant_phone is not None else None,
                 body.property_address.strip() if body.property_address is not None else None,
                 body.building_name.strip() if body.building_name is not None else None,
@@ -797,6 +824,15 @@ def update_permit(
             )
         changes = []
         email_changes = []
+        if body.parcel_verified is not None and body.parcel_verified != cur["parcel_verified"]:
+            conn.execute(
+                "UPDATE permits SET parcel_verified_by = %s WHERE id = %s",
+                (user["username"] if body.parcel_verified else "", permit_id),
+            )
+            if body.parcel_verified:
+                from .documents import _file_permit_surveys
+                _file_permit_surveys(conn, _get_permit_or_404(conn, permit_id), user["username"])
+            changes.append("Parcel Confirmed" if body.parcel_verified else "Parcel Not Confirmed")
         if body.status is not None and body.status != cur["status"]:
             changes.append(f"Status -> {body.status}")
             email_changes.append(f"Status: {cur['status']} -> {body.status}")
@@ -883,7 +919,7 @@ def delete_permit(permit_id: int, user: dict = Depends(require_permission("permi
     require_not_demo_mode("Deleting permits")
     with pool.connection() as conn, conn.transaction():
         cur_row = conn.execute(
-            "SELECT id, applicant_user_id, status FROM permits WHERE id = %s FOR UPDATE",
+            "SELECT id, applicant_user_id, status, payment_status FROM permits WHERE id = %s FOR UPDATE",
             (permit_id,),
         ).fetchone()
         if not cur_row:
@@ -892,6 +928,8 @@ def delete_permit(permit_id: int, user: dict = Depends(require_permission("permi
         if not is_mgr:
             if cur_row[1] != user["id"] or cur_row[2] != "draft":
                 raise HTTPException(status_code=403, detail="You can only delete your own draft permits")
+            if _permit_payment_received(conn, {"id": permit_id, "payment_status": cur_row[3]}):
+                raise HTTPException(status_code=409, detail="A payment is recorded on this application. Contact the city to cancel it.")
         keys = [
             r[0]
             for r in conn.execute(
@@ -1133,6 +1171,7 @@ def review_as_built(
         if not locked:
             raise HTTPException(status_code=404, detail="Permit not found")
         cur = _get_permit_or_404(conn, permit_id, include_internal=True)
+        _require_as_built_approver(conn, cur, user)
         notes_txt = body.notes.strip()
         if body.action == "approve":
             conn.execute(

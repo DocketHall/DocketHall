@@ -22,7 +22,7 @@ def test_citation_contest_uphold_and_dismiss_workflow(admin_client, anon_client)
     assert c1["payment_status"] == "unpaid"
 
     # 2. Public lookup finds the citation by reference number
-    pub = anon_client.get("/api/payments/bills/public-lookup?q=CIT-TEST-101")
+    pub = anon_client.get("/api/payments/bills/public-lookup?q=CIT-TEST-101&verify=driver")
     assert pub.status_code == 200, pub.text
     rows = pub.json()
     assert any(r["reference_number"] == "CIT-TEST-101" for r in rows)
@@ -32,6 +32,7 @@ def test_citation_contest_uphold_and_dismiss_workflow(admin_client, anon_client)
         "/api/payments/public/bills/contest",
         json={
             "reference_number": "CIT-TEST-101",
+            "verify": "driver",
             "reason": "Temporary permit was displayed on dashboard.",
         },
     )

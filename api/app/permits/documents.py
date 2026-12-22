@@ -41,6 +41,7 @@ logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from .helpers import *  # noqa: F401,F403
 from .helpers import (
+    _as_built_approver_filter,
     _check_permit_access,
     _get_permit_or_404,
     _notify_permit_staff,
@@ -190,7 +191,9 @@ async def upload_permit_document(
                 is_mgr = has_permission(user, "permits.manage")
                 is_as_built_doc = clean_cat.strip().lower() in ("as-built", "as_built", "as-built drawing")
                 is_survey_doc = ("survey" in clean_cat.strip().lower()) or is_as_built_doc
-                can_promote_survey = is_mgr or (permit.get("status") in ("approved", "issued", "closed"))
+                can_promote_survey = is_mgr or (
+                    permit.get("status") in ("approved", "issued", "closed") and permit.get("parcel_verified")
+                )
                 if is_survey_doc and can_promote_survey:
                     prop_id = _find_or_create_parcel_for_permit(
                         conn, permit, allow_create=has_permission(user, "permits.manage")
@@ -218,11 +221,9 @@ async def upload_permit_document(
                         "VALUES (%s, 'As-Built Submitted', %s, %s)",
                         (permit_id, user["username"], f"As-built drawing uploaded ({orig_name}); awaiting review."),
                     )
-                    approver_role = (permit.get("as_built_approver_role") or "city_engineer").replace("_", " ").strip()
+                    condition, params = _as_built_approver_filter(permit.get("as_built_approver_role") or "")
                     approver_rows = conn.execute(
-                        "SELECT email FROM users WHERE is_active = TRUE AND email <> '' "
-                        "AND (LOWER(title) LIKE %s OR (%s = 'clerk' AND role IN ('admin', 'admin_staff')))",
-                        (f"%{approver_role.lower()}%", (permit.get("as_built_approver_role") or "").lower()),
+                        f"SELECT email FROM users WHERE is_active = TRUE AND email <> '' AND {condition}", params
                     ).fetchall()
                     approver_emails = [r[0].strip() for r in approver_rows if r[0] and r[0].strip()]
                 updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
@@ -283,6 +284,31 @@ def _find_or_create_parcel_for_permit(conn, permit: dict, *, allow_create: bool 
     return existing[0] if existing else None
 
 
+def _file_permit_surveys(conn, permit: dict, username: str) -> int:
+    """Add survey and as-built documents already on a permit to its parcel's record."""
+    docs = conn.execute(
+        "SELECT doc_category, title, filename, content_type, size_bytes, object_key, created_at FROM permit_documents d "
+        "WHERE permit_id = %s AND NOT is_superseded "
+        "AND (doc_category ILIKE '%%survey%%' OR LOWER(TRIM(doc_category)) IN ('as-built', 'as_built', 'as-built drawing')) "
+        "AND NOT EXISTS (SELECT 1 FROM property_surveys s WHERE s.object_key = d.object_key) ORDER BY id",
+        (permit["id"],),
+    ).fetchall()
+    prop_id = _find_or_create_parcel_for_permit(conn, permit, allow_create=True) if docs else None
+    if prop_id is None:
+        return 0
+    for cat, title, filename, ctype, size, key, created in docs:
+        conn.execute(
+            "INSERT INTO property_surveys "
+            "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
+            "VALUES (%s, %s, %s, %s, '', %s, %s, %s, %s, %s, %s)",
+            (
+                prop_id, permit["id"], "boundary" if "survey" in cat.lower() else "as_built", created.date(),
+                filename, ctype, size, key, title, username,
+            ),
+        )
+    return len(docs)
+
+
 _VALID_SURVEY_TYPES = ("boundary", "topographic", "as_built", "wetland_shoreland", "other")
 
 
@@ -311,7 +337,7 @@ def lookup_property_surveys(
             owner_filter = (
                 " AND EXISTS (SELECT 1 FROM permits up WHERE up.applicant_user_id = %s "
                 "AND (up.id = ps.permit_id "
-                "OR (up.status IN ('approved', 'issued', 'closed') AND ("
+                "OR (up.parcel_verified_by <> '' AND up.status IN ('approved', 'issued', 'closed') AND ("
                 "(pp.parcel_id <> '' AND LOWER(up.parcel_id) = LOWER(pp.parcel_id)) "
                 "OR (pp.address <> '' AND LOWER(up.property_address) = LOWER(pp.address))))))"
             )
@@ -428,7 +454,7 @@ def download_property_survey(
                 "JOIN permit_parcels pp ON pp.id = %s "
                 "WHERE p.applicant_user_id = %s "
                 "  AND (p.id = %s "
-                "    OR (p.status IN ('approved', 'issued', 'closed') AND ("
+                "    OR (p.parcel_verified_by <> '' AND p.status IN ('approved', 'issued', 'closed') AND ("
                 "      (pp.parcel_id <> '' AND LOWER(p.parcel_id) = LOWER(pp.parcel_id)) "
                 "      OR (pp.address <> '' AND LOWER(p.property_address) = LOWER(pp.address))))) "
                 "LIMIT 1",

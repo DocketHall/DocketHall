@@ -629,6 +629,7 @@ class PermitPatchIn(BaseModel):
     override_compliance: bool = False
     override_gates: bool = False
     override_unpaid_balance: bool = False
+    parcel_verified: bool | None = None
 
     @field_validator("applicant_email")
     @classmethod

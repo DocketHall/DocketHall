@@ -341,7 +341,8 @@ def test_permit_configurable_workflow_and_revision_loop(admin_client, applicant_
     steps = permit["workflow_steps"]
     assert [s["step_name"] for s in steps] == ["Zoning Tech Check", "Planner / Engineer", "Final Approval"]
     assert [s["status"] for s in steps] == ["in_progress", "pending", "pending"]
-    assert permit["assigned_to"] == "zoning_tech"
+    assert permit["assigned_to"] == ""  # staff assignments are not shown to the applicant
+    assert admin_client.get(f"/api/permits/{pid}").json()["assigned_to"] == "zoning_tech"
 
     # Approving step 1 automatically advances step 2 -> in_progress, assigned_to -> city_engineer, permit -> under_review
     s1 = admin_client.patch(f"/api/permits/{pid}/workflow/{steps[0]['id']}", json={"status": "approved"})

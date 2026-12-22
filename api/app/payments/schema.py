@@ -139,11 +139,6 @@ CREATE TABLE IF NOT EXISTS unapplied_payments (
 _US_DATE_RE = re.compile(r"^(\d{1,2})[/-](\d{1,2})[/-](\d{4}|\d{2})$")
 
 
-def _statement_mailing_zip(meta: dict) -> str:
-    """Text ending in the statement's mailing ZIP. For matching only: never return it to the public."""
-    return str(meta.get("mailing_zip") or meta.get("mailing_address_line2") or "")
-
-
 def normalize_date(raw: str | None) -> str:
     """Return a typed calendar date as YYYY-MM-DD. Accepts YYYY-MM-DD and US M/D/YYYY; raises ValueError."""
     cleaned = (raw or "").strip()

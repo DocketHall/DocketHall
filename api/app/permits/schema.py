@@ -134,7 +134,9 @@ CREATE TABLE IF NOT EXISTS permits (
     planning_data       JSONB NOT NULL DEFAULT '{}'::jsonb,
     as_built_status     TEXT NOT NULL DEFAULT 'not_required',
     as_built_approved_by TEXT NOT NULL DEFAULT '',
-    as_built_approved_at TIMESTAMPTZ
+    as_built_approved_at TIMESTAMPTZ,
+    parcel_verified_by  TEXT NOT NULL DEFAULT '',
+    applicant_email_set_by TEXT NOT NULL DEFAULT ''
 );
 ALTER TABLE permits ADD COLUMN IF NOT EXISTS expires_at DATE;
 ALTER TABLE permits ADD COLUMN IF NOT EXISTS permit_kind TEXT NOT NULL DEFAULT 'construction';
@@ -146,6 +148,7 @@ ALTER TABLE permits ADD COLUMN IF NOT EXISTS contractor_id BIGINT;
 ALTER TABLE permits ADD COLUMN IF NOT EXISTS as_built_status TEXT NOT NULL DEFAULT 'not_required';
 ALTER TABLE permits ADD COLUMN IF NOT EXISTS as_built_approved_by TEXT NOT NULL DEFAULT '';
 ALTER TABLE permits ADD COLUMN IF NOT EXISTS as_built_approved_at TIMESTAMPTZ;
+ALTER TABLE permits ADD COLUMN IF NOT EXISTS applicant_email_set_by TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS permits_user_idx ON permits(applicant_user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS permits_status_idx ON permits(status, created_at DESC);
 CREATE INDEX IF NOT EXISTS permits_contractor_idx ON permits(contractor_id);
@@ -465,11 +468,28 @@ _SEED_CATALOG: list[tuple[str, str, list[tuple[str, bool, bool, bool]]]] = [
 ]
 
 
+def _add_parcel_verified_by(conn) -> None:
+    """Add permits.parcel_verified_by. Permits that staff had approved or issued count as verified."""
+    present = conn.execute(
+        "SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('permits') "
+        "AND attname = 'parcel_verified_by' AND NOT attisdropped"
+    ).fetchone()
+    if present:
+        return
+    conn.execute("ALTER TABLE permits ADD COLUMN IF NOT EXISTS parcel_verified_by TEXT NOT NULL DEFAULT ''")
+    conn.execute(
+        "UPDATE permits p SET parcel_verified_by = COALESCE(NULLIF(p.reviewed_by, ''), 'staff') "
+        "WHERE p.status IN ('approved', 'issued', 'closed') AND NOT EXISTS ("
+        "SELECT 1 FROM permit_activity_log l WHERE l.permit_id = p.id AND l.action = 'Auto-Issued on Payment')"
+    )
+
+
 def bootstrap() -> None:
     with pool.connection() as conn:
         from ..locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PERMITS_SCHEMA,))
         conn.execute(SCHEMA)
+        _add_parcel_verified_by(conn)
         existing_settings = conn.execute(
             "SELECT id FROM permit_portal_settings WHERE id = 1"
         ).fetchone()

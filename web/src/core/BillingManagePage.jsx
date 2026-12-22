@@ -709,7 +709,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
                             Reopen
                           </button>
                         )}
-                        {!['paid', 'rolled_over', 'certified_to_tax'].includes(b.payment_status) && (
+                        {b.payment_status === 'unpaid' && !b.amount_paid && (
                           <button type="button" className="btn sm danger" aria-label={`Delete bill ${b.reference_number}`} onClick={() => handleDelete(b)}>
                             Delete
                           </button>
