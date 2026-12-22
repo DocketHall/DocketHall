@@ -34,6 +34,7 @@ from ..audit import record_audit
 from ..auth import current_user, has_permission, require_admin, require_admin_recent_reauth, require_not_demo_mode
 from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
+from ..reserve_links import registration_page, reservation_page, spot_order_page
 from ..registry import is_module_enabled, is_public_card_enabled, is_feature_enabled
 from ..integrations import get_app_base_url
 from ..tenancy import get_current_tenant_slug, is_multi_tenant, resolve_active_tenant_by_slug, tenant_context
@@ -618,8 +619,9 @@ def create_checkout_session(
                 (body.item_id,),
             )
             desc = f"Spot reservation {row[0]}"
-            success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}#calendar"
-            cancel_url = f"{base}/?payment=cancelled#calendar"
+            page = f"{base}{spot_order_page(conn, body.item_id)}"
+            success_url = f"{page}?payment=success&session_id={{CHECKOUT_SESSION_ID}}"
+            cancel_url = f"{page}?payment=cancelled"
         elif body.item_type == "permit":
             if not is_module_enabled("permits"):
                 raise HTTPException(status_code=404, detail="Permits module is disabled")
@@ -734,8 +736,9 @@ def create_checkout_session(
             if cents <= 0:
                 raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this registration")
             desc = f"Program Registration {row[1]} — {row[2]}"
-            success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}#calendar"
-            cancel_url = f"{base}/?payment=cancelled#calendar"
+            page = f"{base}{registration_page(conn, body.item_id)}"
+            success_url = f"{page}?payment=success&session_id={{CHECKOUT_SESSION_ID}}"
+            cancel_url = f"{page}?payment=cancelled"
         else:
             if not is_module_enabled("reservations"):
                 raise HTTPException(status_code=404, detail="Reservations module is disabled")
@@ -772,8 +775,9 @@ def create_checkout_session(
             if cents <= 0:
                 raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this reservation")
             desc = f"Facility Reservation {row[1]} — {row[2]} ({row[3]})"
-            success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}#calendar"
-            cancel_url = f"{base}/?payment=cancelled#calendar"
+            page = f"{base}{reservation_page(conn, body.item_id)}"
+            success_url = f"{page}?payment=success&session_id={{CHECKOUT_SESSION_ID}}"
+            cancel_url = f"{page}?payment=cancelled"
 
     session = _stripe_request(
         "POST",

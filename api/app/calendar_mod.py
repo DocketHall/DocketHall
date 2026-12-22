@@ -39,6 +39,7 @@ from .field_errors import field_error
 from .public_limits import enforce_visitor_limit
 from .rate_limit import check_public_confirm_email_rate_limit
 from .registry import is_feature_enabled, is_public_card_enabled, require_public_card_enabled
+from .reserve_links import facility_path
 from .integrations import get_app_base_url, send_direct_email, send_notification_email
 from .subscriptions import _get_smtp_config
 
@@ -665,7 +666,7 @@ def _send_reservation_received(res: dict, request: Request) -> None:
         f"[DocketHall] Reservation Request Received: {res['reservation_number']}",
         f"We received your request ({res['reservation_number']}) to reserve {res['facility_name']} on {_reservation_when(res)} "
         f"(Fee: {res['fee_amount']}). City staff will review and confirm your reservation.",
-        link_path="/#calendar",
+        link_path=facility_path(res["facility_id"], res["facility_name"]),
         request=request,
     )
 
@@ -812,7 +813,7 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
 def _confirm_link_invalid():
     return email_link_page(
         "Confirmation Link Invalid",
-        "This link has expired or was already used. If you still need the reservation, check its status on the city calendar page or send a new request.",
+        "This link has expired or was already used. If you still need the reservation, check its status on the facility's page under Reservations & Rentals or send a new request.",
         status_code=404,
     )
 
@@ -884,6 +885,35 @@ def confirm_reservation(request: Request, token: str = Query(..., min_length=8, 
         f"City staff will review your request to reserve {res['facility_name']} on {_reservation_when(res)}. "
         f"Your reservation number is {res['reservation_number']}.",
     )
+
+
+@rentals_router.get("/facilities/public", dependencies=[Depends(require_public_card_enabled("reservations"))])
+def list_public_facilities():
+    """What the reservation pages need. Works with the calendar module turned off."""
+    with pool.connection() as conn:
+        facilities = conn.execute(
+            sql.SQL(
+                "SELECT {} FROM reservable_facilities WHERE is_active = TRUE ORDER BY sort_order ASC, name ASC"
+            ).format(sql.SQL(_FAC_COLS))
+        ).fetchall()
+        booked = conn.execute(
+            "SELECT facility_id, event_date, rental_mode, start_time, end_time FROM facility_reservations "
+            "WHERE status = 'approved' AND event_date >= %s ORDER BY event_date ASC, start_time ASC, id ASC",
+            (city_today(),),
+        ).fetchall()
+    return {
+        "facilities": [_row_to_facility(r) for r in facilities],
+        "booked_slots": [
+            {
+                "facility_id": r[0],
+                "event_date": r[1].isoformat(),
+                "rental_mode": r[2] or "full_day",
+                "start_time": r[3] or "",
+                "end_time": r[4] or "",
+            }
+            for r in booked
+        ],
+    }
 
 
 # ------------------------------------------------------------------ staff endpoints
@@ -1108,11 +1138,11 @@ def update_reservation(
             + (f"\nNote: {updated['staff_notes']}" if updated["staff_notes"] else "")
             + (
                 "\n\nTo see whether you can pay online, enter your reservation number under "
-                "'Check Existing Reservation Status' on the city calendar page."
+                "'Check Existing Reservation Status' on the page linked below."
                 if updated["status"] == "approved" and updated["payment_status"] == "unpaid"
                 else ""
             ),
-            link_path="/#calendar",
+            link_path=facility_path(updated["facility_id"], updated["facility_name"]),
             request=request,
         )
     return updated

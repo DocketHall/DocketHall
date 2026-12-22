@@ -45,6 +45,7 @@ const GalleryPublicTab = lazy(() => import('./modules/gallery/GalleryPublicTab.j
 const AgendasPublicTab = lazy(() => import('./public/AgendasPublicTab.jsx'));
 const ComplaintsPublicTab = lazy(() => import('./public/ComplaintsPublicTab.jsx'));
 const CalendarPublicTab = lazy(() => import('./public/CalendarPublicTab.jsx'));
+const ReservePublicTab = lazy(() => import('./public/ReservePublicTab.jsx'));
 const PayBillsPublicTab = lazy(() => import('./public/PayBillsPublicTab.jsx'));
 const FormsPublicTab = lazy(() => import('./public/PagesAndFormsPublicTabs.jsx').then((m) => ({ default: m.FormsPublicTab })));
 const PagesPublicTab = lazy(() => import('./public/PagesAndFormsPublicTabs.jsx').then((m) => ({ default: m.PagesPublicTab })));
@@ -88,9 +89,15 @@ const TAB_DEFS = [
   },
   {
     id: 'calendar',
-    label: 'City Calendar & Facility Reservations',
-    description: 'View upcoming meetings, city events, and reserve municipal facilities.',
-    actionLabel: 'View Calendar & Reserve →',
+    label: 'City Calendar',
+    description: 'View upcoming meetings and city events.',
+    actionLabel: 'View Calendar →',
+  },
+  {
+    id: 'reserve',
+    label: 'Reservations & Rentals',
+    description: 'See what the city rents and offers, and book it online.',
+    actionLabel: 'Browse Reservations →',
   },
   {
     id: 'notices',
@@ -193,6 +200,10 @@ function isPublicTabAllowed(tabId, enabledList, publicFeatures = {}) {
   if (tabId === 'blog') {
     return list.includes('blog') || (list.includes('communications') && publicFeatures?.communications?.blog !== false);
   }
+  if (tabId === 'reserve') {
+    return list.includes('reservations')
+      && ['reservations', 'programs', 'spot_reservations'].some((k) => publicFeatures?.reservations?.[k] !== false);
+  }
   if (list.includes(tabId)) return true;
   if (['notices', 'directory', 'forms', 'pages'].includes(tabId) && list.includes('communications')) {
     return true;
@@ -200,12 +211,12 @@ function isPublicTabAllowed(tabId, enabledList, publicFeatures = {}) {
   return false;
 }
 
+/** The name a tab goes by in the home page's hidden-cards setting. */
+const cardOf = (tabId) => (tabId === 'reserve' ? 'reservations' : tabId);
+
 /** Home tile wording that names only what the city has switched on. */
 function tileForSwitches(tile, features) {
   const comms = features?.communications || {};
-  if (tile.id === 'calendar' && features?.reservations?.reservations === false) {
-    return { ...tile, label: 'City Calendar', description: 'View upcoming meetings and city events.', actionLabel: 'View Calendar →' };
-  }
   if (tile.id === 'notices' && (comms.bids === false || comms.jobs === false)) {
     const extra = [comms.bids !== false && 'Bids', comms.jobs !== false && 'Jobs'].filter(Boolean);
     const names = ['News', 'Notices', ...extra];
@@ -260,6 +271,7 @@ function parsePublicLocation(pathname, rawHash) {
 const SERVICE_CATEGORY_MAP = {
   permits: 'services',
   calendar: 'services',
+  reserve: 'services',
   forms: 'services',
   agendas: 'meetings',
   codification: 'meetings',
@@ -305,6 +317,7 @@ function PublicHomePage() {
   const [signOutError, setSignOutError] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
   const [activeItemSlug, setActiveItemSlug] = useState('');
+  const [reserveTitle, setReserveTitle] = useState('');
   const [notFound, setNotFound] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [routeAnnouncement, setRouteAnnouncement] = useState('');
@@ -418,7 +431,12 @@ function PublicHomePage() {
         setEnabledModules(list);
         setPublicFeatures(feats);
         setCatalogState('ready');
-        const parsed = parsePublicLocation(location.pathname, location.hash);
+        let parsed = parsePublicLocation(location.pathname, location.hash);
+        // Program confirmation emails sent before programs had their own pages point at the calendar.
+        const search = new URLSearchParams(location.search);
+        if (parsed.tab === 'calendar' && search.has('confirm_registration') && Number(search.get('program')) > 0) {
+          parsed = { tab: 'reserve', slug: `program-${Number(search.get('program'))}`, fromHash: true };
+        }
         if (isPublicTabAllowed(parsed.tab, list, feats)) {
           setActiveTab(parsed.tab);
           setActiveItemSlug(parsed.slug || '');
@@ -466,7 +484,7 @@ function PublicHomePage() {
   );
 
   useEffect(() => {
-    if (activeTab !== 'overview' && hiddenCards.has(activeTab)) {
+    if (activeTab !== 'overview' && hiddenCards.has(cardOf(activeTab))) {
       setActiveTab('overview');
       setActiveItemSlug('');
     }
@@ -478,7 +496,8 @@ function PublicHomePage() {
     const blogEnabled = hasComms && publicFeatures?.communications?.blog !== false;
     const cmsIds = new Set(['notices', 'directory', 'forms', 'pages']);
     const out = TAB_DEFS.filter((t) => {
-      if (hiddenCards.has(t.id)) return false;
+      if (hiddenCards.has(cardOf(t.id))) return false;
+      if (t.id === 'reserve') return isPublicTabAllowed(t.id, enabledModules, switches);
       if (t.id === 'blog') return blogEnabled || enabledModules.includes('blog');
       if (cmsIds.has(t.id)) return hasComms || enabledModules.includes(t.id);
       return enabledModules.includes(t.id);
@@ -523,6 +542,7 @@ function PublicHomePage() {
   const activeTabHeading = useMemo(() => {
     if (notFound) return 'Page not found';
     if (activeTab === 'overview') return '';
+    if (activeTab === 'reserve' && activeItemSlug && reserveTitle) return reserveTitle;
     const activeTabMeta = visibleTabs.find((vt) => vt.id === activeTab);
     if (activeTabMeta?.label) return activeTabMeta.label;
     const fallbackMap = {
@@ -533,7 +553,7 @@ function PublicHomePage() {
       citations: publicFeatures?.citations?.online_contest === false ? 'Pay Citation' : 'Pay or Contest Citation',
     };
     return fallbackMap[activeTab] || '';
-  }, [activeTab, visibleTabs, notFound, publicFeatures]);
+  }, [activeTab, activeItemSlug, reserveTitle, visibleTabs, notFound, publicFeatures]);
 
   useEffect(() => {
     const cityTitle = (branding?.city_title || '').trim();
@@ -541,15 +561,17 @@ function PublicHomePage() {
     setSectionTitle(activeTabHeading, baseTitle);
     // Move focus only for navigation, not when branding or headings finish loading.
     if (catalogState === 'loading') return;
-    if (lastTabRef.current !== null && lastTabRef.current !== activeTab) {
+    // Each thing that can be reserved is a page of its own.
+    const page = activeTab === 'reserve' && activeItemSlug ? `reserve/${activeItemSlug}` : activeTab;
+    if (lastTabRef.current !== null && lastTabRef.current !== page) {
       setRouteAnnouncement(activeTabHeading ? `Navigated to ${activeTabHeading}` : 'Navigated to Public Portal Home');
       mainRef.current?.focus?.();
     }
-    lastTabRef.current = activeTab;
-  }, [activeTab, activeTabHeading, branding?.city_title, catalogState]);
+    lastTabRef.current = page;
+  }, [activeTab, activeItemSlug, activeTabHeading, branding?.city_title, catalogState]);
 
   // Until the module list arrives every link stays visible; selectTab re-checks.
-  const tabAllowed = (tabId) => catalogState !== 'ready' || (isPublicTabAllowed(tabId, enabledModules, publicFeatures) && !hiddenCards.has(tabId));
+  const tabAllowed = (tabId) => catalogState !== 'ready' || (isPublicTabAllowed(tabId, enabledModules, publicFeatures) && !hiddenCards.has(cardOf(tabId)));
 
   function selectTab(tabId, slug = '') {
     if (tabId !== 'overview' && !isPublicTabAllowed(tabId, enabledModules, publicFeatures)) return;
@@ -929,7 +951,7 @@ function PublicHomePage() {
                     aria-pressed={serviceCategory === cat.id}
                     onClick={() => setServiceCategory(cat.id)}
                   >
-                    <span>{cat.id === 'services' && switches.reservations?.reservations === false ? 'Permits & Services' : cat.label}</span>
+                    <span>{cat.id === 'services' && !visibleTabs.some((v) => v.id === 'reserve') ? 'Permits & Services' : cat.label}</span>
                   </button>
                 ))}
               </div>
@@ -1022,7 +1044,7 @@ function PublicHomePage() {
                 <span aria-hidden="true">← </span>{t('← All Public Services').replace(/^←\s*/, '')}
               </a>
             </div>
-            {activeTabHeading && (
+            {activeTabHeading && !(activeTab === 'reserve' && activeItemSlug) && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem' }}>
                 <ServiceIcon id={activeTab} size={22} badge />
                 <h1 style={{ margin: 0, fontSize: '1.75rem' }}>{activeTabHeading}</h1>
@@ -1048,7 +1070,23 @@ function PublicHomePage() {
                 onItemChange={(id) => selectTab('complaints', id)}
               />
             )}
-            {activeTab === 'calendar' && <CalendarPublicTab me={me} features={{ ...switches.calendar, ...switches.reservations }} />}
+            {activeTab === 'calendar' && (
+              <CalendarPublicTab
+                me={me}
+                features={{ ...switches.calendar, ...switches.reservations }}
+                mode="calendar"
+                onBrowseRentals={tabAllowed('reserve') ? () => selectTab('reserve') : null}
+              />
+            )}
+            {activeTab === 'reserve' && (
+              <ReservePublicTab
+                me={me}
+                features={switches.reservations}
+                slug={activeItemSlug}
+                onSelect={(slug) => selectTab('reserve', slug)}
+                onTitle={setReserveTitle}
+              />
+            )}
             {activeTab === 'notices' && (
               <NoticesPublicTab
                 me={me}

@@ -37,6 +37,7 @@ from .db import pool
 from .field_errors import field_error
 from .integrations import send_direct_email, send_notification_email
 from .registry import require_public_card_enabled
+from .reserve_links import program_path
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -165,9 +166,10 @@ def _hold_note(fee_amount: str, days: int, has_link: bool) -> str:
 
 
 def _confirm_link(program_id: int, token: str) -> str:
+    page = program_path(program_id, "")
     if not token:
-        return "/#calendar"
-    return "/?" + urlencode({"program": program_id, "confirm_registration": token}) + "#calendar"
+        return page
+    return page + "?" + urlencode({"program": program_id, "confirm_registration": token})
 
 
 def _hold_until(hold_expires_at, status: str, payment_status: str) -> str | None:

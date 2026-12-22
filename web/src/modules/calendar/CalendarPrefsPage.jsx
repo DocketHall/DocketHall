@@ -26,6 +26,8 @@ import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { holdFocus } from '../agendas/holdFocus.js';
+import PageLinks from '../../core/PageLinks.jsx';
+import { facilitySlug, reservePath } from '../../core/reservePaths.js';
 
 const CALENDAR_NOTIFICATION_EVENTS = [
   {
@@ -216,6 +218,7 @@ export default function CalendarPrefsPage() {
                 </td>
                 <td>
                   <div className="actions">
+                      <PageLinks path={reservePath(facilitySlug(fac))} name={fac.name} />
                     <button
                       type="button"
                       className="btn sm"

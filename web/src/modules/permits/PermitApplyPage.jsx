@@ -566,7 +566,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
           {selectedType?.sold_by_spot && (
             <div role="alert" style={{ marginBottom: '.85rem' }}>
               This permit comes with a reserved spot, so there is no application here.{' '}
-              <a href="/calendar">Choose your spot</a> to get it.
+              <a href="/reserve">Choose your spot</a> to get it.
             </div>
           )}
 

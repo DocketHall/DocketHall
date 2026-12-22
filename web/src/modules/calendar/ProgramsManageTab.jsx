@@ -31,6 +31,8 @@ import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { holdFocus } from '../agendas/holdFocus.js';
+import PageLinks from '../../core/PageLinks.jsx';
+import { programSlug, reservePath } from '../../core/reservePaths.js';
 
 const EMPTY_FORM = {
   title: '',
@@ -352,6 +354,7 @@ export default function ProgramsManageTab({ onCountChange }) {
                         <button type="button" className="btn sm primary" aria-label={`Roster (${p.enrolled_count + p.waitlist_count}): ${p.title}`} data-focus-key={`roster-${p.id}`} onClick={() => openRoster(p)}>
                           Roster ({p.enrolled_count + p.waitlist_count})
                         </button>
+                        <PageLinks path={reservePath(programSlug(p))} name={p.title} />
                         <button type="button" className="btn sm" aria-label={`Edit program ${p.title || p.name}`} data-focus-key={`program-edit-${p.id}`} onClick={() => startEdit(p)}>Edit</button>
                         <button type="button" className="btn sm danger" aria-label={`Delete program ${p.title || p.name}`} data-focus-group="program-delete" onClick={() => deleteProgram(p)}>Delete</button>
                       </div>

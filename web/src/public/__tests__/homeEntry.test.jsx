@@ -67,6 +67,22 @@ describe('public entry page', () => {
     expect(location.pathname).toBe(`/${tab}`);
   });
 
+  it('opens a reservation page by its address with the calendar turned off', async () => {
+    modules = () => jsonResponse({ enabled: ['reservations'], features: {} });
+    await openHome('/reserve/no-such-thing');
+    expect(await screen.findByRole('heading', { name: 'Not available' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(location.pathname).toBe('/reserve/no-such-thing');
+    expect(document.querySelector('footer a[href="/reserve"]')).not.toBeNull();
+  });
+
+  it('sends an older program confirmation link to the program page', async () => {
+    modules = () => jsonResponse({ enabled: ['reservations'], features: {} });
+    await openHome('/?program=4&confirm_registration=tok#calendar');
+    expect(await screen.findByRole('button', { name: 'Confirm My Spot' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(location.pathname).toBe('/reserve/program-4');
+    expect(location.search).toBe('?program=4&confirm_registration=tok');
+  });
+
   it('verifies an email address only when the signed-in owner confirms', async () => {
     me = () => jsonResponse({ id: 5, username: 'pat', email: 'pat@example.com', role: 'applicant', permissions: [] });
     await openHome('/?verify_email=abcdefghijklmnop1234');

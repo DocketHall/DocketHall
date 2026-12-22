@@ -21,12 +21,14 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { formatCents } from '../../core/SpotDiagram.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import PageLinks from '../../core/PageLinks.jsx';
+import { reservePath } from '../../core/reservePaths.js';
 
 const BASE = '/api/calendar/spots';
 const EMPTY = {
   name: '', sales_open_at: '', starts_at: '', ends_at: '', price: '', hold_minutes: 10, fields: [], waiver_text: '',
   address_required: false, attachment_required: false, attachment_label: '', is_active: true, map_ids: [],
-  pay_later_days: 0, pay_later_instructions: '',
+  pay_later_days: 0, pay_later_instructions: '', link_name: '',
 };
 
 function toForm(p) {
@@ -61,6 +63,7 @@ export function periodPayload(form) {
     attachment_required: form.attachment_required, attachment_label: form.attachment_label,
     is_active: form.is_active, map_ids: form.map_ids,
     pay_later_days: Number(form.pay_later_days) || 0, pay_later_instructions: form.pay_later_instructions || '',
+    link_name: (form.link_name || '').trim(),
   };
 }
 
@@ -126,6 +129,7 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }) {
                     <td>{formatCents(p.price_cents)}</td>
                     <td>{!p.is_active ? 'Off' : p.on_sale ? 'On sale' : 'Scheduled or ended'}</td>
                     <td>
+                      <PageLinks path={reservePath(p.link_name)} name={p.name} />{' '}
                       <button type="button" className="btn sm" aria-label={`Edit ${p.name}`} onClick={() => { setEditing(p.id); setForm(toForm(p)); }}>Edit</button>{' '}
                       <button type="button" className="btn sm" disabled={busy} aria-label={`Copy ${p.name} to next year`} onClick={() => run(() => api(`${BASE}/periods/${p.id}/copy`, { method: 'POST' }), 'Copied. Review it, then turn it on.')}>Copy to next year</button>{' '}
                       <button type="button" className="btn sm danger" disabled={busy} aria-label={`Delete ${p.name}`} onClick={async () => { if (await confirmAction(`Delete "${p.name}"?`)) run(() => api(`${BASE}/periods/${p.id}`, { method: 'DELETE' }), 'Deleted'); }}>Delete</button>
@@ -143,6 +147,7 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }) {
         <form onSubmit={save}>
           <div className="row">
             {input('name', 'Name', { maxLength: 200 })}
+            {input('link_name', 'Link name (blank = made from the name)', { required: false, maxLength: 80, pattern: '[a-z0-9]+(-[a-z0-9]+)*', title: 'Lowercase letters, numbers and single hyphens', 'aria-describedby': 'spot-period-link-help' })}
             {input('sales_open_at', 'Sales open', { type: 'datetime-local' })}
             {input('starts_at', 'Starts', { type: 'datetime-local' })}
             {input('ends_at', 'Ends', { type: 'datetime-local' })}
@@ -150,6 +155,9 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }) {
             {input('hold_minutes', 'Hold while filling in (minutes)', { type: 'number', min: 2, max: 120 })}
             {input('pay_later_days', 'Days to pay by check or in person (0 = not offered)', { type: 'number', min: 0, max: 60 })}
           </div>
+          <p id="spot-period-link-help" className="muted">
+            The public page is {form.link_name ? reservePath(form.link_name) : '/reserve/ followed by the link name'}. Seasons with the same link name share one page.
+          </p>
           <fieldset>
             <legend>Maps on sale *</legend>
             {maps.map((m) => (

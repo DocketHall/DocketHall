@@ -549,7 +549,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
           </div>
           <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
             {showRentals && (
-              <a className="btn sm" href="/calendar">Reserve Facility</a>
+              <a className="btn sm" href="/reserve">Reserve Facility</a>
             )}
           </div>
         </div>
@@ -594,7 +594,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
             <h2 style={{ marginTop: 0 }}>My Facility Reservations ({reservations.length})</h2>
-            <a className="btn sm" href="/calendar">Browse City Calendar →</a>
+            <a className="btn sm" href="/reserve">Browse Reservations &amp; Rentals →</a>
           </div>
           {reservations.length === 0 ? (
             <p className="muted">

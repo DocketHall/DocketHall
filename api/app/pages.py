@@ -102,7 +102,7 @@ _SEED_LINKS = [
     {
         "label": "Reserve City Hall / Community Room",
         "description": "Check facility availability and submit a rental request.",
-        "url": "/#calendar",
+        "url": "/reserve",
         "sort_order": 2,
     },
 ]

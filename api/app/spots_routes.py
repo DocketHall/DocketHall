@@ -39,6 +39,7 @@ from .bounded_types import EmailStr, NameStr, ShortStr, TextStr
 from .civic_time import city_timezone, city_today
 from .db import pool
 from .registry import require_feature_enabled, require_public_card_enabled
+from .reserve_links import LINK_NAME_MAX, default_link_name, is_link_name, spot_order_page
 from .integrations import send_direct_email, send_notification_email
 from .spots_core import UNPAID_STATES, cancel_booking_permit, confirm_order, expire_holds
 from .storage import get_object_or_404, get_storage_client, read_object_limited, staged_object, validate_document_upload
@@ -128,6 +129,8 @@ class PeriodIn(BaseModel):
     # Days a buyer may take to pay by check or in person. 0 turns that choice off.
     pay_later_days: int = Field(default=0, ge=0, le=60)
     pay_later_instructions: TextStr = ""
+    # The public address, /reserve/<link_name>. Blank keeps the current one, or makes one from the name.
+    link_name: str = Field(default="", max_length=LINK_NAME_MAX)
     map_ids: list[int] = Field(..., min_length=1, max_length=100)
 
 
@@ -186,7 +189,8 @@ def _wall(value: datetime, tz) -> str:
 
 _PERIOD_COLS = (
     "id, name, sales_open_at, starts_at, ends_at, price_cents, hold_minutes, fields, waiver_text, "
-    "address_required, attachment_required, attachment_label, is_active, pay_later_days, pay_later_instructions"
+    "address_required, attachment_required, attachment_label, is_active, pay_later_days, pay_later_instructions, "
+    "link_name"
 )
 
 
@@ -208,6 +212,7 @@ def _period_dict(conn, row, tz) -> dict:
         "is_active": row[12],
         "pay_later_days": row[13],
         "pay_later_instructions": row[14],
+        "link_name": row[15] or default_link_name(row[1]),
         "on_sale": bool(row[12]) and row[2] <= now < row[4],
         "map_ids": [
             r[0]
@@ -577,7 +582,7 @@ def promise_to_pay(order_number: str, request: Request):
             f"[DocketHall] Pay by {due_day} to keep your spot: {result['order_number']}",
             f"{spots}\nPlease pay {owed} by {due_day}, or the spot goes back on sale.\n\n"
             f"{period[14]}\n\nReference number: {result['order_number']}",
-            link_path="/calendar",
+            link_path=f"/reserve/{period[15] or default_link_name(period[1])}",
             request=request,
         )
     return result
@@ -766,15 +771,24 @@ def _write_period(conn, body: PeriodIn, period_id: int | None) -> int:
     found = conn.execute("SELECT COUNT(*) FROM spot_maps WHERE id = ANY(%s)", (map_ids,)).fetchone()[0]
     if found != len(map_ids):
         raise HTTPException(status_code=400, detail="Map not found")
+    link_name = body.link_name.strip().lower()
+    if link_name and not is_link_name(link_name):
+        raise HTTPException(
+            status_code=400,
+            detail="Link name may use letters, numbers and single hyphens, and cannot be a facility or program address",
+        )
+    if not link_name:
+        current = _get_period(conn, period_id) if period_id is not None else None
+        link_name = (current[15] or default_link_name(current[1])) if current else default_link_name(body.name)
     values = (
         body.name.strip(), opens, starts, ends, body.price_cents, body.hold_minutes,
         Jsonb([f.model_dump() for f in body.fields]), body.waiver_text, body.address_required,
         body.attachment_required, body.attachment_label.strip(), body.is_active,
-        body.pay_later_days, body.pay_later_instructions.strip(),
+        body.pay_later_days, body.pay_later_instructions.strip(), link_name,
     )
     columns = (
         "name, sales_open_at, starts_at, ends_at, price_cents, hold_minutes, fields, waiver_text, "
-        "address_required, attachment_required, attachment_label, is_active, pay_later_days, pay_later_instructions"
+        "address_required, attachment_required, attachment_label, is_active, pay_later_days, pay_later_instructions, link_name"
     )
     marks = ", ".join(["%s"] * len(values))
     if period_id is None:
@@ -961,6 +975,7 @@ def record_payment(order_id: int, body: PaymentIn, user: dict = Depends(require_
         result = _staff_order_dict(
             conn, conn.execute(f"SELECT {_ORDER_COLS} FROM spot_orders WHERE id = %s", (order_id,)).fetchone()
         )
+        page = spot_order_page(conn, order_id)
     record_audit(user["username"], "spot_order.payment_recorded", "spot_orders", order_id, result["order_number"])
     if result["buyer_email"]:
         send_direct_email(
@@ -968,7 +983,7 @@ def record_payment(order_id: int, body: PaymentIn, user: dict = Depends(require_
             f"[DocketHall] Payment received: {result['order_number']}",
             "Your reservation is confirmed: "
             + ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in result["bookings"]),
-            link_path="/calendar",
+            link_path=page,
         )
     return result
 
