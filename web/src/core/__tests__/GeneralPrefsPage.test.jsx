@@ -351,6 +351,7 @@ describe('system updates', () => {
     routes['POST /api/system/upgrade'] = () => { routes[UPDATES] = { ...info, upgrade_status: { state: 'queued', message: 'Waiting for the host' } }; return { queued: true }; };
     press('Upgrade Now');
     expect(await screen.findByText(/queued — Waiting for the host/)).toBeInTheDocument();
+    await settle(); // the page starts checking only after it has drawn this
     expect(screen.getByRole('button', { name: 'Upgrading…' })).toHaveAttribute('aria-disabled', 'true');
     routes[UPDATES] = { ...info, current_commit: 'bbb2222', update_available: false, upgrade_status: { state: 'done', message: '' }, upgrade_log: 'All services restarted' };
     await act(async () => { vi.advanceTimersByTime(3000); });
