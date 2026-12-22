@@ -162,6 +162,7 @@ CREATE TABLE IF NOT EXISTS agenda_speakers (
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE agenda_speakers ADD COLUMN IF NOT EXISTS client_key TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS idx_agenda_speakers_agenda ON agenda_speakers(agenda_id, queue_order, id);
 CREATE TABLE IF NOT EXISTS agenda_public_comments (
     id              BIGSERIAL PRIMARY KEY,

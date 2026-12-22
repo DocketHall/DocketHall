@@ -14,24 +14,35 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """PDF accessibility / WCAG 2.1 AA & PDF/UA compliance checker."""
-import io
+import json
 import logging
+import os
+import subprocess
+import sys
 import threading
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
-logger = logging.getLogger(__name__)
-from pypdf import PdfReader
-
 from .auth import require_permission
 from .tenancy import get_current_tenant_slug
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
 _MAX_CHECK_BYTES = 50 * 1024 * 1024
 _PDF_CHECK_SEMAPHORE = threading.Semaphore(4)
+
+_WORKER_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pdf_check_worker.py")
+_WORKER_SLOTS = threading.BoundedSemaphore(2)  # also covers upload checks, which do not take the semaphore above
+_CHECK_TIMEOUT_SECONDS = 20
+_CHECK_MEMORY_BYTES = 384 * 1024 * 1024
+_CHECK_LIMIT_DETAIL = (
+    "This PDF could not be checked because it is too complex or damaged. "
+    "Export it again from the original document and retry."
+)
 
 
 class _TenantConcurrencyLimiter:
@@ -61,220 +72,51 @@ class _TenantConcurrencyLimiter:
 _TENANT_CHECK_LIMITER = _TenantConcurrencyLimiter(2)
 
 
-def _resolve(obj: Any) -> Any:
-    try:
-        return obj.get_object()
-    except Exception:
-        return obj
+def _worker_arg(value: str) -> str:
+    """Text that is safe to pass as a program argument."""
+    return value.replace("\x00", "").encode("utf-8", "replace").decode("utf-8")[:1000]
 
 
 def check_pdf_compliance(pdf_bytes: bytes, filename: str = "", context_note: str = "") -> dict[str, Any]:
-    """Inspect PDF bytes for WCAG 2.1 AA / PDF/UA accessibility signals."""
+    """Inspect PDF bytes for WCAG 2.1 AA / PDF/UA accessibility signals.
+
+    The file is read by a separate process with time and memory limits, so a damaged or oversized
+    document cannot hold up the server.
+    """
     if not pdf_bytes or not pdf_bytes.lstrip()[:8].startswith(b"%PDF-"):
         raise HTTPException(status_code=400, detail="File is not a valid PDF document")
-
+    if not _WORKER_SLOTS.acquire(timeout=_CHECK_TIMEOUT_SECONDS):
+        raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
     try:
-        reader = PdfReader(io.BytesIO(pdf_bytes))
-    except Exception as exc:
-        logger.warning("Unable to parse uploaded PDF: %s", exc)
-        raise HTTPException(status_code=400, detail="Unable to parse PDF document") from exc
-
-    if reader.is_encrypted:
-        return {
-            "filename": filename or "document.pdf",
-            "page_count": 0,
-            "compliant": False,
-            "summary": "Non-Compliant",
-            "score": 0,
-            "checks": [
-                {
-                    "id": "encryption",
-                    "label": "Unencrypted / Assistive-Technology Access",
-                    "status": "fail",
-                    "detail": "PDF is encrypted/password-protected and cannot be inspected or read reliably by screen readers.",
-                }
+        proc = subprocess.run(  # noqa: S603
+            [
+                sys.executable, "-I", "-B", _WORKER_PATH,
+                str(_CHECK_TIMEOUT_SECONDS), str(_CHECK_MEMORY_BYTES),
+                _worker_arg(filename or "document.pdf"), _worker_arg(context_note),
             ],
-        }
-
-    root = _resolve(reader.trailer.get("/Root")) or {}
-    meta = reader.metadata or {}
-    page_count = len(reader.pages)
-    checks: list[dict[str, str]] = []
-
-    # 1. Document Title + DisplayDocTitle (WCAG 2.4.2)
-    title = str(meta.get("/Title") or "").strip()
-    vp = _resolve(root.get("/ViewerPreferences"))
-    display_title = bool(isinstance(vp, dict) and vp.get("/DisplayDocTitle"))
-    if title and display_title:
-        checks.append({
-            "id": "title",
-            "label": "Document Title & Window Title (WCAG 2.4.2)",
-            "status": "pass",
-            "detail": f'Title is set ("{title[:80]}") with DisplayDocTitle enabled.',
-        })
-    elif title:
-        checks.append({
-            "id": "title",
-            "label": "Document Title & Window Title (WCAG 2.4.2)",
-            "status": "warn",
-            "detail": f'Title is set ("{title[:80]}"), but DisplayDocTitle preference is off.',
-        })
-    else:
-        checks.append({
-            "id": "title",
-            "label": "Document Title & Window Title (WCAG 2.4.2)",
-            "status": "fail",
-            "detail": "Missing PDF /Title metadata. Set a descriptive Document Title before exporting.",
-        })
-
-    # 2. Document Language (WCAG 3.1.1)
-    lang = str(root.get("/Lang") or "").strip()
-    if lang:
-        checks.append({
-            "id": "language",
-            "label": "Document Language (WCAG 3.1.1)",
-            "status": "pass",
-            "detail": f'Document language tag is set ("{lang}").',
-        })
-    else:
-        checks.append({
-            "id": "language",
-            "label": "Document Language (WCAG 3.1.1)",
-            "status": "fail",
-            "detail": "Missing /Lang tag on PDF catalog. Screen readers need a primary language (e.g. en-US).",
-        })
-
-    # 3. Tagged PDF & Reading Structure (WCAG 1.3.1 / PDF/UA)
-    mark_info = _resolve(root.get("/MarkInfo"))
-    is_marked = bool(isinstance(mark_info, dict) and mark_info.get("/Marked"))
-    has_struct = "/StructTreeRoot" in root
-    if is_marked and has_struct:
-        checks.append({
-            "id": "tagged",
-            "label": "Tagged PDF & Reading Order Structure (WCAG 1.3.1)",
-            "status": "pass",
-            "detail": "PDF is marked as Tagged and includes a StructTreeRoot tag hierarchy.",
-        })
-    elif is_marked or has_struct:
-        missing = "/StructTreeRoot" if is_marked else "/MarkInfo << /Marked true >>"
-        checks.append({
-            "id": "tagged",
-            "label": "Tagged PDF & Reading Order Structure (WCAG 1.3.1)",
-            "status": "fail",
-            "detail": f"Partial tag metadata found (missing {missing}); PDF is not reliably tagged for screen readers. Export with full Tagged PDF / accessibility tags enabled.",
-        })
-    else:
-        detail = (
-            "PDF is untagged (no MarkInfo/StructTreeRoot). Without tags, screen readers cannot reliably "
-            "navigate headings, lists, or tables. Re-export from Word/InDesign/Acrobat with 'Tagged PDF' enabled."
+            input=pdf_bytes,
+            capture_output=True,
+            timeout=_CHECK_TIMEOUT_SECONDS,
+            check=False,
+            cwd="/",
+            env={k: os.environ[k] for k in ("PATH", "LD_LIBRARY_PATH", "LANG") if k in os.environ},
         )
-        if context_note:
-            detail = f"{detail} {context_note}"
-        checks.append({
-            "id": "tagged",
-            "label": "Tagged PDF & Reading Order Structure (WCAG 1.3.1)",
-            "status": "fail",
-            "detail": detail,
-        })
-
-    # 4. Selectable Text / OCR Check (WCAG 1.1.1 / 1.4.5)
-    sample_pages = min(page_count, 10)
-    empty_pages = 0
-    for idx in range(sample_pages):
-        try:
-            txt = (reader.pages[idx].extract_text() or "").strip()
-        except Exception:
-            txt = ""
-        if len(txt) < 20:
-            empty_pages += 1
-
-    if sample_pages == 0:
-        checks.append({
-            "id": "text",
-            "label": "Selectable Text / OCR (WCAG 1.4.5)",
-            "status": "fail",
-            "detail": "PDF contains 0 pages.",
-        })
-    elif empty_pages == 0:
-        checks.append({
-            "id": "text",
-            "label": "Selectable Text / OCR (WCAG 1.4.5)",
-            "status": "pass",
-            "detail": f"All {sample_pages} sampled page(s) contain selectable text (not image-only scans).",
-        })
-    elif empty_pages < sample_pages:
-        checks.append({
-            "id": "text",
-            "label": "Selectable Text / OCR (WCAG 1.4.5)",
-            "status": "warn",
-            "detail": f"{empty_pages} of {sample_pages} sampled page(s) have little or no extractable text (may contain scanned images needing OCR or alt text).",
-        })
-    else:
-        checks.append({
-            "id": "text",
-            "label": "Selectable Text / OCR (WCAG 1.4.5)",
-            "status": "fail",
-            "detail": "No selectable text found on sampled pages — appears to be a scanned image PDF requiring OCR.",
-        })
-
-    # 5. Navigation Bookmarks for Multi-Page PDFs (WCAG 2.4.5)
-    has_outlines = "/Outlines" in root
-    if page_count <= 1 or has_outlines:
-        checks.append({
-            "id": "bookmarks",
-            "label": "Navigation Bookmarks (WCAG 2.4.5)",
-            "status": "pass",
-            "detail": "Single-page document." if page_count <= 1 else "Document includes PDF outlines/bookmarks for navigation.",
-        })
-    else:
-        checks.append({
-            "id": "bookmarks",
-            "label": "Navigation Bookmarks (WCAG 2.4.5)",
-            "status": "warn",
-            "detail": f"Multi-page PDF ({page_count} pages) has no /Outlines bookmarks; adding heading bookmarks helps keyboard/screen-reader navigation.",
-        })
-
-    # 6. Form Field Labels if AcroForm present (WCAG 4.1.2)
-    acro = _resolve(root.get("/AcroForm"))
-    if isinstance(acro, dict) and acro.get("/Fields"):
-        fields = _resolve(acro.get("/Fields")) or []
-        missing_tu = 0
-        for fref in fields[:50]:
-            fobj = _resolve(fref)
-            if isinstance(fobj, dict) and not str(fobj.get("/TU") or "").strip():
-                missing_tu += 1
-        if missing_tu == 0:
-            checks.append({
-                "id": "forms",
-                "label": "Interactive Form Field Tooltips (WCAG 4.1.2)",
-                "status": "pass",
-                "detail": "All inspected PDF form fields include accessible /TU tooltips.",
-            })
-        else:
-            checks.append({
-                "id": "forms",
-                "label": "Interactive Form Field Tooltips (WCAG 4.1.2)",
-                "status": "fail",
-                "detail": f"{missing_tu} PDF form field(s) are missing accessible /TU tooltip labels.",
-            })
-
-    is_tagged = bool(is_marked and has_struct)
-    total = len(checks)
-    points = sum(1.0 if c["status"] == "pass" else (0.5 if c["status"] == "warn" else 0.0) for c in checks)
-    score = int(round((points / total) * 100)) if total else 0
-    fail_count = sum(1 for c in checks if c["status"] == "fail")
-    warn_count = sum(1 for c in checks if c["status"] == "warn")
-    summary = "Compliant" if fail_count == 0 and warn_count == 0 else ("Needs Attention" if fail_count == 0 else "Non-Compliant")
-
-    return {
-        "filename": filename or "document.pdf",
-        "page_count": page_count,
-        "is_tagged": is_tagged,
-        "compliant": fail_count == 0 and is_tagged,
-        "summary": summary,
-        "score": score,
-        "checks": checks,
-    }
+    except subprocess.TimeoutExpired as exc:
+        logger.warning("PDF check stopped after %ss", _CHECK_TIMEOUT_SECONDS)
+        raise HTTPException(status_code=422, detail=_CHECK_LIMIT_DETAIL) from exc
+    finally:
+        _WORKER_SLOTS.release()
+    try:
+        result = json.loads(proc.stdout) if proc.returncode == 0 else None
+    except ValueError:
+        result = None
+    if not isinstance(result, dict):
+        logger.warning("PDF check failed (exit %s): %s", proc.returncode, proc.stderr[-500:].decode("utf-8", "replace"))
+        raise HTTPException(status_code=422, detail=_CHECK_LIMIT_DETAIL)
+    if "report" not in result:
+        logger.warning("Unable to parse uploaded PDF: %s", result.get("unreadable"))
+        raise HTTPException(status_code=400, detail="Unable to parse PDF document")
+    return result["report"]
 
 
 @router.post("/check")

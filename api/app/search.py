@@ -18,6 +18,7 @@ from datetime import date, datetime, timezone
 from html import escape as _html_escape
 import io
 import logging
+import re
 import urllib.parse
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -376,6 +377,72 @@ def public_transparency_snapshot():
     return {"metrics": metrics}
 
 
+_OTHER_GROUP = "Other"
+_SECTION_NUMBER_RE = re.compile(r"[0-9A-Za-z]{1,12}(?:[.\-:][0-9A-Za-z]{1,12}){1,6}")
+
+
+def _group_key(text: str) -> str:
+    return " ".join((text or "").split()).casefold()
+
+
+def _known_departments(conn) -> dict[str, str]:
+    """Department names the city itself publishes, keyed for case-insensitive matching."""
+    names = ["City Clerk"]
+    if conn.execute("SELECT to_regclass('city_directory_entries')").fetchone()[0]:
+        names += [
+            r[0].strip()
+            for r in conn.execute(
+                "SELECT DISTINCT department FROM city_directory_entries WHERE is_public = TRUE AND TRIM(department) <> ''"
+            ).fetchall()
+        ]
+    known: dict[str, str] = {}
+    for name in names:
+        known.setdefault(_group_key(name), name)
+    return known
+
+
+def _department_groups(conn) -> tuple[list[str], list[str]]:
+    """Map each department typed on a records request to a name that is safe to publish."""
+    known = _known_departments(conn)
+    typed = [
+        r[0] for r in conn.execute(
+            "SELECT DISTINCT TRIM(department) FROM public_records_requests WHERE TRIM(department) <> ''"
+        ).fetchall()
+    ]
+    return typed, [known.get(_group_key(t), _OTHER_GROUP) for t in typed]
+
+
+def _code_section_groups(conn) -> tuple[list[str], list[str]]:
+    """Map each code section typed on a complaint to a listed complaint type or a published section."""
+    from .complaints.schema import _load_complaint_settings
+
+    known = {_group_key(p): p for p in _load_complaint_settings(conn)["ordinance_presets"]}
+    sections: dict[str, str] = {}
+    if conn.execute("SELECT to_regclass('code_sections')").fetchone()[0]:
+        for number, title in conn.execute(
+            "SELECT s.section_number, s.title FROM code_sections s JOIN code_chapters c ON c.id = s.chapter_id "
+            "WHERE s.is_published = TRUE AND c.is_published = TRUE AND TRIM(s.section_number) <> '' "
+            "ORDER BY s.sort_order, s.id"
+        ).fetchall():
+            sections.setdefault(_group_key(number), f"§ {number.strip()} — {title.strip()}")
+    typed = [
+        r[0] for r in conn.execute(
+            "SELECT DISTINCT TRIM(ordinance_section) FROM complaints WHERE TRIM(ordinance_section) <> ''"
+        ).fetchall()
+    ]
+    labels = []
+    for text in typed:
+        label = known.get(_group_key(text)) or sections.get(_group_key(text))
+        if not label:
+            # Show the published title, never the rest of what was typed.
+            label = next(
+                (sections[_group_key(n)] for n in _SECTION_NUMBER_RE.findall(text) if _group_key(n) in sections),
+                _OTHER_GROUP,
+            )
+        labels.append(label)
+    return typed, labels
+
+
 def _build_performance_metrics() -> dict:
     enabled = set(get_enabled_module_ids())
     complaints_by_cat: list[dict] = []
@@ -396,13 +463,16 @@ def _build_performance_metrics() -> dict:
             try:
                 with conn.transaction():
                     rows = conn.execute(
-                        "SELECT COALESCE(NULLIF(TRIM(ordinance_section), ''), 'General 311 / Code') AS cat, "
+                        "SELECT CASE WHEN TRIM(ordinance_section) = '' THEN 'General 311 / Code' "
+                        "            ELSE COALESCE(grp.label, 'Other') END AS cat, "
                         "       COUNT(*), "
                         "       COUNT(*) FILTER (WHERE status IN ('resolved', 'dismissed')), "
                         "       ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(resolved_at, updated_at) - created_at)) / 86400.0) "
                         "             FILTER (WHERE status IN ('resolved', 'dismissed'))::numeric, 1) "
                         "FROM complaints "
-                        "GROUP BY 1 ORDER BY 2 DESC, 1 ASC"
+                        "LEFT JOIN unnest(%s::text[], %s::text[]) AS grp(typed, label) ON grp.typed = TRIM(ordinance_section) "
+                        "GROUP BY 1 ORDER BY 2 DESC, 1 ASC",
+                        _code_section_groups(conn),
                     ).fetchall()
                     for r in rows:
                         complaints_by_cat.append({
@@ -452,7 +522,7 @@ def _build_performance_metrics() -> dict:
             try:
                 with conn.transaction():
                     rows = conn.execute(
-                        "SELECT COALESCE(NULLIF(TRIM(department), ''), 'City Clerk') AS dept, "
+                        "SELECT CASE WHEN TRIM(department) = '' THEN 'City Clerk' ELSE COALESCE(grp.label, 'Other') END AS dept, "
                         "       COUNT(*), "
                         "       COUNT(*) FILTER (WHERE status IN ('fulfilled', 'closed', 'ready')), "
                         "       COUNT(*) FILTER (WHERE status IN ('fulfilled', 'closed', 'ready') "
@@ -461,7 +531,9 @@ def _build_performance_metrics() -> dict:
                         "       ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(fulfilled_at, updated_at) - created_at)) / 86400.0) "
                         "             FILTER (WHERE status IN ('fulfilled', 'closed', 'ready'))::numeric, 1) "
                         "FROM public_records_requests "
-                        "GROUP BY 1 ORDER BY 2 DESC, 1 ASC"
+                        "LEFT JOIN unnest(%s::text[], %s::text[]) AS grp(typed, label) ON grp.typed = TRIM(department) "
+                        "GROUP BY 1 ORDER BY 2 DESC, 1 ASC",
+                        _department_groups(conn),
                     ).fetchall()
                     tot_req = 0
                     tot_ful = 0

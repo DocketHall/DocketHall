@@ -96,7 +96,8 @@ class TestSecurityRound114(unittest.TestCase):
     def test_html_packet_csv_rows_are_bounded(self):
         for path, func, bound in (
             ("packet_and_minutes.py", "_render_full_html_packet", "_render_csv_body_html("),
-            ("doc_renderers.py", "_render_csv_body_html", "if len(rows) >= _MAX_TABLE_ROWS:"),
+            ("doc_renderers.py", "_render_csv_body_html", "_collect_table_rows(csv.reader("),
+            ("doc_renderers.py", "_collect_table_rows", "if len(kept) >= _MAX_TABLE_ROWS:"),
         ):
             src = (ROOT / "api/app/agenda_pdf" / path).read_text(encoding="utf-8")
             seg = ast.get_source_segment(src, _find_func(ast.parse(src), func)) or ""

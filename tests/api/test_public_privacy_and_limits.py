@@ -1,0 +1,168 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""What public pages show about people, and who may change approved minutes."""
+
+import uuid
+
+import pytest
+
+from app.db import pool
+from test_review_agendas import finalize, make_agenda, patch_agenda
+
+
+def _sql(query, *params):
+    with pool.connection() as conn:
+        cur = conn.execute(query, params)
+        return cur.fetchall() if cur.description else []
+
+
+@pytest.fixture()
+def clerk_client(admin_client, api_app):
+    """A staff member who manages agendas but is not an administrator."""
+    from fastapi.testclient import TestClient
+
+    name = f"clerk_{uuid.uuid4().hex[:8]}"
+    made = admin_client.post(
+        "/api/users",
+        json={"username": name, "role": "admin_staff", "email": f"{name}@city.example", "permissions": ["agendas.manage"]},
+    )
+    assert made.status_code == 201, made.text
+    client = TestClient(api_app, headers={"X-Requested-With": "test"})
+    res = client.post("/api/login", json={"username": name, "password": made.json()["generated_password"]})
+    assert res.status_code == 200, res.text
+    return client
+
+
+# ------------------------------------------------------------------ comment authors
+def _comment(client, agenda_id, **fields):
+    return client.post(f"/api/agendas/public/{agenda_id}/comments", json={"body": "Please fix the road.", **fields})
+
+
+def test_commenter_chooses_the_public_name_and_staff_see_the_account(admin_client, applicant_client):
+    agenda = make_agenda(admin_client, "Item")
+    finalize(admin_client, agenda["id"])
+    username = applicant_client.get("/api/me").json()["username"]
+    res = _comment(applicant_client, agenda["id"], author_name="Pat Q. Resident-Smith")
+    assert res.status_code == 201, res.text
+    assert res.json()["author_name"] == "Pat Q. Resident-Smith"
+    stored = _sql(
+        "SELECT u.username FROM agenda_public_comments c JOIN users u ON u.id = c.author_user_id WHERE c.agenda_id = %s", agenda["id"]
+    )
+    assert stored == [(username,)]
+    staff = admin_client.get(f"/api/agendas/{agenda['id']}/comments").json()
+    assert staff[0]["author_username"] == username
+
+
+def test_comment_name_cannot_claim_office_or_be_an_email(admin_client, applicant_client):
+    agenda = make_agenda(admin_client, "Item")
+    finalize(admin_client, agenda["id"])
+    staff_name = f"Robin Q{uuid.uuid4().hex[:6].translate(str.maketrans('0123456789', 'ghijklmnop'))}"
+    _sql(
+        "INSERT INTO city_directory_entries (name, department) VALUES (%s, 'Parks')", staff_name
+    )
+    for name in ("Mayor Smith", "City Council", "Admin", "pat@example.com", staff_name, staff_name.upper(), "P\u0430t Smith"):
+        res = _comment(applicant_client, agenda["id"], author_name=name)
+        assert res.status_code == 400, f"{name}: {res.text}"
+
+
+def test_earlier_comments_never_show_an_email_address(admin_client, anon_client, applicant_client):
+    agenda = make_agenda(admin_client, "Item")
+    finalize(admin_client, agenda["id"])
+    assert _comment(applicant_client, agenda["id"], author_name="Pat Doe").status_code == 201
+    _sql(
+        "UPDATE agenda_public_comments SET author_name = 'old.row@example.com', status = 'approved' WHERE agenda_id = %s",
+        agenda["id"],
+    )
+    res = anon_client.get(f"/api/agendas/public/{agenda['id']}")
+    assert res.status_code == 200, res.text
+    assert "Please fix the road." in res.text
+    assert "old.row@example.com" not in res.text
+
+
+# ------------------------------------------------------------------ speakers
+def test_cancelled_speakers_free_their_place_and_one_connection_is_limited(admin_client, anon_client, monkeypatch):
+    from app.agendas import speakers_and_board as board
+
+    agenda = make_agenda(admin_client, "Item")
+    finalize(admin_client, agenda["id"])
+    url = f"/api/agendas/public/{agenda['id']}/speakers"
+    monkeypatch.setattr(board, "MAX_PUBLIC_SPEAKERS_PER_AGENDA", 3)
+    monkeypatch.setattr(board, "MAX_PUBLIC_SPEAKERS_PER_CLIENT", 2)
+    monkeypatch.setattr(board, "get_client_ip", lambda request: "198.51.100.7")
+
+    def sign_up():
+        return anon_client.post(url, json={"speaker_name": "Pat Doe", "stance": "neutral"})
+
+    ids = [sign_up().json()["id"] for _ in range(2)]
+    assert sign_up().status_code == 429
+    for speaker_id in ids:
+        assert admin_client.patch(f"/api/agendas/{agenda['id']}/speakers/{speaker_id}", json={"status": "cancelled"}).status_code == 200
+    assert [sign_up().status_code for _ in range(3)] == [201, 201, 429]
+    monkeypatch.setattr(board, "get_client_ip", lambda request: "198.51.100.8")
+    assert [sign_up().status_code for _ in range(2)] == [201, 429]
+    assert not _sql("SELECT 1 FROM agenda_speakers WHERE client_key LIKE '%%198.51%%' OR client_key = '' AND agenda_id = %s", agenda["id"])
+
+
+# ------------------------------------------------------------------ approved minutes
+def test_only_administrators_change_items_behind_approved_minutes(admin_client, clerk_client):
+    agenda = make_agenda(admin_client, "First", "Second")
+    aid, (first, second) = agenda["id"], [i["id"] for i in agenda["items"]]
+    assert clerk_client.patch(f"/api/agendas/{aid}/items/{first}", json={"title": "Renamed"}).status_code == 200
+    patch_agenda(admin_client, aid, minutes_status="approved")
+
+    base = f"/api/agendas/{aid}"
+    refused = {
+        "edit": clerk_client.patch(f"{base}/items/{first}", json={"title": "Changed"}),
+        "result": clerk_client.patch(f"{base}/items/{first}", json={"minutes_vote": "0-5"}),
+        "add": clerk_client.post(f"{base}/items", json={"title": "Late", "section": "New Business"}),
+        "delete": clerk_client.delete(f"{base}/items/{second}"),
+        "heading": clerk_client.patch(base, json={"title": "Another meeting"}),
+    }
+    assert {k: r.status_code for k, r in refused.items()} == dict.fromkeys(refused, 403)
+    after = admin_client.get(base).json()
+    assert [i["title"] for i in after["items"]] == ["Renamed", "Second"]
+    assert clerk_client.patch(f"{base}/items/{first}", json={"video_timestamp": "00:05:00"}).status_code == 200
+    assert admin_client.patch(f"{base}/items/{first}", json={"title": "Corrected"}).status_code == 200
+
+
+# ------------------------------------------------------------------ public performance page
+def test_performance_page_groups_typed_text_under_known_names(admin_client, anon_client):
+    from app.search import _build_performance_metrics
+
+    typed = f"Pat Doe 555-0100 {uuid.uuid4().hex[:6]}"
+    dept = f"Parks {uuid.uuid4().hex[:6]}"
+    _sql("INSERT INTO city_directory_entries (name, department, is_public) VALUES ('Lee', %s, TRUE)", dept)
+    for value in (typed, dept.upper()):
+        res = anon_client.post(
+            "/api/records/requests/public",
+            json={"requester_name": "A", "requester_email": "a@example.com", "subject": "Copies", "description": "Copies please", "department": value},
+        )
+        assert res.status_code == 201, res.text
+    res = anon_client.post(
+        "/api/complaints/public", json={"conduct_description": "Tall grass", "ordinance_section": typed}
+    )
+    assert res.status_code == 200, res.text
+    text = str(_build_performance_metrics())
+    assert typed not in text
+    assert dept in text and dept.upper() not in text
+    assert "Other" in text
+
+
+def test_blog_comments_never_show_an_email_address():
+    from app.blog.helpers import _row_to_public_comment
+
+    assert _row_to_public_comment((1, 2, "old.row@example.com", "Hi", None))["author_name"] == "Resident"
+    assert _row_to_public_comment((1, 2, "Pat Doe", "Hi", None))["author_name"] == "Pat Doe"

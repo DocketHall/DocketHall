@@ -30,8 +30,9 @@ _PAGE_HDR_PATTERNS = [
     re.compile(r"^(?:City|Town|Village)\s+of\s+.{2,60}?(?:Code|Ordinances)\s*[-–—|]?\s*(?:Page\s*\d+)?$", re.IGNORECASE),
 ]
 
+# One character class repeated, not two that overlap: a long run of letters is then read only once.
 _CHAPTER_LINE_RE = re.compile(
-    r"^(?:CHAPTER|TITLE)\s+([0-9IVXLCM]+[A-Za-z0-9.-]*)\b(?:\s*[-–—:.]\s*(.+))?$",
+    r"^(?:CHAPTER|TITLE)\s+([0-9IVXLCM][A-Za-z0-9.-]*)\b(?:\s*[-–—:.]\s*(.+))?$",
     re.IGNORECASE,
 )
 _ARTICLE_LINE_RE = re.compile(
@@ -90,7 +91,7 @@ from .ocr_and_clean import (
 )
 
 def _is_toc_block(paragraph: str) -> bool:
-    return bool(_TOC_DOTS_RE.search(paragraph) and len(paragraph) < 220)
+    return len(paragraph) < 220 and bool(_TOC_DOTS_RE.search(paragraph))
 
 
 def _strip_toc_blocks(paragraphs: list[str]) -> list[str]:
@@ -406,6 +407,7 @@ def _detect_multi_section_book(
     current_preamble: dict | None = None
     front_matter: list[str] = []
     empty_headings: list[str] = []
+    loose_text: dict[int, tuple[dict, list[str]]] = {}
     seen_sec_nums_by_chap: dict[str, Counter[str]] = {}
 
     def ensure_chapter(prefix: str, title: str = "") -> dict:
@@ -483,9 +485,7 @@ def _detect_multi_section_book(
                 }
                 current_chapter["sections"].append(current_preamble)
             container = current_preamble
-        container["body"] = f"{container['body']}\n\n{p}".strip()
-        container.update(extract_ordinance_metadata(container["body"]))
-        container["subsection_count"] = count_subsections(container["body"])
+        loose_text.setdefault(id(container), (container, []))[1].append(p)
 
     def prune_empty_containers(nodes: list[dict]) -> list[dict]:
         kept: list[dict] = []
@@ -607,6 +607,10 @@ def _detect_multi_section_book(
             keep_loose_text(p)
 
     flush_section()
+    for container, blocks in loose_text.values():
+        container["body"] = "\n\n".join(blocks).strip()
+        container.update(extract_ordinance_metadata(container["body"]))
+        container["subsection_count"] = count_subsections(container["body"])
     for ch in chapters:
         ch["sections"] = prune_empty_containers(ch["sections"])
         if not ch["sections"]:

@@ -1,0 +1,130 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Names shown to the public beside comments and speaker sign-ups."""
+import re
+import unicodedata
+
+from .auth import _PRIVILEGED_ROLES
+
+ANONYMOUS_NAME = "Resident"
+MAX_PUBLIC_NAME = 80
+
+_HONORIFICS = {"mr", "mrs", "ms", "miss", "mx", "dr"}
+# Words that claim an official position wherever they appear in a name.
+_OFFICIAL_WORDS = {
+    "admin", "administrator", "alderman", "alderperson", "alderwoman", "city", "council", "councillor",
+    "councilman", "councilmember", "councilor", "councilperson", "councilwoman", "department", "dept",
+    "dockethall", "government", "moderator", "municipal", "official", "staff",
+}
+# Titles that are also surnames, so they only count at the start of a name or after a comma or dash.
+_LEADING_TITLES = {
+    "attorney", "chief", "clerk", "commissioner", "deputy", "hon", "honorable", "judge", "manager", "mayor",
+    "sheriff", "treasurer", "vice",
+}
+
+
+def public_author_name(name: str | None) -> str:
+    """Return a name that is safe to publish: an email address is never shown, even on older rows."""
+    clean = " ".join((name or "").split())
+    if not clean or "@" in unicodedata.normalize("NFKC", clean):
+        return ANONYMOUS_NAME
+    return clean
+
+
+def _tokens(text: str) -> list[str]:
+    folded = unicodedata.normalize("NFKD", text or "").casefold()
+    folded = "".join(ch for ch in folded if not unicodedata.combining(ch))
+    folded = re.sub(r"['’.]", "", folded)
+    return re.findall(r"\w+", folded.replace("_", " "))
+
+
+def _name_key(text: str) -> tuple[str, ...]:
+    """Compare names regardless of case, accents, punctuation, honorifics and word order."""
+    return tuple(sorted(t for t in _tokens(text) if t not in _HONORIFICS))
+
+
+def _claims_office(name: str) -> bool:
+    if set(_tokens(name)) & _OFFICIAL_WORDS:
+        return True
+    for part in re.split(r"[,/|:()\-–—]", name):
+        words = [t for t in _tokens(part) if t not in _HONORIFICS]
+        if words and words[0] in _LEADING_TITLES:
+            return True
+    return False
+
+
+def _mixes_alphabets(name: str) -> bool:
+    scripts = {unicodedata.name(ch, "").split(" ")[0] for ch in name if ch.isalpha()}
+    return len(scripts & {"LATIN", "CYRILLIC", "GREEK"}) > 1
+
+
+def _belongs_to_official(conn, name: str, user_id: int | None) -> bool:
+    """Whether the name is that of another staff account or a listed city official."""
+    key = _name_key(name)
+    if not key:
+        return False
+    names: list[str] = []
+    for username, first, last in conn.execute(
+        "SELECT username, COALESCE(first_name, ''), COALESCE(last_name, '') FROM users "
+        "WHERE is_active AND id IS DISTINCT FROM %s "
+        "AND (role = ANY(%s) OR jsonb_array_length(permissions) > 0)",
+        (user_id, sorted(_PRIVILEGED_ROLES)),
+    ).fetchall():
+        names.append(username)
+        if first.strip() and last.strip():
+            names.append(f"{first} {last}")
+    for table, column in (("city_directory_entries", "name"), ("city_board_members", "member_name")):
+        if conn.execute("SELECT to_regclass(%s)", (table,)).fetchone()[0]:
+            names.extend(r[0] for r in conn.execute(f"SELECT {column} FROM {table}").fetchall())
+    return any(_name_key(n) == key for n in names)
+
+
+def comment_display_name(conn, user: dict, requested: str) -> str:
+    """Choose the public name for a signed-in commenter. Raises ValueError with a message for the commenter.
+
+    The comment stays tied to the account; this only decides what the public page shows.
+    """
+    user_id = user.get("id") or None
+    is_staff = user.get("role") in _PRIVILEGED_ROLES
+    own_name = " ".join(f"{user.get('first_name') or ''} {user.get('last_name') or ''}".split())
+    typed = " ".join(unicodedata.normalize("NFKC", requested or "").split())
+    if not typed:
+        for candidate in (own_name, user.get("username") or ""):
+            name = public_author_name(candidate)
+            if name == ANONYMOUS_NAME:
+                continue
+            if (is_staff or not _claims_office(name)) and not _belongs_to_official(conn, name, user_id):
+                return name[:MAX_PUBLIC_NAME]
+        return ANONYMOUS_NAME
+    if "@" in typed:
+        raise ValueError("Please enter your name, not an email address. This name is shown publicly.")
+    if len(typed) > MAX_PUBLIC_NAME:
+        raise ValueError(f"Please enter a name of {MAX_PUBLIC_NAME} characters or fewer.")
+    if (
+        not any(ch.isalpha() for ch in typed)
+        or not all(ch.isalpha() or unicodedata.category(ch).startswith("M") or ch in " .,'’-–" for ch in typed)
+        or _mixes_alphabets(typed)
+    ):
+        raise ValueError("Please enter a name using letters, spaces, periods, commas, hyphens and apostrophes only.")
+    if _claims_office(typed) and not is_staff:
+        raise ValueError("Please enter your own name without an official title or city department.")
+    if is_staff and typed == user.get("username"):
+        return typed
+    if _belongs_to_official(conn, typed, user_id):
+        raise ValueError(
+            "That name matches a city official or staff member. If it is also your name, add a middle name or initial."
+        )
+    return typed

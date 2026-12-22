@@ -35,6 +35,7 @@ from ..blog_utils import (
 )
 from ..civic_time import CITY_TODAY_SQL
 from ..db import pool
+from ..public_names import public_author_name
 from ..registry import require_public_card_enabled
 from ..integrations import get_app_base_url, send_notification_email
 from ..tenancy import get_current_tenant_slug
@@ -208,7 +209,7 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
         return {
             "id": 0,
             "post_id": post_id,
-            "author_name": body.author_name.strip()[:80] or "Resident",
+            "author_name": public_author_name(body.author_name)[:80],
             "status": "pending",
             "message": "Thank you for your comment. It is awaiting moderator approval.",
         }
@@ -268,7 +269,7 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
     return {
         "id": inserted[0],
         "post_id": inserted[1],
-        "author_name": inserted[2],
+        "author_name": public_author_name(inserted[2]),
         "body": inserted[3],
         "status": inserted[4],
         "created_at": inserted[5].isoformat() if inserted[5] else None,

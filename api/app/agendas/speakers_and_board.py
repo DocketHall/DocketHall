@@ -15,6 +15,10 @@
 
 """Public speaker sign-up queue and Live Electronic Voting Board endpoints."""
 
+import hashlib
+import hmac
+import ipaddress
+import secrets
 import threading
 import time
 from typing import Literal
@@ -25,8 +29,10 @@ from pydantic import BaseModel, Field, field_validator
 from ..audit import record_audit
 from ..auth import require_not_demo_mode
 from ..blog_utils import validate_optional_email
-from ..db import pool
+from ..db import _read_secret, pool
 from ..integrations import send_notification_email
+from ..public_names import public_author_name
+from ..rate_limit import get_client_ip
 from ..registry import require_public_card_enabled
 from ..tenancy import get_current_tenant_slug
 from .helpers import _is_council_finalized, get_staff_user
@@ -69,7 +75,7 @@ def _row_to_speaker(r, include_contact: bool = False) -> dict:
         "id": r[0],
         "agenda_id": r[1],
         "agenda_item_id": r[2],
-        "speaker_name": r[3],
+        "speaker_name": r[3] if include_contact else public_author_name(r[3]),
         "organization": r[4],
         "stance": r[7],
         "topic_note": r[8],
@@ -128,9 +134,30 @@ def list_public_speakers(agenda_id: int, response: Response):
 
 
 MAX_PUBLIC_SPEAKERS_PER_AGENDA = 200
+MAX_PUBLIC_SPEAKERS_PER_CLIENT = 10
+_FALLBACK_CLIENT_KEY_SECRET = secrets.token_hex(32)
 _SPEAKER_NOTIFY_COOLDOWN_SECONDS = 300.0
 _SPEAKER_NOTIFY_LAST: dict[tuple[str, int], float] = {}
 _SPEAKER_NOTIFY_LOCK = threading.Lock()
+
+
+def _client_key(request: Request, agenda_id: int) -> str:
+    """One-way code for the visitor's network address on this agenda, so the address itself is not stored."""
+    secret = (
+        _read_secret("SESSION_SECRET_FILE", "SESSION_SECRET")
+        or _read_secret("SECRETS_ENCRYPTION_KEY_FILE", "SECRETS_ENCRYPTION_KEY")
+        or _FALLBACK_CLIENT_KEY_SECRET
+    )
+    address = get_client_ip(request)
+    try:
+        ip = ipaddress.ip_address(address)
+        if ip.version == 6:
+            # One IPv6 household or office normally holds a whole /64
+            address = str(ip.ipv4_mapped or ipaddress.ip_network((ip, 64), strict=False))
+    except ValueError:
+        pass
+    message = f"agenda-speaker:{get_current_tenant_slug() or 'default'}:{agenda_id}:{address}"
+    return hmac.new(secret.encode("utf-8"), message.encode("utf-8"), hashlib.sha256).hexdigest()[:32]
 
 
 def _should_send_speaker_notification(agenda_id: int) -> bool:
@@ -154,12 +181,19 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
         if not _is_council_finalized(conn, agenda_id):
             raise HTTPException(status_code=404, detail="Agenda not found")
         conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
-        speaker_cnt = conn.execute(
-            "SELECT COUNT(*) FROM agenda_speakers WHERE agenda_id = %s",
-            (agenda_id,),
-        ).fetchone()[0]
+        client_key = _client_key(request, agenda_id)
+        speaker_cnt, client_cnt = conn.execute(
+            "SELECT COUNT(*), COUNT(*) FILTER (WHERE client_key = %s) "
+            "FROM agenda_speakers WHERE agenda_id = %s AND status != 'cancelled'",
+            (client_key, agenda_id),
+        ).fetchone()
         if int(speaker_cnt or 0) >= MAX_PUBLIC_SPEAKERS_PER_AGENDA:
             raise HTTPException(status_code=429, detail="Public speaker sign-up limit reached for this agenda")
+        if int(client_cnt or 0) >= MAX_PUBLIC_SPEAKERS_PER_CLIENT:
+            raise HTTPException(
+                status_code=429,
+                detail="Too many people have signed up from this connection. Please contact the clerk to add more speakers.",
+            )
         if body.agenda_item_id is not None:
             it = conn.execute(
                 "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
@@ -173,8 +207,8 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
         ).fetchone()[0]
         row = conn.execute(
             "INSERT INTO agenda_speakers "
-            "(agenda_id, agenda_item_id, speaker_name, organization, email, phone, stance, topic_note, queue_order, status) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'waiting') RETURNING id",
+            "(agenda_id, agenda_item_id, speaker_name, organization, email, phone, stance, topic_note, queue_order, status, client_key) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'waiting', %s) RETURNING id",
             (
                 agenda_id,
                 body.agenda_item_id,
@@ -185,6 +219,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
                 body.stance,
                 body.topic_note.strip(),
                 next_ord,
+                client_key,
             ),
         ).fetchone()
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row[0],)).fetchone()

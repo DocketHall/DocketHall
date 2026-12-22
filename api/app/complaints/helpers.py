@@ -97,10 +97,13 @@ def _mask_activity_actor(
     include_internal: bool,
     include_complainant_private: bool,
     complainant_username: str,
+    actor_is_resident: bool = False,
 ) -> str:
     if not include_internal:
         return ""
     if not include_complainant_private:
+        if actor_is_resident:
+            return "Resident"
         if complainant_username and actor.lower() == complainant_username.lower():
             return "Resident"
         if action == "submitted" and actor not in ("", "anonymous", "public"):
@@ -131,7 +134,8 @@ def _fetch_activity(
     complainant_username: str = "",
 ) -> list[dict]:
     sql_q = """
-        SELECT id, complaint_id, action, actor_username, is_internal, note, created_at
+        SELECT id, complaint_id, action, actor_username, is_internal, note, created_at,
+               EXISTS (SELECT 1 FROM users u WHERE u.username = actor_username AND u.role IN ('applicant', 'read_only'))
         FROM complaint_activity_log
         WHERE complaint_id = %s
     """
@@ -144,7 +148,9 @@ def _fetch_activity(
             "id": r[0],
             "complaint_id": r[1],
             "action": r[2],
-            "actor_username": _mask_activity_actor(r[2], r[3] or "", include_internal, include_complainant_private, complainant_username),
+            "actor_username": _mask_activity_actor(
+                r[2], r[3] or "", include_internal, include_complainant_private, complainant_username, len(r) > 7 and bool(r[7])
+            ),
             "is_internal": r[4],
             "note": r[5] if include_internal else _public_activity_note(r[2], r[5]),
             "created_at": _iso(r[6]),
@@ -228,7 +234,8 @@ def _batch_fetch_activity(
     if not complaint_ids:
         return {}
     sql_q = """
-        SELECT id, complaint_id, action, actor_username, is_internal, note, created_at
+        SELECT id, complaint_id, action, actor_username, is_internal, note, created_at,
+               EXISTS (SELECT 1 FROM users u WHERE u.username = actor_username AND u.role IN ('applicant', 'read_only'))
         FROM complaint_activity_log
         WHERE complaint_id = ANY(%s)
     """
@@ -243,7 +250,7 @@ def _batch_fetch_activity(
             "complaint_id": r[1],
             "action": r[2],
             "actor_username": _mask_activity_actor(
-                r[2], r[3] or "", include_internal, include_complainant_private, cnames.get(r[1], "")
+                r[2], r[3] or "", include_internal, include_complainant_private, cnames.get(r[1], ""), len(r) > 7 and bool(r[7])
             ),
             "is_internal": r[4],
             "note": r[5] if include_internal else _public_activity_note(r[2], r[5]),
