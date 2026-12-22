@@ -66,10 +66,10 @@ def _staff(*permissions):
 
 def _permit_type(admin, *uses, pricing=None):
     tag = uuid.uuid4().hex[:8]
-    ptype = _ok(admin.post("/api/permits/admin/types", json={"name": f"Type {tag}", **(pricing or {})}), 201)
+    ptype = _ok(admin.post("/api/permits/admin/types", json={"name": f"Type {tag}", "sort_order": 1000, **(pricing or {})}), 201)
     names = [f"{u} {tag}" for u in uses]
     for name in names:
-        _ok(admin.post("/api/permits/admin/uses", json={"permit_type_id": ptype["id"], "name": name}), 201)
+        _ok(admin.post("/api/permits/admin/uses", json={"permit_type_id": ptype["id"], "name": name, "sort_order": 1000}), 201)
     return ptype, names
 
 
