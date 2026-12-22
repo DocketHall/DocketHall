@@ -21,7 +21,7 @@ import pytest
 from tests.support.agendas import finalize, make_agenda
 from tests.support.payments import ok, sql, uid
 from tests.support.platform import operations, picture, sign_up
-from tests.support.platform import nothing_leaves_this_computer  # noqa: F401
+from tests.support.platform import nothing_leaves_this_computer, outside_calls_blocked  # noqa: F401
 
 WORD = "Zebrafish"
 

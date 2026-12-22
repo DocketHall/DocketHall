@@ -24,7 +24,7 @@ import pytest
 
 from tests.support.payments import ok, sql
 from tests.support.platform import browser
-from tests.support.platform import nothing_leaves_this_computer  # noqa: F401
+from tests.support.platform import nothing_leaves_this_computer, outside_calls_blocked  # noqa: F401
 
 SECRET = "s3cret-from-a-file"
 

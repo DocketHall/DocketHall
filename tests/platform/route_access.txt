@@ -1,0 +1,682 @@
+# Who may use each route. test_route_access.py asks every route as each kind of user and compares.
+# An administrator may use everything. A new route fails the test until it is listed here: put it where it belongs.
+#   everyone        also people who are not signed in. The route may still ask for a reference number or a signature.
+#   signed in       any account. What it shows depends on the account.
+#   staff           council members and every kind of staff, but not residents or read-only accounts
+#   any of, all of  the permissions that open it, whatever the role. "or" separates two that serve equally.
+#   +password       the password must have been confirmed in the last 10 minutes
+#   +self-hosted    refused to the city when a provider hosts the site
+
+[everyone]
+GET /api/agendas/preferences/branding
+GET /api/agendas/preferences/logo
+GET /api/agendas/public
+GET /api/agendas/public/{agenda_id}
+GET /api/agendas/public/{agenda_id}/captions.vtt
+GET /api/agendas/public/{agenda_id}/documents/{doc_id}/file
+GET /api/agendas/public/{agenda_id}/live-board
+GET /api/agendas/public/{agenda_id}/minutes.pdf
+GET /api/agendas/public/{agenda_id}/packet.pdf
+GET /api/agendas/public/{agenda_id}/speakers
+POST /api/agendas/public/{agenda_id}/speakers
+POST /api/ai/public/command
+POST /api/ai/public/command/stream
+GET /api/ai/public/status
+GET /api/auth/o365/callback
+GET /api/auth/o365/login
+GET /api/auth/sso-providers
+GET /api/blog/public
+GET /api/blog/public/categories/{category_id}/image
+POST /api/blog/public/posts/{post_id}/comments
+GET /api/blog/public/posts/{post_id}/image
+GET /api/blog/public/posts/{slug_or_id}
+GET /api/blog/rss.xml
+GET /api/branding
+GET /api/branding/hero
+GET /api/branding/logo
+GET /api/calendar/programs/public
+GET /api/calendar/programs/registrations/public-lookup
+POST /api/calendar/programs/{program_id}/register
+GET /api/calendar/public
+GET /api/calendar/public/ics
+POST /api/calendar/reservations/public
+GET /api/calendar/reservations/public-lookup
+GET /api/calendar/reservations/public/confirm
+POST /api/calendar/reservations/public/confirm
+GET /api/calendar/spots/public
+POST /api/calendar/spots/public/orders
+DELETE /api/calendar/spots/public/orders/{order_number}
+GET /api/calendar/spots/public/orders/{order_number}
+POST /api/calendar/spots/public/orders/{order_number}/details
+POST /api/calendar/spots/public/orders/{order_number}/pay-later
+GET /api/calendar/spots/public/periods/{period_id}/maps/{map_id}
+GET /api/codification/images/{section_id}/{filename}
+GET /api/codification/public
+GET /api/codification/public/full.pdf
+GET /api/codification/sections/{section_id}/pdf
+GET /api/complaints/documents/{doc_id}/download
+POST /api/complaints/public
+GET /api/complaints/public-log
+GET /api/complaints/public-lookup
+GET /api/complaints/settings
+POST /api/complaints/work-orders/public
+GET /api/complaints/work-orders/public-lookup
+POST /api/complaints/{complaint_id}/documents
+POST /api/demo-login
+GET /api/directory/locations/public
+GET /api/directory/public
+GET /api/docs/public
+GET /api/forms/public
+POST /api/forms/public/{form_id}/submit
+GET /api/gallery/public/albums
+GET /api/gallery/public/albums/{album_ref}
+GET /api/gallery/public/photos/{photo_id}/image
+POST /api/gallery/public/photos/{photo_id}/like
+GET /api/health
+POST /api/login
+GET /api/modules/public
+GET /api/notices/public
+GET /api/notices/public/{notice_id}/attachment
+POST /api/notices/public/{notice_id}/respond
+GET /api/pages/public
+POST /api/password-reset/confirm
+POST /api/password-reset/request
+GET /api/payments/bills/public-lookup
+POST /api/payments/checkout
+GET /api/payments/config
+POST /api/payments/public/bills/contest
+GET /api/payments/public/bills/{reference_number}/receipt.pdf
+POST /api/payments/verify-session
+POST /api/payments/webhook
+GET /api/pdf/public/accessibility-contact
+GET /api/pdf/public/archive
+GET /api/pdf/public/companions
+GET /api/pdf/public/companions/{source_type}/{source_id}
+POST /api/pdf/public/remediation-requests
+GET /api/permits/public/catalog
+GET /api/permits/public/lookup
+GET /api/platform/tenants
+POST /api/platform/tenants
+PATCH /api/platform/tenants/{slug}
+GET /api/public/performance
+GET /api/public/performance.csv
+GET /api/public/search
+GET /api/public/share-card
+GET /api/public/transparency
+GET /api/ready
+GET /api/records/public
+GET /api/records/public/files/{file_id}/download
+POST /api/records/requests/public
+GET /api/records/requests/public-download/{request_number}
+GET /api/records/requests/public-lookup
+POST /api/register
+GET /api/subscriptions/confirm
+POST /api/subscriptions/confirm
+POST /api/subscriptions/subscribe
+GET /api/subscriptions/topics
+GET /api/subscriptions/unsubscribe
+POST /api/subscriptions/unsubscribe
+POST /api/utilities/mail-webhook
+
+[signed in]
+POST /api/agendas/public/{agenda_id}/comments
+GET /api/auth/o365/reauth
+POST /api/change-password
+GET /api/docs
+POST /api/email-verification/confirm
+GET /api/me
+GET /api/modules
+PUT /api/my-account/profile
+GET /api/my-account/summary
+POST /api/my-account/verify-email/request
+GET /api/notifications/pending
+POST /api/notifications/resolve
+POST /api/notifications/resolve-all
+POST /api/reauth
+POST /api/session/extend
+
+[staff]
+POST /api/ai/command
+POST /api/ai/command/stream
+POST /api/ai/confirm
+GET /api/ai/status
+
+[any of: blog.manage]
+GET /api/blog/categories
+POST /api/blog/categories
+DELETE /api/blog/categories/{category_id}
+PATCH /api/blog/categories/{category_id}
+DELETE /api/blog/categories/{category_id}/image
+POST /api/blog/categories/{category_id}/image
+GET /api/blog/comments
+DELETE /api/blog/comments/{comment_id}
+PATCH /api/blog/comments/{comment_id}
+GET /api/blog/posts
+POST /api/blog/posts
+DELETE /api/blog/posts/{post_id}
+PATCH /api/blog/posts/{post_id}
+DELETE /api/blog/posts/{post_id}/image
+POST /api/blog/posts/{post_id}/image
+
+[any of: calendar.manage]
+GET /api/calendar/events
+POST /api/calendar/events
+DELETE /api/calendar/events/{ev_id}
+PATCH /api/calendar/events/{ev_id}
+GET /api/calendar/facilities
+POST /api/calendar/facilities
+DELETE /api/calendar/facilities/{fac_id}
+PATCH /api/calendar/facilities/{fac_id}
+GET /api/calendar/programs
+POST /api/calendar/programs
+DELETE /api/calendar/programs/registrations/{reg_id}
+PATCH /api/calendar/programs/registrations/{reg_id}
+DELETE /api/calendar/programs/{program_id}
+PATCH /api/calendar/programs/{program_id}
+GET /api/calendar/programs/{program_id}/registrations
+GET /api/calendar/programs/{program_id}/registrations/export
+GET /api/calendar/reservations
+DELETE /api/calendar/reservations/{res_id}
+PATCH /api/calendar/reservations/{res_id}
+PATCH /api/calendar/spots/bookings/{booking_id}
+POST /api/calendar/spots/bookings/{booking_id}/cancel
+DELETE /api/calendar/spots/groups/{group_id}
+PATCH /api/calendar/spots/groups/{group_id}
+GET /api/calendar/spots/maps
+POST /api/calendar/spots/maps
+DELETE /api/calendar/spots/maps/{map_id}
+PATCH /api/calendar/spots/maps/{map_id}
+POST /api/calendar/spots/maps/{map_id}/groups
+GET /api/calendar/spots/orders
+POST /api/calendar/spots/orders
+GET /api/calendar/spots/orders/{order_id}/attachment
+POST /api/calendar/spots/orders/{order_id}/payment
+POST /api/calendar/spots/orders/{order_id}/release
+GET /api/calendar/spots/periods
+POST /api/calendar/spots/periods
+DELETE /api/calendar/spots/periods/{period_id}
+PUT /api/calendar/spots/periods/{period_id}
+POST /api/calendar/spots/periods/{period_id}/copy
+GET /api/calendar/spots/permit-types
+PATCH /api/calendar/spots/spots/{spot_id}
+
+[any of: codification.manage]
+GET /api/codification/admin
+POST /api/codification/chapters
+DELETE /api/codification/chapters/{chapter_id}
+PATCH /api/codification/chapters/{chapter_id}
+POST /api/codification/discover-urls
+POST /api/codification/import-linked-pdfs
+POST /api/codification/import-pdfs
+POST /api/codification/import-tree
+POST /api/codification/import-urls
+POST /api/codification/sections
+POST /api/codification/sections/bulk-action
+DELETE /api/codification/sections/{section_id}
+PATCH /api/codification/sections/{section_id}
+POST /api/codification/sections/{section_id}/extract-pdf
+POST /api/codification/sections/{section_id}/images
+POST /api/codification/sections/{section_id}/pdf
+POST /api/codification/sections/{section_id}/reformat
+GET /api/codification/sections/{section_id}/revisions
+POST /api/codification/sections/{section_id}/split
+
+[any of: complaints.manage]
+GET /api/complaints
+GET /api/complaints/assets
+POST /api/complaints/assets
+POST /api/complaints/assets/generate-pm-orders
+DELETE /api/complaints/assets/{asset_id}
+PATCH /api/complaints/assets/{asset_id}
+GET /api/complaints/reinspections/queue
+PUT /api/complaints/settings
+GET /api/complaints/work-orders
+POST /api/complaints/work-orders
+DELETE /api/complaints/work-orders/{wo_id}
+PATCH /api/complaints/work-orders/{wo_id}
+DELETE /api/complaints/{complaint_id}
+GET /api/complaints/{complaint_id}
+PATCH /api/complaints/{complaint_id}
+DELETE /api/complaints/{complaint_id}/documents/{doc_id}
+PATCH /api/complaints/{complaint_id}/documents/{doc_id}
+POST /api/complaints/{complaint_id}/nov
+GET /api/complaints/{complaint_id}/nov-pdf
+POST /api/complaints/{complaint_id}/reinspections
+DELETE /api/complaints/{complaint_id}/reinspections/{reinsp_id}
+
+[any of: complaints.manage, complaints.submit]
+POST /api/complaints
+GET /api/complaints/mine
+POST /api/complaints/{complaint_id}/messages
+
+[any of: directory.manage]
+GET /api/directory/boards
+POST /api/directory/boards
+DELETE /api/directory/boards/{board_id}
+PATCH /api/directory/boards/{board_id}
+GET /api/directory/contacts
+POST /api/directory/contacts
+DELETE /api/directory/contacts/{contact_id}
+PATCH /api/directory/contacts/{contact_id}
+GET /api/directory/faqs
+POST /api/directory/faqs
+DELETE /api/directory/faqs/{faq_id}
+PATCH /api/directory/faqs/{faq_id}
+GET /api/directory/locations
+POST /api/directory/locations
+DELETE /api/directory/locations/{loc_id}
+PATCH /api/directory/locations/{loc_id}
+GET /api/directory/resources
+POST /api/directory/resources
+DELETE /api/directory/resources/{resource_id}
+PATCH /api/directory/resources/{resource_id}
+
+[any of: forms.manage]
+GET /api/forms
+POST /api/forms
+PATCH /api/forms/submissions/{sub_id}
+GET /api/forms/submissions/{sub_id}/pdf
+DELETE /api/forms/{form_id}
+PATCH /api/forms/{form_id}
+GET /api/forms/{form_id}/submissions
+GET /api/forms/{form_id}/submissions.csv
+
+[any of: gallery.manage]
+GET /api/gallery/albums
+POST /api/gallery/albums
+DELETE /api/gallery/albums/{album_id}
+PATCH /api/gallery/albums/{album_id}
+DELETE /api/gallery/photos/{photo_id}
+PATCH /api/gallery/photos/{photo_id}
+
+[any of: notices.manage]
+GET /api/notices
+POST /api/notices
+DELETE /api/notices/{notice_id}
+GET /api/notices/{notice_id}
+PATCH /api/notices/{notice_id}
+POST /api/notices/{notice_id}/attachment
+GET /api/notices/{notice_id}/responses
+
+[any of: pages.manage]
+GET /api/pages
+POST /api/pages
+POST /api/pages/accessibility-statement/use-current-template
+GET /api/pages/legal-templates
+GET /api/pages/quick-links
+POST /api/pages/quick-links
+DELETE /api/pages/quick-links/{link_id}
+PATCH /api/pages/quick-links/{link_id}
+POST /api/pages/seed-legal-templates
+DELETE /api/pages/{page_id}
+PATCH /api/pages/{page_id}
+
+[any of: permits.manage]
+POST /api/ai/permits/{permit_id}/evaluate
+GET /api/ai/permits/{permit_id}/reviews
+GET /api/permits
+GET /api/permits/admin/catalog
+PUT /api/permits/admin/settings
+POST /api/permits/admin/types
+DELETE /api/permits/admin/types/{type_id}
+PATCH /api/permits/admin/types/{type_id}
+POST /api/permits/admin/uses
+DELETE /api/permits/admin/uses/{use_id}
+PATCH /api/permits/admin/uses/{use_id}
+GET /api/permits/compliance-programs
+POST /api/permits/compliance-programs
+POST /api/permits/compliance-programs/send-reminders
+DELETE /api/permits/compliance-programs/{prog_id}
+PATCH /api/permits/compliance-programs/{prog_id}
+GET /api/permits/compliance-programs/{prog_id}/certificate
+POST /api/permits/compliance-programs/{prog_id}/record-inspection
+GET /api/permits/contractors
+POST /api/permits/contractors
+POST /api/permits/contractors/import-csv
+GET /api/permits/contractors/import-template.csv
+POST /api/permits/contractors/send-reminders
+DELETE /api/permits/contractors/{contractor_id}
+PATCH /api/permits/contractors/{contractor_id}
+DELETE /api/permits/contractors/{contractor_id}/coi
+POST /api/permits/contractors/{contractor_id}/coi
+GET /api/permits/contractors/{contractor_id}/coi/download
+POST /api/permits/contractors/{contractor_id}/documents
+DELETE /api/permits/contractors/{contractor_id}/documents/{doc_id}
+GET /api/permits/contractors/{contractor_id}/documents/{doc_id}/download
+PATCH /api/permits/contractors/{contractor_id}/documents/{doc_id}/supersede
+GET /api/permits/contractors/{contractor_id}/permits
+GET /api/permits/export.csv
+POST /api/permits/import-csv
+GET /api/permits/import-template.csv
+GET /api/permits/inspections/queue
+POST /api/permits/parcels
+POST /api/permits/parcels/import-csv
+GET /api/permits/parcels/import-template.csv
+GET /api/permits/parcels/map
+GET /api/permits/parcels/profile
+POST /api/permits/parcels/{parcel_db_id}/surveys
+DELETE /api/permits/parcels/{parcel_pk}
+POST /api/permits/renewals/generate
+GET /api/permits/renewals/upcoming
+GET /api/permits/reports/assessor
+GET /api/permits/reports/assessor.csv
+GET /api/permits/reports/assessor.pdf
+GET /api/permits/reports/doli
+GET /api/permits/reports/doli.csv
+GET /api/permits/reports/doli.pdf
+PUT /api/permits/reports/doli/config
+GET /api/permits/reports/inspector
+GET /api/permits/reports/inspector.csv
+GET /api/permits/reports/inspector.pdf
+POST /api/permits/reports/send-daily-digest
+GET /api/permits/reports/summary
+GET /api/permits/reports/summary.csv
+GET /api/permits/staff-users
+PATCH /api/permits/{permit_id}
+POST /api/permits/{permit_id}/as-built/review
+PATCH /api/permits/{permit_id}/documents/{doc_id}/supersede
+POST /api/permits/{permit_id}/fees
+POST /api/permits/{permit_id}/fees/calculate
+DELETE /api/permits/{permit_id}/fees/{entry_id}
+PATCH /api/permits/{permit_id}/fees/{entry_id}
+DELETE /api/permits/{permit_id}/inspections/{insp_id}
+PATCH /api/permits/{permit_id}/inspections/{insp_id}
+GET /api/permits/{permit_id}/neighbor-notices-pdf
+POST /api/permits/{permit_id}/send-for-review
+PUT /api/permits/{permit_id}/watchers
+POST /api/permits/{permit_id}/workflow
+DELETE /api/permits/{permit_id}/workflow/{step_id}
+PATCH /api/permits/{permit_id}/workflow/{step_id}
+
+[any of: records.manage]
+POST /api/records
+DELETE /api/records/requests/{req_id}
+PATCH /api/records/requests/{req_id}
+POST /api/records/requests/{req_id}/fulfillment-file
+DELETE /api/records/{doc_id}
+PATCH /api/records/{doc_id}
+POST /api/records/{doc_id}/files
+DELETE /api/records/{doc_id}/files/{file_id}
+
+[any of: settings.manage]
+POST /api/backup/seed-demo
+POST /api/docs
+DELETE /api/docs/{doc_id}
+PUT /api/docs/{doc_id}
+PUT /api/payments/automation-settings
+GET /api/pdf/audit
+POST /api/pdf/audit/remediate
+GET /api/pdf/audit/{source_type}/{source_id}/file
+GET /api/pdf/audit/{source_type}/{source_id}/html
+GET /api/pdf/audit/{source_type}/{source_id}/original
+DELETE /api/pdf/companions/{source_type}/{source_id}
+PUT /api/pdf/settings
+PATCH /api/sla/rules/{rule_key}
+POST /api/sla/run-digest
+GET /api/subscriptions
+POST /api/subscriptions/bulletin
+DELETE /api/subscriptions/{sub_id}
+
+[any of: agendas.manage, settings.manage]
+GET /api/agendas
+POST /api/agendas
+GET /api/agendas/backlog
+POST /api/agendas/backlog
+GET /api/agendas/backlog/documents/{doc_id}/download
+GET /api/agendas/backlog/documents/{doc_id}/pdf
+GET /api/agendas/backlog/for-agenda/{agenda_id}
+DELETE /api/agendas/backlog/{item_id}
+PATCH /api/agendas/backlog/{item_id}
+POST /api/agendas/backlog/{item_id}/assign
+POST /api/agendas/backlog/{item_id}/documents
+DELETE /api/agendas/backlog/{item_id}/documents/{doc_id}
+GET /api/agendas/council-members
+POST /api/agendas/council/submissions/{sub_id}/accept
+POST /api/agendas/council/submissions/{sub_id}/decline
+POST /api/agendas/council/submissions/{sub_id}/documents/{doc_id}/approve
+POST /api/agendas/council/submissions/{sub_id}/documents/{doc_id}/decline
+GET /api/agendas/doc-templates
+POST /api/agendas/doc-templates
+DELETE /api/agendas/doc-templates/{tpl_id}
+PATCH /api/agendas/doc-templates/{tpl_id}
+GET /api/agendas/ordinance-history
+GET /api/agendas/preferences
+PUT /api/agendas/preferences
+PUT /api/agendas/preferences/general
+DELETE /api/agendas/preferences/logo
+POST /api/agendas/preferences/logo
+GET /api/agendas/templates
+DELETE /api/agendas/templates/{template_id}
+DELETE /api/agendas/{agenda_id}
+GET /api/agendas/{agenda_id}
+PATCH /api/agendas/{agenda_id}
+DELETE /api/agendas/{agenda_id}/captions
+POST /api/agendas/{agenda_id}/captions
+POST /api/agendas/{agenda_id}/clone
+GET /api/agendas/{agenda_id}/comments
+DELETE /api/agendas/{agenda_id}/comments/{comment_id}
+PATCH /api/agendas/{agenda_id}/comments/{comment_id}
+GET /api/agendas/{agenda_id}/documents/{doc_id}/compliance
+GET /api/agendas/{agenda_id}/documents/{doc_id}/download
+GET /api/agendas/{agenda_id}/documents/{doc_id}/pdf
+POST /api/agendas/{agenda_id}/generate-minutes-draft
+POST /api/agendas/{agenda_id}/items
+POST /api/agendas/{agenda_id}/items/reorder
+DELETE /api/agendas/{agenda_id}/items/{item_id}
+PATCH /api/agendas/{agenda_id}/items/{item_id}
+POST /api/agendas/{agenda_id}/items/{item_id}/documents
+DELETE /api/agendas/{agenda_id}/items/{item_id}/documents/{doc_id}
+PATCH /api/agendas/{agenda_id}/items/{item_id}/documents/{doc_id}
+POST /api/agendas/{agenda_id}/items/{item_id}/generate-document
+POST /api/agendas/{agenda_id}/items/{item_id}/move
+POST /api/agendas/{agenda_id}/items/{item_id}/move-to-backlog
+POST /api/agendas/{agenda_id}/items/{item_id}/text-documents
+PATCH /api/agendas/{agenda_id}/live-board
+DELETE /api/agendas/{agenda_id}/minutes-pdf
+POST /api/agendas/{agenda_id}/minutes-pdf
+POST /api/agendas/{agenda_id}/minutes/send-for-approval
+DELETE /api/agendas/{agenda_id}/packet-pdf
+POST /api/agendas/{agenda_id}/packet-pdf
+POST /api/agendas/{agenda_id}/save-template
+POST /api/agendas/{agenda_id}/sections/move
+GET /api/agendas/{agenda_id}/speakers
+POST /api/agendas/{agenda_id}/speakers
+DELETE /api/agendas/{agenda_id}/speakers/{speaker_id}
+PATCH /api/agendas/{agenda_id}/speakers/{speaker_id}
+GET /api/backup/readiness
+PUT /api/branding
+DELETE /api/branding/hero
+POST /api/branding/hero
+DELETE /api/branding/logo
+POST /api/branding/logo
+POST /api/pdf/accessible-html
+POST /api/pdf/check
+POST /api/pdf/remediate
+GET /api/pdf/remediation-requests
+PATCH /api/pdf/remediation-requests/{request_id}
+GET /api/pdf/settings
+GET /api/pdf/triage
+POST /api/pdf/verapdf
+
+[any of: permits.manage, permits.submit]
+POST /api/permits
+GET /api/permits/catalog
+GET /api/permits/contractors/check
+GET /api/permits/contractors/mine
+PATCH /api/permits/contractors/mine
+POST /api/permits/contractors/mine
+POST /api/permits/contractors/mine/coi
+GET /api/permits/contractors/registered
+GET /api/permits/link-candidates
+GET /api/permits/mine
+GET /api/permits/parcels
+GET /api/permits/surveys/lookup
+GET /api/permits/surveys/{survey_id}/download
+DELETE /api/permits/{permit_id}
+GET /api/permits/{permit_id}
+GET /api/permits/{permit_id}/certificate-of-occupancy
+POST /api/permits/{permit_id}/documents
+DELETE /api/permits/{permit_id}/documents/{doc_id}
+GET /api/permits/{permit_id}/documents/{doc_id}/download
+PATCH /api/permits/{permit_id}/draft
+POST /api/permits/{permit_id}/inspections
+POST /api/permits/{permit_id}/links
+DELETE /api/permits/{permit_id}/links/{link_id}
+POST /api/permits/{permit_id}/messages
+GET /api/permits/{permit_id}/pdf
+GET /api/permits/{permit_id}/receipt
+POST /api/permits/{permit_id}/renew
+POST /api/permits/{permit_id}/submit
+
+[any of: permits.submit, utilities.manage]
+POST /api/utilities/accounts/apply
+
+[any of: records.manage, records.view]
+GET /api/records
+GET /api/records/files/{file_id}/compliance
+GET /api/records/files/{file_id}/download
+GET /api/records/requests
+GET /api/records/requests/{req_id}/fulfillment-file
+GET /api/records/{doc_id}
+
+[any of: settings.manage, utilities.manage]
+POST /api/payments/bills
+POST /api/payments/bills/apply-late-fees
+POST /api/payments/bills/import-csv
+GET /api/utilities/accounts
+POST /api/utilities/accounts
+DELETE /api/utilities/accounts/{account_id}
+PATCH /api/utilities/accounts/{account_id}
+POST /api/utilities/accounts/{account_id}/approve
+POST /api/utilities/accounts/{account_id}/transfer
+POST /api/utilities/apply-late-fees
+GET /api/utilities/batches
+POST /api/utilities/batches/{batch_id}/mail
+GET /api/utilities/batches/{batch_id}/mail-preview
+GET /api/utilities/batches/{batch_id}/statements.pdf
+POST /api/utilities/calculate
+GET /api/utilities/csv-template
+POST /api/utilities/generate-bill
+POST /api/utilities/import-csv
+GET /api/utilities/settings
+PUT /api/utilities/settings
+GET /api/utilities/tax-certification
+GET /api/utilities/tax-certification.csv
+GET /api/utilities/tax-certification.pdf
+POST /api/utilities/tax-certification/certify
+
+[any of: agendas.manage, agendas.submit, settings.manage]
+GET /api/agendas/council
+GET /api/agendas/council/submissions
+POST /api/agendas/council/submissions
+DELETE /api/agendas/council/submissions/{sub_id}
+PATCH /api/agendas/council/submissions/{sub_id}
+POST /api/agendas/council/submissions/{sub_id}/documents
+GET /api/agendas/council/targets
+GET /api/agendas/{agenda_id}/minutes.pdf
+GET /api/agendas/{agenda_id}/minutes.pdf/compliance
+GET /api/agendas/{agenda_id}/packet.pdf
+GET /api/agendas/{agenda_id}/packet.pdf/compliance
+
+[any of: blog.manage, gallery.manage, pages.manage]
+POST /api/gallery/albums/{album_id}/photos
+
+[any of: agendas.manage, blog.manage, pages.manage, settings.manage]
+PUT /api/branding/home-text
+
+[any of: blog.manage, gallery.manage, notices.manage, pages.manage]
+GET /api/gallery/photos
+
+[any of: citations.manage, licensing.manage, settings.manage, utilities.manage]
+GET /api/payments/automation-settings
+GET /api/payments/bills
+GET /api/payments/bills/import-template.csv
+DELETE /api/payments/bills/{bill_id}
+PATCH /api/payments/bills/{bill_id}
+GET /api/payments/bills/{bill_id}/receipt.pdf
+POST /api/payments/bills/{bill_id}/record-payment
+POST /api/payments/bills/{bill_id}/refund
+POST /api/payments/bills/{bill_id}/reopen
+GET /api/payments/bills/{bill_id}/transactions
+GET /api/payments/reconciliation
+GET /api/payments/reconciliation.csv
+GET /api/payments/unapplied
+POST /api/payments/unapplied/{payment_id}/resolve
+
+[any of: complaints.manage, permits.manage, records.manage, settings.manage]
+GET /api/sla/alerts
+GET /api/sla/rules
+
+[any of: agendas.manage, codification.manage, notices.manage, records.manage, settings.manage]
+GET /api/pdf/companions/{source_type}/{source_id}
+PUT /api/pdf/companions/{source_type}/{source_id}
+POST /api/pdf/companions/{source_type}/{source_id}/approve
+POST /api/pdf/reviews/{source_type}/{source_id}
+PUT /api/pdf/triage/{source_type}/{source_id}
+
+[any of: agendas.manage, blog.manage, calendar.manage, citations.manage, complaints.manage, forms.manage, notices.manage, permits.manage, records.manage, settings.manage]
+GET /api/integrations/notification-users
+GET /api/integrations/notifications/{module_id}
+PUT /api/integrations/notifications/{module_id}
+
+[all of: agendas.manage or settings.manage, codification.manage]
+POST /api/agendas/{agenda_id}/items/{item_id}/adopt-to-code
+
+[all of: agendas.manage, permits.manage]
+POST /api/permits/{permit_id}/push-to-agenda
+
+[all of: agendas.manage or settings.manage, records.manage]
+POST /api/agendas/{agenda_id}/items/{item_id}/archive-to-records
+
+[administrators]
+DELETE /api/ai/config +password +self-hosted
+PUT /api/ai/config +password +self-hosted
+GET /api/audit
+POST /api/auth/totp/disable
+POST /api/auth/totp/enable
+POST /api/auth/totp/setup
+GET /api/backup/export +password +self-hosted
+POST /api/backup/import +password +self-hosted
+GET /api/backup/policy +self-hosted
+PUT /api/backup/policy +password +self-hosted
+POST /api/backup/run-offsite +password +self-hosted
+POST /api/backup/run-retention +password +self-hosted
+PUT /api/backup/settings
+GET /api/backup/snapshots/download +password +self-hosted
+GET /api/backup/status
+GET /api/backup/storage +self-hosted
+DELETE /api/backup/storage/object +self-hosted
+POST /api/backup/storage/purge-orphans +password +self-hosted
+DELETE /api/integrations/email +password +self-hosted
+GET /api/integrations/email
+PUT /api/integrations/email +password +self-hosted
+POST /api/integrations/email/test +self-hosted
+DELETE /api/integrations/google-cloud +password +self-hosted
+GET /api/integrations/google-cloud
+PUT /api/integrations/google-cloud +password +self-hosted
+POST /api/integrations/google-cloud/validate +self-hosted
+DELETE /api/integrations/o365 +password
+GET /api/integrations/o365
+PUT /api/integrations/o365 +password
+DELETE /api/integrations/print-mail +password +self-hosted
+GET /api/integrations/print-mail
+PUT /api/integrations/print-mail +password +self-hosted
+GET /api/integrations/webhooks
+POST /api/integrations/webhooks +password +self-hosted
+DELETE /api/integrations/webhooks/{webhook_id} +password +self-hosted
+PATCH /api/integrations/webhooks/{webhook_id} +password +self-hosted
+POST /api/integrations/webhooks/{webhook_id}/test +password +self-hosted
+GET /api/modules/admin
+POST /api/modules/admin/preset
+GET /api/modules/admin/presets
+PATCH /api/modules/admin/{module_id}
+GET /api/payments/admin/stripe
+PUT /api/payments/admin/stripe +password
+GET /api/system/updates +self-hosted
+POST /api/system/upgrade +password +self-hosted
+GET /api/users
+POST /api/users +password
+DELETE /api/users/{user_id} +password
+PATCH /api/users/{user_id} +password
+POST /api/users/{user_id}/reset-password +password
+POST /api/users/{user_id}/send-verification-email +password
