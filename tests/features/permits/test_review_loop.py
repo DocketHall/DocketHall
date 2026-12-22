@@ -1,0 +1,154 @@
+"""Asking an applicant for changes, getting them back, and moving on to payment and issuance."""
+
+import uuid
+
+import pytest
+
+
+@pytest.fixture()
+def sent(monkeypatch, applicant_client):
+    """Emails sent. The applicant's address is verified, because the city only writes to verified ones."""
+    from app.db import pool
+
+    with pool.connection() as conn:
+        username = applicant_client.get("/api/me").json()["username"]
+        conn.execute("UPDATE users SET email = 'pat@example.com', email_verified = TRUE WHERE username = %s", (username,))
+    mails = []
+
+    def capture(to_emails, subject, body, **kwargs):
+        mails.append({"to": to_emails, "subject": subject, "body": body})
+
+    for mod in ("routes", "helpers", "workflow_and_inspections", "fees_and_renewals"):
+        monkeypatch.setattr(f"app.permits.{mod}.send_direct_email", capture)
+    return mails
+
+
+def _apply(client, admin, *, type_fields=None, fee="", **fields):
+    tag = uuid.uuid4().hex[:8]
+    ptype = admin.post("/api/permits/admin/types", json={"name": f"Type {tag}", **(type_fields or {})})
+    assert ptype.status_code == 201, ptype.text
+    use = admin.post("/api/permits/admin/uses", json={"permit_type_id": ptype.json()["id"], "name": f"Use {tag}", "fee_amount": fee})
+    assert use.status_code == 201, use.text
+    res = client.post("/api/permits", json={
+        "permit_type_id": ptype.json()["id"], "permit_use_id": use.json()["id"], "applicant_name": "Pat Builder",
+        "applicant_email": "pat@example.com", "property_address": f"{tag} Elm St", "accepted_terms": True, **fields,
+    })
+    assert res.status_code == 201, res.text
+    return res.json()
+
+
+def _ok(res):
+    assert res.status_code in (200, 201), res.text
+    return res.json()
+
+
+def _ask_for_changes(admin, permit, message="Show the setback from the lake."):
+    step = permit["workflow_steps"][0]["id"]
+    return _ok(admin.patch(
+        f"/api/permits/{permit['id']}/workflow/{step}",
+        json={"status": "revisions_required", "applicant_message": message, "notes": "Neighbor complained before"},
+    ))
+
+
+def test_applicant_is_told_what_to_change_but_not_the_internal_note(admin_client, applicant_client, sent):
+    permit = _apply(applicant_client, admin_client)
+    sent.clear()
+    _ask_for_changes(admin_client, permit)
+    [mail] = [m for m in sent if m["to"] == ["pat@example.com"]]
+    assert "Show the setback from the lake." in mail["body"] and "Neighbor" not in mail["body"]
+    seen = _ok(applicant_client.get(f"/api/permits/{permit['id']}"))
+    assert (seen["status"], seen["review_notes"]) == ("needs_info", "Show the setback from the lake.")
+    assert "Neighbor" not in str(seen)
+
+
+def test_status_email_carries_the_reason_for_needs_info(admin_client, applicant_client, sent):
+    permit = _apply(applicant_client, admin_client)
+    sent.clear()
+    _ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"status": "needs_info", "review_notes": "Add a site plan."}))
+    assert any("Add a site plan." in m["body"] for m in sent if m["to"] == ["pat@example.com"])
+
+
+def test_applicant_corrects_adds_a_document_and_sends_back(admin_client, applicant_client):
+    permit = _apply(applicant_client, admin_client, project_description="Deck")
+    url = f"/api/permits/{permit['id']}"
+    assert applicant_client.patch(f"{url}/draft", json={"project_description": "Early"}).status_code == 400
+    _ok(admin_client.patch(url, json={"parcel_verified": True}))
+    _ask_for_changes(admin_client, permit)
+
+    upload = applicant_client.post(f"{url}/documents", data={"doc_category": "Site Plan"}, files={"file": ("plan.pdf", b"%PDF-1.4\n%%EOF\n", "application/pdf")})
+    assert _ok(upload)["status"] == "needs_info"
+    edited = _ok(applicant_client.patch(f"{url}/draft", json={"project_description": "Deck, 12 ft from the lake", "property_address": "9 New St"}))
+    assert edited["status"] == "needs_info"
+    back = _ok(applicant_client.post(f"{url}/resubmit"))
+    assert (back["status"], back["workflow_steps"][0]["status"]) == ("under_review", "in_progress")
+
+    staff = _ok(admin_client.get(url))
+    [entry] = [e for e in staff["activity_log"] if e["action"] == "Application Corrected"]
+    assert "Project Description: Deck -> Deck, 12 ft from the lake" in entry["note"]
+    assert staff["parcel_verified"] is False
+    assert applicant_client.patch(f"{url}/draft", json={"project_description": "Late"}).status_code == 400
+    assert applicant_client.post(f"{url}/resubmit").status_code == 400
+
+
+def test_corrections_cannot_change_the_permit_type_or_drop_required_answers(admin_client, applicant_client):
+    permit, other = _apply(applicant_client, admin_client, fee="$50.00"), _apply(applicant_client, admin_client)
+    url = f"/api/permits/{permit['id']}"
+    _ask_for_changes(admin_client, permit)
+    change = {"permit_type_id": other["permit_type_id"], "permit_use_id": other["permit_use_id"]}
+    assert applicant_client.patch(f"{url}/draft", json=change).status_code == 409
+    assert _ok(applicant_client.patch(f"{url}/draft", json={"property_address": ""}))["fee_amount"] == "$50.00"
+    assert applicant_client.post(f"{url}/resubmit").status_code == 400
+
+
+def test_other_residents_cannot_edit_or_send_back(admin_client, applicant_client):
+    permit = _apply(admin_client, admin_client)
+    _ask_for_changes(admin_client, permit)
+    assert applicant_client.patch(f"/api/permits/{permit['id']}/draft", json={"project_description": "x"}).status_code == 403
+    assert applicant_client.post(f"/api/permits/{permit['id']}/resubmit").status_code == 403
+
+
+def test_approval_email_asks_for_payment_once(admin_client, applicant_client, sent):
+    permit = _apply(applicant_client, admin_client, fee="$75.00")
+    sent.clear()
+    _ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"status": "approved"}))
+    [mail] = [m for m in sent if m["to"] == ["pat@example.com"]]
+    assert "Amount due: $75.00" in mail["body"]
+
+
+def test_approval_email_names_the_escrow_still_owed(admin_client, applicant_client, sent):
+    permit = _apply(applicant_client, admin_client)
+    use = {"escrow_cents": 50000}
+    _ok(admin_client.patch(f"/api/permits/admin/uses/{permit['permit_use_id']}", json=use))
+    again = _ok(applicant_client.post("/api/permits", json={
+        "permit_type_id": permit["permit_type_id"], "permit_use_id": permit["permit_use_id"], "applicant_name": "Pat Builder",
+        "applicant_email": "pat@example.com", "property_address": "2 Escrow Ct", "accepted_terms": True,
+    }))
+    sent.clear()
+    _ok(admin_client.patch(f"/api/permits/{again['id']}", json={"status": "approved"}))
+    [mail] = [m for m in sent if m["to"] == ["pat@example.com"]]
+    assert "escrow deposit of $500.00" in mail["body"]
+
+
+AUTO = {"pricing_mode": "fixed_instant", "base_fee_cents": 4000, "auto_issue_on_payment": True}
+
+
+@pytest.mark.parametrize("type_fields, fields, status, reason", [
+    ({}, {}, "issued", ""),
+    ({"workflow_template": [{"step_name": "Plumbing Review"}]}, {}, "submitted", "Plumbing Review"),
+    ({}, {"contractor_name": "Unknown Plumbing", "contractor_license": "NOPE-1"}, "submitted", "registry"),
+])
+def test_payment_does_not_skip_a_review_the_city_set_up(admin_client, applicant_client, type_fields, fields, status, reason):
+    permit = _apply(applicant_client, admin_client, type_fields={**AUTO, **type_fields}, **fields)
+    paid = _ok(admin_client.post(f"/api/permits/{permit['id']}/fees", json={"entry_type": "payment", "description": "Check", "amount_dollars": 40}))
+    assert paid["status"] == status
+    held = [e["note"] for e in paid["activity_log"] if e["action"] == "Auto-Issue Held"]
+    assert (reason in held[0]) if reason else not held
+    if status == "issued":
+        assert {s["status"] for s in paid["workflow_steps"]} == {"na"}
+
+
+def test_export_of_permits_needing_city_action(admin_client):
+    waiting, open_permit = _apply(admin_client, admin_client), _apply(admin_client, admin_client)
+    _ask_for_changes(admin_client, waiting)
+    exported = admin_client.get("/api/permits/export.csv?status=needs_action").text
+    assert open_permit["permit_number"] in exported and waiting["permit_number"] not in exported

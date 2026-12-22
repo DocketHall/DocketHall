@@ -66,6 +66,7 @@ from .helpers import (
     _check_contractor_compliance,
     apply_permit_status_change,
     notify_permit_status_change,
+    payment_request_text,
     _check_permit_access,
     _clean_planning_data,
     _next_contractor_link,
@@ -80,6 +81,7 @@ from .helpers import (
     _load_settings,
     _normalize_valuation_brackets,
     _notify_permit_staff,
+    _reopen_on_applicant_resubmission,
     _permit_payment_received,
     _require_as_built_approver,
     _resolve_applicant_email,
@@ -488,6 +490,30 @@ def create_permit(
     return result
 
 
+_CORRECTABLE_FIELDS = (
+    "applicant_name", "applicant_email", "applicant_phone", "property_address", "building_name", "suite_name",
+    "parcel_id", "owner_name", "contractor_name", "contractor_license", "project_description", "estimated_value",
+    "project_name", "custom_data",
+)
+
+
+def _record_application_corrections(conn, before: dict, after: dict, username: str) -> None:
+    """Log what changed in a submitted application, so reviewers can see what differs from what they read."""
+    def shown(value) -> str:
+        text = json.dumps(value) if isinstance(value, dict) else str(value or "")
+        return (text[:200] + "…" if len(text) > 200 else text) or "(blank)"
+
+    changed = [f for f in _CORRECTABLE_FIELDS if (before.get(f) or "") != (after.get(f) or "")]
+    if not changed:
+        return
+    conn.execute(
+        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, 'Application Corrected', %s, %s)",
+        (after["id"], username, "\n".join(f"{f.replace('_', ' ').title()}: {shown(before.get(f))} -> {shown(after.get(f))}" for f in changed)),
+    )
+    if {"property_address", "parcel_id"} & set(changed):
+        conn.execute("UPDATE permits SET parcel_verified_by = '' WHERE id = %s", (after["id"],))
+
+
 @router.patch("/{permit_id}/draft")
 def update_draft_permit(
     permit_id: int,
@@ -503,20 +529,23 @@ def update_draft_permit(
         is_mgr = has_permission(user, "permits.manage")
         if not is_mgr and cur.get("applicant_user_id") != user["id"]:
             raise HTTPException(status_code=403, detail="You can only edit your own draft permits")
-        if cur["status"] != "draft":
-            raise HTTPException(status_code=400, detail="Only draft permits can be edited by the applicant")
+        correcting = cur["status"] == "needs_info"
+        if cur["status"] != "draft" and not correcting:
+            raise HTTPException(status_code=400, detail="Only drafts and applications the city has asked you to change can be edited")
 
         next_type_id = body.permit_type_id if body.permit_type_id is not None else cur.get("permit_type_id")
         next_use_id = body.permit_use_id if body.permit_use_id is not None else cur.get("permit_use_id")
+        if correcting and (next_type_id, next_use_id) != (cur.get("permit_type_id"), cur.get("permit_use_id")):
+            raise HTTPException(status_code=409, detail="The permit type and use cannot be changed after submission. Contact the city to correct them.")
         t_row = conn.execute(
-            "SELECT id, name, kind FROM permit_types WHERE id = %s AND is_active = TRUE",
-            (next_type_id,),
+            "SELECT id, name, kind FROM permit_types WHERE id = %s AND (is_active = TRUE OR %s)",
+            (next_type_id, correcting),
         ).fetchone()
         if not t_row:
             raise HTTPException(status_code=400, detail="Selected permit type not found")
         u_row = conn.execute(
-            "SELECT id, name, fee_amount FROM permit_uses WHERE id = %s AND permit_type_id = %s AND is_active = TRUE",
-            (next_use_id, next_type_id),
+            "SELECT id, name, fee_amount FROM permit_uses WHERE id = %s AND permit_type_id = %s AND (is_active = TRUE OR %s)",
+            (next_use_id, next_type_id, correcting),
         ).fetchone()
         if not u_row:
             raise HTTPException(status_code=400, detail="Selected permit use not found")
@@ -532,6 +561,8 @@ def update_draft_permit(
                     ),
                 )
             next_fee = cur.get("fee_amount") or ""
+        if correcting:
+            next_fee = cur.get("fee_amount") or ""  # already assessed; staff change it during review
 
         next_email = body.applicant_email.strip() if body.applicant_email is not None else None
         email_changed = next_email is not None and next_email != (cur.get("applicant_email") or "")
@@ -578,7 +609,45 @@ def update_draft_permit(
                 permit_id,
             ),
         )
+        if correcting:
+            _record_application_corrections(conn, cur, _get_permit_or_404(conn, permit_id), user["username"])
         return _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
+
+
+@router.post("/{permit_id}/resubmit")
+def resubmit_corrected_permit(
+    permit_id: int,
+    request: Request,
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    """Send an application back to the city after correcting what it asked for."""
+    # audit-exempt: resubmission logged in permit_activity_log
+    with pool.connection() as conn, conn.transaction():
+        if not conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone():
+            raise HTTPException(status_code=404, detail="Permit not found")
+        cur = _get_permit_or_404(conn, permit_id)
+        is_mgr = has_permission(user, "permits.manage")
+        if not is_mgr and cur.get("applicant_user_id") != user["id"]:
+            raise HTTPException(status_code=403, detail="You can only send back your own applications")
+        if cur["status"] != "needs_info":
+            raise HTTPException(status_code=400, detail="The city has not asked for changes to this application")
+        t_row = conn.execute(
+            "SELECT id, name, kind, required_fields, custom_fields FROM permit_types WHERE id = %s",
+            (cur.get("permit_type_id"),),
+        ).fetchone()
+        if t_row:
+            _validate_submission_fields(t_row, cur)
+        _reopen_on_applicant_resubmission(conn, permit_id, user["username"])
+        result = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
+    _notify_permit_staff(
+        "permits_activity",
+        result,
+        "Applicant Resubmitted",
+        "The applicant sent the application back after the city asked for changes.",
+        user["username"],
+        request=request,
+    )
+    return result
 
 
 @router.post("/{permit_id}/submit")
@@ -652,6 +721,7 @@ _ACTIVE_STEP_SQL = (
 )
 # Review-queue filters that are not permit statuses; keep in step with PermitsReviewPage.jsx.
 _QUEUE_FILTER_SQL = {
+    "needs_action": "status IN ('submitted', 'under_review', 'approved')",
     "waiting_on_me": "(" + _ACTIVE_STEP_SQL.format("w.assigned_to = %s")
     + " OR (assigned_to = %s AND status NOT IN ('approved', 'issued', 'denied', 'closed')))",
     "outstanding_review": _ACTIVE_STEP_SQL.format("(w.department <> '' OR w.assigned_to <> '')"),
@@ -925,10 +995,12 @@ def update_permit(
         status_changed = body.status is not None and body.status != cur["status"]
         fee_changed = body.fee_amount is not None and body.fee_amount.strip() != cur["fee_amount"]
         result = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
-        pay_ctx = _build_payment_context(conn, result) if fee_changed else {"payable": False}
+        approved = bool(status_change) and next_status == "approved"
+        pay_ctx = _build_payment_context(conn, result) if fee_changed or approved else {"payable": False}
     if status_change:
-        notify_permit_status_change(status_change, request=request)
-    if fee_changed and pay_ctx["payable"] and applicant_email:
+        owed = f"{payment_request_text(result, pay_ctx)}{escrow_notice(result)}".strip() if approved else ""
+        notify_permit_status_change(status_change, request=request, payment_text=owed)
+    if fee_changed and not approved and pay_ctx["payable"] and applicant_email:
         _send_permit_payment_request(applicant_email, result, pay_ctx, request=request)
     if email_changes:
         action_summary = f"Status: {body.status}" if status_changed else "Details Updated"

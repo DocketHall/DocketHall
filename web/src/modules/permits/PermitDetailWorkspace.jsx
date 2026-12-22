@@ -27,6 +27,8 @@ import { safeHttpUrl } from '../../core/safeUrl.js';
 import { pushAppUrl } from '../../core/useUrlTab.js';
 import { permitExpiryInfo } from './MyPermitsPage.jsx';
 import { buildPermitPaymentUrl, hasPayableFee, payableAmount } from './paymentUrl.js';
+import ApplicantChangesPanel from './ApplicantChangesPanel.jsx';
+import PermitNextStep from './PermitNextStep.jsx';
 import { useRecordForm } from './useRecordForm.js';
 import CustomFieldsRenderer from './CustomFieldsRenderer.jsx';
 const MarkdownMessage = React.lazy(() => import('../../core/MarkdownMessage.jsx'));
@@ -41,7 +43,7 @@ import { usePageTitle } from '../../core/pageTitle.js';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import FormError from '../../core/FormError.jsx';
 
-export default function PermitDetailWorkspace({ permit, isManager = false, inspectionsEnabled = true, onUpdated, onBack }) {
+export default function PermitDetailWorkspace({ permit, isManager = false, inspectionsEnabled = true, onUpdated, onDeleted, onBack }) {
   const [linkError, setLinkError] = useState(null);
   const [reviewError, setReviewError] = useState(null);
   const [detailsError, setDetailsError] = useState(null);
@@ -387,6 +389,25 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   window.open(`/api/permits/${permit.id}/certificate-of-occupancy${force}`, '_blank', 'noopener,noreferrer');
                 },
               },
+              {
+                key: 'delete',
+                label: 'Delete Permit',
+                hidden: !isManager || !onDeleted,
+                onClick: async () => {
+                  if (!(await confirmAction({
+                    message: `Delete permit ${permit.permit_number}? Its documents, fees and history are deleted permanently. To keep the record, set its status to Denied or Closed instead.`,
+                    confirmLabel: 'Delete',
+                    danger: true,
+                  }))) return;
+                  try {
+                    await api(`/api/permits/${permit.id}`, { method: 'DELETE' });
+                    showToast(`Deleted ${permit.permit_number}`, 'ok');
+                    onDeleted(permit);
+                  } catch (err) {
+                    showToast(err.message, 'error');
+                  }
+                },
+              },
             ]}
           />
         </div>
@@ -483,6 +504,11 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
           </div>
         );
       })()}
+
+      {isManager && <PermitNextStep key={permit.id} permit={permit} onUpdated={onUpdated} onOpenFees={() => setTab('fees')} />}
+      {!isManager && permit.status === 'needs_info' && (
+        <ApplicantChangesPanel permit={permit} onUpdated={onUpdated} onOpenDocuments={() => setTab('documents')} />
+      )}
 
       {isManager && sendReviewOpen && (
         <form

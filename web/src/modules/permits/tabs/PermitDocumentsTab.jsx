@@ -132,7 +132,7 @@ export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
       {uploadError && <div className="error-msg" role="alert">{uploadError}</div>}
       {permit.status === 'needs_info' && (
         <div className="muted" style={{ fontSize: '.82rem', marginTop: '.4rem' }}>
-          Revisions requested — uploads default to Round {docRound} (v{docRound}).
+          Revisions requested — uploads default to Round {docRound} (v{docRound}).{!isManager && ' When you are done, choose Send Back to City at the top of this page.'}
         </div>
       )}
     </div>

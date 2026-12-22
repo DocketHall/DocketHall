@@ -1101,6 +1101,31 @@ def _build_payment_context(conn, permit: dict) -> dict:
     }
 
 
+def _payment_amount_text(permit: dict) -> str:
+    summary = permit.get("fee_summary") or {}
+    if summary.get("payments_cents") or summary.get("waivers_cents"):
+        return f"${int(summary.get('balance_due_cents') or 0) / 100:,.2f}"
+    return (permit.get("fee_amount") or "").strip()
+
+
+def _payment_instruction_lines(pay_ctx: dict) -> list[str]:
+    lines = []
+    if pay_ctx.get("stripe_enabled"):
+        lines.append("Please sign in to DocketHall to pay online by card.")
+    elif pay_ctx.get("pay_url"):
+        lines.append(f"Pay online: {pay_ctx['pay_url']}")
+    if pay_ctx.get("instructions"):
+        lines.append(f"Payment Instructions: {pay_ctx['instructions']}")
+    return lines
+
+
+def payment_request_text(permit: dict, pay_ctx: dict) -> str:
+    """A payment request to include in another applicant email, or "" when nothing is payable."""
+    if not pay_ctx.get("payable"):
+        return ""
+    return "\n\n".join([f"Amount due: {_payment_amount_text(permit)}", *_payment_instruction_lines(pay_ctx)])
+
+
 def escrow_notice(permit: dict) -> str:
     """A paragraph for applicant emails about an escrow deposit still owed, or ""."""
     due = int((permit.get("fee_summary") or {}).get("escrow_due_cents") or 0)
@@ -1121,21 +1146,13 @@ def _send_permit_payment_request(
     if not applicant_email or not pay_ctx.get("payable"):
         return
     pnum = permit.get("permit_number") or f"#{permit.get('id')}"
-    summary = permit.get("fee_summary") or {}
-    if not balance_due_text and (summary.get("payments_cents") or summary.get("waivers_cents")):
-        balance_due_text = f"${int(summary.get('balance_due_cents') or 0) / 100:,.2f}"
-    amt_label = balance_due_text or (permit.get("fee_amount") or "").strip()
+    amt_label = balance_due_text or _payment_amount_text(permit)
     lines = [
         f"A fee of {amt_label} has been assessed for your permit application {pnum} "
         f"({permit.get('permit_type_name', '')} — {permit.get('permit_use_name', '')}) "
         f"for {permit.get('property_address', '')}.",
+        *_payment_instruction_lines(pay_ctx),
     ]
-    if pay_ctx.get("stripe_enabled"):
-        lines.append("Please sign in to DocketHall to pay online by card.")
-    elif pay_ctx.get("pay_url"):
-        lines.append(f"Pay online: {pay_ctx['pay_url']}")
-    if pay_ctx.get("instructions"):
-        lines.append(f"Payment Instructions: {pay_ctx['instructions']}")
     send_direct_email(
         [applicant_email],
         f"[DocketHall] Payment Request for Permit {pnum}: {amt_label}",
@@ -1473,10 +1490,12 @@ def apply_permit_status_change(
         "status": new_status,
         "changed": changed,
         "applicant_email": _resolve_applicant_email(conn, permit),
+        # Applicants see the review notes on the permit; the email carries them when they need to act on them.
+        "applicant_note": notes or (permit["review_notes"] if new_status in ("needs_info", "denied") else "") or "",
     }
 
 
-def notify_permit_status_change(change: dict, *, request: Request | None = None) -> None:
+def notify_permit_status_change(change: dict, *, request: Request | None = None, payment_text: str = "") -> None:
     """Send the webhook and applicant email for a committed `apply_permit_status_change` result."""
     if not change.get("changed"):
         return
@@ -1488,44 +1507,76 @@ def notify_permit_status_change(change: dict, *, request: Request | None = None)
     )
     if change.get("applicant_email"):
         label = change["status"].replace("_", " ")
+        paragraphs = [f"Your permit application {change['permit_number']} ({change['property_address']}) status was updated to '{label}'."]
+        if change.get("applicant_note"):
+            paragraphs.append(f"Notes from the city:\n{change['applicant_note']}")
+        if change["status"] == "needs_info":
+            paragraphs.append("Open the application under My Permits to correct it, add documents and send it back.")
+        if payment_text:
+            paragraphs.append(payment_text)
         send_direct_email(
             [change["applicant_email"]],
             f"[DocketHall] Permit {change['permit_number']} Status Updated: {label.title()}",
-            f"Your permit application {change['permit_number']} ({change['property_address']}) status was updated to '{label}'.",
+            "\n\n".join(paragraphs),
             link_path="/app#my-permits",
             request=request,
         )
 
 
+def _auto_issue_blocker(conn, permit: dict, type_template: Any) -> str:
+    """Why a paid permit still needs a person before it is issued, or ""."""
+    try:
+        _enforce_status_gates(conn, permit, "issued")
+    except HTTPException as exc:
+        return str(exc.detail)
+    # Every permit gets a default step; only steps the city set up or assigned to someone hold it back.
+    has_own_steps = isinstance(type_template, list) and bool(type_template)
+    waiting = [
+        s["step_name"]
+        for s in permit["workflow_steps"]
+        if s["status"] in ("pending", "in_progress", "revisions_required") and (has_own_steps or s["assigned_to"])
+    ]
+    if waiting:
+        return f"Review not finished: {', '.join(waiting)}"
+    if permit["contractor_id"] is None and (permit["contractor_name"] or permit["contractor_license"]):
+        if not _check_contractor_compliance(conn, permit["contractor_license"])["matched"]:
+            return "The contractor is not in the city's contractor registry."
+    return ""
+
+
 def _maybe_auto_issue_permit(conn, permit_id: int, actor_username: str) -> bool:
     row = conn.execute(
-        "SELECT p.status, p.payment_status, p.permit_type_id, pt.pricing_mode, pt.auto_issue_on_payment "
+        "SELECT p.status, p.payment_status, p.permit_type_id, pt.pricing_mode, pt.auto_issue_on_payment, pt.workflow_template "
         "FROM permits p LEFT JOIN permit_types pt ON pt.id = p.permit_type_id "
         "WHERE p.id = %s",
         (permit_id,),
     ).fetchone()
     if not row:
         return False
-    cur_status, pay_status, type_id, pricing_mode, auto_issue = row
+    cur_status, pay_status, type_id, pricing_mode, auto_issue, type_template = row
     if (
         pricing_mode == "fixed_instant"
         and bool(auto_issue)
         and pay_status == "paid"
         and cur_status in ("submitted", "under_review", "in_review", "approved")
     ):
-        try:
-            _enforce_status_gates(conn, _get_permit_or_404(conn, permit_id), "issued")
-        except HTTPException as exc:
+        blocker = _auto_issue_blocker(conn, _get_permit_or_404(conn, permit_id), type_template)
+        if blocker:
             conn.execute(
                 "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
                 "VALUES (%s, 'Auto-Issue Held', %s, %s)",
-                (permit_id, actor_username, f"Payment received, but staff must issue this permit: {exc.detail}"),
+                (permit_id, actor_username, f"Payment received, but staff must issue this permit: {blocker}"),
             )
             return False
         conn.execute(
             "UPDATE permits SET status = 'issued', issued_at = COALESCE(issued_at, now()), "
             "expires_at = COALESCE(expires_at, %s), updated_at = now() WHERE id = %s",
             (_expiration_for_rule(conn, type_id), permit_id),
+        )
+        conn.execute(
+            "UPDATE permit_workflow_steps SET status = 'na', completed_at = now() "
+            "WHERE permit_id = %s AND status IN ('pending', 'in_progress')",
+            (permit_id,),
         )
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "

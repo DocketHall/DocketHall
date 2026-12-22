@@ -24,6 +24,7 @@ import { InlineEditable } from '../../../core/InlineEditable.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import RequestChangesForm from '../RequestChangesForm.jsx';
 
 export function outstandingReviewTags(permit) {
   const steps = permit?.workflow_steps || [];
@@ -53,11 +54,13 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
   const [msgInternal, setMsgInternal] = useState(false);
   const [feedMode, setFeedMode] = useState('messages'); // 'messages' | 'all'
   const [busy, setBusy] = useState(false);
+  const [changesStepId, setChangesStepId] = useState(null);
   const showToast = useToast();
 
   const workflow = permit.workflow_steps || [];
   const messages = useMemo(() => permit.messages || [], [permit.messages]);
   const logs = useMemo(() => permit.activity_log || [], [permit.activity_log]);
+  const changesStep = workflow.find((w) => w.id === changesStepId);
   const activeReviews = workflow.filter((w) => w.status === 'in_progress');
 
   const combinedFeed = useMemo(() => {
@@ -73,6 +76,11 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
   }, [feedMode, isManager, messages, logs]);
 
   async function patchStepStatus(stepId, nextStatus) {
+    // The applicant has to be told what to change.
+    if (nextStatus === 'revisions_required') {
+      setChangesStepId(stepId);
+      return;
+    }
     setBusy(true);
     try {
       const updated = await api(`/api/permits/${permit.id}/workflow/${stepId}`, {
@@ -148,6 +156,13 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {isManager && changesStep && (
+          <div style={{ marginBottom: '1rem' }}>
+            <strong>Request changes: {changesStep.step_name}</strong>
+            <RequestChangesForm key={changesStep.id} permit={permit} step={changesStep} onUpdated={onUpdated} onClose={() => setChangesStepId(null)} />
           </div>
         )}
 

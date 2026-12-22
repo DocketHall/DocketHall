@@ -27,9 +27,7 @@ WORKFLOW_STATUSES = ("pending", "in_progress", "approved", "revisions_required",
 INSPECTION_RESULTS = ("scheduled", "passed", "failed", "partial", "cancelled")
 
 DEFAULT_WORKFLOW_TEMPLATE = [
-    {"step_name": "Zoning Tech Completeness Check", "department": "Zoning", "assigned_to": ""},
-    {"step_name": "Planner / Engineer Review", "department": "Planning & Engineering", "assigned_to": ""},
-    {"step_name": "Final Staff Approval", "department": "Permits", "assigned_to": ""},
+    {"step_name": "Staff Review & Approval", "department": "Permits", "assigned_to": ""},
 ]
 DEFAULT_LICENSE_WORKFLOW_TEMPLATE = [
     {"step_name": "Staff Review & Approval", "department": "Permits", "assigned_to": ""},

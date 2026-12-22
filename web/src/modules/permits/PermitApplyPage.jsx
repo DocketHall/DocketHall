@@ -83,6 +83,8 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
   const [submitting, setSubmitting] = useState(false);
   const [draftId, setDraftId] = useState(null);
   const [draftNumber, setDraftNumber] = useState('');
+  const [correcting, setCorrecting] = useState(false); // the city asked for changes to this application
+  const [correctingName, setCorrectingName] = useState('');
   const [submittedPermit, setSubmittedPermit] = useState(null);
   const [err, setErr] = useState('');
   const [projectGoal, setProjectGoal] = useState('');
@@ -143,7 +145,9 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
         sessionStorage.removeItem('dockethall_permit_draft_id');
         api(`/api/permits/${Number(draftRaw)}`)
           .then((d) => {
-            if (d && d.status === 'draft') {
+            if (d && ['draft', 'needs_info'].includes(d.status)) {
+              setCorrecting(d.status === 'needs_info');
+              setCorrectingName(`${d.permit_type_name}: ${d.permit_use_name}`);
               setDraftId(d.id);
               setDraftNumber(d.permit_number || '');
               if (d.permit_type_id) setTypeId(String(d.permit_type_id));
@@ -319,18 +323,18 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
         try {
           await api(`/api/permits/${saved.id}/documents`, { method: 'POST', body: fd });
         } catch (error) {
-          throw new Error(`"${item.file.name}" could not be uploaded: ${error.message} Your application is saved as draft ${saved.permit_number}. Remove the file or try again.`, { cause: error });
+          throw new Error(`"${item.file.name}" could not be uploaded: ${error.message} Your ${correcting ? 'changes to' : 'application is saved as draft'} ${saved.permit_number}${correcting ? ' are saved' : ''}. Remove the file or try again.`, { cause: error });
         }
         setQueuedDocs((prev) => prev.filter((q) => q !== item));
       }
       if (!asDraft && (draftId || queuedDocs.length > 0)) {
-        saved = await api(`/api/permits/${saved.id}/submit`, { method: 'POST' });
+        saved = await api(`/api/permits/${saved.id}/${correcting ? 'resubmit' : 'submit'}`, { method: 'POST' });
         setSubmittedPermit(saved);
       }
       showToast(
         asDraft
-          ? `Draft ${saved.permit_number} saved`
-          : `Permit ${saved.permit_number} submitted`,
+          ? (correcting ? `Changes to ${saved.permit_number} saved; send it back when you are done` : `Draft ${saved.permit_number} saved`)
+          : `Permit ${saved.permit_number} ${correcting ? 'sent back to the city' : 'submitted'}`,
         'ok',
       );
       onNavigate('#my-permits');
@@ -350,7 +354,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
     <section ref={keepRef} id="section-permits-apply">
       <div className="between" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>
-          {draftId ? `Resume Draft ${draftNumber}` : 'Apply for a Permit'}
+          {correcting ? `Correct Application ${draftNumber}` : draftId ? `Resume Draft ${draftNumber}` : 'Apply for a Permit'}
         </h1>
         <a href="/permits" target="_blank" rel="noreferrer" className="btn sm">View Public Permits Page<span className="sr-only"> (opens in new tab)</span></a>
       </div>
@@ -372,7 +376,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
 
       <div className="permit-apply-layout">
       <div className="card" style={{ overflow: 'visible', marginBottom: 0 }}>
-        <div style={{ marginBottom: '1rem', paddingBottom: '.9rem', borderBottom: '1px solid var(--cd-border)' }}>
+        {!correcting && <div style={{ marginBottom: '1rem', paddingBottom: '.9rem', borderBottom: '1px solid var(--cd-border)' }}>
           <h2 style={{ margin: '0 0 .35rem', fontSize: '1.05rem' }}>What Are You Trying to Do?</h2>
           <p className="muted" style={{ margin: '0 0 .65rem', fontSize: '.86rem' }}>
             Pick a project category or describe what you are building — we will show the permits that fit.
@@ -472,9 +476,15 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
               {goalHint}
             </div>
           )}
-        </div>
+        </div>}
         <form onSubmit={handleSubmit}>
-          <div className="row" style={{ marginBottom: '.85rem' }}>
+          {correcting && (
+            <p style={{ marginTop: 0 }}>
+              <strong>{correctingName}</strong>
+              <span className="muted"> · To change the permit type, contact the city.</span>
+            </p>
+          )}
+          {!correcting && <div className="row" style={{ marginBottom: '.85rem' }}>
             <div className="field" style={{ flex: 1, minWidth: '220px' }}>
               <label htmlFor="permit-type-sel">Permit Type (required)</label>
               <select
@@ -503,7 +513,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                 ))}
               </select>
             </div>
-          </div>
+          </div>}
 
           {selectedType?.sold_by_spot && (
             <div role="alert" style={{ marginBottom: '.85rem' }}>
@@ -903,7 +913,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.6rem' }}>
             <BusyButton type="submit" className="btn primary" busy={submitting} unavailable={selectedType?.sold_by_spot}>
-              {submitting ? 'Submitting…' : 'Submit Permit Application'}
+              {submitting ? 'Submitting…' : correcting ? 'Send Back to City' : 'Submit Permit Application'}
             </BusyButton>
             <BusyButton
               type="button"
@@ -912,7 +922,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
               unavailable={selectedType?.sold_by_spot}
               onClick={() => saveOrSubmit(true)}
             >
-              {submitting ? 'Saving…' : 'Save Draft'}
+              {submitting ? 'Saving…' : correcting ? 'Save for Later' : 'Save Draft'}
             </BusyButton>
           </div>
           {err && <div className="error-msg" role="alert">{err}</div>}
