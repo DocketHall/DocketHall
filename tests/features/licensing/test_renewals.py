@@ -20,15 +20,29 @@ from __future__ import annotations
 import unittest
 from unittest.mock import MagicMock, patch
 
+import pytest
 from fastapi import HTTPException
 
-from tests.support.paths import REPO
+from tests.support.payments import ok
+from tests.support.permits import catch_mail, limit_rates, make_expiring_license
 
-ROOT = REPO
+
+def test_a_renewal_notice_shows_the_fee_with_one_dollar_sign(admin_client, applicant_client, monkeypatch):
+    make_expiring_license(admin_client, applicant_client)
+    mail = catch_mail(monkeypatch)
+    ok(admin_client.post("/api/permits/renewals/generate", json={}))
+    body, = [body for _, _, body in mail if "Renewal Fee" in body]
+    assert "Renewal Fee: $100.00\n" in body
+
+
+@pytest.mark.parametrize("path", ["contractors/send-reminders", "compliance-programs/send-reminders", "reports/send-daily-digest"])
+def test_bulk_mail_cannot_be_sent_twice_in_a_row(admin_client, monkeypatch, path):
+    limit_rates(monkeypatch)
+    assert [admin_client.post(f"/api/permits/{path}").status_code for _ in range(2)] == [200, 429]
 
 
 class RenewalsTests(unittest.TestCase):
-    def test_renewals_generate_validates_positive_fees_and_no_double_dollar(self):
+    def test_renewals_generate_validates_positive_fees_and_fees(self):
         from app.permits.fees_and_renewals import RenewalsGenerateIn
 
         ok = RenewalsGenerateIn(
@@ -44,10 +58,7 @@ class RenewalsTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 RenewalsGenerateIn(default_license_fee=bad)
 
-        src = (ROOT / "api" / "app" / "permits" / "fees_and_renewals.py").read_text(encoding="utf-8")
-        self.assertNotIn("Renewal Fee: ${amt}", src)
-
-    def test_bulk_reminders_require_not_demo_mode_and_cooldown(self):
+    def test_bulk_reminders_require_not_demo_mode(self):
         from app.permits.compliance import send_compliance_program_reminders, send_contractor_renewal_reminders
 
         for fn in (send_contractor_renewal_reminders, send_compliance_program_reminders):
@@ -55,7 +66,3 @@ class RenewalsTests(unittest.TestCase):
                 with self.assertRaises(HTTPException) as ctx:
                     fn(MagicMock(), {"username": "admin", "role": "admin"})
                 self.assertEqual(ctx.exception.status_code, 403)
-
-        comp_src = (ROOT / "api" / "app" / "permits" / "compliance.py").read_text(encoding="utf-8")
-        self.assertIn("permits_contractor_reminders", comp_src)
-        self.assertIn("permits_compliance_reminders", comp_src)

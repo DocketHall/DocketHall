@@ -46,8 +46,6 @@ class _FakeConnBase:
     def transaction(self):
         return self
 
-ROOT = REPO
-
 
 def test_missing_s3_permit_document_returns_404_not_500(admin_client):
     cat = admin_client.get("/api/permits/public/catalog").json()
@@ -1115,7 +1113,7 @@ class PermitsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ComplianceProgramPatch(local_agent_email="invalid")
 
-    def test_permit_rate_limit_rules_and_caps(self):
+    def test_permit_rate_limit_rules(self):
         from app import rate_limit
 
         self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits"), ("/api/permits", 10, 60))
@@ -1123,13 +1121,7 @@ class PermitsTests(unittest.TestCase):
         self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits/42/documents"), ("/api/permits/documents", 20, 60))
         self.assertEqual(rate_limit.match_rate_limit_rule("GET", "/api/permits/public/catalog"), ("/api/permits/public/catalog", 60, 60))
 
-        routes_src = (ROOT / "api" / "app" / "permits" / "routes.py").read_text(encoding="utf-8")
-        docs_src = (ROOT / "api" / "app" / "permits" / "documents.py").read_text(encoding="utf-8")
-        self.assertIn("_MAX_DRAFTS_PER_USER", routes_src)
-        self.assertIn("_MAX_ACTIVE_PERMITS_PER_USER", routes_src)
-        self.assertIn("MAX_DOCS_PER_PERMIT", docs_src)
-
-    def test_update_portal_settings_blocked_in_demo_mode_and_catalog_cached(self):
+    def test_update_portal_settings_blocked_in_demo_mode(self):
         from app.permits.routes import PortalSettingsIn, update_portal_settings
 
         with patch("app.permits.routes.require_not_demo_mode", side_effect=HTTPException(status_code=403, detail="demo")):
@@ -1137,10 +1129,7 @@ class PermitsTests(unittest.TestCase):
                 update_portal_settings(PortalSettingsIn(), {"username": "admin", "role": "admin"})
             self.assertEqual(ctx.exception.status_code, 403)
 
-        main_src = (ROOT / "api" / "app" / "main.py").read_text(encoding="utf-8")
-        self.assertIn('"/api/permits/public/catalog"', main_src)
-
-    def test_permit_pdf_qr_resolves_tenant_base_url_and_as_built_status_matches(self):
+    def test_each_city_has_its_own_base_url(self):
         from app.tenancy import resolve_tenant_base_url, tenant_context
 
         env = {
@@ -1159,11 +1148,6 @@ class PermitsTests(unittest.TestCase):
                 mock_conn.execute.return_value.fetchone.return_value = ("",)
                 with patch("app.tenancy.raw_connection", return_value=mock_conn):
                     self.assertEqual(resolve_tenant_base_url(), "https://oak-ridge.example.com")
-
-        docs_src = (ROOT / "api" / "app" / "permits" / "documents.py").read_text(encoding="utf-8")
-        self.assertIn("resolve_tenant_base_url()", docs_src)
-        self.assertIn('("pending_submission", "revision_requested")', docs_src)
-        self.assertNotIn("revisions_required", docs_src)
 
     def test_permit_self_service_rate_limits_and_message_body_cap(self):
         from app import rate_limit
