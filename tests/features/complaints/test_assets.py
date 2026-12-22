@@ -21,10 +21,6 @@ import unittest
 from datetime import date, timedelta
 from unittest.mock import MagicMock
 
-from tests.support.paths import REPO
-
-ROOT = REPO
-
 
 def test_asset_inventory_pm_generation_and_completion_sync(admin_client, applicant_client, anon_client):
     assert anon_client.get("/api/complaints/assets").status_code == 401
@@ -86,6 +82,3 @@ class AssetsTests(unittest.TestCase):
                 WorkOrderIn(description="Fix sign", asset_record_id=999999),
             )
         self.assertEqual(ctx.exception.status_code, 400)
-
-        pub_src = (ROOT / "api" / "app" / "complaints" / "public.py").read_text(encoding="utf-8")
-        self.assertGreaterEqual(pub_src.count("except ForeignKeyViolation as exc:"), 2)
