@@ -56,6 +56,7 @@ from .schema import (
 )
 from .helpers import *  # noqa: F401,F403
 from .helpers import (
+    _final_category_names,
     _is_council_finalized,
     _load_agenda,
     _load_preferences,
@@ -342,6 +343,15 @@ _STANDALONE_PDF_KINDS = {
 }
 
 
+def _in_final_category(conn, agenda_id: int) -> bool:
+    """Whether the agenda's category is marked as final now, even if it was not when the agenda was put there.
+
+    Only for protecting files: `_is_council_finalized` alone decides what the public can open.
+    """
+    row = conn.execute("SELECT status FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
+    return bool(row) and row[0] in _final_category_names(conn)
+
+
 def _upload_standalone_agenda_pdf(
     agenda_id: int,
     file: UploadFile,
@@ -376,7 +386,7 @@ def _upload_standalone_agenda_pdf(
         if not pre:
             raise HTTPException(status_code=404, detail="Agenda not found")
         if user.get("role") != "admin":
-            if kind == "packet" and _is_council_finalized(conn, agenda_id):
+            if kind == "packet" and (_is_council_finalized(conn, agenda_id) or _in_final_category(conn, agenda_id)):
                 raise HTTPException(status_code=409, detail="Finalized agenda packet PDF can only be replaced by an administrator")
             if kind == "minutes" and (pre[2] or "") == "approved":
                 raise HTTPException(status_code=409, detail="Approved minutes PDF can only be replaced by an administrator")
@@ -405,7 +415,7 @@ def _upload_standalone_agenda_pdf(
             if not row:
                 raise HTTPException(status_code=404, detail="Agenda not found")
             if user.get("role") != "admin":
-                if kind == "packet" and _is_council_finalized(conn, agenda_id):
+                if kind == "packet" and (_is_council_finalized(conn, agenda_id) or _in_final_category(conn, agenda_id)):
                     raise HTTPException(status_code=409, detail="Finalized agenda packet PDF can only be replaced by an administrator")
                 if kind == "minutes" and (row[1] or "") == "approved":
                     raise HTTPException(status_code=409, detail="Approved minutes PDF can only be replaced by an administrator")
@@ -447,7 +457,7 @@ def _clear_standalone_agenda_pdf(
         if not row:
             raise HTTPException(status_code=404, detail="Agenda not found")
         if user.get("role") != "admin":
-            if kind == "packet" and _is_council_finalized(conn, agenda_id):
+            if kind == "packet" and (_is_council_finalized(conn, agenda_id) or _in_final_category(conn, agenda_id)):
                 raise HTTPException(status_code=409, detail="Finalized agenda packet PDF can only be reverted by an administrator")
             if kind == "minutes" and (row[3] or "") == "approved":
                 raise HTTPException(status_code=409, detail="Approved minutes PDF can only be reverted by an administrator")
