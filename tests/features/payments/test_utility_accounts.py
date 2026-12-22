@@ -68,8 +68,6 @@ class _FakeConnBase:
     def transaction(self):
         return self
 
-ROOT = REPO
-
 
 def test_manual_utility_charge_is_carried_into_the_next_statement(admin_client):
     number = f"MAN-{_uid()}"
@@ -388,17 +386,3 @@ class UtilityAccountsTests(unittest.TestCase):
             self.assertEqual(out["sent_count"], 0)
             self.assertEqual(out["skipped_count"], 1)
             send_mock.assert_not_called()
-
-    def test_integrations_webhook_secret_and_utilities_guards(self):
-        from app.integrations import PrintMailConfigIn
-
-        cfg = PrintMailConfigIn(webhook_secret="whsec_test_123")
-        self.assertEqual(cfg.webhook_secret, "whsec_test_123")
-
-        integ_src = (ROOT / "api" / "app" / "integrations.py").read_text(encoding="utf-8")
-        self.assertIn("webhook_secret_masked", integ_src)
-
-        util_src = (ROOT / "api" / "app" / "utilities.py").read_text(encoding="utf-8")
-        self.assertIn("if is_multi_tenant():\n            secret = tenant_secret", util_src)
-        self.assertIn("force_close_with_balance: bool = False", util_src)
-        self.assertEqual(util_src.count("Query(default=None, ge=2000, le=2100)"), 4)

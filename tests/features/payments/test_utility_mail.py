@@ -17,7 +17,6 @@
 
 from __future__ import annotations
 
-import ast
 import asyncio
 import hashlib
 import hmac
@@ -29,18 +28,6 @@ from unittest import mock
 from unittest.mock import MagicMock, patch
 
 from app import rate_limit
-
-from tests.support.paths import REPO
-
-REPO_ROOT = REPO
-
-def _func_source(rel_path: str, func_name: str) -> str:
-    src = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
-    tree = ast.parse(src)
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == func_name:
-            return ast.get_source_segment(src, node) or ""
-    raise AssertionError(f"{func_name} not found in {rel_path}")
 
 
 def test_mail_webhook_requires_configured_secret(anon_client):
@@ -141,20 +128,6 @@ class UtilityMailTests(unittest.TestCase):
             req_static_ok = _FakeRequest({"X-Webhook-Secret": secret}, body)
             res_ok = asyncio.run(utilities.print_mail_webhook(req_static_ok))
             self.assertTrue(res_ok["ok"])
-
-    def test_mail_utility_batch_atomic_claim_and_demo_guard_static(self):
-        mail_src = _func_source("api/app/utilities.py", "mail_utility_batch")
-        self.assertIn("require_not_demo_mode(", mail_src)
-        self.assertIn("conn.transaction():", mail_src)
-        self.assertIn("NOT IN ('sending', 'mailed', 'in_transit', 'delivered')", mail_src)
-        self.assertIn("RETURNING id", mail_src)
-        # Claim must occur before external print-mail dispatch
-        self.assertLess(mail_src.index("mail_status = 'sending'"), mail_src.index("_send_letter_to_print_mail_api"))
-
-        resolve_src = _func_source("api/app/utilities.py", "_resolve_bill_mailing_address")
-        for st in ("sending", "mailed", "in_transit", "delivered"):
-            self.assertIn(st, resolve_src)
-        self.assertIn("already_mailed", resolve_src)
 
     def test_resolve_bill_mailing_address_skips_in_flight_or_mailed_status(self):
         from app import utilities

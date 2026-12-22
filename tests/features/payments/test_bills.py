@@ -17,7 +17,6 @@
 
 from __future__ import annotations
 
-import ast
 import unittest
 import uuid
 
@@ -27,7 +26,7 @@ from app.payments import bills as bills_mod
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from tests.support.paths import REPO
+from tests.support.payments import account, make_account, make_bill, ok, sql
 
 
 def _uid() -> str:
@@ -38,23 +37,6 @@ def _create_bill(client, **over) -> dict:
     res = client.post("/api/payments/bills", json=body)
     assert res.status_code == 201, res.text
     return res.json()
-
-REPO_ROOT = REPO
-
-REPO_ROOT_2 = REPO
-
-APP_ROOT = REPO_ROOT_2 / "api" / "app"
-
-def _parse_file(rel_path: str) -> tuple[str, ast.Module]:
-    path = APP_ROOT / rel_path
-    src = path.read_text(encoding="utf-8")
-    return src, ast.parse(src, filename=str(path))
-
-def _find_func(tree: ast.Module, name: str) -> ast.FunctionDef | ast.AsyncFunctionDef:
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name:
-            return node
-    raise AssertionError(f"Function {name!r} not found")
 
 
 @pytest.mark.parametrize(
@@ -140,6 +122,44 @@ def test_public_bill_lookup_redacts_statement_meta_pii_and_citation_contest_no_o
     assert c2.status_code == 409
 
 
+@pytest.mark.parametrize("status", ["paid", "certified_to_tax", "rolled_over"])
+def test_the_money_on_a_settled_bill_cannot_be_changed(admin_client, status):
+    bill = make_bill(admin_client)
+    url = f"/api/payments/bills/{bill['id']}"
+    sql("UPDATE municipal_bills SET payment_status = %s WHERE id = %s", status, bill["id"])
+    for change in ({"amount_due": "1"}, {"amount_paid": "1"}, {"payment_status": "unpaid"}, {"line_items": []}, {"bill_type": "misc"}):
+        res = admin_client.patch(url, json=change)
+        assert res.status_code == 409 and status in res.json()["detail"], change
+    assert admin_client.delete(url).status_code == 409
+    ok(admin_client.patch(url, json={"notes": "Called the customer"}))
+
+
+@pytest.mark.parametrize(("status", "words"), [("certified_to_tax", "property taxes"), ("rolled_over", "rolled-over")])
+def test_money_on_a_bill_moved_elsewhere_cannot_be_refunded(admin_client, status, words):
+    bill = make_bill(admin_client)
+    sql("UPDATE municipal_bills SET payment_status = %s, amount_paid = '$50.00' WHERE id = %s", status, bill["id"])
+    res = admin_client.post(f"/api/payments/bills/{bill['id']}/refund", json={"refund_amount": "10"})
+    assert res.status_code == 409 and words in res.json()["detail"]
+
+
+@pytest.mark.parametrize("change", [
+    {"amount_due": "-5"}, {"amount_due": "0"}, {"amount_due": "$10 + $20"}, {"amount_paid": "-5"}, {"amount_paid": "lots"},
+    {"due_date": "2026-02-30"}, {"dispute_status": "maybe"},
+])
+def test_a_bill_cannot_be_changed_to_nonsense(admin_client, change):
+    bill = make_bill(admin_client)
+    assert admin_client.patch(f"/api/payments/bills/{bill['id']}", json=change).status_code == 400
+    assert sql("SELECT amount_due, amount_paid, due_date, dispute_status FROM municipal_bills WHERE id = %s", bill["id"]) == ("$100.00", "", "", "")
+
+
+def test_the_account_balance_follows_a_deleted_bill(admin_client):
+    made = make_account(admin_client)
+    bill = make_bill(admin_client, bill_type="utility", account_number=made["account_number"])
+    assert account(made["id"])["previous_balance"] == 100
+    ok(admin_client.delete(f"/api/payments/bills/{bill['id']}"))
+    assert account(made["id"])["previous_balance"] == 0
+
+
 class BillsTests(unittest.TestCase):
     def test_row_to_bill_public_uses_strict_meta_allowlist(self):
         from app.payments.bills import _row_to_bill
@@ -175,19 +195,6 @@ class BillsTests(unittest.TestCase):
         self.assertFalse(bills_mod._matches_bill_verify(fake_row, "55001"))
         self.assertTrue(bills_mod._matches_bill_verify(fake_row, "Doe"))
         self.assertFalse(bills_mod._matches_bill_verify(fake_row, "999"))
-
-    def test_bill_payment_refund_and_patch_guards(self):
-        src, tree = _parse_file("payments/bills.py")
-
-        pay_src = ast.get_source_segment(src, _find_func(tree, "apply_bill_payment")) or ""
-        self.assertIn('("paid", "waived", "refunded", "rolled_over", "certified_to_tax")', pay_src)
-
-        ref_src = ast.get_source_segment(src, _find_func(tree, "record_bill_refund")) or ""
-        self.assertIn('== "certified_to_tax"', ref_src)
-
-        upd_src = ast.get_source_segment(src, _find_func(tree, "update_bill")) or ""
-        self.assertIn("_TERMINAL_BILL_STATUSES", upd_src)
-        self.assertIn("_VALID_DISPUTE_STATUSES", upd_src)
 
     def test_parse_cents_sums_composite_deposit_fees(self):
         from app.payments.schema import _parse_cents
@@ -247,17 +254,3 @@ class BillsTests(unittest.TestCase):
         self.assertEqual(_parse_cents("-$50.00"), 0)
         self.assertEqual(_parse_cents("-50.00"), 0)
         self.assertEqual(_parse_cents("Ages 6+ (12 sessions)"), 0)
-
-
-class Bills2Tests(unittest.TestCase):
-    def _read(self, rel_path: str) -> str:
-        return (REPO_ROOT / rel_path).read_text(encoding="utf-8")
-
-    def test_bills_validate_amounts_sync_utility_balances_and_guard_paid_deletes(self):
-        """bills.py must validate patched amounts, sync utility balances on update/refund/delete, and protect paid bills."""
-        src = self._read("api/app/payments/bills.py")
-        self.assertIn("def _validate_bill_amount(", src)
-        self.assertIn('_validate_bill_amount(body.amount_due, field_name="amount_due"', src)
-        self.assertIn('_validate_bill_amount(body.amount_paid, field_name="amount_paid"', src)
-        self.assertIn("Cannot delete a paid, rolled-over, or tax-certified bill", src)
-        self.assertGreaterEqual(src.count("sync_utility_account_balance("), 5)
