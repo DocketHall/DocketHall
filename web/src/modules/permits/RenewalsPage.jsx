@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { api, formatDateOnly } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
@@ -25,6 +25,8 @@ import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 
+const NOTHING = { summary: { total: 0, business_licenses: 0, compliance_programs: 0, contractors: 0 }, items: [] };
+
 export default function RenewalsPage() {
   const keepRef = useKeepFocus();
   const [days, setDays] = useState(60);
@@ -32,25 +34,27 @@ export default function RenewalsPage() {
   const [complianceFee, setComplianceFee] = useState('75.00');
   const [contractorFee, setContractorFee] = useState('100.00');
   const [sendEmails, setSendEmails] = useState(true);
-  const [data, setData] = useState({
-    summary: { total: 0, business_licenses: 0, compliance_programs: 0, contractors: 0 },
-    items: [],
-  });
+  const [data, setData] = useState(NOTHING);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [generating, setGenerating] = useState(false);
   const toast = useToast();
+  const seqRef = useRef(0);
 
   const load = useCallback(async () => {
+    const seq = ++seqRef.current;
     setLoading(true);
     try {
       const res = await api(`/api/permits/renewals/upcoming?days=${days}`);
-      setData(res || { summary: { total: 0, business_licenses: 0, compliance_programs: 0, contractors: 0 }, items: [] });
+      if (seq !== seqRef.current) return;
+      setData(res || NOTHING);
       setLoadError('');
     } catch (err) {
+      if (seq !== seqRef.current) return;
+      setData(NOTHING); // bills are never made from the list of another window
       setLoadError(err.message || 'Failed to load upcoming renewals');
     } finally {
-      setLoading(false);
+      if (seq === seqRef.current) setLoading(false);
     }
   }, [days]);
 

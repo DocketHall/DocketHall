@@ -43,6 +43,16 @@ import { usePageTitle } from '../../core/pageTitle.js';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import FormError from '../../core/FormError.jsx';
 
+/** Whether the latest inspection of every kind passed. Cancelled ones do not count. */
+function allInspectionsPassed(inspections) {
+  const latest = {};
+  for (const i of inspections) {
+    if (i.result !== 'cancelled') latest[(i.inspection_type || '').trim().toLowerCase()] = i.result;
+  }
+  const results = Object.values(latest);
+  return results.length > 0 && results.every((x) => x === 'passed');
+}
+
 export default function PermitDetailWorkspace({ permit, isManager = false, inspectionsEnabled = true, onUpdated, onDeleted, onBack }) {
   const [linkError, setLinkError] = useState(null);
   const [reviewError, setReviewError] = useState(null);
@@ -281,8 +291,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
   const readyForCloseout = (
     isManager
     && permit.status === 'issued'
-    && inspections.length > 0
-    && inspections.every((i) => i.result === 'passed')
+    && allInspectionsPassed(inspections)
   );
 
   const escrowBalance = Number(permit.fee_summary?.escrow_held_cents || 0) / 100;
@@ -371,12 +380,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                 label: 'Certificate of Occupancy PDF',
                 hidden: !(permit.status === 'issued' || permit.status === 'closed'),
                 onClick: async () => {
-                  const latest = {};
-                  for (const i of inspections) {
-                    if (i.result !== 'cancelled') latest[(i.inspection_type || '').trim().toLowerCase()] = i.result;
-                  }
-                  const results = Object.values(latest);
-                  const ready = results.includes('passed') && results.every((x) => x === 'passed');
+                  const ready = allInspectionsPassed(inspections);
                   let force = '';
                   if (isManager && !ready) {
                     if (!(await confirmAction({
@@ -1034,7 +1038,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                               )}
                               {isManager && (
                                 <a
-                                  href="/app#preferences-permits/contractors"
+                                  href="/app/contractors"
                                   style={{ marginLeft: '.45rem', fontSize: '.82rem' }}
                                 >
                                   View Registration &rarr;

@@ -61,7 +61,8 @@ export default function PermitsReportsPage({ onNavigate }) {
   const [assessorRows, setAssessorRows] = useState([]);
   const [assessorTotalValue, setAssessorTotalValue] = useState(0);
   const [assessorLoading, setAssessorLoading] = useState(false);
-  const [listErrors, setListErrors] = useState({ assessor: '', inspector: '' });
+  const [listErrors, setListErrors] = useState({ assessor: '', inspector: '', doli: '' });
+  const seqRef = useRef({ assessor: 0, inspector: 0, doli: 0 }); // a slow older answer never replaces a newer one
   const [inspFilter, setInspFilter] = useState('');
   const [inspStatus, setInspStatus] = useState('all');
   const [inspStart, setInspStart] = useState('');
@@ -84,32 +85,38 @@ export default function PermitsReportsPage({ onNavigate }) {
   }).toString();
 
   const loadAssessor = useCallback(async () => {
+    const seq = ++seqRef.current.assessor;
     setAssessorLoading(true);
     try {
       const res = await api(`/api/permits/reports/assessor?${assessorQs}`);
+      if (seq !== seqRef.current.assessor) return;
       setAssessorRows(Array.isArray(res?.rows) ? res.rows : []);
       setAssessorTotalValue(Number(res?.total_project_value) || 0);
       setListErrors((prev) => ({ ...prev, assessor: '' }));
     } catch (err) {
+      if (seq !== seqRef.current.assessor) return;
       setAssessorRows([]);
       setAssessorTotalValue(0);
       setListErrors((prev) => ({ ...prev, assessor: err.message }));
     } finally {
-      setAssessorLoading(false);
+      if (seq === seqRef.current.assessor) setAssessorLoading(false);
     }
   }, [assessorQs]);
 
   const loadInspector = useCallback(async () => {
+    const seq = ++seqRef.current.inspector;
     setInspLoading(true);
     try {
       const res = await api(`/api/permits/reports/inspector?${inspectorQs}`);
+      if (seq !== seqRef.current.inspector) return;
       setInspRows(Array.isArray(res?.rows) ? res.rows : []);
       setListErrors((prev) => ({ ...prev, inspector: '' }));
     } catch (err) {
+      if (seq !== seqRef.current.inspector) return;
       setInspRows([]);
       setListErrors((prev) => ({ ...prev, inspector: err.message }));
     } finally {
-      setInspLoading(false);
+      if (seq === seqRef.current.inspector) setInspLoading(false);
     }
   }, [inspectorQs]);
 
@@ -131,19 +138,24 @@ export default function PermitsReportsPage({ onNavigate }) {
   };
 
   const loadDoli = useCallback(async (yr = doliYear, qtr = doliQuarter) => {
+    const seq = ++seqRef.current.doli;
     setDoliLoading(true);
     try {
       const qParam = Number(qtr) > 0 ? `&quarter=${Number(qtr)}` : '';
       const res = await api(`/api/permits/reports/doli?year=${Number(yr)}${qParam}`);
+      if (seq !== seqRef.current.doli) return;
       setDoliData(res);
+      setListErrors((prev) => ({ ...prev, doli: '' }));
       // Changing the period reloads the ledger; settings being edited stay as typed.
       if (res?.config && !ledgerCfgEditedRef.current) setLedgerCfg({ ...DEFAULT_LEDGER_CFG, ...res.config });
     } catch (err) {
-      showToast(err.message, 'error');
+      if (seq !== seqRef.current.doli) return;
+      setDoliData(null);
+      setListErrors((prev) => ({ ...prev, doli: err.message }));
     } finally {
-      setDoliLoading(false);
+      if (seq === seqRef.current.doli) setDoliLoading(false);
     }
-  }, [doliYear, doliQuarter, showToast]);
+  }, [doliYear, doliQuarter]);
 
   const saveLedgerCfg = async (nextCfg = ledgerCfg) => {
     setSavingLedgerCfg(true);
@@ -513,6 +525,10 @@ export default function PermitsReportsPage({ onNavigate }) {
 
         {doliLoading ? (
           <LoadingSkeleton variant="table" label="Loading Building Inspector Permit & Fee report…" />
+        ) : listErrors.doli ? (
+          <div className="error-msg" role="alert">
+            {listErrors.doli} <button type="button" className="btn sm" onClick={() => loadDoli()}>Try Again</button>
+          </div>
         ) : !doliData || !doliData.rows.length ? (
           <EmptyState>No issued permits found for {doliData?.period_label || `${doliYear}`}.</EmptyState>
         ) : (() => {

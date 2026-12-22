@@ -342,6 +342,19 @@ describe('staff actions', () => {
       expect(screen.queryByRole('button', { name: 'Mark Permit Closed' })).toBeNull();
     });
 
+    it('counts only the latest inspection of a kind, and none that were cancelled', async () => {
+      const inspections = [
+        { id: 1, inspection_type: 'Final', result: 'failed' }, { id: 2, inspection_type: 'Framing', result: 'cancelled' }, { id: 3, inspection_type: 'Final', result: 'passed' },
+      ];
+      await show({ ...issued, inspections });
+      expect(screen.getByRole('button', { name: 'Mark Permit Closed' })).toBeInTheDocument();
+    });
+
+    it('is not offered when an inspection failed after passing', async () => {
+      await show({ ...issued, inspections: [{ id: 1, inspection_type: 'Final', result: 'passed' }, { id: 2, inspection_type: 'Final', result: 'failed' }] });
+      expect(screen.queryByRole('button', { name: 'Mark Permit Closed' })).toBeNull();
+    });
+
     it('is not offered while an inspection is open', async () => {
       const inspections = [{ id: 1, inspection_type: 'Framing', result: 'passed' }, { id: 2, inspection_type: 'Final', result: 'scheduled' }];
       await show({ ...issued, inspections });

@@ -127,6 +127,16 @@ describe('the contractor directory', () => {
     expect(screen.queryByText('Oakridge Builders')).toBeNull();
   });
 
+  it('does not say that nothing matches while the list is loading', async () => {
+    let finish;
+    serve({ [LIST]: () => new Promise((resolve) => { finish = resolve; }) });
+    show();
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+    expect(screen.queryByText(/match your filter/)).not.toBeInTheDocument();
+    finish([]);
+    expect(await screen.findByText(/match your filter/)).toBeInTheDocument();
+  });
+
   it('says when nothing matches', async () => {
     serve({ [LIST]: [] });
     show();
@@ -166,6 +176,10 @@ describe('the contractor directory', () => {
     await rowOf('Oakridge Builders');
     click('Permits for Oakridge Builders');
     await message('Contractor not found');
+    expect(screen.queryByText('Loading permits…')).not.toBeInTheDocument();
+    serve({ [`${LIST}/1/permits`]: [] });
+    click('Permits for Oakridge Builders');
+    expect(await screen.findByText('No permits linked to this contractor registration yet.')).toBeInTheDocument();
   });
 
   it('deletes a license only after confirmation', async () => {

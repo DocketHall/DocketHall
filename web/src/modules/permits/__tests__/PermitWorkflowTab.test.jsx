@@ -58,17 +58,25 @@ const steps = (changed) => ({ ...permit, workflow_steps: [{ ...intake, ...change
 beforeEach(() => { mockApi.mockReset(); });
 
 describe('review steps', () => {
-  it.each([
-    ['Approve Step', 'approved', 'Workflow step updated to approved'],
-    ['Revisions Required', 'revisions_required', 'Workflow step updated to revisions required'],
-  ])('%s decides the step under review', async (name, status, text) => {
-    await show({ [`PATCH ${WORKFLOW}/1`]: steps({ status }) });
+  it('Approve Step decides the step under review', async () => {
+    await show({ [`PATCH ${WORKFLOW}/1`]: steps({ status: 'approved' }) });
     expect(screen.getByText('Outstanding: Zoning (pat)')).toBeInTheDocument();
-    click(name);
-    await message(text);
-    expect(sentBodies(mockApi, 'PATCH', `${WORKFLOW}/1`)).toEqual([{ status }]);
+    click('Approve Step');
+    await message('Workflow step updated to approved');
+    expect(sentBodies(mockApi, 'PATCH', `${WORKFLOW}/1`)).toEqual([{ status: 'approved' }]);
     expect(screen.queryByText('Outstanding: Zoning (pat)')).toBeNull();
-    expect(screen.getByLabelText('Status of Intake')).toHaveValue(status);
+    expect(screen.getByLabelText('Status of Intake')).toHaveValue('approved');
+  });
+
+  it('asks what the applicant must change before requiring revisions', async () => {
+    await show({ [`PATCH ${WORKFLOW}/1`]: steps({ status: 'revisions_required' }) });
+    click('Revisions Required');
+    expect(mockApi).not.toHaveBeenCalled();
+    type('What must the applicant change? (required)', ' Show the setback ');
+    click('Send Request');
+    await message('Changes requested');
+    expect(sentBodies(mockApi, 'PATCH', `${WORKFLOW}/1`)).toEqual([{ status: 'revisions_required', applicant_message: 'Show the setback' }]);
+    expect(screen.getByLabelText('Status of Intake')).toHaveValue('revisions_required');
   });
 
   it('says why a decision was refused and leaves the step open', async () => {

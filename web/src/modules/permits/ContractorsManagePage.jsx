@@ -82,6 +82,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
   const [permitsByCid, setPermitsByCid] = useState({});
   const showToast = useToast();
 
+  const [loaded, setLoaded] = useState(false);
   const loadSeqRef = useRef(0);
   const load = useCallback(async () => {
     const seq = ++loadSeqRef.current;
@@ -90,7 +91,9 @@ export default function ContractorsManagePage({ initialTab = '' }) {
     if (statusFilter) params.set('status', statusFilter);
     const qs = params.toString() ? `?${params.toString()}` : '';
     const rows = await api(`/api/permits/contractors${qs}`);
-    if (seq === loadSeqRef.current) setItems(Array.isArray(rows) ? rows : []);
+    if (seq !== loadSeqRef.current) return;
+    setItems(Array.isArray(rows) ? rows : []);
+    setLoaded(true);
   }, [q, statusFilter]);
 
   useEffect(() => {
@@ -423,6 +426,8 @@ export default function ContractorsManagePage({ initialTab = '' }) {
             {loadError}{' '}
             <button type="button" className="btn sm" onClick={() => load().then(() => setLoadError('')).catch((e) => setLoadError(e.message))}>Try Again</button>
           </div>
+        ) : !loaded ? (
+          <p role="status" className="muted">Loading…</p>
         ) : items.length === 0 ? (
           <EmptyState>No contractor or business licenses match your filter.</EmptyState>
         ) : (
@@ -486,6 +491,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                               const rows = await api(`/api/permits/contractors/${c.id}/permits`);
                               setPermitsByCid(prev => ({ ...prev, [c.id]: Array.isArray(rows) ? rows : [] }));
                             } catch (err) {
+                              setOpenPermitsId((open) => (open === c.id ? null : open)); // so pressing again tries again
                               showToast(err.message, 'error');
                             }
                           }

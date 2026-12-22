@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, serveApi } from '../../../test/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
@@ -210,9 +210,29 @@ describe('the inspector fee report', () => {
   });
 
   it('shows why it could not be loaded', async () => {
-    serve({ [`${REPORTS}/doli?year=2026`]: new Error('Ledger unavailable') });
+    let answer = new Error('Ledger unavailable');
+    serve({ [`${REPORTS}/doli?year=2026`]: () => answer });
     await show();
-    await message('Ledger unavailable');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ledger unavailable');
+    expect(screen.queryByText(/No issued permits found/)).not.toBeInTheDocument();
+    answer = ledger;
+    click('Try Again');
+    expect(await table()).toBeInTheDocument();
+  });
+
+  it('never shows the rows of one year under another', async () => {
+    let answerLate;
+    serve({
+      [`${REPORTS}/doli?year=2025`]: () => new Promise((resolve) => { answerLate = resolve; }),
+      [`${REPORTS}/doli?year=2024`]: new Error('Ledger unavailable'),
+    });
+    await show();
+    await table();
+    choose('Report Year', '2025');
+    choose('Report Year', '2024');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ledger unavailable');
+    await act(async () => { answerLate(ledger); });
+    expect(screen.queryByRole('table', { name: 'Building Inspector Permit and Fee Report' })).not.toBeInTheDocument();
   });
 
   it('saves the settings and shows the report again with them', async () => {
@@ -292,6 +312,20 @@ describe('the assessor permit log', () => {
     expect(card.getByRole('link', { name: /Export PDF/ })).toHaveAttribute('href', `${REPORTS}/assessor.pdf?${query}`);
   });
 
+  it('keeps the newest filter when an older one answers late', async () => {
+    let answerLate;
+    serve({
+      [`${REPORTS}/assessor?date_field=filed&start_date=&end_date=&status=all`]: () => new Promise((resolve) => { answerLate = resolve; }),
+      [`${REPORTS}/assessor?date_field=closed&start_date=&end_date=&status=all`]: { rows: [{ ...assessorRow, permit_number: 'PRM-NEW' }] },
+    });
+    await show();
+    choose('Date Field', 'filed');
+    choose('Date Field', 'closed');
+    expect(await screen.findByText('PRM-NEW')).toBeInTheDocument();
+    await act(async () => { answerLate({ rows: [{ ...assessorRow, permit_number: 'PRM-OLD' }] }); });
+    expect(screen.queryByText('PRM-OLD')).not.toBeInTheDocument();
+  });
+
   it('says when only the first 25 rows are shown', async () => {
     const rows = Array.from({ length: 26 }, (_, i) => ({ ...assessorRow, permit_number: `A-${i + 1}` }));
     serve({ [ASSESSOR]: { rows, total_project_value: 1 } });
@@ -336,6 +370,20 @@ describe('the inspection summary', () => {
     const card = section('Active Building Inspection Summary');
     expect(card.getByRole('link', { name: 'Export CSV' })).toHaveAttribute('href', `${REPORTS}/inspector.csv?${query}`);
     expect(card.getByRole('link', { name: /Export PDF/ })).toHaveAttribute('href', `${REPORTS}/inspector.pdf?${query}`);
+  });
+
+  it('keeps the newest filter when an older one answers late', async () => {
+    let answerLate;
+    serve({
+      [`${REPORTS}/inspector?inspector=&status=as_built_pending&start_date=&end_date=`]: () => new Promise((resolve) => { answerLate = resolve; }),
+      [`${REPORTS}/inspector?inspector=&status=issued&start_date=&end_date=`]: { rows: [{ ...inspectorRow, permit_number: 'PRM-NEW' }] },
+    });
+    await show();
+    choose('Status Filter', 'as_built_pending');
+    choose('Status Filter', 'issued');
+    expect(await screen.findByText('PRM-NEW')).toBeInTheDocument();
+    await act(async () => { answerLate({ rows: [{ ...inspectorRow, permit_number: 'PRM-OLD' }] }); });
+    expect(screen.queryByText('PRM-OLD')).not.toBeInTheDocument();
   });
 
   it('says when only the first 25 rows are shown', async () => {

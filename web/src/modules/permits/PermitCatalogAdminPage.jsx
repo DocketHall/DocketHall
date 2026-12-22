@@ -297,15 +297,23 @@ function WorkflowTemplateEditor({ permitType, onSave }) {
   };
 
   const rootRef = useRef(null);
+  const movedRef = useRef(null);
+  // Focus follows the step that moved, once its row is drawn in the new place.
+  const focusMoved = () => {
+    const moved = movedRef.current;
+    if (!moved || steps[moved.at]?.step_name !== moved.name) return;
+    movedRef.current = null;
+    rootRef.current?.querySelector(`[aria-label="Move workflow step ${moved.at + 1} ${moved.dir < 0 ? 'up' : 'down'}"]`)?.focus();
+  };
+  useEffect(focusMoved);
   const moveStep = async (idx, dir) => {
     const target = idx + dir;
     if (target < 0 || target >= steps.length) return;
     const next = [...steps];
     [next[idx], next[target]] = [next[target], next[idx]];
+    movedRef.current = { name: steps[idx].step_name, at: target, dir };
     await onSave(next);
     announce(`${steps[idx].step_name} moved to position ${target + 1} of ${steps.length}`);
-    // Focus follows the step that moved.
-    rootRef.current?.querySelector(`[aria-label="Move workflow step ${target + 1} ${dir < 0 ? 'up' : 'down'}"]`)?.focus();
   };
 
   return (
@@ -988,6 +996,7 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
   const showToast = useToast();
 
   const settingsLoadedRef = useRef(false);
+  const [loadError, setLoadError] = useState('');
 
   const loadCatalog = useCallback(async () => {
     const data = await api('/api/permits/admin/catalog');
@@ -1001,9 +1010,11 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
     setUses(Array.isArray(data.uses) ? data.uses : []);
   }, []);
 
-  useEffect(() => {
-    loadCatalog().catch(e => showToast(e.message, 'error'));
-  }, [loadCatalog, showToast]);
+  const loadFirst = useCallback(() => (
+    loadCatalog().then(() => setLoadError('')).catch((e) => setLoadError(e.message || 'The permit settings could not be loaded.'))
+  ), [loadCatalog]);
+
+  useEffect(() => { loadFirst(); }, [loadFirst]);
 
   const [typeError, setTypeError] = useState(null);
   const [settingsError, setSettingsError] = useState(null);
@@ -1057,7 +1068,15 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
         </button>
       </div>
 
-      {tab === 'portal' && (
+      {/* Settings that were not read must not be saved over. */}
+      {loadError && tab !== 'notifications' && (
+        <div role="alert" className="error-msg">
+          {loadError}{' '}
+          <button type="button" className="btn sm" onClick={loadFirst}>Try Again</button>
+        </div>
+      )}
+
+      {tab === 'portal' && !loadError && (
       <div className="card">
         <h2>Public Portal Instructions &amp; Payment Links</h2>
         <form onSubmit={handleSaveSettings}>
@@ -1101,7 +1120,7 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
       </div>
       )}
 
-      {tab === 'catalog' && (
+      {tab === 'catalog' && !loadError && (
       <>
       <div className="card">
         <div className="between" style={{ marginBottom: '.35rem' }}>

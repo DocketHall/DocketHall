@@ -401,7 +401,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
               };
             })
             .filter(Boolean);
-          const centerCoords = coords || (mapPins[0] ? { lat: mapPins[0].lat, lon: mapPins[0].lon } : { lat: 45.0604, lon: -92.9784 });
+          const centerCoords = coords || (mapPins[0] ? { lat: mapPins[0].lat, lon: mapPins[0].lon } : null);
           const googleOpenUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
 
           return (
@@ -460,6 +460,9 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
 
               {mapView === 'map' ? (
                 <div className="parcel-map-layout">
+                  {!centerCoords ? (
+                    <p className="muted">Enter your city, state and ZIP above, or add coordinates to a parcel, to show the map.</p>
+                  ) : (
                   <ParcelTileMap
                     centerLat={centerCoords.lat}
                     centerLon={centerCoords.lon}
@@ -474,6 +477,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                       loadProfile(mp.parcel_id || '', mp.address || '');
                     }}
                   />
+                  )}
                   <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, maxHeight: 380, overflowY: 'auto', padding: '.4rem', display: 'grid', gap: '.35rem', background: '#f8fafc' }}>
                     <div style={{ fontSize: '.78rem', fontWeight: 700, color: '#475569', padding: '.15rem .35rem' }}>
                       Registered Parcels ({mapParcels.length})
@@ -703,7 +707,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                     type="button"
                     className="btn sm"
                     aria-expanded={showTable}
-                    onClick={() => setShowSavedList((v) => !v)}
+                    onClick={() => { setShowSavedList(!showTable); if (showTable) setParcelFilter(''); }}
                   >
                     <span aria-hidden="true">{showTable ? '▾' : '▸'}</span>{' '}
                     {showTable ? 'Hide Saved Parcels' : `Browse Saved Parcels (${allParcels.length})`}
