@@ -243,7 +243,8 @@ def _finalize_permit_submission(
     ).fetchall()
     for uname, dept, sname in wf_in_prog:
         u_email_row = conn.execute(
-            "SELECT email, title FROM users WHERE username = %s AND is_active = TRUE",
+            "SELECT email, title FROM users WHERE username = %s AND is_active = TRUE "
+            "AND role NOT IN ('applicant', 'read_only')",
             (uname,),
         ).fetchone()
         if u_email_row and (u_email_row[0] or "").strip():
