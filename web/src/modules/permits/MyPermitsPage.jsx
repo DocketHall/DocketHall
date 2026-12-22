@@ -41,7 +41,7 @@ export function permitExpiryInfo(expiresAt) {
   return { label: `Expires ${expiresAt}`, cls: 'muted' };
 }
 
-export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId = null }) {
+export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId = null, me = null }) {
   const keepRef = useKeepFocus();
   const permitsMod = Array.isArray(modulesMeta) ? modulesMeta.find((m) => m.id === 'permits') : null;
   const inspectionsEnabled = permitsMod?.features ? permitsMod.features.inspections !== false : true;
@@ -104,6 +104,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
       <section ref={keepRef} id="section-my-permits">
         <PermitDetailWorkspace
           permit={selectedPermit}
+          me={me}
           isManager={false}
           inspectionsEnabled={inspectionsEnabled}
           onUpdated={(updated) => setPermits(prev => prev.map(x => (x.id === updated.id ? updated : x)))}

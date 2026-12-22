@@ -53,7 +53,7 @@ function allInspectionsPassed(inspections) {
   return results.length > 0 && results.every((x) => x === 'passed');
 }
 
-export default function PermitDetailWorkspace({ permit, isManager = false, inspectionsEnabled = true, onUpdated, onDeleted, onBack }) {
+export default function PermitDetailWorkspace({ permit, me = null, isManager = false, inspectionsEnabled = true, onUpdated, onDeleted, onBack }) {
   const [linkError, setLinkError] = useState(null);
   const [reviewError, setReviewError] = useState(null);
   const [detailsError, setDetailsError] = useState(null);
@@ -1624,7 +1624,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
 
       {inspectionsEnabled && tab === 'inspections' && <PermitInspectionsTab permit={permit} isManager={isManager} onUpdated={onUpdated} />}
 
-      {tab === 'documents' && <PermitDocumentsTab permit={permit} isManager={isManager} onUpdated={onUpdated} />}
+      {tab === 'documents' && <PermitDocumentsTab permit={permit} me={me} isManager={isManager} onUpdated={onUpdated} />}
       </div>
 
       <aside className="card permit-summary-card" aria-label="Permit Summary" style={{ background: '#f8fafc', marginBottom: 0 }}>

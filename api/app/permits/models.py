@@ -589,6 +589,7 @@ class PermitDraftPatchIn(BaseModel):
     estimated_value: str | None = Field(default=None, max_length=500)
     accepted_terms: bool | None = None
     project_name: str | None = Field(default=None, max_length=500)
+    prerequisite_permit_id: int | None = None  # sent only when it was changed; null removes it
     custom_data: dict[str, Any] | None = Field(default=None, max_length=100)
 
     @field_validator("applicant_email")
