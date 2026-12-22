@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useFeature } from '../../core/features.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
@@ -60,6 +61,7 @@ const assetToForm = (a) => Object.fromEntries(
 );
 
 export default function AssetsManageTab() {
+  const workOrdersOn = useFeature('complaints', 'work_orders');
   const showToast = useToast();
   const [summary, setSummary] = useState(null);
   const [assets, setAssets] = useState([]);
@@ -216,16 +218,18 @@ export default function AssetsManageTab() {
         </div>
       )}
 
-      <div className="actions">
-        <BusyButton
-          type="button"
-          className="btn"
-          busy={generatingPm || !summary?.pm_due}
-          onClick={generateDuePm}
-        >
-          {generatingPm ? 'Generating…' : `Generate Due PM Work Orders (${summary?.pm_due ?? 0})`}
-        </BusyButton>
-      </div>
+      {workOrdersOn && (
+        <div className="actions">
+          <BusyButton
+            type="button"
+            className="btn"
+            busy={generatingPm || !summary?.pm_due}
+            onClick={generateDuePm}
+          >
+            {generatingPm ? 'Generating…' : `Generate Due PM Work Orders (${summary?.pm_due ?? 0})`}
+          </BusyButton>
+        </div>
+      )}
 
       <CreatePanel label="+ Add Asset" editing={Boolean(editingId)} savedCount={assets.length}>
         <div className="card">
@@ -338,7 +342,7 @@ export default function AssetsManageTab() {
                   <th scope="col">Category &amp; Location</th>
                   <th scope="col">Status / Condition</th>
                   <th scope="col">Preventive Maintenance</th>
-                  <th scope="col">Work Orders</th>
+                  {workOrdersOn && <th scope="col">Work Orders</th>}
                   <th scope="col">Actions</th>
                 </tr>
               </thead>
@@ -371,14 +375,18 @@ export default function AssetsManageTab() {
                         <span className="muted">Ad-hoc</span>
                       )}
                     </td>
-                    <td style={{ fontSize: '.84rem', whiteSpace: 'nowrap' }}>
-                      <strong>{a.open_work_orders}</strong> open / {a.total_work_orders} total
-                    </td>
+                    {workOrdersOn && (
+                      <td style={{ fontSize: '.84rem', whiteSpace: 'nowrap' }}>
+                        <strong>{a.open_work_orders}</strong> open / {a.total_work_orders} total
+                      </td>
+                    )}
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
-                        <button type="button" className="btn sm primary" aria-label={`+ Work Order: ${a.asset_tag}`} data-focus-key={`asset-wo-${a.id}`} onClick={() => createWoForAsset(a)}>
-                          + Work Order
-                        </button>
+                        {workOrdersOn && (
+                          <button type="button" className="btn sm primary" aria-label={`+ Work Order: ${a.asset_tag}`} data-focus-key={`asset-wo-${a.id}`} onClick={() => createWoForAsset(a)}>
+                            + Work Order
+                          </button>
+                        )}
                         <button type="button" className="btn sm" aria-label={`Edit asset ${a.asset_tag}`} data-focus-key={`asset-edit-${a.id}`} onClick={() => startEdit(a)}>Edit</button>
                         <button type="button" className="btn sm danger" aria-label={`Delete asset ${a.asset_tag}`} data-focus-group="asset-delete" onClick={() => deleteAsset(a)}>Delete</button>
                       </div>

@@ -26,6 +26,7 @@ import { useConfirmDialog, confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { recurrenceLabel } from './BacklogPage.jsx';
 import { isAgendaFinalized } from './BacklogPage.jsx';
+import { useFeature } from '../../core/features.js';
 import AgendaItemsTab from './AgendaItemsTab.jsx';
 import AgendaContentsTab from './AgendaContentsTab.jsx';
 import AgendaMinutesTab from './AgendaMinutesTab.jsx';
@@ -161,6 +162,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
   const [defaultMeetingTime, setDefaultMeetingTime] = useState('');
   const [postingNoticeHours, setPostingNoticeHours] = useState(72);
   const [backlogMatches, setBacklogMatches] = useState([]);
+  const backlogOn = useFeature('agendas', 'backlog');
   const [popupDismissed, setPopupDismissed] = useState(false);
 
   const { values: details, changed, setValues: setDetails, markSaved } = useRecordEdits(agendaId, {
@@ -230,8 +232,8 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
       api(`/api/agendas/${agendaId}`),
       api('/api/agendas/preferences'),
       api('/api/agendas'),
-      api('/api/agendas/backlog'),
-      api(`/api/agendas/backlog/for-agenda/${agendaId}`),
+      backlogOn ? api('/api/agendas/backlog') : Promise.resolve([]),
+      backlogOn ? api(`/api/agendas/backlog/for-agenda/${agendaId}`) : Promise.resolve([]),
     ]);
     setDefaultMeetingTime(prefs.meeting_time || '');
     setPostingNoticeHours(Number(prefs.posting_notice_hours ?? 72));
@@ -252,7 +254,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
     setAgenda(ag);
     setLoadErr('');
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agendaId]);
+  }, [agendaId, backlogOn]);
 
   const loadFirst = useCallback(() => loadAll().catch((err) => setLoadErr(err.message || 'The agenda could not be loaded.')), [loadAll]);
 

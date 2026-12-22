@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useFeature } from '../../core/features.js';
 import { api, formatSize, hasPermission, PERMIT_PREFILL_STORAGE_KEY, formatDateOnly } from '../../core/api.js';
 import { formatStatusLabel } from '../../core/StatusBadge.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
@@ -84,6 +85,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
   const [contractorCheck, setContractorCheck] = useState(null);
   const [manualContractor, setManualContractor] = useState(false);
   const [registeredContractors, setRegisteredContractors] = useState([]);
+  const contractorsOn = useFeature('licensing', 'contractors');
   const [projectDesc, setProjectDesc] = useState('');
   const [estValue, setEstValue] = useState('');
   const [projectName, setProjectName] = useState('');
@@ -130,10 +132,10 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
     api('/api/permits/link-candidates')
       .then((rows) => setLinkCandidates(Array.isArray(rows) ? rows : []))
       .catch(() => {});
-    api('/api/permits/contractors/registered')
+    if (contractorsOn) api('/api/permits/contractors/registered')
       .then((rows) => setRegisteredContractors(Array.isArray(rows) ? rows : []))
       .catch(() => {});
-    if (!forSomeoneElse) api('/api/permits/contractors/mine')
+    if (contractorsOn && !forSomeoneElse) api('/api/permits/contractors/mine')
       .then((res) => {
         const c = res?.contractor;
         if (!c) return;
@@ -758,7 +760,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                             setContractorLicense(match.license_number || '');
                           }
                           const seq = ++contractorSeqRef.current;
-                          const res = await api(`/api/permits/contractors/check?contractor_id=${encodeURIComponent(val)}`).catch(() => null);
+                          const res = contractorsOn && await api(`/api/permits/contractors/check?contractor_id=${encodeURIComponent(val)}`).catch(() => null);
                           if (seq === contractorSeqRef.current) setContractorCheck(res);
                         }}
                       >
@@ -838,7 +840,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                               const typed = e.target.value.trim();
                               if (!typed) return;
                               const seq = ++contractorSeqRef.current;
-                              const res = await api(`/api/permits/contractors/check?license=${encodeURIComponent(typed)}`).catch(() => null);
+                              const res = contractorsOn && await api(`/api/permits/contractors/check?license=${encodeURIComponent(typed)}`).catch(() => null);
                               if (seq === contractorSeqRef.current) setContractorCheck(res);
                             }}
                           />

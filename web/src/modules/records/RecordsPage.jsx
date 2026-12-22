@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useMemo, useCallback, useEffect, useRef, useState } from 'react';
+import { useFeature } from '../../core/features.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import ModalHeader from '../../core/ModalHeader.jsx';
 import DataTable from '../../core/DataTable.jsx';
@@ -138,7 +139,9 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
   const [statusFilter, setStatusFilter] = useState('');
   const [expiringOnly, setExpiringOnly] = useState(false);
 
-  const [tab, setTab] = useUrlTab('records-repo', RECORDS_TABS, 'repository', initialTab);
+  const foiaOn = useFeature('records', 'foia_requests');
+  const tabs = useMemo(() => RECORDS_TABS.filter((t) => t !== 'foia' || foiaOn), [foiaOn]);
+  const [tab, setTab] = useUrlTab('records-repo', tabs, 'repository', initialTab);
   const [newForm, setNewForm] = useState({ ...EMPTY_FORM });
   const [savingNew, setSavingNew] = useState(false);
 
@@ -350,9 +353,11 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
         <button role="tab" aria-selected={tab === 'repository'} tabIndex={tab === 'repository' ? 0 : -1} type="button" className={`btn sm${tab === 'repository' ? ' active' : ''}`} onClick={() => setTab('repository')}>
           Document Repository ({items.length}{list.hasMore ? '+' : ''})
         </button>
-        <button role="tab" aria-selected={tab === 'foia'} tabIndex={tab === 'foia' ? 0 : -1} type="button" className={`btn sm${tab === 'foia' ? ' active' : ''}`} onClick={() => setTab('foia')}>
-          FOIA / Data Requests
-        </button>
+        {foiaOn && (
+          <button role="tab" aria-selected={tab === 'foia'} tabIndex={tab === 'foia' ? 0 : -1} type="button" className={`btn sm${tab === 'foia' ? ' active' : ''}`} onClick={() => setTab('foia')}>
+            FOIA / Data Requests
+          </button>
+        )}
         {canManage && (
           <button role="tab" aria-selected={tab === 'add'} tabIndex={tab === 'add' ? 0 : -1} type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
             + Add Record
@@ -950,8 +955,8 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
       {tab === 'notifications' && canManage && (
         <ModuleNotificationsCard
           moduleId="records"
-          title="Records &amp; FOIA Email Notifications"
-          events={RECORDS_NOTIFICATION_EVENTS}
+          title={foiaOn ? 'Records & FOIA Email Notifications' : 'Records Email Notifications'}
+          events={RECORDS_NOTIFICATION_EVENTS.filter((e) => foiaOn || e.key !== 'records_foia')}
         />
       )}
 

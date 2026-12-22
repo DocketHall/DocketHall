@@ -53,7 +53,7 @@ MODULE_PRESETS: dict[str, dict] = {
         "enabled_modules": ["agendas", "communications", "complaints"],
         "features": {
             "agendas": {"backlog": False, "council_submissions": False},
-            "communications": {"bids": False, "jobs": False, "resources": False},
+            "communications": {"blog": True, "bids": False, "jobs": False, "resources": False},
             "complaints": {"work_orders": False, "nov_enforcement": False},
         },
     },
@@ -63,11 +63,14 @@ MODULE_PRESETS: dict[str, dict] = {
         "enabled_modules": ["agendas", "permits", "records", "complaints", "calendar", "communications", "citations"],
         "features": {
             "agendas": {"backlog": True, "council_submissions": True},
-            "permits": {"property_360": True, "reports": False},
+            "permits": {
+                "inspections": True, "field_inspector": True, "property_360": True, "reports": False,
+            },
             "records": {"foia_requests": True},
             "complaints": {"work_orders": True, "nov_enforcement": False},
-            "calendar": {"reservations": False},
-            "communications": {"bids": True, "jobs": True, "resources": True},
+            "calendar": {"reservations": False, "programs": False, "spot_reservations": False},
+            "communications": {"blog": True, "bids": True, "jobs": True, "resources": True},
+            "citations": {"online_contest": True},
         },
     },
     "full": {

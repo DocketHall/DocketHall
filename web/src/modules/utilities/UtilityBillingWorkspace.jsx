@@ -8,6 +8,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useFeature } from '../../core/features.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
@@ -82,6 +83,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
   const [savingSettings, setSavingSettings] = useState(false);
 
   const csvInputRef = useRef(null);
+  const csvImportOn = useFeature('utilities', 'csv_import');
   const [uploadingCsv, setUploadingCsv] = useState(false);
   const [batchResult, setBatchResult] = useState(null);
   const [batches, setBatches] = useState([]);
@@ -477,47 +479,49 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
       {section === 'batch' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1.25rem' }}>
           <h1 style={{ margin: 0 }}>Meter Reader &amp; Billing</h1>
-          <form onSubmit={handleCsvUpload} className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
-            <FormError error={uploadError} />
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
-              <div>
-                <h2 style={{ margin: 0 }}>Upload CSV to Generate Utility Bills</h2>
-                <p style={{ margin: '.25rem 0 0', fontSize: '.85rem', color: '#475569' }}>
-                  Upload a CSV of customer meter readings. Charges are calculated from your saved Water & Sewer Rates, saved as payable bills, and compiled into a combined multi-page PDF.
-                </p>
-              </div>
-              <a className="btn sm" href="/api/utilities/csv-template" download>
-                Download CSV Template
-              </a>
-            </div>
-            <div style={{ display: 'flex', gap: '.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-              <input aria-label="Upload meter readings CSV file" ref={csvInputRef} type="file" accept=".csv,text/csv" />
-              <BusyButton type="submit" className="btn primary" busy={uploadingCsv}>
-                {uploadingCsv ? 'Generating Statements…' : 'Upload CSV & Generate Bills PDF'}
-              </BusyButton>
-            </div>
-            {batchResult && (
-              <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', padding: '.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
+          {csvImportOn && (
+            <form onSubmit={handleCsvUpload} className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
+              <FormError error={uploadError} />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
                 <div>
-                  <strong>Batch {batchResult.batch_id}:</strong> {batchResult.created_count} utility bills generated.
+                  <h2 style={{ margin: 0 }}>Upload CSV to Generate Utility Bills</h2>
+                  <p style={{ margin: '.25rem 0 0', fontSize: '.85rem', color: '#475569' }}>
+                    Upload a CSV of customer meter readings. Charges are calculated from your saved Water & Sewer Rates, saved as payable bills, and compiled into a combined multi-page PDF.
+                  </p>
                 </div>
-                <div className="actions" style={{ gap: '.4rem' }}>
-                  <a className="btn sm primary" href={safeHttpUrl(batchResult.pdf_url) || '#'} target="_blank" rel="noreferrer">
-                    Download Combined Statements PDF ({batchResult.created_count} pages)
-                  <span className="sr-only"> (opens in new tab)</span></a>
-                  <BusyButton
-                    type="button"
-                    className="btn sm"
-                    busy={mailingBatchId === batchResult.batch_id}
-                    onClick={() => handleMailBatch(batchResult.batch_id)}
-                  >
-                    {mailingBatchId === batchResult.batch_id ? 'Mailing…' : 'Send via Mail Service'}
-                  </BusyButton>
-                </div>
+                <a className="btn sm" href="/api/utilities/csv-template" download>
+                  Download CSV Template
+                </a>
               </div>
-            )}
-            <ImportErrors errors={batchResult?.errors} />
-          </form>
+              <div style={{ display: 'flex', gap: '.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                <input aria-label="Upload meter readings CSV file" ref={csvInputRef} type="file" accept=".csv,text/csv" />
+                <BusyButton type="submit" className="btn primary" busy={uploadingCsv}>
+                  {uploadingCsv ? 'Generating Statements…' : 'Upload CSV & Generate Bills PDF'}
+                </BusyButton>
+              </div>
+              {batchResult && (
+                <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', padding: '.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
+                  <div>
+                    <strong>Batch {batchResult.batch_id}:</strong> {batchResult.created_count} utility bills generated.
+                  </div>
+                  <div className="actions" style={{ gap: '.4rem' }}>
+                    <a className="btn sm primary" href={safeHttpUrl(batchResult.pdf_url) || '#'} target="_blank" rel="noreferrer">
+                      Download Combined Statements PDF ({batchResult.created_count} pages)
+                    <span className="sr-only"> (opens in new tab)</span></a>
+                    <BusyButton
+                      type="button"
+                      className="btn sm"
+                      busy={mailingBatchId === batchResult.batch_id}
+                      onClick={() => handleMailBatch(batchResult.batch_id)}
+                    >
+                      {mailingBatchId === batchResult.batch_id ? 'Mailing…' : 'Send via Mail Service'}
+                    </BusyButton>
+                  </div>
+                </div>
+              )}
+              <ImportErrors errors={batchResult?.errors} />
+            </form>
+          )}
 
           {mailProgress && <p role="status" style={{ margin: 0 }}>{mailProgress}</p>}
           {listsError && (
@@ -577,7 +581,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
             {!listsLoaded ? (
               !listsError && <LoadingSkeleton variant="table" label="Loading bills…" />
             ) : bills.length === 0 ? (
-              <p style={{ margin: 0, color: '#475569' }}>No utility bills generated yet. Upload a CSV above to get started.</p>
+              <p style={{ margin: 0, color: '#475569' }}>No utility bills generated yet.{csvImportOn ? ' Upload a CSV above to get started.' : ''}</p>
             ) : (
               <div role="region" aria-label="Utility Bills" tabIndex={0} style={{ overflowX: 'auto' }}>
                 <DataTable aria-label="Utility Bills" className="data-table">

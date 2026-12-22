@@ -28,7 +28,7 @@ from ..audit import record_audit
 from ..auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
 from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
-from ..registry import is_module_enabled
+from ..registry import is_feature_enabled, is_module_enabled
 from .models import *  # noqa: F401,F403
 
 MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
@@ -677,11 +677,11 @@ def run_daily_compliance_digest(
     lines = []
     if rep["permits"]["statutory_overdue"] or rep["permits"]["statutory_warning"]:
         lines.append(f"• Planning Statutory Clocks: {rep['permits']['statutory_overdue']} overdue, {rep['permits']['statutory_warning']} due <= 14 days")
-    if rep["contractors"]["blocked"] or rep["contractors"]["expiring_soon"]:
+    if is_feature_enabled("licensing", "contractors") and (rep["contractors"]["blocked"] or rep["contractors"]["expiring_soon"]):
         lines.append(f"• Contractor Licenses: {rep['contractors']['blocked']} blocked/expired, {rep['contractors']['expiring_soon']} expiring <= 30 days")
-    if rep["compliance_programs"]["overdue"] or rep["compliance_programs"]["due_soon"]:
+    if is_feature_enabled("licensing", "compliance_programs") and (rep["compliance_programs"]["overdue"] or rep["compliance_programs"]["due_soon"]):
         lines.append(f"• Rental & Fire Compliance: {rep['compliance_programs']['overdue']} overdue, {rep['compliance_programs']['due_soon']} due <= 30 days")
-    if rep["code_enforcement"]["overdue"]:
+    if is_feature_enabled("complaints", "nov_enforcement") and rep["code_enforcement"]["overdue"]:
         lines.append(f"• Code Enforcement Deadlines: {rep['code_enforcement']['overdue']} overdue NOV/reinspection case(s)")
     if not lines:
         return {"sent": False, "items": 0}

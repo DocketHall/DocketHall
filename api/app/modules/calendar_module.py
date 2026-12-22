@@ -121,6 +121,7 @@ MODULE = CivicModule(
     ],
     features=[
         {"key": "reservations", "label": "Municipal Facility Reservations", "description": "Allow residents to book pavilions/halls online with optional fee collection.", "default": True},
+        {"key": "programs", "label": "Recreation Programs & Activities", "description": "Publish classes and activities and take registrations.", "default": True},
         {"key": "spot_reservations", "label": "Pick-a-Spot Reservations", "description": "Sell numbered spots from a diagram, such as storage racks, pavilions or seats.", "default": True},
     ],
     nav_groups=[

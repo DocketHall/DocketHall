@@ -40,6 +40,8 @@ import { setSectionTitle } from './pageTitle.js';
 import { resolveNavMeta } from './routeMeta.js';
 import { useMediaQuery } from './useMediaQuery.js';
 import BusyButton from './BusyButton.jsx';
+import FeatureOff from './FeatureOff.jsx';
+import { FeaturesContext, featuresFromModules, isFeatureOn } from './features.js';
 
 const UsersPage = React.lazy(() => import('./UsersPage.jsx'));
 const ModulesPage = React.lazy(() => import('./ModulesPage.jsx'));
@@ -77,6 +79,19 @@ const ADVANCED_SECTIONS = new Set([
   'sla-rules',
   'audit',
 ]);
+
+// Pages that exist only for one module switch. Pages with tabs drop the tab themselves.
+const FEATURE_PAGES = [
+  [/^council$/, 'agendas', 'council_submissions'],
+  [/^permits-reports$/, 'permits', 'reports'],
+  [/^properties$/, 'permits', 'property_360'],
+  [/^contractors(\/|$)/, 'licensing', 'contractors'],
+  [/^my-account\/contractor$/, 'licensing', 'contractors'],
+  [/^compliance-programs(\/|$)/, 'licensing', 'compliance_programs'],
+  [/^records-repo\/foia$/, 'records', 'foia_requests'],
+  [/^complaints-manage\/work_orders$/, 'complaints', 'work_orders'],
+  [/^blog-(manage|admin)(\/|$)/, 'communications', 'blog'],
+];
 
 // Matches validate_password_strength() in the API, which asks more of staff accounts.
 const PRIVILEGED_ROLES = new Set(['admin', 'admin_staff', 'non_admin_staff', 'council_member']);
@@ -178,6 +193,7 @@ export default function CoreShell() {
     };
   }, [modulesMeta]);
 
+  const features = useMemo(() => featuresFromModules(modulesMeta), [modulesMeta]);
   const isAdmin = me?.role === 'admin';
   const canManageSettings = hasPermission(me, 'settings.manage');
   const canCheckPdfs = canManageSettings || hasPermission(me, 'agendas.manage');
@@ -322,7 +338,7 @@ export default function CoreShell() {
       if (user.role === 'admin') {
         refreshBackupBanner();
       }
-      if (hasPermission(user, 'agendas.manage')) {
+      if (hasPermission(user, 'agendas.manage') && isFeatureOn(featuresFromModules(mods), 'agendas', 'backlog')) {
         api('/api/agendas/backlog').then(updateBacklogCount).catch(() => {});
       }
       setStartup('ready');
@@ -609,6 +625,10 @@ export default function CoreShell() {
     setHash(target);
   }, [me, resolved, startup, hash, homeSection]);
 
+  const routePathNow = hash.split('?')[0];
+  const switchedOff = Boolean(resolved) && FEATURE_PAGES.some(
+    ([path, mod, key]) => path.test(routePathNow) && !isFeatureOn(features, mod, key),
+  );
   const ActiveComponent = resolved?.component;
   const activeSection = resolved?.activeSection || '';
 
@@ -679,7 +699,7 @@ export default function CoreShell() {
   const showAssistant = Boolean(me && me.role !== 'read_only' && me.role !== 'applicant' && modulesMeta.some(m => m.id === 'ai_assistant'));
 
   return (
-    <>
+    <FeaturesContext.Provider value={features}>
       <a className="skip-link" href="#main-content" onClick={(e) => { const el = document.getElementById('main-content'); if (el) { e.preventDefault(); el.focus(); el.scrollIntoView?.(); } }}>Skip to main content</a>
       <DemoBanner demoMode={branding.demoMode} />
       <header className="global-header workspace-header" ref={headerRef}>
@@ -1016,7 +1036,7 @@ export default function CoreShell() {
                           >
                             {<ServiceIcon id={it.icon || it.section} size={13} />}
                             <span style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{it.label}</span>
-                            {it.badge === 'backlog' && backlogDueCount > 0 && (
+                            {it.badge === 'backlog' && backlogDueCount > 0 && isFeatureOn(features, 'agendas', 'backlog') && (
                               <> <span className="badge draft">{backlogDueCount}</span></>
                             )}
                           </button>
@@ -1173,7 +1193,7 @@ export default function CoreShell() {
             </div>
           )}
 
-          {ActiveComponent && (
+          {ActiveComponent && !switchedOff && (
             <div className="page-topline">
               <Breadcrumb
                 items={[
@@ -1192,7 +1212,9 @@ export default function CoreShell() {
             </div>
           )}
 
-          {ActiveComponent ? (
+          {switchedOff ? (
+            <FeatureOff isAdmin={isAdmin} onNavigate={navigate} />
+          ) : ActiveComponent ? (
             <Suspense fallback={<LoadingSkeleton variant="detail" label="Loading workspace section…" />}>
               <ActiveComponent {...resolved.props} />
             </Suspense>
@@ -1291,6 +1313,6 @@ export default function CoreShell() {
           </div>
         </ModalDialog>
       )}
-    </>
+    </FeaturesContext.Provider>
   );
 }

@@ -199,6 +199,33 @@ function isPublicTabAllowed(tabId, enabledList, publicFeatures = {}) {
   return false;
 }
 
+/** Home tile wording that names only what the city has switched on. */
+function tileForSwitches(tile, features) {
+  const comms = features?.communications || {};
+  if (tile.id === 'calendar' && features?.calendar?.reservations === false) {
+    return { ...tile, label: 'City Calendar', description: 'View upcoming meetings and city events.', actionLabel: 'View Calendar →' };
+  }
+  if (tile.id === 'notices' && (comms.bids === false || comms.jobs === false)) {
+    const extra = [comms.bids !== false && 'Bids', comms.jobs !== false && 'Jobs'].filter(Boolean);
+    const names = ['News', 'Notices', ...extra];
+    return {
+      ...tile,
+      label: `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`,
+      description: `Read city news flashes${comms.bids !== false ? ', public hearing notices, and open RFPs/bids' : comms.jobs !== false ? ', public hearing notices, and job postings' : ' and public hearing notices'}.`,
+      actionLabel: comms.bids !== false ? 'View Notices & Bids →' : 'View Notices →',
+    };
+  }
+  if (tile.id === 'directory' && comms.resources === false) {
+    return {
+      ...tile,
+      label: 'Directory & FAQs',
+      description: 'Find City Council & staff contacts and FAQs.',
+      actionLabel: 'View Directory →',
+    };
+  }
+  return tile;
+}
+
 function safeDecodeURIComponent(raw) {
   try {
     return decodeURIComponent(raw);
@@ -448,7 +475,7 @@ function PublicHomePage() {
       if (t.id === 'blog') return blogEnabled || enabledModules.includes('blog');
       if (cmsIds.has(t.id)) return hasComms || enabledModules.includes(t.id);
       return enabledModules.includes(t.id);
-    });
+    }).map((t) => tileForSwitches(t, publicFeatures));
     if (enabledModules.includes('utilities') && !hiddenCards.has('utilities')) {
       out.push({
         id: 'utilities',
@@ -460,8 +487,10 @@ function PublicHomePage() {
     if (enabledModules.includes('citations') && !hiddenCards.has('citations')) {
       out.push({
         id: 'citations',
-        label: 'Pay / Contest Citation',
-        description: 'Look up a parking or municipal code citation to pay online or request a hearing.',
+        label: publicFeatures?.citations?.online_contest === false ? 'Pay Citation' : 'Pay / Contest Citation',
+        description: publicFeatures?.citations?.online_contest === false
+          ? 'Look up a parking or municipal code citation to pay online.'
+          : 'Look up a parking or municipal code citation to pay online or request a hearing.',
         actionLabel: 'Look Up Citation →',
       });
     }
@@ -494,10 +523,10 @@ function PublicHomePage() {
       assistant: 'Ask City Hall',
       pay: 'Pay Bills',
       utilities: 'Pay Utility Bill',
-      citations: 'Pay or Contest Citation',
+      citations: publicFeatures?.citations?.online_contest === false ? 'Pay Citation' : 'Pay or Contest Citation',
     };
     return fallbackMap[activeTab] || '';
-  }, [activeTab, visibleTabs, notFound]);
+  }, [activeTab, visibleTabs, notFound, publicFeatures]);
 
   useEffect(() => {
     const cityTitle = (branding?.city_title || '').trim();
@@ -893,7 +922,7 @@ function PublicHomePage() {
                     aria-pressed={serviceCategory === cat.id}
                     onClick={() => setServiceCategory(cat.id)}
                   >
-                    <span>{cat.label}</span>
+                    <span>{cat.id === 'services' && publicFeatures?.calendar?.reservations === false ? 'Permits & Services' : cat.label}</span>
                   </button>
                 ))}
               </div>
@@ -1049,9 +1078,9 @@ function PublicHomePage() {
                 onItemChange={(id) => selectTab('pages', id)}
               />
             )}
-            {activeTab === 'pay' && <PayBillsPublicTab />}
-            {activeTab === 'utilities' && <PayBillsPublicTab billType="utility" />}
-            {activeTab === 'citations' && <PayBillsPublicTab billType="citation" />}
+            {activeTab === 'pay' && <PayBillsPublicTab features={publicFeatures.citations} />}
+            {activeTab === 'utilities' && <PayBillsPublicTab billType="utility" features={publicFeatures.citations} />}
+            {activeTab === 'citations' && <PayBillsPublicTab billType="citation" features={publicFeatures.citations} />}
             {activeTab === 'transparency' && !hiddenCards.has('transparency') && <TransparencyPublicTab />}
             {activeTab === 'assistant' && !hiddenCards.has('assistant') && <PublicAiAssistant activeTab="assistant" embedded />}
           </div>
@@ -1172,7 +1201,7 @@ function PublicHomePage() {
           <PublicAiAssistant activeTab={activeTab} />
         </Suspense>
       )}
-      <PublicFooter branding={branding} onSelectTab={selectTab} isTabAllowed={tabAllowed} />
+      <PublicFooter branding={branding} onSelectTab={selectTab} isTabAllowed={tabAllowed} features={publicFeatures} />
     </div>
   );
 }

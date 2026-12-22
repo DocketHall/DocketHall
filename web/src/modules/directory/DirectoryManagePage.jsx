@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useMemo, useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
@@ -26,6 +26,7 @@ import { changedFields, formPayload } from '../../core/formFields.js';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import { useFeature } from '../../core/features.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import FormError from '../../core/FormError.jsx';
@@ -132,7 +133,9 @@ function locationPayload(values) {
 
 export default function DirectoryManagePage({ initialTab = '' }) {
   const keepRef = useKeepFocus();
-  const [tab, setTab] = useUrlTab('directory-manage', DIRECTORY_TABS, 'contacts', initialTab);
+  const resourcesOn = useFeature('communications', 'resources');
+  const tabs = useMemo(() => DIRECTORY_TABS.filter((t) => t !== 'resources' || resourcesOn), [resourcesOn]);
+  const [tab, setTab] = useUrlTab('directory-manage', tabs, 'contacts', initialTab);
   const [contacts, setContacts] = useState([]);
   const [faqs, setFaqs] = useState([]);
   const [resources, setResources] = useState([]);
@@ -179,7 +182,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
     const lists = [
       ['Staff & Council', '/api/directory/contacts', setContacts],
       ['FAQs', '/api/directory/faqs', setFaqs],
-      ['Local Business & Resources', '/api/directory/resources', setResources],
+      ...(resourcesOn ? [['Local Business & Resources', '/api/directory/resources', setResources]] : []),
       ['Boards & Commissions', '/api/directory/boards', setBoards],
       ['Locations & Parks', '/api/directory/locations', setLocations],
     ];
@@ -191,7 +194,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
       else failed.push(`${label} (${res.reason?.message || 'server error'})`);
     });
     setLoadError(failed.join(', '));
-  }, []);
+  }, [resourcesOn]);
 
   useEffect(() => { loadAll(); }, [loadAll]);
 
@@ -295,9 +298,11 @@ export default function DirectoryManagePage({ initialTab = '' }) {
         <button role="tab" aria-selected={tab === 'contacts'} tabIndex={tab === 'contacts' ? 0 : -1} type="button" className={`btn sm${tab === 'contacts' ? ' active' : ''}`} onClick={() => setTab('contacts')}>
           Staff &amp; Council ({contacts.length})
         </button>
-        <button role="tab" aria-selected={tab === 'resources'} tabIndex={tab === 'resources' ? 0 : -1} type="button" className={`btn sm${tab === 'resources' ? ' active' : ''}`} onClick={() => setTab('resources')}>
-          Local Business &amp; Resources ({resources.length})
-        </button>
+        {resourcesOn && (
+          <button role="tab" aria-selected={tab === 'resources'} tabIndex={tab === 'resources' ? 0 : -1} type="button" className={`btn sm${tab === 'resources' ? ' active' : ''}`} onClick={() => setTab('resources')}>
+            Local Business &amp; Resources ({resources.length})
+          </button>
+        )}
         <button role="tab" aria-selected={tab === 'boards'} tabIndex={tab === 'boards' ? 0 : -1} type="button" className={`btn sm${tab === 'boards' ? ' active' : ''}`} onClick={() => setTab('boards')}>
           Boards &amp; Commissions ({boards.length})
         </button>

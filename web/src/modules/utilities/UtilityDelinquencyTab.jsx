@@ -8,6 +8,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { useFeature } from '../../core/features.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
@@ -26,6 +27,7 @@ function lateFeeRule(settings) {
 }
 
 export default function UtilityDelinquencyTab({ settings }) {
+  const lateFeesOn = useFeature('utilities', 'late_fees');
   const showToast = useToast();
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [roll, setRoll] = useState({ items: [], count: 0, total_certified: 0 });
@@ -100,21 +102,23 @@ export default function UtilityDelinquencyTab({ settings }) {
 
   return (
     <div style={{ display: 'grid', gap: '1rem' }}>
-      <h1 style={{ margin: 0 }}>Late Fees &amp; Tax Roll</h1>
-      <div className="card" style={{ padding: '1rem' }}>
-        <div className="between" style={{ flexWrap: 'wrap', gap: '.75rem' }}>
-          <div>
-            <h2 style={{ margin: 0 }}>Late-Fee Aging</h2>
-            <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.85rem' }}>
-              City Rule: {settings ? lateFeeRule(settings) : '—'}
-              {Number(settings?.late_fee_grace_days || 0) > 0 ? ` (${settings.late_fee_grace_days}-day grace period)` : ''}.
-            </p>
+      <h1 style={{ margin: 0 }}>{lateFeesOn ? 'Late Fees & Tax Roll' : 'Tax Roll'}</h1>
+      {lateFeesOn && (
+        <div className="card" style={{ padding: '1rem' }}>
+          <div className="between" style={{ flexWrap: 'wrap', gap: '.75rem' }}>
+            <div>
+              <h2 style={{ margin: 0 }}>Late-Fee Aging</h2>
+              <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.85rem' }}>
+                City Rule: {settings ? lateFeeRule(settings) : '—'}
+                {Number(settings?.late_fee_grace_days || 0) > 0 ? ` (${settings.late_fee_grace_days}-day grace period)` : ''}.
+              </p>
+            </div>
+            <BusyButton type="button" className="btn primary" busy={applyingLate} onClick={handleApplyLateFees}>
+              {applyingLate ? 'Applying…' : 'Apply Late Fees to Overdue Utility Bills'}
+            </BusyButton>
           </div>
-          <BusyButton type="button" className="btn primary" busy={applyingLate} onClick={handleApplyLateFees}>
-            {applyingLate ? 'Applying…' : 'Apply Late Fees to Overdue Utility Bills'}
-          </BusyButton>
         </div>
-      </div>
+      )}
 
       <div className="card" style={{ padding: '1rem' }}>
         <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.75rem' }}>

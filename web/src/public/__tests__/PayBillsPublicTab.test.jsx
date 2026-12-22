@@ -146,3 +146,24 @@ describe('contesting a citation', () => {
     });
   });
 });
+
+describe('online contest switched off', () => {
+  const citation = { id: 2, bill_type: 'citation', reference_number: 'CIT-1', amount_due: '$35.00', payment_status: 'unpaid', dispute_status: '' };
+
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/pay?ref=CIT-1');
+    vi.stubGlobal('fetch', vi.fn(async (url) => ({
+      ok: true,
+      json: async () => (String(url).startsWith('/api/payments/bills/public-lookup') ? [citation] : {}),
+    })));
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('offers no Contest button', async () => {
+    render(<PayBillsPublicTab features={{ online_contest: false }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
+    expect(await screen.findByText('CIT-1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Contest/ })).not.toBeInTheDocument();
+  });
+});

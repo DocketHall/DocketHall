@@ -700,6 +700,8 @@ def create_checkout_session(
         elif body.item_type == "program_registration":
             if not is_module_enabled("calendar"):
                 raise HTTPException(status_code=404, detail="Calendar module is disabled")
+            if not is_feature_enabled("calendar", "programs"):
+                raise HTTPException(status_code=404, detail="Recreation programs are turned off")
             row = conn.execute(
                 "SELECT r.id, r.registration_number, p.title, p.start_date, r.fee_amount, r.payment_status, r.contact_email, r.status "
                 "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
@@ -737,6 +739,8 @@ def create_checkout_session(
         else:
             if not is_module_enabled("calendar"):
                 raise HTTPException(status_code=404, detail="Calendar module is disabled")
+            if not is_feature_enabled("calendar", "reservations"):
+                raise HTTPException(status_code=404, detail="Facility reservations are turned off")
             row = conn.execute(
                 "SELECT id, reservation_number, facility_name, event_date, fee_amount, payment_status, requester_email, status "
                 "FROM facility_reservations WHERE id = %s",

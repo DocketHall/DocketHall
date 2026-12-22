@@ -29,6 +29,7 @@ from fastapi.responses import JSONResponse
 from psycopg import DataError
 
 from . import ai_assistant, audit, auth, backup, blog, body_guard, branding, docs, integrations, job_runs, migrations, my_account, notices, notifications, observability, payments, pdf_check, pdf_companions, permits, rate_limit, registry, search, sla, sso, storage, subscriptions, tenancy, updates, users
+from . import feature_gate
 from . import agendas as agendas_mod
 from .db import open_pool, pool, raw_connection
 from .modules import register_builtin_modules
@@ -198,7 +199,11 @@ async def lifespan(app: FastAPI):
     pool.close()
 
 
-app = FastAPI(title="DocketHall API", lifespan=lifespan)
+app = FastAPI(
+    title="DocketHall API",
+    lifespan=lifespan,
+    dependencies=[Depends(feature_gate.enforce_feature_switches)],
+)
 # Added first, so it runs inside the tenant and rate-limit middleware below.
 app.add_middleware(body_guard.BodyGuardMiddleware)
 

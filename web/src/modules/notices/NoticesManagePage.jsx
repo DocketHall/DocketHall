@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useFeature } from '../../core/features.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
@@ -106,6 +107,9 @@ const NOTICE_NOTIFICATION_EVENTS = [
 
 export default function NoticesManagePage({ me = null, initialTab = '', initialNoticeId = null }) {
   const [catFilter, setCatFilter] = useState('');
+  const bidsOn = useFeature('communications', 'bids');
+  const jobsOn = useFeature('communications', 'jobs');
+  const categories = NOTICE_CATEGORIES.filter((c) => (c.value !== 'bid' || bidsOn) && (c.value !== 'job' || jobsOn));
   const [q, setQ] = useState('');
   const [form, setForm] = useState({ ...EMPTY_FORM });
   // Values the open post was loaded with, so a save sends only edits.
@@ -333,7 +337,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                 value={form.category}
                 onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, category: value })); }}
               >
-                {NOTICE_CATEGORIES.map((c) => (
+                {categories.map((c) => (
                   <option key={c.value} value={c.value}>{c.label}</option>
                 ))}
               </select>
@@ -486,7 +490,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
             <select aria-label="Filter notices by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
               <option value="">All Categories</option>
-              {NOTICE_CATEGORIES.map((c) => (
+              {categories.map((c) => (
                 <option key={c.value} value={c.value}>{c.label}</option>
               ))}
             </select>

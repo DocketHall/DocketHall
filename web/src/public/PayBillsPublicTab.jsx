@@ -29,7 +29,7 @@ import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, amountToCents, centsToAmount, r
 import { safeHttpUrl } from '../core/safeUrl.js';
 import { buildItemPaymentUrl } from '../modules/permits/paymentUrl.js';
 
-export default function PayBillsPublicTab({ billType = '' }) {
+export default function PayBillsPublicTab({ billType = '', features = {} }) {
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('ref') || '');
   const [proof, setProof] = useState('');
   const [searched, setSearched] = useState({ term: '', proof: '' });
@@ -263,7 +263,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
                             ) : (
                               <span className="muted" style={{ fontSize: '.82rem' }}>Pay at City Hall</span>
                             )}
-                            {b.bill_type === 'citation' && b.payment_status === 'unpaid' && !b.dispute_status && (
+                            {features.online_contest !== false && b.bill_type === 'citation' && b.payment_status === 'unpaid' && !b.dispute_status && (
                               <button
                                 type="button"
                                 className="btn sm"

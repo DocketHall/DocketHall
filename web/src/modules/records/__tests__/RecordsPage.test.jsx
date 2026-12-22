@@ -19,6 +19,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RecordsPage from '../RecordsPage.jsx';
+import { FeaturesContext } from '../../../core/features.js';
 
 const mockApi = vi.fn();
 const mockDownload = vi.fn();
@@ -172,5 +173,24 @@ describe('FOIA requests', () => {
         }),
       );
     });
+  });
+});
+
+describe('switched-off FOIA requests', () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/app/records-repo');
+    mockApi.mockReset();
+    mockApi.mockImplementation(async () => ({ items: [] }));
+  });
+
+  it('has no FOIA tab and asks for no requests', async () => {
+    render(
+      <FeaturesContext.Provider value={{ records: { foia_requests: false } }}>
+        <RecordsPage me={{ role: 'admin', permissions: ['records.manage'] }} initialTab="foia" />
+      </FeaturesContext.Provider>,
+    );
+    expect(await screen.findByRole('tab', { name: /Document Repository/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('tab', { name: /FOIA/ })).not.toBeInTheDocument();
+    expect(mockApi.mock.calls.some(([path]) => path.startsWith('/api/records/requests'))).toBe(false);
   });
 });

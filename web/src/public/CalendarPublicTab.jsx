@@ -220,7 +220,9 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
           <>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.65rem', marginBottom: '.65rem', fontSize: '.78rem', color: '#334155' }} aria-label="Calendar legend">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', fontWeight: 600 }}>Mtg: Meeting</span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca', fontWeight: 600 }}>Booked: Reservation</span>
+            {features.reservations !== false && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca', fontWeight: 600 }}>Booked: Reservation</span>
+            )}
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', fontWeight: 600 }}>Event: City Event</span>
           </div>
           <div role="region" aria-label="Calendar month" tabIndex={0}>
@@ -538,7 +540,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
       )}
 
       {features.spot_reservations !== false && <SpotsPublicSection me={me} stripeEnabled={paymentsEnabled} paymentChecks={paymentChecks} />}
-      <ProgramsPublicSection me={me} stripeEnabled={paymentsEnabled} />
+      {features.programs !== false && <ProgramsPublicSection me={me} stripeEnabled={paymentsEnabled} />}
     </div>
   );
 }

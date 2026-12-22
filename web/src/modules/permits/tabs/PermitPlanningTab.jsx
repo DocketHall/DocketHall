@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import { useFeature } from '../../../core/features.js';
 import { api, formatDateOnly } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useRecordForm } from '../useRecordForm.js';
@@ -44,6 +45,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
   const [newAbutting, setNewAbutting] = useState({ name: '', address: '', parcel_id: '' });
   const [busy, setBusy] = useState(false);
   const showToast = useToast();
+  const backlogOn = useFeature('agendas', 'backlog');
 
   const sc = permit.statutory_clock || {};
   const badgeBg = sc.urgency === 'overdue' ? '#fef2f2' : (sc.urgency === 'warning' ? '#fffbeb' : (sc.urgency === 'completed' || sc.urgency === 'ok' ? '#f0fdf4' : '#f8fafc'));
@@ -53,7 +55,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
     <div className="card">
       <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
         <h2 style={{ margin: 0 }}>Planning &amp; Zoning Case Tracking</h2>
-        {isManager && (
+        {isManager && backlogOn && (
           <BusyButton
             type="button"
             className="btn sm"
