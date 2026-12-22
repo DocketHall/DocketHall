@@ -133,7 +133,8 @@ def spot_sold_permit_types(conn) -> set[int]:
 
     if not is_feature_enabled("calendar", "spot_reservations"):
         return set()
-    if not conn.execute("SELECT to_regclass('spot_maps')").fetchone()[0]:
+    table = conn.execute("SELECT to_regclass('spot_maps')").fetchone()
+    if not table or not table[0]:
         return set()
     rows = conn.execute(
         "SELECT DISTINCT permit_type_id FROM spot_maps WHERE is_active AND permit_type_id IS NOT NULL"
