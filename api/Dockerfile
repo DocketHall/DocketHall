@@ -30,15 +30,16 @@ RUN apt-get -o Acquire::Retries=3 -o Acquire::http::Pipeline-Depth=0 update \
     tesseract-ocr tesseract-ocr-eng \
  && rm -rf /var/lib/apt/lists/*
 
+# Hash-locked; regenerate with scripts/lock-requirements.sh
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --require-hashes -r requirements.txt
 
 ARG CIVICDESK_COMMIT=unknown
 ENV CIVICDESK_COMMIT=${CIVICDESK_COMMIT}
 
 FROM base AS dev
 COPY requirements-dev.txt .
-RUN pip install --no-cache-dir -r requirements-dev.txt
+RUN pip install --no-cache-dir --require-hashes -r requirements-dev.txt
 
 FROM base AS prod
 RUN pip uninstall -y pip setuptools wheel || true \
