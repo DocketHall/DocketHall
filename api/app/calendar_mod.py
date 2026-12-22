@@ -16,7 +16,6 @@
 """City Calendar & Configurable Facility Reservations module."""
 from datetime import date, datetime, timedelta, timezone
 import hashlib
-import math
 import re
 import secrets
 from typing import Literal
@@ -36,6 +35,7 @@ from .civic_time import city_timezone, city_today
 from .confirm_pages import email_link_page
 from .db import pool
 from .field_errors import field_error
+from .money import parse_plain_cents, require_fee, require_plain_amount
 from .public_limits import enforce_visitor_limit
 from .rate_limit import check_public_confirm_email_rate_limit
 from .registry import is_feature_enabled, is_public_card_enabled, require_public_card_enabled
@@ -407,17 +407,11 @@ def _parse_hhmm_minutes(raw: str, label: str) -> int:
     return h * 60 + m
 
 
-def _parse_money_float(raw: str) -> float | None:
-    clean = (raw or "").strip().replace("$", "").replace(",", "")
-    if not clean:
-        return None
-    try:
-        val = float(clean)
-    except ValueError:
-        return None
-    if not math.isfinite(val) or val < 0:
-        return None
-    return val
+_FACILITY_FEE_CHECKS = (
+    ("daily_fee", require_fee),
+    ("hourly_fee", require_plain_amount),
+    ("deposit_amount", require_plain_amount),
+)
 
 
 def _format_money(val: float) -> str:
@@ -467,12 +461,13 @@ def _find_reservation_conflict(
 def _compute_reservation_fee(rental_mode: str, start_min: int, end_min: int, daily_fee: str, hourly_fee: str, deposit_amount: str) -> str:
     if rental_mode == "hourly":
         hours = (end_min - start_min) / 60.0
-        rate = _parse_money_float(hourly_fee)
-        base = _format_money(rate * hours) if rate is not None else (hourly_fee or "$0.00")
+        rate = parse_plain_cents(hourly_fee)
+        # No rate, or "Free", is quoted as written.
+        base = _format_money(rate * hours / 100) if rate else (hourly_fee or "$0.00")
     else:
         base = daily_fee or "$0.00"
     dep = (deposit_amount or "").strip()
-    if dep and _parse_money_float(dep) not in (None, 0.0):
+    if parse_plain_cents(dep):
         return f"{base} + {dep} deposit"
     return base
 
@@ -934,6 +929,8 @@ def create_facility(body: FacilityIn, user: dict = Depends(require_permission("c
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="Facility name is required")
+    for field, check in _FACILITY_FEE_CHECKS:
+        check(getattr(body, field), field)
     with pool.connection() as conn:
         try:
             with conn.transaction():
@@ -972,6 +969,15 @@ def update_facility(fac_id: int, body: FacilityPatch, user: dict = Depends(requi
     with pool.connection() as conn:
         try:
             with conn.transaction():
+                stored = conn.execute(
+                    "SELECT daily_fee, hourly_fee, deposit_amount FROM reservable_facilities WHERE id = %s FOR UPDATE",
+                    (fac_id,),
+                ).fetchone()
+                for (field, check), old in zip(_FACILITY_FEE_CHECKS, stored or (), strict=False):
+                    new = getattr(body, field)
+                    # A fee saved before it was checked must not stop other changes.
+                    if new is not None and new.strip() != old:
+                        check(new, field)
                 row = conn.execute(
                     sql.SQL(
                         "UPDATE reservable_facilities SET "
@@ -1096,6 +1102,8 @@ def update_reservation(
                     status_code=409,
                     detail=f"Cannot approve: {cur['facility_name']} {conflict[1]}",
                 )
+        if body.fee_amount is not None and body.fee_amount.strip() != cur["fee_amount"]:
+            require_fee(body.fee_amount, "fee_amount")
         row = conn.execute(
             sql.SQL(
                 "UPDATE facility_reservations SET "

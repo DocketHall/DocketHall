@@ -20,11 +20,13 @@ from datetime import date, datetime, timezone
 import logging
 import secrets
 
+from fastapi import HTTPException
 from psycopg import sql
 
 from ..auth import has_permission
 from ..blog_utils import validate_optional_email
 from ..civic_time import CITY_TODAY_SQL, city_today
+from ..money import require_fee, require_plain_amount
 from ..registry import is_public_card_enabled
 from .declarations import *  # noqa: F401,F403
 from .tool_helpers import *  # noqa: F401,F403
@@ -740,6 +742,11 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         dfee = str(args.get("daily_fee") or "$0.00").strip() or "$0.00"
         hfee = str(args.get("hourly_fee") or "").strip()
         cap = str(args.get("capacity") or "").strip()
+        try:
+            require_fee(dfee, "daily_fee")
+            require_plain_amount(hfee, "hourly_fee")
+        except HTTPException as exc:
+            return {"ok": False, "error": exc.detail[0]["msg"]}, None
         existing = conn.execute("SELECT id, name FROM reservable_facilities WHERE LOWER(name) = LOWER(%s)", (fac_name,)).fetchone()
         if existing:
             return {
@@ -757,7 +764,6 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         )
 
     if name == "create_facility_reservation":
-        from fastapi import HTTPException
         from ..calendar_mod import _compute_reservation_fee, _find_reservation_conflict, _parse_hhmm_minutes
         fname_req = str(args.get("facility_name") or "").strip()
         ev_date = date.fromisoformat(str(args["event_date"]).strip())

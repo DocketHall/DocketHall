@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Unified 'My Account' summary & self-service profile endpoints."""
-import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg.errors import UniqueViolation
@@ -26,7 +25,8 @@ from .blog_utils import validate_optional_email
 from .civic_time import city_today
 from .crypto import decrypt_secret
 from .db import pool
-from .payments.schema import _get_external_payment_url, _parse_cents
+from .money import parse_fee_cents
+from .payments.schema import _get_external_payment_url
 from .registry import is_feature_enabled, get_enabled_module_ids
 
 router = APIRouter(prefix="/api/my-account", tags=["my-account"])
@@ -367,15 +367,15 @@ def get_my_account_summary(user: dict = Depends(_require_authenticated)):
         p for p in permits
         if p["payment_status"] == "unpaid"
         and p["status"] not in ("denied", "withdrawn", "expired", "cancelled", "revoked", "closed")
-        and _has_payable_amount(p["fee_amount"])
+        and parse_fee_cents(p["fee_amount"]) > 0
     ]
     unpaid_reservations = [
         r for r in reservations
         if r["payment_status"] == "unpaid"
         and r["status"] in ("approved", "confirmed")
-        and _has_payable_amount(r["fee_amount"])
+        and parse_fee_cents(r["fee_amount"]) > 0
     ]
-    unpaid_bills = [b for b in bills if _has_payable_amount(b["balance_due"])]
+    unpaid_bills = [b for b in bills if parse_fee_cents(b["balance_due"]) > 0]
     open_complaints = sum(1 for c in complaints if c["status"] not in ("closed", "resolved", "dismissed"))
     upcoming_inspections = sum(
         1 for i in inspections
@@ -420,15 +420,4 @@ def get_my_account_summary(user: dict = Depends(_require_authenticated)):
 
 
 def _balance_due(amount_due: str, amount_paid: str) -> str:
-    return f"${max(0, _parse_cents(amount_due) - _parse_cents(amount_paid)) / 100:.2f}"
-
-
-def _has_payable_amount(fee_text: str) -> bool:
-    cleaned = str(fee_text or "").replace(",", "")
-    m = re.search(r"([0-9]+(?:\.[0-9]{1,2})?)", cleaned)
-    if not m:
-        return False
-    try:
-        return float(m.group(1)) > 0
-    except ValueError:
-        return False
+    return f"${max(0, parse_fee_cents(amount_due) - parse_fee_cents(amount_paid)) / 100:.2f}"

@@ -35,6 +35,7 @@ from .csv_utils import safe_csv_writer
 from .civic_time import city_today
 from .db import pool
 from .field_errors import field_error
+from .money import parse_fee_cents, require_fee
 from .integrations import send_direct_email, send_notification_email
 from .registry import require_public_card_enabled
 from .reserve_links import program_path
@@ -95,9 +96,6 @@ CREATE INDEX IF NOT EXISTS idx_program_registrations_hold
     ON program_registrations(hold_expires_at) WHERE hold_expires_at IS NOT NULL;
 """
 
-_MONEY_RE = re.compile(r"([0-9]+(?:\.[0-9]{1,2})?)")
-
-
 def _parse_date_opt(val: str | None, label: str = "Date") -> date | None:
     s = (val or "").strip()
     if not s:
@@ -106,13 +104,6 @@ def _parse_date_opt(val: str | None, label: str = "Date") -> date | None:
         return date.fromisoformat(s)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=f"Invalid {label} (expected YYYY-MM-DD)") from exc
-
-
-def _parse_money_cents(raw: str | None) -> int:
-    m = _MONEY_RE.search(str(raw or "").replace(",", ""))
-    if not m:
-        return 0
-    return int(round(float(m.group(1)) * 100))
 
 
 def _row_to_program(r) -> dict:
@@ -158,7 +149,7 @@ def _hash_token(token: str) -> str:
 
 def _hold_note(fee_amount: str, days: int, has_link: bool) -> str:
     """What the registrant must do to keep a held spot."""
-    if _parse_money_cents(fee_amount) > 0:
+    if parse_fee_cents(fee_amount) > 0:
         return f"Your spot is held for {days} days. Pay the fee online or at City Hall to keep it."
     if has_link:
         return f"Your spot is held for {days} days. Open the link below and choose Confirm My Spot to keep it."
@@ -242,7 +233,7 @@ def _promote_waitlist(conn, program_id: int, capacity: int, limit: int | None = 
     for reg_id, reg_num, participant, email, fee, pay_status, confirmed_at in waiting:
         email = (email or "").strip()
         held = confirmed_at is None and pay_status != "paid"
-        token = secrets.token_urlsafe(24) if held and email and _parse_money_cents(fee) == 0 else ""
+        token = secrets.token_urlsafe(24) if held and email and parse_fee_cents(fee) == 0 else ""
         conn.execute(
             "UPDATE program_registrations SET status = 'confirmed', confirm_token_hash = %s, "
             "hold_expires_at = CASE WHEN %s THEN now() + make_interval(days => %s) END, updated_at = now() WHERE id = %s",
@@ -475,7 +466,7 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
         else:
             reg_status = "confirmed"
         fee_str = (prog[6] or "$0.00").strip()
-        is_free = _parse_money_cents(fee_str) == 0
+        is_free = parse_fee_cents(fee_str) == 0
         pay_status = "waived" if is_free else "unpaid"
         user = current_user(request) or {}
         email_proven = bool(
@@ -634,6 +625,7 @@ def create_program(body: ProgramIn, user: dict = Depends(require_permission("cal
         raise HTTPException(status_code=400, detail="Start date is required")
     e_date = _parse_date_opt(body.end_date, "end_date")
     d_date = _parse_date_opt(body.registration_deadline, "registration_deadline")
+    require_fee(body.fee_amount, "fee_amount")
     with pool.connection() as conn:
         row = conn.execute(
             "INSERT INTO recreation_programs "
@@ -680,6 +672,11 @@ def update_program(
 
     promoted: list[tuple] = []
     with pool.connection() as conn, conn.transaction():
+        if body.fee_amount is not None:
+            stored = conn.execute("SELECT fee_amount FROM recreation_programs WHERE id = %s FOR UPDATE", (program_id,)).fetchone()
+            # A fee saved before it was checked must not stop other changes.
+            if stored and body.fee_amount.strip() != stored[0]:
+                require_fee(body.fee_amount, "fee_amount")
         row = conn.execute(
             "UPDATE recreation_programs SET "
             "title = COALESCE(%s, title), "

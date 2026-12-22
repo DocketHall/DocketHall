@@ -49,8 +49,3 @@ export async function startCheckout(itemType, itemId, referenceNumber) {
   if (!safeUrl) throw new Error('Could not start checkout');
   window.location.href = safeUrl;
 }
-
-/** True when a fee text such as "$25.00" asks for a payment. */
-export function hasFee(amount) {
-  return /[1-9]/.test(String(amount || ''));
-}

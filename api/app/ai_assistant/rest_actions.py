@@ -791,7 +791,8 @@ def _update_blog_post(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..payments.bills import BillPatchIn, _parse_cents, update_bill
+    from ..money import parse_fee_cents
+    from ..payments.bills import BillPatchIn, update_bill
     from ..payments.bills import bill_ledger_route
 
     ref = _text(args, "reference_number")
@@ -803,7 +804,7 @@ def _update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
     if module and not is_module_enabled(module):
         return {"ok": False, "error": f"The '{module}' module is currently disabled."}, None
     fields = _sent(args, "amount_due", "dispute_status", "notes")
-    if "amount_due" in fields and _parse_cents(str(fields["amount_due"])) > 100_000_000:
+    if "amount_due" in fields and parse_fee_cents(str(fields["amount_due"])) > 100_000_000:
         return {"ok": False, "error": "amount_due must be at most $1,000,000"}, None
     if _text(args, "due_date"):
         fields["due_date"] = _iso_date(args, "due_date")

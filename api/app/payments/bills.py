@@ -40,7 +40,8 @@ from ..registry import is_feature_enabled, is_module_enabled, is_public_card_ena
 
 
 from ..civic_time import city_today
-from .schema import _load_stripe_row, _parse_cents, normalize_date
+from ..money import parse_fee_cents
+from .schema import _load_stripe_row, normalize_date
 
 router = APIRouter()
 
@@ -74,7 +75,7 @@ class BillLineItemIn(BaseModel):
             return ""
         if not _BILL_AMOUNT_RE.match(cleaned):
             raise ValueError("Invalid line item amount format")
-        cents = _parse_cents(cleaned)
+        cents = parse_fee_cents(cleaned)
         if cents < 0:
             raise ValueError("Line item amount cannot be negative")
         return f"${cents / 100:.2f}"
@@ -228,16 +229,16 @@ def _clean_proof(value: str) -> str:
 
 def _bill_amounts_cents(row) -> set[int]:
     """Amounts a customer may read off this bill: billed, still owed, and billed before a late fee."""
-    due = _parse_cents(row[8])
+    due = parse_fee_cents(row[8])
     items = row[18] if len(row) > 18 and isinstance(row[18], list) else []
-    late = sum(_parse_cents(i.get("amount")) for i in items if isinstance(i, dict) and i.get("label") == "Past-Due Late Fee")
-    paid = _parse_cents(row[19] if len(row) > 19 else "")
+    late = sum(parse_fee_cents(i.get("amount")) for i in items if isinstance(i, dict) and i.get("label") == "Past-Due Late Fee")
+    paid = parse_fee_cents(row[19] if len(row) > 19 else "")
     return {c for c in (due, due - late, due - paid) if c > 0}
 
 
 def _matches_bill_amount(row, verify: str) -> bool:
     v = (verify or "").strip()
-    return bool(_BILL_AMOUNT_RE.match(v)) and _parse_cents(v) in _bill_amounts_cents(row)
+    return bool(_BILL_AMOUNT_RE.match(v)) and parse_fee_cents(v) in _bill_amounts_cents(row)
 
 
 def _account_is_in_reference(row) -> bool:
@@ -554,7 +555,7 @@ def create_bill(body: BillIn, user: dict = Depends(_require_billing_staff)):
                 conn.execute(
                     "UPDATE utility_accounts SET previous_balance = previous_balance + %s, updated_at = now() "
                     "WHERE UPPER(account_number) = UPPER(%s)",
-                    (Decimal(_parse_cents(clean_amount_due)) / 100, body.account_number.strip()),
+                    (Decimal(parse_fee_cents(clean_amount_due)) / 100, body.account_number.strip()),
                 )
     except UniqueViolation:
         raise HTTPException(status_code=409, detail=f"Reference number '{ref}' already exists")
@@ -585,7 +586,7 @@ def _validate_bill_amount(raw: str, *, field_name: str, allow_zero: bool = False
         raise HTTPException(status_code=400, detail=f"{field_name} must be a positive dollar amount")
     if not _BILL_AMOUNT_RE.match(cleaned):
         raise HTTPException(status_code=400, detail=f"Invalid {field_name} format")
-    cents = _parse_cents(cleaned)
+    cents = parse_fee_cents(cleaned)
     if cents < 0 or (not allow_zero and cents <= 0):
         raise HTTPException(status_code=400, detail=f"{field_name} must be a positive dollar amount")
     return f"${cents / 100:.2f}"
@@ -630,10 +631,10 @@ def update_bill(
                 detail=f"Cannot modify financial or payment status fields on a {cur_status} bill",
             )
         # Money only changes together with a ledger entry, so it can be refunded or voided later.
-        prev_paid = _parse_cents(existing[3])
-        new_paid = prev_paid if clean_paid_amt is None else _parse_cents(clean_paid_amt)
+        prev_paid = parse_fee_cents(existing[3])
+        new_paid = prev_paid if clean_paid_amt is None else parse_fee_cents(clean_paid_amt)
         if body.payment_status == "paid":
-            new_paid = max(new_paid, _parse_cents(existing[2] if clean_due_amt is None else clean_due_amt))
+            new_paid = max(new_paid, parse_fee_cents(existing[2] if clean_due_amt is None else clean_due_amt))
         if new_paid != prev_paid:
             clean_paid_amt = f"${new_paid / 100:.2f}"
         sets: list[sql.Composable] = [sql.SQL("updated_at = now()")]
@@ -717,7 +718,7 @@ def delete_bill(bill_id: int, user: dict = Depends(_require_billing_staff)):
         _require_bill_type_permission(user, existing[1])
         if (existing[3] or "").lower() in _TERMINAL_BILL_STATUSES:
             raise HTTPException(status_code=409, detail="Cannot delete a paid, rolled-over, or tax-certified bill")
-        if (existing[3] or "").lower() != "unpaid" or existing[5] or _parse_cents(existing[4]) > 0:
+        if (existing[3] or "").lower() != "unpaid" or existing[5] or parse_fee_cents(existing[4]) > 0:
             raise HTTPException(
                 status_code=409,
                 detail="This bill has payment history that must be kept. Waive it, or refund it and cancel the debt, instead of deleting it.",
@@ -745,7 +746,7 @@ def upsert_citation_bill(
     Saving a complaint resends its fine. An unchanged fine must leave the bill alone, or late
     fees and hearing adjustments made on the bill would be lost.
     """
-    fine_cents = _parse_cents(amount_due)
+    fine_cents = parse_fee_cents(amount_due)
     if fine_cents <= 0:
         return
     amount_due = f"${fine_cents / 100:.2f}"
@@ -765,7 +766,7 @@ def upsert_citation_bill(
         meta = existing[4] if isinstance(existing[4], dict) else {}
         billed_fine = meta.get("citation_fine_cents")
         if billed_fine is None:
-            billed_fine = _parse_cents(items[0].get("amount") if items else existing[2])
+            billed_fine = parse_fee_cents(items[0].get("amount") if items else existing[2])
         if int(billed_fine) == fine_cents or existing[1] != "unpaid":
             return
         line_items += items[1:]
@@ -776,7 +777,7 @@ def upsert_citation_bill(
             "statement_meta = statement_meta || jsonb_build_object('citation_fine_cents', %s::int), updated_at = now() "
             "WHERE id = %s",
             (
-                f"${sum(_parse_cents(it.get('amount')) for it in line_items) / 100:.2f}",
+                f"${sum(parse_fee_cents(it.get('amount')) for it in line_items) / 100:.2f}",
                 due_date, property_address or "", desc, json.dumps(line_items), fine_cents, existing[0],
             ),
         )
@@ -1029,8 +1030,8 @@ def _apply_late_fees_impl(
             sql.SQL("SELECT {} {} FOR UPDATE SKIP LOCKED").format(sql.SQL(_BILL_COLS), overdue), overdue_params
         ).fetchall()
         for r in rows:
-            cur_cents = _parse_cents(r[8])
-            paid_cents = _parse_cents(r[19] if len(r) > 19 else "")
+            cur_cents = parse_fee_cents(r[8])
+            paid_cents = parse_fee_cents(r[19] if len(r) > 19 else "")
             remaining_cents = max(0, cur_cents - paid_cents)
             if remaining_cents <= 0:
                 continue
@@ -1085,7 +1086,7 @@ def apply_late_fees(
     if body.send_emails and not body.dry_run:
         require_not_demo_mode("Sending late fee emails")
     clean_flat = _validate_bill_amount(body.flat_fee, field_name="flat_fee", allow_zero=True)
-    flat_cents = _parse_cents(clean_flat)
+    flat_cents = parse_fee_cents(clean_flat)
     pct = max(0.0, float(body.percent_fee or 0.0))
     deferred_emails: list[tuple[str, str, str]] = []
     preview: dict | None = {} if body.dry_run else None
@@ -1198,7 +1199,7 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
         if not cfg or not cfg[0]:
             return {"enabled": False, "late_fees_applied": 0, "delinquency_notices": 0}
         clean_flat = _validate_bill_amount(str(cfg[2] or ""), field_name="flat_fee", allow_zero=True)
-        flat_cents = _parse_cents(clean_flat)
+        flat_cents = parse_fee_cents(clean_flat)
         pct = float(cfg[3] or 0.0)
         grace_days = int(cfg[1] or 0)
         delinq_days = int(cfg[4] or 15)
@@ -1334,8 +1335,8 @@ def apply_bill_payment(
     cur_status = (r[10] or "").strip().lower()
     if cur_status in ("paid", "waived", "refunded", "rolled_over", "certified_to_tax"):
         raise HTTPException(status_code=409, detail=f"Cannot record payment on a {cur_status} bill")
-    due_cents = _parse_cents(r[8])
-    prev_paid = _parse_cents(r[19] if len(r) > 19 else "")
+    due_cents = parse_fee_cents(r[8])
+    prev_paid = parse_fee_cents(r[19] if len(r) > 19 else "")
     remaining = max(0, due_cents - prev_paid)
     if due_cents > 0 and pay_cents > remaining and not allow_overpayment:
         raise HTTPException(
@@ -1386,7 +1387,7 @@ def record_partial_or_full_payment(
 ):
     # audit-exempt: _apply_bill_payment calls record_audit()
     clean_pay = _validate_bill_amount(body.payment_amount, field_name="payment_amount", allow_zero=False)
-    pay_cents = _parse_cents(clean_pay)
+    pay_cents = parse_fee_cents(clean_pay)
     method = body.payment_method.strip() or "check"
     ref = body.payment_ref.strip()
     with pool.connection() as conn, conn.transaction():
@@ -1409,7 +1410,7 @@ def record_bill_refund(
     user: dict = Depends(_require_billing_staff),
 ):
     clean_refund = _validate_bill_amount(body.refund_amount, field_name="refund_amount", allow_zero=False)
-    refund_cents = _parse_cents(clean_refund)
+    refund_cents = parse_fee_cents(clean_refund)
     method = body.refund_method.strip() or "check"
     ref = body.refund_ref.strip()
     reason = body.reason.strip()
@@ -1428,8 +1429,8 @@ def record_bill_refund(
             raise HTTPException(status_code=409, detail="Cannot refund a bill certified to county property taxes")
         if cur_status == "rolled_over":
             raise HTTPException(status_code=409, detail="Cannot refund a rolled-over bill")
-        due_cents = _parse_cents(r[8])
-        prev_paid = _parse_cents(r[19] if len(r) > 19 else "")
+        due_cents = parse_fee_cents(r[8])
+        prev_paid = parse_fee_cents(r[19] if len(r) > 19 else "")
         if prev_paid <= 0:
             raise HTTPException(status_code=400, detail="No recorded payments to refund")
         if refund_cents > prev_paid:
@@ -1496,8 +1497,8 @@ def reopen_bill(bill_id: int, body: ReopenIn, user: dict = Depends(_require_bill
         cur_status = (r[10] or "").strip().lower()
         if cur_status not in ("paid", "waived", "refunded"):
             raise HTTPException(status_code=409, detail=f"Cannot reopen a {cur_status} bill")
-        due_cents = _parse_cents(r[8])
-        paid_cents = _parse_cents(r[19])
+        due_cents = parse_fee_cents(r[8])
+        paid_cents = parse_fee_cents(r[19])
         void_cents = 0
         if cur_status == "paid" and paid_cents > 0:
             last = conn.execute(

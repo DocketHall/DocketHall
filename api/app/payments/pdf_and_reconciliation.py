@@ -35,7 +35,7 @@ from .bills import (
     _row_to_bill,
     load_verified_public_bill,
 )
-from .schema import _parse_cents
+from ..money import parse_fee_cents
 
 router = APIRouter()
 
@@ -404,8 +404,8 @@ def get_gl_reconciliation(
             {"gl_account_code": gl, "count": 0, "billed_cents": 0, "collected_cents": 0},
         )
         g["count"] += b["count"]
-        billed_c = _parse_cents(b.get("amount_due") or "")
-        paid_c = _parse_cents(b.get("amount_paid") or "")
+        billed_c = parse_fee_cents(b.get("amount_due") or "")
+        paid_c = parse_fee_cents(b.get("amount_paid") or "")
         if b.get("payment_status") == "paid" and paid_c < billed_c:
             paid_c = billed_c
         if b.get("payment_status") == "rolled_over":

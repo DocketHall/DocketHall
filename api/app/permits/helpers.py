@@ -30,7 +30,8 @@ from ..auth import effective_permissions, has_permission
 from ..civic_time import city_today
 from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
-from ..payments.schema import _load_stripe_row, _parse_cents
+from ..money import parse_fee_cents
+from ..payments.schema import _load_stripe_row
 from .models import *  # noqa: F401,F403
 from .schema import (
     DEFAULT_LICENSE_WORKFLOW_TEMPLATE,
@@ -1133,7 +1134,7 @@ def _has_payable_fee(permit: dict) -> bool:
     summary = permit.get("fee_summary") or {}
     if summary.get("fees_assessed_cents"):
         return int(summary.get("balance_due_cents") or 0) > 0
-    return _parse_cents(permit.get("fee_amount") or "") > 0
+    return parse_fee_cents(permit.get("fee_amount") or "") > 0
 
 
 def _build_payment_context(conn, permit: dict) -> dict:
@@ -1274,7 +1275,7 @@ def _with_quoted_fee(entries: list[dict], fee_amount: str, payment_status: str) 
     """Add the fee held only in `permits.fee_amount` when the ledger has no fee entry yet."""
     if any((e.get("entry_type") or "") == "fee" for e in entries):
         return entries
-    cents = _parse_cents(fee_amount or "")
+    cents = parse_fee_cents(fee_amount or "")
     if cents <= 0:
         return entries
     status = payment_status if payment_status in ("paid", "waived") else "unpaid"
@@ -1311,7 +1312,7 @@ def _ensure_quoted_fee_entry(conn, permit_id: int, recorded_by: str) -> bool:
     ).fetchone()
     if not row or row[2]:
         return False
-    cents = _parse_cents(row[0] or "")
+    cents = parse_fee_cents(row[0] or "")
     if cents <= 0:
         return False
     status = row[1] if row[1] in ("paid", "waived") else "unpaid"
@@ -1343,7 +1344,7 @@ def _override_assessed_fee(conn, permit_id: int, status: str, new_fee: str, user
     ).fetchall()
     if not any(r[0] == "fee" for r in rows):
         return False
-    target = _parse_cents(new_fee)
+    target = parse_fee_cents(new_fee)
     assessed = compute_permit_ledger_cents([r[:3] for r in rows])["fees_assessed_cents"]
     if target == assessed:
         return True
