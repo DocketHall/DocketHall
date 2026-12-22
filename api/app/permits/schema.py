@@ -91,8 +91,12 @@ CREATE TABLE IF NOT EXISTS permit_uses (
     sort_order      INTEGER NOT NULL DEFAULT 0,
     is_active       BOOLEAN NOT NULL DEFAULT TRUE,
     gl_account_code TEXT NOT NULL DEFAULT '',
+    upfront_fee_cents INTEGER,
+    escrow_cents    INTEGER NOT NULL DEFAULT 0,
     UNIQUE (permit_type_id, name)
 );
+ALTER TABLE permit_uses ADD COLUMN IF NOT EXISTS upfront_fee_cents INTEGER;
+ALTER TABLE permit_uses ADD COLUMN IF NOT EXISTS escrow_cents INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE permit_uses ADD COLUMN IF NOT EXISTS gl_account_code TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS permit_uses_type_idx ON permit_uses(permit_type_id, sort_order, id);
 CREATE TABLE IF NOT EXISTS permits (
@@ -138,6 +142,7 @@ CREATE TABLE IF NOT EXISTS permits (
     parcel_verified_by  TEXT NOT NULL DEFAULT '',
     applicant_email_set_by TEXT NOT NULL DEFAULT ''
 );
+ALTER TABLE permits ADD COLUMN IF NOT EXISTS escrow_required_cents INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE permits ADD COLUMN IF NOT EXISTS expires_at DATE;
 ALTER TABLE permits ADD COLUMN IF NOT EXISTS assessment_final_date DATE;
 ALTER TABLE permits ADD COLUMN IF NOT EXISTS permit_kind TEXT NOT NULL DEFAULT 'construction';
