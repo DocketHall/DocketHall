@@ -141,6 +141,70 @@ POST /api/ai/command/stream
 POST /api/ai/confirm
 GET /api/ai/status
 
+[any of: agendas.manage]
+GET /api/agendas
+POST /api/agendas
+GET /api/agendas/backlog
+POST /api/agendas/backlog
+GET /api/agendas/backlog/documents/{doc_id}/download
+GET /api/agendas/backlog/documents/{doc_id}/pdf
+GET /api/agendas/backlog/for-agenda/{agenda_id}
+DELETE /api/agendas/backlog/{item_id}
+PATCH /api/agendas/backlog/{item_id}
+POST /api/agendas/backlog/{item_id}/assign
+POST /api/agendas/backlog/{item_id}/documents
+DELETE /api/agendas/backlog/{item_id}/documents/{doc_id}
+GET /api/agendas/council-members
+POST /api/agendas/council/submissions/{sub_id}/accept
+POST /api/agendas/council/submissions/{sub_id}/decline
+POST /api/agendas/council/submissions/{sub_id}/documents/{doc_id}/approve
+POST /api/agendas/council/submissions/{sub_id}/documents/{doc_id}/decline
+GET /api/agendas/doc-templates
+POST /api/agendas/doc-templates
+DELETE /api/agendas/doc-templates/{tpl_id}
+PATCH /api/agendas/doc-templates/{tpl_id}
+GET /api/agendas/ordinance-history
+GET /api/agendas/preferences
+PUT /api/agendas/preferences
+GET /api/agendas/templates
+DELETE /api/agendas/templates/{template_id}
+DELETE /api/agendas/{agenda_id}
+GET /api/agendas/{agenda_id}
+PATCH /api/agendas/{agenda_id}
+DELETE /api/agendas/{agenda_id}/captions
+POST /api/agendas/{agenda_id}/captions
+POST /api/agendas/{agenda_id}/clone
+GET /api/agendas/{agenda_id}/comments
+DELETE /api/agendas/{agenda_id}/comments/{comment_id}
+PATCH /api/agendas/{agenda_id}/comments/{comment_id}
+GET /api/agendas/{agenda_id}/documents/{doc_id}/compliance
+GET /api/agendas/{agenda_id}/documents/{doc_id}/download
+GET /api/agendas/{agenda_id}/documents/{doc_id}/pdf
+POST /api/agendas/{agenda_id}/generate-minutes-draft
+POST /api/agendas/{agenda_id}/items
+POST /api/agendas/{agenda_id}/items/reorder
+DELETE /api/agendas/{agenda_id}/items/{item_id}
+PATCH /api/agendas/{agenda_id}/items/{item_id}
+POST /api/agendas/{agenda_id}/items/{item_id}/documents
+DELETE /api/agendas/{agenda_id}/items/{item_id}/documents/{doc_id}
+PATCH /api/agendas/{agenda_id}/items/{item_id}/documents/{doc_id}
+POST /api/agendas/{agenda_id}/items/{item_id}/generate-document
+POST /api/agendas/{agenda_id}/items/{item_id}/move
+POST /api/agendas/{agenda_id}/items/{item_id}/move-to-backlog
+POST /api/agendas/{agenda_id}/items/{item_id}/text-documents
+PATCH /api/agendas/{agenda_id}/live-board
+DELETE /api/agendas/{agenda_id}/minutes-pdf
+POST /api/agendas/{agenda_id}/minutes-pdf
+POST /api/agendas/{agenda_id}/minutes/send-for-approval
+DELETE /api/agendas/{agenda_id}/packet-pdf
+POST /api/agendas/{agenda_id}/packet-pdf
+POST /api/agendas/{agenda_id}/save-template
+POST /api/agendas/{agenda_id}/sections/move
+GET /api/agendas/{agenda_id}/speakers
+POST /api/agendas/{agenda_id}/speakers
+DELETE /api/agendas/{agenda_id}/speakers/{speaker_id}
+PATCH /api/agendas/{agenda_id}/speakers/{speaker_id}
+
 [any of: blog.manage]
 GET /api/blog/categories
 POST /api/blog/categories
@@ -399,7 +463,16 @@ POST /api/records/{doc_id}/files
 DELETE /api/records/{doc_id}/files/{file_id}
 
 [any of: settings.manage]
+PUT /api/agendas/preferences/general
+DELETE /api/agendas/preferences/logo
+POST /api/agendas/preferences/logo
+GET /api/backup/readiness
 POST /api/backup/seed-demo
+PUT /api/branding
+DELETE /api/branding/hero
+POST /api/branding/hero
+DELETE /api/branding/logo
+POST /api/branding/logo
 POST /api/docs
 DELETE /api/docs/{doc_id}
 PUT /api/docs/{doc_id}
@@ -418,77 +491,6 @@ POST /api/subscriptions/bulletin
 DELETE /api/subscriptions/{sub_id}
 
 [any of: agendas.manage, settings.manage]
-GET /api/agendas
-POST /api/agendas
-GET /api/agendas/backlog
-POST /api/agendas/backlog
-GET /api/agendas/backlog/documents/{doc_id}/download
-GET /api/agendas/backlog/documents/{doc_id}/pdf
-GET /api/agendas/backlog/for-agenda/{agenda_id}
-DELETE /api/agendas/backlog/{item_id}
-PATCH /api/agendas/backlog/{item_id}
-POST /api/agendas/backlog/{item_id}/assign
-POST /api/agendas/backlog/{item_id}/documents
-DELETE /api/agendas/backlog/{item_id}/documents/{doc_id}
-GET /api/agendas/council-members
-POST /api/agendas/council/submissions/{sub_id}/accept
-POST /api/agendas/council/submissions/{sub_id}/decline
-POST /api/agendas/council/submissions/{sub_id}/documents/{doc_id}/approve
-POST /api/agendas/council/submissions/{sub_id}/documents/{doc_id}/decline
-GET /api/agendas/doc-templates
-POST /api/agendas/doc-templates
-DELETE /api/agendas/doc-templates/{tpl_id}
-PATCH /api/agendas/doc-templates/{tpl_id}
-GET /api/agendas/ordinance-history
-GET /api/agendas/preferences
-PUT /api/agendas/preferences
-PUT /api/agendas/preferences/general
-DELETE /api/agendas/preferences/logo
-POST /api/agendas/preferences/logo
-GET /api/agendas/templates
-DELETE /api/agendas/templates/{template_id}
-DELETE /api/agendas/{agenda_id}
-GET /api/agendas/{agenda_id}
-PATCH /api/agendas/{agenda_id}
-DELETE /api/agendas/{agenda_id}/captions
-POST /api/agendas/{agenda_id}/captions
-POST /api/agendas/{agenda_id}/clone
-GET /api/agendas/{agenda_id}/comments
-DELETE /api/agendas/{agenda_id}/comments/{comment_id}
-PATCH /api/agendas/{agenda_id}/comments/{comment_id}
-GET /api/agendas/{agenda_id}/documents/{doc_id}/compliance
-GET /api/agendas/{agenda_id}/documents/{doc_id}/download
-GET /api/agendas/{agenda_id}/documents/{doc_id}/pdf
-POST /api/agendas/{agenda_id}/generate-minutes-draft
-POST /api/agendas/{agenda_id}/items
-POST /api/agendas/{agenda_id}/items/reorder
-DELETE /api/agendas/{agenda_id}/items/{item_id}
-PATCH /api/agendas/{agenda_id}/items/{item_id}
-POST /api/agendas/{agenda_id}/items/{item_id}/documents
-DELETE /api/agendas/{agenda_id}/items/{item_id}/documents/{doc_id}
-PATCH /api/agendas/{agenda_id}/items/{item_id}/documents/{doc_id}
-POST /api/agendas/{agenda_id}/items/{item_id}/generate-document
-POST /api/agendas/{agenda_id}/items/{item_id}/move
-POST /api/agendas/{agenda_id}/items/{item_id}/move-to-backlog
-POST /api/agendas/{agenda_id}/items/{item_id}/text-documents
-PATCH /api/agendas/{agenda_id}/live-board
-DELETE /api/agendas/{agenda_id}/minutes-pdf
-POST /api/agendas/{agenda_id}/minutes-pdf
-POST /api/agendas/{agenda_id}/minutes/send-for-approval
-DELETE /api/agendas/{agenda_id}/packet-pdf
-POST /api/agendas/{agenda_id}/packet-pdf
-POST /api/agendas/{agenda_id}/save-template
-POST /api/agendas/{agenda_id}/sections/move
-GET /api/agendas/{agenda_id}/speakers
-POST /api/agendas/{agenda_id}/speakers
-DELETE /api/agendas/{agenda_id}/speakers/{speaker_id}
-PATCH /api/agendas/{agenda_id}/speakers/{speaker_id}
-GET /api/backup/readiness
-PUT /api/branding
-DELETE /api/branding/hero
-POST /api/branding/hero
-DELETE /api/branding/logo
-POST /api/branding/logo
 POST /api/pdf/accessible-html
 POST /api/pdf/check
 POST /api/pdf/remediate
@@ -526,6 +528,7 @@ POST /api/permits/{permit_id}/messages
 GET /api/permits/{permit_id}/pdf
 GET /api/permits/{permit_id}/receipt
 POST /api/permits/{permit_id}/renew
+POST /api/permits/{permit_id}/resubmit
 POST /api/permits/{permit_id}/submit
 
 [any of: permits.submit, utilities.manage]
@@ -565,7 +568,7 @@ GET /api/utilities/tax-certification.csv
 GET /api/utilities/tax-certification.pdf
 POST /api/utilities/tax-certification/certify
 
-[any of: agendas.manage, agendas.submit, settings.manage]
+[any of: agendas.manage, agendas.submit]
 GET /api/agendas/council
 GET /api/agendas/council/submissions
 POST /api/agendas/council/submissions
@@ -581,7 +584,7 @@ GET /api/agendas/{agenda_id}/packet.pdf/compliance
 [any of: blog.manage, gallery.manage, pages.manage]
 POST /api/gallery/albums/{album_id}/photos
 
-[any of: agendas.manage, blog.manage, pages.manage, settings.manage]
+[any of: blog.manage, pages.manage, settings.manage]
 PUT /api/branding/home-text
 
 [any of: blog.manage, gallery.manage, notices.manage, pages.manage]
@@ -619,13 +622,13 @@ GET /api/integrations/notification-users
 GET /api/integrations/notifications/{module_id}
 PUT /api/integrations/notifications/{module_id}
 
-[all of: agendas.manage or settings.manage, codification.manage]
+[all of: agendas.manage, codification.manage]
 POST /api/agendas/{agenda_id}/items/{item_id}/adopt-to-code
 
 [all of: agendas.manage, permits.manage]
 POST /api/permits/{permit_id}/push-to-agenda
 
-[all of: agendas.manage or settings.manage, records.manage]
+[all of: agendas.manage, records.manage]
 POST /api/agendas/{agenda_id}/items/{item_id}/archive-to-records
 
 [administrators]
