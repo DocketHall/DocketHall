@@ -1,0 +1,72 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Requests that need a utility account and its bills take the account first, so they cannot block each other forever."""
+"""Starting a meeting from an earlier one."""
+
+from tests.support.agendas import finalize, make_agenda, patch_agenda
+from tests.support.payments import ok
+
+DETAILS = {"title": "Budget", "description": "Second reading", "section": "Old Business", "presenter": "Pat",
+           "recommended_motion": "Move to adopt", "fiscal_impact": "$5"}
+
+
+def _meeting(admin):
+    agenda = make_agenda(admin, "Roll call", title="March", meeting_time="18:30")
+    ok(admin.post(f"/api/agendas/{agenda['id']}/items", json=DETAILS), 201)
+    return agenda["id"]
+
+
+def _items(agenda):
+    return [{key: item[key] for key in DETAILS} for item in agenda["items"]]
+
+
+def test_a_copy_has_the_same_items_but_starts_as_a_draft(admin_client):
+    source = _meeting(admin_client)
+    patch_agenda(admin_client, source, minutes_notes="Adopted")
+    original = finalize(admin_client, source)
+    copy = ok(admin_client.post(f"/api/agendas/{source}/clone"), 201)
+    assert (copy["title"], copy["body"], copy["meeting_date"], copy["meeting_time"]) == (
+        "Copy of March", original["body"], original["meeting_date"], "18:30")
+    assert _items(copy) == _items(original) and DETAILS in _items(copy)
+    assert copy["id"] != source and not copy["status"].startswith("Finalized")
+    assert not copy["finalized_at"] and not copy["minutes_notes"]
+
+
+def test_changing_a_copy_leaves_the_original_alone(admin_client):
+    source = _meeting(admin_client)
+    before = ok(admin_client.get(f"/api/agendas/{source}"))
+    copy = ok(admin_client.post(f"/api/agendas/{source}/clone"), 201)
+    ok(admin_client.patch(f"/api/agendas/{copy['id']}/items/{copy['items'][0]['id']}", json={"title": "Changed"}))
+    assert _items(ok(admin_client.get(f"/api/agendas/{source}"))) == _items(before)
+
+
+def test_a_meeting_can_be_kept_as_a_template_and_the_template_deleted(admin_client):
+    source = _meeting(admin_client)
+    url = f"/api/agendas/{source}/save-template"
+    saved = ok(admin_client.post(url, json={"name": "  Regular meeting "}), 201)
+    assert (saved["name"], saved["item_count"]) == ("Regular meeting", 2)
+    assert admin_client.post(url, json={"name": "  "}).status_code == 400
+
+    new = make_agenda(admin_client, template_id=saved["id"])
+    assert _items(new) == _items(ok(admin_client.get(f"/api/agendas/{source}")))
+
+    def templates():
+        return [t["id"] for t in ok(admin_client.get("/api/agendas/templates"))]
+
+    assert saved["id"] in templates()
+    assert ok(admin_client.delete(f"/api/agendas/templates/{saved['id']}")) == {"deleted": True, "id": saved["id"]}
+    assert saved["id"] not in templates()
+    assert _items(ok(admin_client.get(f"/api/agendas/{new['id']}"))) == _items(new)

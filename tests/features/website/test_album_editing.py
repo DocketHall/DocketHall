@@ -1,0 +1,77 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Requests that need a utility account and its bills take the account first, so they cannot block each other forever."""
+"""Staff edit photo albums and remove photos and the city logo."""
+
+import pytest
+
+from tests.support.payments import ok
+from tests.support.website import picture, stored
+
+
+@pytest.fixture()
+def album(admin_client):
+    return ok(admin_client.post("/api/gallery/albums", json={"title": "Parks", "description": "Green"}), 201)["id"]
+
+
+def _photo(admin, album):
+    res = admin.post(f"/api/gallery/albums/{album}/photos", data={"alt_text": "A park"}, files={"file": ("park.png", picture(), "image/png")})
+    return ok(res, 201)["id"]
+
+
+def _public(client, album):
+    return next((a for a in client.get("/api/gallery/public/albums").json() if a["id"] == album), None)
+
+
+def test_an_album_keeps_what_was_not_changed(admin_client, anon_client, album):
+    photo = _photo(admin_client, album)
+    url = f"/api/gallery/albums/{album}"
+    ok(admin_client.patch(url, json={"cover_photo_id": photo}))
+    changed = ok(admin_client.patch(url, json={"title": " Trails ", "sort_order": 4}))
+    assert (changed["title"], changed["description"], changed["sort_order"], changed["cover_photo_id"]) == ("Trails", "Green", 4, photo)
+    assert ok(admin_client.patch(url, json={"cover_photo_id": None}))["cover_photo_id"] is None
+    assert _public(anon_client, album)["title"] == "Trails"
+    ok(admin_client.patch(url, json={"is_public": False}))
+    assert _public(anon_client, album) is None
+
+
+def test_a_cover_must_come_from_the_same_album(admin_client, album):
+    other = ok(admin_client.post("/api/gallery/albums", json={"title": "Lakes"}), 201)["id"]
+    res = admin_client.patch(f"/api/gallery/albums/{album}", json={"cover_photo_id": _photo(admin_client, other)})
+    assert res.status_code == 400
+
+
+def test_a_deleted_photo_is_gone_with_its_file(admin_client, anon_client, album):
+    kept = _photo(admin_client, album)
+    before = stored()
+    photo = _photo(admin_client, album)
+    ok(admin_client.patch(f"/api/gallery/albums/{album}", json={"cover_photo_id": photo}))
+    assert ok(admin_client.delete(f"/api/gallery/photos/{photo}")) == {"deleted": True, "id": photo}
+    assert stored() == before
+    assert anon_client.get(f"/api/gallery/public/photos/{photo}/image").status_code == 404
+    assert anon_client.get(f"/api/gallery/public/photos/{kept}/image").status_code == 200
+    assert next(a for a in ok(admin_client.get("/api/gallery/albums")) if a["id"] == album)["cover_photo_id"] != photo
+
+
+def test_the_city_logo_can_be_replaced_and_removed(admin_client, anon_client):
+    public = "/api/agendas/preferences/logo"
+    assert anon_client.get(public).status_code == 404
+    ok(admin_client.post("/api/branding/logo", files={"file": ("logo.png", picture(), "image/png")}))
+    for url in (public, "/api/branding/logo"):
+        shown = anon_client.get(url)
+        assert (shown.status_code, shown.headers["content-type"], shown.content[:4]) == (200, "image/png", b"\x89PNG")
+    ok(admin_client.delete("/api/branding/logo"))
+    assert anon_client.get(public).status_code == anon_client.get("/api/branding/logo").status_code == 404

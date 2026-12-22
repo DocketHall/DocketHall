@@ -1,0 +1,70 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Requests that need a utility account and its bills take the account first, so they cannot block each other forever."""
+"""What staff see before they bill or mail anything."""
+
+import pytest
+
+from tests.support.payments import import_batch, ok, sql
+
+RATES = {"water_unit_divisor": 1000, "water_rate_per_unit": 5, "water_min_charge": 0, "sewer_unit_divisor": 1000,
+         "sewer_rate_per_unit": 2, "sewer_min_charge": 0, "water_tiers": [], "fixed_charges": []}
+
+
+def _preview(admin, **usage):
+    return ok(admin.post("/api/utilities/calculate", json=usage))
+
+
+def _amounts(preview):
+    return {line["label"]: line["amount"] for line in preview["line_items"]}
+
+
+def test_a_preview_uses_the_saved_rates_and_bills_nobody(admin_client):
+    ok(admin_client.put("/api/utilities/settings", json=RATES))
+    bills = sql("SELECT count(*) FROM municipal_bills")
+    amounts = _amounts(_preview(admin_client, water_consumption=3000))
+    assert (amounts["WATER CONSUMPTION"], amounts["SEWER CONSUMPTION"]) == ("$15.00", "$6.00")
+    assert _amounts(_preview(admin_client, water_consumption=3000, sewer_consumption=1000))["SEWER CONSUMPTION"] == "$2.00"
+    ok(admin_client.put("/api/utilities/settings", json={**RATES, "water_min_charge": 20}))
+    assert _amounts(_preview(admin_client, water_consumption=3000))["WATER CONSUMPTION"] == "$20.00"
+    assert sql("SELECT count(*) FROM municipal_bills") == bills
+
+
+@pytest.mark.parametrize("usage", [{"water_consumption": -1}, {"sewer_consumption": -1}, {"payments": 10_000_001}])
+def test_impossible_usage_is_refused(admin_client, usage):
+    assert admin_client.post("/api/utilities/calculate", json=usage).status_code == 422
+
+
+def test_the_mail_preview_counts_every_statement_once_and_mails_nothing(admin_client):
+    batch = import_batch(admin_client, rows=5)["batch_id"]
+    ids = [row for row, in _rows(batch)]
+    sql("UPDATE municipal_bills SET statement_meta = statement_meta || '{\"paperless_only\": true}' WHERE id = %s", ids[0])
+    sql("UPDATE municipal_bills SET statement_meta = statement_meta - 'mailing_address_line1' - 'mailing_address_line2' WHERE id = %s", ids[1])
+    sql("UPDATE utility_accounts SET mailing_address_line1 = '' WHERE account_number = (SELECT account_number FROM municipal_bills WHERE id = %s)", ids[1])
+    sql("UPDATE municipal_bills SET mail_status = 'mailed' WHERE id = %s", ids[2])
+    seen = ok(admin_client.get(f"/api/utilities/batches/{batch}/mail-preview"))
+    assert (seen["total_bills"], seen["mailable_count"]) == (5, 2)
+    assert (seen["skipped_paperless"], seen["skipped_missing_address"], seen["skipped_already_mailed"]) == (1, 1, 1)
+    assert seen["configured"] is False
+    assert sql("SELECT count(*) FROM municipal_bills WHERE mail_job_id <> ''") == (0,)
+    assert admin_client.get("/api/utilities/batches/nothing/mail-preview").status_code == 404
+
+
+def _rows(batch):
+    from app.db import pool
+
+    with pool.connection() as conn:
+        return conn.execute("SELECT id FROM municipal_bills WHERE statement_meta->>'batch_id' = %s ORDER BY id", (batch,)).fetchall()

@@ -1,0 +1,36 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Requests that need a utility account and its bills take the account first, so they cannot block each other forever."""
+"""A deleted complaint is gone with everything residents sent."""
+
+from tests.support.complaints import attach, audits, file_complaint, say, stored
+from tests.support.payments import ok, sql
+
+
+def test_a_deleted_complaint_takes_its_files_and_messages_with_it(admin_client):
+    kept = file_complaint(admin_client, "")
+    ok(attach(admin_client, kept))
+    before = stored()
+    gone = file_complaint(admin_client, "")
+    ok(attach(admin_client, gone, raw=b"a photo"))
+    assert say(admin_client, gone).status_code in (200, 201)
+    url = f"/api/complaints/{gone['id']}"
+    assert ok(admin_client.delete(url)) == {"deleted": True, "id": gone["id"]}
+    assert stored() == before
+    assert admin_client.get(url).status_code == admin_client.delete(url).status_code == 404
+    assert sql("SELECT count(*) FROM complaint_documents WHERE complaint_id = %s", gone["id"]) == (0,)
+    assert ok(admin_client.get(f"/api/complaints/{kept['id']}"))["id"] == kept["id"]
+    assert audits("complaint.deleted") == [("admin", "complaint.deleted", "complaints", gone["complaint_number"])]
