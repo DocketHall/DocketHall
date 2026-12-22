@@ -40,6 +40,19 @@ def _is_trusted_proxy(host: str) -> bool:
     return any(addr in net for net in _TRUSTED_DEFAULT_NETS)
 
 
+def client_rate_key(client: str) -> str:
+    """The key to count a client under: one IPv6 network (/64) is one client, whatever address it uses."""
+    try:
+        addr = ipaddress.ip_address(client)
+    except ValueError:
+        return client
+    if addr.version == 4:
+        return client
+    if addr.ipv4_mapped:
+        return str(addr.ipv4_mapped)
+    return str(ipaddress.ip_network((addr, 64), strict=False))
+
+
 def get_client_ip(request) -> str:
     """Return the client IP, trusting X-Forwarded-For only from trusted reverse proxies."""
     peer = request.client.host if getattr(request, "client", None) and request.client.host else "unknown"
@@ -350,6 +363,7 @@ class SlidingWindowLimiter:
             return None
 
     def check(self, rule_key: str, client_ip: str, limit: int, window_sec: int) -> tuple[bool, int, int]:
+        client_ip = client_rate_key(client_ip)
         if is_shared_rate_limiting_enabled():
             shared = self._check_shared(rule_key, client_ip, limit, window_sec)
             if shared is not None:
@@ -387,8 +401,12 @@ class LoginAttemptTracker:
 
     @staticmethod
     def _tenant_acct_key(username: str) -> str:
+        from .auth import is_reserved_platform_username
         from .tenancy import get_current_tenant_slug
 
+        if is_reserved_platform_username(username):
+            # One account serves every tenant, so its failures are counted together.
+            return f"platform:{username.lower().strip()}"
         tenant = (get_current_tenant_slug() or "default").lower().strip()
         return f"{tenant}:{username.lower().strip()}"
 
@@ -432,8 +450,14 @@ class LoginAttemptTracker:
             for acct in list(self._account_failures.keys())[: len(self._account_failures) - self.MAX_KEYS + 1]:
                 del self._account_failures[acct]
 
-    def is_locked(self, username: str, client_ip: str) -> int:
+    def is_locked(self, username: str, client_ip: str, *, known_device: bool = False) -> int:
+        """Seconds until this client may try again.
+
+        A browser that has signed in to the account before (`known_device`) is not held up by
+        other people's failures, so nobody can lock an account's owner out.
+        """
         acct = self._tenant_acct_key(username)
+        client_ip = client_rate_key(client_ip)
         if is_shared_rate_limiting_enabled():
             try:
                 from .db import raw_connection
@@ -447,7 +471,9 @@ class LoginAttemptTracker:
                         (ip_key, acct_key),
                     ).fetchall()
                 rem = 0
-                for _, until in rows:
+                for skey, until in rows:
+                    if known_device and skey == acct_key:
+                        continue
                     if float(until or 0) > now_w:
                         rem = max(rem, max(1, int(float(until) - now_w) + 1))
                 return rem
@@ -464,14 +490,15 @@ class LoginAttemptTracker:
                 del self._locked_until[k]
 
             acct_until = self._account_locked_until.get(acct, 0.0)
-            if acct_until > now:
+            if acct_until > now and not known_device:
                 rem = max(rem, max(1, int(acct_until - now) + 1))
-            elif acct in self._account_locked_until:
+            elif acct_until <= now and acct in self._account_locked_until:
                 del self._account_locked_until[acct]
             return rem
 
     def record_failure(self, username: str, client_ip: str) -> int:
         acct = self._tenant_acct_key(username)
+        client_ip = client_rate_key(client_ip)
         if is_shared_rate_limiting_enabled():
             try:
                 import json as _json
@@ -534,6 +561,7 @@ class LoginAttemptTracker:
 
     def clear(self, username: str, client_ip: str) -> None:
         acct = self._tenant_acct_key(username)
+        client_ip = client_rate_key(client_ip)
         if is_shared_rate_limiting_enabled():
             try:
                 from .db import raw_connection

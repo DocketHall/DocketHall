@@ -26,6 +26,12 @@ describe('safeHttpUrl', () => {
     expect(buildPermitPaymentUrl('javascript:alert(1)', { permit_number: 'P-1' })).toBe('');
   });
 
+  it('allows returning to the email confirmation, and nothing else on the home page', () => {
+    expect(safeAppRedirectPath('/?verify_email=abcdefghijklmnop')).toBe('/?verify_email=abcdefghijklmnop');
+    expect(safeAppRedirectPath('/?verify_email=abcdefghijklmnop&next=//x')).toBe('/app');
+    expect(safeAppRedirectPath('/?reset=abcdefghijklmnop')).toBe('/app');
+  });
+
   it('validates /app redirect paths with path boundaries', () => {
     expect(safeAppRedirectPath('/app')).toBe('/app');
     expect(safeAppRedirectPath('/app/field-inspector?id=5#x')).toBe('/app/field-inspector?id=5#x');

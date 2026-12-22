@@ -254,6 +254,11 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
                         raise HTTPException(status_code=409, detail="Email address is already registered")
                 if new_email.lower() != (existing[2] or "").strip().lower():
                     email_changed = True
+                    if existing[1] == "admin" and user_id != admin["id"]:
+                        # A new address could be used to reset the password, which reset_password() refuses.
+                        raise HTTPException(
+                            status_code=403, detail="Only the administrator can change their own email address"
+                        )
 
             if body.permissions is not None:
                 perms_param = Jsonb(_validate_permissions(body.permissions))

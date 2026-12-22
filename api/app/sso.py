@@ -153,6 +153,11 @@ def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depen
     cid = body.client_id.strip()
     if body.enabled and (not tid or not cid):
         raise HTTPException(status_code=400, detail="Tenant ID and Client ID are required when enabling Microsoft 365 SSO")
+    if body.enabled and body.auto_provision and not any(d.strip() for d in body.allowed_domains.split(",")):
+        raise HTTPException(
+            status_code=400,
+            detail="List your city's email domains before turning on automatic account creation",
+        )
     with pool.connection() as conn:
         existing = _load_o365_config(conn)
         secret = body.client_secret.strip() or existing["client_secret"]
@@ -500,9 +505,18 @@ def o365_login_callback(
                         "WHERE id = %s AND is_active = TRUE AND (sso_subject = '' OR sso_subject IS NULL)",
                         (sso_key, row[0]),
                     )
+                    # Anyone can self-register an applicant account, so its old password and sessions
+                    # end here. The owner can set a new password with a reset email.
+                    replaced = conn.execute(
+                        "UPDATE users SET password_hash = %s WHERE id = %s AND role = 'applicant' RETURNING id",
+                        (hash_password(secrets.token_urlsafe(32)), row[0]),
+                    ).fetchone()
+                    if replaced:
+                        conn.execute("DELETE FROM sessions WHERE user_id = %s", (row[0],))
 
         if not row:
-            if not cfg["auto_provision"]:
+            # Without a domain list, guests invited to the directory would become staff here.
+            if not cfg["auto_provision"] or not allowed_raw:
                 no_acct_resp = RedirectResponse(url="/?sso_error=no_account", status_code=302)
                 no_acct_resp.delete_cookie(_STATE_COOKIE, path="/")
                 return no_acct_resp

@@ -55,7 +55,14 @@ def _get_multi_fernet() -> MultiFernet:
         os.environ.get("ENVIRONMENT", "").strip().lower() in ("production", "prod")
         or os.environ.get("MANAGED_HOSTING", "").strip().lower() in ("1", "true", "yes")
     )
-    if is_prod:
+    allow_dev_key = (
+        os.environ.get("ALLOW_DEV_ENCRYPTION_KEY", "").strip().lower() in ("1", "true", "yes")
+        or os.environ.get("DEMO_MODE", "").strip().lower() in ("1", "true", "yes")
+        or os.environ.get("CIVICDESK_TEST_PG", "").strip() == "1"
+        # A plain-HTTP or unset address means a development machine.
+        or not os.environ.get("APP_BASE_URL", "").strip().lower().startswith("https://")
+    )
+    if is_prod or not allow_dev_key:
         raise RuntimeError("SECRETS_ENCRYPTION_KEY or SECRETS_ENCRYPTION_KEY_FILE must be configured in production")
 
     global _DEV_FALLBACK_WARNED

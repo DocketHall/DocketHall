@@ -166,6 +166,7 @@ create_secret "${CIVICDESK_SECRET_PREFIX}platform_admin_token" "${PLATFORM_ADMIN
 create_secret "${CIVICDESK_SECRET_PREFIX}smtp_password"       "${SMTP_PASSWORD:-$'\n'}"
 create_secret "${CIVICDESK_SECRET_PREFIX}gemini_api_key"      "${GEMINI_API_KEY:-$'\n'}"
 create_secret "${CIVICDESK_SECRET_PREFIX}platform_support_password" "${PLATFORM_SUPPORT_PASSWORD:-$'\n'}"
+create_secret "${CIVICDESK_SECRET_PREFIX}platform_support_totp_secret" "${PLATFORM_SUPPORT_TOTP_SECRET:-$'\n'}"
 ADMIN_PW_SECRET="${CIVICDESK_SECRET_PREFIX}admin_initial_password"
 if ! docker secret inspect "$ADMIN_PW_SECRET" >/dev/null 2>&1; then
   GENERATED_ADMIN_PW="${ADMIN_INITIAL_PASSWORD:-$(rand)}"

@@ -4,7 +4,7 @@ from __future__ import annotations
 import pathlib
 import sys
 import unittest
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from unittest.mock import MagicMock, patch
 
 from fastapi import HTTPException
@@ -112,6 +112,7 @@ class SecurityRound101Tests(unittest.TestCase):
         req = MagicMock()
         user = {"id": 7, "username": "resident", "role": "applicant"}
         conn = _FakeConn([[("old@example.com",)]])
+        conn.transaction = nullcontext
 
         @contextmanager
         def _ctx():
@@ -125,7 +126,7 @@ class SecurityRound101Tests(unittest.TestCase):
         ):
             my_account.update_my_profile(my_account.ProfileUpdateIn(email="new@example.com"), req, user)
         self.assertEqual(ctx.exception.status_code, 403)
-        reauth_mock.assert_called_once_with(req, user)
+        reauth_mock.assert_called_once_with(req, user, conn=conn)
 
     def test_list_pending_notifications_uses_communications_module_gate(self):
         src = (ROOT / "api" / "app" / "notifications.py").read_text(encoding="utf-8")

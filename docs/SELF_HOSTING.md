@@ -99,9 +99,22 @@ Stop and remove the stack **and** delete all volumes, secrets, and configs:
 | `CIVICDESK_REGISTRY` | *(empty)* | Optional registry prefix (e.g. `ghcr.io/dockethall/`); pushes images if set |
 | `CIVICDESK_PULL_ONLY` | `false` | Set to `true` to pull prebuilt registry images without building locally |
 | `POSTGRES_PASSWORD` | *(random)* | Initial password for `postgres_password` Swarm secret |
+| `PLATFORM_SUPPORT_TOTP_SECRET` | *(empty)* | Base32 authenticator key. When set, the platform-support account needs a code to sign in |
 | `STORAGE_BACKEND` | `s3` | Object storage backend (`s3` for SeaweedFS or `local` for `/data/records`) |
 | `S3_REPLICAS` | `1` | SeaweedFS service replicas (`0` when using `STORAGE_BACKEND=local`) |
 | `COOKIE_SECURE` | `false` | Set to `true` when serving over HTTPS |
 | `APP_BASE_URL` | *(from request)* | Optional override for base URL used in notification emails and PDF verification links |
 
 Secrets are created once and are never overwritten by subsequent `./scripts/deploy.sh` runs.
+
+### Database login
+
+The API creates a restricted login, `dockethall_app`, each time it starts, gives it ownership of the
+application's tables and works as that login. The `civicdesk` login remains the administrator for
+backups and restores (`pg_dump -U civicdesk`, `psql -U civicdesk`). After restoring a dump, restart the
+API so that the restored tables are handed over.
+
+### Microsoft 365 sign-in
+
+Automatic account creation requires a list of allowed email domains. Existing accounts can still sign in
+without one.

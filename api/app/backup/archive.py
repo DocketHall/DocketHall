@@ -781,8 +781,7 @@ def export_archive(
 ):
     """Export all DocketHall data in a human-readable and machine-reconstructible .zip archive."""
     require_not_demo_mode("Backup export")
-    if include_users:
-        require_recent_reauth(request)
+    require_recent_reauth(request)
     tmp_path = _build_backup_zip(include_users=include_users, exported_by=user["username"])
 
     with pool.connection() as conn:

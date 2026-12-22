@@ -65,18 +65,14 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
     final_first = ""
     final_last = ""
     try:
-        with pool.connection() as conn:
-            cur_row = conn.execute(
-                "SELECT email, COALESCE(email_verified, FALSE), COALESCE(first_name, ''), COALESCE(last_name, '') "
-                "FROM users WHERE id = %s",
-                (user["id"],),
-            ).fetchone()
-        cur_email = (cur_row[0] if cur_row else "") or ""
-        final_email = cur_email if new_email is None else new_email
-        email_changed = new_email is not None and new_email.lower() != cur_email.strip().lower()
-        if email_changed:
-            _verify_recent_reauth_for_user(request, user)
         with pool.connection() as conn, conn.transaction():
+            # Locked until the update commits, so the comparison cannot go stale.
+            cur_row = conn.execute("SELECT email FROM users WHERE id = %s FOR UPDATE", (user["id"],)).fetchone()
+            cur_email = (cur_row[0] if cur_row else "") or ""
+            final_email = cur_email if new_email is None else new_email
+            email_changed = new_email is not None and new_email.lower() != cur_email.strip().lower()
+            if email_changed:
+                _verify_recent_reauth_for_user(request, user, conn=conn)
             if new_email:
                 dup = conn.execute(
                     "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND id <> %s AND email <> ''",
@@ -100,6 +96,7 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
                 final_last = upd[3] or ""
             if email_changed:
                 conn.execute("DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL", (user["id"],))
+                conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (user["id"],))
     except UniqueViolation as exc:
         raise HTTPException(status_code=409, detail="Email address is already in use") from exc
     record_audit(user["username"], "user.profile_updated", "users", user["id"], "Updated account profile")

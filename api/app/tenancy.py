@@ -16,7 +16,6 @@
 """Schema-per-tenant resolution, context management, and tenant provisioning."""
 from contextlib import contextmanager
 from contextvars import ContextVar
-import hmac
 import os
 import re
 from typing import Callable
@@ -284,12 +283,12 @@ def resolve_tenant_for_request(raw_host: str, header_slug: str = "") -> tuple[st
 
 
 def _require_platform_token(x_platform_token: str = Header(default="")) -> None:
-    from .auth import _read_env_or_file
+    from .auth import _constant_time_equal, _read_env_or_file
 
     expected = _read_env_or_file("PLATFORM_ADMIN_TOKEN")
     if not expected:
         raise HTTPException(status_code=503, detail="PLATFORM_ADMIN_TOKEN is not configured")
-    if not x_platform_token or not hmac.compare_digest(x_platform_token, expected):
+    if not x_platform_token or not _constant_time_equal(x_platform_token, expected):
         raise HTTPException(status_code=403, detail="Invalid platform admin token")
 
 

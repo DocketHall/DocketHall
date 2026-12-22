@@ -25,7 +25,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from . import ai_assistant, audit, auth, backup, blog, branding, docs, integrations, job_runs, migrations, my_account, notices, notifications, observability, payments, pdf_check, pdf_companions, permits, rate_limit, registry, search, sla, sso, storage, subscriptions, tenancy, updates, users
+from . import ai_assistant, audit, auth, backup, blog, body_guard, branding, docs, integrations, job_runs, migrations, my_account, notices, notifications, observability, payments, pdf_check, pdf_companions, permits, rate_limit, registry, search, sla, sso, storage, subscriptions, tenancy, updates, users
 from . import agendas as agendas_mod
 from .db import open_pool, pool, raw_connection
 from .modules import register_builtin_modules
@@ -156,6 +156,7 @@ DAILY_JOB_CHECK_SECONDS = 600
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     _warn_plaintext_managed_secrets()
+    body_guard.configure_upload_spool()
     open_pool()
     tenancy.bootstrap()
     rate_limit.ensure_shared_schema()
@@ -195,6 +196,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="DocketHall API", lifespan=lifespan)
+# Added first, so it runs inside the tenant and rate-limit middleware below.
+app.add_middleware(body_guard.BodyGuardMiddleware)
 
 
 _DEMO_BLOCKED_MUTATION_PREFIXES = (
