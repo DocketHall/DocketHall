@@ -28,9 +28,9 @@ import pytest
 
 def _catalog(admin, *, fee="", **type_fields):
     tag = uuid.uuid4().hex[:8]
-    t = admin.post("/api/permits/admin/types", json={"name": f"Type {tag}", **type_fields})
+    t = admin.post("/api/permits/admin/types", json={"name": f"Type {tag}", "sort_order": 1000, **type_fields})
     assert t.status_code == 201, t.text
-    u = admin.post("/api/permits/admin/uses", json={"permit_type_id": t.json()["id"], "name": f"Use {tag}", "fee_amount": fee})
+    u = admin.post("/api/permits/admin/uses", json={"permit_type_id": t.json()["id"], "name": f"Use {tag}", "fee_amount": fee, "sort_order": 1000})
     assert u.status_code == 201, u.text
     return {"permit_type_id": t.json()["id"], "permit_use_id": u.json()["id"]}
 
