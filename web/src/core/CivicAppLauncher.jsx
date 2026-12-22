@@ -49,6 +49,7 @@ export default function CivicAppLauncher({
 
   useEffect(() => {
     if (!open) return undefined;
+    wrapRef.current?.querySelector('[role="dialog"] a, [role="dialog"] button')?.focus();
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -81,7 +82,14 @@ export default function CivicAppLauncher({
     : [];
 
   return (
-    <div ref={wrapRef} className="civic-launcher-wrap">
+    <div
+      ref={wrapRef}
+      className="civic-launcher-wrap"
+      onBlur={(e) => {
+        // Close when focus moves elsewhere. A null target (a click on plain text) keeps it open.
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
       <button
         ref={btnRef}
         type="button"

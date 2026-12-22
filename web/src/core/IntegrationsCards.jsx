@@ -19,6 +19,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { confirmAction } from './ConfirmDialog.jsx';
 import { api } from './api.js';
+import BusyButton from './BusyButton.jsx';
+import RequiredMark from './RequiredMark.jsx';
+import FormError from './FormError.jsx';
 
 export function BulletinComposer({ topics, showToast }) {
   const [topic, setTopic] = useState('all');
@@ -26,14 +29,16 @@ export function BulletinComposer({ topics, showToast }) {
   const [body, setBody] = useState('');
   const [linkPath, setLinkPath] = useState('');
   const [sending, setSending] = useState(false);
-  const [msg, setMsg] = useState({ text: '', isError: false });
+  const [msg, setMsg] = useState('');
+  const [error, setError] = useState(null);
 
   const handleSend = async (e) => {
     e.preventDefault();
     if (!subject.trim() || !body.trim()) return;
     if (!(await confirmAction('Send this email bulletin to all active subscribers in the selected group?'))) return;
     setSending(true);
-    setMsg({ text: '', isError: false });
+    setMsg('');
+    setError(null);
     try {
       const res = await api('/api/subscriptions/bulletin', {
         method: 'POST',
@@ -45,13 +50,13 @@ export function BulletinComposer({ topics, showToast }) {
         }),
       });
       const ok = `Bulletin queued for ${res.recipient_count} subscriber(s).`;
-      setMsg({ text: ok, isError: false });
+      setMsg(ok);
       showToast(ok, 'ok');
       setSubject('');
       setBody('');
       setLinkPath('');
     } catch (err) {
-      setMsg({ text: err.message, isError: true });
+      setError(err);
     } finally {
       setSending(false);
     }
@@ -63,6 +68,7 @@ export function BulletinComposer({ topics, showToast }) {
         Send Email Bulletin / Newsletter to Subscribers
       </summary>
       <form onSubmit={handleSend} className="grid-gap-sm mt-md">
+        <FormError error={error} fields={{ topic: 'bul-topic', subject: 'bul-subj', body: 'bul-body', link_path: 'bul-link' }} />
         <div className="row">
           <div className="field" style={{ flex: 1, minWidth: 180 }}>
             <label htmlFor="bul-topic">Audience</label>
@@ -74,12 +80,12 @@ export function BulletinComposer({ topics, showToast }) {
             </select>
           </div>
           <div className="field" style={{ flex: 2, minWidth: 220 }}>
-            <label htmlFor="bul-subj">Subject *</label>
+            <label htmlFor="bul-subj">Subject<RequiredMark /></label>
             <input id="bul-subj" required placeholder="e.g. November City Newsletter & Snow Plow Reminder" value={subject} onChange={(e) => setSubject(e.target.value)} />
           </div>
         </div>
         <div className="field">
-          <label htmlFor="bul-body">Message *</label>
+          <label htmlFor="bul-body">Message<RequiredMark /></label>
           <textarea id="bul-body" rows={4} required placeholder="Write your city update or announcement..." value={body} onChange={(e) => setBody(e.target.value)} />
         </div>
         <div className="field">
@@ -87,11 +93,11 @@ export function BulletinComposer({ topics, showToast }) {
           <input id="bul-link" placeholder="/#notices" value={linkPath} onChange={(e) => setLinkPath(e.target.value)} />
         </div>
         <div>
-          <button type="submit" className="btn sm primary" disabled={sending}>
+          <BusyButton type="submit" className="btn sm primary" busy={sending}>
             {sending ? 'Sending…' : 'Send Email Bulletin'}
-          </button>
+          </BusyButton>
         </div>
-        {msg.text && <div className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>}
+        {msg && <div className="ok-msg" role="status">{msg}</div>}
       </form>
     </details>
   );
@@ -116,7 +122,8 @@ export function StripePaymentsCard({ showToast }) {
   const [extUrl, setExtUrl] = useState('');
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState({ text: '', isError: false });
+  const [msg, setMsg] = useState('');
+  const [error, setError] = useState(null);
 
   const [loadError, setLoadError] = useState('');
 
@@ -138,7 +145,8 @@ export function StripePaymentsCard({ showToast }) {
   const handleSave = async (e) => {
     e.preventDefault();
     setBusy(true);
-    setMsg({ text: '', isError: false });
+    setMsg('');
+    setError(null);
     try {
       const payload = {
         publishable_key: pubKey.trim(),
@@ -157,10 +165,10 @@ export function StripePaymentsCard({ showToast }) {
       setSecretKey('');
       setWebhookSecret('');
       const okText = updated.last_status || 'Stripe settings saved';
-      setMsg({ text: okText, isError: false });
+      setMsg(okText);
       showToast(okText, 'ok');
     } catch (err) {
-      setMsg({ text: err.message, isError: true });
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -191,6 +199,7 @@ export function StripePaymentsCard({ showToast }) {
       )}
 
       <form onSubmit={handleSave} style={{ display: 'grid', gap: '.7rem' }}>
+        <FormError error={error} fields={{ secret_key: 'stripe-sk', currency: 'stripe-cur', webhook_secret: 'stripe-wh', external_payment_url: 'stripe-ext-url' }} />
         <div className="row">
           <div className="field" style={{ flex: 2, minWidth: 220 }}>
             <label htmlFor="stripe-sk">
@@ -259,13 +268,11 @@ export function StripePaymentsCard({ showToast }) {
         </label>
 
         <div>
-          <button type="submit" className="btn primary" disabled={busy || !cfg}>
+          <BusyButton type="submit" className="btn primary" busy={busy || !cfg}>
             {busy ? 'Validating…' : 'Save & Validate Stripe'}
-          </button>
+          </BusyButton>
         </div>
-        {msg.text && (
-          <div className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>
-        )}
+        {msg && <div className="ok-msg" role="status">{msg}</div>}
       </form>
     </div>
   );
@@ -303,6 +310,7 @@ export function PrintMailCard({ showToast }) {
   const [placement, setPlacement] = useState('insert_blank_page');
   const [color, setColor] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
 
   const showConfig = useCallback((d) => {
     setCfg(d);
@@ -345,11 +353,12 @@ export function PrintMailCard({ showToast }) {
       danger: true,
     }))) return;
     setBusy(true);
+    setError(null);
     try {
       showConfig(await api('/api/integrations/print-mail', { method: 'DELETE' }));
       showToast('Print & Mail configuration removed', 'ok');
     } catch (err) {
-      showToast(err.message || 'Could not remove the configuration', 'error');
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -376,6 +385,7 @@ export function PrintMailCard({ showToast }) {
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
+          setError(null);
           try {
             const updated = await api('/api/integrations/print-mail', {
               method: 'PUT',
@@ -397,12 +407,13 @@ export function PrintMailCard({ showToast }) {
             showConfig(updated);
             showToast('Print & Mail settings saved', 'ok');
           } catch (err) {
-            showToast(err.message, 'error');
+            setError(err);
           } finally {
             setBusy(false);
           }
         }}
       >
+        <FormError error={error} fields={{ vendor: 'mail-vendor', api_url: 'mail-api-url', api_key: 'mail-api-key', webhook_secret: 'mail-webhook-secret', from_name: 'mail-from-name', from_address_line1: 'mail-from-line1', from_city: 'mail-from-city', from_state: 'mail-from-state', from_zip: 'mail-from-zip', address_placement: 'mail-address-placement' }} />
         <div className="row">
           <div className="field" style={{ flex: 1, minWidth: 160 }}>
             <label htmlFor="mail-vendor">Mail Vendor</label>
@@ -469,19 +480,19 @@ export function PrintMailCard({ showToast }) {
             <input id="mail-from-name" placeholder="City Hall Utility Billing" value={fromName} onChange={(e) => setFromName(e.target.value)} />
           </div>
           <div className="field" style={{ flex: 2, minWidth: 200 }}>
-            <label htmlFor="mail-from-line1">Return Street Address *</label>
+            <label htmlFor="mail-from-line1">Return Street Address<RequiredMark /></label>
             <input aria-required="true" id="mail-from-line1" placeholder="100 Main St" value={fromLine1} onChange={(e) => setFromLine1(e.target.value)} />
           </div>
           <div className="field" style={{ flex: 1, minWidth: 120 }}>
-            <label htmlFor="mail-from-city">City *</label>
+            <label htmlFor="mail-from-city">City<RequiredMark /></label>
             <input aria-required="true" id="mail-from-city" placeholder="City" value={fromCity} onChange={(e) => setFromCity(e.target.value)} />
           </div>
           <div className="field" style={{ width: 80 }}>
-            <label htmlFor="mail-from-state">State *</label>
+            <label htmlFor="mail-from-state">State<RequiredMark /></label>
             <input aria-required="true" id="mail-from-state" maxLength={2} placeholder="MN" value={fromState} onChange={(e) => setFromState(e.target.value)} />
           </div>
           <div className="field" style={{ width: 110 }}>
-            <label htmlFor="mail-from-zip">ZIP *</label>
+            <label htmlFor="mail-from-zip">ZIP<RequiredMark /></label>
             <input aria-required="true" id="mail-from-zip" placeholder="55110" value={fromZip} onChange={(e) => setFromZip(e.target.value)} />
           </div>
         </div>
@@ -498,18 +509,18 @@ export function PrintMailCard({ showToast }) {
         </div>
 
         <div className="actions">
-          <button type="submit" className="btn primary" disabled={busy || !cfg}>
+          <BusyButton type="submit" className="btn primary" busy={busy || !cfg}>
             {busy ? 'Saving…' : 'Save Print & Mail Settings'}
-          </button>
+          </BusyButton>
           {cfg?.has_api_key && (
-            <button
+            <BusyButton
               type="button"
               className="btn danger"
-              disabled={busy}
+              busy={busy}
               onClick={removeConfig}
             >
               Remove
-            </button>
+            </BusyButton>
           )}
         </div>
       </form>

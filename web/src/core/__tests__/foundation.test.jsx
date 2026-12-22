@@ -63,7 +63,7 @@ describe('password re-confirmation', () => {
     let pending;
     act(() => { pending = api('/api/users/3', { method: 'PATCH', body: JSON.stringify({ is_active: false }) }); });
 
-    const pw = await screen.findByLabelText('Password');
+    const pw = await screen.findByLabelText('Password (required)');
     fireEvent.change(pw, { target: { value: 'wrong' } });
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     expect(await screen.findByText('Invalid password')).toBeInTheDocument();
@@ -172,7 +172,7 @@ describe('RichTextEditor', () => {
   it('Escape closes only the colour picker, not the dialog around it', () => {
     const onClose = vi.fn();
     render(<Editor initial="x" onOuterClose={onClose} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Text Color' }));
+    fireEvent.click(screen.getByRole('button', { name: 'A — Text Color' }));
     fireEvent.keyDown(document.activeElement, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Choose text color' })).toBeNull();
     expect(onClose).not.toHaveBeenCalled();

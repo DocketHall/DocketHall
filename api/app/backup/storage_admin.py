@@ -128,6 +128,11 @@ _KEY_REF_SPECS: list[tuple[str, str]] = [
         "SELECT attachment_key, order_number FROM spot_orders WHERE attachment_key <> ''",
         "Spot reservation {label}",
     ),
+    (
+        "SELECT object_key, source_type || ':' || source_id::text "
+        "FROM pdf_original_versions WHERE object_key <> ''",
+        "Original file kept before an accessibility update: {label}",
+    ),
 ]
 
 

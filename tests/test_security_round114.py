@@ -95,7 +95,7 @@ class TestSecurityRound114(unittest.TestCase):
 
     def test_html_packet_csv_rows_are_bounded(self):
         for path, func, bound in (
-            ("packet_and_minutes.py", "_render_full_html_packet", "_render_csv_body_html("),
+            ("packet_and_minutes.py", "_attachment_html", "_render_csv_body_html("),
             ("doc_renderers.py", "_render_csv_body_html", "_collect_table_rows(csv.reader("),
             ("doc_renderers.py", "_collect_table_rows", "if len(kept) >= _MAX_TABLE_ROWS:"),
         ):

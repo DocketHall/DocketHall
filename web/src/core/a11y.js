@@ -196,3 +196,16 @@ export function handleTabListKeyDown(e) {
   tabs[nextIdx].click();
 }
 
+
+/** Attributes for one tab button; `tab` is the selected id (WAI-ARIA tabs pattern). */
+export const tabAttrs = (prefix, id, tab) => ({
+  id: `${prefix}-tab-${id}`,
+  'aria-controls': id === tab ? `${prefix}-tabpanel` : undefined,
+});
+
+/** Attributes for the single panel that shows the selected tab's content. */
+export const tabPanelAttrs = (prefix, tab) => ({
+  id: `${prefix}-tabpanel`,
+  role: 'tabpanel',
+  'aria-labelledby': `${prefix}-tab-${tab}`,
+});

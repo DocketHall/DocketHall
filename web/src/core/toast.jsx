@@ -16,6 +16,7 @@
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { announce } from './announce.js';
 import { ConfirmDialogHost } from './ConfirmDialog.jsx';
 import ReauthDialogHost from './ReauthDialog.jsx';
 
@@ -56,21 +57,23 @@ function ToastItem({ toast, onDismiss }) {
   const resumeTimer = useCallback(() => {
     if (!pausedRef.current) return;
     pausedRef.current = false;
-    startTimer();
-  }, [startTimer]);
-
-  useEffect(() => {
-    startTimer();
-    return clearTimer;
-  }, [startTimer, clearTimer]);
+    if (toast.type !== 'error') startTimer();
+  }, [startTimer, toast.type]);
 
   const isError = toast.type === 'error';
+
+  // Errors stay until dismissed: a timed message is gone before many people can read it.
+  useEffect(() => {
+    if (isError) return undefined;
+    startTimer();
+    return clearTimer;
+  }, [isError, startTimer, clearTimer]);
 
   return (
     <div
       className={`toast ${toast.type}`}
       role={isError ? 'alert' : 'status'}
-      aria-live={isError ? 'assertive' : 'polite'}
+      aria-live={isError ? undefined : 'off'}
       aria-atomic="true"
       onMouseEnter={pauseTimer}
       onMouseLeave={resumeTimer}
@@ -114,6 +117,9 @@ export function ToastProvider({ children }) {
   }, []);
 
   const showToast = useCallback((message, type = 'info', action = null) => {
+    // Errors use role="alert" on the toast; other messages go through the live region
+    // that already exists, because a new region with content in it is often skipped.
+    if (type !== 'error') announce(message);
     const id = nextToastId++;
     const duration = action ? 6500 : 4500;
     setToasts((prev) => [...prev, { id, message, type, action, duration }]);

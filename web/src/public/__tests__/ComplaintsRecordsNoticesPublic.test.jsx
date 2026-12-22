@@ -70,7 +70,7 @@ describe('public forms', () => {
     fireEvent.click(screen.getByRole('button', { name: /File a Complaint/ }));
     expect(screen.getByText(/City staff review attachments before anyone else/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Specific Conduct/), { target: { value: 'Noise' } });
-    fireEvent.change(screen.getByLabelText('Complaint latitude (optional)'), { target: { value: '45.1' } });
+    fireEvent.change(screen.getByLabelText('Latitude (optional)'), { target: { value: '45.1' } });
     fireEvent.change(screen.getByLabelText(/Supporting Photos/), { target: { files: [new File(['x'], 'a.jpg')] } });
     fireEvent.submit(screen.getByLabelText(/Specific Conduct/).closest('form'));
     expect(await screen.findByText(/a\.jpg: The file was not accepted/)).toBeInTheDocument();
@@ -79,7 +79,7 @@ describe('public forms', () => {
     expect(await screen.findByText(/COM-2026-0005 filed at no cost/)).toBeInTheDocument();
     expect(sent('POST /api/complaints/public')).toHaveLength(1);
     expect(sent('POST /api/complaints/5/documents')[0].body.get('is_confidential')).toBe('false');
-    expect(screen.getByLabelText('Complaint latitude (optional)')).toHaveValue('');
+    expect(screen.getByLabelText('Latitude (optional)')).toHaveValue('');
   });
 });
 

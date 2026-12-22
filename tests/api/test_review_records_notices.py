@@ -192,7 +192,11 @@ def test_replacing_a_notice_pdf_retires_its_accessible_copy(admin_client, anon_c
             z.writestr("[Content_Types].xml", "<Types/>")
             z.writestr("word/document.xml", "<w:document/>")
         data = buf.getvalue()
-    up = admin_client.post(f"/api/notices/{n['id']}/attachment", files={"file": (name, data, "application/octet-stream")})
+    up = admin_client.post(
+        f"/api/notices/{n['id']}/attachment",
+        files={"file": (name, data, "application/octet-stream")},
+        data={"override_reason": "Stand-in file for this test"},
+    )
     assert up.status_code == 200, up.text
     assert anon_client.get(public).status_code == 404
 

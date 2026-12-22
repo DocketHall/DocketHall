@@ -19,6 +19,8 @@ import React, { useState } from 'react';
 import { api } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useRecordForm } from '../useRecordForm.js';
+import BusyButton from '../../../core/BusyButton.jsx';
+import FormError from '../../../core/FormError.jsx';
 
 function buildPlanForm(permit) {
   return {
@@ -38,6 +40,7 @@ function buildPlanForm(permit) {
 export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
   const plan = useRecordForm(permit.id, buildPlanForm(permit));
   const { form: planForm, setForm: setPlanForm } = plan;
+  const [planError, setPlanError] = useState(null);
   const [newAbutting, setNewAbutting] = useState({ name: '', address: '', parcel_id: '' });
   const [busy, setBusy] = useState(false);
   const showToast = useToast();
@@ -51,10 +54,10 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
       <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
         <h2 style={{ margin: 0 }}>Planning &amp; Zoning Case Tracking</h2>
         {isManager && (
-          <button
+          <BusyButton
             type="button"
             className="btn sm"
-            disabled={busy}
+            busy={busy}
             onClick={async () => {
               setBusy(true);
               try {
@@ -71,7 +74,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
             {permit.planning_data?.agenda_backlog_id
               ? `In Agenda Backlog (#${permit.planning_data.agenda_backlog_id}) — Push Again`
               : 'Send Hearing to Agenda Backlog'}
-          </button>
+          </BusyButton>
         )}
       </div>
 
@@ -99,6 +102,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
+            setPlanError(null);
             setBusy(true);
             try {
               const updated = await api(`/api/permits/${permit.id}`, {
@@ -114,12 +118,13 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
               onUpdated(updated);
               showToast('Planning & Zoning details saved', 'ok');
             } catch (err) {
-              showToast(err.message, 'error');
+              setPlanError(err);
             } finally {
               setBusy(false);
             }
           }}
         >
+          <FormError error={planError} fields={{ complete_date: 'permitplanningtab-application-complete-date-st', zoning_district: 'permitplanningtab-zoning-district', neighbor_notice_sent_date: 'permitplanningtab-abutting-neighbor-notice-sen', planning_commission_date: 'permitplanningtab-planning-commission-date', public_hearing_date: 'permitplanningtab-public-hearing-date', council_hearing_date: 'permitplanningtab-city-council-action-date', extension_notice_date: 'permitplanningtab-extension-notice-date', conditions_of_approval: 'permitplanningtab-conditions-of-approval-findi', name: 'permitplanningtab-owner-name', address: 'permitplanningtab-mailing-address', parcel_id: 'permitplanningtab-parcel-id' }} />
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
               <label htmlFor="permitplanningtab-application-complete-date-st">Application Complete Date (Starts 60-Day Clock)</label>
@@ -231,7 +236,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
             </div>
           </div>
 
-          <button type="submit" className="btn primary" disabled={busy}>Save Planning &amp; Zoning</button>
+          <BusyButton type="submit" className="btn primary" busy={busy}>Save Planning &amp; Zoning</BusyButton>
         </form>
       ) : (
         <div style={{ fontSize: '.9rem', lineHeight: 1.6 }}>

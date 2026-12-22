@@ -20,6 +20,8 @@ import { api, formatDate } from '../../../core/api.js';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { InlineEditable } from '../../../core/InlineEditable.jsx';
 import { useToast } from '../../../core/toast.jsx';
+import BusyButton from '../../../core/BusyButton.jsx';
+import FormError from '../../../core/FormError.jsx';
 
 export function outstandingReviewTags(permit) {
   const steps = permit?.workflow_steps || [];
@@ -41,6 +43,8 @@ export function outstandingReviewTags(permit) {
 }
 
 export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], onUpdated }) {
+  const [messageError, setMessageError] = useState(null);
+  const [stepError, setStepError] = useState(null);
   const [wfName, setWfName] = useState('');
   const [wfAssign, setWfAssign] = useState('');
   const [msgText, setMsgText] = useState('');
@@ -122,22 +126,22 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                     )}
                   </div>
                   <div className="actions">
-                    <button
+                    <BusyButton
                       type="button"
                       className="btn sm primary"
-                      disabled={busy}
+                      busy={busy}
                       onClick={() => patchStepStatus(w.id, 'approved')}
                     >
                       Approve Step
-                    </button>
-                    <button
+                    </BusyButton>
+                    <BusyButton
                       type="button"
                       className="btn sm"
-                      disabled={busy}
+                      busy={busy}
                       onClick={() => patchStepStatus(w.id, 'revisions_required')}
                     >
                       Revisions Required
-                    </button>
+                    </BusyButton>
                   </div>
                 </div>
               );
@@ -151,6 +155,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
             style={{ marginBottom: '1rem', alignItems: 'flex-end' }}
             onSubmit={async (e) => {
               e.preventDefault();
+              setStepError(null);
               if (!wfName.trim()) return;
               setBusy(true);
               try {
@@ -167,21 +172,22 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                 setWfAssign('');
                 onUpdated(updated);
               } catch (err) {
-                showToast(err.message || 'Failed to add step', 'error');
+                setStepError(err);
               } finally {
                 setBusy(false);
               }
             }}
           >
+            <FormError error={stepError} />
             <div className="field" style={{ flex: 2, minWidth: '180px' }}>
-              <label htmlFor="permitworkflowtab-review-step">Review Step</label>
-              <input id="permitworkflowtab-review-step" placeholder="e.g. Zoning Review, Plan Check, Engineering" required value={wfName} onChange={(e) => setWfName(e.target.value)} />
+              <label htmlFor="permitworkflowtab-review-step">Review Step (required)</label>
+              <input id="permitworkflowtab-review-step" placeholder="e.g. Zoning Review, Plan Check, Engineering" required name="step_name" value={wfName} onChange={(e) => setWfName(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '170px' }}>
               <label htmlFor="permitworkflowtab-assignee">Assignee</label>
               {staffUsers.length > 0 ? (
                 <select id="permitworkflowtab-assignee"
-                  value={wfAssign}
+                  name="assigned_to" value={wfAssign}
                   onChange={(e) => setWfAssign(e.target.value)}
                 >
                   <option value="">Unassigned</option>
@@ -192,13 +198,14 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                   ))}
                 </select>
               ) : (
-                <input id="permitworkflowtab-assignee" placeholder="e.g. City Engineer" value={wfAssign} onChange={(e) => setWfAssign(e.target.value)} />
+                <input id="permitworkflowtab-assignee" placeholder="e.g. City Engineer" name="assigned_to" value={wfAssign} onChange={(e) => setWfAssign(e.target.value)} />
               )}
             </div>
-            <button type="submit" className="btn sm primary" disabled={busy}>Add Step</button>
+            <BusyButton type="submit" className="btn sm primary" busy={busy}>Add Step</BusyButton>
           </form>
         )}
 
+        {isManager && workflow.length > 0 && <p id="workflow-autosave-hint" className="muted">Assignee and status save as soon as you change them.</p>}
         {!workflow.length ? (
           <p className="muted">No workflow steps recorded yet.</p>
         ) : (
@@ -218,8 +225,10 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                         className="btn sm"
                         style={{ width: 'auto' }}
                         value={w.assigned_to || ''}
-                        disabled={busy}
+                        aria-disabled={busy || undefined}
+                        aria-describedby="workflow-autosave-hint"
                         onChange={async (e) => {
+                          if (busy) return;
                           setBusy(true);
                           try {
                             const updated = await api(`/api/permits/${permit.id}/workflow/${w.id}`, {
@@ -252,8 +261,9 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                         className="btn sm"
                         style={{ width: 'auto' }}
                         value={w.status}
-                        disabled={busy}
-                        onChange={(e) => patchStepStatus(w.id, e.target.value)}
+                        aria-disabled={busy || undefined}
+                        aria-describedby="workflow-autosave-hint"
+                        onChange={(e) => { if (!busy) patchStepStatus(w.id, e.target.value); }}
                       >
                         <option value="pending">Pending</option>
                         <option value="in_progress">In Progress</option>
@@ -272,7 +282,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                       <InlineEditable
                         value={w.notes || ''}
                         placeholder="Add note…"
-                        title="Click to edit step notes"
+                        title={`Click to edit step notes: ${w.step_name}`}
                         onSave={async (next) => {
                           const updated = await api(`/api/permits/${permit.id}/workflow/${w.id}`, {
                             method: 'PATCH',
@@ -285,18 +295,18 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                   </td>
                   {isManager && (
                     <td>
-                      <button
+                      <BusyButton
                         type="button"
                         className="btn sm danger"
                         aria-label={`Remove workflow step ${w.step_name || w.id}`}
-                        disabled={busy}
+                        busy={busy}
                         onClick={async () => {
                           if (!(await confirmAction({ message: `Remove the review step "${w.step_name}"?`, confirmLabel: 'Remove', danger: true }))) return;
                           onUpdated(await api(`/api/permits/${permit.id}/workflow/${w.id}`, { method: 'DELETE' }));
                         }}
                       >
                         Remove
-                      </button>
+                      </BusyButton>
                     </td>
                   )}
                 </tr>
@@ -312,14 +322,14 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
           <h2 style={{ margin: 0 }}>Messages{isManager ? ' & Activity Log' : ''}</h2>
           {isManager && (
             <div className="actions">
-              <button
+              <button aria-pressed={feedMode === 'messages'}
                 type="button"
                 className={`btn sm${feedMode === 'messages' ? ' active' : ''}`}
                 onClick={() => setFeedMode('messages')}
               >
                 Messages ({messages.length})
               </button>
-              <button
+              <button aria-pressed={feedMode === 'all'}
                 type="button"
                 className={`btn sm${feedMode === 'all' ? ' active' : ''}`}
                 onClick={() => setFeedMode('all')}
@@ -387,6 +397,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
         <form
           onSubmit={async (e) => {
             e.preventDefault();
+            setMessageError(null);
             if (!msgText.trim()) return;
             setBusy(true);
             try {
@@ -398,14 +409,15 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
               setMsgInternal(false);
               onUpdated(updated);
             } catch (err) {
-              showToast(err.message || 'Failed to send message', 'error');
+              setMessageError(err);
             } finally {
               setBusy(false);
             }
           }}
         >
+          <FormError error={messageError} />
           <div className="field" style={{ marginBottom: '.55rem' }}>
-            <textarea aria-label="Write a message" rows={2} required placeholder="Write a message..." value={msgText} onChange={(e) => setMsgText(e.target.value)} />
+            <textarea aria-label="Write a message (required)" rows={2} required placeholder="Write a message (required)..." name="body" value={msgText} onChange={(e) => setMsgText(e.target.value)} />
           </div>
           <div className="between">
             {isManager ? (
@@ -414,7 +426,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                 <span>Internal staff-only note (hidden from applicant)</span>
               </label>
             ) : <span />}
-            <button type="submit" className="btn sm primary" disabled={busy}>Send Message</button>
+            <BusyButton type="submit" className="btn sm primary" busy={busy}>Send Message</BusyButton>
           </div>
         </form>
       </div>

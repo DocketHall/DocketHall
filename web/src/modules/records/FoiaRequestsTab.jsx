@@ -23,6 +23,7 @@ import { downloadCsv } from '../../core/csv.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { LoadError, LoadMore } from './shared/ListStatus.jsx';
 import { fetchAllPages } from './shared/usePagedList.js';
+import BusyButton from '../../core/BusyButton.jsx';
 
 const EXPORT_PAGE_SIZE = 500;
 
@@ -52,18 +53,19 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
   return (
         <div className="card">
           <div className="between" style={{ marginBottom: '.65rem' }}>
-            <h3 style={{ margin: 0 }}>Public Records / FOIA Requests ({foiaItems.length}{list.hasMore ? '+' : ''})</h3>
+            <h2 style={{ margin: 0, fontSize: '1.17em' }}>Public Records / FOIA Requests ({foiaItems.length}{list.hasMore ? '+' : ''})</h2>
             {foiaItems.length > 0 && (
-              <button
+              <BusyButton
                 type="button"
                 className="btn sm"
-                disabled={exporting}
+                busy={exporting}
                 onClick={exportCsv}
               >
                 {exporting ? 'Exporting…' : 'Export FOIA CSV'}
-              </button>
+              </BusyButton>
             )}
           </div>
+          {canManage && foiaItems.length > 0 && <p id="foia-autosave-hint" className="muted">A request's status saves as soon as you change it.</p>}
           {list.error && <LoadError message={list.error} onRetry={list.reload} />}
           {list.loading && !foiaItems.length ? (
             <p className="muted mb-0" role="status">Loading requests…</p>
@@ -127,6 +129,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                         style={{ width: 'auto' }}
                         value={fr.status}
                         disabled={!canManage}
+                        aria-describedby={canManage ? 'foia-autosave-hint' : undefined}
                         onChange={async (e) => {
                           const updated = await api(`/api/records/requests/${fr.id}`, {
                             method: 'PATCH',

@@ -88,7 +88,7 @@ describe('ActionItemsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'All Severities' }));
     expect(screen.getByText('Park Trail Grant Resolution')).toBeInTheDocument();
 
-    const resolveButtons = screen.getAllByRole('button', { name: '✓ Resolve' });
+    const resolveButtons = screen.getAllByRole('button', { name: /^Resolve (?!All)/ });
     fireEvent.click(resolveButtons[0]);
     await waitFor(() => {
       expect(screen.queryByText('Building Permit #101')).not.toBeInTheDocument();

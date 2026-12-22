@@ -18,6 +18,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
 import { useToast } from './toast.jsx';
+import BusyButton from './BusyButton.jsx';
+import FormError from './FormError.jsx';
 
 export default function ModuleNotificationsCard({ moduleId, title = 'Notifications & Routing', events = [] }) {
   const showToast = useToast();
@@ -94,8 +96,10 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
     });
   }
 
+  const [saveError, setSaveError] = useState(null);
   async function handleSave(e) {
     e.preventDefault();
+    setSaveError(null);
     setSaving(true);
     try {
       const res = await api(`/api/integrations/notifications/${moduleId}`, {
@@ -107,7 +111,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
       }
       showToast('Notification routing saved', 'ok');
     } catch (err) {
-      showToast(err.message, 'error');
+      setSaveError(err);
     } finally {
       setSaving(false);
     }
@@ -134,6 +138,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
         </div>
       ) : (
         <form onSubmit={handleSave} style={{ display: 'grid', gap: '1rem' }}>
+          <FormError error={saveError} />
           {events.map((ev) => {
             const rule = rules[ev.key] || { user_ids: [], extra_emails: '', email_enabled: true, gavel_enabled: true };
             const gavelOn = rule.gavel_enabled !== false;
@@ -241,9 +246,9 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
           })}
 
           <div className="actions">
-            <button type="submit" className="btn primary" disabled={saving}>
+            <BusyButton type="submit" className="btn primary" busy={saving}>
               {saving ? 'Saving…' : 'Save Notification Routing'}
-            </button>
+            </BusyButton>
           </div>
         </form>
       )}

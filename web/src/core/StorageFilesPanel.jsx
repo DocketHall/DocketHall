@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { confirmAction } from './ConfirmDialog.jsx';
 import { api } from './api.js';
 import { useToast } from './toast.jsx';
+import BusyButton from './BusyButton.jsx';
 
 function formatBytes(bytes) {
   const n = Number(bytes || 0);
@@ -129,17 +130,17 @@ export default function StorageFilesPanel() {
             </p>
           </div>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-            <button type="button" className="btn sm" onClick={loadStorage} disabled={loading}>
+            <BusyButton type="button" className="btn sm" onClick={loadStorage} busy={loading}>
               {loading ? 'Scanning…' : 'Rescan Storage'}
-            </button>
-            <button
+            </BusyButton>
+            <BusyButton
               type="button"
               className="btn sm danger"
               onClick={handlePurgeOrphans}
-              disabled={purging || loading || !summary?.orphaned_count}
+              busy={purging || loading || !summary?.orphaned_count}
             >
               {purging ? 'Purging…' : `Purge Orphaned (${summary?.orphaned_count ?? 0})`}
-            </button>
+            </BusyButton>
           </div>
         </div>
 
@@ -264,15 +265,15 @@ export default function StorageFilesPanel() {
                           In use
                         </span>
                       ) : (
-                        <button
+                        <BusyButton
                           type="button"
                           className="btn sm danger"
                           aria-label={`Delete storage object ${it.key}`}
-                          disabled={deletingKey === it.key}
+                          busy={deletingKey === it.key}
                           onClick={() => handleDelete(it)}
                         >
                           {deletingKey === it.key ? 'Deleting…' : 'Delete'}
-                        </button>
+                        </BusyButton>
                       )}
                     </td>
                   </tr>

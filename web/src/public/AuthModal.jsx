@@ -15,10 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import ModalDialog from '../core/ModalDialog.jsx';
 import { safeAppRedirectPath } from '../core/safeUrl.js';
-import { clearClientSessionCaches, formatApiError } from '../core/api.js';
+import { ApiError, clearClientSessionCaches, formatApiError } from '../core/api.js';
+import BusyButton from '../core/BusyButton.jsx';
+import FormError from '../core/FormError.jsx';
+
+const MARK = <span aria-hidden="true"> *</span>;
 
 export default function AuthModal({ open, initialRegister, initialResetToken, nextUrl, reason, demoMode, onClose }) {
   const [mode, setMode] = useState(initialResetToken ? 'reset' : (initialRegister ? 'register' : 'login'));
@@ -34,6 +38,11 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
   const [needsCode, setNeedsCode] = useState(false);
   const [totpCode, setTotpCode] = useState('');
   const [o365Enabled, setO365Enabled] = useState(false);
+  const totpRef = useRef(null);
+
+  useEffect(() => {
+    if (needsCode) totpRef.current?.focus();
+  }, [needsCode]);
 
   useEffect(() => {
     if (!open) return;
@@ -69,6 +78,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (busy) return;
     setError('');
     setInfo('');
     setBusy(true);
@@ -82,7 +92,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         });
         const data = await r.json().catch(() => ({}));
         if (!r.ok) {
-          setError(formatApiError(data, 'Unable to request password reset.'));
+          setError(new ApiError(formatApiError(data, 'Unable to request password reset.'), r.status, data?.detail));
         } else {
           setInfo(data.message || 'If an active account matches, a reset link has been sent.');
         }
@@ -91,7 +101,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
 
       if (mode === 'reset') {
         if (password !== confirmPassword) {
-          setError('Passwords do not match.');
+          setError(new ApiError('Passwords do not match.', 400, [{ loc: ['body', 'confirm_password'], msg: 'Passwords do not match.' }]));
           return;
         }
         const r = await fetch('/api/password-reset/confirm', {
@@ -102,7 +112,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         });
         const data = await r.json().catch(() => ({}));
         if (!r.ok) {
-          setError(formatApiError(data, 'Invalid or expired reset link.'));
+          setError(new ApiError(formatApiError(data, 'Invalid or expired reset link.'), r.status, data?.detail));
           return;
         }
         if (location.search.includes('reset=')) {
@@ -142,7 +152,11 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         setError(needsCode ? 'Enter the code from your authenticator app.' : '');
         setInfo('Enter the 6-digit code from your authenticator app to finish signing in.');
       } else {
-        setError(formatApiError(data, registerMode ? 'Registration failed.' : 'Invalid email or password.'));
+        // A rejected sign-in concerns both credentials; other errors name their own field.
+        const detail = !registerMode && r.status === 401 && !needsCode
+          ? [{ loc: ['body', 'username'] }, { loc: ['body', 'password'] }]
+          : data?.detail;
+        setError(new ApiError(formatApiError(data, registerMode ? 'Registration failed.' : 'Invalid email or password.'), r.status, detail));
       }
     } catch {
       setError('Unable to reach the server.');
@@ -187,8 +201,9 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
                 key={role}
                 type="button"
                 className="btn sm"
-                disabled={busy}
+                aria-disabled={busy || undefined}
                 onClick={async () => {
+                  if (busy) return;
                   setError('');
                   setInfo('');
                   setBusy(true);
@@ -257,13 +272,11 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
       <form onSubmit={handleSubmit}>
         {mode === 'forgot' ? (
           <div className="field">
-            <label htmlFor="auth-ident">Username or Email Address</label>
+            <label htmlFor="auth-ident">Username or Email Address{MARK}</label>
             <input
               id="auth-ident"
               required
               autoComplete="username"
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? 'auth-error-msg' : undefined}
               placeholder="you@example.com"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
@@ -272,29 +285,25 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         ) : mode === 'reset' ? (
           <>
             <div className="field">
-              <label htmlFor="auth-new-pw">New Password (at least 8 characters)</label>
+              <label htmlFor="auth-new-pw">New Password (at least 8 characters){MARK}</label>
               <input
                 id="auth-new-pw"
                 type="password"
                 required
                 minLength={8}
                 autoComplete="new-password"
-                aria-invalid={Boolean(error)}
-                aria-describedby={error ? 'auth-error-msg' : undefined}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
             <div className="field">
-              <label htmlFor="auth-confirm-pw">Confirm New Password</label>
+              <label htmlFor="auth-confirm-pw">Confirm New Password{MARK}</label>
               <input
                 id="auth-confirm-pw"
                 type="password"
                 required
                 minLength={8}
                 autoComplete="new-password"
-                aria-invalid={Boolean(error)}
-                aria-describedby={error ? 'auth-error-msg' : undefined}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
               />
@@ -304,14 +313,12 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           <>
             {mode === 'register' ? (
               <div className="field">
-                <label htmlFor="auth-email">Email Address</label>
+                <label htmlFor="auth-email">Email Address{MARK}</label>
                 <input
                   id="auth-email"
                   type="email"
                   required
                   autoComplete="email"
-                  aria-invalid={Boolean(error)}
-                  aria-describedby={error ? 'auth-error-msg' : undefined}
                   placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -319,13 +326,11 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
               </div>
             ) : (
               <div className="field">
-                <label htmlFor="auth-username">Email or Username</label>
+                <label htmlFor="auth-username">Email or Username{MARK}</label>
                 <input
                   id="auth-username"
                   required
                   autoComplete="username"
-                  aria-invalid={Boolean(error)}
-                  aria-describedby={error ? 'auth-error-msg' : undefined}
                   placeholder="you@example.com"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
@@ -334,7 +339,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
             )}
             <div className="field">
               <label htmlFor="auth-password">
-                {mode === 'register' ? 'Password (at least 8 characters)' : 'Password'}
+                {mode === 'register' ? 'Password (at least 8 characters)' : 'Password'}{MARK}
               </label>
               <input
                 id="auth-password"
@@ -342,16 +347,15 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
                 required
                 minLength={mode === 'register' ? 8 : 1}
                 autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                aria-invalid={Boolean(error)}
-                aria-describedby={error ? 'auth-error-msg' : undefined}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
             {mode === 'login' && needsCode && (
               <div className="field">
-                <label htmlFor="auth-totp">Authenticator Code</label>
+                <label htmlFor="auth-totp">Authenticator Code{MARK}</label>
                 <input
+                  ref={totpRef}
                   id="auth-totp"
                   type="text"
                   inputMode="numeric"
@@ -365,11 +369,22 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
             )}
           </>
         )}
-        {error && <div id="auth-error-msg" className="error-msg" role="alert">{error}</div>}
+        <FormError
+          error={error}
+          fields={{
+            username: 'auth-username',
+            identifier: 'auth-ident',
+            email: 'auth-email',
+            password: 'auth-password',
+            new_password: 'auth-new-pw',
+            confirm_password: 'auth-confirm-pw',
+            totp_code: 'auth-totp',
+          }}
+        />
         {info && <div className="ok-msg" role="status">{info}</div>}
         <div className="dialog-actions" style={{ marginTop: '.75rem' }}>
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn primary" disabled={busy}>
+          <BusyButton type="submit" className="btn primary" busy={busy}>
             {busy
               ? 'Please wait…'
               : mode === 'register'
@@ -379,7 +394,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
                   : mode === 'reset'
                     ? 'Save New Password'
                     : 'Sign In'}
-          </button>
+          </BusyButton>
         </div>
       </form>
       <div style={{ marginTop: '.75rem', fontSize: '.82rem', color: '#475569' }}>

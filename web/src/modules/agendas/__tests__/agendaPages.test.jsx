@@ -116,7 +116,7 @@ describe('council submissions', () => {
     };
     render(<CouncilPage />);
     await screen.findByText('No submissions yet.');
-    fireEvent.change(screen.getByLabelText('Item Title'), { target: { value: 'Trail grant' } });
+    fireEvent.change(screen.getByLabelText('Item Title (required)'), { target: { value: 'Trail grant' } });
     fireEvent.change(document.getElementById('cs-files'), { target: { files: [new File(['a'], 'a.pdf'), new File(['b'], 'b.pdf')] } });
     const form = document.getElementById('council-submit-form');
     fireEvent.submit(form);
@@ -138,7 +138,7 @@ describe('council submissions', () => {
     render(<CouncilPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit submission Trail grant' }));
     expect(screen.getByLabelText(/Requested Agenda/)).toHaveValue('99');
-    fireEvent.change(screen.getByLabelText('Item Title'), { target: { value: 'Trail grant 2' } });
+    fireEvent.change(screen.getByLabelText('Item Title (required)'), { target: { value: 'Trail grant 2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() => expect(sent('PATCH')).toEqual([['/api/agendas/council/submissions/7', { title: 'Trail grant 2' }]]));
   });
@@ -177,7 +177,7 @@ describe('import dialog', () => {
     finishFirst();
     await new Promise((r) => { setTimeout(r, 0); });
     expect(screen.queryByText('1. March item')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Move Here' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Move Here:/ }));
     await waitFor(() => expect(sent('POST')).toEqual([['/api/agendas/2/items/22/move', { copy: false, target_agenda_id: 3 }]]));
   });
 });

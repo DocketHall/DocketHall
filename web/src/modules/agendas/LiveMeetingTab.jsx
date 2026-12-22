@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
@@ -24,6 +24,9 @@ import LoadError from './LoadError.jsx';
 import SpeakerQueuePanel from './SpeakerQueuePanel.jsx';
 import { itemMinutes, rollCallRows, trimmed, voteChange } from './rollCall.js';
 import { useRecordEdits } from './useRecordEdits.js';
+import { announce } from '../../core/announce.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import { holdFocus } from './holdFocus.js';
 
 function formatClock(sec) {
   const s = Math.max(0, Math.floor(sec));
@@ -76,6 +79,15 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
   }, [agenda.id]);
 
   const activeItemId = item?.id ?? null;
+  const announcedItemRef = useRef(activeItemId);
+  useEffect(() => {
+    if (announcedItemRef.current === activeItemId) return;
+    announcedItemRef.current = activeItemId;
+    if (item) announce(`Now on item ${idx + 1} of ${items.length}: ${item.title}`);
+  });
+  useEffect(() => {
+    if (timerRunning && remainingSec === 30) announce('30 seconds remaining', { assertive: true });
+  }, [timerRunning, remainingSec]);
   useEffect(() => {
     if (broadcasting) syncLiveBoard({ live_item_id: activeItemId });
   // Toggling the broadcast sends its own update; this one follows the clerk from item to item.
@@ -124,6 +136,8 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
       next();
       return;
     }
+    // "Save & Next Item" is removed on the last item.
+    const restore = holdFocus();
     setSaving(true);
     try {
       const updated = await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
@@ -134,6 +148,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
       markSaved(changed);
       showToast(`Saved vote/action for Item ${item.position}`, 'ok');
       next();
+      restore();
     } catch (err) {
       showToast(err.message || 'Save failed', 'error');
     } finally {
@@ -175,12 +190,14 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
       message: `Item(s) ${unsaved.join(', ')} have unsaved votes or notes that will not be in the draft and will be lost when you leave this page. Continue?`,
       confirmLabel: 'Continue Without Saving',
     }))) return;
+    const restore = holdFocus();
     setWorking(true);
     try {
       const updated = await api(`/api/agendas/${agenda.id}/generate-minutes-draft`, { method: 'POST' });
       onAgendaUpdated?.(updated);
       showToast('Generated draft minutes from live votes', 'ok');
       onSwitchTab?.('minutes');
+      restore();
     } catch (err) {
       showToast(err.message || 'Could not generate the draft minutes', 'error');
     } finally {
@@ -204,9 +221,9 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
       <div className="card" style={{ marginBottom: 0 }}>
         <div className="between" style={{ gap: '.75rem', flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
-            <button type="button" className="btn sm" disabled={idx <= 0} onClick={() => setIdx((i) => Math.max(0, i - 1))}>
+            <BusyButton type="button" className="btn sm" unavailable={idx <= 0} onClick={() => setIdx((i) => Math.max(0, i - 1))}>
               &larr; Prev Item
-            </button>
+            </BusyButton>
             <select
               aria-label="Jump to agenda item"
               value={idx}
@@ -219,36 +236,37 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                 </option>
               ))}
             </select>
-            <button type="button" className="btn sm" disabled={idx >= items.length - 1} onClick={() => setIdx((i) => Math.min(items.length - 1, i + 1))}>
+            <BusyButton type="button" className="btn sm" unavailable={idx >= items.length - 1} onClick={() => setIdx((i) => Math.min(items.length - 1, i + 1))}>
               Next Item &rarr;
-            </button>
+            </BusyButton>
           </div>
           <div className="actions">
-            <button type="button" className="btn sm" disabled={working} onClick={() => stampMeetingEvent('Meeting called to order')}>
+            <BusyButton type="button" className="btn sm" busy={working} onClick={() => stampMeetingEvent('Meeting called to order')}>
               Call to Order
-            </button>
-            <button type="button" className="btn sm" disabled={working} onClick={() => stampMeetingEvent('Meeting adjourned')}>
+            </BusyButton>
+            <BusyButton type="button" className="btn sm" busy={working} onClick={() => stampMeetingEvent('Meeting adjourned')}>
               Adjourn
-            </button>
-            <button
+            </BusyButton>
+            <BusyButton
               type="button"
               className={`btn sm${broadcasting ? ' active' : ''}`}
-              disabled={working}
+              aria-pressed={broadcasting}
+              busy={working}
               onClick={toggleBroadcast}
             >
               {broadcasting ? '● Live Board On' : 'Broadcast Board'}
-            </button>
+            </BusyButton>
             <button type="button" className="btn sm" onClick={() => setBoardOpen(true)}>
               Open Voting Board
             </button>
-            <button
+            <BusyButton
               type="button"
               className="btn sm primary"
-              disabled={working}
+              busy={working}
               onClick={compileDraft}
             >
               Compile Draft Minutes
-            </button>
+            </BusyButton>
           </div>
         </div>
         {boardErr && (
@@ -300,6 +318,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                   <button
                     key={s}
                     type="button"
+                    aria-pressed={durationSec === s}
                     className={`btn sm${durationSec === s ? ' active' : ''}`}
                     onClick={() => setDurationPreset(s)}
                   >
@@ -363,6 +382,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                 setDurationSec(sec);
                 setRemainingSec(sec);
                 setTimerRunning(true);
+                announce(`Now speaking: ${sp.speaker_name}`);
               }}
             />
           </div>
@@ -441,13 +461,13 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
             </div>
 
             <div className="actions">
-              <button type="button" className="btn primary" disabled={saving} onClick={() => saveCurrentItem(false)}>
+              <BusyButton type="button" className="btn primary" busy={saving} onClick={() => saveCurrentItem(false)}>
                 {saving ? 'Saving…' : 'Save Vote & Action'}
-              </button>
+              </BusyButton>
               {idx < items.length - 1 && (
-                <button type="button" className="btn" disabled={saving} onClick={() => saveCurrentItem(true)}>
+                <BusyButton type="button" className="btn" busy={saving} onClick={() => saveCurrentItem(true)}>
                   Save &amp; Next Item &rarr;
-                </button>
+                </BusyButton>
               )}
               {Object.keys(changed).length > 0 && <span className="muted" style={{ fontSize: '.84rem' }}>Unsaved changes</span>}
             </div>

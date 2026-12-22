@@ -21,6 +21,10 @@ import { api, hasPermission } from './api.js';
 import { DocketHallLogo } from './PublicChrome.jsx';
 import { safeHttpUrl } from './safeUrl.js';
 import { useToast } from './toast.jsx';
+import BusyButton from './BusyButton.jsx';
+import RequiredMark from './RequiredMark.jsx';
+import FormError from './FormError.jsx';
+import { useViewFocus } from './useViewFocus.js';
 
 const AUDIENCE_LABELS = {
   all: 'All Users',
@@ -143,6 +147,7 @@ export default function HelpDocsPage({ me }) {
   const [loadError, setLoadError] = useState('');
   const [form, setForm] = useState(EMPTY_FORM);
   const showToast = useToast();
+  const editorRef = useViewFocus(editing ? `edit-${editingId ?? 'new'}` : '');
 
   const loadDocs = useCallback(async () => {
     const rows = await api('/api/docs');
@@ -187,12 +192,14 @@ export default function HelpDocsPage({ me }) {
   );
 
   const startNew = () => {
+    setSaveError(null);
     setForm({ ...EMPTY_FORM });
     setEditingId(null);
     setEditing(true);
   };
 
   const startEdit = (doc) => {
+    setSaveError(null);
     setForm({
       slug: doc.slug || '',
       title: doc.title || '',
@@ -206,8 +213,10 @@ export default function HelpDocsPage({ me }) {
     setEditing(true);
   };
 
+  const [saveError, setSaveError] = useState(null);
   const handleSave = async (e) => {
     e.preventDefault();
+    setSaveError(null);
     if (saving) return;
     setSaving(true);
     try {
@@ -223,7 +232,7 @@ export default function HelpDocsPage({ me }) {
       await loadDocs();
       if (saved?.id) setSelectedId(saved.id);
     } catch (err) {
-      showToast(err.message, 'error');
+      setSaveError(err);
     } finally {
       setSaving(false);
     }
@@ -325,10 +334,11 @@ export default function HelpDocsPage({ me }) {
         <div className="card" style={{ marginBottom: 0 }}>
           {editing ? (
             <form onSubmit={handleSave}>
-              <h2 style={{ marginTop: 0 }}>{editingId ? 'Edit Guide' : 'New Guide'}</h2>
+              <FormError error={saveError} fields={{ title: 'doc-title', category: 'doc-category', audience: 'doc-audience', slug: 'doc-slug', sort_order: 'doc-order', body: 'doc-body' }} />
+              <h2 ref={editorRef} style={{ marginTop: 0 }}>{editingId ? 'Edit Guide' : 'New Guide'}</h2>
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 2, minWidth: 220 }}>
-                  <label htmlFor="doc-title">Title</label>
+                  <label htmlFor="doc-title">Title<RequiredMark /></label>
                   <input
                     id="doc-title"
                     required
@@ -396,7 +406,7 @@ export default function HelpDocsPage({ me }) {
                 <span>Published</span>
               </label>
               <div className="actions">
-                <button type="submit" className="btn primary" disabled={saving}>{saving ? 'Saving…' : 'Save Guide'}</button>
+                <BusyButton type="submit" className="btn primary" busy={saving}>{saving ? 'Saving…' : 'Save Guide'}</BusyButton>
                 <button type="button" className="btn" onClick={() => setEditing(false)}>Cancel</button>
               </div>
             </form>

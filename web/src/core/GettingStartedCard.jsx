@@ -17,6 +17,7 @@
 
 import React, { useEffect, useState } from 'react';
 import SetupWizardModal from './SetupWizardModal.jsx';
+import { focusElement } from './useViewFocus.js';
 
 const SECTION_GUIDES = {
   'permits-review': {
@@ -344,6 +345,8 @@ export default function GettingStartedCard({ section, onNavigate, userRole = '' 
             className="btn sm"
             onClick={() => {
               setDismissed(true);
+              // The card, and this button with it, are about to go.
+              setTimeout(() => focusElement(document.querySelector('main h1') || document.getElementById('main-content')), 0);
               try { localStorage.setItem(storageKey, '1'); } catch { /* ignore */ }
             }}
           >

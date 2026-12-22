@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..blog_utils import validate_optional_email
 from ..db import pool
+from ..field_errors import field_error
 from ..integrations import send_notification_email
 
 
@@ -605,7 +606,7 @@ def _create_complaint_row(
 ) -> dict:
     conduct = body.conduct_description.strip()
     if not conduct:
-        raise HTTPException(status_code=400, detail="Conduct description is required")
+        raise field_error("Conduct description is required", "conduct_description")
 
     channel = (body.intake_channel or "written").strip().lower()
     if channel not in VALID_CHANNELS:

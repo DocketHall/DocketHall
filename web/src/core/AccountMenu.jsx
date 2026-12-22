@@ -84,7 +84,14 @@ export default function AccountMenu({
   const isStaff = Boolean(me.role && me.role !== 'applicant' && me.role !== 'read_only');
 
   return (
-    <div ref={wrapRef} className="account-menu-wrap">
+    <div
+      ref={wrapRef}
+      className="account-menu-wrap"
+      onBlur={(e) => {
+        // Close when focus moves elsewhere. A null target (a click on plain text) keeps it open.
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
       <button
         ref={btnRef}
         type="button"

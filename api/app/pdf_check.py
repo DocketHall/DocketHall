@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""PDF accessibility / WCAG 2.1 AA & PDF/UA compliance checker."""
+"""PDF and Office accessibility / WCAG 2.1 AA & PDF/UA compliance checker."""
 import json
 import logging
 import os
@@ -26,6 +26,17 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from .auth import require_permission
+# The checks that other modules also use on their own; see pdf_check_worker.py.
+from .pdf_check_worker import (  # noqa: F401
+    NEEDS_REVIEW,
+    OFFICE_EXTENSIONS,
+    analyze_structure,
+    image_only_pages,
+    is_placeholder_alt,
+    is_placeholder_title,
+    table_needs_headers,
+    titles_disagree,
+)
 from .tenancy import get_current_tenant_slug
 
 logger = logging.getLogger(__name__)
@@ -77,14 +88,10 @@ def _worker_arg(value: str) -> str:
     return value.replace("\x00", "").encode("utf-8", "replace").decode("utf-8")[:1000]
 
 
-def check_pdf_compliance(pdf_bytes: bytes, filename: str = "", context_note: str = "") -> dict[str, Any]:
-    """Inspect PDF bytes for WCAG 2.1 AA / PDF/UA accessibility signals.
-
-    The file is read by a separate process with time and memory limits, so a damaged or oversized
+def _check_in_worker(kind: str, data: bytes, filename: str, note: str = "", expected_title: str = "") -> dict[str, Any]:
+    """Read the file in a separate process with time and memory limits, so a damaged or oversized
     document cannot hold up the server.
     """
-    if not pdf_bytes or not pdf_bytes.lstrip()[:8].startswith(b"%PDF-"):
-        raise HTTPException(status_code=400, detail="File is not a valid PDF document")
     if not _WORKER_SLOTS.acquire(timeout=_CHECK_TIMEOUT_SECONDS):
         raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
     try:
@@ -92,9 +99,9 @@ def check_pdf_compliance(pdf_bytes: bytes, filename: str = "", context_note: str
             [
                 sys.executable, "-I", "-B", _WORKER_PATH,
                 str(_CHECK_TIMEOUT_SECONDS), str(_CHECK_MEMORY_BYTES),
-                _worker_arg(filename or "document.pdf"), _worker_arg(context_note),
+                kind, _worker_arg(filename), _worker_arg(note), _worker_arg(expected_title),
             ],
-            input=pdf_bytes,
+            input=data,
             capture_output=True,
             timeout=_CHECK_TIMEOUT_SECONDS,
             check=False,
@@ -117,6 +124,20 @@ def check_pdf_compliance(pdf_bytes: bytes, filename: str = "", context_note: str
         logger.warning("Unable to parse uploaded PDF: %s", result.get("unreadable"))
         raise HTTPException(status_code=400, detail="Unable to parse PDF document")
     return result["report"]
+
+
+def check_pdf_compliance(
+    pdf_bytes: bytes, filename: str = "", context_note: str = "", expected_title: str = ""
+) -> dict[str, Any]:
+    """Run automatic accessibility checks. Passing them is not conformance: a person still has to review."""
+    if not pdf_bytes or not pdf_bytes.lstrip()[:8].startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="File is not a valid PDF document")
+    return _check_in_worker("pdf", pdf_bytes, filename or "document.pdf", context_note, expected_title)
+
+
+def check_office_compliance(raw: bytes, filename: str = "") -> dict[str, Any]:
+    """Automatic checks for Word, Excel and PowerPoint files: title, language, headings, alt text, table headers."""
+    return _check_in_worker("office", raw, filename)
 
 
 @router.post("/check")

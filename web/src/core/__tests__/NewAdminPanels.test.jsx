@@ -167,7 +167,7 @@ describe('New admin panels & api() JSON serialization', () => {
 
     const onCall = vi.fn();
     render(<SpeakerQueuePanel agendaId={1} items={[]} onCallSpeaker={onCall} />);
-    const callBtn = await screen.findByRole('button', { name: 'Call Up' });
+    const callBtn = await screen.findByRole('button', { name: /^Call Up:/ });
     fireEvent.click(callBtn);
 
     await waitFor(() => {

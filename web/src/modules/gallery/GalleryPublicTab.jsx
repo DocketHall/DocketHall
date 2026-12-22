@@ -15,7 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { announce } from '../../core/announce.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import { usePageTitle } from '../../core/pageTitle.js';
+import { useViewFocus } from '../../core/useViewFocus.js';
 import { ApiError, formatApiError } from '../../core/api.js';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
@@ -109,7 +113,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
     }
   }, [initialAlbumSlug, openAlbum]);
 
-  const photos = selectedAlbum?.photos || [];
+  const photos = useMemo(() => selectedAlbum?.photos || [], [selectedAlbum]);
 
   useEffect(() => {
     if (slideIdx === null) return undefined;
@@ -146,6 +150,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
     try {
       await navigator.clipboard.writeText(url);
       setShareMsg('Link copied!');
+      announce('Link copied');
       setTimeout(() => setShareMsg(''), 2500);
     } catch {
       await askConfirm({
@@ -159,7 +164,21 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
     }
   };
 
+  // Opening the slideshow is announced by the dialog; only later photos need saying.
+  const [slideSpoken, setSlideSpoken] = useState('');
+  const shownSlideRef = useRef(null);
+  useEffect(() => {
+    const before = shownSlideRef.current;
+    shownSlideRef.current = slideIdx;
+    const photo = slideIdx === null ? null : photos[slideIdx];
+    setSlideSpoken(photo && before !== null && before !== slideIdx
+      ? `Photo ${slideIdx + 1} of ${photos.length}: ${photo.title}. ${photo.alt_text || ''}`.trim()
+      : '');
+  }, [slideIdx, photos]);
+
   const activePhoto = slideIdx !== null && photos[slideIdx] ? photos[slideIdx] : null;
+  const albumHeadingRef = useViewFocus(selectedAlbum?.id, { ready: Boolean(selectedAlbum) || !loading });
+  usePageTitle(selectedAlbum?.title);
 
   return (
     <div id="tab-gallery">
@@ -186,7 +205,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
               <button type="button" className="btn sm" onClick={() => openAlbum('')}>
                 <span aria-hidden="true">←</span> All Albums
               </button>
-              <h3 style={{ margin: 0 }}>{selectedAlbum.title}</h3>
+              <h2 ref={albumHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.17rem' }}>{selectedAlbum.title}</h2>
               <span className="badge">{Math.max(selectedAlbum.photo_count || 0, photos.length)} photo{photos.length === 1 ? '' : 's'}</span>
             </div>
             <div className="actions">
@@ -207,7 +226,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
           {photos.length === 0 ? (
             <p className="muted">No published photos in this album yet.</p>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '.75rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))', gap: '.75rem' }}>
               {photos.map((p, idx) => (
                 <div key={p.id} className="item-card" style={{ display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
                   <button
@@ -230,15 +249,14 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                       View
                     </button>
                     {selectedAlbum.allow_likes && (
-                      <button
-                        type="button"
+                      <BusyButton
                         className="btn sm"
-                        disabled={likedIds.has(p.id)}
+                        unavailable={likedIds.has(p.id)}
                         onClick={() => handleLike(p)}
                         aria-label={`Like ${p.title} (${p.likes_count || 0})`}
                       >
                         <span aria-hidden="true">👍</span> {p.likes_count || 0}
-                      </button>
+                      </BusyButton>
                     )}
                   </div>
                 </div>
@@ -246,9 +264,9 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
             </div>
           )}
           {photos.length > 0 && (selectedAlbum.photo_count || 0) > photos.length && (
-            <button type="button" className="btn sm" style={{ marginTop: '.75rem' }} disabled={moreBusy} onClick={loadMorePhotos}>
+            <BusyButton className="btn sm" style={{ marginTop: '.75rem' }} busy={moreBusy} onClick={loadMorePhotos}>
               {moreBusy ? 'Loading…' : `Show More Photos (${photos.length} of ${selectedAlbum.photo_count} shown)`}
-            </button>
+            </BusyButton>
           )}
         </div>
       ) : listError ? (
@@ -259,11 +277,11 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
           </div>
         </div>
       ) : loading ? (
-        <div className="card"><p className="muted">Loading photo albums…</p></div>
+        <div className="card"><p className="muted" role="status">Loading photo albums…</p></div>
       ) : albums.length === 0 ? (
         <div className="card"><p className="muted">No public photo albums available yet.</p></div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '.85rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '.85rem' }}>
           {albums.map((alb) => (
             <div key={alb.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '.5rem', marginBottom: 0 }}>
               {alb.cover_image_url ? (
@@ -284,7 +302,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                 </div>
               )}
               <div className="between">
-                <h3 style={{ margin: 0, fontSize: '1.05rem' }}>{alb.title}</h3>
+                <h2 style={{ margin: 0, fontSize: '1.05rem' }}>{alb.title}</h2>
                 <span className="badge">{alb.photo_count} photo{alb.photo_count === 1 ? '' : 's'}</span>
               </div>
               {alb.description && <p className="muted" style={{ margin: 0, fontSize: '.86rem' }}>{alb.description}</p>}
@@ -309,6 +327,8 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
           onClose={() => setSlideIdx(null)}
         >
           <div className="modal-card" style={{ maxWidth: 860, width: '95vw', maxHeight: '92vh', overflowY: 'auto' }}>
+            {/* Inside the dialog, and mounted before the first change. */}
+            <div className="sr-only" role="status" data-testid="slide-status">{slideSpoken}</div>
             <div className="between" style={{ marginBottom: '.5rem' }}>
               <strong>
                 {activePhoto.title} ({slideIdx + 1} / {photos.length})
@@ -347,14 +367,13 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
               </div>
               <div className="actions">
                 {selectedAlbum?.allow_likes && (
-                  <button
-                    type="button"
+                  <BusyButton
                     className="btn sm"
-                    disabled={likedIds.has(activePhoto.id)}
+                    unavailable={likedIds.has(activePhoto.id)}
                     onClick={() => handleLike(activePhoto)}
                   >
                     <span aria-hidden="true">👍</span> Like ({activePhoto.likes_count || 0})
-                  </button>
+                  </BusyButton>
                 )}
                 <button type="button" className="btn sm" onClick={handleShare}>
                   {shareMsg || 'Share'}

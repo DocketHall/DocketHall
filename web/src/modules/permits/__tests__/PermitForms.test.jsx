@@ -224,8 +224,8 @@ describe('staff pages', () => {
     serve({ 'GET /api/permits/compliance-programs': [{ id: 3, property_address: '9 Elm', program_type: 'Rental Housing', unit_count: 1, due_status: 'ok' }] });
     render(<ComplianceProgramsPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Record inspection for 9 Elm' }));
-    fireEvent.change(screen.getByLabelText('Result *'), { target: { value: 'failed' } });
-    fireEvent.change(screen.getByLabelText('Inspection Date *'), { target: { value: '2026-12-01' } });
+    fireEvent.change(screen.getByLabelText('Result (required)'), { target: { value: 'failed' } });
+    fireEvent.change(screen.getByLabelText('Inspection Date (required)'), { target: { value: '2026-12-01' } });
     fireEvent.change(screen.getByLabelText(/^Notes \(replaces/), { target: { value: 'No smoke alarm' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Result' }));
     const path = '/api/permits/compliance-programs/3/record-inspection';
@@ -243,7 +243,7 @@ describe('staff pages', () => {
     fireEvent.keyDown(label, { key: 'Enter' });
     await waitFor(() => expect(callsTo('/api/permits/admin/types/1', 'PATCH')).toHaveLength(1));
     expect(bodyOf(callsTo('/api/permits/admin/types/1', 'PATCH')[0]).custom_fields[0].label).toBe('Lot size');
-    expect(screen.getByLabelText('Category Name')).toBeInTheDocument();
+    expect(screen.getByLabelText('Category Name (required)')).toBeInTheDocument();
   });
 
   it('asks again before removing a parcel that has surveys', async () => {
@@ -265,7 +265,7 @@ describe('staff pages', () => {
     serve({ 'GET /api/permits': [], 'GET /api/permits/parcels?q=': [] });
     render(<PermitsReviewPage onNavigate={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Parcel Directory' }));
-    fireEvent.change(screen.getByLabelText('Parcel ID *'), { target: { value: 'P-9' } });
+    fireEvent.change(screen.getByLabelText('Parcel ID (required)'), { target: { value: 'P-9' } });
     fireEvent.change(screen.getByLabelText('Owner Name'), { target: { value: 'New Owner' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Parcel' }));
     await waitFor(() => expect(callsTo('/api/permits/parcels', 'POST')).toHaveLength(1));

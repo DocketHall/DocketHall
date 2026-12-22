@@ -21,6 +21,8 @@ import { useToast } from '../../core/toast.jsx';
 import { LoadError } from '../records/shared/ListStatus.jsx';
 import { usePagedList } from '../records/shared/usePagedList.js';
 import { StatusBadge } from './constants.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
 
 export default function MyComplaintsPage({ onNavigate }) {
   const showToast = useToast();
@@ -29,6 +31,7 @@ export default function MyComplaintsPage({ onNavigate }) {
   const { items, setItems, loading } = mine;
   const [replyById, setReplyById] = useState({});
   const [sendingId, setSendingId] = useState(null);
+  const [replyErr, setReplyErr] = useState({});
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -92,6 +95,7 @@ export default function MyComplaintsPage({ onNavigate }) {
                       const txt = (replyById[c.id] || '').trim();
                       if (!txt) return;
                       setSendingId(c.id);
+                      setReplyErr((prev) => ({ ...prev, [c.id]: null }));
                       try {
                         const updated = await api(`/api/complaints/${c.id}/messages`, {
                           method: 'POST',
@@ -101,28 +105,30 @@ export default function MyComplaintsPage({ onNavigate }) {
                         setReplyById((prev) => ({ ...prev, [c.id]: '' }));
                         showToast('Reply sent', 'ok');
                       } catch (err) {
-                        showToast(err.message || 'Failed to send reply', 'error');
+                        setReplyErr((prev) => ({ ...prev, [c.id]: err }));
                       } finally {
                         setSendingId(null);
                       }
                     }}
-                    style={{ display: 'flex', gap: 6 }}
+                    style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}
                   >
                     <input
                       aria-label={`Reply to city staff on ${c.complaint_number}`}
-                      style={{ flex: 1 }}
+                      data-field="body"
+                      style={{ flex: 1, minWidth: 0 }}
                       placeholder="Reply to city staff..."
                       value={replyById[c.id] || ''}
                       onChange={(e) => { const { value } = e.target; setReplyById((prev) => ({ ...prev, [c.id]: value })); }}
                     />
-                    <button
+                    <BusyButton
                       type="submit"
                       className="btn sm primary"
                       aria-label={sendingId === c.id ? `Sending reply on ${c.complaint_number}` : `Send reply on ${c.complaint_number}`}
-                      disabled={sendingId === c.id}
+                      busy={sendingId === c.id}
                     >
                       {sendingId === c.id ? 'Sending…' : 'Send'}
-                    </button>
+                    </BusyButton>
+                    <FormError error={replyErr[c.id]} />
                   </form>
                 </div>
               </div>

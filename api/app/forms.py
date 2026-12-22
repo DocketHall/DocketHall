@@ -37,6 +37,7 @@ from .auth import current_user, db_user_id, is_demo_mode, require_not_demo_mode,
 from .civic_time import city_today
 from .csv_utils import safe_csv_writer
 from .db import pool
+from .field_errors import field_error
 from .registry import require_public_card_enabled
 from .integrations import send_notification_email
 from .tenancy import get_current_tenant_slug
@@ -573,7 +574,8 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
         if f_row[3] == "poll":
             voter_user_key, voter_email_key = _check_poll_voter(conn, form_id, allow_anon, user)
         elif not allow_anon and (not sname or not semail):
-            raise HTTPException(status_code=400, detail="Name and email are required for this form")
+            missing = [f for f, v in (("submitter_name", sname), ("submitter_email", semail)) if not v]
+            raise field_error("Name and email are required for this form", *missing)
 
         raw_resp = body.responses if isinstance(body.responses, dict) else {}
         if len(raw_resp) > _MAX_FORM_RESPONSE_KEYS:
@@ -589,17 +591,17 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
             ftype = fld.get("type")
             if ftype == "yes_no_explain":
                 if v is not None and not isinstance(v, dict):
-                    raise HTTPException(status_code=400, detail=f"Invalid value type for '{fld.get('label', k)}'")
+                    raise field_error(f"Invalid value type for '{fld.get('label', k)}'", ("responses", k))
             elif ftype == "impervious_table":
                 if v is not None and not isinstance(v, (dict, list)):
-                    raise HTTPException(status_code=400, detail=f"Invalid value type for '{fld.get('label', k)}'")
+                    raise field_error(f"Invalid value type for '{fld.get('label', k)}'", ("responses", k))
             elif v is not None and isinstance(v, (dict, list)):
-                raise HTTPException(status_code=400, detail=f"Invalid value type for '{fld.get('label', k)}'")
+                raise field_error(f"Invalid value type for '{fld.get('label', k)}'", ("responses", k))
             if ftype in ("select", "radio"):
                 opts = fld.get("options") or []
                 val_str = str(v or "").strip()
                 if val_str and opts and val_str not in opts:
-                    raise HTTPException(status_code=400, detail=f"Invalid option for '{fld.get('label', k)}'")
+                    raise field_error(f"Invalid option for '{fld.get('label', k)}'", ("responses", k))
             resp[k] = v
         cnt_row = conn.execute(
             "SELECT COUNT(*) FROM city_form_submissions WHERE form_id = %s",
@@ -617,9 +619,9 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
                 ans = str(val.get("answer") or "").strip().lower() if isinstance(val, dict) else ""
                 exp = str(val.get("explanation") or "").strip() if isinstance(val, dict) else ""
                 if ans not in ("yes", "no") or not exp:
-                    raise HTTPException(status_code=400, detail=f"'{fld['label']}' requires Yes/No and explanation")
+                    raise field_error(f"'{fld['label']}' requires Yes/No and explanation", ("responses", fld["key"]))
             elif not str(val or "").strip():
-                raise HTTPException(status_code=400, detail=f"'{fld['label']}' is required")
+                raise field_error(f"'{fld['label']}' is required", ("responses", fld["key"]))
 
         s_row = conn.execute(
             "INSERT INTO city_form_submissions (form_id, submitter_name, submitter_email, responses, voter_user_key, voter_email_key) "

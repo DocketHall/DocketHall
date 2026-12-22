@@ -286,7 +286,7 @@ def _fetch_copy_sources(conn, item_ids: list[int]) -> list[tuple[tuple, list[tup
         if not src:
             raise HTTPException(status_code=404, detail="Agenda item not found")
         docs = conn.execute(
-            "SELECT position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by "
+            "SELECT position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by, alt_text "
             "FROM agenda_documents WHERE agenda_item_id = %s ORDER BY position, id",
             (src_item_id,),
         ).fetchall()
@@ -311,7 +311,7 @@ def _copy_sources_in_storage(
                 new_key = tenant_object_key(f"agendas/{target_agenda_id}/copies/{uuid.uuid4().hex}{ext}")
                 storage.copy_object(bucket, new_key, CopySource(bucket, old_key))
                 copied_keys.append(new_key)
-                new_docs.append((d[0], d[1], d[2], d[3], d[4], d[5], new_key, d[7]))
+                new_docs.append((d[0], d[1], d[2], d[3], d[4], d[5], new_key, d[7], d[8]))
             prepared.append((src, new_docs))
     except Exception:
         if copied_keys:
@@ -333,9 +333,9 @@ def _insert_copied_item(
     for d in new_docs:
         conn.execute(
             "INSERT INTO agenda_documents "
-            "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (new_item_id, d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]),
+            "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by, alt_text) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (new_item_id, d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7], d[8]),
         )
     return new_item_id
 

@@ -27,6 +27,12 @@ import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import ProgramsManageTab from './ProgramsManageTab.jsx';
 import SpotsManageTab from './SpotsManageTab.jsx';
+import { announce } from '../../core/announce.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import { usePageTitle } from '../../core/pageTitle.js';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { holdFocus } from '../agendas/holdFocus.js';
 
 const CALENDAR_TABS = ['reservations', 'events', 'programs', 'spots'];
 
@@ -60,7 +66,7 @@ function EventTimeField({ id, label, value, onChange }) {
       {legacy && (
         <div id={`${id}-saved`} className="muted" style={{ fontSize: '.78rem' }}>
           Saved as “{value}”.{' '}
-          <button type="button" className="btn sm" aria-label={`Clear ${label.toLowerCase()}`} onClick={() => onChange('')}>Clear</button>
+          <button type="button" className="btn sm" aria-label={`Clear ${label.toLowerCase()}`} onClick={() => { document.getElementById(id)?.focus(); onChange(''); }}>Clear</button>
         </div>
       )}
     </div>
@@ -86,6 +92,10 @@ export default function CalendarManagePage({ initialTab = '' }) {
   const loadSeqRef = useRef(0);
 
   const [evForm, setEvForm] = useState(EMPTY_EVENT);
+  const [evErr, setEvErr] = useState(null);
+  const [resErr, setResErr] = useState(null);
+  const eventsHeadingRef = useViewFocus(editingEvId);
+  usePageTitle({ reservations: 'Facility Reservations', events: 'City Events and Closures', programs: 'Programs and Activities' }[tab]);
 
   const loadAll = useCallback(async () => {
     const seq = ++loadSeqRef.current;
@@ -118,6 +128,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
 
   async function patchReservation(r, patch, message) {
     if (busyResId) return;
+    const restore = holdFocus();
     setBusyResId(r.id);
     try {
       await api(`/api/calendar/reservations/${r.id}`, { method: 'PATCH', body: JSON.stringify(patch) });
@@ -127,6 +138,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
       showToast(err.message, 'error');
     } finally {
       setBusyResId(null);
+      restore();
     }
   }
 
@@ -134,6 +146,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
     openedEventRef.current = null;
     setEditingEvId(null);
     setEvForm(EMPTY_EVENT);
+    setEvErr(null);
   }
 
   function changeStatusFilter(next) {
@@ -190,6 +203,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
               <option value="unconfirmed">Waiting for Email Confirmation</option>
             </select>
           </div>
+          <p className="muted" style={{ marginTop: 0, fontSize: '.84rem' }}>Changing a payment status saves at once.</p>
           {!reservations.length && (loading || loadError) ? (
             loading && <p className="muted" role="status" style={{ margin: 0 }}>Loading reservations…</p>
           ) : !reservations.length ? (
@@ -242,9 +256,11 @@ export default function CalendarManagePage({ initialTab = '' }) {
                       <div>{r.fee_amount}</div>
                       <select
                         aria-label={`Payment status for ${r.reservation_number}`}
+                        title="Saves when changed"
+                        data-focus-key={`res-pay-${r.id}`}
                         value={r.payment_status}
                         style={{ width: 'auto', fontSize: '.78rem', padding: '2px 5px', marginTop: 2 }}
-                        disabled={busyResId === r.id}
+                        aria-disabled={busyResId === r.id || undefined}
                         onChange={(e) => patchReservation(r, { payment_status: e.target.value }, 'Payment status updated')}
                       >
                         <option value="unpaid">Unpaid</option>
@@ -260,26 +276,29 @@ export default function CalendarManagePage({ initialTab = '' }) {
                     <td>
                       <div className="actions">
                         {r.status !== 'approved' && (
-                          <button
+                          <BusyButton
                             type="button"
                             className="btn sm primary"
                             aria-label={`Approve reservation ${r.reservation_number}`}
-                            disabled={busyResId === r.id}
+                            data-focus-key={`res-approve-${r.id}`}
+                            data-focus-group="res-approve"
+                            busy={busyResId === r.id}
                             onClick={() => patchReservation(r, { status: 'approved' }, `${r.reservation_number} approved`)}
                           >
                             Approve
-                          </button>
+                          </BusyButton>
                         )}
                         {r.status === 'pending' && (
-                          <button
+                          <BusyButton
                             type="button"
                             className="btn sm"
                             aria-label={`Decline reservation ${r.reservation_number}`}
-                            disabled={busyResId === r.id}
+                            data-focus-group="res-decline"
+                            busy={busyResId === r.id}
                             onClick={() => patchReservation(r, { status: 'declined' }, `${r.reservation_number} declined`)}
                           >
                             Decline
-                          </button>
+                          </BusyButton>
                         )}
                         <button
                           type="button"
@@ -296,24 +315,30 @@ export default function CalendarManagePage({ initialTab = '' }) {
                           Edit Notes/Fee
                         </button>
                         {r.status !== 'cancelled' && (
-                          <button
+                          <BusyButton
                             type="button"
                             className="btn sm"
                             aria-label={`Cancel reservation ${r.reservation_number}`}
-                            disabled={busyResId === r.id}
+                            data-focus-key={`res-cancel-${r.id}`}
+                            data-focus-group="res-cancel"
+                            busy={busyResId === r.id}
                             onClick={() => patchReservation(r, { status: 'cancelled' }, `${r.reservation_number} cancelled`)}
                           >
                             Cancel
-                          </button>
+                          </BusyButton>
                         )}
                         <button
                           type="button"
                           className="btn sm danger"
                           aria-label={`Delete reservation ${r.reservation_number}`}
-                          onClick={async () => {
+                          data-focus-group="res-delete"
+                          onClick={async (e) => {
+                            const restore = holdFocus(e.currentTarget);
                             if (!(await confirmAction(`Delete reservation ${r.reservation_number}?`))) return;
                             await api(`/api/calendar/reservations/${r.id}`, { method: 'DELETE' });
                             await loadAll();
+                            announce(`Deleted reservation ${r.reservation_number}`);
+                            restore();
                           }}
                         >
                           Delete
@@ -338,7 +363,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
         </div>
       ) : (
         <div className="card">
-          <h2 style={{ marginTop: 0 }}>City Events, Holidays &amp; Closures</h2>
+          <h2 ref={eventsHeadingRef} tabIndex={-1} style={{ marginTop: 0 }}>City Events, Holidays &amp; Closures</h2>
           <p className="muted" style={{ marginTop: 0 }}>
             Finalized council/board meetings appear on the Public Calendar automatically. Add community events, holidays, or public works notices below.
           </p>
@@ -347,6 +372,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
               e.preventDefault();
               if (savingEv) return;
               setSavingEv(true);
+              setEvErr(null);
               try {
                 const payload = formPayload(EMPTY_EVENT, evForm);
                 if (editingEvId) {
@@ -362,7 +388,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                 closeEvent();
                 await loadAll();
               } catch (err) {
-                showToast(err.message, 'error');
+                setEvErr(err);
               } finally {
                 setSavingEv(false);
               }
@@ -371,11 +397,11 @@ export default function CalendarManagePage({ initialTab = '' }) {
           >
             <div className="row">
               <div className="field" style={{ flex: 2, minWidth: 200 }}>
-                <label htmlFor="calendarmanagepage-event-title">Event Title *</label>
+                <label htmlFor="calendarmanagepage-event-title">Event Title (required)</label>
                 <input id="calendarmanagepage-event-title" required placeholder="e.g. City Hall Closed — Thanksgiving" value={evForm.title} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, title: value })); }} />
               </div>
               <div className="field" style={{ minWidth: 150 }}>
-                <label htmlFor="calendarmanagepage-date">Date *</label>
+                <label htmlFor="calendarmanagepage-date">Date (required)</label>
                 <input id="calendarmanagepage-date" type="date" required value={evForm.event_date} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, event_date: value })); }} />
               </div>
               <div className="field" style={{ minWidth: 160 }}>
@@ -401,12 +427,13 @@ export default function CalendarManagePage({ initialTab = '' }) {
                 <input id="calendarmanagepage-notes-description" value={evForm.description} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, description: value })); }} />
               </div>
             </div>
+            <FormError error={evErr} fields={{ title: 'calendarmanagepage-event-title', event_date: 'calendarmanagepage-date', category: 'calendarmanagepage-category', start_time: 'calendarmanagepage-start-time', end_time: 'calendarmanagepage-end-time', location: 'calendarmanagepage-location', description: 'calendarmanagepage-notes-description' }} />
             <div className="actions" style={{ alignItems: 'center' }}>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', marginRight: '.5rem' }}>
                 <input type="checkbox" checked={!!evForm.is_public} onChange={(e) => { const { checked } = e.target; setEvForm(f => ({ ...f, is_public: checked })); }} />
                 Public Event
               </label>
-              <button type="submit" className="btn sm primary" disabled={savingEv}>{editingEvId ? 'Save Event' : 'Add Calendar Event'}</button>
+              <BusyButton type="submit" className="btn sm primary" busy={savingEv}>{editingEvId ? 'Save Event' : 'Add Calendar Event'}</BusyButton>
               {editingEvId && (
                 <button
                   type="button"
@@ -444,6 +471,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                           type="button"
                           className="btn sm"
                           aria-label={`Edit event ${ev.title}`}
+                          data-focus-key={`event-edit-${ev.id}`}
                           onClick={() => {
                             openedEventRef.current = ev;
                             setEditingEvId(ev.id);
@@ -456,11 +484,15 @@ export default function CalendarManagePage({ initialTab = '' }) {
                           type="button"
                           className="btn sm danger"
                           aria-label={`Remove event ${ev.title}`}
-                          onClick={async () => {
+                          data-focus-group="event-remove"
+                          onClick={async (e) => {
+                            const restore = holdFocus(e.currentTarget);
                             if (!(await confirmAction(`Remove "${ev.title}" from the calendar?`))) return;
                             await api(`/api/calendar/events/${ev.id}`, { method: 'DELETE' });
                             if (editingEvId === ev.id) closeEvent();
                             await loadAll();
+                            announce(`Removed ${ev.title}`);
+                            restore();
                           }}
                         >
                           Remove
@@ -488,7 +520,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
       {editingRes && (
         <ModalDialog
           ariaLabelledBy="edit-res-title"
-          onClose={() => { if (!savingRes) setEditingRes(null); }}
+          onClose={() => { if (!savingRes) { setEditingRes(null); setResErr(null); } }}
           style={{
             position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.45)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 1000,
@@ -500,6 +532,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
               onSubmit={async (e) => {
                 e.preventDefault();
                 setSavingRes(true);
+                setResErr(null);
                 try {
                   await api(`/api/calendar/reservations/${editingRes.id}`, {
                     method: 'PATCH',
@@ -512,7 +545,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                   setEditingRes(null);
                   await loadAll();
                 } catch (err) {
-                  showToast(err.message || 'Failed to update reservation', 'error');
+                  setResErr(err);
                 } finally {
                   setSavingRes(false);
                 }
@@ -527,9 +560,10 @@ export default function CalendarManagePage({ initialTab = '' }) {
                 <label htmlFor="res-edit-notes">Staff Notes</label>
                 <textarea id="res-edit-notes" rows={3} value={editingRes.staff_notes} onChange={(e) => { const { value } = e.target; setEditingRes((f) => ({ ...f, staff_notes: value })); }} />
               </div>
+              <FormError error={resErr} fields={{ fee_amount: 'res-edit-fee', staff_notes: 'res-edit-notes' }} />
               <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                <button type="button" className="btn" disabled={savingRes} onClick={() => setEditingRes(null)}>Cancel</button>
-                <button type="submit" className="btn primary" disabled={savingRes}>{savingRes ? 'Saving…' : 'Save'}</button>
+                <BusyButton type="button" className="btn" busy={savingRes} onClick={() => { setEditingRes(null); setResErr(null); }}>Cancel</BusyButton>
+                <BusyButton type="submit" className="btn primary" busy={savingRes}>{savingRes ? 'Saving…' : 'Save'}</BusyButton>
               </div>
             </form>
           </div>

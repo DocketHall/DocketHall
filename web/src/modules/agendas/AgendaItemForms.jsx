@@ -19,6 +19,8 @@
 import React, { useState } from 'react';
 import { api } from '../../core/api.js';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
 
 export function InlineTextDocForm({ agendaId, itemId, onUploaded }) {
   const [title, setTitle] = useState('');
@@ -43,20 +45,22 @@ export function InlineTextDocForm({ agendaId, itemId, onUploaded }) {
           setBody('');
           onUploaded(updated);
         } catch (error) {
-          setErr(error.message);
+          setErr(error);
         } finally {
           setBusy(false);
         }
       }}
     >
       <div className="field" style={{ marginBottom: '.5rem' }}>
-        <input aria-label="Document title" placeholder="Document title (e.g. Staff Report)" required value={title} onChange={(e) => setTitle(e.target.value)} />
+        <label htmlFor={`textdoc-title-${itemId}`}>Document title (required)</label>
+        <input id={`textdoc-title-${itemId}`} placeholder="Document title (e.g. Staff Report)" required value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
       <div className="field" style={{ marginBottom: '.5rem' }}>
-        <textarea rows={3} aria-label="Document text content" placeholder="Enter text content (will be converted to PDF in the packet)..." required value={body} onChange={(e) => setBody(e.target.value)} />
+        <label htmlFor={`textdoc-body-${itemId}`}>Document text content (required)</label>
+        <textarea id={`textdoc-body-${itemId}`} rows={3} placeholder="Enter text content (will be converted to PDF in the packet)..." required value={body} onChange={(e) => setBody(e.target.value)} />
       </div>
-      <button type="submit" className="btn sm" disabled={busy}>Add Text Document</button>
-      {err && <div className="error-msg" role="alert">{err}</div>}
+      <BusyButton type="submit" className="btn sm" busy={busy}>Add Text Document</BusyButton>
+      <FormError error={err} fields={{ title: `textdoc-title-${itemId}`, content: `textdoc-body-${itemId}` }} />
     </form>
   );
 }
@@ -89,7 +93,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
       }
     } catch (error) {
       setLoaded(false);
-      setErr(error.message);
+      setErr(error);
     }
   }
 
@@ -118,7 +122,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
       setSelectedTplId(String(created.id));
       setTplMsg(`Saved template "${created.name}".`);
     } catch (error) {
-      setErr(error.message);
+      setErr(error);
     }
   }
 
@@ -134,7 +138,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
       setTemplates((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
       setTplMsg(`Updated template "${updated.name}".`);
     } catch (error) {
-      setErr(error.message);
+      setErr(error);
     }
   }
 
@@ -161,7 +165,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
           });
           onGenerated(updated);
         } catch (error) {
-          setErr(error.message);
+          setErr(error);
         } finally {
           setBusy(false);
         }
@@ -199,17 +203,17 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
         </div>
       </div>
       <div className="field" style={{ marginBottom: '.5rem' }}>
-        <label htmlFor={`tpl-title-${item.id}`}>Document Title</label>
+        <label htmlFor={`tpl-title-${item.id}`}>Document Title (required)</label>
         <input id={`tpl-title-${item.id}`} required value={title} onChange={(e) => setTitle(e.target.value)} />
       </div>
       <div className="field" style={{ marginBottom: '.5rem' }}>
-        <label htmlFor={`tpl-body-${item.id}`}>Body (supports {'{{city_name}}'}, {'{{doc_number}}'}, {'{{title}}'}, {'{{meeting_date}}'}, {'{{effective_date}}'})</label>
+        <label htmlFor={`tpl-body-${item.id}`}>Body (supports {'{{city_name}}'}, {'{{doc_number}}'}, {'{{title}}'}, {'{{meeting_date}}'}, {'{{effective_date}}'}) (required)</label>
         <textarea id={`tpl-body-${item.id}`} rows={7} required value={body} onChange={(e) => setBody(e.target.value)} />
       </div>
       <div className="actions" style={{ flexWrap: 'wrap', gap: '.4rem' }}>
-        <button type="submit" className="btn sm primary" disabled={busy}>
+        <BusyButton type="submit" className="btn sm primary" busy={busy}>
           {busy ? 'Generating PDF…' : 'Generate & Attach PDF'}
-        </button>
+        </BusyButton>
         {selectedTplId && (
           <button type="button" className="btn sm" onClick={handleUpdateSelectedTemplate}>
             Update Selected Template
@@ -220,7 +224,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
         </button>
       </div>
       {tplMsg && <div role="status" className="ok-msg" style={{ marginTop: '.4rem' }}>{tplMsg}</div>}
-      {err && <div role="alert" className="error-msg" style={{ marginTop: '.4rem' }}>{err}</div>}
+      <FormError error={err} fields={{ doc_kind: `tpl-sel-${item.id}`, doc_number: `tpl-num-${item.id}`, title: `tpl-title-${item.id}`, body: `tpl-body-${item.id}`, body_template: `tpl-body-${item.id}`, effective_date: `tpl-date-${item.id}` }} />
     </form>
     {confirmDialog}
     </>
@@ -251,7 +255,7 @@ export function AdoptToCodeForm({ agenda, item, onCodified }) {
       if (list.length && !chapterId) setChapterId(String(list[0].id));
     } catch (error) {
       setLoaded(false);
-      setErr(error.message);
+      setErr(error);
     }
   }
 
@@ -280,7 +284,7 @@ export function AdoptToCodeForm({ agenda, item, onCodified }) {
           setStatusMsg(`Code section ${res.section_number} ${res.action} and tagged with Ordinance ${res.ordinance_ref}.`);
           onCodified(await api(`/api/agendas/${agenda.id}`));
         } catch (error) {
-          setErr(error.message);
+          setErr(error);
         } finally {
           setBusy(false);
         }
@@ -288,7 +292,7 @@ export function AdoptToCodeForm({ agenda, item, onCodified }) {
     >
       <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
         <div className="field" style={{ flex: 1 }}>
-          <label htmlFor={`agendaitemforms-code-chapter-${item.id}`}>Code Chapter</label>
+          <label htmlFor={`agendaitemforms-code-chapter-${item.id}`}>Code Chapter (required)</label>
           <select id={`agendaitemforms-code-chapter-${item.id}`} required value={chapterId} onClick={ensureChapters} onChange={(e) => setChapterId(e.target.value)}>
             <option value="">-- Select chapter --</option>
             {chapters.map((c) => (
@@ -297,11 +301,11 @@ export function AdoptToCodeForm({ agenda, item, onCodified }) {
           </select>
         </div>
         <div className="field" style={{ flex: 1 }}>
-          <label htmlFor={`agendaitemforms-section-number-${item.id}`}>Section Number</label>
+          <label htmlFor={`agendaitemforms-section-number-${item.id}`}>Section Number (required)</label>
           <input id={`agendaitemforms-section-number-${item.id}`} required placeholder="e.g. 301.05" value={sectionNumber} onChange={(e) => setSectionNumber(e.target.value)} />
         </div>
         <div className="field" style={{ flex: 1 }}>
-          <label htmlFor={`agendaitemforms-ordinance-number-${item.id}`}>Ordinance Number</label>
+          <label htmlFor={`agendaitemforms-ordinance-number-${item.id}`}>Ordinance Number (required)</label>
           <input id={`agendaitemforms-ordinance-number-${item.id}`} required placeholder="e.g. ORD-2026-04" value={ordinanceNumber} onChange={(e) => setOrdinanceNumber(e.target.value)} />
         </div>
       </div>
@@ -320,9 +324,9 @@ export function AdoptToCodeForm({ agenda, item, onCodified }) {
         <textarea aria-describedby={`agendaitemforms-adopted-hint-${item.id}`} id={`agendaitemforms-adopted-code-text-${item.id}`} rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
         <span id={`agendaitemforms-adopted-hint-${item.id}`} className="muted" style={{ fontSize: '.8rem' }}>Required for a new section. Leave blank to keep the text of an existing section.</span>
       </div>
-      <button type="submit" className="btn sm primary" disabled={busy}>Adopt &amp; Tag City Code</button>
+      <BusyButton type="submit" className="btn sm primary" busy={busy}>Adopt &amp; Tag City Code</BusyButton>
       {statusMsg && <div role="status" className="ok-msg" style={{ marginTop: '.4rem' }}>{statusMsg}</div>}
-      {err && <div role="alert" className="error-msg" style={{ marginTop: '.4rem' }}>{err}</div>}
+      <FormError error={err} fields={{ chapter_id: `agendaitemforms-code-chapter-${item.id}`, section_number: `agendaitemforms-section-number-${item.id}`, ordinance_number: `agendaitemforms-ordinance-number-${item.id}`, section_title: `agendaitemforms-code-section-title-${item.id}`, effective_date: `agendaitemforms-effective-date-${item.id}`, body: `agendaitemforms-adopted-code-text-${item.id}` }} />
     </form>
   );
 }
@@ -363,7 +367,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
           setStatusMsg(`Archived "${res.title}" to Public Records (${res.category}, ${res.copied_files} attached file(s) copied).`);
           onArchived(await api(`/api/agendas/${agenda.id}`));
         } catch (error) {
-          setErr(error.message);
+          setErr(error);
         } finally {
           setBusy(false);
         }
@@ -394,7 +398,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
       </div>
       <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
         <div className="field" style={{ flex: 2 }}>
-          <label htmlFor={`agendaitemforms-record-title-${item.id}`}>Record Title</label>
+          <label htmlFor={`agendaitemforms-record-title-${item.id}`}>Record Title (required)</label>
           <input id={`agendaitemforms-record-title-${item.id}`} required value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
         <div className="field" style={{ flex: 1 }}>
@@ -411,12 +415,12 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
           <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} style={{ width: 'auto' }} />
           <span>Publish to Public Records portal</span>
         </label>
-        <button type="submit" className="btn sm primary" disabled={busy}>
+        <BusyButton type="submit" className="btn sm primary" busy={busy}>
           {busy ? 'Archiving…' : 'Archive to Public Records'}
-        </button>
+        </BusyButton>
       </div>
       {statusMsg && <div role="status" className="ok-msg" style={{ marginTop: '.4rem' }}>{statusMsg}</div>}
-      {err && <div role="alert" className="error-msg" style={{ marginTop: '.4rem' }}>{err}</div>}
+      <FormError error={err} fields={{ category: `agendaitemforms-record-category-${item.id}`, doc_number: `agendaitemforms-document-number-${item.id}`, title: `agendaitemforms-record-title-${item.id}`, counterparty: `agendaitemforms-counterparty-vendor-optional-${item.id}`, effective_date: `agendaitemforms-effective-date-2-${item.id}`, expiration_date: `agendaitemforms-expiration-date-optional-${item.id}` }} />
     </form>
   );
 }

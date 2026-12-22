@@ -19,8 +19,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 
 export default function RenewalsPage() {
+  const keepRef = useKeepFocus();
   const [days, setDays] = useState(60);
   const [licenseFee, setLicenseFee] = useState('100.00');
   const [complianceFee, setComplianceFee] = useState('75.00');
@@ -81,7 +84,7 @@ export default function RenewalsPage() {
   const s = data.summary || { total: 0, business_licenses: 0, compliance_programs: 0, contractors: 0 };
 
   return (
-    <section id="section-renewals">
+    <section ref={keepRef} id="section-renewals">
       <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
         <div>
           <h1 style={{ margin: 0 }}>Automated Recurring Renewals</h1>
@@ -90,10 +93,10 @@ export default function RenewalsPage() {
           </p>
         </div>
         <div className="actions">
-          <button type="button" className="btn sm" onClick={load} disabled={loading}>Refresh</button>
-          <button type="button" className="btn sm primary" onClick={handleGenerate} disabled={generating || loading || !pendingCount}>
+          <BusyButton type="button" className="btn sm" onClick={load} busy={loading}>Refresh</BusyButton>
+          <BusyButton type="button" className="btn sm primary" onClick={handleGenerate} busy={generating || loading || !pendingCount}>
             {generating ? 'Generating…' : 'Generate Renewal Bills & Notices'}
-          </button>
+          </BusyButton>
         </div>
       </div>
 

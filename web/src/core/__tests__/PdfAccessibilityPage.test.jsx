@@ -60,7 +60,7 @@ afterEach(() => {
 });
 
 const bodyOf = (method, part) => JSON.parse(calls.find((c) => c.method === method && c.url.includes(part)).body);
-const openDoc = async () => fireEvent.click(await screen.findByRole('button', { name: 'View accessible HTML for Doc 1' }));
+const openDoc = async () => fireEvent.click(await screen.findByRole('button', { name: 'Accessible HTML: Doc 1' }));
 
 describe('PDF accessibility companions', () => {
   it('reviews the saved version, not a fresh conversion, and approves exactly that version', async () => {
@@ -167,13 +167,45 @@ describe('PDF check dialog', () => {
     ['/api/agendas/4/documents/9/compliance', '/api/agendas/4/documents/9/download'],
     ['/api/agendas/4/packet.pdf/compliance?summary=1', '/api/agendas/4/packet.pdf?summary=1'],
   ])('a request made from %s names the document itself', async (checkUrl, documentUrl) => {
-    routes.push(['GET', '/compliance', () => jsonResponse({ summary: 'Compliant', score: 100, page_count: 1, checks: [] })]);
+    routes.push(['GET', '/compliance', () => jsonResponse({ summary: 'Needs human review', score: 100, page_count: 1, checks: [] })]);
     routes.push(['POST', '/remediation-requests', () => jsonResponse({ message: 'Sent' })]);
     render(<PdfComplianceButton url={checkUrl} title="Budget" />);
-    fireEvent.click(screen.getByRole('button', { name: /Check WCAG/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check PDF: Budget' }));
     fireEvent.click(await screen.findByRole('button', { name: /Request an accessible version/i }));
     fireEvent.submit(document.querySelector('form'));
     await screen.findByText('Sent');
     expect(bodyOf('POST', '/remediation-requests').document_url).toBe(documentUrl);
+  });
+});
+
+describe('PDF accessibility honesty and publishing', () => {
+  it('never calls a result compliant and offers no conversion for Word files', async () => {
+    routes.unshift(['GET', '/api/pdf/audit?', () => jsonResponse({
+      summary: summary({ needs_review: 1, non_compliant: 0 }),
+      items: [
+        { ...doc(1), summary: 'Needs human review', score: 100 },
+        { ...doc(2), filename: '2.docx', is_pdf: false },
+      ],
+      warnings: ['Add the accessibility contact\'s phone number and email.'],
+    })]);
+    render(<PdfAccessibilityPage />);
+    expect(await screen.findByText(/phone number and email/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Compliant/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Accessible HTML: Doc 2' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Mark reviewed: Doc 2' })).toBeInTheDocument();
+  });
+
+  it('blocks approval until each unconverted item is handled, and retires the PDF by default', async () => {
+    routes.push(['GET', '/api/pdf/companions/record/1', () => jsonResponse({ ...COMPANION, gaps: [{ id: 'images-1', message: 'Page 1: an image was not converted.' }] })]);
+    routes.push(['POST', '/approve', () => jsonResponse({ ...COMPANION, status: 'approved' })]);
+    render(<PdfAccessibilityPage />);
+    await openDoc();
+    for (const name of [/Numbers, dates/, /Headings, lists/, /Meaningful images/]) fireEvent.click(await screen.findByLabelText(name));
+    const approve = screen.getByRole('button', { name: /Approve & Publish/ });
+    expect(approve).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(screen.getByLabelText(/an image was not converted/));
+    fireEvent.click(approve);
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/approve'))).toBe(true));
+    expect(bodyOf('POST', '/approve')).toMatchObject({ publication: 'web_only', resolved_gaps: ['images-1'] });
   });
 });

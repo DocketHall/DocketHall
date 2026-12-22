@@ -113,8 +113,8 @@ class AccessibleCompanionsHelperTests(unittest.TestCase):
 
             def execute(self, sql, params=None):
                 return _FakeCursor([
-                    ("agenda_packet", 10, "Visible Packet"),
-                    ("agenda_packet", 11, "Hidden Draft Packet"),
+                    ("agenda_packet", 10, "Visible Packet", "approved", "alongside"),
+                    ("agenda_packet", 11, "Hidden Draft Packet", "approved", "alongside"),
                 ])
 
         class _FakePool:
@@ -134,8 +134,10 @@ class AccessibleCompanionsHelperTests(unittest.TestCase):
                     "source_type": "agenda_packet",
                     "source_id": 10,
                     "title": "Visible Packet",
+                    "web_only": False,
                     "url": "/api/pdf/public/companions/agenda_packet/10",
                 }],
+                "updating": [],
             },
         )
         self.assertEqual(resp.headers.get("Cache-Control"), "public, max-age=30")

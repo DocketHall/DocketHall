@@ -67,6 +67,9 @@ CREATE TABLE IF NOT EXISTS blog_posts (
 );
 -- Announcement owed when a scheduled post goes live: '' (none), 'staff', or 'subscribers' (staff too).
 ALTER TABLE blog_posts ADD COLUMN IF NOT EXISTS pending_announcement TEXT NOT NULL DEFAULT '';
+-- Cover image text alternative. An empty image_alt with image_decorative FALSE means "not yet described".
+ALTER TABLE blog_posts ADD COLUMN IF NOT EXISTS image_alt TEXT NOT NULL DEFAULT '';
+ALTER TABLE blog_posts ADD COLUMN IF NOT EXISTS image_decorative BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE INDEX IF NOT EXISTS blog_posts_pub_idx ON blog_posts(category_id, is_published, publish_at DESC);
 CREATE TABLE IF NOT EXISTS blog_comments (
     id           BIGSERIAL PRIMARY KEY,

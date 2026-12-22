@@ -17,7 +17,7 @@
 
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { api } from './api.js';
-import { getLinkTextWarnings } from './a11y.js';
+import { LANGUAGES, getRichTextIssues } from './richTextA11y.js';
 import ModalDialog from './ModalDialog.jsx';
 import RichTextContent from './RichTextContent.jsx';
 import { safeHttpUrl } from './safeUrl.js';
@@ -67,6 +67,9 @@ export default function RichTextEditor({
   const [imageUrlInput, setImageUrlInput] = useState('/');
   const [imageAltInput, setImageAltInput] = useState('');
   const [imageUrlErr, setImageUrlErr] = useState('');
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [toolIndex, setToolIndex] = useState(0);
+  const langBtnRef = useRef(null);
   const taRef = useRef(null);
   const colorWrapRef = useRef(null);
   const colorBtnRef = useRef(null);
@@ -97,6 +100,35 @@ export default function RichTextEditor({
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [colorMenuOpen]);
+
+  useEffect(() => {
+    if (!langMenuOpen) return undefined;
+    document.getElementById(`${fieldId}-lang-es`)?.focus();
+    const onKeyDown = (ev) => {
+      if (ev.key === 'Escape') {
+        setLangMenuOpen(false);
+        langBtnRef.current?.focus?.();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [langMenuOpen, fieldId]);
+
+  // Toolbar pattern: one tab stop, arrow keys move between the buttons.
+  const tool = (index) => ({ 'data-tool': index, tabIndex: toolIndex === index ? 0 : -1, onFocus: () => setToolIndex(index) });
+  const handleToolbarKeyDown = (e) => {
+    if (!e.target.hasAttribute('data-tool') || !['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+    const buttons = [...e.currentTarget.querySelectorAll('[data-tool]')];
+    const at = buttons.indexOf(e.target);
+    const next = {
+      ArrowRight: (at + 1) % buttons.length,
+      ArrowLeft: (at - 1 + buttons.length) % buttons.length,
+      Home: 0,
+      End: buttons.length - 1,
+    }[e.key];
+    e.preventDefault();
+    buttons[next].focus();
+  };
 
   const applyEdit = (buildNext) => {
     const el = taRef.current;
@@ -181,7 +213,11 @@ export default function RichTextEditor({
       setLinkErr('Please enter a valid link URL.');
       return;
     }
-    const labelText = linkText.trim() || 'Descriptive Link Text';
+    const labelText = linkText.trim();
+    if (!labelText) {
+      setLinkErr('Enter link text that says where the link goes.');
+      return;
+    }
     setLinkModalOpen(false);
     applyEdit((src, start, end) => {
       const snippet = `[${labelText}](${cleanUrl})`;
@@ -227,7 +263,8 @@ export default function RichTextEditor({
   };
 
   const insertImageMarkdown = (url, alt, caption = '') => {
-    const cleanAlt = (alt || 'Photo').replace(/[[\]]/g, '').trim() || 'Photo';
+    // Never invent a description: an empty one is reported by the accessibility check.
+    const cleanAlt = (alt || '').replace(/[[\]]/g, '').trim();
     const capLine = caption && caption.trim() ? `\n*${caption.trim()}*` : '';
     applyEdit((src, start, end) => {
       const needBefore = start > 0 && src[start - 1] !== '\n' ? '\n\n' : '';
@@ -293,7 +330,7 @@ export default function RichTextEditor({
     }
   };
 
-  const warnings = getLinkTextWarnings(current);
+  const issues = getRichTextIssues(current);
 
   return (
     <div className="field">
@@ -324,18 +361,18 @@ export default function RichTextEditor({
 
       {mode === 'write' ? (
         <>
-          <div className="rte-toolbar" role="toolbar" aria-label="Text formatting tools">
-            <button type="button" className="rte-btn" title="Heading 2" aria-label="H2 — Heading 2" onClick={() => prefixLine('## ', 'Section Heading')}>H2</button>
-            <button type="button" className="rte-btn" title="Heading 3" aria-label="H3 — Heading 3" onClick={() => prefixLine('### ', 'Subheading')}>H3</button>
-            <button type="button" className="rte-btn" title="Bold" aria-label="Bold" onClick={() => wrapSelection('**', '**', 'bold text')}><strong>B</strong></button>
-            <button type="button" className="rte-btn" title="Italic" aria-label="Italic" onClick={() => wrapSelection('*', '*', 'italic text')}><em>I</em></button>
+          <div className="rte-toolbar" role="toolbar" aria-label="Text formatting tools" onKeyDown={handleToolbarKeyDown}>
+            <button type="button" className="rte-btn" {...tool(0)} title="Heading 2" aria-label="H2 — Heading 2" onClick={() => prefixLine('## ', 'Section Heading')}>H2</button>
+            <button type="button" className="rte-btn" {...tool(1)} title="Heading 3" aria-label="H3 — Heading 3" onClick={() => prefixLine('### ', 'Subheading')}>H3</button>
+            <button type="button" className="rte-btn" {...tool(2)} title="Bold" aria-label="Bold" onClick={() => wrapSelection('**', '**', 'bold text')}><strong>B</strong></button>
+            <button type="button" className="rte-btn" {...tool(3)} title="Italic" aria-label="Italic" onClick={() => wrapSelection('*', '*', 'italic text')}><em>I</em></button>
             <div ref={colorWrapRef} className="rte-color-wrap">
               <button
                 ref={colorBtnRef}
                 type="button"
                 className="rte-btn"
-                title="Text Color"
-                aria-label="Text Color"
+                {...tool(4)} title="Text Color"
+                aria-label="A — Text Color"
                 aria-haspopup="dialog"
                 aria-expanded={colorMenuOpen}
                 onClick={() => setColorMenuOpen((o) => !o)}
@@ -373,12 +410,45 @@ export default function RichTextEditor({
                 </div>
               )}
             </div>
-            <button type="button" className="rte-btn" title="Bullet List" aria-label="Bullet list" onClick={() => prefixLine('- ', 'List item')}>• List</button>
-            <button type="button" className="rte-btn" title="Numbered List" aria-label="1. List — Numbered list" onClick={() => prefixLine('1. ', 'Step one')}>1. List</button>
-            <button type="button" className="rte-btn" title="Callout / Quote" onClick={() => prefixLine('> ', 'Callout note')}>Quote</button>
-            <button type="button" className="rte-btn" title="Insert Link" onClick={openLinkModal}>Link</button>
-            <button type="button" className="rte-btn" title="Insert Photo from Gallery" onClick={openPhotoPicker}>Photo</button>
-            <button type="button" className="rte-btn" title="Insert Divider" onClick={insertDivider}>Divider</button>
+            <div className="rte-color-wrap">
+              <button
+                ref={langBtnRef}
+                type="button"
+                className="rte-btn"
+                {...tool(5)}
+                title="Mark text in another language"
+                aria-label="Language of selected text"
+                aria-haspopup="dialog"
+                aria-expanded={langMenuOpen}
+                onClick={() => setLangMenuOpen((o) => !o)}
+              >
+                Lang<span aria-hidden="true">{' ▾'}</span>
+              </button>
+              {langMenuOpen && (
+                <div className="rte-color-popover" data-escape-layer role="dialog" aria-label="Choose the language of the selected text" style={{ maxHeight: 240, overflow: 'auto' }}>
+                  {LANGUAGES.map(([code, name]) => (
+                    <button
+                      key={code}
+                      id={`${fieldId}-lang-${code}`}
+                      type="button"
+                      className="rte-btn"
+                      onClick={() => {
+                        setLangMenuOpen(false);
+                        wrapSelection(`{lang:${code}}`, '{/lang}', 'text');
+                      }}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <button type="button" className="rte-btn" {...tool(6)} title="Bullet List" aria-label="Bullet list" onClick={() => prefixLine('- ', 'List item')}>• List</button>
+            <button type="button" className="rte-btn" {...tool(7)} title="Numbered List" aria-label="1. List — Numbered list" onClick={() => prefixLine('1. ', 'Step one')}>1. List</button>
+            <button type="button" className="rte-btn" {...tool(8)} title="Callout / Quote" onClick={() => prefixLine('> ', 'Callout note')}>Quote</button>
+            <button type="button" className="rte-btn" {...tool(9)} title="Insert Link" onClick={openLinkModal}>Link</button>
+            <button type="button" className="rte-btn" {...tool(10)} title="Insert Photo from Gallery" onClick={openPhotoPicker}>Photo</button>
+            <button type="button" className="rte-btn" {...tool(11)} title="Insert Divider" onClick={insertDivider}>Divider</button>
           </div>
           <textarea
             ref={taRef}
@@ -402,11 +472,16 @@ export default function RichTextEditor({
       {helpText && (
         <div className="muted" style={{ fontSize: '.78rem', marginTop: '.2rem' }}>{helpText}</div>
       )}
-      {warnings.map((w) => (
-        <div key={w} className="muted" role="status" style={{ color: '#92400e', fontSize: '.82rem', marginTop: '.25rem' }}>
-          {w}
-        </div>
-      ))}
+      <div role="status" style={{ color: '#92400e', fontSize: '.82rem', marginTop: issues.length ? '.25rem' : 0 }}>
+        {issues.length > 0 && (
+          <>
+            <strong>Check accessibility ({issues.length})</strong>
+            <ul style={{ margin: '.15rem 0 0', paddingLeft: '1.1rem' }}>
+              {issues.map((issue) => <li key={issue}>{issue}</li>)}
+            </ul>
+          </>
+        )}
+      </div>
 
       {linkModalOpen && (
         <ModalDialog className="modal-backdrop" ariaLabel="Insert Link" onClose={() => setLinkModalOpen(false)}>

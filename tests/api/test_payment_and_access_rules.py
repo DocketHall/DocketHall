@@ -112,10 +112,14 @@ def _staff(admin, client, *, title="", permissions=("permits.manage",)):
 # ---------------------------------------------------------------- permits: payments and drafts
 
 
+# Other tests take the first type or use in the shared catalog and expect a seeded one, not one with a set price.
+SORTS_LAST = 1000
+
+
 def _catalog(admin, fee="$100.00", **type_fields):
     tag = _uid()
-    t = _ok(admin.post("/api/permits/admin/types", json={"name": f"Type {tag}", **type_fields}), 201)
-    u = _ok(admin.post("/api/permits/admin/uses", json={"permit_type_id": t["id"], "name": f"Use {tag}", "fee_amount": fee}), 201)
+    t = _ok(admin.post("/api/permits/admin/types", json={"name": f"Type {tag}", "sort_order": SORTS_LAST, **type_fields}), 201)
+    u = _ok(admin.post("/api/permits/admin/uses", json={"permit_type_id": t["id"], "name": f"Use {tag}", "fee_amount": fee, "sort_order": SORTS_LAST}), 201)
     return {"permit_type_id": t["id"], "permit_use_id": u["id"]}
 
 

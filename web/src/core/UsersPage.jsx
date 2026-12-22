@@ -17,12 +17,17 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { confirmAction } from './ConfirmDialog.jsx';
-import { handleTabListKeyDown } from './a11y.js';
+import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from './a11y.js';
 import ModalDialog from './ModalDialog.jsx';
 import { ROLE_LABELS, api, formatDate } from './api.js';
 import { InlineEditable } from './InlineEditable.jsx';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
+import BusyButton from './BusyButton.jsx';
+import FormError from './FormError.jsx';
+import RequiredMark from './RequiredMark.jsx';
+import { useViewFocus } from './useViewFocus.js';
+import { usePageTitle } from './pageTitle.js';
 
 const USERS_TABS = ['directory', 'add', 'security'];
 
@@ -47,6 +52,7 @@ function moduleTitle(modId) {
 
 export default function UsersPage({ me, permissionsCatalog = [], initialTab = '' }) {
   const [tab, setTab] = useUrlTab('users', USERS_TABS, 'directory', initialTab);
+  usePageTitle({ directory: 'Users Directory', add: 'Add User', security: 'Two-Factor Sign-In' }[tab]);
   const [users, setUsers] = useState([]);
   const [loadError, setLoadError] = useState('');
   const [firstName, setFirstName] = useState('');
@@ -55,7 +61,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
   const [title, setTitle] = useState('');
   const [role, setRole] = useState('council_member');
   const [newPerms, setNewPerms] = useState([]);
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(null);
   const [pwBanner, setPwBanner] = useState(null);
   const [copied, setCopied] = useState(false);
   const [userSearch, setUserSearch] = useState('');
@@ -63,6 +69,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
   const [grantsUser, setGrantsUser] = useState(null);
   const [grantsDraft, setGrantsDraft] = useState([]);
   const [savingGrants, setSavingGrants] = useState(false);
+  const [grantsError, setGrantsError] = useState(null);
   const showToast = useToast();
 
   const { groupedPerms, permByKey } = useMemo(() => {
@@ -120,7 +127,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
 
   const handleCreate = async (e) => {
     e.preventDefault();
-    setErr('');
+    setErr(null);
     try {
       const created = await api('/api/users', {
         method: 'POST',
@@ -144,11 +151,12 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
       setTab('directory');
       await loadUsers();
     } catch (error) {
-      setErr(error.message);
+      setErr(error);
     }
   };
 
   const openGrantsModal = (u) => {
+    setGrantsError(null);
     setGrantsUser(u);
     setGrantsDraft(Array.isArray(u.permissions) ? [...u.permissions] : []);
   };
@@ -160,6 +168,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
   const handleSaveGrants = async () => {
     if (!grantsUser) return;
     setSavingGrants(true);
+    setGrantsError(null);
     try {
       await api(`/api/users/${grantsUser.id}`, {
         method: 'PATCH',
@@ -169,7 +178,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
       await loadUsers();
       showToast('Module grants updated.', 'success');
     } catch (error) {
-      showToast(error.message, 'error');
+      setGrantsError(error);
     } finally {
       setSavingGrants(false);
     }
@@ -228,25 +237,27 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
       )}
 
       <div className="tabs" role="tablist" aria-label="User management sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'directory'} tabIndex={tab === 'directory' ? 0 : -1} type="button" className={`btn sm${tab === 'directory' ? ' active' : ''}`} onClick={() => setTab('directory')}>
+        <button role="tab" aria-selected={tab === 'directory'} {...tabAttrs('users', 'directory', tab)} tabIndex={tab === 'directory' ? 0 : -1} type="button" className={`btn sm${tab === 'directory' ? ' active' : ''}`} onClick={() => setTab('directory')}>
           Users Directory ({users.length})
         </button>
-        <button role="tab" aria-selected={tab === 'add'} tabIndex={tab === 'add' ? 0 : -1} type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
+        <button role="tab" aria-selected={tab === 'add'} {...tabAttrs('users', 'add', tab)} tabIndex={tab === 'add' ? 0 : -1} type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
           + Add User
         </button>
         {!me?.is_platform_support && (
-          <button role="tab" aria-selected={tab === 'security'} tabIndex={tab === 'security' ? 0 : -1} type="button" className={`btn sm${tab === 'security' ? ' active' : ''}`} onClick={() => setTab('security')}>
+          <button role="tab" aria-selected={tab === 'security'} {...tabAttrs('users', 'security', tab)} tabIndex={tab === 'security' ? 0 : -1} type="button" className={`btn sm${tab === 'security' ? ' active' : ''}`} onClick={() => setTab('security')}>
             Two-Factor Sign-In
           </button>
         )}
       </div>
+      <div {...tabPanelAttrs('users', tab)}>
 
       {tab === 'add' && (
       <div className="card">
         <h2>Add User</h2>
         <form onSubmit={handleCreate} className="row">
+          <FormError error={err} fields={{ email: 'new-email', first_name: 'new-first-name', last_name: 'new-last-name', title: 'new-title', role: 'new-role' }} />
           <div className="field">
-            <label htmlFor="new-email">Email</label>
+            <label htmlFor="new-email">Email<RequiredMark /></label>
             <input
               id="new-email"
               type="email"
@@ -327,7 +338,6 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
             </div>
           </div>
         )}
-        {err && <div className="error-msg" role="alert">{err}</div>}
       </div>
       )}
 
@@ -418,7 +428,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                     <InlineEditable
                       value={u.title || ''}
                       placeholder="Add department / title…"
-                      title="Click to edit department / title"
+                      title={`Click to edit department / title for ${u.username}`}
                       onSave={async (next) => {
                         await api(`/api/users/${u.id}`, {
                           method: 'PATCH',
@@ -432,7 +442,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                     <InlineEditable
                       value={u.email || ''}
                       placeholder="Add email…"
-                      title="Click to edit email"
+                      title={`Click to edit email for ${u.username}`}
                       onSave={async (next) => {
                         await api(`/api/users/${u.id}`, {
                           method: 'PATCH',
@@ -558,7 +568,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                         <button
                           type="button"
                           className="btn sm"
-                          aria-label={`Send verification email to ${u.username}`}
+                          aria-label={`Verify Email: ${u.username}`}
                           onClick={async () => {
                             try {
                               const res = await api(`/api/users/${u.id}/send-verification-email`, { method: 'POST' });
@@ -625,6 +635,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
       </div>
       )}
 
+      </div>
       {grantsUser && (
         <ModalDialog
           ariaLabelledBy="grants-modal-title"
@@ -652,6 +663,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
             <p className="muted" style={{ fontSize: '.86rem', marginTop: 0, marginBottom: '.85rem' }}>
               Select any additional module permissions to grant beyond this user&apos;s default role preset.
             </p>
+            <FormError error={grantsError} />
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))', gap: '.75rem' }}>
               {groupedPerms.map(grp => (
                 <div key={grp.id} style={{ border: '1px solid #e2e8f0', borderRadius: '6px', padding: '.65rem .8rem', background: '#f8fafc' }}>
@@ -675,21 +687,21 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
               ))}
             </div>
             <div className="between" style={{ marginTop: '1rem', paddingTop: '.75rem', borderTop: '1px solid #e2e8f0' }}>
-              <button
+              <BusyButton
                 type="button"
                 className="btn sm"
-                disabled={savingGrants || grantsDraft.length === 0}
+                busy={savingGrants || grantsDraft.length === 0}
                 onClick={() => setGrantsDraft([])}
               >
                 Clear Extra Grants ({grantsDraft.length})
-              </button>
+              </BusyButton>
               <div className="actions">
-                <button type="button" className="btn" disabled={savingGrants} onClick={() => setGrantsUser(null)}>
+                <BusyButton type="button" className="btn" busy={savingGrants} onClick={() => setGrantsUser(null)}>
                   Cancel
-                </button>
-                <button type="button" className="btn primary" disabled={savingGrants} onClick={handleSaveGrants}>
+                </BusyButton>
+                <BusyButton type="button" className="btn primary" busy={savingGrants} onClick={handleSaveGrants}>
                   {savingGrants ? 'Saving…' : 'Save Grants'}
-                </button>
+                </BusyButton>
               </div>
             </div>
           </div>
@@ -707,6 +719,7 @@ function TwoFactorCard({ enabled, loaded, onChanged }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const showToast = useToast();
+  const setupRef = useViewFocus(setup ? 'setup' : '');
 
   // A wrong password answers 401 here, which must not be mistaken for an expired session.
   const post = (path, body) => api(path, {
@@ -747,17 +760,17 @@ function TwoFactorCard({ enabled, loaded, onChanged }) {
         <span className={`badge ${enabled ? 'active' : 'draft'}`}>{!loaded ? 'Loading…' : enabled ? 'On' : 'Off'}</span>
       </p>
       {!enabled && !setup && (
-        <button
+        <BusyButton
           type="button"
           className="btn primary"
-          disabled={busy || !loaded}
+          busy={busy || !loaded}
           onClick={() => run(async () => setSetup(await post('/api/auth/totp/setup')))}
         >
           Set Up Two-Factor Sign-In
-        </button>
+        </BusyButton>
       )}
       {!enabled && setup && (
-        <div>
+        <div ref={setupRef}>
           <p>1. Scan this code with an authenticator app, or type the key into it.</p>
           {setup.qr_svg && (
             <img
@@ -778,16 +791,16 @@ function TwoFactorCard({ enabled, loaded, onChanged }) {
       {(enabled || setup) && (
         <form onSubmit={submit}>
           <div className="field">
-            <label htmlFor="totp-password">Password</label>
+            <label htmlFor="totp-password">Password<RequiredMark /></label>
             <input id="totp-password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
           <div className="field">
-            <label htmlFor="totp-code">6-digit code</label>
+            <label htmlFor="totp-code">6-digit code<RequiredMark /></label>
             <input id="totp-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={16} required value={code} onChange={(e) => setCode(e.target.value)} />
           </div>
-          <button type="submit" className={`btn ${enabled ? 'danger' : 'primary'}`} disabled={busy}>
+          <BusyButton type="submit" className={`btn ${enabled ? 'danger' : 'primary'}`} busy={busy}>
             {enabled ? 'Turn Off Two-Factor Sign-In' : 'Turn On Two-Factor Sign-In'}
-          </button>
+          </BusyButton>
         </form>
       )}
       {error && <div className="error-msg" role="alert">{error}</div>}

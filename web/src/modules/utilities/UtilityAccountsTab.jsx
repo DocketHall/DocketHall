@@ -11,6 +11,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
 
 const EMPTY_ACCT = {
   account_number: '',
@@ -75,8 +77,10 @@ export default function UtilityAccountsTab() {
     });
   }, [accounts, statusFilter, q]);
 
+  const [createError, setCreateError] = useState(null);
   const handleCreate = async (e) => {
     e.preventDefault();
+    setCreateError(null);
     setSaving(true);
     try {
       await api('/api/utilities/accounts', {
@@ -91,7 +95,7 @@ export default function UtilityAccountsTab() {
       setShowNew(false);
       await load();
     } catch (err) {
-      showToast(err.message || 'Failed to create account', 'error');
+      setCreateError(err);
     } finally {
       setSaving(false);
     }
@@ -121,8 +125,10 @@ export default function UtilityAccountsTab() {
     }
   };
 
+  const [transferError, setTransferError] = useState(null);
   const handleTransfer = async (e) => {
     e.preventDefault();
+    setTransferError(null);
     if (!transferSource) return;
     setTransferring(true);
     try {
@@ -141,7 +147,7 @@ export default function UtilityAccountsTab() {
       setTransferSource(null);
       await load();
     } catch (err) {
-      showToast(err.message || 'Transfer failed', 'error');
+      setTransferError(err);
     } finally {
       setTransferring(false);
     }
@@ -164,18 +170,19 @@ export default function UtilityAccountsTab() {
 
         {showNew && (
           <form onSubmit={handleCreate} style={{ padding: '.85rem', borderRadius: '8px', background: '#f8fafc', border: '1px solid var(--cd-border)', marginBottom: '1rem' }}>
+            <FormError error={createError} />
             <div className="row" style={{ marginBottom: '.55rem' }}>
-              <label className="field" style={{ flex: 1 }}><span>Account # *</span><input required value={form.account_number} onChange={(e) => setForm({ ...form, account_number: e.target.value })} placeholder="e.g. 1042-01" /></label>
-              <label className="field" style={{ flex: 1 }}><span>Customer / Resident Name *</span><input required value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} /></label>
-              <label className="field" style={{ flex: 1 }}><span>Email</span><input type="email" autoComplete="email" value={form.customer_email} onChange={(e) => setForm({ ...form, customer_email: e.target.value })} /></label>
+              <label className="field" style={{ flex: 1 }}><span>Account # *</span><input name="account_number" required value={form.account_number} onChange={(e) => setForm({ ...form, account_number: e.target.value })} placeholder="e.g. 1042-01" /></label>
+              <label className="field" style={{ flex: 1 }}><span>Customer / Resident Name *</span><input name="customer_name" required value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} /></label>
+              <label className="field" style={{ flex: 1 }}><span>Email</span><input name="customer_email" type="email" autoComplete="email" value={form.customer_email} onChange={(e) => setForm({ ...form, customer_email: e.target.value })} /></label>
             </div>
             <div className="row" style={{ marginBottom: '.55rem' }}>
-              <label className="field" style={{ flex: 2 }}><span>Service Address *</span><input required value={form.service_address} onChange={(e) => setForm({ ...form, service_address: e.target.value })} /></label>
-              <label className="field" style={{ flex: 1 }}><span>Water Meter ID</span><input value={form.meter_id} onChange={(e) => setForm({ ...form, meter_id: e.target.value })} /></label>
-              <label className="field" style={{ flex: 1 }}><span>Parcel ID</span><input value={form.parcel_id} onChange={(e) => setForm({ ...form, parcel_id: e.target.value })} /></label>
-              <label className="field" style={{ flex: 1 }}><span>Starting Meter Read</span><input type="number" step="0.01" value={form.last_read_value} onChange={(e) => setForm({ ...form, last_read_value: e.target.value })} /></label>
+              <label className="field" style={{ flex: 2 }}><span>Service Address *</span><input name="service_address" required value={form.service_address} onChange={(e) => setForm({ ...form, service_address: e.target.value })} /></label>
+              <label className="field" style={{ flex: 1 }}><span>Water Meter ID</span><input name="meter_id" value={form.meter_id} onChange={(e) => setForm({ ...form, meter_id: e.target.value })} /></label>
+              <label className="field" style={{ flex: 1 }}><span>Parcel ID</span><input name="parcel_id" value={form.parcel_id} onChange={(e) => setForm({ ...form, parcel_id: e.target.value })} /></label>
+              <label className="field" style={{ flex: 1 }}><span>Starting Meter Read</span><input name="last_read_value" type="number" step="0.01" value={form.last_read_value} onChange={(e) => setForm({ ...form, last_read_value: e.target.value })} /></label>
             </div>
-            <button type="submit" className="btn primary" disabled={saving}>{saving ? 'Creating…' : 'Create Account'}</button>
+            <BusyButton type="submit" className="btn primary" busy={saving}>{saving ? 'Creating…' : 'Create Account'}</BusyButton>
           </form>
         )}
 
@@ -273,6 +280,7 @@ export default function UtilityAccountsTab() {
 
       {transferSource && (
         <form onSubmit={handleTransfer} className="card" style={{ padding: '1rem', borderLeft: '4px solid #2563eb' }}>
+          <FormError error={transferError} />
           <h2 style={{ marginTop: 0 }}>
             Transfer Service: {transferSource.service_address || transferSource.account_number} (Meter {transferSource.meter_id || '—'})
           </h2>
@@ -280,17 +288,17 @@ export default function UtilityAccountsTab() {
             Closes outgoing account <code>{transferSource.account_number}</code> ({transferSource.customer_name}, balance ${Number(transferSource.previous_balance || 0).toFixed(2)}) and opens a new active account for the incoming resident.
           </p>
           <div className="row" style={{ marginBottom: '.6rem' }}>
-            <label className="field" style={{ flex: 1 }}><span>New Resident Name *</span><input required value={transferForm.new_customer_name} onChange={(e) => setTransferForm({ ...transferForm, new_customer_name: e.target.value })} /></label>
-            <label className="field" style={{ flex: 1 }}><span>New Resident Email</span><input type="email" autoComplete="email" value={transferForm.new_customer_email} onChange={(e) => setTransferForm({ ...transferForm, new_customer_email: e.target.value })} /></label>
-            <label className="field" style={{ flex: 1 }}><span>New Account # (optional)</span><input value={transferForm.new_account_number} onChange={(e) => setTransferForm({ ...transferForm, new_account_number: e.target.value })} placeholder="Auto-generated if blank" /></label>
+            <label className="field" style={{ flex: 1 }}><span>New Resident Name *</span><input name="new_customer_name" required value={transferForm.new_customer_name} onChange={(e) => setTransferForm({ ...transferForm, new_customer_name: e.target.value })} /></label>
+            <label className="field" style={{ flex: 1 }}><span>New Resident Email</span><input name="new_customer_email" type="email" autoComplete="email" value={transferForm.new_customer_email} onChange={(e) => setTransferForm({ ...transferForm, new_customer_email: e.target.value })} /></label>
+            <label className="field" style={{ flex: 1 }}><span>New Account # (optional)</span><input name="new_account_number" value={transferForm.new_account_number} onChange={(e) => setTransferForm({ ...transferForm, new_account_number: e.target.value })} placeholder="Auto-generated if blank" /></label>
           </div>
           <div className="row" style={{ marginBottom: '.75rem' }}>
-            <label className="field" style={{ flex: 1 }}><span>Final Meter Read</span><input type="number" step="0.01" value={transferForm.final_read_value} onChange={(e) => setTransferForm({ ...transferForm, final_read_value: e.target.value })} /></label>
-            <label className="field" style={{ flex: 1 }}><span>Final Read Date</span><input type="date" value={transferForm.final_read_date} onChange={(e) => setTransferForm({ ...transferForm, final_read_date: e.target.value })} /></label>
-            <label className="field" style={{ flex: 2 }}><span>Transfer Notes</span><input value={transferForm.notes} onChange={(e) => setTransferForm({ ...transferForm, notes: e.target.value })} /></label>
+            <label className="field" style={{ flex: 1 }}><span>Final Meter Read</span><input name="final_read_value" type="number" step="0.01" value={transferForm.final_read_value} onChange={(e) => setTransferForm({ ...transferForm, final_read_value: e.target.value })} /></label>
+            <label className="field" style={{ flex: 1 }}><span>Final Read Date</span><input name="final_read_date" type="date" value={transferForm.final_read_date} onChange={(e) => setTransferForm({ ...transferForm, final_read_date: e.target.value })} /></label>
+            <label className="field" style={{ flex: 2 }}><span>Transfer Notes</span><input name="notes" value={transferForm.notes} onChange={(e) => setTransferForm({ ...transferForm, notes: e.target.value })} /></label>
           </div>
           <div className="actions">
-            <button type="submit" className="btn primary" disabled={transferring}>{transferring ? 'Transferring…' : 'Complete Account Transfer'}</button>
+            <BusyButton type="submit" className="btn primary" busy={transferring}>{transferring ? 'Transferring…' : 'Complete Account Transfer'}</BusyButton>
             <button type="button" className="btn" onClick={() => setTransferSource(null)}>Cancel</button>
           </div>
         </form>

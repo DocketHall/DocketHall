@@ -25,12 +25,18 @@ import CivicAppLauncher from './CivicAppLauncher.jsx';
 import LoadingSkeleton from './LoadingSkeleton.jsx';
 import ModalDialog from './ModalDialog.jsx';
 import ServiceIcon from './ServiceIcon.jsx';
+import RequiredMark from './RequiredMark.jsx';
 import { DemoBanner, DocketHallLogo, PoweredByDocketHall } from './PublicChrome.jsx';
 import ActionGavel from './ActionGavel.jsx';
 import AiAssistantBar from './AiAssistantBar.jsx';
 import GettingStartedCard from './GettingStartedCard.jsx';
 import { applyTheme } from './theme.js';
 import { useToast } from './toast.jsx';
+import { announce } from './announce.js';
+import { setSectionTitle } from './pageTitle.js';
+import { resolveNavMeta } from './routeMeta.js';
+import { useMediaQuery } from './useMediaQuery.js';
+import BusyButton from './BusyButton.jsx';
 
 const UsersPage = React.lazy(() => import('./UsersPage.jsx'));
 const ModulesPage = React.lazy(() => import('./ModulesPage.jsx'));
@@ -70,6 +76,15 @@ const ADVANCED_SECTIONS = new Set([
 
 // Matches validate_password_strength() in the API, which asks more of staff accounts.
 const PRIVILEGED_ROLES = new Set(['admin', 'admin_staff', 'non_admin_staff', 'council_member']);
+
+/** Shown in place of a button's text on phones; see `.header-icon` in app.css. */
+function HeaderIcon({ path }) {
+  return (
+    <svg className="header-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={path} />
+    </svg>
+  );
+}
 
 function getWorkspaceRoute() {
   const p = location.pathname || '';
@@ -176,7 +191,6 @@ export default function CoreShell() {
   const [newPw, setNewPw] = useState('');
   const [confirmPw, setConfirmPw] = useState('');
   const [pwMsg, setPwMsg] = useState({ text: '', isError: false });
-  const [routeAnnouncement, setRouteAnnouncement] = useState('');
   const [sessionExpiresAt, setSessionExpiresAt] = useState(null);
   const [sessionWarnMinutes, setSessionWarnMinutes] = useState(null);
   const [extendingSession, setExtendingSession] = useState(false);
@@ -348,6 +362,8 @@ export default function CoreShell() {
     try {
       const res = await api('/api/session/extend', { method: 'POST' });
       if (res?.session_expires_at) setSessionExpiresAt(res.session_expires_at);
+      // The banner, and the button that was just pressed, are about to go.
+      if (document.activeElement?.closest?.('.session-banners')) mainRef.current?.focus();
       setSessionWarnMinutes(null);
       showToast('Session extended.', 'ok');
     } catch (err) {
@@ -539,86 +555,56 @@ export default function CoreShell() {
   const ActiveComponent = resolved?.component;
   const activeSection = resolved?.activeSection || '';
 
-  const activeNavMeta = useMemo(() => {
-    const cleanHash = hash.split('?')[0];
-    for (const mod of moduleMenus) {
-      const exact = mod.items.find((it) => it.section === cleanHash);
-      if (exact) {
-        return {
-          groupLabel: mod.name,
-          itemLabel: exact.label,
-          iconId: exact.icon || exact.section || mod.id,
-        };
-      }
-      const bySection = mod.items.find((it) => it.section === activeSection);
-      if (bySection) {
-        return {
-          groupLabel: mod.name,
-          itemLabel: bySection.label,
-          iconId: bySection.icon || bySection.section || mod.id,
-        };
-      }
-    }
-    const adminMap = {
-      users: 'Manage Users',
-      modules: 'Manage Modules',
-      'preferences-general': 'General & Branding',
-      integrations: 'Email & Integrations',
-      audit: 'Audit Log',
-      'sla-rules': 'SLA & Escalations',
-      'pdf-accessibility': 'PDF Accessibility',
-      'preferences-backup': 'Backup & Restore',
-      billing: 'Utility Bills, Citations & Fees',
-    };
-    if (adminMap[activeSection]) {
-      return {
-        groupLabel: 'Administration',
-        itemLabel: adminMap[activeSection],
-        iconId: activeSection,
-      };
-    }
-    if (activeSection === 'action-items') {
-      return { groupLabel: 'Workspace', itemLabel: 'Action Items', iconId: 'audit' };
-    }
-    if (activeSection === 'my-account') {
-      if (hash.split('?')[0] === 'my-account/contractor') {
-        return { groupLabel: 'Licensing & Contractors', itemLabel: 'Contractor Registration', iconId: 'contractors' };
-      }
-      return { groupLabel: 'Account', itemLabel: 'My Account', iconId: 'account' };
-    }
-    if (activeSection === 'help') {
-      return { groupLabel: 'Support', itemLabel: 'Help & Docs', iconId: 'audit' };
-    }
-    return null;
-  }, [hash, moduleMenus, activeSection]);
+  const activeNavMeta = useMemo(() => resolveNavMeta({
+    routePath: hash.split('?')[0],
+    activeSection,
+    // Both menus: a staff route can be opened in the member view and the reverse.
+    menus: effectiveNavView === 'staff'
+      ? [...staffModuleMenus, ...memberModuleMenus]
+      : [...memberModuleMenus, ...staffModuleMenus],
+  }), [hash, activeSection, effectiveNavView, staffModuleMenus, memberModuleMenus]);
 
   useEffect(() => {
     const baseTitle = branding.cityTitle ? `${branding.cityTitle} - DocketHall` : 'DocketHall';
-    const sectionTitle = activeNavMeta?.itemLabel || '';
-    document.title = sectionTitle ? `${sectionTitle} — ${baseTitle}` : baseTitle;
-    // Only a change of section moves focus: a tab switch, a module toggle or a new city
-    // title must not take keyboard users away from the control they are using.
-    if (sectionTitle && hasNavigatedRef.current && lastSectionRef.current !== activeSection) {
-      setRouteAnnouncement(`Navigated to ${sectionTitle}`);
+    setSectionTitle(activeNavMeta?.itemLabel || '', baseTitle);
+  }, [activeNavMeta, branding.cityTitle]);
+
+  // Only a change of section moves focus: a tab switch, a module toggle or a new city
+  // title must not take keyboard users away from the control they are using. The member
+  // contractor route shares a section with My Account but is its own menu entry.
+  const sectionKey = hash.split('?')[0] === 'my-account/contractor' ? 'my-account/contractor' : activeSection;
+  const sectionLabelRef = useRef('');
+  useEffect(() => { sectionLabelRef.current = activeNavMeta?.itemLabel || ''; });
+  useEffect(() => {
+    if (!sectionKey) return;
+    if (hasNavigatedRef.current && lastSectionRef.current !== sectionKey) {
+      announce(`Navigated to ${sectionLabelRef.current}`);
       const activeEl = document.activeElement;
       const isInMainTablist = Boolean(
         activeEl && mainRef.current?.contains(activeEl) && activeEl.closest?.('[role="tablist"]'),
       );
-      if (!isInMainTablist) {
-        mainRef.current?.focus?.();
-      }
+      if (!isInMainTablist) mainRef.current?.focus?.();
     }
-    if (activeSection) {
-      hasNavigatedRef.current = true;
-      lastSectionRef.current = activeSection;
-    }
-  }, [activeNavMeta, activeSection, branding.cityTitle]);
+    hasNavigatedRef.current = true;
+    lastSectionRef.current = sectionKey;
+  }, [sectionKey]);
+
+  // The session banners stay in view below the sticky header (WCAG 2.2.1).
+  const headerRef = useRef(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const phone = useMediaQuery('(max-width: 820px)');
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const sticky = window.getComputedStyle(el).position === 'sticky';
+    setHeaderHeight(sticky ? el.offsetHeight : 0);
+  }, [sessionWarnMinutes, sessionExpired, phone]);
 
   return (
     <>
       <a className="skip-link" href="#main-content" onClick={(e) => { const el = document.getElementById('main-content'); if (el) { e.preventDefault(); el.focus(); el.scrollIntoView?.(); } }}>Skip to main content</a>
       <DemoBanner demoMode={branding.demoMode} />
-      <header className="global-header">
+      <header className="global-header" ref={headerRef}>
         <a
           href="/"
           className="brand"
@@ -635,7 +621,7 @@ export default function CoreShell() {
             />
           )}
           {branding.cityTitle && <span id="brand-city-title">{branding.cityTitle}</span>}
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+          <span className="brand-product" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
             <DocketHallLogo size={24} />
             <span>DocketHall</span>
           </span>
@@ -650,7 +636,8 @@ export default function CoreShell() {
               aria-controls="menu"
               onClick={() => setMobileNavOpen(v => !v)}
             >
-              {mobileNavOpen ? '✕ Close' : '☰ Menu'}
+              <span aria-hidden="true">{mobileNavOpen ? '✕' : '☰'}</span>
+              <span className="hdr-label">{mobileNavOpen ? 'Close' : 'Menu'}</span>
             </button>
           )}
           <span id="whoami">
@@ -661,6 +648,7 @@ export default function CoreShell() {
           {me && (
             <button
               type="button"
+              aria-current={activeSection === 'help' ? 'page' : undefined}
               className={`btn sm${activeSection === 'help' ? ' primary' : ''}`}
               onClick={() => navigate('help')}
               title="Open DocketHall User Guide & Documentation"
@@ -681,7 +669,7 @@ export default function CoreShell() {
                 <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
                 <path d="M12 17h.01" />
               </svg>
-              <span>Help</span>
+              <span className="hdr-label">Help</span>
             </button>
           )}
           {me && (
@@ -694,7 +682,7 @@ export default function CoreShell() {
               style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}
             >
               <ServiceIcon id="account" size={15} inheritColor />
-              <span>My Account</span>
+              <span className="hdr-label">My Account</span>
             </button>
           )}
           <button
@@ -705,7 +693,8 @@ export default function CoreShell() {
               setPwOpen(true);
             }}
           >
-            Change Password
+            <HeaderIcon path="M15 7a4 4 0 1 1-3.9 4.9L3 20v1h4v-3h3v-3l1.1-1.1" />
+            <span className="hdr-label">Change Password</span>
           </button>
           <button
             type="button"
@@ -716,7 +705,8 @@ export default function CoreShell() {
               else if (outcome === 'failed') showToast('Sign-out failed. You are still signed in. Please try again.', 'error');
             }}
           >
-            Sign out
+            <HeaderIcon path="M9 21H5V3h4M16 17l5-5-5-5M21 12H9" />
+            <span className="hdr-label">Sign out</span>
           </button>
         </div>
       </header>
@@ -751,6 +741,7 @@ export default function CoreShell() {
                   type="button"
                   role="tab"
                   aria-selected={effectiveNavView === 'staff'}
+                  className="view-tab"
                   tabIndex={effectiveNavView === 'staff' ? 0 : -1}
                   onClick={() => {
                     setNavView('staff');
@@ -771,7 +762,6 @@ export default function CoreShell() {
                     textAlign: 'center',
                     background: effectiveNavView === 'staff' ? '#fff' : 'transparent',
                     color: effectiveNavView === 'staff' ? '#0f172a' : '#475569',
-                    boxShadow: effectiveNavView === 'staff' ? '0 1px 2px rgba(15,23,42,.08)' : 'none',
                     cursor: 'pointer',
                   }}
                 >
@@ -781,6 +771,7 @@ export default function CoreShell() {
                   type="button"
                   role="tab"
                   aria-selected={effectiveNavView === 'member'}
+                  className="view-tab"
                   tabIndex={effectiveNavView === 'member' ? 0 : -1}
                   onClick={() => {
                     setNavView('member');
@@ -803,7 +794,6 @@ export default function CoreShell() {
                     textAlign: 'center',
                     background: effectiveNavView === 'member' ? '#fff' : 'transparent',
                     color: effectiveNavView === 'member' ? '#0f172a' : '#475569',
-                    boxShadow: effectiveNavView === 'member' ? '0 1px 2px rgba(15,23,42,.08)' : 'none',
                     cursor: 'pointer',
                   }}
                 >
@@ -952,7 +942,7 @@ export default function CoreShell() {
                     title={it.label}
                   >
                     <ServiceIcon id={it.icon || mod.id} size={15} />
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span style={{ overflowWrap: 'anywhere' }}>
                       {effectiveNavView === 'member' ? it.label : mod.name}
                     </span>
                   </button>
@@ -993,7 +983,7 @@ export default function CoreShell() {
                             style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
                           >
                             {<ServiceIcon id={it.icon || it.section} size={13} />}
-                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
+                            <span style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{it.label}</span>
                             {it.badge === 'backlog' && backlogDueCount > 0 && (
                               <> <span className="badge draft">{backlogDueCount}</span></>
                             )}
@@ -1071,7 +1061,7 @@ export default function CoreShell() {
                             style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
                           >
                             <ServiceIcon id={it.icon || it.section} size={13} />
-                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
+                            <span style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{it.label}</span>
                           </button>
                         ))}
                       </div>
@@ -1083,10 +1073,9 @@ export default function CoreShell() {
           </nav>
         )}
 
-        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-          {routeAnnouncement}
-        </div>
         <main id="main-content" ref={mainRef} tabIndex={-1}>
+          {(sessionWarnMinutes !== null || sessionExpired) && (
+          <div className="session-banners" style={{ position: 'sticky', top: headerHeight, zIndex: 40 }}>
           {sessionWarnMinutes !== null && (
             <div
               className="banner show"
@@ -1096,14 +1085,14 @@ export default function CoreShell() {
               <span>
                 <strong>Session Expiring Soon:</strong> Your session will expire in about {sessionWarnMinutes} minute{sessionWarnMinutes === 1 ? '' : 's'}. Extend your session to avoid losing unsaved work.
               </span>
-              <button
+              <BusyButton
                 type="button"
                 className="btn sm primary"
-                disabled={extendingSession}
+                busy={extendingSession}
                 onClick={handleExtendSession}
               >
                 {extendingSession ? 'Extending…' : 'Stay Signed In'}
-              </button>
+              </BusyButton>
             </div>
           )}
 
@@ -1112,6 +1101,8 @@ export default function CoreShell() {
               <span><strong>Your session has ended.</strong> Copy any unsaved text, then sign in again.</span>
               <a className="btn sm primary" href={`/?next=${encodeURIComponent(`${location.pathname}${location.search}`)}`}>Sign in</a>
             </div>
+          )}
+          </div>
           )}
 
           {me?.is_default_password && (
@@ -1230,15 +1221,15 @@ export default function CoreShell() {
             }}
           >
             <div className="field">
-              <label htmlFor="cur-pw">Current password</label>
+              <label htmlFor="cur-pw">Current password<RequiredMark /></label>
               <input id="cur-pw" type="password" required autoComplete="current-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={curPw} onChange={(e) => setCurPw(e.target.value)} />
             </div>
             <div className="field">
-              <label htmlFor="new-pw">New password (at least {PRIVILEGED_ROLES.has(me?.role) ? 12 : 8} characters)</label>
+              <label htmlFor="new-pw">New password (at least {PRIVILEGED_ROLES.has(me?.role) ? 12 : 8} characters)<RequiredMark /></label>
               <input id="new-pw" type="password" required minLength={PRIVILEGED_ROLES.has(me?.role) ? 12 : 8} autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={newPw} onChange={(e) => setNewPw(e.target.value)} />
             </div>
             <div className="field">
-              <label htmlFor="confirm-pw">Confirm new password</label>
+              <label htmlFor="confirm-pw">Confirm new password<RequiredMark /></label>
               <input id="confirm-pw" type="password" required autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} />
             </div>
             {pwMsg.text && <div id="pw-dialog-msg" className={pwMsg.isError ? 'error-msg' : 'ok-msg'} role={pwMsg.isError ? 'alert' : 'status'}>{pwMsg.text}</div>}

@@ -67,6 +67,7 @@ async def upload_document(
     file: UploadFile = File(...),
     title: str = Form("", max_length=300),
     override_reason: str = Form("", max_length=500),
+    alt_text: str = Form("", max_length=2000),
     user: dict = Depends(get_staff_user),
 ):
     require_not_demo_mode("Uploading agenda documents")
@@ -119,8 +120,9 @@ async def upload_document(
                 ).fetchone()[0]
                 conn.execute(
                     "INSERT INTO agenda_documents "
-                    "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, "
+                    "uploaded_by, alt_text) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                     (
                         item_id,
                         next_pos,
@@ -131,6 +133,7 @@ async def upload_document(
                         digest,
                         object_key,
                         user["id"],
+                        alt_text.strip() if isinstance(alt_text, str) else "",
                     ),
                 )
                 _touch_agenda(conn, agenda_id)
@@ -651,6 +654,12 @@ def update_document(
                 conn.execute(
                     "UPDATE agenda_documents SET title = %s WHERE id = %s",
                     (new_title, doc_id),
+                )
+
+            if body.alt_text is not None:
+                conn.execute(
+                    "UPDATE agenda_documents SET alt_text = %s WHERE id = %s",
+                    (body.alt_text.strip(), doc_id),
                 )
 
             if new_key is not None and new_data is not None and new_digest is not None:

@@ -22,6 +22,13 @@ import { scrollBehavior } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
 import LoadError from './LoadError.jsx';
+import { announce } from '../../core/announce.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import { usePageTitle } from '../../core/pageTitle.js';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { holdFocus } from './holdFocus.js';
+import { warnPdf } from './warnPdf.js';
 
 async function uploadFiles(subId, files) {
   const failed = [];
@@ -76,6 +83,8 @@ export default function CouncilPage({ onNavigate }) {
   const [msg, setMsg] = useState({ text: '', isError: false });
   const fileInputRef = useRef(null);
   const showToast = useToast();
+  const formHeadingRef = useViewFocus(editingId);
+  usePageTitle(editing ? `Edit proposal: ${editing.title}` : '');
 
   const loadData = useCallback(async () => {
     const [tgts, subs] = await Promise.all([
@@ -121,6 +130,7 @@ export default function CouncilPage({ onNavigate }) {
     if (failed.length < list.length) showToast(`Uploaded ${list.length - failed.length} attachment(s)`, 'ok');
     if (failed.length) showToast(`Not uploaded: ${describeFailures(failed)}`, 'error');
     await loadData();
+    for (const file of list.filter((f) => !failed.some((x) => x.file === f))) await warnPdf(file, showToast);
   };
 
   const resetForm = () => {
@@ -175,7 +185,7 @@ export default function CouncilPage({ onNavigate }) {
       }
       loadData().catch((err) => showToast(err.message, 'error'));
     } catch (err) {
-      setMsg({ text: err.message, isError: true });
+      setMsg({ text: err.message, isError: true, error: err });
     } finally {
       setBusy(false);
     }
@@ -199,14 +209,14 @@ export default function CouncilPage({ onNavigate }) {
       <AgendaQuickGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
 
       <div className="card">
-        <h2>{editingId !== null ? 'Edit Proposed Agenda Item' : 'Submit an Agenda Item'}</h2>
+        <h2 ref={formHeadingRef} tabIndex={-1}>{editingId !== null ? 'Edit Proposed Agenda Item' : 'Submit an Agenda Item'}</h2>
         <p className="muted" style={{ marginTop: 0 }}>
           Propose an item for an upcoming agenda. Staff will review and assign it to an agenda.
         </p>
         <form id="council-submit-form" onSubmit={handleSubmit}>
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 2, minWidth: '220px' }}>
-              <label htmlFor="cs-title">Item Title</label>
+              <label htmlFor="cs-title">Item Title (required)</label>
               <input id="cs-title" required placeholder="e.g. Resolution Supporting Park Trail Grant" value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '160px' }}>
@@ -293,7 +303,12 @@ export default function CouncilPage({ onNavigate }) {
                       type="button"
                       aria-label={`Remove ${f.name}`}
                       style={{ border: 0, background: 'transparent', cursor: 'pointer', fontWeight: 700, minWidth: 24, minHeight: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, lineHeight: 1 }}
-                      onClick={() => setQueuedFiles(prev => prev.filter((_, i) => i !== idx))}
+                      data-focus-group="queued-file"
+                      onClick={(e) => {
+                        const restore = holdFocus(e.currentTarget);
+                        setQueuedFiles(prev => prev.filter((_, i) => i !== idx));
+                        restore();
+                      }}
                     >
                       &times;
                     </button>
@@ -303,14 +318,18 @@ export default function CouncilPage({ onNavigate }) {
             )}
           </div>
           <div className="actions">
-            <button type="submit" className="btn primary" disabled={busy}>{editingId !== null ? 'Save Changes' : 'Submit Item'}</button>
+            <BusyButton type="submit" className="btn primary" busy={busy}>{editingId !== null ? 'Save Changes' : 'Submit Item'}</BusyButton>
             {editingId !== null && (
               <button type="button" className="btn" onClick={() => { resetForm(); setMsg({ text: '', isError: false }); }}>
                 Cancel Edit
               </button>
             )}
           </div>
-          {msg.text && <div className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>}
+          {msg.text && !msg.isError && <div className="ok-msg" role="status">{msg.text}</div>}
+          <FormError
+            error={msg.isError ? (msg.error || msg.text) : null}
+            fields={{ title: 'cs-title', section: 'cs-section', target_agenda_id: 'cs-target-agenda', target_date: 'cs-target-date', target_note: 'cs-target-note', recommended_motion: 'cs-motion', fiscal_impact: 'cs-fiscal', description: 'cs-desc' }}
+          />
         </form>
       </div>
 
@@ -394,7 +413,7 @@ export default function CouncilPage({ onNavigate }) {
                           <button
                             type="button"
                             className="btn sm"
-                            aria-label={`Add Attachment for ${s.title || `submission ${s.id}`}`}
+                            aria-label={`Add Attachment (or drop on row): ${s.title || `submission ${s.id}`}`}
                             onClick={() => document.getElementById(`sub-file-inp-${s.id}`)?.click()}
                           >
                             + Add Attachment (or drop on row)
@@ -407,6 +426,7 @@ export default function CouncilPage({ onNavigate }) {
                             type="button"
                             className="btn sm"
                             aria-label={`Edit submission ${s.title}`}
+                            data-focus-key={`submission-edit-${s.id}`}
                             onClick={() => {
                               setEditing(s);
                               setTitle(s.title || '');
@@ -428,13 +448,17 @@ export default function CouncilPage({ onNavigate }) {
                             type="button"
                             className="btn sm danger"
                             aria-label={`Delete submission ${s.title}`}
-                            onClick={async () => {
+                            data-focus-group="my-submission"
+                            onClick={async (e) => {
+                              const restore = holdFocus(e.currentTarget);
                               if (!(await confirmAction(`Delete pending submission "${s.title}"?`))) return;
                               try {
                                 await api(`/api/agendas/council/submissions/${s.id}`, { method: 'DELETE' });
                                 if (editingId === s.id) resetForm();
                                 showToast('Submission deleted', 'ok');
                                 await loadData();
+                                announce(`Deleted ${s.title}`);
+                                restore();
                               } catch (err) {
                                 showToast(err.message, 'error');
                               }

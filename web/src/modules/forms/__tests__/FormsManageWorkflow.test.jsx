@@ -78,7 +78,7 @@ describe('FormsManagePage workflow', () => {
 
     render(<FormsManagePage initialTab="create" />);
 
-    fireEvent.change(screen.getByLabelText(/Title \*/i), {
+    fireEvent.change(screen.getByLabelText(/Title \(required\)/i), {
       target: { value: "choose Oakridge's mascot" },
     });
     fireEvent.change(screen.getByLabelText(/Type/i), {
@@ -138,7 +138,7 @@ describe('FormsManagePage workflow', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /edit form/i }));
-    const editButtons = screen.getAllByRole('button', { name: 'Edit' });
+    const editButtons = screen.getAllByRole('button', { name: /^Edit field:/ });
     fireEvent.click(editButtons[0]);
 
     const opt1 = screen.getByPlaceholderText('Option 1');
@@ -167,7 +167,7 @@ describe('FormsManagePage workflow', () => {
 
     render(<FormsManagePage initialTab="create" />);
 
-    fireEvent.change(screen.getByLabelText(/Title \*/i), {
+    fireEvent.change(screen.getByLabelText(/Title \(required\)/i), {
       target: { value: 'Mascot Poll' },
     });
     const typeSelects = screen.getAllByRole('combobox');
@@ -177,10 +177,7 @@ describe('FormsManagePage workflow', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Create Form' }));
 
-    expect(mockToast).toHaveBeenCalledWith(
-      'Please enter a Question / Field Label for your options before saving.',
-      'error',
-    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Please enter a Question / Field Label for your options before saving.');
     const postCalls = mockApi.mock.calls.filter(([p, o]) => p === '/api/forms' && o?.method === 'POST');
     expect(postCalls).toHaveLength(0);
   });
@@ -194,7 +191,7 @@ describe('FormsManagePage workflow', () => {
 
     render(<FormsManagePage initialTab="create" />);
 
-    fireEvent.change(screen.getByLabelText(/Title \*/i), {
+    fireEvent.change(screen.getByLabelText(/Title \(required\)/i), {
       target: { value: 'Squirrel Survey' },
     });
     const typeSelects = screen.getAllByRole('combobox');

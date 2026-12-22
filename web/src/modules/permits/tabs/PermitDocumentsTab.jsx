@@ -19,6 +19,7 @@ import React, { useEffect, useState } from 'react';
 import { api, formatSize } from '../../../core/api.js';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { useToast } from '../../../core/toast.jsx';
+import BusyButton from '../../../core/BusyButton.jsx';
 
 export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
   const docs = permit.documents || [];
@@ -123,9 +124,9 @@ export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
             if (files.length > failed.length) showToast(`${files.length - failed.length} document(s) uploaded`, 'ok');
           }}
         />
-        <button type="button" className="btn sm" disabled={uploading} onClick={() => document.getElementById(`ws-doc-file-${permit.id}`)?.click()}>
+        <BusyButton type="button" className="btn sm" busy={uploading} onClick={() => document.getElementById(`ws-doc-file-${permit.id}`)?.click()}>
           {uploading ? 'Uploading…' : '+ Upload Document'}
-        </button>
+        </BusyButton>
       </div>
       {uploadError && <div className="error-msg" role="alert">{uploadError}</div>}
       {permit.status === 'needs_info' && (

@@ -22,13 +22,13 @@ class SecurityAuditRound20StaticGuards(unittest.TestCase):
     def test_agenda_packet_enforces_page_cap_csv_cell_cap_and_sanitizes_embed_errors(self):
         """Agenda packet builder must cap total pages and CSV cells and never leak raw embed exceptions."""
         src = self._read("api/app/agenda_pdf/packet_and_minutes.py")
-        self.assertIn("_MAX_PACKET_PAGES = 1500", src)
+        self.assertIn("_MAX_PACKET_HTML_CHARS = ", src)
         self.assertIn("_render_csv_body_html(raw)", src)
         table_src = self._read("api/app/agenda_pdf/doc_renderers.py")
         self.assertIn("_MAX_CELL_CHARS = 1000", table_src)
         self.assertIn("[:_MAX_CELL_CHARS] for c in islice(row, _MAX_TABLE_COLS)", table_src)
         self.assertIn("trimmed = [_row_cells(r) for r in trimmed]", table_src)
-        self.assertIn("def _append_pages(", src)
+        self.assertIn("embedded_chars >= _MAX_PACKET_HTML_CHARS", src)
         self.assertNotIn("{_esc(str(exc))}", src)
         self.assertNotIn("Could not embed attachment: {exc}", src)
         self.assertNotIn("Could not embed document: {exc}", src)

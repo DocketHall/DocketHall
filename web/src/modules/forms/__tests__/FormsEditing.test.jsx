@@ -55,7 +55,7 @@ describe('FormsManagePage editing', () => {
   it('updates the right question after an earlier one is removed', async () => {
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit form Survey' }));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[1]);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Edit field:/ })[1]);
     fireEvent.click(screen.getByRole('button', { name: 'Remove question Question a' }));
     fireEvent.change(screen.getByLabelText('Question / Field Label'), { target: { value: 'Renamed b' } });
     fireEvent.click(screen.getByRole('button', { name: 'Update Question' }));

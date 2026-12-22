@@ -48,10 +48,10 @@ describe('RichTextContent', () => {
   });
 
   it('applies a colour that spans lines and list items', () => {
-    const { container } = render(<RichTextContent text={'{color:red}First\n- Item{/color}\n\nPlain'} />);
+    const { container } = render(<RichTextContent text={'{color:navy}First\n- Item{/color}\n\nPlain'} />);
     expect(container.textContent).not.toMatch(/\{\/?color/);
-    expect(screen.getByText('First')).toHaveStyle({ color: 'rgb(255, 0, 0)' });
-    expect(screen.getByText('Item')).toHaveStyle({ color: 'rgb(255, 0, 0)' });
+    expect(screen.getByText('First')).toHaveStyle({ color: 'rgb(0, 0, 128)' });
+    expect(screen.getByText('Item')).toHaveStyle({ color: 'rgb(0, 0, 128)' });
     expect(screen.getByText('Item').closest('li')).toBeInTheDocument();
     expect(screen.getByText('Plain').tagName).toBe('P');
   });

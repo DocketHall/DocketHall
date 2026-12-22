@@ -19,8 +19,11 @@ import React, { useState } from 'react';
 import { api, formatSize } from '../../../core/api.js';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { useToast } from '../../../core/toast.jsx';
+import BusyButton from '../../../core/BusyButton.jsx';
+import FormError from '../../../core/FormError.jsx';
 
 export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
+  const [scheduleError, setScheduleError] = useState(null);
   const [inspType, setInspType] = useState('Final Inspection');
   const [inspDate, setInspDate] = useState('');
   const [inspWindow, setInspWindow] = useState('');
@@ -44,6 +47,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
   return (
     <div className="card">
       <h2>Inspections &amp; Field Checklists</h2>
+      {isManager && <p id="inspection-autosave-hint" className="muted">Result and checklist status save as soon as you change them.</p>}
       {!isManager && permit.status !== 'approved' && permit.status !== 'issued' ? (
         <p className="muted" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.6rem .8rem', marginBottom: '1rem' }}>
           Self-service inspection scheduling opens once your permit is <strong>Approved</strong> or <strong>Issued</strong>.
@@ -54,6 +58,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
           style={{ marginBottom: '1rem', alignItems: 'flex-end' }}
           onSubmit={async (e) => {
             e.preventDefault();
+            setScheduleError(null);
             if (busy) return;
             setBusy(true);
             try {
@@ -73,19 +78,20 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
               showToast('Inspection scheduled with field checklist', 'ok');
               onUpdated(updated);
             } catch (err) {
-              showToast(err.message, 'error');
+              setScheduleError(err);
             } finally {
               setBusy(false);
             }
           }}
         >
+          <FormError error={scheduleError} />
           <div className="field" style={{ flex: 2, minWidth: '180px' }}>
-            <label htmlFor="permitinspectionstab-inspection-type">Inspection Type</label>
+            <label htmlFor="permitinspectionstab-inspection-type">Inspection Type (required)</label>
             <input id="permitinspectionstab-inspection-type"
               list="dockethall-insp-types"
               required
               placeholder="e.g. Footing, Framing, Electrical, Final Inspection"
-              value={inspType}
+              name="inspection_type" value={inspType}
               onChange={(e) => setInspType(e.target.value)}
             />
             <datalist id="dockethall-insp-types">
@@ -99,11 +105,11 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
           </div>
           <div className="field">
             <label htmlFor="permitinspectionstab-requested-scheduled-date">Requested / Scheduled Date</label>
-            <input id="permitinspectionstab-requested-scheduled-date" type="date" value={inspDate} onChange={(e) => setInspDate(e.target.value)} />
+            <input id="permitinspectionstab-requested-scheduled-date" type="date" name="scheduled_date" value={inspDate} onChange={(e) => setInspDate(e.target.value)} />
           </div>
           <div className="field">
             <label htmlFor="permitinspectionstab-preferred-window">Preferred Window</label>
-            <select id="permitinspectionstab-preferred-window" value={inspWindow} onChange={(e) => setInspWindow(e.target.value)}>
+            <select id="permitinspectionstab-preferred-window" name="requested_window" value={inspWindow} onChange={(e) => setInspWindow(e.target.value)}>
               <option value="">Anytime</option>
               <option value="AM (8am–12pm)">AM (8am–12pm)</option>
               <option value="PM (12pm–4pm)">PM (12pm–4pm)</option>
@@ -112,14 +118,14 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
           {isManager && (
             <div className="field" style={{ flex: 1, minWidth: '140px' }}>
               <label htmlFor="permitinspectionstab-inspector">Inspector</label>
-              <input id="permitinspectionstab-inspector" placeholder="Inspector name" value={inspInspector} onChange={(e) => setInspInspector(e.target.value)} />
+              <input id="permitinspectionstab-inspector" placeholder="Inspector name" name="inspector" value={inspInspector} onChange={(e) => setInspInspector(e.target.value)} />
             </div>
           )}
           <div className="field" style={{ flex: 2, minWidth: '180px' }}>
             <label htmlFor="permitinspectionstab-notes">Notes</label>
-            <input id="permitinspectionstab-notes" placeholder="Access instructions or notes" value={inspNotes} onChange={(e) => setInspNotes(e.target.value)} />
+            <input id="permitinspectionstab-notes" placeholder="Access instructions or notes" name="notes" value={inspNotes} onChange={(e) => setInspNotes(e.target.value)} />
           </div>
-          <button type="submit" className="btn sm primary" disabled={busy}>{isManager ? 'Schedule Inspection' : 'Request Inspection'}</button>
+          <BusyButton type="submit" className="btn sm primary" busy={busy}>{isManager ? 'Schedule Inspection' : 'Request Inspection'}</BusyButton>
         </form>
       )}
 
@@ -161,6 +167,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                           className="btn sm"
                           style={{ width: 'auto' }}
                           value={ins.result}
+                          aria-describedby="inspection-autosave-hint"
                           onChange={(e) => patchInspection(ins, { result: e.target.value })}
                         >
                           <option value="scheduled">Scheduled</option>
@@ -208,6 +215,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                                 {isManager ? (
                                   <>
                                     <select aria-label={`Status of ${ci.item}`}
+                                      aria-describedby="inspection-autosave-hint"
                                       className="btn sm"
                                       style={{ width: 'auto' }}
                                       value={ci.status || 'pending'}
@@ -270,8 +278,9 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                               <input
                                 type="file"
                                 className="sr-only"
-                                disabled={busy}
+                                aria-disabled={busy || undefined}
                                 onChange={async (e) => {
+                                  if (busy) return;
                                   const input = e.target;
                                   const f = input.files?.[0];
                                   if (!f) return;

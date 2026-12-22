@@ -122,10 +122,10 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False) -> 
     payable = f'<p class="small"><strong>PLEASE MAKE CHECKS PAYABLE TO: {esc(meta["payable_to"])}</strong></p>' if meta.get("payable_to") else ""
     return (
         f"<section{cls}>"
-        '<table style="border:none;margin-bottom:8pt;"><tbody><tr>'
-        f'<td style="border:none;padding:0;"><h1>{esc(meta.get("utility_name") or "Municipal Utility Billing")}</h1><p class="small">{addr_lines}</p></td>'
-        f'<td style="border:none;padding:0;text-align:right;font-size:8pt;">{phones}</td>'
-        "</tr></tbody></table>"
+        '<div style="display:flex;justify-content:space-between;gap:12pt;margin-bottom:8pt;">'
+        f'<div><h1>{esc(meta.get("utility_name") or "Municipal Utility Billing")}</h1><p class="small">{addr_lines}</p></div>'
+        f'<div style="text-align:right;font-size:8pt;">{phones}</div>'
+        "</div>"
         "<h2>Account &amp; Billing Information</h2>"
         f'<p><strong>Customer:</strong><br/>{cust_block}</p>'
         f"{kv_table_html(details)}"

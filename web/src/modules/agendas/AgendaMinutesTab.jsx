@@ -22,6 +22,11 @@ import { api } from '../../core/api.js';
 import LoadError from './LoadError.jsx';
 import { itemMinutes, rollCallRows, trimmed, voteChange } from './rollCall.js';
 import { useRecordEdits } from './useRecordEdits.js';
+import { announce } from '../../core/announce.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import { warnPdf } from './warnPdf.js';
+import { useToast } from '../../core/toast.jsx';
 
 function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
   const { values, changed, setValues, markSaved } = useRecordEdits(item.id, itemMinutes(item));
@@ -56,17 +61,18 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
       onSaved?.(updated);
       markSaved(changed);
       setMsg({ text: 'Saved.', isError: false });
+      announce(`Minutes saved for item ${item.position}`);
     } catch (err) {
-      setMsg({ text: err.message, isError: true });
+      setMsg({ text: err.message, isError: true, error: err });
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="card">
+    <div className="card" role="group" aria-labelledby={`minutes-item-${item.id}`}>
       <div className="between" style={{ marginBottom: '.65rem', gap: '.5rem', flexWrap: 'wrap' }}>
-        <h3 style={{ margin: 0, fontSize: '1rem' }}>{item.position}. {item.title}</h3>
+        <h3 id={`minutes-item-${item.id}`} style={{ margin: 0, fontSize: '1rem' }}>{item.position}. {item.title}</h3>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}>
           <label htmlFor={`agendaminutestab-ord-res-${item.id}`} className="muted" style={{ fontSize: '.8rem' }}>Ord / Res #:</label>
           <input id={`agendaminutestab-ord-res-${item.id}`}
@@ -101,14 +107,14 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
           <div className="between" style={{ marginBottom: '.4rem', flexWrap: 'wrap', gap: '.4rem' }}>
             <strong style={{ fontSize: '.86rem' }}>Roll-Call Votes</strong>
             <div style={{ display: 'flex', gap: '.35rem' }}>
-              <input aria-label="Add councilmember"
+              <input aria-label={`Add councilmember for item ${item.position}`}
                 style={{ width: 180 }}
                 placeholder="Add councilmember…"
                 value={newMember}
                 onChange={(e) => setNewMember(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addMemberToRollCall(); } }}
               />
-              <button type="button" className="btn sm" onClick={addMemberToRollCall}>+ Member</button>
+              <button type="button" className="btn sm" aria-label={`+ Member: item ${item.position}`} onClick={addMemberToRollCall}>+ Member</button>
             </div>
           </div>
           {!rollCall.length ? (
@@ -132,6 +138,7 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
                           type="button"
                           className="btn sm"
                           aria-pressed={active}
+                          aria-label={`${lbl}: ${rc.member}, item ${item.position}`}
                           onClick={() => setValues(voteChange(values, rollCall, rc.member, vk, { fillOutcome: true }))}
                           style={{
                             background: active ? clr : '#fff',
@@ -155,8 +162,14 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
           <textarea id={`agendaminutestab-minutes-discussion-notes-${item.id}`} rows={2} placeholder="Summary of discussion, public comment, or conditions..." value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} />
         </div>
         <div className="actions">
-          <button type="submit" className="btn sm primary" disabled={busy}>Save Item Minutes</button>
-          {msg.text && <span role={msg.isError ? 'alert' : 'status'} className={msg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>{msg.text}</span>}
+          <BusyButton type="submit" className="btn sm primary" aria-label={`Save Item Minutes: item ${item.position}`} busy={busy}>Save Item Minutes</BusyButton>
+          {msg.text && !msg.isError && <span role="status" className="ok-msg" style={{ margin: 0 }}>{msg.text}</span>}
+        </div>
+        <div>
+          <FormError
+            error={msg.isError ? (msg.error || msg.text) : null}
+            fields={{ minutes_action: `agendaminutestab-action-taken-${item.id}`, minutes_motion_by: `agendaminutestab-motion-by-${item.id}`, minutes_second_by: `agendaminutestab-seconded-by-${item.id}`, minutes_vote: `agendaminutestab-vote-tally-${item.id}`, minutes_notes: `agendaminutestab-minutes-discussion-notes-${item.id}`, ordinance_number: `agendaminutestab-ord-res-${item.id}` }}
+          />
         </div>
       </form>
     </div>
@@ -187,6 +200,8 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
   const [sendingApproval, setSendingApproval] = useState(false);
   const [sentTargetInfo, setSentTargetInfo] = useState(null);
   const [msg, setMsg] = useState({ text: '', isError: false });
+  const [sendErr, setSendErr] = useState(null);
+  const showToast = useToast();
 
   const loadRoster = useCallback(() => {
     setRosterErr('');
@@ -207,6 +222,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
 
   async function openSendForApprovalModal() {
     setSendModalOpen(true);
+    setSendErr(null);
     const datePart = agenda.meeting_date ? ` (${agenda.meeting_date})` : '';
     setSendTitle(`Approve Minutes — ${agenda.title}${datePart}`);
     setSendMotion(`Approve the minutes of ${agenda.title}${datePart} as presented.`);
@@ -231,7 +247,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
         setSendSection(consent || secs[0]);
       }
     } catch (err) {
-      setMsg({ text: err.message || 'Could not load target agendas', isError: true });
+      setSendErr(err.message || 'Could not load target agendas');
     }
   }
 
@@ -239,6 +255,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
     e.preventDefault();
     if (!targetAgendaId) return;
     setSendingApproval(true);
+    setSendErr(null);
     setMsg({ text: '', isError: false });
     try {
       const res = await api(`/api/agendas/${agenda.id}/minutes/send-for-approval`, {
@@ -253,8 +270,9 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
       setSendModalOpen(false);
       setSentTargetInfo(res);
       setMsg({ text: `Added "${res.item_title}" to "${res.target_agenda_title}".`, isError: false });
+      announce(`Added ${res.item_title} to ${res.target_agenda_title}`);
     } catch (err) {
-      setMsg({ text: err.message || 'Failed to send minutes to agenda', isError: true });
+      setSendErr(err.message ? err : 'Failed to send minutes to agenda');
     } finally {
       setSendingApproval(false);
     }
@@ -269,6 +287,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
       if (Object.keys(typed).length) await saveMeta(typed);
       onAgendaUpdated?.(await api(`/api/agendas/${agenda.id}/generate-minutes-draft`, { method: 'POST' }));
       setMsg({ text: 'Auto-generated draft minutes from motions and roll-call votes.', isError: false });
+      announce('Draft minutes generated');
     } catch (err) {
       setMsg({ text: err.message, isError: true });
     } finally {
@@ -305,6 +324,8 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
         onAgendaUpdated?.({ ...agenda, ...data });
       }
       setMsg({ text: `Uploaded pre-made minutes PDF (${file.name}).`, isError: false });
+      announce('Minutes PDF uploaded');
+      await warnPdf(file, showToast);
     } catch (err) {
       setMsg({ text: err.message || 'Upload failed', isError: true });
     } finally {
@@ -342,8 +363,9 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
     try {
       await saveMeta(changed);
       setMsg({ text: 'Saved.', isError: false });
+      announce('Attendance and notes saved');
     } catch (err) {
-      setMsg({ text: err.message, isError: true });
+      setMsg({ text: err.message, isError: true, error: err });
     } finally {
       setSavingMeta(false);
     }
@@ -395,10 +417,10 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
             <textarea id="minutes-notes" rows={2} placeholder="Called to order at 6:30 PM; adjourned at 8:15 PM." value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} />
           </div>
           <div className="actions" style={{ flexWrap: 'wrap' }}>
-            <button type="submit" className="btn sm primary" disabled={savingMeta}>Save Attendance &amp; Notes</button>
-            <button type="button" className="btn sm" onClick={handleGenerateDraft} disabled={generating}>
+            <BusyButton type="submit" className="btn sm primary" busy={savingMeta}>Save Attendance &amp; Notes</BusyButton>
+            <BusyButton type="button" className="btn sm" onClick={handleGenerateDraft} busy={generating}>
               {generating ? 'Generating…' : 'Auto-Generate Draft Minutes'}
-            </button>
+            </BusyButton>
             <button type="button" className="btn sm" onClick={openSendForApprovalModal}>
               Send to Agenda for Approval
             </button>
@@ -411,7 +433,8 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
                 type="file"
                 accept=".pdf,application/pdf"
                 className="sr-only"
-                disabled={uploadingMinutes}
+                aria-disabled={uploadingMinutes || undefined}
+                onClick={(e) => { if (uploadingMinutes) e.preventDefault(); }}
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
                   e.target.value = '';
@@ -420,19 +443,19 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
               />
             </label>
             {agenda.has_uploaded_minutes && (
-              <button
+              <BusyButton
                 type="button"
                 className="btn sm danger"
-                disabled={uploadingMinutes}
+                busy={uploadingMinutes}
                 onClick={handleRevertMinutesPdf}
               >
                 Revert to Generated Minutes ({agenda.uploaded_minutes_name || 'PDF'})
-              </button>
+              </BusyButton>
             )}
-            {msg.text && (
-              <span role={msg.isError ? 'alert' : 'status'} className={msg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>
+            {msg.text && !msg.isError && (
+              <span role="status" className="ok-msg" style={{ margin: 0 }}>
                 {msg.text}
-                {!msg.isError && sentTargetInfo?.target_agenda_id && (
+                {sentTargetInfo?.target_agenda_id && (
                   <>
                     {' '}
                     <button
@@ -451,6 +474,10 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
               </span>
             )}
           </div>
+          <FormError
+            error={msg.isError ? (msg.error || msg.text) : null}
+            fields={{ minutes_status: 'minutes-status', minutes_attendance: 'minutes-attendance', minutes_notes: 'minutes-notes' }}
+          />
         </form>
       </div>
 
@@ -458,7 +485,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
         <ModalDialog className="modal-backdrop" ariaLabel="Send Minutes to Agenda for Approval" onClose={() => setSendModalOpen(false)}>
           <div className="modal-card" style={{ maxWidth: 520, width: '94vw' }}>
             <div className="between" style={{ marginBottom: '.65rem' }}>
-              <h3 style={{ margin: 0 }}>Send Minutes to Agenda for Approval</h3>
+              <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Send Minutes to Agenda for Approval</h2>
               <button type="button" className="btn sm" onClick={() => setSendModalOpen(false)}>Close</button>
             </div>
             <p className="muted" style={{ marginTop: 0, fontSize: '.86rem' }}>
@@ -466,7 +493,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
             </p>
             <form onSubmit={handleSendForApproval}>
               <div className="field" style={{ marginBottom: '.65rem' }}>
-                <label htmlFor="send-minutes-target">Target Agenda *</label>
+                <label htmlFor="send-minutes-target">Target Agenda (required)</label>
                 {targetAgendas.length === 0 ? (
                   <p className="muted" style={{ margin: '.25rem 0', fontSize: '.85rem' }}>
                     No other agendas found. Create a subsequent agenda first.
@@ -501,7 +528,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
                 )}
               </div>
               <div className="field" style={{ marginBottom: '.65rem' }}>
-                <label htmlFor="send-minutes-title">Agenda Item Title *</label>
+                <label htmlFor="send-minutes-title">Agenda Item Title (required)</label>
                 <input
                   id="send-minutes-title"
                   required
@@ -518,11 +545,12 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
                 />
               </div>
               <div className="actions">
-                <button type="submit" className="btn sm primary" disabled={sendingApproval || !targetAgendaId}>
+                <BusyButton type="submit" className="btn sm primary" busy={sendingApproval || !targetAgendaId}>
                   {sendingApproval ? 'Sending…' : 'Add to Agenda'}
-                </button>
+                </BusyButton>
                 <button type="button" className="btn sm" onClick={() => setSendModalOpen(false)}>Cancel</button>
               </div>
+              <FormError error={sendErr} fields={{ target_agenda_id: 'send-minutes-target', section: 'send-minutes-section', title: 'send-minutes-title', recommended_motion: 'send-minutes-motion' }} />
             </form>
           </div>
         </ModalDialog>

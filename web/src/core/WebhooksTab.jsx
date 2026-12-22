@@ -19,6 +19,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { confirmAction } from './ConfirmDialog.jsx';
 import { api, formatDate } from './api.js';
 import { useToast } from './toast.jsx';
+import BusyButton from './BusyButton.jsx';
+import FormError from './FormError.jsx';
 
 export default function WebhooksTab() {
   const showToast = useToast();
@@ -66,8 +68,10 @@ export default function WebhooksTab() {
     });
   }
 
+  const [createError, setCreateError] = useState(null);
   async function createWebhook(e) {
     e.preventDefault();
+    setCreateError(null);
     setSaving(true);
     setCreatedSecret('');
     try {
@@ -89,7 +93,7 @@ export default function WebhooksTab() {
       setSelectedEvents(['*']);
       await loadWebhooks();
     } catch (err) {
-      showToast(err.message || 'Failed to create webhook', 'error');
+      setCreateError(err);
     } finally {
       setSaving(false);
     }
@@ -169,6 +173,7 @@ export default function WebhooksTab() {
         )}
 
         <form onSubmit={createWebhook} style={{ display: 'grid', gap: '.65rem', maxWidth: 680 }}>
+          <FormError error={createError} fields={{ name: 'webhook-name', target_url: 'webhook-url', secret: 'webhook-secret' }} />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.6rem' }}>
             <div>
               <label htmlFor="webhook-name" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Endpoint Name *</label>
@@ -204,9 +209,9 @@ export default function WebhooksTab() {
             </div>
           </div>
           <div>
-            <button type="submit" className="btn sm primary" disabled={saving}>
+            <BusyButton type="submit" className="btn sm primary" busy={saving}>
               {saving ? 'Adding…' : 'Add Outbound Webhook'}
-            </button>
+            </BusyButton>
           </div>
         </form>
       </div>
@@ -214,7 +219,7 @@ export default function WebhooksTab() {
       <div className="card">
         <div className="between" style={{ marginBottom: '.65rem' }}>
           <h2 style={{ margin: 0 }}>Configured Endpoints ({webhooks.length})</h2>
-          <button type="button" className="btn sm" onClick={loadWebhooks} disabled={loading}>Refresh</button>
+          <BusyButton type="button" className="btn sm" onClick={loadWebhooks} busy={loading}>Refresh</BusyButton>
         </div>
         {loadError ? (
           <div className="error-msg" role="alert">
@@ -258,15 +263,15 @@ export default function WebhooksTab() {
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'flex', gap: '.35rem' }}>
-                        <button
+                        <BusyButton
                           type="button"
                           className="btn sm"
                           aria-label={testingId === h.id ? `Testing webhook ${h.name || h.target_url}` : `Send Test for webhook ${h.name || h.target_url}`}
-                          disabled={testingId === h.id}
+                          busy={testingId === h.id}
                           onClick={() => testHook(h)}
                         >
                           {testingId === h.id ? 'Testing…' : 'Send Test'}
-                        </button>
+                        </BusyButton>
                         <button type="button" className="btn sm danger" aria-label={`Delete webhook ${h.name || h.url}`} onClick={() => deleteHook(h)}>Delete</button>
                       </div>
                     </td>

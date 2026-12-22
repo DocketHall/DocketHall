@@ -17,6 +17,10 @@
 
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import BusyButton from '../core/BusyButton.jsx';
+import FormError from '../core/FormError.jsx';
+import RequestAccessibleVersionButton from '../core/RequestAccessibleVersionButton.jsx';
+import { countFound, useResultAnnouncement } from './useResultAnnouncement.js';
 import { formatSize } from '../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import { isExternalHttpUrl, safeHttpUrl } from '../core/safeUrl.js';
@@ -30,6 +34,7 @@ import { usePublicResource } from '../modules/records/shared/usePublicResource.j
 
 const EMPTY_CATALOG = { settings: {}, types: [], uses: [] };
 const RECORDS_PAGE_SIZE = 200;
+const FILE_LINK_STYLE = { display: 'inline-block', padding: '2px 0', fontSize: '.88rem', overflowWrap: 'anywhere', wordBreak: 'break-word' };
 
 export function PermitsPublicTab({ me, onRequireAuth }) {
   const catalogRes = usePublicResource('/api/permits/public/catalog', { fallback: 'The permit catalog could not be loaded.' });
@@ -196,7 +201,7 @@ export function CodePublicTab({ branding = {}, initialSection = '' }) {
 
 export function RecordsPublicTab({ me = null, features = {} }) {
   const initialContact = loadKnownContact(me);
-  const [companionIds, setCompanionIds] = useState(() => new Set());
+  const [updatingIds, setUpdatingIds] = useState(() => new Set());
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
   const [year, setYear] = useState('');
@@ -214,16 +219,16 @@ export function RecordsPublicTab({ me = null, features = {} }) {
     }
   }, [me?.email]);
   const [foiaResult, setFoiaResult] = useState(null);
-  const [foiaErr, setFoiaErr] = useState('');
+  const [foiaErr, setFoiaErr] = useState(null);
   const [foiaSubmitting, setFoiaSubmitting] = useState(false);
   const [foiaLookupNum, setFoiaLookupNum] = useState('');
   const [foiaLookupRes, setFoiaLookupRes] = useState(null);
 
   useEffect(() => {
     fetch('/api/pdf/public/companions?source_type=record')
-      .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((d) => setCompanionIds(new Set((d.items || []).map((c) => Number(c.source_id)))))
-      .catch(() => setCompanionIds(new Set()));
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setUpdatingIds(new Set((d?.updating || []).map((c) => Number(c.source_id)))))
+      .catch(() => {});
   }, []);
 
   const loadPage = useCallback(async (offset) => {
@@ -252,11 +257,14 @@ export function RecordsPublicTab({ me = null, features = {} }) {
     return items.filter((r) => (r.effective_date || r.created_at || '').startsWith(year));
   }, [items, year]);
   const pg = usePagination(visibleItems, 25);
+  useResultAnnouncement(`${q}|${category}|${year}`, list.loading ? null : countFound(visibleItems.length, 'record'));
 
   return (
     <div className="card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: '1rem' }}>
-        <p className="muted" style={{ margin: 0 }}>Publicly published municipal contracts, resolutions, ordinances, and agreements.</p>
+        <p className="muted" style={{ margin: 0 }}>Publicly published municipal contracts, resolutions, ordinances, and agreements.{' '}
+          <a href="/api/pdf/public/archive?format=html">Document archive</a>
+        </p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', maxWidth: '100%', minWidth: 0, flex: '1 1 280px' }}>
           <input aria-label="Search public records" placeholder="Search doc #, title, counterparty…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: '1 1 180px', minWidth: 0, maxWidth: '100%' }} />
           <select aria-label="Filter by Category" value={category} onChange={(e) => setCategory(e.target.value)} style={{ width: 'auto', maxWidth: '100%' }}>
@@ -287,7 +295,7 @@ export function RecordsPublicTab({ me = null, features = {} }) {
             onSubmit={async (e) => {
               e.preventDefault();
               if (foiaSubmitting) return;
-              setFoiaErr('');
+              setFoiaErr(null);
               setFoiaSubmitting(true);
               try {
                 setFoiaResult(await publicFetch('/api/records/requests/public', {
@@ -301,12 +309,18 @@ export function RecordsPublicTab({ me = null, features = {} }) {
                 });
                 setFoiaForm((f) => ({ ...f, subject: '', description: '' }));
               } catch (err) {
-                setFoiaErr(err.message);
+                setFoiaErr(err);
               } finally {
                 setFoiaSubmitting(false);
               }
             }}
           >
+            <div style={{ flex: '1 1 100%' }}>
+              <FormError
+                error={foiaErr}
+                fields={{ requester_name: 'foia-req-name', requester_email: 'foia-req-email', subject: 'foia-req-subject', description: 'foia-req-details' }}
+              />
+            </div>
             <div className="field" style={{ flex: '1 1 160px', minWidth: 0 }}>
               <label htmlFor="foia-req-name">Your Name *</label>
               <input id="foia-req-name" required autoComplete="name" placeholder="Your Name" value={foiaForm.requester_name} onChange={(e) => { const { value } = e.target; setFoiaForm((f) => ({ ...f, requester_name: value })); }} />
@@ -323,9 +337,8 @@ export function RecordsPublicTab({ me = null, features = {} }) {
               <label htmlFor="foia-req-details">Details / Date Range</label>
               <input id="foia-req-details" placeholder="Details / Date Range" value={foiaForm.description} onChange={(e) => { const { value } = e.target; setFoiaForm((f) => ({ ...f, description: value })); }} />
             </div>
-            <button type="submit" className="btn sm primary" disabled={foiaSubmitting}>{foiaSubmitting ? 'Submitting…' : 'Submit Request'}</button>
+            <BusyButton type="submit" className="btn sm primary" busy={foiaSubmitting}>{foiaSubmitting ? 'Submitting…' : 'Submit Request'}</BusyButton>
           </form>
-          {foiaErr && <div className="error-msg" role="alert" style={{ marginBottom: '.65rem' }}>{foiaErr}</div>}
           {foiaResult && (
             <div role="status" style={{ padding: '.5rem .75rem', background: '#dcfce7', borderRadius: 6, marginBottom: '.65rem', fontSize: '.9rem' }}>
               Submitted <strong>{foiaResult.request_number}</strong> — Target Response Date: <strong>{foiaResult.due_date}</strong>
@@ -350,8 +363,9 @@ export function RecordsPublicTab({ me = null, features = {} }) {
             >
               Check Status
             </button>
-            {foiaLookupRes && (
-              <span role="status" aria-live="polite" style={{ fontSize: '.88rem' }}>
+            <span role="status" style={{ fontSize: '.88rem' }}>
+              {foiaLookupRes && (
+                <>
                 {foiaLookupRes.error ? foiaLookupRes.error : (
                   <>
                     {foiaLookupRes.request_number}: {foiaLookupRes.status.replace('_', ' ')} (Due {foiaLookupRes.due_date || '—'})
@@ -360,8 +374,9 @@ export function RecordsPublicTab({ me = null, features = {} }) {
                     )}
                   </>
                 )}
-              </span>
-            )}
+                </>
+              )}
+            </span>
           </div>
         </div>
       )}
@@ -395,7 +410,7 @@ export function RecordsPublicTab({ me = null, features = {} }) {
                   {r.doc_number && <span className="muted" style={{ fontSize: '.82rem', fontWeight: 600 }}>{r.doc_number}</span>}
                   {r.effective_date && <span className="muted" style={{ fontSize: '.8rem' }}>· {r.effective_date}</span>}
                 </div>
-                <h3 style={{ margin: '0 0 .3rem', fontSize: '1.02rem', overflowWrap: 'anywhere' }}>{r.title}</h3>
+                <h2 style={{ margin: '0 0 .3rem', fontSize: '1.02rem', overflowWrap: 'anywhere' }}>{r.title}</h2>
                 {r.counterparty && (
                   <p className="muted" style={{ margin: '0 0 .3rem', fontSize: '.85rem' }}>
                     <strong>Counterparty:</strong> {r.counterparty}
@@ -411,32 +426,32 @@ export function RecordsPublicTab({ me = null, features = {} }) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem', paddingTop: '.55rem', borderTop: '1px solid #f1f5f9' }}>
                   {r.files.map((f) => (
                     <div key={f.id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.5rem' }}>
-                      <a
-                        href={`/api/records/public/files/${f.id}/download`}
-                        target="_blank"
-                        rel="noreferrer"
-                        style={{
-                          display: 'inline-block',
-                          padding: '2px 0',
-                          fontSize: '.88rem',
-                          overflowWrap: 'anywhere',
-                          wordBreak: 'break-word',
-                        }}
-                      >
-                        {f.filename} ({formatSize(f.size_bytes)})
-                        <span className="sr-only"> (opens in new tab)</span>
-                      </a>
-                      {companionIds.has(f.id) && (
-                        <a
-                          className="btn sm"
-                          href={`/api/pdf/public/companions/record/${f.id}`}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          Accessible HTML
-                          <span className="sr-only"> for {f.filename} (opens in new tab)</span>
+                      {f.web_page_url && (
+                        <a href={f.web_page_url} target="_blank" rel="noreferrer" style={FILE_LINK_STYLE}>
+                          {f.filename} (web page)
+                          <span className="sr-only"> (opens in new tab)</span>
                         </a>
                       )}
+                      {/* A web-only file's PDF is retired: the web page is the public document. */}
+                      {!(f.web_only && f.web_page_url) && (
+                        <a href={`/api/records/public/files/${f.id}/download`} target="_blank" rel="noreferrer" style={FILE_LINK_STYLE}>
+                          {f.web_page_url ? 'Original file' : f.filename} ({formatSize(f.size_bytes)})
+                          {f.web_page_url && <span className="sr-only"> of {f.filename}</span>}
+                          <span className="sr-only"> (opens in new tab)</span>
+                        </a>
+                      )}
+                      {f.archived && (
+                        <span className="badge neutral">Archived<span className="sr-only"> document: {f.filename}</span></span>
+                      )}
+                      {!f.web_page_url && updatingIds.has(f.id) && (
+                        <span className="muted" style={{ fontSize: '.82rem' }}>Accessible version being updated</span>
+                      )}
+                      <RequestAccessibleVersionButton
+                        documentTitle={f.filename}
+                        documentUrl={`/api/records/public/files/${f.id}/download`}
+                        sourceType="record"
+                        sourceId={f.id}
+                      />
                     </div>
                   ))}
                 </div>
@@ -494,7 +509,7 @@ export function TransparencyPublicTab() {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '.75rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '.75rem' }}>
           <div style={{ padding: '.8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#f8fafc' }}>
             <div className="muted" style={{ fontSize: '.8rem' }}>311 / Code Avg Resolution</div>
             <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--cd-primary)' }}>

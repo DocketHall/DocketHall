@@ -9,7 +9,7 @@ Checks:
   - /Lang, /Title, /ViewerPreferences << /DisplayDocTitle true >>
   - Logical heading order inside /StructTreeRoot (no skipped levels)
   - Table nodes contain TH header cells
-  - Figure nodes expose non-empty /Alt descriptions
+  - Figure nodes expose a real /Alt description (not empty and not "...")
   - Runs `verapdf --flavour ua1 --format json` automatically if available
 """
 from __future__ import annotations
@@ -55,12 +55,13 @@ def _walk_struct(node: Any, state: dict[str, Any], visited: set[int]) -> None:
         state["table_count"] += 1
         sub_state = {"has_th": False}
         _check_table_has_th(obj.get("/K"), sub_state, set())
+        # Every table the app generates is a data table; layout must not be tagged as one.
         if not sub_state["has_th"]:
             state["tables_without_th"] += 1
     elif role == "Figure":
         state["figure_count"] += 1
         alt = str(obj.get("/Alt") or "").strip()
-        if not alt:
+        if not alt.strip(". \u2026"):  # WeasyPrint writes "..." when it has no description
             state["figures_without_alt"] += 1
 
     if "/K" in obj:

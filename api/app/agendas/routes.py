@@ -32,6 +32,10 @@ from .schema import (
 )
 from .helpers import *  # noqa: F401,F403
 from .helpers import (
+    _require_image_descriptions,
+    _require_media_accessibility,
+    _media_row,
+    _media_text_problem,
     _COUNCIL_FINALIZED_WHERE,
     _load_agenda,
     _load_preferences,
@@ -148,7 +152,9 @@ def _query_finalized_agendas() -> list[dict]:
         "SELECT a.id, a.title, a.body, a.meeting_date, a.meeting_time, a.status, "
         "       a.finalized_at, a.created_at, a.updated_at, a.media_url, a.media_type, a.minutes_status, a.amended_at, "
         "       COUNT(DISTINCT i.id) AS item_count, "
-        "       COUNT(d.id) AS doc_count "
+        "       COUNT(d.id) AS doc_count, "
+        "       a.media_captions_confirmed AND a.media_transcript <> '', "
+        "       a.media_captions_confirmed AND a.media_captions_vtt <> '' "
         "FROM agendas a "
         "LEFT JOIN agenda_items i ON i.agenda_id = a.id "
         "LEFT JOIN agenda_documents d ON d.agenda_item_id = i.id "
@@ -174,6 +180,8 @@ def _query_finalized_agendas() -> list[dict]:
             "amended_at": r[12].isoformat() if r[12] else None,
             "item_count": r[13],
             "doc_count": r[14],
+            "has_transcript": bool(r[15]),
+            "has_captions": bool(r[16]),
         }
         for r in rows
     ]
@@ -262,7 +270,9 @@ def get_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):
     return agenda
 
 
-def finalize_agenda(conn, agenda_id: int, user: dict, *, status: str | None = None) -> tuple[dict, bool]:
+def finalize_agenda(
+    conn, agenda_id: int, user: dict, *, status: str | None = None, require_descriptions: bool = True
+) -> tuple[dict, bool]:
     """Finalize an agenda in the caller's transaction. Returns (agenda, newly_finalized).
 
     When newly_finalized is True, call notify_agenda_finalized() after the transaction commits.
@@ -280,6 +290,9 @@ def finalize_agenda(conn, agenda_id: int, user: dict, *, status: str | None = No
     prev_status = prev[0] or ""
     if prev[1] is not None or prev_status.lower().startswith("finalized"):
         return _load_agenda(conn, agenda_id), False
+    if require_descriptions:
+        _require_image_descriptions(conn, agenda_id)
+        _require_media_accessibility(conn, agenda_id)
     next_status = status or (final_names[0] if final_names else "Finalized Agendas")
     conn.execute(
         "UPDATE agendas SET status = %s, finalized_at = now(), scheduled_publish_at = NULL, updated_at = now() "
@@ -364,6 +377,13 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
             if body.minutes_notes is not None or body.minutes_attendance is not None:
                 raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
         media_url, media_type = _validate_media(body.media_url, body.media_type)
+        prev_media = _media_row(conn, agenda_id)
+        new_url = prev_media[0] if media_url is None else media_url
+        url_changed = new_url != prev_media[0]
+        captions_confirmed = body.media_captions_confirmed
+        if url_changed and captions_confirmed is None:
+            # A confirmation covers one recording only.
+            captions_confirmed = False
         set_sched_pub = body.scheduled_publish_at is not None
         sched_pub_dt = None
         if set_sched_pub and body.scheduled_publish_at.strip():
@@ -374,6 +394,7 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
                     sched_pub_dt = sched_pub_dt.replace(tzinfo=timezone.utc)
             except ValueError:
                 raise HTTPException(status_code=400, detail="scheduled_publish_at must be an ISO-8601 date/time")
+            _require_image_descriptions(conn, agenda_id)
         new_details = {
             "title": (body.title or "").strip() or prev[3],
             "governing body": body.body.strip() if body.body is not None else prev[4],
@@ -403,6 +424,11 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
             "media_url = COALESCE(%s, media_url), "
             "media_type = COALESCE(%s, media_type), "
             "minutes_status = COALESCE(%s, minutes_status), "
+            "media_transcript = COALESCE(%s, media_transcript), "
+            "media_captions_confirmed = COALESCE(%s, media_captions_confirmed), "
+            # Caption timings belong to the old recording.
+            "media_captions_vtt = CASE WHEN %s THEN '' ELSE media_captions_vtt END, "
+            "media_captions_name = CASE WHEN %s THEN '' ELSE media_captions_name END, "
             "updated_at = now() "
             "WHERE id = %s RETURNING id",
             (
@@ -421,11 +447,26 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
                 media_url,
                 media_type,
                 body.minutes_status,
+                body.media_transcript.strip() if body.media_transcript is not None else None,
+                captions_confirmed,
+                url_changed and bool(prev_media[0]),
+                url_changed and bool(prev_media[0]),
                 agenda_id,
             ),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Agenda not found")
+        # Already public (or about to be): a new recording needs its text alternative now, and a
+        # ready one cannot be made unready. Recordings published before this rule stay editable.
+        scheduled = conn.execute(
+            "SELECT scheduled_publish_at IS NOT NULL FROM agendas WHERE id = %s", (agenda_id,)
+        ).fetchone()[0]
+        if (is_prev_final and not clear_finalized) or scheduled:
+            now_media = _media_row(conn, agenda_id)
+            problem = _media_text_problem(*now_media)
+            media_changed = url_changed or now_media[1] != prev_media[1]
+            if problem and (media_changed or set_sched_pub or not _media_text_problem(*prev_media)):
+                raise HTTPException(status_code=400, detail=problem)
         if amended:
             _log_agenda_event(conn, agenda_id, "details_amended", user["username"], "; ".join(amended))
             record_audit(
@@ -462,7 +503,9 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
             "AND finalized_at IS NULL ORDER BY id FOR UPDATE SKIP LOCKED"
         ).fetchall()
         for (agenda_id,) in due:
-            agenda, newly_finalized = finalize_agenda(conn, agenda_id, system)
+            # Never hold back a scheduled posting: meeting notice deadlines apply. Staff are
+            # asked for image descriptions when they set the schedule.
+            agenda, newly_finalized = finalize_agenda(conn, agenda_id, system, require_descriptions=False)
             _log_agenda_event(conn, agenda_id, "scheduled_publish", "system", "Auto-published on schedule")
             if newly_finalized:
                 published.append(agenda)

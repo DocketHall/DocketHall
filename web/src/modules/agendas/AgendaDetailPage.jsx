@@ -32,6 +32,13 @@ import ImportAgendaDialog from './ImportAgendaDialog.jsx';
 import LoadError from './LoadError.jsx';
 import { confirmCategoryChange } from './agendaStatus.js';
 import { useRecordEdits } from './useRecordEdits.js';
+import { announce } from '../../core/announce.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import { usePageTitle } from '../../core/pageTitle.js';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { agendaReturn, holdFocus } from './holdFocus.js';
+import { warnPdf } from './warnPdf.js';
 
 function AgendaCommentsPanel({ agendaId }) {
   const [comments, setComments] = useState([]);
@@ -63,13 +70,16 @@ function AgendaCommentsPanel({ agendaId }) {
         body: JSON.stringify({ status }),
       });
       toast(`Comment ${status}`);
-      loadComments();
+      const restore = holdFocus();
+      await loadComments();
+      restore();
     } catch (e) {
       toast(e.message || 'Update failed', 'error');
     }
   }
 
   async function removeComment(c) {
+    const restore = holdFocus();
     if (!(await confirmAction({
       message: `Delete the public comment by ${c.author_name || c.author_email || 'this resident'}? This cannot be undone. Use Hide to remove it from the public page but keep the record.`,
       confirmLabel: 'Delete Comment',
@@ -78,7 +88,8 @@ function AgendaCommentsPanel({ agendaId }) {
     try {
       await api(`/api/agendas/${agendaId}/comments/${c.id}`, { method: 'DELETE' });
       toast('Comment deleted');
-      loadComments();
+      await loadComments();
+      restore();
     } catch (e) {
       toast(e.message || 'Delete failed', 'error');
     }
@@ -87,10 +98,10 @@ function AgendaCommentsPanel({ agendaId }) {
   return (
     <div className="card" style={{ marginTop: '1rem' }}>
       <div className="between" style={{ marginBottom: '.65rem' }}>
-        <h3 style={{ margin: 0 }}>Online Public Comments ({comments.length})</h3>
+        <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Online Public Comments ({comments.length})</h2>
         <button type="button" className="btn sm" onClick={loadComments}>Refresh</button>
       </div>
-      {loading ? (
+      {loading && !comments.length ? (
         <p className="muted">Loading comments…</p>
       ) : loadErr ? (
         <LoadError message={loadErr} onRetry={loadComments} />
@@ -113,11 +124,11 @@ function AgendaCommentsPanel({ agendaId }) {
                 </div>
                 <div className="actions">
                   {c.status === 'approved' ? (
-                    <button type="button" className="btn sm" aria-label={`Hide comment by ${c.author_name || c.id}`} onClick={() => setStatus(c.id, 'hidden')}>Hide</button>
+                    <button type="button" className="btn sm" aria-label={`Hide comment by ${c.author_name || c.id}`} data-focus-key={`comment-status-${c.id}`} onClick={() => setStatus(c.id, 'hidden')}>Hide</button>
                   ) : (
-                    <button type="button" className="btn sm" aria-label={`Approve comment by ${c.author_name || c.id}`} onClick={() => setStatus(c.id, 'approved')}>Approve</button>
+                    <button type="button" className="btn sm" aria-label={`Approve comment by ${c.author_name || c.id}`} data-focus-key={`comment-status-${c.id}`} onClick={() => setStatus(c.id, 'approved')}>Approve</button>
                   )}
-                  <button type="button" className="btn sm" aria-label={`Delete comment by ${c.author_name || c.id}`} onClick={() => removeComment(c)}>Delete</button>
+                  <button type="button" className="btn sm" aria-label={`Delete comment by ${c.author_name || c.id}`} data-focus-group="comment-delete" onClick={() => removeComment(c)}>Delete</button>
                 </div>
               </div>
               <div style={{ whiteSpace: 'pre-wrap', fontSize: '.92rem' }}>{c.body}</div>
@@ -156,8 +167,29 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
     meeting_time: toTimeInputValue(agenda?.meeting_time),
     media_url: agenda?.media_url || '',
     media_type: agenda?.media_type || '',
+    media_transcript: agenda?.media_transcript || '',
+    media_captions_confirmed: Boolean(agenda?.media_captions_confirmed),
   });
-  const [saveMsg, setSaveMsg] = useState({ text: '', isError: false });
+  const [saveMsg, setSaveMsg] = useState({ text: '', isError: false, error: null });
+  const changeCaptions = async (options, done) => {
+    setSaveMsg({ text: '', isError: false });
+    try {
+      setAgenda(await api(`/api/agendas/${agendaId}/captions`, options));
+      announce(done);
+      setSaveMsg({ text: `${done}.`, isError: false });
+    } catch (err) {
+      setSaveMsg({ text: err.message, isError: true, error: err });
+    }
+  };
+  const moreBtnRef = useRef(null);
+  const headingRef = useViewFocus(agendaId, { ready: Boolean(agenda), focusOnMount: true });
+  const stageName = { edit: 'Build and Items', contents: 'Packet and Publish', live: 'Live Clerk Console', minutes: 'Minutes' }[tab] || 'Build and Items';
+  usePageTitle(agenda ? `${stageName}: ${agenda.title}` : '');
+  // Leaving for the list (button or browser Back) returns focus to this agenda's row.
+  useEffect(() => () => {
+    // The app routes by path (/app/agendas); the URL has already changed when this runs.
+    if (/^\/app\/agendas(\/(agendas|queue|create))?\/?$/.test(window.location.pathname)) agendaReturn.id = agendaId;
+  }, [agendaId]);
   const [importOpen, setImportOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreMenuRef = useRef(null);
@@ -170,7 +202,10 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
       }
     };
     const onKey = (e) => {
-      if (e.key === 'Escape') setMoreOpen(false);
+      if (e.key === 'Escape') {
+        if (moreMenuRef.current?.contains(document.activeElement)) moreBtnRef.current?.focus();
+        setMoreOpen(false);
+      }
     };
     document.addEventListener('mousedown', onDocClick);
     document.addEventListener('keydown', onKey);
@@ -181,6 +216,12 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
   }, [moreOpen]);
   const showToast = useToast();
   const { askConfirm, confirmDialog } = useConfirmDialog();
+
+  // Menu actions remove the focused item: hand focus back to the menu button first.
+  const closeMore = () => {
+    moreBtnRef.current?.focus();
+    setMoreOpen(false);
+  };
 
   const loadAll = useCallback(async () => {
     const [ag, prefs, allAgs, backlog, forAgendaBacklog] = await Promise.all([
@@ -250,11 +291,13 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
   };
 
   const assignBacklogItem = (it, copy) => runOnce(async () => {
+    const restore = holdFocus();
     await api(`/api/agendas/backlog/${it.id}/assign`, {
       method: 'POST', body: JSON.stringify({ target_agenda_id: agenda.id, copy }),
     });
     showToast(`${copy ? 'Copied' : 'Added'} "${it.title}" to agenda`, 'ok');
     await loadAll();
+    restore();
   });
 
   const handleStandalonePdfUpload = async (kind, file) => {
@@ -267,9 +310,11 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
     try {
       await api(endpoint, { method: 'POST', body: fd });
       setSaveMsg({ text: `Uploaded standalone ${label} PDF (${file.name}).`, isError: false });
+      announce(`Uploaded standalone ${label} PDF`);
       await loadAll();
+      await warnPdf(file, showToast);
     } catch (err) {
-      setSaveMsg({ text: err.message || 'Upload failed', isError: true });
+      setSaveMsg({ text: err.message || 'Upload failed', isError: true, error: err });
     }
   };
 
@@ -295,7 +340,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
       <div className="between" style={{ marginBottom: '.75rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
           <button type="button" className="btn sm" onClick={() => onNavigate('#agendas')}>&larr; All Agendas</button>
-          <h1 style={{ margin: 0 }}>
+          <h1 ref={headingRef} tabIndex={-1} style={{ margin: 0 }}>
             <InlineEditable
               value={agenda.title}
               required
@@ -313,10 +358,13 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
           )}
         </div>
         <div className="actions">
+          <span id="agenda-category-hint" className="muted" style={{ fontSize: '.8rem' }}>Category saves when changed</span>
           <select
             className="btn"
-            style={{ width: 'auto' }}
+            style={{ width: 'auto', maxWidth: '100%' }}
+            aria-describedby="agenda-category-hint"
             aria-label="Agenda Category"
+            title="Saves when changed"
             value={agenda.status || ''}
             onChange={async (e) => {
               const nextStatus = e.target.value;
@@ -336,8 +384,13 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
           ) : (
             <a className="btn primary" href={`/api/agendas/${agenda.id}/packet.pdf`} target="_blank" rel="noreferrer">View Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
           )}
-          <div ref={moreMenuRef} style={{ position: 'relative' }}>
+          <div
+            ref={moreMenuRef}
+            style={{ position: 'relative' }}
+            onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setMoreOpen(false); }}
+          >
             <button
+              ref={moreBtnRef}
               type="button"
               className="btn"
               aria-expanded={moreOpen}
@@ -369,12 +422,12 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                 <div style={{ fontSize: '.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: '#475569', padding: '.25rem .45rem .1rem' }}>
                   PDFs &amp; Accessibility
                 </div>
-                <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer" onClick={() => setMoreOpen(false)}>View Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
-                <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer" onClick={() => setMoreOpen(false)}>Download Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
+                <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer" onClick={closeMore}>View Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
+                <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer" onClick={closeMore}>Download Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
                 {activeTab !== 'minutes' && (
-                  <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/minutes.pdf`} target="_blank" rel="noreferrer" onClick={() => setMoreOpen(false)}>View Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
+                  <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/minutes.pdf`} target="_blank" rel="noreferrer" onClick={closeMore}>View Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
                 )}
-                <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/minutes.pdf?download=1`} target="_blank" rel="noreferrer" onClick={() => setMoreOpen(false)}>Download Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
+                <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/minutes.pdf?download=1`} target="_blank" rel="noreferrer" onClick={closeMore}>Download Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
                 <PdfComplianceButton url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Packet Accessibility" className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} />
                 <PdfComplianceButton url={`/api/agendas/${agenda.id}/packet.pdf/compliance?summary=1`} title="Summary PDF" label="Check Summary Accessibility" className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} />
                 <PdfComplianceButton url={`/api/agendas/${agenda.id}/minutes.pdf/compliance`} title="Minutes PDF" label="Check Minutes Accessibility" className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} />
@@ -387,7 +440,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       e.target.value = '';
-                      setMoreOpen(false);
+                      closeMore();
                       await handleStandalonePdfUpload('packet', file);
                     }}
                   />
@@ -398,7 +451,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                     className="btn sm danger"
                     style={{ justifyContent: 'flex-start', textAlign: 'left' }}
                     onClick={async () => {
-                      setMoreOpen(false);
+                      closeMore();
                       if (!(await confirmAction('Remove the uploaded agenda PDF and revert to assembled packet generation?'))) return;
                       await api(`/api/agendas/${agenda.id}/packet-pdf`, { method: 'DELETE' });
                       setSaveMsg({ text: 'Reverted to assembled agenda packet.', isError: false });
@@ -417,7 +470,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       e.target.value = '';
-                      setMoreOpen(false);
+                      closeMore();
                       await handleStandalonePdfUpload('minutes', file);
                     }}
                   />
@@ -428,7 +481,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                     className="btn sm danger"
                     style={{ justifyContent: 'flex-start', textAlign: 'left' }}
                     onClick={async () => {
-                      setMoreOpen(false);
+                      closeMore();
                       if (!(await confirmAction('Remove the uploaded minutes PDF and revert to generated minutes?'))) return;
                       await api(`/api/agendas/${agenda.id}/minutes-pdf`, { method: 'DELETE' });
                       setSaveMsg({ text: 'Reverted to generated minutes PDF.', isError: false });
@@ -447,7 +500,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                   className="btn sm"
                   style={{ justifyContent: 'flex-start', textAlign: 'left' }}
                   onClick={() => runOnce(async () => {
-                    setMoreOpen(false);
+                    closeMore();
                     const cloned = await api(`/api/agendas/${agenda.id}/clone`, { method: 'POST' });
                     onNavigate(`#agendas/${cloned.id}`);
                   })}
@@ -459,7 +512,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                   className="btn sm"
                   style={{ justifyContent: 'flex-start', textAlign: 'left' }}
                   onClick={async () => {
-                    setMoreOpen(false);
+                    closeMore();
                     const name = await askConfirm({
                       title: 'Save as Template',
                       promptLabel: 'Template name',
@@ -536,6 +589,8 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
           if ('media_url' in changed || 'media_type' in changed) {
             payload.media_url = details.media_url.trim();
             payload.media_type = payload.media_url ? (details.media_type || 'video') : '';
+            // A confirmation covers one recording, so always say what it is for this one.
+            payload.media_captions_confirmed = details.media_captions_confirmed;
           }
           setSaveMsg({ text: '', isError: false });
           setBusy(true);
@@ -543,21 +598,22 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
             setAgenda(await api(`/api/agendas/${agenda.id}`, { method: 'PATCH', body: JSON.stringify(payload) }));
             markSaved(changed);
             setSaveMsg({ text: 'Saved.', isError: false });
+            announce('Meeting details saved');
           } catch (err) {
-            setSaveMsg({ text: err.message, isError: true });
+            setSaveMsg({ text: err.message, isError: true, error: err });
           } finally {
             setBusy(false);
           }
         }}
       >
         <div className="field">
-          <label htmlFor="detail-body-select">Governing Body</label>
+          <label htmlFor="detail-body-select">Governing Body (required)</label>
           <select id="detail-body-select" required value={details.body} onChange={(e) => setDetails({ body: e.target.value })}>
             {bodyOpts.map(b => <option key={b} value={b}>{b}</option>)}
           </select>
         </div>
         <div className="field">
-          <label htmlFor="detail-date-input">Meeting Date</label>
+          <label htmlFor="detail-date-input">Meeting Date (required)</label>
           <input id="detail-date-input" type="date" required value={details.meeting_date} onChange={(e) => setDetails({ meeting_date: e.target.value })} />
         </div>
         <div className="field">
@@ -579,13 +635,70 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
             id="detail-media-url"
             className="input"
             type="url"
+            aria-describedby="detail-media-captions-hint"
             placeholder="https://youtube.com/... or recording URL"
             value={details.media_url}
-            onChange={(e) => setDetails({ media_url: e.target.value })}
+            onChange={(e) => setDetails({ media_url: e.target.value, media_captions_confirmed: false })}
           />
+          <span id="detail-media-captions-hint" className="muted" style={{ fontSize: '.8rem' }}>A published video needs captions you have reviewed; audio needs a transcript. Unchecked automatic captions are not enough.</span>
         </div>
-        <button type="submit" className="btn sm primary" disabled={busy}>Save Details</button>
-        {saveMsg.text && <span role={saveMsg.isError ? 'alert' : 'status'} className={saveMsg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>{saveMsg.text}</span>}
+        {details.media_url.trim() !== '' && (
+          <fieldset style={{ flexBasis: '100%', border: '1px solid #cbd5e1', borderRadius: 6, padding: '.6rem' }}>
+            <legend style={{ fontWeight: 600, fontSize: '.9rem' }}>Captions and transcript</legend>
+            <div className="field">
+              <label htmlFor="detail-media-transcript">Transcript {details.media_type === 'audio' ? '(required to publish)' : '(optional)'}</label>
+              <textarea
+                id="detail-media-transcript"
+                data-field="media_transcript"
+                rows={5}
+                maxLength={500000}
+                value={details.media_transcript}
+                onChange={(e) => setDetails({ media_transcript: e.target.value })}
+              />
+            </div>
+            {details.media_type !== 'audio' && (
+              <div className="field">
+                <label htmlFor="detail-media-captions-file">Caption file (WebVTT, .vtt)</label>
+                <input
+                  id="detail-media-captions-file"
+                  type="file"
+                  accept=".vtt,text/vtt"
+                  aria-describedby="detail-captions-file-hint"
+                  onChange={(e) => {
+                    const input = e.target;
+                    const file = input.files?.[0];
+                    if (!file) return;
+                    const fd = new FormData();
+                    fd.append('file', file);
+                    changeCaptions({ method: 'POST', body: fd }, 'Caption file uploaded').finally(() => { input.value = ''; });
+                  }}
+                />
+                <span id="detail-captions-file-hint" className="muted" style={{ fontSize: '.8rem' }}>
+                  Save the media URL first. Captions from YouTube or Vimeo are reviewed on that site; upload a file for a direct video link.
+                </span>
+                {agenda.media_captions_name && (
+                  <div style={{ marginTop: '.3rem' }}>
+                    Current file: {agenda.media_captions_name}{' '}
+                    <button type="button" className="btn sm" onClick={() => changeCaptions({ method: 'DELETE' }, 'Caption file removed')}>Remove caption file</button>
+                  </div>
+                )}
+              </div>
+            )}
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                data-field="media_captions_confirmed"
+                style={{ width: 'auto' }}
+                checked={details.media_captions_confirmed}
+                onChange={(e) => setDetails({ media_captions_confirmed: e.target.checked })}
+              />
+              <span>I have checked that the {details.media_type === 'audio' ? 'transcript' : 'captions'} for this recording are complete and accurate</span>
+            </label>
+          </fieldset>
+        )}
+        <BusyButton type="submit" className="btn sm primary" busy={busy}>Save Details</BusyButton>
+        {saveMsg.text && !saveMsg.isError && <span role="status" className="ok-msg" style={{ margin: 0 }}>{saveMsg.text}</span>}
+        <FormError error={saveMsg.isError ? (saveMsg.error || saveMsg.text) : null} fields={{ body: 'detail-body-select', meeting_date: 'detail-date-input', meeting_time: 'detail-time-input', media_type: 'detail-media-type', media_url: 'detail-media-url' }} />
       </form>
 
       {backlogMatches.length > 0 && !popupDismissed && !isAgendaFinalized(agenda, configuredCategories) && (
@@ -594,7 +707,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
             <strong style={{ color: '#92400e' }}>
               {backlogMatches.length} scheduled / backlog item(s) ready for this agenda
             </strong>
-            <button type="button" className="btn sm" onClick={() => setPopupDismissed(true)}>Dismiss</button>
+            <button type="button" className="btn sm" aria-label="Dismiss backlog suggestions" onClick={(e) => { const restore = holdFocus(e.currentTarget); setPopupDismissed(true); restore(); }}>Dismiss</button>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '.45rem' }}>
             {backlogMatches.map(it => {
@@ -613,23 +726,27 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                     {parts.length > 0 && <span className="muted"> — {parts.join(' · ')}</span>}
                   </div>
                   <div className="actions">
-                    <button
+                    <BusyButton
                       type="button"
                       className="btn sm primary"
-                      disabled={busy}
+                      busy={busy}
+                      aria-label={`Add to Agenda: ${it.title}`}
+                      data-focus-group="backlog-add"
                       onClick={() => assignBacklogItem(it, isRec)}
                     >
                       Add to Agenda
-                    </button>
+                    </BusyButton>
                     {!isRec && (
-                      <button
+                      <BusyButton
                         type="button"
                         className="btn sm"
-                        disabled={busy}
+                        busy={busy}
+                        aria-label={`Copy: ${it.title}`}
+                        data-focus-group="backlog-copy"
                         onClick={() => assignBacklogItem(it, true)}
                       >
                         Copy
-                      </button>
+                      </BusyButton>
                     )}
                   </div>
                 </div>
@@ -712,6 +829,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
               <div className="actions" role="group" aria-label="Meeting and minutes mode">
                 <button
                   type="button"
+                  aria-pressed={activeTab === 'live'}
                   className={`btn sm${activeTab === 'live' ? ' primary' : ''}`}
                   onClick={() => setTab('live')}
                 >
@@ -719,6 +837,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={activeTab === 'minutes'}
                   className={`btn sm${activeTab === 'minutes' ? ' primary' : ''}`}
                   onClick={() => setTab('minutes')}
                 >

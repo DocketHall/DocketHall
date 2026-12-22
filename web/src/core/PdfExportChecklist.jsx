@@ -29,7 +29,7 @@ export default function PdfExportChecklist({ defaultOpen = false }) {
           <li><strong>Alt text:</strong> Add descriptive alt text to logos, seals, maps, charts, and photos.</li>
           <li><strong>Metadata:</strong> Set Document Title and Language (e.g., <code>en-US</code>) before exporting.</li>
           <li><strong>Export properly:</strong> Enable <strong>“Tagged PDF” / “Document structure tags for accessibility”</strong> — never use Print-to-PDF or scan paper when a source file exists.</li>
-          <li><strong>Third-party PDFs:</strong> If you cannot re-export the source, publish a human-reviewed <strong>Accessible HTML companion</strong> alongside the PDF.</li>
+          <li><strong>If you cannot re-export the source:</strong> publish a human-reviewed <strong>web page</strong> and retire the PDF. Keeping the PDF public beside it is only for technical or legal limits, which you must record.</li>
         </ul>
       </div>
     </details>

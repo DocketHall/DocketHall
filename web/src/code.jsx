@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { setSectionTitle } from './core/pageTitle.js';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
 import { ConfirmDialogHost } from './core/ConfirmDialog.jsx';
@@ -39,7 +40,7 @@ function PublicCityCode() {
       .catch(() => {});
     return fetchBrandingWithRetry((b) => {
       setBranding(b);
-      document.title = b.city_title ? `${b.city_title} - City Code` : 'City Code - DocketHall';
+      setSectionTitle('City Code', b.city_title || 'DocketHall');
     });
   }, []);
 

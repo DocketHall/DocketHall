@@ -93,6 +93,9 @@ export function getThemeContrastWarnings(theme = {}) {
     { a: primary, b: '#ffffff', min: 4.5, desc: `Primary Accent (${primary}) with white button text` },
     { a: primary, b: surface, min: 4.5, desc: `Primary Accent (${primary}) links on Card Surface (${surface})` },
     { a: primary, b: tint, min: 4.5, desc: `Primary Accent (${primary}) text on Soft Highlight (${tint})` },
+    { a: primary, b: bg, min: 4.5, desc: `Primary Accent (${primary}) links on Page Background (${bg})` },
+    { a: secondary, b: '#ffffff', min: 4.5, desc: `Secondary Accent (${secondary}) with white text (skip link)` },
+    { a: secondary, b: tint, min: 4.5, desc: `Secondary Accent (${secondary}) hover text on Soft Highlight (${tint})` },
     { a: secondary, b: surface, min: 3.0, desc: `Secondary Accent (${secondary}) focus/border on Card Surface (${surface})` },
     { a: '#1f2933', b: surface, min: 4.5, desc: `Body text (#1f2933) on Card Surface (${surface})` },
     { a: '#616e7c', b: surface, min: 4.5, desc: `Muted text (#616e7c) on Card Surface (${surface})` },
@@ -127,6 +130,23 @@ export function getThemeContrastWarnings(theme = {}) {
   return warnings;
 }
 
+/**
+ * A shade of an accent that reaches 4.5:1 with white text on it and as text on each light
+ * background. The colour itself when it already does, or when no darker shade can.
+ */
+export function readableAccent(color, backgrounds) {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(color || '').trim());
+  if (!m) return color;
+  const full = m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1];
+  const rgb = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
+  const against = ['#ffffff', ...backgrounds];
+  for (let keep = 100; keep > 0; keep -= 2) {
+    const hex = `#${rgb.map((c) => Math.round((c * keep) / 100).toString(16).padStart(2, '0')).join('')}`;
+    if (against.every((bg) => (contrastRatio(hex, bg) ?? 21) >= 4.5)) return keep === 100 ? color : hex;
+  }
+  return color;
+}
+
 export function sanitizeHexColor(raw, fallback) {
   const s = String(raw || '').trim();
   return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(s) ? s : fallback;
@@ -135,13 +155,15 @@ export function sanitizeHexColor(raw, fallback) {
 export function applyTheme(theme = {}) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement.style;
-  const primary = sanitizeHexColor(theme.theme_primary, DEFAULT_THEME.theme_primary);
-  const secondary = sanitizeHexColor(theme.theme_secondary, DEFAULT_THEME.theme_secondary);
   const tint = sanitizeHexColor(theme.theme_tint, DEFAULT_THEME.theme_tint);
   const bg = sanitizeHexColor(theme.theme_bg, DEFAULT_THEME.theme_bg);
   const surface = sanitizeHexColor(theme.theme_surface, DEFAULT_THEME.theme_surface);
   const headerBg = sanitizeHexColor(theme.theme_header_bg, DEFAULT_THEME.theme_header_bg);
   const darkHeader = isDarkHex(headerBg);
+  // Light brand colours are darkened so that buttons and links stay readable (WCAG 1.4.3).
+  const accent = (safe) => readableAccent(safe, [surface, bg, tint]);
+  const primary = accent(sanitizeHexColor(theme.theme_primary, DEFAULT_THEME.theme_primary));
+  const secondary = accent(sanitizeHexColor(theme.theme_secondary, DEFAULT_THEME.theme_secondary));
 
   root.setProperty('--cd-primary', primary);
   root.setProperty('--cd-secondary', secondary);

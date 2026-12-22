@@ -22,21 +22,24 @@ import { api, formatDate } from '../../core/api.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import RichTextEditor from '../../core/RichTextEditor.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
 
 export function BlogCategoriesTab({
   categories, editCatId, catForm, setCatForm,
   COMMENT_POLICY_OPTIONS, RSS_POLICY_OPTIONS, POLICY_LABELS, saving, handleSaveCategory,
-  resetCategoryForm, catImageInputKey, setCatImageFile, editingCatObj, setEditingCatObj,
+  resetCategoryForm, formError, headingRef, catImageInputKey, setCatImageFile, editingCatObj, setEditingCatObj,
   loadCategories, loadPosts, loadComments, startEditCategory, showToast,
 }) {
   return (
         <>
           <div className="card">
-            <h2>{editCatId ? 'Edit Blog Category' : 'Add Blog Category'}</h2>
+            <h2 ref={headingRef} tabIndex={-1}>{editCatId ? 'Edit Blog Category' : 'Add Blog Category'}</h2>
             <form onSubmit={handleSaveCategory}>
+              <FormError error={formError} fields={{ name: 'blog-cat-name', comment_policy: 'blog-cat-comments', rss_policy: 'blog-cat-rss', sort_order: 'blog-cat-order', description: 'blog-cat-desc', header_text: 'blog-cat-header' }} />
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 2, minWidth: 210 }}>
-                  <label htmlFor="blog-cat-name">Blog Category Name *</label>
+                  <label htmlFor="blog-cat-name">Blog Category Name (required)</label>
                   <input
                     id="blog-cat-name"
                     required
@@ -167,9 +170,9 @@ export function BlogCategoriesTab({
               </div>
 
               <div className="actions">
-                <button type="submit" className="btn primary" disabled={saving}>
+                <BusyButton type="submit" className="btn primary" busy={saving}>
                   {saving ? 'Saving…' : (editCatId ? 'Save Category' : 'Add Category')}
-                </button>
+                </BusyButton>
                 {editCatId && (
                   <button type="button" className="btn" onClick={resetCategoryForm}>
                     Cancel
@@ -377,7 +380,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
 export function BlogSettingsTab({
   homeBlogEnabled, setHomeBlogEnabled, homeBlogCount, setHomeBlogCount,
   homeBlogStyle, setHomeBlogStyle, homeBlogPosition, setHomeBlogPosition,
-  homeBlogHeading, setHomeBlogHeading, savingHomeBlog, handleSaveHomeBlogSettings, events,
+  homeBlogHeading, setHomeBlogHeading, savingHomeBlog, handleSaveHomeBlogSettings, formError, events,
 }) {
   return (
         <>
@@ -388,6 +391,7 @@ export function BlogSettingsTab({
               Only categories with <strong>Show Posts on Portal Homepage Feed</strong> enabled appear on the main page.
             </p>
             <form onSubmit={handleSaveHomeBlogSettings}>
+              <FormError error={formError} />
               <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: homeBlogEnabled ? '.85rem' : '1rem', cursor: 'pointer', fontWeight: 600 }}>
                 <input
                   type="checkbox"
@@ -443,9 +447,9 @@ export function BlogSettingsTab({
                   </div>
                 </div>
               )}
-              <button type="submit" className="btn primary" disabled={savingHomeBlog}>
+              <BusyButton type="submit" className="btn primary" busy={savingHomeBlog}>
                 {savingHomeBlog ? 'Saving…' : 'Save Display Settings'}
-              </button>
+              </BusyButton>
             </form>
           </div>
 

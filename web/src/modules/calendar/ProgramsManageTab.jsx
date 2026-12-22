@@ -22,6 +22,11 @@ import { api, formatDate } from '../../core/api.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { changedFields, formPayload } from '../../core/formFields.js';
 import { useToast } from '../../core/toast.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import { usePageTitle } from '../../core/pageTitle.js';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { holdFocus } from '../agendas/holdFocus.js';
 
 const EMPTY_FORM = {
   title: '',
@@ -66,6 +71,10 @@ export default function ProgramsManageTab({ onCountChange }) {
   const [loadingRoster, setLoadingRoster] = useState(false);
   const [rosterError, setRosterError] = useState('');
   const [busyRegId, setBusyRegId] = useState(null);
+  const [saveErr, setSaveErr] = useState(null);
+  const formHeadingRef = useViewFocus(editingId);
+  const rosterHeadingRef = useViewFocus(rosterProg?.id);
+  usePageTitle(rosterProg ? `Roster: ${rosterProg.title}` : editingId ? `Edit: ${form.title}` : '');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   // The program as it was opened, so that saving sends only what was changed.
@@ -97,16 +106,18 @@ export default function ProgramsManageTab({ onCountChange }) {
     openedRef.current = null;
     setEditingId(null);
     setForm(EMPTY_FORM);
+    setSaveErr(null);
   }
 
   async function saveProgram(e) {
     e.preventDefault();
     if (saving) return;
     if (!form.no_limit && !(Number(form.capacity) >= 1)) {
-      showToast('Enter a capacity of at least 1, or choose "No limit"', 'error');
+      setSaveErr({ message: 'Enter a capacity of at least 1, or choose "No limit"', detail: [{ loc: ['body', 'capacity'], msg: 'Required' }] });
       return;
     }
     setSaving(true);
+    setSaveErr(null);
     try {
       const payload = toPayload(form);
       if (editingId) {
@@ -127,7 +138,7 @@ export default function ProgramsManageTab({ onCountChange }) {
       closeEditor();
       await loadPrograms();
     } catch (err) {
-      showToast(err.message || 'Failed to save program', 'error');
+      setSaveErr(err);
     } finally {
       setSaving(false);
     }
@@ -140,6 +151,7 @@ export default function ProgramsManageTab({ onCountChange }) {
   }
 
   async function deleteProgram(p) {
+    const restore = holdFocus();
     if (!(await confirmAction(`Delete program "${p.title}" and all its registrations?`))) return;
     try {
       await api(`/api/calendar/programs/${p.id}`, { method: 'DELETE' });
@@ -147,6 +159,7 @@ export default function ProgramsManageTab({ onCountChange }) {
       if (rosterProg?.id === p.id) setRosterProg(null);
       if (editingId === p.id) closeEditor();
       await loadPrograms();
+      restore();
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -178,6 +191,7 @@ export default function ProgramsManageTab({ onCountChange }) {
 
   async function updateRegistration(reg, patch) {
     if (busyRegId) return;
+    const restore = holdFocus();
     setBusyRegId(reg.id);
     try {
       const res = await api(`/api/calendar/programs/registrations/${reg.id}`, {
@@ -195,17 +209,18 @@ export default function ProgramsManageTab({ onCountChange }) {
       showToast(err.message, 'error');
     } finally {
       setBusyRegId(null);
+      restore();
     }
   }
 
   return (
     <div style={{ display: 'grid', gap: '1rem' }}>
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>{editingId ? 'Edit Program / Activity' : 'Create Program / Activity'}</h2>
+        <h2 ref={formHeadingRef} tabIndex={-1} style={{ marginTop: 0 }}>{editingId ? 'Edit Program / Activity' : 'Create Program / Activity'}</h2>
         <form onSubmit={saveProgram} style={{ display: 'grid', gap: '.65rem' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.65rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: '.65rem' }}>
             <div>
-              <label htmlFor="programsmanagetab-program-title" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Program Title *</label>
+              <label htmlFor="programsmanagetab-program-title" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Program Title (required)</label>
               <input id="programsmanagetab-program-title" style={{ width: '100%' }} required value={form.title} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, title: value })); }} placeholder="e.g. Youth Soccer Clinic" />
             </div>
             <div>
@@ -231,7 +246,7 @@ export default function ProgramsManageTab({ onCountChange }) {
               <input id="programsmanagetab-schedule-summary" style={{ width: '100%' }} value={form.schedule_summary} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, schedule_summary: value })); }} placeholder="e.g. Sat 9:00 AM - 11:00 AM" />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-start-date" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Start Date *</label>
+              <label htmlFor="programsmanagetab-start-date" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Start Date (required)</label>
               <input id="programsmanagetab-start-date" style={{ width: '100%' }} type="date" required value={form.start_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, start_date: value })); }} />
             </div>
             <div>
@@ -243,7 +258,7 @@ export default function ProgramsManageTab({ onCountChange }) {
               <input id="programsmanagetab-registration-deadline" style={{ width: '100%' }} type="date" value={form.registration_deadline} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, registration_deadline: value })); }} />
             </div>
             <div>
-              <label htmlFor="programsmanagetab-capacity" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Capacity *</label>
+              <label htmlFor="programsmanagetab-capacity" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Capacity (required unless no limit)</label>
               <input id="programsmanagetab-capacity" style={{ width: '100%' }} type="number" min={1} max={10000} required={!form.no_limit} disabled={form.no_limit} value={form.no_limit ? '' : form.capacity} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, capacity: value })); }} />
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.82rem', marginTop: '.25rem' }}>
                 <input type="checkbox" style={{ width: 'auto' }} checked={form.no_limit} onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, no_limit: checked })); }} />
@@ -271,10 +286,11 @@ export default function ProgramsManageTab({ onCountChange }) {
             <input type="checkbox" checked={!!form.is_public} onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, is_public: checked })); }} />
             Visible on public calendar &amp; recreation portal
           </label>
+          <FormError error={saveErr} fields={{ title: 'programsmanagetab-program-title', category: 'programsmanagetab-category', age_group: 'programsmanagetab-age-group', location: 'programsmanagetab-location', instructor: 'programsmanagetab-instructor', schedule_summary: 'programsmanagetab-schedule-summary', start_date: 'programsmanagetab-start-date', end_date: 'programsmanagetab-end-date', registration_deadline: 'programsmanagetab-registration-deadline', capacity: 'programsmanagetab-capacity', fee_amount: 'programsmanagetab-fee-amount', status: 'programsmanagetab-status', description: 'programsmanagetab-description' }} />
           <div className="actions">
-            <button type="submit" className="btn sm primary" disabled={saving}>
+            <BusyButton type="submit" className="btn sm primary" busy={saving}>
               {saving ? 'Saving…' : (editingId ? 'Save Changes' : 'Create Program')}
-            </button>
+            </BusyButton>
             {editingId && (
               <button type="button" className="btn sm" onClick={closeEditor}>
                 Cancel
@@ -329,11 +345,11 @@ export default function ProgramsManageTab({ onCountChange }) {
                     <td><span className={`badge ${p.status === 'open' ? 'active' : 'draft'}`}>{p.status}</span></td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
-                        <button type="button" className="btn sm primary" aria-label={`Roster (${p.enrolled_count + p.waitlist_count}): ${p.title}`} onClick={() => openRoster(p)}>
+                        <button type="button" className="btn sm primary" aria-label={`Roster (${p.enrolled_count + p.waitlist_count}): ${p.title}`} data-focus-key={`roster-${p.id}`} onClick={() => openRoster(p)}>
                           Roster ({p.enrolled_count + p.waitlist_count})
                         </button>
-                        <button type="button" className="btn sm" aria-label={`Edit program ${p.title || p.name}`} onClick={() => startEdit(p)}>Edit</button>
-                        <button type="button" className="btn sm danger" aria-label={`Delete program ${p.title || p.name}`} onClick={() => deleteProgram(p)}>Delete</button>
+                        <button type="button" className="btn sm" aria-label={`Edit program ${p.title || p.name}`} data-focus-key={`program-edit-${p.id}`} onClick={() => startEdit(p)}>Edit</button>
+                        <button type="button" className="btn sm danger" aria-label={`Delete program ${p.title || p.name}`} data-focus-group="program-delete" onClick={() => deleteProgram(p)}>Delete</button>
                       </div>
                     </td>
                   </tr>
@@ -357,9 +373,9 @@ export default function ProgramsManageTab({ onCountChange }) {
         <div className="card">
           <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem', marginBottom: '.75rem' }}>
             <div>
-              <h2 style={{ margin: 0 }}>Roster: {rosterProg.title}</h2>
+              <h2 ref={rosterHeadingRef} tabIndex={-1} style={{ margin: 0 }}>Roster: {rosterProg.title}</h2>
               <div className="muted" style={{ fontSize: '.84rem' }}>
-                Cancelling a confirmed participant automatically promotes the next waitlisted registrant.
+                Status and payment changes save at once. Cancelling a confirmed participant automatically promotes the next waitlisted registrant.
               </div>
             </div>
             <div style={{ display: 'flex', gap: '.5rem' }}>
@@ -371,7 +387,7 @@ export default function ProgramsManageTab({ onCountChange }) {
               >
                 Export CSV
               <span className="sr-only"> (opens in new tab)</span></a>
-              <button type="button" className="btn sm" onClick={() => setRosterProg(null)}>Close</button>
+              <button type="button" className="btn sm" aria-label={`Close roster: ${rosterProg.title}`} onClick={() => setRosterProg(null)}>Close</button>
             </div>
           </div>
 
@@ -414,8 +430,10 @@ export default function ProgramsManageTab({ onCountChange }) {
                       <td>
                         <select
                           aria-label={`Status for ${r.participant_name}`}
+                          title="Saves when changed"
+                          data-focus-key={`reg-status-${r.id}`}
                           value={r.status}
-                          disabled={busyRegId === r.id}
+                          aria-disabled={busyRegId === r.id || undefined}
                           onChange={(e) => updateRegistration(r, { status: e.target.value })}
                           style={{ width: 'auto' }}
                         >
@@ -441,8 +459,10 @@ export default function ProgramsManageTab({ onCountChange }) {
                       <td>
                         <select
                           aria-label={`Payment status for ${r.participant_name}`}
+                          title="Saves when changed"
+                          data-focus-key={`reg-pay-${r.id}`}
                           value={r.payment_status}
-                          disabled={busyRegId === r.id}
+                          aria-disabled={busyRegId === r.id || undefined}
                           onChange={(e) => updateRegistration(r, { payment_status: e.target.value })}
                           style={{ width: 'auto' }}
                         >

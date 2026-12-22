@@ -15,7 +15,7 @@
 
 """Generate a combined PDF agenda packet (Table of Contents + items + supporting docs)."""
 import base64
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable
 import csv
 import html
 import io
@@ -23,21 +23,18 @@ from itertools import islice
 import logging
 import re
 import zipfile
-from defusedxml import ElementTree as ET
 
 from openpyxl import load_workbook
 from PIL import Image as PILImage
-from pypdf import PdfWriter
-from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStringObject
 
 from ..pdf_ua import normalize_pdf_text
+from .office_html import Budget, docx_html, pptx_slide_html
 
 logger = logging.getLogger(__name__)
 
 PILImage.MAX_IMAGE_PIXELS = 25_000_000
 _MAX_IMAGE_DIM = (2000, 2000)
 
-_W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _MAX_XML_MEMBER_BYTES = 10 * 1024 * 1024
 _MAX_ZIP_TOTAL_BYTES = 25 * 1024 * 1024
 _MAX_ZIP_MEMBERS = 500
@@ -45,12 +42,16 @@ _MAX_PPTX_SLIDES = 150
 _MAX_SPREADSHEET_SHEETS = 10
 _MAX_TABLE_ROWS = 1000
 _MAX_CELL_CHARS = 1000
-_MAX_TABLE_COLS = 10  # keeps columns readable on letter width
+_MAX_TABLE_COLS = 60
+_MAX_TABLE_CELLS = 10_000  # per table, and per Word or PowerPoint file
 _MAX_SCANNED_ROWS = 5000  # blank rows count too
 _MAX_TEXT_CHARS = 300_000
 _MAX_TEXT_LINES = 10_000
 _MAX_XML_NODES = 2_000_000
+_MAX_IMAGE_CHARS = 30_000_000  # pictures copied out of one Word or PowerPoint file, as base64
 _SHORTENED_NOTE = "(Shortened here. Open the original attachment to read all of it.)"
+_LONG_DESCRIPTION_CHARS = 150
+_COLS_PER_TABLE = 8
 
 
 def _read_zip_xml(zf: zipfile.ZipFile, name: str) -> bytes:
@@ -91,28 +92,11 @@ def _validate_zip_archive_budget(
             total += len(chunk)
 
 
-def _extract_docx_paragraphs(data: bytes) -> list[str]:
-    """Extract plain text paragraphs from a .docx ZIP archive."""
-    _validate_zip_archive_budget(data)
-    with zipfile.ZipFile(io.BytesIO(data)) as zf:
-        xml_bytes = _read_zip_xml(zf, "word/document.xml")
-    return _limit_text(_xml_paragraphs(ET.fromstring(xml_bytes), _W_NS))
-
-
-def _xml_paragraphs(root, ns: str) -> Iterator[str]:
-    """Text of each paragraph. Nested paragraphs are read again inside their parent, so the work is counted."""
-    visited = 0
-    for p in root.iter(f"{ns}p"):
-        texts = []
-        for node in p.iter():
-            visited += 1
-            if visited > _MAX_XML_NODES:
-                raise ValueError("Document structure is too complex")
-            if node.tag == f"{ns}t" and node.text:
-                texts.append(node.text)
-        line = "".join(texts).strip()
-        if line:
-            yield line
+def _office_budget() -> Budget:
+    return Budget(
+        nodes=_MAX_XML_NODES, chars=_MAX_TEXT_CHARS, lines=_MAX_TEXT_LINES, cells=_MAX_TABLE_CELLS,
+        image_chars=_MAX_IMAGE_CHARS, note=_SHORTENED_NOTE,
+    )
 
 
 def _limit_text(blocks: Iterable[str]) -> list[str]:
@@ -147,6 +131,7 @@ def _row_cells(row: Iterable) -> list[str]:
 def _collect_table_rows(rows: Iterable[Iterable]) -> tuple[list[list[str]], bool]:
     """Rows with content, reading a limited number of them. The flag tells whether reading stopped early."""
     kept: list[list[str]] = []
+    width = 0
     for scanned, row in enumerate(rows):
         if scanned >= _MAX_SCANNED_ROWS:
             return kept, True
@@ -154,8 +139,23 @@ def _collect_table_rows(rows: Iterable[Iterable]) -> tuple[list[list[str]], bool
         if any(c.strip() for c in cells):
             if len(kept) >= _MAX_TABLE_ROWS:
                 return kept, True
+            width = max(width, max(i + 1 for i, c in enumerate(cells) if c.strip()))
+            if (len(kept) + 1) * width > _MAX_TABLE_CELLS:
+                return kept, True
             kept.append(cells)
     return kept, False
+
+
+def _render_docx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
+    """Convert a .docx keeping headings, lists, tables with header rows and image alt text."""
+    top = int(heading_tag[1]) if heading_tag in ("h2", "h3", "h4") else 2
+    try:
+        _validate_zip_archive_budget(data)
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            return docx_html(zf, _read_zip_xml, _image_bytes_to_png_b64, top_level=top, budget=_office_budget())
+    except Exception:
+        logger.warning("Unable to read DOCX contents for agenda PDF", exc_info=True)
+        return "<p>[Unable to read DOCX contents. Ask the City Clerk for the original file.]</p>"
 
 
 def _esc(text: str) -> str:
@@ -175,18 +175,6 @@ def _format_time(val: str | None) -> str:
             h12 = hh % 12 or 12
             return f"{h12}:{mm:02d} {ampm}"
     return s
-
-
-def apply_pdf_accessibility_metadata(writer: PdfWriter, title: str, lang: str = "en-US") -> None:
-    """Attach PDF /Title, /DisplayDocTitle, and /Lang metadata for WCAG 2.4.2 & 3.1.1."""
-    clean_title = (title or "DocketHall Document").strip()
-    writer.add_metadata({"/Title": clean_title})
-    writer._root_object.update({
-        NameObject("/Lang"): TextStringObject(lang),
-        NameObject("/ViewerPreferences"): DictionaryObject({
-            NameObject("/DisplayDocTitle"): BooleanObject(True),
-        }),
-    })
 
 
 def _html_to_pdf_bytes(
@@ -236,6 +224,11 @@ def _html_to_pdf_bytes(
     .badge-rev {{ color: #b45309; font-weight: bold; }}
     .badge-add {{ color: #1d4ed8; font-weight: bold; }}
     .logo {{ max-width: 2.2in; max-height: 1.1in; margin-bottom: 6pt; }}
+    .att-table {{ border-collapse: collapse; width: 100%; margin: 6pt 0; font-size: 8pt; table-layout: auto; }}
+    .att-table th, .att-table td {{ border: 0.5pt solid #cbd5e1; padding: 2pt 4pt; text-align: left; vertical-align: top; overflow-wrap: anywhere; }}
+    .att-table p {{ margin: 0; }}
+    .att-table caption {{ text-align: left; font-weight: bold; }}
+    .toc a::after {{ content: " (page " target-counter(attr(href url), page) ")"; }}
     .draft-watermark {{
       position: fixed;
       top: 42%;
@@ -313,56 +306,12 @@ def _agenda_header_html(agenda: dict, prefs: dict, logo_bytes: bytes | None) -> 
     return "\n".join(p for p in parts if p)
 
 
-def _render_item_cover(agenda: dict, item: dict, prefs: dict) -> bytes:
-    prefix_parts = [p for p in [prefs.get("city_name"), agenda.get("body")] if p]
-    if item.get("section"):
-        prefix_parts.append(item["section"])
-    prefix = " — ".join(_esc(p) for p in prefix_parts)
-    kicker = f"{prefix} — AGENDA ITEM {item['position']}" if prefix else f"AGENDA ITEM {item['position']}"
-    rev_tag = ""
-    if item.get("revision_status") == "revised":
-        rev_tag = ' <span class="badge-rev">[REVISED]</span>'
-    elif item.get("revision_status") == "addendum":
-        rev_tag = ' <span class="badge-add">[ADDENDUM]</span>'
-    parts = [
-        f'<p class="kicker" style="margin-top: 0.6in;">{kicker}</p>',
-        f'<h1>{_esc(item["title"])}{rev_tag}</h1>',
-    ]
-    if item.get("description"):
-        parts.append(f'<p>{_esc_multiline(item["description"])}</p>')
-    for lbl, key in (
-        ("Presenter", "presenter"),
-        ("Recommended Motion", "recommended_motion"),
-        ("Fiscal Impact", "fiscal_impact"),
-    ):
-        if item.get(key):
-            parts.append(f'<p><strong>{_esc(lbl)}:</strong> {_esc_multiline(item[key])}</p>')
-    docs = item.get("documents", [])
-    if docs:
-        parts.append("<h2>Supporting Documents</h2><ul>")
-        for d in docs:
-            parts.append(f'<li>{item["position"]}.{d["position"]} {_esc(d["title"])} [{_esc(d["doc_type"])}]</li>')
-        parts.append("</ul>")
-    else:
-        parts.append("<p>No supporting documents attached.</p>")
-    return _html_to_pdf_bytes("\n".join(parts), title=f"Item {item['position']}: {item['title']}", include_page_numbers=False)
-
-
 def _render_docx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     parts = [
         f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>',
         f'<p class="meta">Source file: {_esc(doc["filename"])}</p>',
+        _render_docx_body_html(data, heading_tag="h2"),
     ]
-    try:
-        paras = _extract_docx_paragraphs(data)
-    except Exception:
-        logger.warning("Unable to read DOCX contents for agenda PDF", exc_info=True)
-        paras = ["[Unable to read DOCX contents]"]
-    if not paras:
-        parts.append("<p>(Empty document)</p>")
-    else:
-        for p in paras:
-            parts.append(f"<p>{_esc(p)}</p>")
     return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
@@ -377,7 +326,17 @@ def _render_text_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
-def _render_table_html(rows: list[list[str]], empty_msg: str, *, truncated: bool = False) -> str:
+def _header_row_index(rows: list[list[str]]) -> int:
+    """Skip report titles above a table: the header is the first row with most of its cells filled."""
+    counts = [sum(1 for c in r if c.strip()) for r in rows[:20]]
+    needed = max(2, -(-max(counts) * 3 // 5))
+    return next((i for i, n in enumerate(counts) if n >= needed), 0)
+
+
+def _render_table_html(
+    rows: list[list[str]], empty_msg: str, *, truncated: bool = False, wider: bool = False
+) -> str:
+    """Render every column that was read; wide tables are split, repeating the first column in each part."""
     trimmed = [r for r in rows if any(str(c or "").strip() for c in r)]
     if not trimmed:
         return f"<p>{_esc(empty_msg)}</p>"
@@ -385,23 +344,37 @@ def _render_table_html(rows: list[list[str]], empty_msg: str, *, truncated: bool
         trimmed = trimmed[:_MAX_TABLE_ROWS]
         truncated = True
     trimmed = [_row_cells(r) for r in trimmed]
-    max_cols = max(len(r) for r in trimmed)
-    header = trimmed[0] + [""] * (max_cols - len(trimmed[0]))
-    thead = "".join(f'<th scope="col">{_esc(c)}</th>' for c in header)
-    body_rows = []
-    for row in trimmed[1:]:
-        padded = row + [""] * (max_cols - len(row))
-        cells = "".join(f'<td>{_esc(c)}</td>' for c in padded)
-        body_rows.append(f"<tr>{cells}</tr>")
-    tbl = (
-        '<table style="border-collapse:collapse;width:100%;margin:6pt 0;font-size:8pt;">'
-        f"<thead><tr>{thead}</tr></thead>"
-        f"<tbody>{''.join(body_rows)}</tbody>"
-        "</table>"
-    )
+    max_cols = max(i + 1 for r in trimmed for i, c in enumerate(r) if c.strip())
+    cells = [r[:max_cols] + [""] * max(0, max_cols - len(r)) for r in trimmed]
+    start = _header_row_index(cells)
+    parts = [f"<p>{_esc(' '.join(c for c in r if c.strip()))}</p>" for r in cells[:start]]
+    header, body = cells[start], cells[start + 1:]
+
+    if max_cols <= _COLS_PER_TABLE:
+        groups = [list(range(max_cols))]
+    else:
+        step = _COLS_PER_TABLE - 1
+        groups = [[0, *range(i, min(i + step, max_cols))] for i in range(1, max_cols, step)]
+    for columns in groups:
+        caption = (
+            f"<caption>Columns {columns[1] + 1} to {columns[-1] + 1} of {max_cols}</caption>"
+            if len(groups) > 1 else ""
+        )
+        thead = "".join(f'<th scope="col">{_esc(header[i])}</th>' for i in columns)
+        tbody = "".join("<tr>" + "".join(f"<td>{_esc(row[i])}</td>" for i in columns) + "</tr>" for row in body)
+        parts.append(
+            f'<table class="att-table">{caption}<thead><tr>{thead}</tr></thead>'
+            + (f"<tbody>{tbody}</tbody>" if tbody else "")
+            + "</table>"
+        )
+    if wider:
+        parts.append(
+            f"<p><strong>Only the first {_MAX_TABLE_COLS} columns are shown. "
+            "Ask the City Clerk for the original file.</strong></p>"
+        )
     if truncated:
-        tbl += f"<p>(Table truncated to first {len(trimmed)} rows)</p>"
-    return tbl
+        parts.append(f"<p>(Table truncated to first {len(trimmed)} rows)</p>")
+    return "".join(parts)
 
 
 def _render_xlsx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
@@ -409,6 +382,13 @@ def _render_xlsx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
     parts: list[str] = []
     try:
         _validate_zip_archive_budget(data)
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            graphics = sum(1 for n in zf.namelist() if n.startswith(("xl/media/", "xl/charts/chart")))
+        if graphics:
+            parts.append(
+                f"<p><strong>Not shown here: {graphics} image(s) or chart(s). "
+                "Ask the City Clerk for the original file.</strong></p>"
+            )
         wb = load_workbook(io.BytesIO(data), data_only=True, read_only=True)
         try:
             sheet_names = list(wb.sheetnames)
@@ -420,7 +400,8 @@ def _render_xlsx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
                 rows, rows_truncated = _collect_table_rows(
                     ws.iter_rows(max_row=_MAX_SCANNED_ROWS + 1, max_col=_MAX_TABLE_COLS, values_only=True)
                 )
-                parts.append(_render_table_html(rows, "(Empty sheet)", truncated=rows_truncated))
+                wider = (ws.max_column or 0) > _MAX_TABLE_COLS
+                parts.append(_render_table_html(rows, "(Empty sheet)", truncated=rows_truncated, wider=wider))
             if sheets_truncated:
                 parts.append(f"<p>(Workbook truncated to first {_MAX_SPREADSHEET_SHEETS} sheets)</p>")
         finally:
@@ -443,7 +424,11 @@ def _render_xlsx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
 def _render_csv_body_html(data: bytes) -> str:
     text = data.decode("utf-8", errors="replace")
     rows, rows_truncated = _collect_table_rows(csv.reader(io.StringIO(text)))
-    return _render_table_html(rows, "(Empty CSV)", truncated=rows_truncated)
+    wider = any(
+        any(c.strip() for c in row[_MAX_TABLE_COLS:])
+        for row in islice(csv.reader(io.StringIO(text)), _MAX_SCANNED_ROWS)
+    )
+    return _render_table_html(rows, "(Empty CSV)", truncated=rows_truncated, wider=wider)
 
 
 def _render_csv_pdf(item: dict, doc: dict, data: bytes) -> bytes:
@@ -456,7 +441,6 @@ def _render_csv_pdf(item: dict, doc: dict, data: bytes) -> bytes:
 
 
 def _render_pptx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
-    _A_NS = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
     tag = heading_tag if heading_tag in ("h2", "h3", "h4") else "h2"
     parts: list[str] = []
     try:
@@ -470,14 +454,9 @@ def _render_pptx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
             slides = slides[:_MAX_PPTX_SLIDES]
             if not slides:
                 parts.append("<p>(No slides found)</p>")
-            for idx, name in enumerate(slides, start=1):
-                parts.append(f"<{tag}>Slide {idx}</{tag}>")
-                root = ET.fromstring(_read_zip_xml(zf, name))
-                lines = _limit_text(_xml_paragraphs(root, _A_NS))
-                if not lines:
-                    parts.append("<p>(No text on slide)</p>")
-                else:
-                    parts.append("<ul>" + "".join(f"<li>{_esc(ln)}</li>" for ln in lines) + "</ul>")
+            parts.extend(pptx_slide_html(
+                zf, _read_zip_xml, _image_bytes_to_png_b64, slides, heading_tag=tag, budget=_office_budget()
+            ))
             if slides_truncated:
                 parts.append(f"<p>(Presentation truncated to first {_MAX_PPTX_SLIDES} slides)</p>")
     except Exception:
@@ -495,15 +474,24 @@ def _render_pptx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     return _html_to_pdf_bytes("\n".join(parts), title=doc["title"], include_page_numbers=False)
 
 
+def _image_attachment_html(doc: dict, data: bytes, style: str = "max-width:100%;max-height:8in;") -> str:
+    """The attached picture with the staff-written description as its alt text."""
+    b64 = _image_bytes_to_png_b64(data)
+    description = (doc.get("alt_text") or "").strip()
+    alt = description or f"{doc.get('title') or doc.get('filename') or 'Attached image'} (no description provided)"
+    out = f'<p><img src="data:image/png;base64,{b64}" alt="{_esc(alt)}" style="{style}" /></p>'
+    if len(description) > _LONG_DESCRIPTION_CHARS:  # maps and flyers: sighted readers benefit too
+        out += f"<p><strong>Description:</strong> {_esc_multiline(description)}</p>"
+    return out
+
+
 def _render_image_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     parts = [
         f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>',
         f'<p class="meta">Image: {_esc(doc["filename"])}</p>',
     ]
     try:
-        b64 = _image_bytes_to_png_b64(data)
-        alt = _esc(doc["title"] or doc["filename"] or "Attached image")
-        parts.append(f'<p><img src="data:image/png;base64,{b64}" alt="{alt}" style="max-width:6.8in;max-height:8.2in;" /></p>')
+        parts.append(_image_attachment_html(doc, data, "max-width:6.8in;max-height:8.2in;"))
     except Exception:
         logger.warning("Unable to embed image attachment for agenda PDF", exc_info=True)
         parts.append("<p>[Unable to embed image attachment]</p>")

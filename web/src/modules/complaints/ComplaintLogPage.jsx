@@ -24,6 +24,8 @@ import { LoadError, LoadMore } from '../records/shared/ListStatus.jsx';
 import { useDetailFromUrl } from '../records/shared/useDetailFromUrl.js';
 import { usePagedList } from '../records/shared/usePagedList.js';
 import { COMPLAINT_STATUSES, StatusBadge } from './constants.jsx';
+import { usePageTitle } from '../../core/pageTitle.js';
+import { useViewFocus } from '../../core/useViewFocus.js';
 
 const LOG_PAGE_SIZE = 100;
 
@@ -45,6 +47,9 @@ export default function ComplaintLogPage({ initialId = null }) {
   const log = usePagedList(loadPage, { pageSize: LOG_PAGE_SIZE, delay: q ? 150 : 0 });
   const { items } = log;
   const pg = usePagination(items, 25);
+
+  const detailHeadingRef = useViewFocus(selected?.id);
+  usePageTitle(selected ? selected.complaint_number : '');
 
   function selectCase(c, pushUrl = true) {
     setSelected(c);
@@ -132,7 +137,7 @@ export default function ComplaintLogPage({ initialId = null }) {
                     }}
                   >
                     <td style={{ padding: '8px 6px', whiteSpace: 'nowrap', fontWeight: 500 }}>
-                      <button type="button" className="link-btn" onClick={(e) => { e.stopPropagation(); selectCase(c); }}>
+                      <button type="button" className="link-btn" data-focus-key={`log-${c.id}`} onClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); selectCase(c); }}>
                         {c.complaint_number}
                       </button>
                     </td>
@@ -177,7 +182,7 @@ export default function ComplaintLogPage({ initialId = null }) {
         {selected && (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ margin: 0 }}>{selected.complaint_number}</h2>
+              <h2 ref={detailHeadingRef} tabIndex={-1} style={{ margin: 0 }}>{selected.complaint_number}</h2>
               <button type="button" className="btn sm" onClick={() => selectCase(null)}>
                 Close
               </button>

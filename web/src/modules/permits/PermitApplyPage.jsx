@@ -21,6 +21,8 @@ import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js
 import { useToast } from '../../core/toast.jsx';
 import CustomFieldsRenderer from './CustomFieldsRenderer.jsx';
 import ParcelAutocompleteInput from './ParcelAutocompleteInput.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 
 /** Types with upfront pricing charge the category's base fee, whatever the item lists. */
 const chargesBaseFee = (type) => (
@@ -36,6 +38,7 @@ function applicationFeeText(type, use) {
 }
 
 export default function PermitApplyPage({ initialTypeId = null, initialUseId = null, onNavigate, me = null }) {
+  const keepRef = useKeepFocus();
   const initialContact = useMemo(() => loadKnownContact(me), [me]);
   const [catalog, setCatalog] = useState({ settings: {}, types: [], uses: [] });
   const [typeId, setTypeId] = useState('');
@@ -321,7 +324,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
   };
 
   return (
-    <section id="section-permits-apply">
+    <section ref={keepRef} id="section-permits-apply">
       <div className="between" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>
           {draftId ? `Resume Draft ${draftNumber}` : 'Apply for a Permit'}
@@ -458,7 +461,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
         <form onSubmit={handleSubmit}>
           <div className="row" style={{ marginBottom: '.85rem' }}>
             <div className="field" style={{ flex: 1, minWidth: '220px' }}>
-              <label htmlFor="permit-type-sel">Permit Type</label>
+              <label htmlFor="permit-type-sel">Permit Type (required)</label>
               <select
                 id="permit-type-sel"
                 required
@@ -476,7 +479,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
               </select>
             </div>
             <div className="field" style={{ flex: 2, minWidth: '260px' }}>
-              <label htmlFor="permit-use-sel">Permit Application / Use</label>
+              <label htmlFor="permit-use-sel">Permit Application / Use (required)</label>
               <select id="permit-use-sel" required value={useId} onChange={(e) => setUseId(e.target.value)}>
                 {availableUses.map(u => (
                   <option key={u.id} value={u.id}>{u.name}{!chargesBaseFee(selectedType) && u.fee_amount ? ` (${u.fee_amount})` : ''}</option>
@@ -529,18 +532,18 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
 
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 2, minWidth: '220px' }}>
-              <label htmlFor="perm-app-name">Applicant Full Name *</label>
+              <label htmlFor="perm-app-name">Applicant Full Name (required)</label>
               <input id="perm-app-name" autoComplete="name" required value={applicantName} onChange={(e) => setApplicantName(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '180px' }}>
-              <label htmlFor="perm-app-email">Email{isReq('applicant_email') ? ' *' : ''}</label>
+              <label htmlFor="perm-app-email">Email{isReq('applicant_email') ? ' *' : ''} (required)</label>
               <input id="perm-app-email" type="email" autoComplete="email" required={isReq('applicant_email')} value={applicantEmail} onChange={(e) => setApplicantEmail(e.target.value)} aria-describedby="perm-app-email-help" />
               <span id="perm-app-email-help" className="muted" style={{ fontSize: '.78rem' }}>
                 Email updates go to your account&rsquo;s verified address.
               </span>
             </div>
             <div className="field" style={{ flex: 1, minWidth: '160px' }}>
-              <label htmlFor="perm-app-phone">Phone{isReq('applicant_phone') ? ' *' : ''}</label>
+              <label htmlFor="perm-app-phone">Phone{isReq('applicant_phone') ? ' *' : ''} (required)</label>
               <input id="perm-app-phone" type="tel" autoComplete="tel" required={isReq('applicant_phone')} value={applicantPhone} onChange={(e) => setApplicantPhone(e.target.value)} />
             </div>
           </div>
@@ -548,7 +551,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 2, minWidth: '240px' }}>
               <label htmlFor="perm-prop-addr">
-                {isAnnualLicense ? 'Location / Rack / Resident Address' : 'Land Address'}{isReq('property_address') ? ' *' : ' (optional)'}
+                {isAnnualLicense ? 'Location / Rack / Resident Address' : 'Land Address'}{isReq('property_address') ? ' *' : ' (optional)'} (required)
               </label>
               <input
                 id="perm-prop-addr"
@@ -559,11 +562,11 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
               />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '150px' }}>
-              <label htmlFor="perm-bldg">{isAnnualLicense ? 'Beach / Zone' : 'Building Name'}{isReq('building_name') ? ' *' : ''}</label>
+              <label htmlFor="perm-bldg">{isAnnualLicense ? 'Beach / Zone' : 'Building Name'}{isReq('building_name') ? ' *' : ''} (required)</label>
               <input id="perm-bldg" required={isReq('building_name')} value={buildingName} onChange={(e) => setBuildingName(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '120px' }}>
-              <label htmlFor="perm-suite">{isAnnualLicense ? 'Rack / Slot / Tag #' : 'Suite / Unit ID'}{isReq('suite_name') ? ' *' : ''}</label>
+              <label htmlFor="perm-suite">{isAnnualLicense ? 'Rack / Slot / Tag #' : 'Suite / Unit ID'}{isReq('suite_name') ? ' *' : ''} (required)</label>
               <input id="perm-suite" required={isReq('suite_name')} value={suiteName} onChange={(e) => setSuiteName(e.target.value)} />
             </div>
           </div>
@@ -589,12 +592,12 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
             <>
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 1, minWidth: '160px' }}>
-                  <label htmlFor="perm-parcel">Parcel Number{isReq('parcel_id') ? ' *' : ''}</label>
+                  <label htmlFor="perm-parcel">Parcel Number{isReq('parcel_id') ? ' *' : ''} (required)</label>
                   <input id="perm-parcel" required={isReq('parcel_id')} value={parcelId} onChange={(e) => setParcelId(e.target.value)} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: '180px' }}>
                   <div className="between" style={{ gap: '.5rem', marginBottom: '.25rem' }}>
-                    <label htmlFor="perm-owner" style={{ margin: 0 }}>Owner Name{isReq('owner_name') ? ' *' : ''}</label>
+                    <label htmlFor="perm-owner" style={{ margin: 0 }}>Owner Name{isReq('owner_name') ? ' *' : ''} (required)</label>
                     {(applicantName.trim() || initialContact.name) && ownerName.trim() !== (applicantName.trim() || initialContact.name) && (
                       <button
                         type="button"
@@ -609,21 +612,21 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                   <input id="perm-owner" autoComplete="name" required={isReq('owner_name')} value={ownerName} onChange={(e) => setOwnerName(e.target.value)} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: '150px' }}>
-                  <label htmlFor="perm-value">Estimated Project Value{isReq('estimated_value') ? ' *' : ''}</label>
+                  <label htmlFor="perm-value">Estimated Project Value{isReq('estimated_value') ? ' *' : ''} (required)</label>
                   <input id="perm-value" required={isReq('estimated_value')} placeholder="e.g. $15,000" value={estValue} onChange={(e) => setEstValue(e.target.value)} />
                 </div>
               </div>
 
               {!isReq('contractor_name') && !isReq('contractor_license') && (
                 <div className="actions" role="group" aria-label="Work performed by" style={{ marginBottom: '.65rem' }}>
-                  <button
+                  <button aria-pressed={performedBy === 'contractor'}
                     type="button"
                     className={`btn sm${performedBy === 'contractor' ? ' primary' : ''}`}
                     onClick={() => setPerformedBy('contractor')}
                   >
                     Performed by Contractor
                   </button>
-                  <button
+                  <button aria-pressed={performedBy === 'owner'}
                     type="button"
                     className={`btn sm${performedBy === 'owner' ? ' primary' : ''}`}
                     onClick={() => {
@@ -646,7 +649,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                     <div style={{ marginBottom: '.75rem' }}>
                       <div className="between" style={{ marginBottom: '.25rem', gap: '.5rem', flexWrap: 'wrap' }}>
                         <label htmlFor="perm-contractor-select" style={{ margin: 0 }}>
-                          Select Registered Contractor{isReq('contractor_name') || isReq('contractor_license') ? ' *' : ''}
+                          Select Registered Contractor{isReq('contractor_name') || isReq('contractor_license') ? ' *' : ''} (required)
                         </label>
                         <button
                           type="button"
@@ -743,11 +746,11 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                       )}
                       <div className="row">
                         <div className="field" style={{ flex: 1, minWidth: '200px' }}>
-                          <label htmlFor="perm-contractor">Contractor Name{isReq('contractor_name') ? ' *' : ' (if applicable)'}</label>
+                          <label htmlFor="perm-contractor">Contractor Name{isReq('contractor_name') ? ' *' : ' (if applicable)'} (required)</label>
                           <input id="perm-contractor" required={isReq('contractor_name')} value={contractorName} onChange={(e) => setContractorName(e.target.value)} />
                         </div>
                         <div className="field" style={{ flex: 1, minWidth: '180px' }}>
-                          <label htmlFor="perm-license">Contractor State License #{isReq('contractor_license') ? ' *' : ''}</label>
+                          <label htmlFor="perm-license">Contractor State License #{isReq('contractor_license') ? ' *' : ''} (required)</label>
                           <input
                             id="perm-license"
                             required={isReq('contractor_license')}
@@ -793,7 +796,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
 
           <div className="field" style={{ marginBottom: '.85rem' }}>
             <label htmlFor="perm-desc">
-              {isAnnualLicense ? 'Vessel / Item Details (make, color, length, notes)' : 'Project Description / Scope of Work'}{isReq('project_description') ? ' *' : ''}
+              {isAnnualLicense ? 'Vessel / Item Details (make, color, length, notes)' : 'Project Description / Scope of Work'}{isReq('project_description') ? ' *' : ''} (required)
             </label>
             <textarea
               id="perm-desc"
@@ -866,17 +869,18 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
           </label>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.6rem' }}>
-            <button type="submit" className="btn primary" disabled={submitting || selectedType?.sold_by_spot}>
+            <BusyButton type="submit" className="btn primary" busy={submitting} unavailable={selectedType?.sold_by_spot}>
               {submitting ? 'Submitting…' : 'Submit Permit Application'}
-            </button>
-            <button
+            </BusyButton>
+            <BusyButton
               type="button"
               className="btn"
-              disabled={submitting || selectedType?.sold_by_spot}
+              busy={submitting}
+              unavailable={selectedType?.sold_by_spot}
               onClick={() => saveOrSubmit(true)}
             >
               {submitting ? 'Saving…' : 'Save Draft'}
-            </button>
+            </BusyButton>
           </div>
           {err && <div className="error-msg" role="alert">{err}</div>}
         </form>

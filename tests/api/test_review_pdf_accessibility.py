@@ -31,7 +31,10 @@ from app import (  # pdf_check first, the order the application loads them in
 from app.db import pool
 
 REASON = "Test upload of an untagged file"
-CHECKLIST = {"numbers_dates_checked": True, "headings_tables_order_checked": True, "alt_text_checked": True}
+CHECKLIST = {
+    "numbers_dates_checked": True, "headings_tables_order_checked": True, "alt_text_checked": True,
+    "keep_pdf_reason": "Signed original that cannot be re-created",
+}
 
 
 def text_pdf(text: str, lang: str = "") -> bytes:

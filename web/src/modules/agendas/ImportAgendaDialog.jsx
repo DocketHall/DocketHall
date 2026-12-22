@@ -20,6 +20,8 @@ import { api } from '../../core/api.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import LoadError from './LoadError.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import { holdFocus } from './holdFocus.js';
 
 export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onImported }) {
   const [others, setOthers] = useState([]);
@@ -67,6 +69,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
 
   const importHere = async (path, body, label) => {
     if (busy) return;
+    const restore = holdFocus();
     setBusy(true);
     try {
       await api(`/api/agendas/${source.id}/${path}`, {
@@ -76,6 +79,8 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
       showToast(`${body.copy ? 'Copied' : 'Moved'} ${label} here`, 'ok');
       await onImported?.();
       setReloads(n => n + 1);
+      // The moved row disappears once the source list has reloaded.
+      setTimeout(restore, 300);
     } catch (error) {
       showToast(error.message, 'error');
     } finally {
@@ -112,9 +117,9 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
         <label htmlFor="import-source-agenda">Source Agenda</label>
         <select
           id="import-source-agenda"
-          disabled={busy}
+          aria-disabled={busy || undefined}
           value={sourceId}
-          onChange={(e) => setSourceId(e.target.value)}
+          onChange={(e) => { if (!busy) setSourceId(e.target.value); }}
         >
           {!others.length ? (
             <option value="">(No other agendas available)</option>
@@ -137,15 +142,17 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
                 <strong>Section: {secName} ({secItems.length})</strong>
                 <div className="actions">
                   {[false, true].map(copy => (
-                    <button
+                    <BusyButton
                       key={String(copy)}
                       type="button"
                       className={copy ? 'btn sm' : 'btn sm primary'}
-                      disabled={busy}
+                      aria-label={`${copy ? 'Copy' : 'Move'} Section Here: ${secName}`}
+                      data-focus-group={`import-section-${copy}`}
+                      busy={busy}
                       onClick={() => importHere('sections/move', { section: secName, copy }, `section "${secName}"`)}
                     >
                       {copy ? 'Copy Section Here' : 'Move Section Here'}
-                    </button>
+                    </BusyButton>
                   ))}
                 </div>
               </div>
@@ -155,15 +162,17 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
                 <span>{it.position}. {it.title}</span>
                 <div className="actions">
                   {[false, true].map(copy => (
-                    <button
+                    <BusyButton
                       key={String(copy)}
                       type="button"
                       className="btn sm"
-                      disabled={busy}
+                      aria-label={`${copy ? 'Copy' : 'Move'} Here: ${it.title}`}
+                      data-focus-group={`import-item-${copy}`}
+                      busy={busy}
                       onClick={() => importHere(`items/${it.id}/move`, { copy }, `"${it.title}"`)}
                     >
                       {copy ? 'Copy Here' : 'Move Here'}
-                    </button>
+                    </BusyButton>
                   ))}
                 </div>
               </div>

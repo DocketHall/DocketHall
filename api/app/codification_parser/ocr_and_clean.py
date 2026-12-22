@@ -21,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime
 import io
+import logging
 import math
 import os
 import re
@@ -35,6 +36,7 @@ MAX_OCR_SECONDS = float(os.environ.get("MAX_OCR_SECONDS", "120"))
 OCR_SLOT_WAIT_SECONDS = float(os.environ.get("OCR_SLOT_WAIT_SECONDS", "30"))
 _MAX_OCR_PIXEL_SIDE = 3500
 _MAX_OCR_PIXEL_AREA = 12_000_000
+logger = logging.getLogger(__name__)
 _DEFAULT_OCR_DPI = 200
 
 _PAGE_HDR_PATTERNS = [
@@ -281,11 +283,127 @@ def _build_tesseract_env() -> dict[str, str]:
     return env
 
 
-def _ocr_single_image(png_path: str, timeout: int = 45) -> str:
-    """Run tesseract on one rendered page. The caller must already hold the document's OCR slot."""
+# Tesseract language packs by the primary subtag of a document's language
+_TESSERACT_LANGS = {"en": "eng", "es": "spa", "fr": "fra", "de": "deu", "pt": "por", "vi": "vie", "so": "som", "hmn": "hmn"}
+_LOW_CONFIDENCE_PAGE = 70.0
+_NOISE_WORD_CONFIDENCE = 30.0
+
+
+def tesseract_language(tag: str) -> str:
+    """The installed tesseract language for a document language tag such as ``es-US``."""
+    code = _TESSERACT_LANGS.get((tag or "").split("-")[0].split("_")[0].strip().lower(), "eng")
+    if code == "eng":
+        return code
     try:
         proc = subprocess.run(
-            ["tesseract", png_path, "stdout", "-l", "eng", "--psm", "6"],
+            ["tesseract", "--list-langs"],
+            capture_output=True, text=True, timeout=10, env=_build_tesseract_env(), check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return "eng"
+    return code if code in proc.stdout.split() else "eng"
+
+
+def _erase_ruling_lines(png_path: str) -> None:
+    """Whiten long straight rules: tesseract drops whole table rows that are boxed in by them."""
+    try:
+        from PIL import Image
+
+        with Image.open(png_path) as opened:
+            img = opened.convert("L")
+        dpi_px = max(img.size) / 11.0  # pixels per inch on a letter-sized page
+
+        def sweep(image, min_run: int):
+            width, height = image.size
+            src = image.tobytes()
+            data = bytearray(src)
+            run = re.compile(rb"[\x00-\xa0]{%d,}" % min_run)
+            for y in range(height):
+                for m in run.finditer(src, y * width, (y + 1) * width):
+                    data[m.start():m.end()] = b"\xff" * (m.end() - m.start())
+            return Image.frombytes("L", (width, height), bytes(data))
+
+        img = sweep(img, max(60, int(dpi_px * 0.5)))
+        img = sweep(img.transpose(Image.Transpose.TRANSPOSE), max(50, int(dpi_px * 0.4))).transpose(Image.Transpose.TRANSPOSE)
+        img.save(png_path)
+    except Exception:
+        logger.debug("Could not remove ruling lines before OCR", exc_info=True)
+
+
+def _rows_of(words: list[dict]) -> list[list[dict]]:
+    rows: list[list[dict]] = []
+    for word in sorted(words, key=lambda w: (w["y0"] + w["y1"], w["x0"])):
+        centre = (word["y0"] + word["y1"]) / 2
+        if rows and rows[-1][0]["y0"] <= centre <= rows[-1][0]["y1"]:
+            rows[-1].append(word)
+        else:
+            rows.append([word])
+    return [sorted(r, key=lambda w: w["x0"]) for r in rows]
+
+
+def _widest_gap(words: list[dict], lo: str, hi: str) -> tuple[float, float]:
+    """(size, middle) of the widest strip along one axis that no word touches."""
+    best = (0.0, 0.0)
+    reach = None
+    for word in sorted(words, key=lambda w: w[lo]):
+        if reach is not None and word[lo] - reach > best[0]:
+            best = (word[lo] - reach, (word[lo] + reach) / 2)
+        reach = word[hi] if reach is None else max(reach, word[hi])
+    return best
+
+
+def layout_order(words: list[dict], depth: int = 0) -> list[list[dict]]:
+    """Group positioned words into lines in reading order (a recursive XY cut).
+
+    A region is read as two columns only when both sides hold running text, so that the
+    cells of a table stay together as rows.
+    """
+    if not words:
+        return []
+    heights = sorted(w["y1"] - w["y0"] for w in words)
+    height = max(1.0, heights[len(heights) // 2])
+    if depth < 24:
+        gap, middle = _widest_gap(words, "x0", "x1")
+        if gap > height * 1.2:
+            left = [w for w in words if w["x0"] < middle]
+            right = [w for w in words if w["x0"] >= middle]
+            sides = [_rows_of(left), _rows_of(right)]
+            if all(len(rows) >= 2 and sorted(len(r) for r in rows)[len(rows) // 2] >= 4 for rows in sides):
+                return layout_order(left, depth + 1) + layout_order(right, depth + 1)
+        gap, middle = _widest_gap(words, "y0", "y1")
+        if gap > height * 0.6:
+            top = [w for w in words if w["y0"] < middle]
+            bottom = [w for w in words if w["y0"] >= middle]
+            return layout_order(top, depth + 1) + layout_order(bottom, depth + 1)
+    return _rows_of(words)
+
+
+def _parse_tsv(tsv: str) -> list[dict]:
+    words: list[dict] = []
+    for line in tsv.splitlines()[1:]:
+        cells = line.split("\t")
+        if len(cells) < 12 or cells[0] != "5" or not cells[11].strip():
+            continue
+        try:
+            left, top, width, height, conf = (float(c) for c in cells[6:11])
+        except ValueError:
+            continue
+        text = cells[11].strip().strip("|")  # remnants of table rules
+        if not text:
+            continue
+        words.append({"text": text, "x0": left, "y0": top, "x1": left + width, "y1": top + height, "conf": conf})
+    return words
+
+
+def _ocr_single_image(png_path: str, timeout: int = 45, lang: str = "eng", words_out: list | None = None) -> str:
+    """Run tesseract on one rendered page. The caller must already hold the document's OCR slot.
+
+    ``words_out``, when given, receives the recognised words with their pixel boxes in reading order.
+    """
+    _erase_ruling_lines(png_path)
+    try:
+        proc = subprocess.run(
+            ["tesseract", png_path, "stdout", "-l", lang, "--psm", "3", "tsv"],
             capture_output=True,
             text=True,
             timeout=max(1, int(timeout)),
@@ -296,7 +414,14 @@ def _ocr_single_image(png_path: str, timeout: int = 45) -> str:
         return ""
     if proc.returncode != 0:
         return ""
-    return proc.stdout or ""
+    out = proc.stdout or ""
+    if not out.startswith("level\t"):
+        return out
+    words = [w for w in _parse_tsv(out) if w["conf"] >= _NOISE_WORD_CONFIDENCE]
+    lines = layout_order(words)
+    if words_out is not None:
+        words_out.extend(w for line in lines for w in line)
+    return "\n".join(" ".join(w["text"] for w in line) for line in lines)
 
 
 @contextmanager
@@ -347,11 +472,19 @@ def _page_has_only_text(page) -> bool:
         return False
 
 
-def extract_pdf_document(raw_bytes: bytes, enable_ocr: bool = True, ocr_slot_held: bool = False) -> dict:
+def extract_pdf_document(
+    raw_bytes: bytes,
+    enable_ocr: bool = True,
+    ocr_slot_held: bool = False,
+    language: str = "",
+    with_words: bool = False,
+) -> dict:
     """Extract per-page text, layout metadata, PDF TOC, and optional Tesseract OCR fallback.
 
     ``unread_pages`` lists the 1-based pages whose text is missing or unreliable; each is also
     named in ``warnings``. Pass ``ocr_slot_held=True`` when the caller already holds the OCR slot.
+    ``language`` is the document's language tag. With ``with_words``, ``ocr_words`` maps each
+    0-based OCR page to its words (boxes in PDF points of the displayed page).
     """
     pages_text: list[str] = []
     line_styles: dict[str, dict] = {}
@@ -361,6 +494,8 @@ def extract_pdf_document(raw_bytes: bytes, enable_ocr: bool = True, ocr_slot_hel
     ocr_pages: list[int] = []
     ocr_reasons: set[str] = set()
     unread_pages: list[int] = []
+    ocr_words: dict[int, list[dict]] = {}
+    low_confidence: list[int] = []
 
     def note_unread(pages: list[int], reason: str) -> None:
         if pages:
@@ -464,6 +599,7 @@ def extract_pdf_document(raw_bytes: bytes, enable_ocr: bool = True, ocr_slot_hel
                         )
                         flagged = flagged[:MAX_OCR_PAGES]
                         tenant_slug, tenant_schema = get_current_tenant_slug(), get_current_tenant_schema()
+                        ocr_lang = tesseract_language(language) if language else "eng"
                         with tempfile.TemporaryDirectory(prefix="dh_ocr_") as tmpdir:
                             ocr_deadline = time.monotonic() + MAX_OCR_SECONDS
                             render_lock = threading.Lock()
@@ -494,7 +630,21 @@ def extract_pdf_document(raw_bytes: bytes, enable_ocr: bool = True, ocr_slot_hel
                                     pix.save(img_path)
                                 try:
                                     rem_sec = max(1, min(45, int(ocr_deadline - time.monotonic()) + 1))
-                                    return _ocr_single_image(img_path, timeout=rem_sec)
+                                    extra: dict = {}
+                                    words: list[dict] = []
+                                    if ocr_lang != "eng":
+                                        extra["lang"] = ocr_lang
+                                    if with_words:
+                                        extra["words_out"] = words
+                                    text = _ocr_single_image(img_path, timeout=rem_sec, **extra)
+                                    if words:
+                                        if sum(w["conf"] for w in words) / len(words) < _LOW_CONFIDENCE_PAGE:
+                                            low_confidence.append(p_idx + 1)
+                                        for w in words:
+                                            for key in ("x0", "y0", "x1", "y1"):
+                                                w[key] /= scale
+                                        ocr_words[p_idx] = words
+                                    return text
                                 finally:
                                     try:
                                         if os.path.exists(img_path):
@@ -519,6 +669,11 @@ def extract_pdf_document(raw_bytes: bytes, enable_ocr: bool = True, ocr_slot_hel
                         note_unread(degenerate, "invalid page dimensions.")
                         note_unread(over_budget, "OCR time budget exceeded.")
                         note_unread(no_text, "OCR found no readable text.")
+                        if low_confidence:
+                            warnings.append(
+                                f"OCR was not sure of the text on page(s) {format_page_list(low_confidence)}. "
+                                "Compare those pages with the original."
+                            )
         finally:
             doc.close()
     else:
@@ -544,6 +699,8 @@ def extract_pdf_document(raw_bytes: bytes, enable_ocr: bool = True, ocr_slot_hel
         "ocr_reason": ", ".join(sorted(ocr_reasons)) if ocr_reasons else "",
         "unread_pages": sorted(set(unread_pages)),
         "warnings": warnings,
+        "ocr_words": ocr_words,
+        "low_confidence_pages": sorted(low_confidence),
     }
 
 

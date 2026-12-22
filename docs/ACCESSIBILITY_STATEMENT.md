@@ -9,10 +9,14 @@
 
 ## 1. Conformance Status
 
-DocketHall's core application UI (Public Portal `/`, `/portal`, `/code`, and Authenticated Resident & Staff Workspace `/app`) is **designed and actively tested to conform to WCAG 2.1/2.2 Level AA and ADA Title II requirements**. It has not yet completed an independent third-party VPAT 2.5 / Accessibility Conformance Report (ACR) audit.
+DocketHall's core application UI (Public Portal `/`, `/portal`, `/code`, and Authenticated Resident & Staff Workspace `/app`) **partially conforms to WCAG 2.1 Level AA**: it is designed for WCAG 2.1/2.2 AA and ADA Title II, and some content does not yet meet the standard. Known limitations:
+
+- Older uploaded PDFs, scanned documents and Word files may have no text, structure or image descriptions.
+- Captions for externally hosted video depend on the city's review; audio description is not provided by the application.
+- The fixes from the December 2026 internal review have not been verified with screen readers or on physical devices. It has not yet completed an independent third-party VPAT 2.5 / Accessibility Conformance Report (ACR) audit.
 
 ### Key Accessibility Measures Built Into DocketHall
-- **Keyboard-First Navigation:** Skip links (`Skip to main content`), roving-tabindex `role="tablist"` navigation (`ArrowLeft`, `ArrowRight`, `Home`, `End`), focus-trapped modals/drawers with `Escape` dismissal and trigger focus restoration, and keyboard-scrollable data tables (`role="region" tabIndex={0}`).
+- **Keyboard-First Navigation:** Skip links (`Skip to main content`), arrow-key `role="tablist"` navigation on tabbed pages (`ArrowLeft`, `ArrowRight`, `Home`, `End`), focus-trapped modals/drawers with `Escape` dismissal and trigger focus restoration, and keyboard-scrollable data tables (`role="region" tabIndex={0}`).
 - **Session Timing Control (WCAG 2.2.1):** Authenticated users receive an accessible pre-expiry alert banner before session expiration with a single-click/keyboard **Stay Signed In** extension so unsaved work is preserved.
 - **Reflow & Zoom (WCAG 1.4.4 / 1.4.10):** Responsive layouts tested at 320px CSS width / 400% zoom with zero horizontal page-level overflow and unclipped form controls.
 - **Color Contrast & Motion (WCAG 1.4.3 / 1.4.11):** Default theme and built-in presets are unit-tested against WCAG 2.2 AA contrast thresholds; `GeneralPrefsPage` displays live WCAG 2.1 AA contrast warnings for custom municipal colors; `prefers-reduced-motion` and `forced-colors: active` are respected in CSS and JS.

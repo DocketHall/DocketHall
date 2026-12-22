@@ -21,6 +21,8 @@ import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { changedFields } from '../records/shared/editDiff.js';
 import { LoadError } from '../records/shared/ListStatus.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
 
 const COMPLAINT_NOTIFICATION_EVENTS = [
   {
@@ -52,6 +54,7 @@ export default function ComplaintPrefsPage() {
   const [edit, setEdit] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [saveErr, setSaveErr] = useState(null);
   const showToast = useToast();
 
   const load = useCallback(async () => {
@@ -74,6 +77,7 @@ export default function ComplaintPrefsPage() {
   const handleSaveSettings = async (e) => {
     e.preventDefault();
     setSaving(true);
+    setSaveErr(null);
     try {
       const changes = changedFields(edit.base, edit.form);
       if ('max_compliance_days' in changes) changes.max_compliance_days = Number(changes.max_compliance_days) || 0;
@@ -87,7 +91,7 @@ export default function ComplaintPrefsPage() {
       setEdit({ base: form, form });
       showToast('Complaint settings saved', 'ok');
     } catch (err) {
-      showToast(err.message, 'error');
+      setSaveErr(err);
     } finally {
       setSaving(false);
     }
@@ -145,9 +149,10 @@ export default function ComplaintPrefsPage() {
               onChange={setField('ordinance_presets')}
             />
           </div>
-          <button type="submit" className="btn primary" disabled={saving}>
+          <FormError error={saveErr} fields={{ code_citation: 'cp-code-citation', privacy_statute: 'cp-privacy-statute', max_compliance_days: 'cp-max-days', ordinance_presets: 'cp-presets' }} />
+          <BusyButton type="submit" className="btn primary" busy={saving}>
             {saving ? 'Saving…' : 'Save Complaint Settings'}
-          </button>
+          </BusyButton>
         </form>
         )}
       </div>

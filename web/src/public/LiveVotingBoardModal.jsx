@@ -28,12 +28,45 @@ function voteStyle(vote) {
   return { bg: '#1e293b', color: '#e2e8f0', border: '#94a3b8', label: 'PENDING' };
 }
 
+function snapshot(board) {
+  const item = board.active_item;
+  const votes = {};
+  for (const rc of item?.minutes_roll_call || []) votes[rc.member] = voteStyle(rc.vote).label.toLowerCase();
+  const tally = item?.tally || {};
+  return {
+    item: item ? `${item.position}|${item.title}` : '',
+    label: item ? `item ${item.position}: ${item.title}` : '',
+    votes,
+    tally: `${tally.aye || 0} aye, ${tally.nay || 0} nay, ${tally.abstain || 0} abstain`,
+    speaker: board.active_speaker?.speaker_name || '',
+    vote: item?.minutes_vote || '',
+  };
+}
+
+function describeChanges(prev, next) {
+  if (!prev) return '';
+  const parts = [];
+  const moved = prev.item !== next.item;
+  if (moved && next.label) parts.push(`Now on ${next.label}.`);
+  if (!moved) {
+    for (const [member, vote] of Object.entries(next.votes)) {
+      if (vote !== 'pending' && prev.votes[member] !== vote) parts.push(`${member} voted ${vote}.`);
+    }
+    if (prev.tally !== next.tally) parts.push(`Tally: ${next.tally}.`);
+    if (next.vote && prev.vote !== next.vote) parts.push(`Result: ${next.vote}.`);
+  }
+  if (next.speaker && prev.speaker !== next.speaker) parts.push(`Now speaking: ${next.speaker}.`);
+  return parts.join(' ');
+}
+
 export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
   const [board, setBoard] = useState(null);
   const [error, setError] = useState('');
   const [paused, setPaused] = useState(false);
 
   const requestRef = useRef(0);
+  const [announcement, setAnnouncement] = useState('');
+  const seenRef = useRef(null);
 
   const loadBoard = useCallback(async () => {
     if (!agendaId) return;
@@ -62,7 +95,16 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
     return () => clearInterval(timer);
   }, [open, agendaId, paused, loadBoard]);
 
-  useEffect(() => { setBoard(null); }, [agendaId]);
+  useEffect(() => { setBoard(null); seenRef.current = null; setAnnouncement(''); }, [agendaId]);
+
+  // One short message per change; Pause stops the updates and so the messages.
+  useEffect(() => {
+    if (!board) return;
+    const next = snapshot(board);
+    const message = describeChanges(seenRef.current, next);
+    seenRef.current = next;
+    if (message) setAnnouncement(message);
+  }, [board]);
 
   if (!open) return null;
 
@@ -84,6 +126,8 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
           border: '1px solid #475569',
         }}
       >
+      {/* Inside the dialog: regions outside an aria-modal dialog can be ignored. */}
+      <div className="sr-only" role="status" data-testid="board-announcement">{announcement}</div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
@@ -140,9 +184,9 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
           <div style={{ fontSize: '.78rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '.05em' }}>
             Item {active.position}{active.section ? ` · ${active.section}` : ''}
           </div>
-          <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#fff', marginTop: '.2rem' }}>
+          <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#fff', margin: '.2rem 0 0' }}>
             {active.title}
-          </div>
+          </h3>
           {active.recommended_motion && (
             <div style={{ color: '#cbd5e1', fontSize: '.9rem', marginTop: '.35rem' }}>
               <strong>Motion:</strong> {active.recommended_motion}
@@ -150,7 +194,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
           )}
 
           {/* Large Tally Counters */}
-          <div aria-live="polite" aria-atomic="true" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 92px), 1fr))', gap: '.75rem', marginTop: '.9rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 92px), 1fr))', gap: '.75rem', marginTop: '.9rem' }}>
             <div style={{ background: '#14532d', borderRadius: '8px', padding: '.65rem', textAlign: 'center', border: '1px solid #22c55e' }}>
               <div style={{ fontSize: '.75rem', color: '#bbf7d0', fontWeight: 600 }}>AYE</div>
               <div style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>{tally.aye}</div>
@@ -175,7 +219,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
           )}
 
           {rollCall.length > 0 && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: '.5rem', marginTop: '.85rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 170px), 1fr))', gap: '.5rem', marginTop: '.85rem' }}>
               {rollCall.map((rc, idx) => {
                 const st = voteStyle(rc.vote);
                 return (
@@ -210,7 +254,7 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
           Public Comment Speaker Queue
         </div>
         {board?.active_speaker ? (
-          <div aria-live="polite" aria-atomic="true" style={{ padding: '.55rem .75rem', background: '#1d4ed8', borderRadius: '8px', color: '#fff', marginBottom: '.5rem' }}>
+          <div style={{ padding: '.55rem .75rem', background: '#1d4ed8', borderRadius: '8px', color: '#fff', marginBottom: '.5rem' }}>
             <strong>Speaking Now:</strong> {board.active_speaker.speaker_name}
             {board.active_speaker.organization ? ` (${board.active_speaker.organization})` : ''}
             {board.active_speaker.item_title ? ` — ${board.active_speaker.item_title}` : ''}
