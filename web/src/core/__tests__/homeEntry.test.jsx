@@ -3,7 +3,7 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -11,6 +11,19 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), { status
 let calls;
 let modules;
 let me;
+
+// home.jsx mounts itself, so cleanup() does not know about its root. Keep each
+// one to unmount, or React can still be rendering after jsdom is torn down.
+const roots = vi.hoisted(() => []);
+vi.mock('react-dom/client', async (importOriginal) => {
+  const actual = await importOriginal();
+  const createRoot = (...args) => {
+    const root = actual.createRoot(...args);
+    roots.push(root);
+    return root;
+  };
+  return { ...actual, createRoot };
+});
 
 async function openHome(url) {
   history.replaceState(null, '', url);
@@ -39,6 +52,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  act(() => roots.splice(0).forEach((root) => root.unmount()));
   cleanup();
   vi.unstubAllGlobals();
   document.body.replaceChildren();
