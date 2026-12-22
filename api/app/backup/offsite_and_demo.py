@@ -329,6 +329,9 @@ def update_backup_policy(
     return {"policy": saved_cfg}
 
 
+_SCHEDULED_BACKUP_RE = re.compile(r"dockethall_backup_\d{8}_\d{6}\.zip")
+
+
 def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = False) -> dict:
     if is_demo_mode():
         return {"ran": False, "reason": "demo_mode"}
@@ -373,9 +376,13 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
             client.put_object(bucket, obj_key, fh, length=size_bytes, content_type="application/zip")
 
         keep = max(1, int(cfg.get("retain_backups_count") or 30))
+        # Only backups made here: anything else someone keeps in this folder is not ours to delete.
         objs = sorted(
-            client.list_objects(bucket, prefix=full_prefix, recursive=True),
-            key=lambda o: o.last_modified or datetime.min.replace(tzinfo=timezone.utc),
+            (
+                o for o in client.list_objects(bucket, prefix=full_prefix, recursive=True)
+                if _SCHEDULED_BACKUP_RE.fullmatch(o.object_name.removeprefix(full_prefix))
+            ),
+            key=lambda o: o.object_name,  # the name holds the time it was made
             reverse=True,
         )
         pruned = 0
