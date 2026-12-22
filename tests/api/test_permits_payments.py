@@ -17,6 +17,8 @@
 
 import uuid
 
+from app.civic_time import city_now
+
 
 def test_permits_public_and_admin_reads_and_exports(anon_client, applicant_client, admin_client):
     assert anon_client.get("/api/permits/public/catalog").status_code == 200
@@ -80,9 +82,7 @@ def test_payments_bills_and_gl_reconciliation(anon_client, applicant_client, adm
 
 
 def test_doli_quarterly_and_annual_permit_report(admin_client, applicant_client):
-    from datetime import datetime, timezone
-
-    yr = datetime.now(timezone.utc).year
+    yr = city_now().year
     catalog = applicant_client.get("/api/permits/public/catalog")
     assert catalog.status_code == 200
     types = catalog.json().get("types") or catalog.json().get("permit_types") or []
@@ -134,7 +134,7 @@ def test_doli_quarterly_and_annual_permit_report(admin_client, applicant_client)
     assert "total_inspector_fees" in data["totals"]
 
     # Quarterly CSV
-    q_now = (datetime.now(timezone.utc).month - 1) // 3 + 1
+    q_now = (city_now().month - 1) // 3 + 1
     csv_res = admin_client.get(f"/api/permits/reports/doli.csv?year={yr}&quarter={q_now}")
     assert csv_res.status_code == 200, csv_res.text
     assert "text/csv" in csv_res.headers.get("content-type", "")

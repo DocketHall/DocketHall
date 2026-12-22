@@ -555,7 +555,7 @@ export default function PermitsReportsPage({ onNavigate }) {
                     {cfg.include_plan_check && <td style={{ textAlign: 'right' }}>${r.plan_check_fee.toFixed(2)}</td>}
                     {cfg.include_plan_check && cfg.include_plan_check_split && <td style={{ textAlign: 'right' }}>${r.plan_check_fee_75.toFixed(2)}</td>}
                     {cfg.include_surcharge && <td style={{ textAlign: 'right' }}>${r.surcharge.toFixed(2)}</td>}
-                    {cfg.include_paid && <td style={{ textAlign: 'center' }}>{r.paid_mark || (r.paid > 0 ? 'x' : '')}</td>}
+                    {cfg.include_paid && <td style={{ textAlign: 'center' }}>{r.paid_mark}</td>}
                     {cfg.include_date_finaled && <td>{r.date_finaled || ''}</td>}
                   </tr>
                 ))}
