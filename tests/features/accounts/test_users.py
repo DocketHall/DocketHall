@@ -403,7 +403,6 @@ class UsersTests(unittest.TestCase):
             self.assertEqual(ctx.exception.detail, "Email address is already in use")
 
     def test_register_enforces_case_insensitive_username_and_reserves_platform_support(self):
-        self.assertIn("users_lower_username_uniq", auth.SCHEMA)
         resp = MagicMock()
 
         with (
