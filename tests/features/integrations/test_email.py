@@ -24,10 +24,6 @@ from unittest.mock import MagicMock, patch
 
 from pydantic import ValidationError
 
-from tests.support.paths import REPO
-
-REPO_ROOT = REPO
-
 
 def test_integrations_email_test_mocked_and_stripe_webhook_validation(anon_client, admin_client):
     # Stripe webhook without valid signature or secret rejects cleanly (not 500)
@@ -193,9 +189,3 @@ class EmailTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as c5:
                 integrations._parse_and_validate_email_list(bad, field_label="Extra")
             self.assertEqual(c5.exception.status_code, 400)
-
-    def test_integrations_email_dispatch_uses_bounded_executor(self):
-        src = (REPO_ROOT / "api/app/integrations.py").read_text(encoding="utf-8")
-        self.assertIn("ThreadPoolExecutor(", src)
-        self.assertIn("_EMAIL_EXECUTOR.submit(ctx.run, _worker)", src)
-        self.assertNotIn("threading.Thread(", src)

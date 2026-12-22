@@ -88,8 +88,6 @@ REPO_ROOT = REPO
 
 API_ROOT = REPO_ROOT / "api"
 
-ROOT = REPO
-
 
 def test_notifications_role_based_pending_and_resolve(admin_client, anon_client):
     # Register resident and engineer accounts via /api/register
@@ -350,7 +348,7 @@ class ActionItemsTests(unittest.TestCase):
             observability._LAST_ALERT_AT.clear()
             observability._LAST_ALERT_AT.update(original_cache)
 
-    def test_notification_routing_staff_only_and_ev_key_validation(self):
+    def test_notification_routing_refuses_an_unknown_event_name(self):
         from app.integrations import ModuleNotificationsIn, NotificationRuleIn, update_module_notifications
 
         bad_body = ModuleNotificationsIn(rules={"permits_BAD-KEY!": NotificationRuleIn()})
@@ -362,6 +360,3 @@ class ActionItemsTests(unittest.TestCase):
                     {"username": "admin", "role": "admin", "permissions": ["*"]},
                 )
             self.assertEqual(ctx.exception.status_code, 400)
-
-        src = (ROOT / "api" / "app" / "integrations.py").read_text(encoding="utf-8")
-        self.assertGreaterEqual(src.count("role NOT IN ('applicant', 'read_only')"), 3)

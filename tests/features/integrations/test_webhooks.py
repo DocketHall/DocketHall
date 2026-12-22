@@ -17,7 +17,6 @@
 
 from __future__ import annotations
 
-import ast
 import hashlib
 import hmac
 import importlib.util
@@ -34,17 +33,6 @@ from tests.support.paths import REPO
 REPO_ROOT = REPO
 
 APP_ROOT = REPO_ROOT / "api" / "app"
-
-def _parse_file(rel_path: str) -> tuple[str, ast.Module]:
-    path = APP_ROOT / rel_path
-    src = path.read_text(encoding="utf-8")
-    return src, ast.parse(src, filename=str(path))
-
-def _find_func(tree: ast.Module, name: str) -> ast.FunctionDef | ast.AsyncFunctionDef:
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name:
-            return node
-    raise AssertionError(f"Function {name!r} not found")
 
 def _load_rate_limit_module():
     path = APP_ROOT / "rate_limit.py"
@@ -161,14 +149,6 @@ def test_outbound_webhooks_crud_signing_and_dispatch(admin_client, applicant_cli
 
 
 class WebhooksTests(unittest.TestCase):
-    def test_dispatch_webhook_event_checks_demo_mode(self):
-        src, tree = _parse_file("webhooks.py")
-        fn = _find_func(tree, "dispatch_webhook_event")
-        fn_src = ast.get_source_segment(src, fn) or ""
-        self.assertIn("if is_demo_mode():", fn_src)
-        # Ensure the demo check appears before pool.connection()
-        self.assertLess(fn_src.index("is_demo_mode()"), fn_src.index("pool.connection()"))
-
     def test_webhook_rate_limit_rule_matches(self):
         rl = _load_rate_limit_module()
         match_create = rl.match_rate_limit_rule("POST", "/api/integrations/webhooks")

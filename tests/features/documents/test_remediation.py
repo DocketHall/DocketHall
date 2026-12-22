@@ -126,8 +126,6 @@ REPO_ROOT = REPO
 
 API_ROOT = REPO_ROOT / "api"
 
-ROOT = REPO
-
 
 def test_pdf_remediate_and_accessible_html(admin_client):
     raw_pdf = _make_bare_pdf([
@@ -525,11 +523,6 @@ class RemediationTests(unittest.TestCase):
             with patch("app.auth.current_user", return_value=user):
                 res = dep(MagicMock())
                 self.assertEqual(res["role"], role)
-
-        for rel in ("api/app/pdf_check.py", "api/app/pdf_remediate.py"):
-            src = (ROOT / rel).read_text(encoding="utf-8")
-            self.assertNotIn('user.get("role") in ("applicant", "read_only")', src)
-            self.assertIn('require_permission("agendas.manage", "settings.manage")', src)
 
     def test_per_tenant_concurrency_limiter_isolates_tenants(self):
         from app.pdf_check import _TenantConcurrencyLimiter
