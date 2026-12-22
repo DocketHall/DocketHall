@@ -89,6 +89,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
   const [projectName, setProjectName] = useState('');
   const [customData, setCustomData] = useState({});
   const [prerequisitePermitId, setPrerequisitePermitId] = useState('');
+  const [savedPrerequisite, setSavedPrerequisite] = useState(null); // the one already saved with the draft
   const [linkCandidates, setLinkCandidates] = useState([]);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
@@ -191,6 +192,11 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
               setProjectName(d.project_name || '');
               setCustomData(d.custom_data || {});
               setAcceptedTerms(Boolean(d.accepted_terms));
+              const prerequisite = (d.linked_permits || []).find((l) => l.direction === 'prerequisite');
+              if (prerequisite) {
+                setSavedPrerequisite(prerequisite);
+                setPrerequisitePermitId(String(prerequisite.permit_id));
+              }
               setDraftDocs((d.documents || []).filter((doc) => !doc.is_superseded).map((doc) => doc.doc_category || ''));
             }
           })
@@ -322,8 +328,11 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
       } else if (draftId) {
         saved = await api(`/api/permits/${draftId}/draft`, {
           method: 'PATCH',
-          body: JSON.stringify(payload),
+          body: JSON.stringify(prerequisitePermitId === String(savedPrerequisite?.permit_id ?? '')
+            ? payload
+            : { ...payload, prerequisite_permit_id: prerequisitePermitId ? Number(prerequisitePermitId) : null }),
         });
+        setSavedPrerequisite((saved.linked_permits || []).find((l) => l.direction === 'prerequisite') || null);
       } else {
         // With documents to attach, start as a draft: if an upload fails the application
         // is not submitted without it, and trying again continues the same record.
@@ -339,6 +348,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
         if (startAsDraft) {
           setDraftId(saved.id);
           setDraftNumber(saved.permit_number || '');
+          setSavedPrerequisite((saved.linked_permits || []).find((l) => l.direction === 'prerequisite') || null);
         } else {
           setSubmittedPermit(saved);
         }
@@ -856,7 +866,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                 onChange={(e) => setProjectName(e.target.value)}
               />
             </div>
-            <div className="field" style={{ flex: 1 }}>
+            {!correcting && <div className="field" style={{ flex: 1 }}>
               <label htmlFor="perm-prereq">Prerequisite / Enabling Permit (optional)</label>
               <select
                 id="perm-prereq"
@@ -864,13 +874,17 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                 onChange={(e) => setPrerequisitePermitId(e.target.value)}
               >
                 <option value="">None (standalone permit)</option>
-                {linkCandidates.map((c) => (
+                {[
+                  ...(savedPrerequisite && !linkCandidates.some((c) => c.id === savedPrerequisite.permit_id)
+                    ? [{ ...savedPrerequisite, id: savedPrerequisite.permit_id }] : []),
+                  ...linkCandidates.filter((c) => c.id !== draftId),
+                ].map((c) => (
                   <option key={c.id} value={String(c.id)}>
                     {c.permit_number} — {c.permit_type_name} ({formatStatusLabel(c.status)}){c.project_name ? ` [${c.project_name}]` : ''}
                   </option>
                 ))}
               </select>
-            </div>
+            </div>}
           </div>
 
           <div className="field" style={{ marginBottom: '.85rem' }}>

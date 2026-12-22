@@ -22,7 +22,7 @@ import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 
-export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
+export default function PermitDocumentsTab({ permit, isManager, me = null, onUpdated }) {
   const docs = permit.documents || [];
   const maxRound = docs.reduce((mx, d) => Math.max(mx, Number(d.revision_round || 1)), 1);
   const [docCat, setDocCat] = useState('Other');
@@ -30,6 +30,16 @@ export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const showToast = useToast();
+  // Applicants may remove only their own files, and only until the city starts its review.
+  const removable = (d) => isManager
+    || (['draft', 'submitted', 'needs_info'].includes(permit.status) && Boolean(me?.username) && d.uploaded_by === me.username);
+  const change = async (path, method) => {
+    try {
+      onUpdated(await api(`/api/permits/${permit.id}/documents/${path}`, { method }));
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
 
   useEffect(() => {
     const mx = (permit.documents || []).reduce((m, d) => Math.max(m, Number(d.revision_round || 1)), 1);
@@ -57,19 +67,19 @@ export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
                     type="button"
                     className="btn sm"
                     aria-label={`${d.is_superseded ? 'Restore' : 'Supersede'} ${d.title}`}
-                    onClick={async () => onUpdated(await api(`/api/permits/${permit.id}/documents/${d.id}/supersede`, { method: 'PATCH' }))}
+                    onClick={() => change(`${d.id}/supersede`, 'PATCH')}
                   >
                     {d.is_superseded ? 'Restore' : 'Supersede'}
                   </button>
                 )}
-                {(isManager || permit.status === 'submitted' || permit.status === 'needs_info') && (
+                {removable(d) && (
                   <button
                     type="button"
                     className="btn sm danger"
                     aria-label={`Remove ${d.title}`}
                     onClick={async () => {
                       if (!(await confirmAction({ message: `Remove "${d.title}"? The file is deleted permanently.`, confirmLabel: 'Remove', danger: true }))) return;
-                      onUpdated(await api(`/api/permits/${permit.id}/documents/${d.id}`, { method: 'DELETE' }));
+                      await change(d.id, 'DELETE');
                     }}
                   >
                     Remove

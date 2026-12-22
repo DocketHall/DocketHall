@@ -520,6 +520,35 @@ def _record_application_corrections(conn, before: dict, after: dict, username: s
         conn.execute("UPDATE permits SET parcel_verified_by = '' WHERE id = %s", (after["id"],))
 
 
+def _change_draft_prerequisite(conn, permit_id: int, new_id: int | None, user: dict, is_mgr: bool) -> None:
+    """Replace the draft's first prerequisite, the one its form shows. Applicants cannot replace a link to someone else's permit."""
+    if new_id == permit_id:
+        raise HTTPException(status_code=400, detail="A permit cannot be its own prerequisite")
+    if new_id is not None:
+        other = conn.execute("SELECT applicant_user_id FROM permits WHERE id = %s", (new_id,)).fetchone()
+        if not other:
+            raise HTTPException(status_code=400, detail="Linked permit not found")
+        if not is_mgr and other[0] != user["id"]:
+            raise HTTPException(status_code=403, detail="Cannot link to another applicant's permit")
+    first = conn.execute(
+        "SELECT l.id, l.source_permit_id, p.applicant_user_id FROM permit_links l JOIN permits p ON p.id = l.source_permit_id "
+        "WHERE l.target_permit_id = %s AND l.link_type = 'enables' ORDER BY l.id LIMIT 1",
+        (permit_id,),
+    ).fetchone()
+    if first and first[1] == new_id:
+        return
+    if first:
+        if not is_mgr and first[2] != user["id"]:
+            raise HTTPException(status_code=403, detail="The city chose this prerequisite permit. Contact the city to change it.")
+        conn.execute("DELETE FROM permit_links WHERE id = %s", (first[0],))
+    if new_id is not None:
+        conn.execute(
+            "INSERT INTO permit_links (source_permit_id, target_permit_id, link_type) "
+            "VALUES (%s, %s, 'enables') ON CONFLICT DO NOTHING",
+            (new_id, permit_id),
+        )
+
+
 @router.patch("/{permit_id}/draft")
 def update_draft_permit(
     permit_id: int,
@@ -615,6 +644,10 @@ def update_draft_permit(
                 permit_id,
             ),
         )
+        if "prerequisite_permit_id" in body.model_fields_set:
+            if correcting:
+                raise HTTPException(status_code=409, detail="The prerequisite permit cannot be changed after submission. Contact the city to correct it.")
+            _change_draft_prerequisite(conn, permit_id, body.prerequisite_permit_id, user, is_mgr)
         if correcting:
             _record_application_corrections(conn, cur, _get_permit_or_404(conn, permit_id), user["username"])
         return _get_permit_or_404(conn, permit_id, include_internal=is_mgr)

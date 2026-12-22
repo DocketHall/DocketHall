@@ -335,6 +335,46 @@ describe('filling in an application', () => {
     expect(sent()).toHaveLength(0);
   });
 
+  describe('the prerequisite of a saved draft', () => {
+    const linked = { link_id: 5, permit_id: 41, permit_number: 'PRM-41', permit_type_name: 'Variance', status: 'approved', direction: 'prerequisite' };
+    const draft = { id: 88, permit_number: 'DRAFT-88', status: 'draft', permit_type_id: 1, permit_use_id: 12, linked_permits: [linked] };
+    const candidates = [{ id: 88, permit_number: 'DRAFT-88', permit_type_name: 'Building', status: 'draft' }, { id: 42, permit_number: 'PRM-42', permit_type_name: 'Fence', status: 'issued' }];
+    const resume = async (over = {}) => {
+      sessionStorage.setItem('dockethall_permit_draft_id', '88');
+      await show({
+        [`GET ${PERMITS}/88`]: { ...draft, ...over }, 'GET /api/permits/link-candidates': candidates, [`PATCH ${PERMITS}/88/draft`]: draft,
+      }, { initialTypeId: null, initialUseId: null });
+      await screen.findByRole('heading', { name: /Draft DRAFT-88|Correct Application/ });
+    };
+    const patched = () => sentBodies(mockApi, 'PATCH', `${PERMITS}/88/draft`);
+
+    it('is shown, and the draft itself is not offered', async () => {
+      await resume();
+      const list = screen.getByLabelText(/^Prerequisite/);
+      expect(list).toHaveValue('41');
+      expect(within(list).getAllByRole('option').map((o) => o.value)).toEqual(['', '41', '42']);
+    });
+
+    it.each([['42', 42], ['', null]])('is saved when changed to "%s"', async (choice, sentId) => {
+      await resume();
+      type(/^Prerequisite/, choice);
+      click('Save Draft');
+      await waitFor(() => expect(patched()).toEqual([expect.objectContaining({ prerequisite_permit_id: sentId })]));
+    });
+
+    it('is left alone when it was not changed', async () => {
+      await resume();
+      click('Save Draft');
+      await waitFor(() => expect(patched()).toHaveLength(1));
+      expect(patched()[0]).not.toHaveProperty('prerequisite_permit_id');
+    });
+
+    it('cannot be changed once the city has the application', async () => {
+      await resume({ status: 'needs_info' });
+      expect(screen.queryByLabelText(/^Prerequisite/)).toBeNull();
+    });
+  });
+
   it('starts a follow-up from the earlier permit', async () => {
     sessionStorage.setItem(PERMIT_PREFILL_STORAGE_KEY, JSON.stringify({ project_name: 'Yard', property_address: '5 Elm St', parcel_id: '01-2', owner_name: 'Sam', applicant_name: 'Pat', prerequisite_permit_id: 41 }));
     await show({ 'GET /api/permits/link-candidates': [{ id: 41, permit_number: 'PRM-41', permit_type_name: 'Variance', status: 'approved' }] });

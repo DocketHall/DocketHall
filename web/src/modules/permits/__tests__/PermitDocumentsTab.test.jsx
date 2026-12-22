@@ -34,9 +34,9 @@ function Tab({ initial, ...props }) {
   const [current, setCurrent] = useState(initial);
   return <PermitDocumentsTab permit={current} onUpdated={setCurrent} {...props} />;
 }
-const show = async (routes = {}, initial = permit, isManager = true) => {
+const show = async (routes = {}, initial = permit, isManager = true, me = null) => {
   serveApi(mockApi, routes);
-  render(<ToastProvider><Tab initial={initial} isManager={isManager} /></ToastProvider>);
+  render(<ToastProvider><Tab initial={initial} isManager={isManager} me={me} /></ToastProvider>);
   await act(async () => {});
 };
 const message = (text) => waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(text));
@@ -93,9 +93,20 @@ describe('permit documents', () => {
     expect(apiCalls(mockApi, 'DELETE', `${DOCUMENTS}/5`)).toHaveLength(1);
   });
 
-  it.each([['submitted', true], ['needs_info', true], ['under_review', false], ['issued', false]])('lets an applicant remove a document while the permit is %s: %s', async (status, allowed) => {
-    await show({}, { ...permit, status }, false);
+  it.each([
+    ['draft', 'jane', true], ['submitted', 'jane', true], ['needs_info', 'jane', true], ['under_review', 'jane', false], ['issued', 'jane', false],
+    ['submitted', 'clerk', false], ['submitted', undefined, false],
+  ])('on a %s permit, someone signed in as %s may remove jane\'s document: %s', async (status, username, allowed) => {
+    await show({}, { ...permit, status }, false, { username });
     expect(Boolean(screen.queryByRole('button', { name: 'Remove Site plan' }))).toBe(allowed);
     expect(screen.queryByRole('button', { name: 'Supersede Site plan' })).toBeNull();
+  });
+
+  it('says why a document could not be removed', async () => {
+    await show({ [`DELETE ${DOCUMENTS}/5`]: new Error('Documents cannot be removed') });
+    click('Remove Site plan');
+    await answer('Remove');
+    await message('Documents cannot be removed');
+    expect(screen.getByText('Site plan')).toBeInTheDocument();
   });
 });

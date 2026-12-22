@@ -576,7 +576,7 @@ def delete_permit_document(
         permit = _get_permit_or_404(conn, permit_id)
         _check_permit_access(permit, user)
         is_mgr = has_permission(user, "permits.manage")
-        if not is_mgr and locked_row[0] not in ("submitted", "needs_info"):
+        if not is_mgr and locked_row[0] not in ("draft", "submitted", "needs_info"):
             raise HTTPException(status_code=400, detail="Documents cannot be removed after review approval")
         if not is_mgr:
             doc_owner = conn.execute(
@@ -616,6 +616,8 @@ def delete_permit_document(
         updated = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
     if object_key_to_remove:
         _remove_storage_objects([object_key_to_remove])
+    if updated["status"] == "draft":
+        return updated  # the city has not received it yet
     _notify_permit_staff(
         "permits_documents",
         updated,
