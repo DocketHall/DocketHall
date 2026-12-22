@@ -1,7 +1,9 @@
-import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiCalls, serveApi } from '../../../test/api.js';
+import React, { useState } from 'react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
+import { ToastProvider } from '../../../core/toast.jsx';
 import PermitDetailWorkspace from '../PermitDetailWorkspace.jsx';
 
 const mockApi = vi.fn();
@@ -182,6 +184,479 @@ describe('paying the balance due', () => {
           body: JSON.stringify({ item_type: 'permit', item_id: 42 }),
         }),
       );
+    });
+  });
+});
+
+describe('staff actions', () => {
+  const PERMIT = '/api/permits/42';
+  const settled = { ...permit, contractor_id: null, contractor_name: '', contractor_license: '', fee_amount: '', fee_summary: { fees_assessed_cents: 0, balance_due_cents: 0 } };
+  const issued = { ...settled, status: 'issued' };
+  const staff = [
+    { id: 1, username: 'pat', role: 'admin_staff', title: 'City Engineer', email: 'pat@example.com', can_manage_permits: true },
+    { id: 2, username: 'sam', role: 'non_admin_staff', title: '', email: '', can_manage_permits: false },
+    { id: 3, username: 'lee', role: 'admin_staff', title: 'Planner', email: 'lee@example.com', can_manage_permits: true },
+  ];
+
+  /** Shows the page as the permit list does: the saved permit replaces the one on screen. */
+  function Page({ initial, isManager }) {
+    const [current, setCurrent] = useState(initial);
+    return <PermitDetailWorkspace permit={current} isManager={isManager} onUpdated={setCurrent} onBack={() => {}} />;
+  }
+  const show = async (initial, routes = {}, isManager = true) => {
+    serve({ '/api/permits/staff-users': staff, ...routes });
+    render(<ToastProvider><Page initial={initial} isManager={isManager} /></ToastProvider>);
+    await act(async () => {});
+  };
+  const patched = (from) => (o) => ({ ...from, ...JSON.parse(o.body) });
+  const message = (text) => waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(text));
+  const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
+  const check = (name) => fireEvent.click(screen.getByRole('checkbox', { name }));
+  const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
+  const cancelled = async () => { await answer('Cancel'); await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); };
+  const saveReview = () => screen.getByRole('button', { name: 'Save Review' });
+  const blocked = (button) => expect(button).toHaveAttribute('aria-disabled', 'true');
+  const ready = (button) => expect(button).not.toHaveAttribute('aria-disabled');
+
+  it('are not offered to applicants', async () => {
+    await show({ ...issued, parcel_verified: false, as_built_status: 'under_review', inspections: [{ id: 1, inspection_type: 'Final', result: 'passed' }] }, {}, false);
+    for (const name of ['Request Review', 'Edit Details', 'Save Review', 'Save Watchers', 'Confirm Property', 'Approve As-Built', 'Request Revisions', 'Mark Permit Closed']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+    expect(apiCalls(mockApi, 'GET', '/api/permits/staff-users')).toHaveLength(0);
+  });
+
+  describe('requesting a review', () => {
+    it('sends the permit to the chosen staff', async () => {
+      await show(permit, { [`POST ${PERMIT}/send-for-review`]: { ...permit, status: 'under_review' } });
+      click('Request Review');
+      blocked(screen.getByRole('button', { name: 'Send & Notify' }));
+      check('City Engineer (pat)');
+      check('Planner (lee)');
+      type(/^Optional Message/, ' Check the driveway ');
+      click('Send & Notify (2)');
+      await message('Permit sent for review');
+      expect(sentBodies(mockApi, 'POST', `${PERMIT}/send-for-review`)).toEqual([{ user_ids: [1, 3], message: 'Check the driveway' }]);
+      expect(screen.queryByText('Send Permit for Staff Review')).toBeNull();
+      await waitFor(() => expect(screen.getByLabelText('Status')).toHaveValue('under_review'));
+    });
+
+    it('warns about staff who cannot open permits', async () => {
+      await show(permit);
+      click('Request Review');
+      check(/^sam \(non_admin_staff\)/);
+      expect(screen.getByRole('alert')).toHaveTextContent('sam does not have Building & Zoning Permits (permits.manage) permission');
+    });
+
+    it('keeps the message when it is refused', async () => {
+      await show(permit, { [`POST ${PERMIT}/send-for-review`]: fail(404, 'Target staff user 1 not found') });
+      click('Request Review');
+      check('City Engineer (pat)');
+      type(/^Optional Message/, 'Check the driveway');
+      click('Send & Notify');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Target staff user 1 not found');
+      expect(screen.getByLabelText(/^Optional Message/)).toHaveValue('Check the driveway');
+      expect(screen.getByRole('checkbox', { name: 'City Engineer (pat)' })).toBeChecked();
+    });
+  });
+
+  describe('issuing', () => {
+    const gated = {
+      ...permit,
+      unmet_prerequisites: [{ permit_number: 'PRM-41', permit_type_name: 'Variance', status: 'submitted' }],
+      workflow_steps: [{ id: 1, step_name: 'Plan check', status: 'in_progress' }, { id: 2, step_name: 'Zoning', status: 'approved' }],
+    };
+    const blockedContractor = { '/api/permits/contractors/check?contractor_id=7': { matched: true, compliant: false, issues: ['License expired on 2020-01-31'], contractor: { id: 7 } } };
+
+    it('lists what is missing and waits for the override', async () => {
+      await show(gated, { ...blockedContractor, [`PATCH ${PERMIT}`]: { ...gated, status: 'issued' } });
+      type('Status', 'issued');
+      const list = within(screen.getByText('Issuance Readiness Check:').parentElement).getAllByRole('listitem').map((li) => li.textContent);
+      expect(list).toEqual([
+        'Unmet prerequisite permit(s): PRM-41',
+        'Contractor compliance blocked: License expired on 2020-01-31',
+        'Assessed fee ($40.00) is still unpaid',
+        '1 workflow step(s) not yet approved',
+      ]);
+      blocked(saveReview());
+      fireEvent.click(saveReview());
+      await act(async () => {});
+      expect(callsTo(PERMIT, 'PATCH')).toHaveLength(0);
+      check('Override readiness & compliance checks and issue anyway');
+      fireEvent.click(saveReview());
+      await message('Updated PRM-2026-0042');
+      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ status: 'issued', override_compliance: true, override_gates: true }]);
+    });
+
+    it('needs no override when nothing is missing', async () => {
+      await show(settled, { [`PATCH ${PERMIT}`]: issued });
+      type('Status', 'issued');
+      expect(screen.queryByText('Issuance Readiness Check:')).toBeNull();
+      fireEvent.click(saveReview());
+      await message('Updated PRM-2026-0042');
+      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ status: 'issued' }]);
+    });
+
+    it('asks for the override again at the next status change', async () => {
+      await show(gated, { [`PATCH ${PERMIT}`]: patched(gated) });
+      type('Status', 'issued');
+      check('Override readiness & compliance checks and issue anyway');
+      type('Status', 'approved');
+      fireEvent.click(saveReview());
+      await message('Updated PRM-2026-0042');
+      await waitFor(() => ready(saveReview()));
+      type('Status', 'issued');
+      expect(screen.getByRole('checkbox', { name: /^Override readiness/ })).not.toBeChecked();
+      blocked(saveReview());
+    });
+  });
+
+  describe('closing', () => {
+    it('with an unpaid balance waits for the override', async () => {
+      const owing = { ...issued, fee_summary: { balance_due_cents: 4000 } };
+      await show(owing, { [`PATCH ${PERMIT}`]: { ...owing, status: 'closed' } });
+      type('Status', 'closed');
+      expect(screen.getByText('Unpaid Balance Warning:').parentElement).toHaveTextContent('Balance due of $40.00 remains unpaid.');
+      blocked(saveReview());
+      check('Override unpaid balance and close permit anyway');
+      fireEvent.click(saveReview());
+      await message('Updated PRM-2026-0042');
+      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ status: 'closed', override_unpaid_balance: true }]);
+    });
+
+    it('waits for the as-built drawing', async () => {
+      await show({ ...issued, requires_as_built: true, as_built_status: 'under_review' });
+      type('Status', 'closed');
+      blocked(saveReview());
+      expect(saveReview()).toHaveAttribute('title', 'Waiting on approved As-Built drawing.');
+    });
+
+    it('is offered once every inspection has passed', async () => {
+      const passed = { ...issued, inspections: [{ id: 1, inspection_type: 'Final', result: 'passed' }], fee_summary: { balance_due_cents: 0, escrow_held_cents: 25000 } };
+      await show(passed, { [`PATCH ${PERMIT}`]: patched(passed) });
+      expect(screen.getByText(/Ready for Closeout/).parentElement).toHaveTextContent('$250.00 remaining in escrow');
+      click('Mark Permit Closed');
+      await message('Closed PRM-2026-0042');
+      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ status: 'closed' }]);
+      expect(screen.queryByRole('button', { name: 'Mark Permit Closed' })).toBeNull();
+    });
+
+    it('is not offered while an inspection is open', async () => {
+      const inspections = [{ id: 1, inspection_type: 'Framing', result: 'passed' }, { id: 2, inspection_type: 'Final', result: 'scheduled' }];
+      await show({ ...issued, inspections });
+      expect(screen.queryByRole('button', { name: 'Mark Permit Closed' })).toBeNull();
+    });
+
+    it('says why it was refused', async () => {
+      await show({ ...issued, inspections: [{ id: 1, inspection_type: 'Final', result: 'passed' }] }, { [`PATCH ${PERMIT}`]: fail(400, 'Balance due of $40.00 remains unpaid.') });
+      click('Mark Permit Closed');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Balance due of $40.00 remains unpaid.');
+    });
+  });
+
+  describe('the review form', () => {
+    it('sends nothing when nothing changed', async () => {
+      await show(settled);
+      fireEvent.click(saveReview());
+      await message('No changes to save');
+      expect(callsTo(PERMIT, 'PATCH')).toHaveLength(0);
+    });
+
+    it('saves the fee, payment, dates and notes', async () => {
+      await show(settled, { [`PATCH ${PERMIT}`]: patched(settled) });
+      type('Assessed Fee', '$150.00');
+      type('Payment Status', 'waived');
+      type('Expiration Date (optional)', '2027-01-31');
+      type('Assessment Final Date', '2027-02-28');
+      type('Review Notes (visible to applicant)', 'Looks good');
+      fireEvent.click(saveReview());
+      await message('Updated PRM-2026-0042');
+      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{
+        fee_amount: '$150.00', payment_status: 'waived', expires_at: '2027-01-31', assessment_final_date: '2027-02-28', review_notes: 'Looks good',
+      }]);
+    });
+
+    it('keeps the changes when they are refused', async () => {
+      await show(settled, { [`PATCH ${PERMIT}`]: fail(400, 'Expiration date must be YYYY-MM-DD') });
+      type('Review Notes (visible to applicant)', 'Looks good');
+      fireEvent.click(saveReview());
+      expect(await screen.findByRole('alert')).toHaveTextContent('Expiration date must be YYYY-MM-DD');
+      expect(screen.getByLabelText('Review Notes (visible to applicant)')).toHaveValue('Looks good');
+      ready(saveReview());
+    });
+  });
+
+  describe('watchers', () => {
+    it('saves who is emailed about the permit', async () => {
+      const watched = { ...settled, watchers: [{ user_id: 1, username: 'pat' }] };
+      await show(watched, { [`PUT ${PERMIT}/watchers`]: { ...watched, watchers: [{ user_id: 3, username: 'lee' }] } });
+      const list = within(screen.getByText(/^Watchers/).closest('details'));
+      expect(list.queryByRole('checkbox', { name: /sam/ })).toBeNull();
+      expect(list.getByRole('checkbox', { name: /^pat/ })).toBeChecked();
+      fireEvent.click(list.getByRole('checkbox', { name: /^pat/ }));
+      fireEvent.click(list.getByRole('checkbox', { name: /^lee/ }));
+      click('Save Watchers');
+      await message('Permit watchers updated');
+      expect(sentBodies(mockApi, 'PUT', `${PERMIT}/watchers`)).toEqual([{ user_ids: [3] }]);
+    });
+
+    it('keeps the choice when it is refused', async () => {
+      await show(settled, { [`PUT ${PERMIT}/watchers`]: fail(404, 'Permit not found') });
+      const pat = within(screen.getByText(/^Watchers/).closest('details')).getByRole('checkbox', { name: /^pat/, hidden: true });
+      fireEvent.click(pat);
+      fireEvent.click(screen.getByRole('button', { name: 'Save Watchers', hidden: true }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Permit not found');
+      expect(pat).toBeChecked();
+    });
+  });
+
+  describe('confirming the property', () => {
+    it('lets the applicant see its survey records', async () => {
+      await show({ ...issued, parcel_id: '01-2', parcel_verified: false }, { [`PATCH ${PERMIT}`]: { ...issued, parcel_id: '01-2', parcel_verified: true } });
+      click('Confirm Property');
+      await message('Property confirmed');
+      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ parcel_verified: true }]);
+      expect(screen.queryByRole('button', { name: 'Confirm Property' })).toBeNull();
+    });
+
+    it('is not needed before approval', async () => {
+      await show({ ...settled, status: 'under_review', parcel_verified: false });
+      expect(screen.queryByRole('button', { name: 'Confirm Property' })).toBeNull();
+    });
+
+    it('can be tried again when it is refused', async () => {
+      await show({ ...issued, parcel_verified: false }, { [`PATCH ${PERMIT}`]: fail(404, 'Permit not found') });
+      click('Confirm Property');
+      await message('Permit not found');
+      expect(screen.getByRole('button', { name: 'Confirm Property' })).toBeEnabled();
+    });
+  });
+
+  describe('editing the details', () => {
+    const contractors = { '/api/permits/contractors/registered': [{ id: 7, business_name: 'North Builders', license_number: 'GC-1' }, { id: 8, business_name: 'Oakridge Builders', license_number: 'GC-2' }] };
+
+    it('links another registered contractor with its name and license', async () => {
+      await show(permit, { ...contractors, [`PATCH ${PERMIT}`]: { ...permit, contractor_id: 8, contractor_name: 'Oakridge Builders' } });
+      click('Edit Details');
+      type('Registered Contractor', '8');
+      expect(screen.getByLabelText('Contractor Name')).toHaveValue('Oakridge Builders');
+      click('Save Details');
+      await message('Saved details for PRM-2026-0042');
+      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ contractor_id: 8, contractor_name: 'Oakridge Builders', contractor_license: 'GC-2' }]);
+      expect(screen.getByRole('button', { name: 'Edit Details' })).toBeInTheDocument();
+    });
+
+    it('unlinks a contractor by sending 0', async () => {
+      await show(permit, { ...contractors, [`PATCH ${PERMIT}`]: permit });
+      click('Edit Details');
+      type('Registered Contractor', '');
+      click('Save Details');
+      await waitFor(() => expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ contractor_id: 0 }]));
+      await message('Saved details');
+    });
+
+    it('sends the property and project fields', async () => {
+      await show(settled, { [`PATCH ${PERMIT}`]: settled });
+      click('Edit Details');
+      const values = {
+        'Applicant Name (required)': ['applicant_name', 'Pat'], Email: ['applicant_email', 'pat@example.com'], Phone: ['applicant_phone', '555-0100'],
+        'Land Address': ['property_address', '5 Elm St'], 'Building Name': ['building_name', 'Barn'], 'Suite / Unit ID': ['suite_name', 'B'],
+        'Parcel ID': ['parcel_id', '01-2'], 'Owner Name': ['owner_name', 'Sam'], 'Contractor Name': ['contractor_name', 'Elm Co'],
+        'Contractor License #': ['contractor_license', 'GC-9'], 'Estimated Value': ['estimated_value', '$900'], 'Project Name': ['project_name', 'Fence'],
+        'Project Description': ['project_description', 'New fence'],
+      };
+      for (const [label, [, value]] of Object.entries(values)) type(label, value);
+      click('Save Details');
+      await message('Saved details');
+      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([Object.fromEntries(Object.values(values))]);
+    });
+
+    it('keeps the changes when they are refused, and marks the field', async () => {
+      const refused = Object.assign(fail(422, 'Enter a valid email address'), { detail: [{ loc: ['body', 'applicant_email'], msg: 'Enter a valid email address' }] });
+      await show(settled, { [`PATCH ${PERMIT}`]: refused });
+      click('Edit Details');
+      type('Email', 'pat@example');
+      click('Save Details');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Enter a valid email address');
+      await waitFor(() => expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true'));
+      expect(screen.getByLabelText('Email')).toHaveValue('pat@example');
+      click('Cancel');
+      click('Edit Details');
+      expect(screen.getByLabelText('Email')).toHaveValue('');
+    });
+  });
+
+  describe('as-built drawings', () => {
+    const waiting = { ...issued, requires_as_built: true, as_built_status: 'under_review' };
+    const REVIEW = `${PERMIT}/as-built/review`;
+
+    it.each([
+      ['Approve As-Built', 'approve', 'approved', 'As-Built approved'],
+      ['Request Revisions', 'request_revisions', 'revision_requested', 'Revisions requested on As-Built'],
+    ])('%s sends the note', async (name, action, as_built_status, text) => {
+      await show(waiting, { [`POST ${REVIEW}`]: { ...waiting, as_built_status } });
+      type('Optional review note', ' Culvert moved ');
+      click(name);
+      await message(text);
+      expect(sentBodies(mockApi, 'POST', REVIEW)).toEqual([{ action, notes: 'Culvert moved' }]);
+    });
+
+    it('keeps the note when the review is refused', async () => {
+      await show(waiting, { [`POST ${REVIEW}`]: fail(403, 'As-built drawings for this permit type are reviewed by the City Engineer or an administrator') });
+      type('Optional review note', 'Culvert moved');
+      click('Approve As-Built');
+      expect(await screen.findByRole('alert')).toHaveTextContent('As-built drawings for this permit type are reviewed by the City Engineer or an administrator');
+      expect(screen.getByLabelText('Optional review note')).toHaveValue('Culvert moved');
+    });
+
+    it('can be sent in by the applicant', async () => {
+      const pending = { ...waiting, as_built_status: 'pending_submission' };
+      await show(pending, { [`POST ${PERMIT}/documents`]: waiting }, false);
+      const file = new File(['x'], 'final.pdf');
+      fireEvent.change(document.getElementById('as-built-upload-42'), { target: { files: [file] } });
+      await message('As-Built drawing uploaded for review');
+      expect(Object.fromEntries(callsTo(`${PERMIT}/documents`, 'POST')[0][1].body)).toEqual({ file, doc_category: 'As-Built', title: 'As-Built Drawing — final.pdf' });
+      expect(screen.queryByRole('button', { name: 'Upload As-Built Drawing' })).toBeNull();
+    });
+  });
+
+  describe('linked permits', () => {
+    const links = [{ link_id: 5, direction: 'prerequisite', permit_number: 'PRM-41', permit_type_name: 'Variance', permit_use_name: 'Setback', status: 'approved' }];
+    const candidates = { '/api/permits/link-candidates': [{ id: 42, permit_number: 'PRM-2026-0042' }, { id: 41, permit_number: 'PRM-41', permit_type_name: 'Variance', status: 'approved', property_address: '5 Elm St' }] };
+
+    it('adds a link to another permit', async () => {
+      await show(settled, { ...candidates, [`POST ${PERMIT}/links`]: { ...settled, linked_permits: links } });
+      const select = screen.getByLabelText('Select Permit');
+      expect(within(select).getAllByRole('option', { hidden: true }).map((o) => o.textContent)).toEqual(['Choose a permit...', 'PRM-41 — Variance (Approved) @ 5 Elm St']);
+      type('Relationship', 'related');
+      type('Select Permit', '41');
+      fireEvent.click(screen.getByRole('button', { name: '+ Link Permit', hidden: true }));
+      expect(await screen.findByText('Prerequisite (Must Approve First)')).toBeInTheDocument();
+      expect(sentBodies(mockApi, 'POST', `${PERMIT}/links`)).toEqual([{ related_permit_id: 41, relationship: 'related' }]);
+    });
+
+    it('keeps the choice when linking is refused', async () => {
+      await show(settled, { ...candidates, [`POST ${PERMIT}/links`]: fail(404, 'Related permit not found') });
+      type('Select Permit', '41');
+      fireEvent.click(screen.getByRole('button', { name: '+ Link Permit', hidden: true }));
+      expect(await screen.findByText('Related permit not found')).toBeInTheDocument();
+      expect(screen.getByLabelText('Select Permit')).toHaveValue('41');
+    });
+
+    it('removes a link only after confirmation', async () => {
+      await show({ ...settled, linked_permits: links }, { [`DELETE ${PERMIT}/links/5`]: { ...settled, linked_permits: [] } });
+      click('Unlink permit PRM-41');
+      expect(await screen.findByRole('dialog', { name: 'Remove the link to PRM-41?' })).toBeInTheDocument();
+      await cancelled();
+      expect(callsTo(`${PERMIT}/links/5`, 'DELETE')).toHaveLength(0);
+      click('Unlink permit PRM-41');
+      await answer('Unlink');
+      await message('Link removed');
+      expect(callsTo(`${PERMIT}/links/5`, 'DELETE')).toHaveLength(1);
+      expect(screen.queryByText('PRM-41')).toBeNull();
+    });
+  });
+
+  describe('the supplemental form', () => {
+    const catalog = { '/api/permits/public/catalog': { types: [{ id: 1, custom_fields: [{ key: 'depth', section: '', label: 'Depth', type: 'text', required: false, help_text: '' }] }] } };
+    const answered = { ...settled, permit_type_id: 1, custom_data: { depth: '4 ft', lot: 'corner' } };
+
+    it('saves every answer, not only the changed one', async () => {
+      await show(answered, { ...catalog, [`PATCH ${PERMIT}`]: patched(answered) });
+      fireEvent.change(screen.getByDisplayValue('4 ft'), { target: { value: '6 ft' } });
+      click('Save Form Responses');
+      await message('Application form responses saved');
+      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ custom_data: { depth: '6 ft', lot: 'corner' } }]);
+    });
+
+    it('keeps the answers when saving is refused', async () => {
+      await show(answered, { ...catalog, [`PATCH ${PERMIT}`]: fail(400, 'Payload too large') });
+      fireEvent.change(screen.getByDisplayValue('4 ft'), { target: { value: '6 ft' } });
+      click('Save Form Responses');
+      await message('Payload too large');
+      expect(screen.getByDisplayValue('6 ft')).toBeInTheDocument();
+    });
+  });
+
+  describe('AI review', () => {
+    const REVIEWS = '/api/ai/permits/42/reviews';
+    const EVALUATE = '/api/ai/permits/42/evaluate';
+    const on = { enabled: true, configured: true, checks: { completeness: true, code_check: true }, reviews: [], up_to_date: { completeness: false, code_check: false } };
+
+    it('runs a check once and shows its report', async () => {
+      const review = { id: 9, check_type: 'completeness', report: 'The site plan is missing.', created_at: '2026-12-01T12:00:00Z', created_by: 'pat', model: '' };
+      await show(settled, { [REVIEWS]: on, [`POST ${EVALUATE}`]: { review, cached: false } });
+      click('Run Completeness Check');
+      expect(await screen.findByText('The site plan is missing.')).toBeInTheDocument();
+      expect(sentBodies(mockApi, 'POST', EVALUATE)).toEqual([{ check_type: 'completeness' }]);
+      blocked(screen.getByRole('button', { name: 'Completeness Check (Up to Date)' }));
+      ready(screen.getByRole('button', { name: 'Run City Code Check' }));
+    });
+
+    it('shows why a check failed', async () => {
+      await show(settled, { [REVIEWS]: on, [`POST ${EVALUATE}`]: fail(502, 'The AI service did not answer') });
+      click('Run City Code Check');
+      expect((await screen.findAllByRole('alert'))[0]).toHaveTextContent('The AI service did not answer');
+      expect(sentBodies(mockApi, 'POST', EVALUATE)).toEqual([{ check_type: 'code_check' }]);
+      ready(screen.getByRole('button', { name: 'Run City Code Check' }));
+    });
+
+    it('is off until it is set up', async () => {
+      await show(settled, { [REVIEWS]: { ...on, configured: false } });
+      blocked(screen.getByRole('button', { name: 'Run Completeness Check' }));
+      expect(screen.getByRole('button', { name: 'Run Completeness Check' })).toHaveAttribute('title', 'Add an AI key under Email & Integrations first');
+    });
+  });
+
+  describe('the more-actions menu', () => {
+    const open = vi.fn();
+    beforeEach(() => { open.mockReset(); vi.stubGlobal('open', open); });
+    afterEach(() => { vi.unstubAllGlobals(); window.history.replaceState(null, '', '/'); });
+    const choose = (name) => { click('More permit actions'); fireEvent.click(screen.getByRole('menuitem', { name })); };
+    const CERTIFICATE = 'Certificate of Occupancy PDF';
+
+    it('starts a follow-up permit for the same property', async () => {
+      await show({ ...permit, parcel_id: '01-2', owner_name: 'Pat' });
+      choose('+ Create Follow-Up Permit');
+      expect(window.location.pathname).toBe('/app/permits-apply');
+      expect(JSON.parse(sessionStorage.getItem(PERMIT_PREFILL_STORAGE_KEY))).toEqual({
+        project_name: '10 Oak St Project', property_address: '10 Oak St', parcel_id: '01-2', owner_name: 'Pat', applicant_name: 'Jane Resident',
+        applicant_email: '', applicant_phone: '', prerequisite_permit_id: 42,
+      });
+    });
+
+    it('opens the receipt', async () => {
+      await show(permit);
+      choose('Open Receipt PDF');
+      expect(open).toHaveBeenCalledWith('/api/permits/42/receipt', '_blank', 'noopener,noreferrer');
+    });
+
+    it('opens the certificate when the latest result of every inspection is a pass', async () => {
+      const inspections = [
+        { id: 1, inspection_type: 'Final', result: 'failed' }, { id: 2, inspection_type: 'final ', result: 'passed' }, { id: 3, inspection_type: 'Framing', result: 'cancelled' },
+      ];
+      await show({ ...issued, inspections });
+      choose(CERTIFICATE);
+      await waitFor(() => expect(open).toHaveBeenCalledWith('/api/permits/42/certificate-of-occupancy', '_blank', 'noopener,noreferrer'));
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('asks before issuing a certificate without passed inspections', async () => {
+      await show({ ...issued, inspections: [{ id: 1, inspection_type: 'Final', result: 'failed' }] });
+      choose(CERTIFICATE);
+      expect(await screen.findByRole('dialog')).toHaveTextContent('Not every inspection on this permit has passed.');
+      await cancelled();
+      expect(open).not.toHaveBeenCalled();
+      choose(CERTIFICATE);
+      await answer('Issue Certificate');
+      await waitFor(() => expect(open).toHaveBeenCalledWith('/api/permits/42/certificate-of-occupancy?force=true', '_blank', 'noopener,noreferrer'));
+    });
+
+    it('has no certificate before the permit is issued', async () => {
+      await show(permit);
+      click('More permit actions');
+      expect(screen.queryByRole('menuitem', { name: CERTIFICATE })).toBeNull();
     });
   });
 });
