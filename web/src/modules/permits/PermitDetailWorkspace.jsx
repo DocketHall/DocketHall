@@ -816,7 +816,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
 
               {editingDetails && isManager ? (
                 <form
-                  style={{ display: 'grid', gap: '.55rem' }}
+                  style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '.55rem' }}
                   onSubmit={async (e) => {
                     e.preventDefault();
                     setDetailsError(null);
