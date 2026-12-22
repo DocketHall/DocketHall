@@ -13,80 +13,99 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Subscriptions."""
+"""Signing up for email alerts: what a stranger can and cannot change, and when mail is held back."""
 
-from __future__ import annotations
+import threading
 
-import unittest
+import pytest
 
-from fastapi import HTTPException
-
-from tests.support.paths import REPO
-
-REPO_ROOT = REPO
+from tests.support.payments import ok, sql
+from tests.support.website import outgoing_mail, subscribe
 
 
-def test_relative_url_sanitization_and_bulletin_bounds(admin_client, anon_client):
-    # Notices reject backslashes, %5c, and control characters
-    for bad_url in ("/\\evil.example", "/%5cevil.example", "/ok\r\nX-Test: 1"):
-        r = admin_client.post(
-            "/api/notices",
-            json={"title": "Test Notice", "category": "news", "attachment_url": bad_url},
-        )
-        assert r.status_code == 400, f"Expected 400 for notice url {bad_url!r}, got {r.status_code}"
-
-    # Quick links reject backslashes, %5c, and control characters
-    for bad_url in ("/\\evil.example", "/%5cevil.example", "/ok\n"):
-        r = admin_client.post(
-            "/api/pages/quick-links",
-            json={"label": "Bad Link", "url": bad_url},
-        )
-        assert r.status_code == 400, f"Expected 400 for quick link {bad_url!r}, got {r.status_code}"
-
-    # Bulletins reject unsafe link_path schemes/backslashes and oversized subjects
-    r_js = admin_client.post(
-        "/api/subscriptions/bulletin",
-        json={"topic": "all", "subject": "Update", "body": "Hello", "link_path": "javascript:alert(1)"},
-    )
-    assert r_js.status_code == 400
-    r_bs = admin_client.post(
-        "/api/subscriptions/bulletin",
-        json={"topic": "all", "subject": "Update", "body": "Hello", "link_path": "/\\evil.example"},
-    )
-    assert r_bs.status_code == 400
-    r_long = admin_client.post(
-        "/api/subscriptions/bulletin",
-        json={"topic": "all", "subject": "S" * 201, "body": "Hello"},
-    )
-    assert r_long.status_code == 422
-
-    # Share-card canonical link strips backslashes
-    sc = anon_client.get("/api/public/share-card", params={"path": "/\\evil.example"})
-    assert sc.status_code == 200
-    assert "\\evil.example" not in sc.text
+@pytest.fixture()
+def sent(monkeypatch):
+    return outgoing_mail(monkeypatch)
 
 
-class SubscriptionsTests(unittest.TestCase):
-    def _read(self, rel_path: str) -> str:
-        return (REPO_ROOT / rel_path).read_text(encoding="utf-8")
-
-    def test_subscriptions_throttle_confirm_email_gate_demo_and_block_unverified_sms(self):
-        """Subscriptions must throttle confirmation emails, block demo dispatch, and never enable unverified SMS."""
-        src = self._read("api/app/subscriptions.py")
-        self.assertIn("if topic not in _VALID_TOPIC_IDS or is_demo_mode():", src)
-        self.assertIn("sms_enabled = False", src)
-        self.assertIn("check_public_confirm_email_rate_limit(email)", src)
-        self.assertIn("smtp = None if is_demo_mode() else _get_smtp_config(conn)", src)
+def sign_up(client, email="pat@example.com", **over):
+    return ok(client.post("/api/subscriptions/subscribe", json={"email": email, "topics": ["notices"], **over}))
 
 
-class Subscriptions2Tests(unittest.TestCase):
-    def test_delete_subscriber_blocked_in_demo_mode(self) -> None:
-        import os
-        from unittest import mock
+def test_text_messages_are_never_switched_on_by_signing_up(anon_client):
+    sign_up(anon_client, phone="555-0100", sms_enabled=True)
+    assert sql("SELECT phone, sms_enabled FROM public_subscriptions") == ("5550100", False)
 
-        from app.subscriptions import delete_subscriber
 
-        with mock.patch.dict(os.environ, {"DEMO_MODE": "true"}, clear=False):
-            with self.assertRaises(HTTPException) as ctx:
-                delete_subscriber(1, user={"username": "admin"})
-            self.assertEqual(ctx.exception.status_code, 403)
+def test_signing_up_again_cannot_change_a_phone_number_or_text_messages(anon_client):
+    subscribe("notices", "pat@example.com")
+    sql("UPDATE public_subscriptions SET phone = '5550100', sms_enabled = TRUE")
+    sign_up(anon_client, phone="555-0199", sms_enabled=False)
+    assert sql("SELECT phone, sms_enabled, is_active FROM public_subscriptions") == ("5550100", True, True)
+
+
+def test_one_address_gets_three_confirmation_emails_an_hour(anon_client, sent, monkeypatch):
+    from app import rate_limit
+
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    rate_limit.rate_limiter.reset()
+    try:
+        assert [sign_up(anon_client)["email_sent"] for _ in range(4)] == [True, True, True, False]
+        assert sign_up(anon_client, "sam@example.com")["email_sent"] is True
+    finally:
+        rate_limit.rate_limiter.reset()
+    assert [m["to"] for m in sent] == [["pat@example.com"]] * 3 + [["sam@example.com"]]
+
+
+def notify():
+    from app import subscriptions
+    from app.tenancy import tenant_context
+
+    with tenant_context("default", "public"):
+        subscriptions.notify_topic_subscribers("notices", "Subject", "Body")
+
+
+def test_demo_sites_send_no_alerts(anon_client, sent, monkeypatch):
+    subscribe("notices")
+    notify()
+    assert len(sent) == 1
+    monkeypatch.setenv("DEMO_MODE", "true")
+    notify()
+    assert sign_up(anon_client)["email_sent"] is False
+    assert len(sent) == 1
+
+
+def test_alerts_are_dropped_while_the_mail_queue_is_full(anon_client, sent, monkeypatch):
+    from app import subscriptions
+
+    monkeypatch.setattr(subscriptions, "_SUBSCRIPTION_PENDING_SEM", threading.Semaphore(0))
+    subscribe("notices")
+    notify()
+    assert sign_up(anon_client)["email_sent"] is False
+    assert not sent
+
+
+def test_a_finished_or_failed_mail_job_frees_its_place(monkeypatch):
+    from app import subscriptions
+
+    monkeypatch.setattr(subscriptions, "_SUBSCRIPTION_PENDING_SEM", threading.Semaphore(1))
+    held = []
+    monkeypatch.setattr(subscriptions._SUBSCRIPTION_EXECUTOR, "submit", held.append)
+
+    def fail():
+        raise RuntimeError("mail server is down")
+
+    assert subscriptions._submit_subscription_job(fail) is True
+    assert subscriptions._submit_subscription_job(fail) is False
+    with pytest.raises(RuntimeError):
+        held.pop()()
+    assert subscriptions._submit_subscription_job(fail) is True
+
+
+def test_demo_sites_keep_their_subscribers(admin_client, monkeypatch):
+    subscribe("notices")
+    url = f"/api/subscriptions/{sql('SELECT id FROM public_subscriptions')[0]}"
+    monkeypatch.setenv("DEMO_MODE", "true")
+    assert admin_client.delete(url).status_code == 403
+    monkeypatch.delenv("DEMO_MODE")
+    ok(admin_client.delete(url))

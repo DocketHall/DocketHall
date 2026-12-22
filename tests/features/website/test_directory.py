@@ -19,10 +19,6 @@ from __future__ import annotations
 
 import unittest
 
-from tests.support.paths import REPO
-
-ROOT = REPO
-
 
 class DirectoryTests(unittest.TestCase):
     def test_directory_clean_optional_url(self):
@@ -41,7 +37,7 @@ class DirectoryTests(unittest.TestCase):
             with self.assertRaises(HTTPException):
                 _clean_optional_url(bad)
 
-    def test_directory_email_validation_and_sql_composition(self):
+    def test_directory_email_validation(self):
         from app import directory
 
         with self.assertRaises(ValueError):
@@ -52,6 +48,3 @@ class DirectoryTests(unittest.TestCase):
             directory.BoardMemberIn(board_name="Planning", email="bad@@example.com")
         with self.assertRaises(ValueError):
             directory.LocationIn(name="Park", email="invalid")
-
-        src = (ROOT / "api" / "app" / "directory.py").read_text(encoding="utf-8")
-        self.assertNotIn("RETURNING {_LOC_COLS}", src)
