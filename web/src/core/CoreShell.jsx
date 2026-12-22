@@ -179,9 +179,10 @@ export default function CoreShell() {
   }, [modulesMeta]);
 
   const isAdmin = me?.role === 'admin';
-  const canManageSettings = hasPermission(me, 'settings.manage') || hasPermission(me, 'agendas.manage');
+  const canManageSettings = hasPermission(me, 'settings.manage');
+  const canCheckPdfs = canManageSettings || hasPermission(me, 'agendas.manage');
   const canManageBlog = hasPermission(me, 'blog.manage');
-  const hasStaffView = staffModuleMenus.length > 0 || isAdmin || canManageSettings || canManageBlog;
+  const hasStaffView = staffModuleMenus.length > 0 || isAdmin || canCheckPdfs || canManageBlog;
   const hasMemberView = memberModuleMenus.length > 0;
   const effectiveNavView = (hasStaffView && hasMemberView)
     ? navView
@@ -190,11 +191,11 @@ export default function CoreShell() {
 
   const collapsibleGroupIds = useMemo(() => {
     const ids = moduleMenus.filter(m => m.items.length > 1).map(m => m.id);
-    if (effectiveNavView === 'staff' && (isAdmin || canManageSettings)) {
+    if (effectiveNavView === 'staff' && (isAdmin || canCheckPdfs)) {
       ids.push('admin-site-access', 'admin-compliance-system');
     }
     return ids;
-  }, [moduleMenus, effectiveNavView, isAdmin, canManageSettings]);
+  }, [moduleMenus, effectiveNavView, isAdmin, canCheckPdfs]);
 
   const allGroupsOpen = collapsibleGroupIds.length > 0 && collapsibleGroupIds.every(id => !!openSubmenus[id]);
 
@@ -318,7 +319,7 @@ export default function CoreShell() {
       const loaded = await loadEnabledFrontendModules(mods.map(m => m.id));
       setFrontendMods(loaded);
 
-      if (hasPermission(user, 'settings.manage') || hasPermission(user, 'agendas.manage')) {
+      if (user.role === 'admin') {
         refreshBackupBanner();
       }
       if (hasPermission(user, 'agendas.manage')) {
@@ -521,7 +522,7 @@ export default function CoreShell() {
         activeSection: 'preferences-backup',
       };
     }
-    if (basePath === 'pdf-accessibility' && canManageSettings) {
+    if (basePath === 'pdf-accessibility' && canCheckPdfs) {
       return {
         component: PdfAccessibilityPage,
         props: {},
@@ -587,7 +588,7 @@ export default function CoreShell() {
       }
     }
     return null;
-  }, [me, modulesMeta, hash, isAdmin, canManageSettings, canManageBlog, permissionsCatalog, applyBranding, backupStatus.reminder_days, refreshBackupBanner, reloadModules, frontendMods, navigate, updateBacklogCount]);
+  }, [me, modulesMeta, hash, isAdmin, canManageSettings, canCheckPdfs, canManageBlog, permissionsCatalog, applyBranding, backupStatus.reminder_days, refreshBackupBanner, reloadModules, frontendMods, navigate, updateBacklogCount]);
 
   const homeSection = !me
     ? ''
@@ -906,7 +907,7 @@ export default function CoreShell() {
                 </button>
               </div>
             )}
-            {(moduleMenus.reduce((acc, m) => acc + m.items.length, 0) >= 6 || isAdmin || canManageSettings || canManageBlog) && (
+            {(moduleMenus.reduce((acc, m) => acc + m.items.length, 0) >= 6 || isAdmin || canCheckPdfs || canManageBlog) && (
               <input
                 type="search"
                 className="nav-filter"
@@ -1027,7 +1028,7 @@ export default function CoreShell() {
               );
             })}
 
-            {effectiveNavView === 'staff' && (isAdmin || canManageSettings) && (() => {
+            {effectiveNavView === 'staff' && (isAdmin || canCheckPdfs) && (() => {
               const adminGroups = [
                 {
                   id: 'admin-site-access',
@@ -1043,7 +1044,7 @@ export default function CoreShell() {
                   id: 'admin-compliance-system',
                   label: 'Compliance & System',
                   items: [
-                    canManageSettings && { section: 'pdf-accessibility', label: 'PDF Accessibility' },
+                    canCheckPdfs && { section: 'pdf-accessibility', label: 'PDF Accessibility' },
                     canManageSettings && { section: 'sla-rules', label: 'SLA & Escalations' },
                     isAdmin && { section: 'audit', label: 'Audit Log' },
                     canManageSettings && { section: 'preferences-backup', label: 'Backup & Restore' },

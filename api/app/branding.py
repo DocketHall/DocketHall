@@ -44,7 +44,7 @@ class HomeTextIn(BaseModel):
 @router.put("")
 def update_branding(
     body: agendas.GeneralPreferencesIn,
-    user: dict = Depends(require_permission("settings.manage", "agendas.manage")),
+    user: dict = Depends(require_permission("settings.manage")),
 ):
     # audit-exempt: delegates to agendas.update_general_preferences which calls record_audit()
     return agendas.update_general_preferences(body, user)
@@ -53,7 +53,7 @@ def update_branding(
 @router.put("/home-text")
 def update_branding_home_text(
     body: HomeTextIn,
-    user: dict = Depends(require_permission("settings.manage", "pages.manage", "blog.manage", "agendas.manage")),
+    user: dict = Depends(require_permission("settings.manage", "pages.manage", "blog.manage")),
 ):
     # audit-exempt: delegates to agendas.update_home_text which calls record_audit()
     return agendas.update_home_text(
@@ -76,7 +76,7 @@ def get_branding_logo():
 @router.post("/logo")
 async def upload_branding_logo(
     file: UploadFile = File(...),
-    user: dict = Depends(require_permission("settings.manage", "agendas.manage")),
+    user: dict = Depends(require_permission("settings.manage")),
 ):
     res = await agendas.upload_preferences_logo(file=file, _=user)
     record_audit(user["username"], "branding.logo_uploaded", "agenda_preferences", 1, "Uploaded site branding logo")
@@ -85,7 +85,7 @@ async def upload_branding_logo(
 
 @router.delete("/logo")
 def delete_branding_logo(
-    user: dict = Depends(require_permission("settings.manage", "agendas.manage")),
+    user: dict = Depends(require_permission("settings.manage")),
 ):
     require_not_demo_mode("Deleting branding logo")
     res = agendas.delete_preferences_logo(user)
@@ -101,7 +101,7 @@ def get_branding_hero():
 @router.post("/hero")
 async def upload_branding_hero(
     file: UploadFile = File(...),
-    user: dict = Depends(require_permission("settings.manage", "agendas.manage")),
+    user: dict = Depends(require_permission("settings.manage")),
 ):
     res = await agendas.upload_preferences_hero(file=file, _=user)
     record_audit(user["username"], "branding.hero_uploaded", "agenda_preferences", 1, "Uploaded site branding hero image")
@@ -110,7 +110,7 @@ async def upload_branding_hero(
 
 @router.delete("/hero")
 def delete_branding_hero(
-    user: dict = Depends(require_permission("settings.manage", "agendas.manage")),
+    user: dict = Depends(require_permission("settings.manage")),
 ):
     require_not_demo_mode("Deleting branding hero image")
     res = agendas.delete_preferences_hero(user)

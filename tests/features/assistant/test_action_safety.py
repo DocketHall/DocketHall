@@ -315,8 +315,8 @@ def test_a_reservation_needs_the_exact_facility(propose, run):
 
 
 def test_urgent_alert_needs_the_same_permission_as_its_page(admin_client):
-    denied = ai_assistant._check_tool_access("update_urgent_alert", _staff("notices.manage", "pages.manage"))
-    assert denied and "agendas.manage" in denied
+    denied = ai_assistant._check_tool_access("update_urgent_alert", _staff("notices.manage", "pages.manage", "agendas.manage"))
+    assert denied and "settings.manage" in denied
     assert ai_assistant._check_tool_access("update_urgent_alert", _staff("settings.manage")) is None
 
 

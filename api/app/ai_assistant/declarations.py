@@ -806,7 +806,7 @@ _TOOL_ACCESS: dict[str, tuple[str | None, tuple[str, ...]]] = {
     "create_blog_post": ("communications", ("blog.manage",)),
     "list_blog_posts": ("communications", ("blog.manage",)),
     "update_blog_post": ("communications", ("blog.manage",)),
-    "update_urgent_alert": ("communications", ("agendas.manage", "settings.manage")),
+    "update_urgent_alert": ("communications", ("settings.manage",)),
     "create_directory_entry": ("communications", ("directory.manage",)),
     "create_faq": ("communications", ("directory.manage",)),
     "create_page": ("communications", ("pages.manage",)),

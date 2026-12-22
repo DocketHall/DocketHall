@@ -245,7 +245,7 @@ def require_feature_enabled(module_id: str, feature_key: str):
 
 def all_permissions_catalog() -> list[dict]:
     perms: list[dict] = [
-        {"module": "core", "key": "settings.manage", "label": "Manage General Preferences & Backups"},
+        {"module": "core", "key": "settings.manage", "label": "Manage City Branding, General Preferences & Backups"},
     ]
     for mod in get_enabled_modules():
         for p in mod.permissions:

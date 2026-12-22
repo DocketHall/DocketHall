@@ -27,7 +27,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from ..audit import record_audit
-from ..auth import is_demo_mode, is_managed_hosting, require_not_demo_mode
+from ..auth import is_demo_mode, is_managed_hosting, require_not_demo_mode, require_permission
 from ..blog_utils import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, strip_image_metadata
 
 PILImage.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
@@ -183,7 +183,7 @@ def _save_preference_columns(conn, updates: dict) -> None:
 
 
 @router.put("/preferences/general")
-def update_general_preferences(body: GeneralPreferencesIn, user: dict = Depends(get_staff_user)):
+def update_general_preferences(body: GeneralPreferencesIn, user: dict = Depends(require_permission("settings.manage"))):
     """Change only the settings that were sent, so one form never resets another's (such as an active alert)."""
     require_not_demo_mode("Updating site branding and general preferences")
     updates = _general_preference_updates(body)
@@ -272,7 +272,7 @@ _LOGO_MEDIA = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg"}
 @router.post("/preferences/logo")
 async def upload_preferences_logo(
     file: UploadFile = File(...),
-    _: dict = Depends(get_staff_user),
+    _: dict = Depends(require_permission("settings.manage")),
 ):
     require_not_demo_mode("Uploading city logo")
     raw = await _read_upload_limited(file, MAX_LOGO_BYTES, "5 MB")
@@ -398,7 +398,7 @@ def get_preferences_logo():
 
 
 @router.delete("/preferences/logo")
-def delete_preferences_logo(user: dict = Depends(get_staff_user)):
+def delete_preferences_logo(user: dict = Depends(require_permission("settings.manage"))):
     require_not_demo_mode("Deleting city logo")
     with pool.connection() as conn, conn.transaction():
         old_row = conn.execute(
@@ -434,7 +434,7 @@ _HERO_MEDIA = {
 
 async def upload_preferences_hero(
     file: UploadFile = File(...),
-    _: dict = Depends(get_staff_user),
+    _: dict = Depends(require_permission("settings.manage")),
 ):
     require_not_demo_mode("Uploading hero banner")
     raw = await _read_upload_limited(file, 10 * 1024 * 1024, "10 MB")
@@ -550,7 +550,7 @@ def get_preferences_hero():
     )
 
 
-def delete_preferences_hero(user: dict = Depends(get_staff_user)):
+def delete_preferences_hero(user: dict = Depends(require_permission("settings.manage"))):
     require_not_demo_mode("Deleting hero banner")
     with pool.connection() as conn, conn.transaction():
         old_row = conn.execute(

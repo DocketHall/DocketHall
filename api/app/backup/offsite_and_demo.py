@@ -572,7 +572,7 @@ def trigger_retention_policies(
 
 
 @router.get("/readiness")
-def get_launch_readiness(_: dict = Depends(require_permission("settings.manage", "agendas.manage"))):
+def get_launch_readiness(_: dict = Depends(require_permission("settings.manage"))):
     """Return live city launch & onboarding readiness checks."""
     from .. import agendas
 
