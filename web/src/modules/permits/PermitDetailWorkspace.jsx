@@ -297,6 +297,10 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
     if (payStatus === 'unpaid' && unpaidFee) {
       issuanceIssues.push(`Assessed fee (${unpaidFee}) is still unpaid`);
     }
+    const escrowDue = Number(permit.fee_summary?.escrow_due_cents || 0);
+    if (escrowDue > 0) {
+      issuanceIssues.push(`Escrow deposit of ${formatMoney(escrowDue / 100)} has not been received`);
+    }
     const openSteps = workflow.filter((w) => ['pending', 'in_progress', 'revisions_required'].includes(w.status));
     if (openSteps.length > 0) {
       issuanceIssues.push(`${openSteps.length} workflow step(s) not yet approved`);
@@ -404,6 +408,12 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
               <span className="muted">Total Paid: </span>
               <strong>{fmtUsd(paid)}</strong>
             </div>
+            {Number(fs.escrow_due_cents || 0) > 0 && (
+              <div style={{ padding: '.4rem .7rem', border: '1px solid #f59e0b', borderRadius: 6, background: '#fffbeb', fontSize: '.84rem' }}>
+                <span className="muted">Refundable Escrow Due: </span>
+                <strong style={{ color: '#92400e' }}>{fmtUsd(fs.escrow_due_cents)}</strong>
+              </div>
+            )}
             {balance > 0 && paymentsEnabled ? (
               <BusyButton
                 type="button"

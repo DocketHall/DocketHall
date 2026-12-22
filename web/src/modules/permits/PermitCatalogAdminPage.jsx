@@ -25,6 +25,7 @@ import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import { centsFromInput, upfrontFeeCents } from './permitFees.js';
 import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { announce } from '../../core/announce.js';
@@ -737,6 +738,26 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
                       onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, fee_amount: value })); }}
                       style={{ fontSize: '.85rem', padding: '3px 6px', width: 95 }}
                     />
+                    <label style={{ display: 'block', fontSize: '.76rem', marginTop: 4 }}>
+                      Charged on submission ($)
+                      <input
+                        inputMode="decimal"
+                        placeholder="Category fee"
+                        value={useDraft.upfront_fee}
+                        onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, upfront_fee: value })); }}
+                        style={{ fontSize: '.85rem', padding: '3px 6px', width: 110, display: 'block' }}
+                      />
+                    </label>
+                    <label style={{ display: 'block', fontSize: '.76rem', marginTop: 4 }}>
+                      Refundable escrow ($)
+                      <input
+                        inputMode="decimal"
+                        placeholder="None"
+                        value={useDraft.escrow}
+                        onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, escrow: value })); }}
+                        style={{ fontSize: '.85rem', padding: '3px 6px', width: 110, display: 'block' }}
+                      />
+                    </label>
                   </td>
                   <td>
                     <input
@@ -774,12 +795,20 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
                         aria-label={`Save permit item ${u.name}`}
                         onClick={async () => {
                           if (!useDraft.name.trim()) return;
+                          const upfront = centsFromInput(useDraft.upfront_fee);
+                          const escrow = centsFromInput(useDraft.escrow);
+                          if (Number.isNaN(upfront) || Number.isNaN(escrow)) {
+                            showToast('Enter the submission charge and escrow as dollar amounts, such as 200 or 200.00', 'error');
+                            return;
+                          }
                           try {
                             await api(`/api/permits/admin/uses/${u.id}`, {
                               method: 'PATCH',
                               body: JSON.stringify({
                                 name: useDraft.name.trim(),
                                 fee_amount: useDraft.fee_amount.trim(),
+                                upfront_fee_cents: upfront,
+                                escrow_cents: escrow ?? 0,
                                 gl_account_code: (useDraft.gl_account_code || '').trim(),
                                 requires_coi: Boolean(useDraft.requires_coi),
                                 requires_plans: Boolean(useDraft.requires_plans),
@@ -808,7 +837,13 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
             return (
               <tr key={`u-${u.id}`}>
                 <td>{u.name}</td>
-                <td>{u.fee_amount || '—'}</td>
+                <td>
+                  {u.fee_amount || '—'}
+                  <div className="muted" style={{ fontSize: '.78rem' }}>
+                    Charged on submission: {upfrontFeeCents(permitType, u) == null ? 'nothing; staff set the fee' : formatMoney(upfrontFeeCents(permitType, u) / 100)}
+                    {u.escrow_cents > 0 && ` · Escrow: ${formatMoney(u.escrow_cents / 100)}`}
+                  </div>
+                </td>
                 <td>{u.gl_account_code ? <code>{u.gl_account_code}</code> : '—'}</td>
                 <td className="muted">
                   {[u.requires_coi && 'COI', u.requires_plans && 'Plans', u.requires_survey && 'Survey'].filter(Boolean).join(', ') || 'None'}
@@ -824,6 +859,8 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
                         setUseDraft({
                           name: u.name || '',
                           fee_amount: u.fee_amount || '',
+                          upfront_fee: u.upfront_fee_cents != null ? (u.upfront_fee_cents / 100).toFixed(2) : '',
+                          escrow: u.escrow_cents ? (u.escrow_cents / 100).toFixed(2) : '',
                           gl_account_code: u.gl_account_code || '',
                           requires_coi: Boolean(u.requires_coi),
                           requires_plans: Boolean(u.requires_plans),

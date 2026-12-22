@@ -82,6 +82,9 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
         <div style={{ padding: '.65rem .8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#eff6ff' }}>
           <div className="muted" style={{ fontSize: '.78rem' }}><TermTip term="Escrow" /> Held</div>
           <strong style={{ fontSize: '1.1rem' }}>{fmt(fs.escrow_held_cents)}</strong>
+          {(fs.escrow_due_cents || 0) > 0 && (
+            <div style={{ fontSize: '.78rem', color: '#92400e' }}>{fmt(fs.escrow_due_cents)} still due before issuance</div>
+          )}
         </div>
       </div>
 
