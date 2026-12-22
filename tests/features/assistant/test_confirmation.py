@@ -22,7 +22,10 @@ import unittest
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
+import pytest
 from fastapi import HTTPException
+
+from tests.support.assistant import ADMIN, sql
 
 
 class ConfirmationTests(unittest.TestCase):
@@ -115,3 +118,35 @@ class ConfirmationTests(unittest.TestCase):
                 asyncio.run(confirm_ai_actions(body, MagicMock(), {"username": "admin", "role": "admin"}))
             self.assertEqual(ctx.exception.status_code, 403)
             mock_reauth.assert_called_once()
+
+
+def test_a_confirmation_lasts_fifteen_minutes(monkeypatch):
+    from app.ai_assistant import routes
+
+    args, now = {"title": "Post minutes"}, 1_800_000_000
+    monkeypatch.setattr(routes.time, "time", lambda: now)
+    token = routes._sign_pending_action("create_todo", args, ADMIN)
+    monkeypatch.setattr(routes.time, "time", lambda: now + 899)
+    assert routes._verify_pending_action("create_todo", args, token, ADMIN)
+    monkeypatch.setattr(routes.time, "time", lambda: now + 901)
+    assert not routes._verify_pending_action("create_todo", args, token, ADMIN)
+
+
+@pytest.mark.parametrize("tool,args", [
+    ("toggle_module", {"module_id": "gallery", "enabled": False}),
+    ("update_user_role", {"username": "admin", "is_active": True}),
+])
+def test_modules_and_accounts_need_a_recent_password_check(admin_client, tool, args):
+    from app.ai_assistant.routes import _sign_pending_action
+
+    me = admin_client.get("/api/me").json()
+
+    def confirm(name, values):
+        action = {"tool": name, "args": values, "confirm_token": _sign_pending_action(name, values, me)}
+        return admin_client.post("/api/ai/confirm", json={"pending_actions": [action]})
+
+    sql("UPDATE sessions SET reauthenticated_at = now() - interval '2 days'")
+    assert confirm(tool, args).status_code == 403
+    assert confirm("create_todo", {"title": "Order salt"}).json()["actions"]
+    sql("UPDATE sessions SET reauthenticated_at = now()")
+    assert confirm(tool, args).json()["actions"]

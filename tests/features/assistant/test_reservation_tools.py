@@ -1,0 +1,116 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+"""Booking city facilities through the assistant."""
+
+import re
+
+import pytest
+
+from tests.support.assistant import done, refused, sql, while_uncommitted
+
+pytestmark = pytest.mark.usefixtures("admin_client")
+DAY = {"facility_name": "Pavilion", "event_date": "2099-06-01"}
+
+
+@pytest.fixture(autouse=True)
+def pavilion(admin_client):
+    return sql(
+        "INSERT INTO reservable_facilities (name, daily_fee, hourly_fee, deposit_amount) "
+        "VALUES ('Pavilion', '$80.00', '$20.00', '$50.00') RETURNING id"
+    )[0][0]
+
+
+def book(facility, status="approved", number="RES-OTHER"):
+    return (
+        "INSERT INTO facility_reservations (reservation_number, facility_id, facility_name, event_date, requester_name, status) "
+        "VALUES (%s, %s, 'Pavilion', '2099-06-01', 'Sam', %s)", (number, facility, status),
+    )
+
+
+@pytest.mark.parametrize("times,fee", [
+    ({}, "$80.00 + $50.00 deposit"),
+    ({"start_time": "9:00", "end_time": "11:30"}, "$50.00 + $50.00 deposit"),
+])
+def test_a_booking_gets_the_posted_fee_and_a_number_nobody_can_guess(times, fee):
+    made = done("create_facility_reservation", **DAY, **times)
+    assert re.fullmatch(r"RES-\d{4}-\d{4,}-[0-9A-F]{8}", made["reservation_number"])
+    assert sql("SELECT fee_amount, status, reservation_number FROM facility_reservations") == [(fee, "pending", made["reservation_number"])]
+
+
+@pytest.mark.parametrize("change,problem", [
+    ({"event_date": "2020-01-01"}, "past"),
+    ({"requester_email": "not-an-email"}, "email"),
+    ({"start_time": "10:00"}, "Both start_time and end_time"),
+    ({"start_time": "12:00", "end_time": "10:00"}, "after start"),
+    ({"start_time": "noon", "end_time": "13:00"}, "time"),
+])
+def test_impossible_bookings_are_refused(change, problem):
+    assert problem in refused("create_facility_reservation", **{**DAY, **change})
+    assert sql("SELECT count(*) FROM facility_reservations") == [(0,)]
+
+
+def test_a_facility_without_an_hourly_fee_is_booked_by_the_day(pavilion):
+    sql("UPDATE reservable_facilities SET hourly_fee = '' WHERE id = %s", pavilion)
+    assert "full-day" in refused("create_facility_reservation", **DAY, start_time="9:00", end_time="10:00")
+
+
+def test_two_bookings_at_the_same_moment_do_not_both_succeed(pavilion):
+    query, params = book(pavilion)
+    error = while_uncommitted(
+        "WITH held AS (SELECT id FROM reservable_facilities WHERE id = %s FOR UPDATE) "
+        + query.replace("VALUES (%s, %s,", "SELECT %s, held.id,").replace("%s)", "%s FROM held"),
+        (pavilion, params[0], params[2]),
+        lambda: refused("create_facility_reservation", **DAY),
+    )
+    assert "Cannot reserve" in error
+    assert sql("SELECT reservation_number FROM facility_reservations") == [("RES-OTHER",)]
+
+
+def test_a_decision_locks_the_facility_before_the_booking(pavilion):
+    """Every booking step locks in this order, so two of them cannot wait for each other."""
+    query, params = book(pavilion, "pending")
+    sql(query, *params)
+    rid = sql("SELECT id FROM facility_reservations")[0][0]
+    free = []
+    result = while_uncommitted(
+        "SELECT 1 FROM reservable_facilities WHERE id = %s FOR UPDATE", (pavilion,),
+        lambda: done("decide_facility_reservation", reservation_id=rid, status="approved"),
+        meanwhile=lambda: free.append(sql(
+            "SELECT status FROM facility_reservations WHERE id = %s FOR UPDATE SKIP LOCKED", rid)),
+    )
+    assert free == [[("pending",)]] and result["status"] == "approved"
+
+
+def test_a_day_that_is_taken_cannot_be_approved_twice(pavilion):
+    for status, number in (("approved", "RES-A"), ("pending", "RES-B")):
+        query, params = book(pavilion, status, number)
+        sql(query, *params)
+    rid = sql("SELECT id FROM facility_reservations WHERE reservation_number = 'RES-B'")[0][0]
+    assert "Cannot approve" in refused("decide_facility_reservation", reservation_id=rid, status="approved")
+
+
+def test_program_registrations_get_a_number_nobody_can_guess(admin_client):
+    program = admin_client.post("/api/calendar/programs", json={
+        "title": "Clinic", "start_date": "2099-06-01", "capacity": 5, "is_public": True, "status": "open"}).json()["id"]
+    numbers = []
+    for name in ("Sam", "Lee"):
+        res = admin_client.post(f"/api/calendar/programs/{program}/register", json={
+            "participant_name": name, "guardian_name": "Pat", "contact_email": f"{name.lower()}@example.com"})
+        assert res.status_code == 201, res.text
+        numbers.append(res.json()["registration_number"])
+    assert all(re.fullmatch(r"REG-\d{4}-\d{4,}-[0-9A-F]{8}", n) for n in numbers)
+    assert numbers[0][-8:] != numbers[1][-8:]
