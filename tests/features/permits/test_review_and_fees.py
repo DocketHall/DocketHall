@@ -378,6 +378,8 @@ def test_sample_records_are_seeded_only_in_demo_mode(api_client, monkeypatch, de
                 if text.startswith(f"INSERT INTO {table}"):
                     self.inserted.append(table)
                     return None
+            if "Small Craft Permits" in text and text.startswith("INSERT INTO permit_types"):
+                self.inserted.append("small_craft")
             return self.conn.execute(query, params)
 
     monkeypatch.setenv("DEMO_MODE", demo)
@@ -391,7 +393,8 @@ def test_sample_records_are_seeded_only_in_demo_mode(api_client, monkeypatch, de
 
         monkeypatch.setattr(schema, "pool", Pool())
         schema.bootstrap()
-    assert set(conn.inserted) == ({"contractor_licenses", "recurring_compliance_programs"} if demo else set())
+    samples = {"contractor_licenses", "recurring_compliance_programs", "small_craft"}
+    assert set(conn.inserted) == (samples if demo else set())
 
 
 def test_export_honours_every_review_filter(admin_client, db):

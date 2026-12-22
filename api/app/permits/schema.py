@@ -530,27 +530,28 @@ def bootstrap() -> None:
                     (t_id, u_name, req_plans, req_survey, u_idx + 1),
                 )
 
-        # Seed an example annual non-zoning permit type if not already present
-        conn.execute(
-            "INSERT INTO permit_types (name, description, sort_order, kind, expiration_rule, required_fields) "
-            "VALUES ('Small Craft Permits', 'Annual beach kayak/canoe rack & small craft permits.', %s, 'annual_license', 'calendar_year', '[\"applicant_email\", \"applicant_phone\"]'::jsonb) "
-            "ON CONFLICT (name) DO NOTHING",
-            (len(_SEED_CATALOG) + 1,),
-        )
-        sc_id = conn.execute(
-            "SELECT id FROM permit_types WHERE name = 'Small Craft Permits'"
-        ).fetchone()[0]
-        conn.execute(
-            "INSERT INTO permit_uses "
-            "(permit_type_id, name, fee_amount, requires_plans, requires_coi, requires_survey, sort_order) "
-            "VALUES (%s, 'Kayak / Canoe Beach Rack (Annual)', '$50.00', FALSE, FALSE, FALSE, 1) "
-            "ON CONFLICT (permit_type_id, name) DO NOTHING",
-            (sc_id,),
-        )
         # Fictional sample records: demo sites only, so that a real city never bills or emails them.
         from ..auth import is_demo_mode
 
         seed_samples = is_demo_mode()
+        # An example annual non-zoning permit type. Few cities rent boat racks, so demo sites only.
+        if seed_samples:
+            conn.execute(
+                "INSERT INTO permit_types (name, description, sort_order, kind, expiration_rule, required_fields) "
+                "VALUES ('Small Craft Permits', 'Annual beach kayak/canoe rack & small craft permits.', %s, 'annual_license', 'calendar_year', '[\"applicant_email\", \"applicant_phone\"]'::jsonb) "
+                "ON CONFLICT (name) DO NOTHING",
+                (len(_SEED_CATALOG) + 1,),
+            )
+            sc_id = conn.execute(
+                "SELECT id FROM permit_types WHERE name = 'Small Craft Permits'"
+            ).fetchone()[0]
+            conn.execute(
+                "INSERT INTO permit_uses "
+                "(permit_type_id, name, fee_amount, requires_plans, requires_coi, requires_survey, sort_order) "
+                "VALUES (%s, 'Kayak / Canoe Beach Rack (Annual)', '$50.00', FALSE, FALSE, FALSE, 1) "
+                "ON CONFLICT (permit_type_id, name) DO NOTHING",
+                (sc_id,),
+            )
         if seed_samples and conn.execute("SELECT COUNT(*) FROM contractor_licenses").fetchone()[0] == 0:
             today = date.today()
             next_year = (today + timedelta(days=365)).isoformat()
