@@ -52,7 +52,9 @@ jobs:
         run: |
           python scripts/security_guard.py
           ruff check api/app tests/ scripts/
-          pip-audit -r api/requirements.txt
+          # Temporary: CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), a crash in Pillow's ImageMath divide/modulo.
+          # No fixed release yet and our code does not call ImageMath. Remove once Pillow ships a fix.
+          pip-audit -r api/requirements.txt --ignore-vuln CVE-2026-137940
 
       - name: Run Python unit & static tests
         run: python -m unittest discover -s tests -v
