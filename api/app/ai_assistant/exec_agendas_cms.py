@@ -224,55 +224,6 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
             {"tool": name, "summary": f"Added backlog todo: {title}", "route": "/app/backlog"},
         )
 
-    if name == "create_notice":
-        title = str(args.get("title") or "").strip()
-        raw_cat = str(args.get("category") or "public_notice").strip().lower()
-        cat_map = {
-            "notice": "public_notice",
-            "public_notice": "public_notice",
-            "public notice": "public_notice",
-            "news": "news",
-            "bid": "bid",
-            "bid / rfp": "bid",
-            "rfp": "bid",
-            "job": "job",
-            "job posting": "job",
-        }
-        cat = cat_map.get(raw_cat, "public_notice")
-        summary = str(args.get("summary") or "").strip()
-        body_txt = str(args.get("body") or summary or title).strip()
-        is_pub = bool(args.get("is_public", True))
-        existing = conn.execute(
-            "SELECT id, is_published FROM city_notices WHERE LOWER(trim(title)) = LOWER(%s) ORDER BY id DESC LIMIT 1",
-            (title,),
-        ).fetchone()
-        if existing:
-            if not existing[1] and is_pub:
-                conn.execute(
-                    "UPDATE city_notices SET category = %s, "
-                    "summary = COALESCE(NULLIF(%s, ''), summary), "
-                    "body = COALESCE(NULLIF(%s, ''), body), "
-                    "is_published = TRUE, updated_at = now() WHERE id = %s",
-                    (cat, summary, body_txt, existing[0]),
-                )
-                return (
-                    {"ok": True, "notice_id": existing[0], "title": title, "category": cat, "is_published": True, "updated_existing": True},
-                    {"tool": name, "summary": f"Published existing notice: {title}", "route": "/app/notices-manage"},
-                )
-            return (
-                {"ok": False, "error": f"A notice titled '{title}' already exists (notice_id={existing[0]}). Use update_notice to modify or publish/unpublish it."},
-                None,
-            )
-        row = conn.execute(
-            "INSERT INTO city_notices (title, category, summary, body, is_published, created_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
-            (title, cat, summary, body_txt, is_pub, username),
-        ).fetchone()
-        return (
-            {"ok": True, "notice_id": row[0], "title": title, "category": cat, "is_published": is_pub},
-            {"tool": name, "summary": f"Created {cat}: {title}", "route": "/app/notices-manage"},
-        )
-
     if name == "list_notices":
         lim = max(1, min(int(args.get("limit") or 10), 25))
         q = str(args.get("search") or "").strip()
@@ -317,94 +268,6 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
                 ],
             },
             None,
-        )
-
-    if name == "update_notice":
-        target = _find_cms_record(conn, "city_notices", args.get("notice_id"), str(args.get("title_match") or args.get("title") or ""), has_slug=False)
-        if not target:
-            return ({"ok": False, "error": "Notice not found. Use list_notices to find the notice ID or exact title."}, None)
-        nid, current_title = target
-        sets = [sql.SQL("updated_at = now()")]
-        params_u: list = []
-        if args.get("title"):
-            sets.append(sql.SQL("title = %s"))
-            params_u.append(str(args["title"]).strip())
-        if args.get("category"):
-            raw_cat = str(args["category"]).strip().lower()
-            cat_map = {
-                "notice": "public_notice",
-                "public_notice": "public_notice",
-                "public notice": "public_notice",
-                "news": "news",
-                "bid": "bid",
-                "bid / rfp": "bid",
-                "rfp": "bid",
-                "job": "job",
-                "job posting": "job",
-            }
-            sets.append(sql.SQL("category = %s"))
-            params_u.append(cat_map.get(raw_cat, "public_notice"))
-        if "summary" in args and args["summary"] is not None:
-            sets.append(sql.SQL("summary = %s"))
-            params_u.append(str(args["summary"]).strip())
-        if args.get("body"):
-            sets.append(sql.SQL("body = %s"))
-            params_u.append(str(args["body"]).strip())
-        if "is_public" in args and args["is_public"] is not None:
-            sets.append(sql.SQL("is_published = %s"))
-            params_u.append(bool(args["is_public"]))
-        params_u.append(nid)
-        row = conn.execute(
-            sql.SQL("UPDATE city_notices SET {} WHERE id = %s RETURNING id, title, is_published").format(
-                sql.SQL(", ").join(sets)
-            ),
-            tuple(params_u),
-        ).fetchone()
-        return (
-            {"ok": True, "notice_id": row[0], "title": row[1], "is_published": row[2]},
-            {"tool": name, "summary": f"Updated notice '{row[1]}' ({'published' if row[2] else 'draft'})", "route": "/app/notices-manage"},
-        )
-
-    if name == "create_blog_post":
-        title = str(args.get("title") or "").strip()
-        summary = str(args.get("summary") or "").strip()
-        body_txt = str(args.get("body") or "").strip()
-        is_pub = bool(args.get("is_published", False))
-        slug = _slugify(title, "post")
-        existing = conn.execute(
-            "SELECT id, is_published, slug FROM blog_posts WHERE slug = %s OR LOWER(trim(title)) = LOWER(%s) ORDER BY id DESC LIMIT 1",
-            (slug, title),
-        ).fetchone()
-        if existing:
-            if not existing[1] and is_pub:
-                conn.execute(
-                    "UPDATE blog_posts SET "
-                    "lead_in = COALESCE(NULLIF(%s, ''), lead_in), "
-                    "body = COALESCE(NULLIF(%s, ''), body), "
-                    "is_published = TRUE, updated_at = now() WHERE id = %s",
-                    (summary, _format_blog_body(body_txt), existing[0]),
-                )
-                return (
-                    {"ok": True, "post_id": existing[0], "slug": existing[2], "title": title, "is_published": True, "updated_existing": True},
-                    {"tool": name, "summary": f"Published existing blog post: {title}", "route": "/app/blog-manage"},
-                )
-            return (
-                {"ok": False, "error": f"A blog post titled '{title}' already exists (post_id={existing[0]}, slug={existing[2]}). Use update_blog_post to modify or publish/unpublish it."},
-                None,
-            )
-        cat_row = conn.execute("SELECT id FROM blog_categories ORDER BY id ASC LIMIT 1").fetchone()
-        if not cat_row:
-            cat_row = conn.execute(
-                "INSERT INTO blog_categories (name, slug) VALUES ('City News', 'city-news') RETURNING id"
-            ).fetchone()
-        row = conn.execute(
-            "INSERT INTO blog_posts (category_id, slug, title, lead_in, body, is_published, author_name) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id, slug",
-            (cat_row[0], slug, title, summary, _format_blog_body(body_txt), is_pub, username),
-        ).fetchone()
-        return (
-            {"ok": True, "post_id": row[0], "slug": row[1], "title": title, "is_published": is_pub},
-            {"tool": name, "summary": f"Created blog post ({'published' if is_pub else 'draft'}): {title}", "route": "/app/blog-manage"},
         )
 
     if name == "list_blog_posts":
@@ -455,37 +318,6 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
             None,
         )
 
-    if name == "update_blog_post":
-        target = _find_cms_record(conn, "blog_posts", args.get("post_id"), str(args.get("title_match") or args.get("title") or ""), has_slug=True)
-        if not target:
-            return ({"ok": False, "error": "Blog post not found. Use list_blog_posts to find the post ID or exact title."}, None)
-        pid, _ = target
-        sets = [sql.SQL("updated_at = now()")]
-        params_bu: list = []
-        if args.get("title"):
-            sets.append(sql.SQL("title = %s"))
-            params_bu.append(str(args["title"]).strip())
-        if "summary" in args and args["summary"] is not None:
-            sets.append(sql.SQL("lead_in = %s"))
-            params_bu.append(str(args["summary"]).strip())
-        if args.get("body"):
-            sets.append(sql.SQL("body = %s"))
-            params_bu.append(_format_blog_body(str(args["body"])))
-        if "is_published" in args and args["is_published"] is not None:
-            sets.append(sql.SQL("is_published = %s"))
-            params_bu.append(bool(args["is_published"]))
-        params_bu.append(pid)
-        row = conn.execute(
-            sql.SQL("UPDATE blog_posts SET {} WHERE id = %s RETURNING id, slug, title, is_published").format(
-                sql.SQL(", ").join(sets)
-            ),
-            tuple(params_bu),
-        ).fetchone()
-        return (
-            {"ok": True, "post_id": row[0], "slug": row[1], "title": row[2], "is_published": row[3]},
-            {"tool": name, "summary": f"Updated blog post '{row[2]}' ({'published' if row[3] else 'draft'})", "route": "/app/blog-manage"},
-        )
-
     if name == "create_calendar_event":
         title = str(args.get("title") or "").strip()
         ev_date = date.fromisoformat(str(args["event_date"]).strip())
@@ -494,8 +326,8 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
         desc = str(args.get("description") or "").strip()
         row = conn.execute(
             "INSERT INTO calendar_events (title, event_date, start_time, location, description, is_public, created_by) "
-            "VALUES (%s, %s, %s, %s, %s, TRUE, %s) RETURNING id",
-            (title, ev_date, start_time, location, desc, username),
+            "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            (title, ev_date, start_time, location, desc, bool(args.get("is_public")), username),
         ).fetchone()
         return (
             {"ok": True, "event_id": row[0], "title": title, "event_date": ev_date.isoformat()},

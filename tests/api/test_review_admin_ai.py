@@ -102,7 +102,7 @@ def test_confirmation_lists_every_value_that_will_be_saved():
     text = _describe_proposed_action("update_user_role", {"username": "pat", "role": "admin"})
     assert "username: pat" in text and "role: admin" in text
     text = _describe_proposed_action("create_notice", {"title": "Water", "body": "z" * 900, "is_public": False})
-    assert "is public: no" in text and "900 characters" in text
+    assert "is public: no" in text and "z" * 900 in text
 
 
 @pytest.mark.parametrize("tool", ["create_notice", "update_blog_post", "update_page", "update_foia_request"])

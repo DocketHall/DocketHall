@@ -198,8 +198,8 @@ def _get_today_usage() -> tuple[float, int]:
     return float(row[0] or 0.0), int(row[1] or 0)
 
 
-def _record_token_usage(model: str, p_tok: int, c_tok: int) -> None:
-    cost = _estimate_call_cost_usd(model, p_tok, c_tok)
+def _record_token_usage(model: str, p_tok: int, c_tok: int, min_cost_usd: float = 0.0) -> None:
+    cost = max(min_cost_usd, _estimate_call_cost_usd(model, p_tok, c_tok))
     with pool.connection() as conn:
         _ensure_ai_daily_usage_table(conn)
         conn.execute(
@@ -215,13 +215,51 @@ def _record_token_usage(model: str, p_tok: int, c_tok: int) -> None:
         )
 
 
+class _UsageMeter:
+    """What one provider call has reported so far. `_metered_call` records it once, when the call ends."""
+
+    def __init__(self) -> None:
+        self.tokens: tuple[int, int] | None = None
+        self.finished = False
+        self.refused = False
+
+    def note_gemini(self, chunk: Any) -> None:
+        usage = chunk.get("usageMetadata") if isinstance(chunk, dict) else None
+        if isinstance(usage, dict) and usage:
+            self.tokens = (
+                int(usage.get("promptTokenCount") or 0),
+                int(usage.get("candidatesTokenCount") or 0) + int(usage.get("thoughtsTokenCount") or 0),
+            )
+
+    def note_openai(self, chunk: Any) -> None:
+        usage = chunk.get("usage") if isinstance(chunk, dict) else None
+        if isinstance(usage, dict) and usage:
+            self.tokens = (int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0))
+
+
 def _record_gemini_usage(model: str, resp: dict) -> None:
-    usage = resp.get("usageMetadata") if isinstance(resp, dict) else None
-    if not isinstance(usage, dict):
-        return
-    p_tok = int(usage.get("promptTokenCount") or 0)
-    c_tok = int(usage.get("candidatesTokenCount") or 0) + int(usage.get("thoughtsTokenCount") or 0)
-    _record_token_usage(model, p_tok, c_tok)
+    meter = _UsageMeter()
+    meter.note_gemini(resp)
+    if meter.tokens is not None:
+        _record_token_usage(model, *meter.tokens)
+
+
+@contextmanager
+def _metered_call(model: str):
+    """Count one provider call against the daily limit exactly once, however it ends.
+
+    A call that ends early (error, timeout, reader gone) or reports no usage may still be billed,
+    so it is charged at least the estimate that was reserved for it. Only a request the provider
+    turned away (HTTP 4xx) costs nothing.
+    """
+    meter = _UsageMeter()
+    try:
+        yield meter
+    finally:
+        if not meter.refused:
+            p_tok, c_tok = meter.tokens or (0, 0)
+            complete = meter.finished and meter.tokens is not None
+            _record_token_usage(model, p_tok, c_tok, 0.0 if complete else _estimate_reserve_usd(model))
 
 
 _BUDGET_LOCK = threading.Lock()
@@ -387,6 +425,14 @@ def _openai_response_to_gemini(data: dict) -> dict:
     return {"candidates": [{"content": {"parts": parts}}]}
 
 
+def _open_provider(req: urllib.request.Request, meter: _UsageMeter):
+    try:
+        return urllib.request.urlopen(req, timeout=60)
+    except urllib.error.HTTPError as exc:
+        meter.refused = 400 <= exc.code < 500
+        raise
+
+
 def _call_meta(api_key: str, model: str, payload: dict) -> dict:
     oa_payload = _gemini_payload_to_openai(model, payload)
     req = urllib.request.Request(
@@ -396,18 +442,13 @@ def _call_meta(api_key: str, model: str, payload: dict) -> dict:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with _metered_call(model) as meter, _open_provider(req, meter) as resp:
             body_bytes = resp.read(_MAX_UPSTREAM_JSON_BYTES + 1)
             if len(body_bytes) > _MAX_UPSTREAM_JSON_BYTES:
                 raise ValueError("AI provider response exceeded size limit")
             data = json.loads(body_bytes.decode("utf-8"))
-            usage = data.get("usage") if isinstance(data, dict) else None
-            if isinstance(usage, dict):
-                _record_token_usage(
-                    model,
-                    int(usage.get("prompt_tokens") or 0),
-                    int(usage.get("completion_tokens") or 0),
-                )
+            meter.note_openai(data)
+            meter.finished = True
             return _openai_response_to_gemini(data)
     except urllib.error.HTTPError as exc:
         raw = exc.read(_MAX_UPSTREAM_ERR_BYTES).decode("utf-8", errors="replace")
@@ -441,12 +482,13 @@ def _call_gemini_inner(api_key: str, model: str, payload: dict) -> dict:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with _metered_call(model) as meter, _open_provider(req, meter) as resp:
             body_bytes = resp.read(_MAX_UPSTREAM_JSON_BYTES + 1)
             if len(body_bytes) > _MAX_UPSTREAM_JSON_BYTES:
                 raise ValueError("AI provider response exceeded size limit")
             data = json.loads(body_bytes.decode("utf-8"))
-            _record_gemini_usage(model, data)
+            meter.note_gemini(data)
+            meter.finished = True
             return data
     except urllib.error.HTTPError as exc:
         raw = exc.read(_MAX_UPSTREAM_ERR_BYTES).decode("utf-8", errors="replace")
@@ -523,15 +565,9 @@ def _stream_meta(api_key: str, model: str, payload: dict):
     text_chunks: list[str] = []
     tc_map: dict[int, dict[str, str]] = {}
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with _metered_call(model) as meter, _open_provider(req, meter) as resp:
             for chunk in _iter_sse_json(resp):
-                usage = chunk.get("usage") if isinstance(chunk, dict) else None
-                if isinstance(usage, dict):
-                    _record_token_usage(
-                        model,
-                        int(usage.get("prompt_tokens") or 0),
-                        int(usage.get("completion_tokens") or 0),
-                    )
+                meter.note_openai(chunk)
                 for choice in chunk.get("choices") or []:
                     delta = choice.get("delta") or {}
                     content = delta.get("content")
@@ -548,6 +584,7 @@ def _stream_meta(api_key: str, model: str, payload: dict):
                             entry["name"] += fn["name"]
                         if fn.get("arguments"):
                             entry["arguments"] += fn["arguments"]
+            meter.finished = True
     except urllib.error.HTTPError as exc:
         raw = exc.read(_MAX_UPSTREAM_ERR_BYTES).decode("utf-8", errors="replace")
         try:
@@ -596,12 +633,10 @@ def _stream_gemini_or_meta_inner(api_key: str, model: str, payload: dict):
     )
     parts_acc: list[dict[str, Any]] = []
     text_buf: list[str] = []
-    last_usage_chunk: dict[str, Any] | None = None
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with _metered_call(model) as meter, _open_provider(req, meter) as resp:
             for chunk in _iter_sse_json(resp):
-                if isinstance(chunk, dict) and chunk.get("usageMetadata"):
-                    last_usage_chunk = chunk
+                meter.note_gemini(chunk)
                 cands = chunk.get("candidates") or []
                 if not cands:
                     continue
@@ -613,6 +648,7 @@ def _stream_gemini_or_meta_inner(api_key: str, model: str, payload: dict):
                     elif p.get("text") and not p.get("thought"):
                         text_buf.append(p["text"])
                         yield {"type": "text_delta", "text": p["text"]}
+            meter.finished = True
     except urllib.error.HTTPError as exc:
         raw = exc.read(_MAX_UPSTREAM_ERR_BYTES).decode("utf-8", errors="replace")
         try:
@@ -625,8 +661,6 @@ def _stream_gemini_or_meta_inner(api_key: str, model: str, payload: dict):
         logger.warning("Gemini API stream request failed", exc_info=True)
         raise HTTPException(status_code=502, detail="AI provider request failed")
 
-    if last_usage_chunk:
-        _record_gemini_usage(model, last_usage_chunk)
     final_parts: list[dict[str, Any]] = []
     if text_buf:
         final_parts.append({"text": "".join(text_buf)})

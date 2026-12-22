@@ -291,38 +291,8 @@ class TestRound41ConcurrentUniqueTempNumbers(unittest.TestCase):
 
         ai_src, _ = _parse_file("ai_assistant/exec_ops_permits.py")
         self.assertNotIn("VALUES ('TEMP'", ai_src)
-        self.assertIn('temp_pnum = f"PRM-{year}-{secrets.token_hex(6).upper()}"', ai_src)
-
-    @unittest.skipUnless(_HAS_API_DEPS, "API dependencies not installed in host Python")
-    def test_ai_create_permit_inserts_unique_temp_number(self):
-        if str(API_ROOT) not in sys.path:
-            sys.path.insert(0, str(API_ROOT))
-        from app.ai_assistant.exec_ops_permits import execute_ops_permits_tool
-
-        inserted_temp_nums: list[str] = []
-
-        class _PermitConn(_FakeConnBase):
-            def execute(self, q, params=()):
-                s = str(q)
-                res = MagicMock()
-                if "FROM permit_types" in s:
-                    res.fetchone.return_value = (1, "Building", "construction")
-                elif "FROM permit_uses" in s:
-                    res.fetchone.return_value = (2, "Deck", "$50.00")
-                elif "INSERT INTO permits" in s:
-                    inserted_temp_nums.append(params[0])
-                    res.fetchone.return_value = (len(inserted_temp_nums),)
-                return res
-
-        conn = _PermitConn()
-        user = {"id": 1, "username": "admin"}
-        args = {"permit_type_name": "Building", "property_address": "10 Oak St"}
-        res1, _ = execute_ops_permits_tool(conn, "create_permit", args, user, "admin")
-        res2, _ = execute_ops_permits_tool(conn, "create_permit", args, user, "admin")
-        self.assertTrue(res1["ok"] and res2["ok"])
-        self.assertEqual(len(inserted_temp_nums), 2)
-        self.assertNotEqual(inserted_temp_nums[0], inserted_temp_nums[1])
-        self.assertNotIn("TEMP", inserted_temp_nums)
+        rest_src, _ = _parse_file("ai_assistant/rest_actions.py")
+        self.assertIn("from ..permits.routes import create_permit", rest_src)
 
 
 class TestRound41FinalizedAgendaImmutability(unittest.TestCase):
@@ -499,16 +469,14 @@ class TestRound41ValidationLockingAndImportFix(unittest.TestCase):
     """Finding 6: Reservation locking, enforcement_stage validation, email validation, and PDF compliance import."""
 
     def test_validation_locking_and_import_fix_static(self):
-        admin_src, _ = _parse_file("ai_tools_ext/exec_admin.py")
-        self.assertIn("FROM facility_reservations WHERE id = %s FOR UPDATE", admin_src)
-        self.assertIn("FROM reservable_facilities WHERE id = %s FOR UPDATE", admin_src)
-
-        civic_src, _ = _parse_file("ai_tools_ext/exec_civic.py")
-        self.assertIn("VALID_ENFORCEMENT_STAGES", civic_src)
-        self.assertIn("validate_optional_email", civic_src)
-
-        ops_src, _ = _parse_file("ai_assistant/exec_ops_permits.py")
-        self.assertIn("validate_optional_email", ops_src)
+        rest_src, _ = _parse_file("ai_assistant/rest_actions.py")
+        for source in (
+            "from ..calendar_mod import ReservationPatch, update_reservation",
+            "from ..complaints.routes import update_complaint",
+            "from ..permits.imports_and_contractors import create_contractor",
+            "from ..permits.imports_and_contractors import update_contractor",
+        ):
+            self.assertIn(source, rest_src)
 
         ic_src, ic_tree = _parse_file("permits/imports_and_contractors.py")
         for fn_name in ("import_contractors_csv", "import_historical_permits_csv"):
@@ -520,71 +488,22 @@ class TestRound41ValidationLockingAndImportFix(unittest.TestCase):
         self.assertIn("from .item_documents import view_document_as_pdf", comp_src)
 
     @unittest.skipUnless(_HAS_API_DEPS, "API dependencies not installed in host Python")
-    def test_ai_reservation_locking_and_complaint_and_email_validation(self):
+    def test_ai_complaint_and_email_validation(self):
         if str(API_ROOT) not in sys.path:
             sys.path.insert(0, str(API_ROOT))
-        from app.ai_assistant.exec_ops_permits import execute_ops_permits_tool
-        from app.ai_tools_ext.exec_admin import execute_admin_ext_tool
-        from app.ai_tools_ext.exec_civic import execute_civic_ext_tool
+        from app.ai_assistant import rest_actions
         from app.permits import imports_and_contractors as ic
 
         user = {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
-
-        # 1. decide_facility_reservation locks reservation and facility rows before conflict check
-        executed_sql: list[str] = []
-
-        class _ResConn(_FakeConnBase):
-            def execute(self, q, params=()):
-                s = str(q)
-                executed_sql.append(s)
-                res = MagicMock()
-                if "FROM facility_reservations" in s:
-                    res.fetchone.return_value = (5, "Pavilion", "2026-07-04", "full_day", "", "")
-                elif "FROM reservable_facilities" in s:
-                    res.fetchone.return_value = (5,)
-                elif "UPDATE facility_reservations" in s:
-                    res.fetchone.return_value = (9, "RES-2026-0009", "approved")
-                return res
-
-        with patch("app.calendar_mod._find_reservation_conflict", return_value=None):
-            out, _ = execute_admin_ext_tool(_ResConn(), "decide_facility_reservation", {"reservation_id": 9, "status": "approved"}, user, "admin")
-        self.assertTrue(out["ok"])
-        self.assertTrue(any("FROM facility_reservations WHERE id = %s FOR UPDATE" in q for q in executed_sql))
-        self.assertTrue(any("FROM reservable_facilities WHERE id = %s FOR UPDATE" in q for q in executed_sql))
-
-        # 2. update_complaint rejects invalid enforcement_stage
-        noop_conn = MagicMock()
-        bad_stage, _ = execute_civic_ext_tool(
-            noop_conn,
-            "update_complaint",
-            {"complaint_number": "CMP-2026-0001", "enforcement_stage": "bogus_stage"},
-            user,
-            "admin",
-        )
-        self.assertFalse(bad_stage["ok"])
-        self.assertIn("enforcement_stage", bad_stage["error"])
-        noop_conn.execute.assert_not_called()
-
-        # 3. AI add_contractor_license & update_contractor_license reject invalid emails
-        bad_add, _ = execute_ops_permits_tool(
-            noop_conn,
-            "add_contractor_license",
-            {"business_name": "Acme", "license_number": "L-1", "email": "not-an-email"},
-            user,
-            "admin",
-        )
-        self.assertFalse(bad_add["ok"])
-        self.assertIn("email", bad_add["error"].lower())
-
-        bad_upd, _ = execute_civic_ext_tool(
-            noop_conn,
-            "update_contractor_license",
-            {"contractor_id": 1, "email": "bad\r\nBcc:evil@example.com"},
-            user,
-            "admin",
-        )
-        self.assertFalse(bad_upd["ok"])
-        self.assertIn("email", bad_upd["error"].lower())
+        for tool, args, field in (
+            ("update_complaint", {"complaint_number": "CMP-2026-0001", "enforcement_stage": "bogus_stage"}, "enforcement stage"),
+            ("add_contractor_license", {"business_name": "Acme", "license_number": "L-1", "email": "not-an-email"}, "email"),
+            ("update_contractor_license", {"contractor_id": 1, "email": "bad\r\nBcc:evil@example.com"}, "email"),
+        ):
+            with patch.object(rest_actions, "_id_by_number", return_value=1):
+                out, _ = rest_actions.run_rest_action(tool, args, user)
+            self.assertFalse(out["ok"])
+            self.assertIn(field, out["error"].lower())
 
         # 4. CSV imports skip rows with invalid emails and record errors
         contractor_csv = (
