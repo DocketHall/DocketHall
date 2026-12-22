@@ -210,6 +210,9 @@ describe('property records', () => {
     expect(rows.slice(1).map((r) => r.textContent)).toEqual(['2 Oak StP-2Sam']);
     type('Filter saved parcels', 'nobody');
     expect(screen.getByText(/No saved parcels match/)).toHaveTextContent('nobody');
+    click(/Hide Saved Parcels/);
+    expect(screen.queryByText(/No saved parcels match/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Filter saved parcels')).toHaveValue('');
     type('Filter saved parcels', 'P-2');
     click('2 Oak St');
     expect(await opened('2 Oak St')).toBeInTheDocument();
@@ -336,6 +339,13 @@ describe('property records', () => {
       click(/active permit:\s*1 Elm St/);
       expect(await opened('1 Elm St')).toBeInTheDocument();
       expect(screen.getByLabelText('Street Address')).toHaveValue('1 Elm St');
+    });
+
+    it('asks where the city is instead of showing another town', async () => {
+      await show({ [`GET ${PARCELS}/map`]: [{ ...elm, latitude: null, longitude: null }] });
+      click('Interactive Parcel / GIS Map');
+      expect(screen.getByText(/Enter your city, state and ZIP above/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Select parcel/ })).not.toBeInTheDocument();
     });
 
     it('opens a parcel from a loaded map layer, and refuses a file it cannot read', async () => {

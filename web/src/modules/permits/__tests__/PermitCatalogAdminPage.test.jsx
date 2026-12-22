@@ -97,6 +97,13 @@ describe('permit categories', () => {
     serve({ [CATALOG]: new Error('Database is down') });
     await show();
     expect(await screen.findByRole('alert')).toHaveTextContent('Database is down');
+    // Blank settings must not be saved over the real ones.
+    fireEvent.click(screen.getByRole('tab', { name: /Portal Instructions/ }));
+    expect(screen.queryByLabelText('General Instructions')).not.toBeInTheDocument();
+    serveCatalog();
+    click('Try Again');
+    expect(await screen.findByLabelText('General Instructions')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('adds a category, and expects annual licenses to expire each year', async () => {
@@ -304,6 +311,7 @@ describe('review workflow template', () => {
     expect(screen.getByRole('button', { name: 'Move workflow step 3 down' })).toHaveAttribute('aria-disabled', 'true');
     click('Move workflow step 3 up');
     expect(await screen.findByText('2. Sign-off')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Move workflow step 2 up' })).toHaveFocus());
     click('Move workflow step 1 down');
     expect(await screen.findByText('2. Intake')).toBeInTheDocument();
     expect(saved()).toEqual([['Intake', 'Sign-off', 'Plan check'], ['Sign-off', 'Intake', 'Plan check']]);
@@ -324,8 +332,8 @@ describe('review workflow template', () => {
     expect(saved()).toEqual([]);
     click('Reset to Default');
     await answer('Replace Steps');
-    expect(await screen.findByText('1. Zoning Tech Completeness Check')).toBeInTheDocument();
-    expect(saved()).toEqual([['Zoning Tech Completeness Check', 'Planner / Engineer Review', 'Final Staff Approval']]);
+    expect(await screen.findByText('1. Staff Review & Approval')).toBeInTheDocument();
+    expect(saved()).toEqual([['Staff Review & Approval']]);
   });
 });
 
@@ -336,7 +344,10 @@ describe('permit items', () => {
   it('shows the fee, the account and what must be attached', async () => {
     serveCatalog();
     await open();
-    expect(rows().map((r) => cells(r).slice(0, 4))).toEqual([['Deck', '$75', '100-32100', 'COI, Plans'], ['Garage', '—', '—', 'None']]);
+    expect(rows().map((r) => cells(r).slice(0, 4))).toEqual([
+      ['Deck', '$75Charged on submission: $150.00', '100-32100', 'COI, Plans'],
+      ['Garage', '—Charged on submission: $150.00', '—', 'None'],
+    ]);
   });
 
   it('adds an item to its category', async () => {
@@ -381,9 +392,9 @@ describe('permit items', () => {
     click('Save permit item Deck');
     expect(await screen.findByRole('button', { name: 'Edit permit type Deck or porch' })).toBeInTheDocument();
     expect(sentBodies(mockApi, 'PATCH', `${USES}/7`)).toEqual([{
-      name: 'Deck or porch', fee_amount: '$80', gl_account_code: '', requires_coi: true, requires_plans: false, requires_survey: true,
+      name: 'Deck or porch', fee_amount: '$80', upfront_fee_cents: null, escrow_cents: 0, gl_account_code: '', requires_coi: true, requires_plans: false, requires_survey: true,
     }]);
-    expect(cells(rows()[0]).slice(0, 4)).toEqual(['Deck or porch', '$80', '—', 'COI, Survey']);
+    expect(cells(rows()[0]).slice(0, 4)).toEqual(['Deck or porch', '$80Charged on submission: $150.00', '—', 'COI, Survey']);
     await message('Permit item updated');
   });
 
@@ -396,7 +407,7 @@ describe('permit items', () => {
     await message('Permit use not found');
     expect(screen.getByLabelText('Fee')).toHaveValue('$80');
     click('Cancel editing Deck');
-    expect(cells(rows()[0])[1]).toBe('$75');
+    expect(cells(rows()[0])[1]).toBe('$75Charged on submission: $150.00');
   });
 
   it('deletes an item only after confirmation', async () => {

@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
@@ -85,6 +85,28 @@ describe('upcoming renewals', () => {
     result = upcoming([license]);
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByText('Oakridge Cafe')).toBeInTheDocument();
+  });
+
+  it('makes no bills from the list of another window', async () => {
+    serve({ [`${UPCOMING}?days=90`]: new Error('Database is down') });
+    show();
+    await screen.findByRole('table');
+    expect(generate()).toBeEnabled();
+    expect(generate()).not.toHaveAttribute('aria-disabled', 'true');
+    type('Lookahead Window', '90');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Database is down');
+    expect(generate()).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('keeps the newest window when an older one answers late', async () => {
+    let answerLate;
+    serve({ [`${UPCOMING}?days=60`]: () => new Promise((resolve) => { answerLate = resolve; }), [`${UPCOMING}?days=90`]: upcoming([rental], 90) });
+    show();
+    type('Lookahead Window', '90');
+    await screen.findByText('COMP-6');
+    await act(async () => { answerLate(upcoming([license])); });
+    expect(screen.queryByText('LIC-5')).not.toBeInTheDocument();
+    expect(screen.getByText('COMP-6')).toBeInTheDocument();
   });
 
   it('shows new renewals on Refresh', async () => {
