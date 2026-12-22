@@ -733,7 +733,7 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
                 detail=f"We already sent several confirmation emails to {email}. Check your inbox and spam folder, or try again in an hour.",
             )
         fee_str = _compute_reservation_fee(rental_mode, start_min, end_min, fac[2], fac[3], fac[4])
-        year = datetime.now(timezone.utc).year
+        year = city_today(conn).year
         temp_num = f"RES-{year}-{uuid.uuid4().hex[:8].upper()}"
         row = conn.execute(
             sql.SQL(

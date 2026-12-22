@@ -20,7 +20,7 @@ import io
 import logging
 import re
 import secrets
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from typing import Literal
 from urllib.parse import urlencode
 
@@ -477,7 +477,7 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
         token = secrets.token_urlsafe(24) if held and is_free and contact_email else ""
         hold_days = _EMAIL_CONFIRM_DAYS if token else _HOLD_DAYS
 
-        yr = datetime.now(timezone.utc).year
+        yr = city_today(conn).year
         tmp_num = f"REG-{yr}-{secrets.token_hex(6).upper()}"
         inserted = conn.execute(
             "INSERT INTO program_registrations "

@@ -299,7 +299,7 @@ def _agenda_header_html(agenda: dict, prefs: dict, logo_bytes: bytes | None) -> 
     if prefs.get("meeting_location"):
         meta_parts.append(f"<strong>Location:</strong> {_esc(prefs['meeting_location'])}")
     if agenda.get("finalized_at"):
-        meta_parts.append(f"<strong>Finalized:</strong> {_esc(agenda['finalized_at'][:10])}")
+        meta_parts.append(f"<strong>Finalized:</strong> {_esc(agenda.get('finalized_date') or agenda['finalized_at'][:10])}")
     parts.append(f'<p class="meta">{" &nbsp;|&nbsp; ".join(meta_parts) if meta_parts else "Agenda Packet"}</p>')
     if prefs.get("other_notes"):
         parts.append(f'<p class="notes">{_esc_multiline(prefs["other_notes"])}</p>')

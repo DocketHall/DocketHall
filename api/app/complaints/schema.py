@@ -18,9 +18,9 @@ data protection (MN Stat. 13.44), public complaint log book, investigation repor
 Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 """
 import re
-from datetime import date
 
 
+from ..civic_time import city_today
 from ..db import pool
 from ..auth import is_demo_mode
 
@@ -266,7 +266,7 @@ def bootstrap() -> None:
             conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.COMPLAINTS_SCHEMA,))
             conn.execute(SCHEMA)
             if is_demo_mode() and conn.execute("SELECT COUNT(*) FROM public_works_orders").fetchone()[0] == 0:
-                yr = date.today().year
+                yr = city_today(conn).year
                 for _idx, wo in enumerate((
                     (f"WO-{yr}-0001", "Pothole / Street", "STR-MAIN-200", "200 Block Main Street", "Large pothole near storm drain inlet; patch crew scheduled.", "high", "assigned", "Streets Crew A"),
                     (f"WO-{yr}-0002", "Streetlight", "LT-OAK-04", "Corner of Oak Ave & 4th St", "LED streetlamp flickering at dusk; inspect photocell.", "normal", "open", "Public Works"),

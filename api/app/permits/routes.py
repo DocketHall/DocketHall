@@ -16,7 +16,7 @@
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Core permit catalog, application, review, workflow, inspection, and message routes."""
 from contextlib import contextmanager
-from datetime import date, datetime, timezone
+from datetime import date
 import io
 import json
 import logging
@@ -31,6 +31,7 @@ from fastapi.responses import Response
 from psycopg import sql
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 
+from ..civic_time import CITY_TODAY_SQL, city_today
 from ..agendas import _remove_storage_objects
 from ..audit import record_audit
 from ..auth import effective_permissions, has_permission, require_not_demo_mode, require_permission
@@ -404,7 +405,7 @@ def create_permit(
                 if not project_name and ref_row[2]:
                     project_name = ref_row[2]
 
-        year = datetime.now(timezone.utc).year
+        year = city_today(conn).year
         temp_num = f"PRM-{year}-{uuid.uuid4().hex[:8].upper()}"
         init_status = "draft" if is_draft else "submitted"
         row = conn.execute(
@@ -765,7 +766,7 @@ _QUEUE_FILTER_SQL = {
     + " OR (assigned_to = %s AND status NOT IN ('approved', 'issued', 'denied', 'closed')))",
     "outstanding_review": _ACTIVE_STEP_SQL.format("(w.department <> '' OR w.assigned_to <> '')"),
     "statutory_clock": "COALESCE(planning_data->>'complete_date', '') <> ''",
-    "expiring": "expires_at <= CURRENT_DATE + 30",
+    "expiring": f"expires_at <= {CITY_TODAY_SQL} + 30",
     "annual_license": "permit_kind = 'annual_license'",
 }
 

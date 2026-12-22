@@ -19,7 +19,6 @@ Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 """
 import math
 import secrets
-from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg import sql
@@ -28,7 +27,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
 from ..blog_utils import validate_optional_email
-from ..civic_time import city_today
+from ..civic_time import CITY_TODAY_SQL, city_today
 from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
 from ..db import pool
 from ..field_errors import field_error
@@ -456,7 +455,7 @@ def _create_work_order_row(conn, body: WorkOrderIn) -> dict:
     prio = body.priority.strip().lower()
     if prio not in WO_PRIORITIES:
         prio = "normal"
-    yr = date.today().year
+    yr = city_today(conn).year
     tmp = f"WO-{yr}-{secrets.token_hex(4).upper()}"
     from psycopg.errors import ForeignKeyViolation
 
@@ -661,9 +660,9 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
         if next_status == "completed" and row[19]:
             conn.execute(
                 "UPDATE municipal_assets SET "
-                "last_maintained_at = CURRENT_DATE, "
+                f"last_maintained_at = {CITY_TODAY_SQL}, "
                 "next_maintenance_due = CASE WHEN maintenance_interval_days > 0 "
-                "  THEN CURRENT_DATE + (maintenance_interval_days * INTERVAL '1 day')::interval "
+                f"  THEN {CITY_TODAY_SQL} + (maintenance_interval_days * INTERVAL '1 day')::interval "
                 "  ELSE next_maintenance_due END, "
                 "updated_at = now() "
                 "WHERE id = %s",

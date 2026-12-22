@@ -27,6 +27,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
+from ..civic_time import CITY_TIMEZONE_SQL, city_date_text, city_timezone, city_today
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
 from ..auth import has_permission, require_not_demo_mode, require_permission
@@ -201,7 +202,7 @@ async def upload_permit_document(
                             "INSERT INTO property_surveys "
                             "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
                             "VALUES (%s, %s, %s, %s, '', %s, %s, %s, %s, %s, %s)",
-                            (prop_id, permit_id, s_type, date.today(), orig_name, ctype, len(raw), obj_key, clean_title, user["username"]),
+                            (prop_id, permit_id, s_type, city_today(conn), orig_name, ctype, len(raw), obj_key, clean_title, user["username"]),
                         )
                 approver_emails: list[str] = []
                 if (
@@ -293,13 +294,14 @@ def _file_permit_surveys(conn, permit: dict, username: str) -> int:
     prop_id = _find_or_create_parcel_for_permit(conn, permit, allow_create=True) if docs else None
     if prop_id is None:
         return 0
+    tz = city_timezone(conn)
     for cat, title, filename, ctype, size, key, created in docs:
         conn.execute(
             "INSERT INTO property_surveys "
             "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
             "VALUES (%s, %s, %s, %s, '', %s, %s, %s, %s, %s, %s)",
             (
-                prop_id, permit["id"], "boundary" if "survey" in cat.lower() else "as_built", created.date(),
+                prop_id, permit["id"], "boundary" if "survey" in cat.lower() else "as_built", created.astimezone(tz).date(),
                 filename, ctype, size, key, title, username,
             ),
         )
@@ -346,13 +348,14 @@ def lookup_property_surveys(
             "JOIN permit_parcels pp ON pp.id = ps.property_id "
             "LEFT JOIN permits p ON p.id = ps.permit_id "
             f"WHERE ({' OR '.join(clauses)}){owner_filter} "
-            "ORDER BY COALESCE(ps.survey_date, ps.created_at::date) DESC, ps.id DESC",
+            f"ORDER BY COALESCE(ps.survey_date, (ps.created_at AT TIME ZONE {CITY_TIMEZONE_SQL})::date) DESC, ps.id DESC",
             params,
         ).fetchall()
     if not rows:
         return {"count": 0, "latest": None}
     top = rows[0]
-    yr = top[2].year if top[2] else (top[5].year if top[5] else None)
+    tz = city_timezone()
+    yr = top[2].year if top[2] else (top[5].astimezone(tz).year if top[5] else None)
     return {
         "count": len(rows),
         "latest": {
@@ -778,14 +781,15 @@ def get_certificate_of_occupancy(
 
     from ..pdf_ua import data_table_html, esc, kv_table_html, render_pdf_ua
 
+    tz = city_timezone()
     rows = [
         ("Property Address", permit["property_address"] or "—"),
         ("Parcel ID / Owner", f"{permit['parcel_id'] or '—'} / {permit['owner_name'] or '—'}"),
         ("Applicant", permit["applicant_name"] or "—"),
         ("Permit Type / Use", f"{permit['permit_type_name']} — {permit['permit_use_name']}"),
         ("Contractor", f"{permit['contractor_name'] or '—'} (Lic: {permit['contractor_license'] or '—'})"),
-        ("Permit Issued", (permit["issued_at"] or "")[:10] or "—"),
-        ("Certificate Date", date.today().isoformat()),
+        ("Permit Issued", city_date_text(permit["issued_at"], tz) or "—"),
+        ("Certificate Date", city_today().isoformat()),
     ]
     passed = [i for i in insps if i["result"] == "passed"]
     insp_html = ""
@@ -793,7 +797,7 @@ def get_certificate_of_occupancy(
         insp_rows = [
             [
                 i["inspection_type"],
-                (i["completed_at"] or i["scheduled_date"] or "—")[:10],
+                city_date_text(i["completed_at"], tz) or i["scheduled_date"] or "—",
                 i["inspector"] or "—",
                 i["notes"] or "Passed",
             ]

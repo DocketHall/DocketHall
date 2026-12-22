@@ -20,12 +20,12 @@ Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 import hashlib
 import math
 import secrets
-from datetime import date
 
 from fastapi import HTTPException, Request
 from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
 
+from ..civic_time import city_today
 from ..blog_utils import validate_optional_email
 from ..db import pool
 from ..field_errors import field_error
@@ -641,7 +641,7 @@ def _create_complaint_row(
         uid = user["id"]
         uname = user["username"]
 
-    year = date.today().year
+    year = city_today().year
     temp_cnum = f"CMP-{year}-{secrets.token_hex(6)}"
     raw_upload_token = secrets.token_urlsafe(32) if uid is None else ""
     upload_token_hash = _hash_upload_token(raw_upload_token) if raw_upload_token else ""

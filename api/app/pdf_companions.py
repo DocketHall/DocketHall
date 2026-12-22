@@ -1643,7 +1643,7 @@ def _render_companion_html_page(payload: dict[str, Any]) -> str:
     if payload.get("used_ocr"):
         meta_parts.append("OCR text extracted")
     if payload.get("reviewed_at"):
-        meta_parts.append(f"Reviewed {html.escape(str(payload['reviewed_at'])[:10])}")
+        meta_parts.append(f"Reviewed {html.escape(str(payload.get('reviewed_date') or payload['reviewed_at'])[:10])}")
     meta_line = " &middot; ".join(meta_parts) or "Accessible HTML companion"
     web_only = payload.get("publication") == "web_only"
     kind = "Web page" if web_only else "Accessible HTML Companion"
@@ -1842,6 +1842,7 @@ def get_public_companion(
             (st, source_id),
         ).fetchone()
         contact = get_accessibility_contact(conn)
+        tz = city_timezone(conn)
     if not row:
         raise HTTPException(status_code=404, detail="Approved accessible HTML companion not found")
     accept = (request.headers.get("accept") or "").lower()
@@ -1871,5 +1872,7 @@ def get_public_companion(
         "archived_label": "Archived reference document" if is_archived_exempt else "",
     }
     if want_html:
-        return HTMLResponse(content=_render_companion_html_page(payload), headers=_PUBLIC_PAGE_HEADERS)
+        reviewed_date = row[5].astimezone(tz).date().isoformat() if row[5] else None
+        page = _render_companion_html_page({**payload, "reviewed_date": reviewed_date})
+        return HTMLResponse(content=page, headers=_PUBLIC_PAGE_HEADERS)
     return payload

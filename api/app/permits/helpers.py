@@ -468,6 +468,7 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
     insured = _contractors_with_insurance(conn, sorted({r[37] for r in rows if len(r) > 37 and r[37]}))
 
     out = []
+    today = city_today(conn)
     for r in rows:
         t_info = type_meta.get(r[4], {})
         on_file = " ".join(d["doc_category"].lower() for d in docs_by_permit.get(r[0], []) if not d["is_superseded"])
@@ -535,7 +536,7 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "requires_as_built": bool(t_info.get("requires_as_built", False)),
             "as_built_requirements_text": t_info.get("as_built_requirements_text", ""),
             "as_built_approver_role": t_info.get("as_built_approver_role", "city_engineer"),
-            "statutory_clock": _compute_statutory_clock(r[36] if len(r) > 36 else {}, r[21]),
+            "statutory_clock": _compute_statutory_clock(r[36] if len(r) > 36 else {}, r[21], today),
             "linked_permits": permit_links,
             "unmet_prerequisites": unmet_prereqs,
             "documents": docs_by_permit.get(r[0], []),
@@ -560,7 +561,7 @@ def _visible_planning_data(raw: Any, include_internal: bool) -> dict:
     return data
 
 
-def _compute_statutory_clock(planning_data: dict | None, status: str = "") -> dict:
+def _compute_statutory_clock(planning_data: dict | None, status: str, today: date) -> dict:
     pd = planning_data if isinstance(planning_data, dict) else {}
     comp_raw = str(pd.get("complete_date") or "").strip()
     if not comp_raw:
@@ -573,7 +574,7 @@ def _compute_statutory_clock(planning_data: dict | None, status: str = "") -> di
     stat_days = 120 if extended else 60
     deadline = comp_d + timedelta(days=stat_days)
     is_final = status in ("issued", "denied", "closed")
-    days_rem = (deadline - date.today()).days
+    days_rem = (deadline - today).days
     if is_final:
         urgency = "completed"
     elif days_rem < 0:
@@ -685,8 +686,7 @@ def _parse_optional_date(raw: str | None, label: str) -> date | None:
         raise HTTPException(status_code=400, detail=f"{label} must be YYYY-MM-DD")
 
 
-def _row_to_contractor(r) -> dict:
-    today = date.today()
+def _row_to_contractor(r, today: date) -> dict:
     issues: list[str] = []
     status = r[14] or "active"
     lic_exp = r[8]
@@ -770,7 +770,7 @@ def _check_contractor_compliance(
             "message": "Not found in local city contractor registry (will be verified by staff during review).",
             "contractor": None,
         }
-    c = _row_to_contractor(row)
+    c = _row_to_contractor(row, city_today(conn))
     if include_private:
         _attach_contractor_documents(conn, [c])
         contractor_out = c

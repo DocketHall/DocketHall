@@ -20,6 +20,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg import sql
 
+from ..civic_time import CITY_TIMEZONE_SQL
 from ..auth import has_permission
 from ..csv_utils import safe_csv_writer
 from ..db import pool
@@ -300,10 +301,10 @@ def _query_reconciliation_rows(
             clauses.append(sql.SQL("payment_status = %s"))
             params.append(payment_status.strip())
         if clean_from:
-            clauses.append(sql.SQL("COALESCE(paid_at, created_at) >= %s::date"))
+            clauses.append(sql.SQL(f"COALESCE(paid_at, created_at) >= (%s::date)::timestamp AT TIME ZONE {CITY_TIMEZONE_SQL}"))
             params.append(clean_from)
         if clean_to:
-            clauses.append(sql.SQL("COALESCE(paid_at, created_at) < (%s::date + INTERVAL '1 day')"))
+            clauses.append(sql.SQL(f"COALESCE(paid_at, created_at) < (%s::date + 1)::timestamp AT TIME ZONE {CITY_TIMEZONE_SQL}"))
             params.append(clean_to)
         where = sql.SQL(" AND ").join(clauses)
         cols = _RECONCILIATION_TOTAL_COLS if totals else _RECONCILIATION_BILL_COLS
@@ -329,12 +330,12 @@ def _query_reconciliation_rows(
             p_params.append(payment_status.strip())
         if clean_from:
             p_clauses.append(
-                sql.SQL("COALESCE(paid_ts, p.created_at) >= %s::date")
+                sql.SQL(f"COALESCE(paid_ts, p.created_at) >= (%s::date)::timestamp AT TIME ZONE {CITY_TIMEZONE_SQL}")
             )
             p_params.append(clean_from)
         if clean_to:
             p_clauses.append(
-                sql.SQL("COALESCE(paid_ts, p.created_at) < (%s::date + INTERVAL '1 day')")
+                sql.SQL(f"COALESCE(paid_ts, p.created_at) < (%s::date + 1)::timestamp AT TIME ZONE {CITY_TIMEZONE_SQL}")
             )
             p_params.append(clean_to)
         select_sql, tail_sql = (

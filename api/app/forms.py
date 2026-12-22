@@ -708,7 +708,7 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
         row = None
         for _ in range(5):
             if conn.execute("SELECT 1 FROM city_forms WHERE slug = %s", (slug,)).fetchone():
-                dated = f"{base_slug}-{int(date.today().strftime('%m%d'))}"
+                dated = f"{base_slug}-{int(city_today(conn).strftime('%m%d'))}"
                 slug = dated
                 n = 2
                 while conn.execute("SELECT 1 FROM city_forms WHERE slug = %s", (slug,)).fetchone():
@@ -731,7 +731,7 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
                     ).fetchone()
                 break
             except UniqueViolation:
-                dated = f"{base_slug}-{int(date.today().strftime('%m%d'))}"
+                dated = f"{base_slug}-{int(city_today(conn).strftime('%m%d'))}"
                 slug = f"{dated}-{n}" if "n" in locals() else dated
         if row is None:
             raise HTTPException(status_code=409, detail="Form slug already exists")

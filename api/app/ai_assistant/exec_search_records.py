@@ -16,7 +16,7 @@
 """AI Assistant tool execution handlers."""
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date
 import logging
 import secrets
 
@@ -811,7 +811,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
             return {"ok": False, "error": f"Cannot reserve: {fac[1]} {conflict[1]}"}, None
         deposit = (fac[4] if len(fac) > 4 else "") or ""
         fee_amt = _compute_reservation_fee(rental_mode, st_min, en_min, fac[2] or "", fac[3] or "", deposit)
-        year = datetime.now(timezone.utc).year
+        year = city_today(conn).year
         temp_num = f"RES-{year}-{secrets.token_hex(6).upper()}"
         row = conn.execute(
             "INSERT INTO facility_reservations "

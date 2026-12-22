@@ -23,6 +23,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from psycopg.types.json import Jsonb
 
+from ..civic_time import CITY_TODAY_SQL
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
 from ..auth import is_demo_mode, require_infra_admin, require_not_demo_mode, require_permission, require_recent_reauth
@@ -650,7 +651,7 @@ def seed_demo_city_data(user: dict = Depends(require_permission("settings.manage
                 if ag_cnt == 0:
                     ag = conn.execute(
                         "INSERT INTO agendas (title, body, meeting_date, meeting_time, status, finalized_at, created_by) "
-                        "VALUES (%s, %s, CURRENT_DATE + 7, '18:30', 'Finalized Agendas', now(), %s) RETURNING id",
+                        "VALUES (%s, %s, " + CITY_TODAY_SQL + " + 7, '18:30', 'Finalized Agendas', now(), %s) RETURNING id",
                         ("Regular City Council Meeting (Sample)", "City Council", user["username"]),
                     ).fetchone()
                     for pos, sec, ttl, pres, mot, fisc in [
@@ -713,7 +714,7 @@ def seed_demo_city_data(user: dict = Depends(require_permission("settings.manage
                         "INSERT INTO municipal_bills "
                         "(reference_number, bill_type, account_number, payer_name, service_address, description, amount_due, due_date, gl_account_code, created_by) "
                         "VALUES ('UTIL-DEMO-01', 'utility', 'ACCT-DEMO-100', 'Sample Resident', '100 Main St', "
-                        "'Quarterly Water & Sewer Statement (Sample)', '$68.50', to_char(CURRENT_DATE + 15, 'YYYY-MM-DD'), '601-43200', %s) "
+                        "'Quarterly Water & Sewer Statement (Sample)', '$68.50', to_char(" + CITY_TODAY_SQL + " + 15, 'YYYY-MM-DD'), '601-43200', %s) "
                         "ON CONFLICT (reference_number) DO NOTHING",
                         (user["username"],),
                     )

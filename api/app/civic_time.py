@@ -66,9 +66,17 @@ def _default_timezone() -> str:
     return env if is_valid_timezone(env) else DEFAULT_TIMEZONE
 
 
-# city_today() as an SQL expression, for conditions that compare many rows. Holds no user input:
-# the environment value is a checked IANA name, and the saved one is read inside the query.
-CITY_TODAY_SQL = (
-    "(now() AT TIME ZONE COALESCE((SELECT NULLIF(city_timezone, '') FROM agenda_preferences WHERE id = 1), "
-    f"'{_default_timezone()}'))::date"
+def city_date_text(value: str | None, zone: ZoneInfo) -> str:
+    """YYYY-MM-DD in the city for an ISO timestamp. A plain date is returned as it is; nothing gives ""."""
+    if not value or len(value) <= 10:
+        return value or ""
+    return datetime.fromisoformat(value).astimezone(zone).date().isoformat()
+
+
+# The city's time zone and date as SQL expressions, for queries that compare many rows. They hold no
+# user input: the environment value is a checked IANA name, and the saved one is read inside the query.
+CITY_TIMEZONE_SQL = (
+    "COALESCE((SELECT NULLIF(city_timezone, '') FROM agenda_preferences WHERE id = 1), "
+    f"'{_default_timezone()}')"
 )
+CITY_TODAY_SQL = f"(now() AT TIME ZONE {CITY_TIMEZONE_SQL})::date"

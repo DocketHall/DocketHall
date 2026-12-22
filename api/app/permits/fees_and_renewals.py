@@ -15,7 +15,7 @@
 
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Itemized fee ledger, escrow, receipts, neighbor notices, and recurring renewals."""
-from datetime import date, timedelta
+from datetime import timedelta
 import json
 import logging
 import os
@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
 from ..auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
-from ..civic_time import city_today
+from ..civic_time import city_date_text, city_timezone, city_today
 from ..db import pool
 from ..integrations import send_direct_email
 from ..registry import is_module_enabled
@@ -328,9 +328,10 @@ def get_permit_receipt_pdf(
     summary = permit.get("fee_summary") or {}
     ledger_html = ""
     if entries:
+        tz = city_timezone()
         t_rows = [
             [
-                (e.get("created_at") or "")[:10] or "—",
+                city_date_text(e.get("created_at"), tz) or "—",
                 e["entry_type"].replace("_", " ").title(),
                 e["description"],
                 " / ".join(x for x in (e.get("payment_method"), e.get("reference_number")) if x) or "—",
@@ -353,7 +354,7 @@ def get_permit_receipt_pdf(
     ]
     body = (
         "<h1>Fee &amp; Escrow Payment Receipt</h1>"
-        f'<p class="meta">Permit Number: <strong>{esc(permit["permit_number"] or "")}</strong> · Receipt Generated: {date.today().isoformat()}</p>'
+        f'<p class="meta">Permit Number: <strong>{esc(permit["permit_number"] or "")}</strong> · Receipt Generated: {city_today().isoformat()}</p>'
         f"{kv_table_html(meta_rows, caption='Permit Details')}"
         f"{ledger_html}"
         "<h2>Summary</h2>"
@@ -500,6 +501,7 @@ def get_neighbor_notices_pdf(
         raise HTTPException(status_code=400, detail="Add at least one abutting neighbor in Planning & Zoning before generating notice letters.")
 
     hearing_dt = pd.get("public_hearing_date") or pd.get("planning_commission_date") or pd.get("council_hearing_date") or "TBD"
+    notice_date = city_today().isoformat()
     sections = []
     for idx, ow in enumerate(owners):
         pb = ' class="page-break"' if idx > 0 else ""
@@ -507,7 +509,7 @@ def get_neighbor_notices_pdf(
         sections.append(
             f"<section{pb}>"
             "<h1>Notice of Public Hearing — Zoning &amp; Land Use</h1>"
-            f'<p class="meta">Date: {date.today().isoformat()}</p>'
+            f'<p class="meta">Date: {notice_date}</p>'
             f"<p><strong>To:</strong> {esc(ow.get('name') or 'Property Owner')}<br/>"
             f"{esc(ow.get('address') or '')}{parcel_txt}</p>"
             f"<p>Dear {esc(ow.get('name') or 'Neighbor')},</p>"

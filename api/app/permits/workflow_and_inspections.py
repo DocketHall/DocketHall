@@ -15,7 +15,6 @@
 
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Core permit catalog, application, review, workflow, inspection, and message routes."""
-from datetime import datetime, timezone
 import json
 import logging
 import os
@@ -26,6 +25,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg import sql
 from pydantic import BaseModel, Field
 
+from ..civic_time import city_today
 from ..audit import record_audit
 from ..auth import has_permission, require_not_demo_mode, require_permission
 from ..db import pool
@@ -873,7 +873,7 @@ def renew_permit(
         custom_data = _validate_submission_fields(t_row, src)
         fee_val = u_row[2] or src.get("fee_amount") or ""
 
-        year = datetime.now(timezone.utc).year
+        year = city_today(conn).year
         temp_num = f"PRM-{year}-{uuid.uuid4().hex[:8].upper()}"
         row = conn.execute(
             "INSERT INTO permits "

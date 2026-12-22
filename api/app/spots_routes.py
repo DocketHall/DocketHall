@@ -307,7 +307,7 @@ def _create_held_order(conn, body: HoldIn, period, *, hold_until: datetime, crea
         raise HTTPException(status_code=409, detail="One of those spots is not available")
 
     expire_holds(conn)
-    year = datetime.now(timezone.utc).year
+    year = city_today(conn).year
     # The order number is the buyer's only credential, so it must not be guessable.
     number = f"SPT-{year}-{secrets.token_hex(8).upper()}"
     order_id = conn.execute(

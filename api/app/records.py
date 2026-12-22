@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Contracts, Resolutions & Document Repository module."""
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 import hashlib
 import io
 import logging
@@ -34,7 +34,7 @@ from .audit import record_audit
 from .blog_utils import validate_optional_email
 from .pdf_check import check_office_compliance, check_pdf_compliance
 from .auth import has_permission, require_not_demo_mode, require_permission
-from .civic_time import city_today
+from .civic_time import CITY_TIMEZONE_SQL, city_today
 from .db import pool
 from .registry import require_public_card_enabled
 from .storage import (
@@ -284,7 +284,7 @@ def list_public_records(
     if year.strip():
         yr_like = f"{year.strip()}%"
         clauses.append(
-            sql.SQL("(effective_date LIKE %s OR (effective_date = '' AND to_char(created_at, 'YYYY-MM-DD') LIKE %s))")
+            sql.SQL("(effective_date LIKE %s OR (effective_date = '' AND to_char(created_at AT TIME ZONE " + CITY_TIMEZONE_SQL + ", 'YYYY-MM-DD') LIKE %s))")
         )
         params.extend([yr_like, yr_like])
     if q.strip():
@@ -783,7 +783,7 @@ def create_record(
         ).fetchone()
         doc_id = row[0]
         if not body.doc_number.strip():
-            year = datetime.now(timezone.utc).year
+            year = city_today(conn).year
             auto_num = f"REC-{year}-{doc_id:04d}"
             conn.execute("UPDATE repository_documents SET doc_number = %s WHERE id = %s", (auto_num, doc_id))
         rec = _get_record_or_404(conn, doc_id)

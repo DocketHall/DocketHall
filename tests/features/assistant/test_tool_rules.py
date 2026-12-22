@@ -578,6 +578,7 @@ class ToolRulesTests(unittest.TestCase):
         # Draft agenda defaults to is_public=False
         conn_draft = _FakeConn_2([
             [("Draft Item", "Internal notes", None, "Draft")],
+            [],  # no saved time zone
             [(12,)],
             [],
         ])
@@ -595,7 +596,7 @@ class ToolRulesTests(unittest.TestCase):
             )
         self.assertTrue(res_draft["ok"])
         self.assertFalse(res_draft["is_public"])
-        insert_sql, insert_params = conn_draft.executed[1]
+        insert_sql, insert_params = conn_draft.executed[2]
         self.assertIn("INSERT INTO repository_documents", insert_sql)
         self.assertFalse(insert_params[4])
 
@@ -618,6 +619,7 @@ class ToolRulesTests(unittest.TestCase):
         # Finalized agenda allows is_public=True
         conn_final = _FakeConn_2([
             [("Adopted Item", "Approved notes", datetime.now(timezone.utc), "Finalized Agendas")],
+            [],  # no saved time zone
             [(13,)],
             [],
         ])
@@ -635,7 +637,7 @@ class ToolRulesTests(unittest.TestCase):
             )
         self.assertTrue(res_final["ok"])
         self.assertTrue(res_final["is_public"])
-        self.assertTrue(conn_final.executed[1][1][4])
+        self.assertTrue(conn_final.executed[2][1][4])
 
     def test_delete_agenda_item_tool_skips_shared_storage_keys(self):
         user = {"id": 1, "username": "clerk", "role": "admin"}
