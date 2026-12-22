@@ -595,7 +595,7 @@ class ComplaintDocumentPatch(BaseModel):
 
 class NoticeOfViolationIn(BaseModel):
     issuing_official: str = Field(..., max_length=200)
-    violation_datetime: str = Field(default="", max_length=64)
+    violation_datetime: str = Field(..., max_length=64)  # YYYY-MM-DD, or YYYY-MM-DDTHH:MM when the time is known
     required_action: str = Field(..., max_length=5000)
     compliance_deadline: str = Field(..., max_length=64)  # YYYY-MM-DD, <= 60 days from today per Section 618.040
 

@@ -170,6 +170,22 @@ describe('editing cases', () => {
     await act(async () => finish(rows[0]));
   });
 
+  it.each([['14:30', '2026-01-05T14:30'], ['', '2026-01-05']])('sends when the violation happened, with the time "%s"', async (time, sent) => {
+    handlers['POST /api/complaints/11/nov'] = () => rows[0];
+    render(<ComplaintsManagePage me={me} />);
+    await open(11);
+    fireEvent.click(screen.getByRole('button', { name: /Issue Notice of Violation/i }));
+    expect(screen.getByLabelText(/Date of Violation/i)).toBeRequired();
+    fireEvent.change(screen.getByLabelText(/Date of Violation/i), { target: { value: '2026-01-05' } });
+    if (time) fireEvent.change(screen.getByLabelText(/Time of Violation/i), { target: { value: time } });
+    fireEvent.change(screen.getByLabelText(/Required Compliance Action/i), { target: { value: 'Mow' } });
+    fireEvent.change(screen.getByLabelText(/Compliance Deadline/i), { target: { value: '2026-02-05' } });
+    fireEvent.submit(screen.getByRole('button', { name: /Confirm & Issue/i }).closest('form'));
+    await waitFor(() => expect(bodies('POST', '/api/complaints/11/nov')).toEqual([
+      { issuing_official: me.username, violation_datetime: sent, required_action: 'Mow', compliance_deadline: '2026-02-05' },
+    ]));
+  });
+
   it('ignores an older search result that arrives last', async () => {
     const waiting = {};
     mockApi.mockImplementation((path) => (path.startsWith('/api/complaints?q=')
@@ -267,6 +283,7 @@ describe('enforcement', () => {
       target: { value: 'Mow lawn below 6 inches' },
     });
     fireEvent.change(screen.getByLabelText(/Compliance Deadline/i), { target: { value: '2026-12-15' } });
+    fireEvent.change(screen.getByLabelText(/Date of Violation/i), { target: { value: '2026-01-05' } });
     fireEvent.click(screen.getByRole('button', { name: /Confirm & Issue Notice of Violation/i }));
 
     await waitFor(() => {
@@ -450,12 +467,13 @@ describe('staff work on complaints', () => {
       press(/^Confirm & Issue/);
       await settle();
       expect(writes()).toEqual([]);
+      type(/^Date of Violation/, '2026-01-05');
       type(/^Compliance Deadline/, '2026-04-30');
       type(/^Required Compliance Action/, 'Keep the noise down');
       press(/^Confirm & Issue/);
       expect(await screen.findByRole('alert')).toHaveTextContent('cannot exceed 60 days');
       expect(screen.getByLabelText(/^Required Compliance Action/)).toHaveValue('Keep the noise down');
-      expect(sent('POST', `${CASE}/nov`)).toMatchObject({ issuing_official: 'sam', compliance_deadline: '2026-04-30', required_action: 'Keep the noise down' });
+      expect(sent('POST', `${CASE}/nov`)).toMatchObject({ issuing_official: 'sam', violation_datetime: '2026-01-05', compliance_deadline: '2026-04-30', required_action: 'Keep the noise down' });
       change(`POST ${CASE}/nov`, { status: 'notice_of_violation' });
       press(/^Confirm & Issue/);
       await waitFor(() => expect(screen.getByLabelText('Status')).toHaveValue('notice_of_violation'));

@@ -638,6 +638,7 @@ def test_complaint_nov_reinspection_resolution_lifecycle(admin_client, anon_clie
         json={
             "issuing_official": "Officer Smith",
             "required_action": "Mow lawn and clear weeds below 6 inches.",
+            "violation_datetime": "2026-01-05T14:30",
             "compliance_deadline": dl_date,
         },
     )
