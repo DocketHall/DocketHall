@@ -24,6 +24,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response, StreamingResponse
+from psycopg import sql
 
 from ..agenda_pdf import render_single_document_pdf
 from ..auth import require_not_demo_mode
@@ -197,6 +198,13 @@ def create_backlog_item(body: BacklogItemIn, _: dict = Depends(get_staff_user)):
     else:
         rec_month = None
     with pool.connection() as conn:
+        # Locked, so that neither can be deleted before the new item is saved.
+        for table, source_id, name in (
+            ("agendas", body.source_agenda_id, "agenda"), ("agenda_items", body.source_item_id, "agenda item"),
+        ):
+            query = sql.SQL("SELECT 1 FROM {} WHERE id = %s FOR KEY SHARE").format(sql.Identifier(table))
+            if source_id is not None and not conn.execute(query, (source_id,)).fetchone():
+                raise HTTPException(status_code=404, detail=f"The {name} this item comes from was not found")
         next_pos = conn.execute(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id IS NULL"
         ).fetchone()[0]
