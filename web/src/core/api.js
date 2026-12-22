@@ -211,6 +211,22 @@ export function formatDate(iso) {
 }
 
 /**
+ * Format the local calendar day of a timestamp. `formatDateOnly` keeps the day as written, which for a
+ * UTC timestamp is tomorrow during a US evening.
+ * @param {string | null | undefined} iso
+ * @param {string} [empty]
+ * @returns {string}
+ */
+export function formatLocalDate(iso, empty = '') {
+  const s = String(iso ?? '').trim();
+  if (!s) return empty;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return formatDateOnly(s);
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return s;
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+/**
  * Format a calendar date (`YYYY-MM-DD`, optionally with a time) without time zone
  * conversion. `new Date('2026-12-21')` is UTC midnight, i.e. Dec 20 in the US.
  * Text that is not an ISO date is returned unchanged.
