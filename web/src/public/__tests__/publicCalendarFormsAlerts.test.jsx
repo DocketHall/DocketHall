@@ -64,6 +64,18 @@ describe('CalendarPublicTab', () => {
     expect(screen.queryByRole('button', { name: /Pay Rental Fee/ })).toBeNull();
   });
 
+  it('confirms a held program spot only when asked', async () => {
+    history.replaceState(null, '', '/?program=4&confirm_registration=tok');
+    routes['/api/calendar/programs/4/register'] = reply({ registration_number: 'REG-1', program_title: 'Camp', status: 'confirmed' }, 201);
+    render(<CalendarPublicTab />);
+    const button = await screen.findByRole('button', { name: 'Confirm My Spot' });
+    expect(requests('/api/calendar/programs/4/register')).toEqual([]);
+    fireEvent.click(button);
+    expect(await screen.findByText('REG-1: your spot in Camp is confirmed.')).toBeInTheDocument();
+    expect(JSON.parse(requests('/api/calendar/programs/4/register')[0][1].body)).toEqual({ confirm_token: 'tok' });
+    expect(location.search).toBe('');
+  });
+
   it('explains a rejected request in words', async () => {
     routes['/api/calendar/reservations/public'] = validation;
     render(<CalendarPublicTab />);

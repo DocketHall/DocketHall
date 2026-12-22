@@ -65,6 +65,7 @@ class SecurityRound97Tests(unittest.TestCase):
         # Per-contact cap hit
         conn_contact = _FakeConn([
             [prog_row],
+            [],                                                 # expired holds
             [],                                                 # dup check
             [(calendar_programs._MAX_REGISTRATIONS_PER_CONTACT,)],
         ])
@@ -87,6 +88,7 @@ class SecurityRound97Tests(unittest.TestCase):
         # Total unlimited cap hit
         conn_cap = _FakeConn([
             [prog_row],
+            [],
             [],
             [(0,)],
             [(calendar_programs._MAX_UNLIMITED_PROGRAM_REGISTRATIONS,)],

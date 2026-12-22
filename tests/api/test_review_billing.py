@@ -596,7 +596,7 @@ def test_citation_receipt_is_not_a_utility_statement(monkeypatch):
     ("name", "address", "proof", "accepted"),
     [
         ("Jane Doe", "412 Oak Ave, Millbrook, MN 55001", "412", True),
-        ("Jane Doe", "412 Oak Ave, Millbrook, MN 55001", "55001", True),
+        ("Jane Doe", "412 Oak Ave, Millbrook, MN 55001", "55001", False),
         ("Jane Doe", "412 Oak Ave, Millbrook, MN 55001", "DOE", True),
         ("Doe, Jane", "412 Oak Ave", "doe", True),
         ("Jane Van Dyke Jr.", "412 Oak Ave", "van dyke", True),
@@ -612,7 +612,7 @@ def test_citation_receipt_is_not_a_utility_statement(monkeypatch):
     ],
 )
 def test_account_lookup_proof(name, address, proof, accepted):
-    row = (1, "UTIL-1", "utility", "ACCT-1", name, "", address)
+    row = (1, "UTIL-1", "utility", "ACCT-1", name, "", address, "", "$84.17")
     assert bills_mod._matches_bill_verify(row, proof) is accepted
 
 

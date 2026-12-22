@@ -53,7 +53,7 @@ def test_utility_account_transfer_and_application_flow(admin_client, applicant_c
     app_acct = app_r.json()
     assert app_acct["status"] == "pending"
 
-    appr = admin_client.post(f"/api/utilities/accounts/{app_acct['id']}/approve")
+    appr = admin_client.post(f"/api/utilities/accounts/{app_acct['id']}/approve?confirm_close_existing=true")
     assert appr.status_code == 200, appr.text
     assert appr.json()["status"] == "active"
     assert appr.json()["transferred_from_account_id"] == a2["id"]

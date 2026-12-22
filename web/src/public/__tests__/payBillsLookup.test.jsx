@@ -42,10 +42,11 @@ describe('PayBillsPublicTab', () => {
     responses['/api/payments/bills/public-lookup'] = { body: [BILL] };
     render(<PayBillsPublicTab />);
     fireEvent.change(screen.getByLabelText(/Account # or Reference/), { target: { value: 'A-1' } });
-    fireEvent.change(screen.getByLabelText('Street number, ZIP code, or last name'), { target: { value: 'Van Dyke' } });
+    fireEvent.change(screen.getByLabelText('Second detail from your bill'), { target: { value: '$100.00' } });
     fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
     expect(await screen.findByText('Still due: $60.00')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith('/api/payments/bills/public-lookup?q=A-1&verify=Van+Dyke');
+    expect(fetchMock).toHaveBeenCalledWith('/api/payments/bills/public-lookup?q=A-1&verify=%24100.00');
+    expect(screen.getByRole('link', { name: /PDF receipt for bill UTIL-1/ })).toHaveAttribute('href', '/api/payments/public/bills/UTIL-1/receipt.pdf?verify=A-1');
     expect(await screen.findByRole('button', { name: 'Pay Online for bill UTIL-1' })).toBeInTheDocument();
   });
 
@@ -55,7 +56,7 @@ describe('PayBillsPublicTab', () => {
     render(<PayBillsPublicTab />);
     expect(screen.getByLabelText(/Account # or Reference/)).toHaveValue('A-100');
     fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
-    expect(await screen.findByText(/also enter your street number, ZIP code, or last name/)).toBeInTheDocument();
+    expect(await screen.findByText(/Also enter a second detail from your bill/)).toBeInTheDocument();
   });
 
   it('shows validation errors as text', async () => {

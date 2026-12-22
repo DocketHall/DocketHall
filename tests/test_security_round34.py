@@ -117,7 +117,7 @@ class TestRound34StripeStateTransitionsAndDemoGuard(unittest.TestCase):
             "Both SELECT FOR UPDATE and UPDATE for reservation and program_registration must guard against cancelled/declined and non-unpaid states",
         )
         self.assertEqual(
-            fn_src.count("payment_status NOT IN ('paid', 'waived', 'rolled_over', 'certified_to_tax')"),
+            fn_src.count("payment_status NOT IN ('paid', 'waived', 'refunded', 'rolled_over', 'certified_to_tax')"),
             2,
             "Both SELECT FOR UPDATE and UPDATE for municipal_bills must exclude terminal statuses",
         )

@@ -15,10 +15,12 @@
 
 """Configurable Native Online Payments via Stripe Checkout REST API."""
 from decimal import Decimal, ROUND_HALF_UP
+import hmac
 import json
 import re
 import secrets
 from typing import Annotated, Literal
+from urllib.parse import quote
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
@@ -28,15 +30,16 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..audit import record_audit
-from ..auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
+from ..auth import current_user, has_permission, is_demo_mode, require_not_demo_mode, require_permission
 from ..blog_utils import validate_optional_email
 from ..csv_utils import safe_csv_writer
 from ..db import pool
+from ..rate_limit import LoginAttemptTracker, get_client_ip, is_rate_limiting_enabled
 from ..registry import is_module_enabled, is_public_card_enabled, require_public_card_enabled
 
 
 from ..civic_time import city_today
-from .schema import _load_stripe_row, _parse_cents, _statement_mailing_zip, normalize_date
+from .schema import _load_stripe_row, _parse_cents, normalize_date
 
 router = APIRouter()
 
@@ -195,7 +198,6 @@ _BILL_COLS = (
 
 
 _STREET_NUMBER_RE = re.compile(r"^(\d+[a-z]?)\b")
-_ZIP_AT_END_RE = re.compile(r"\b(\d{5})(?:-\d{4})?$")
 _NAME_SUFFIXES = frozenset({"jr", "sr", "ii", "iii", "iv", "v", "md", "phd", "esq"})
 _BUSINESS_SUFFIXES = frozenset({"llc", "inc", "co", "corp", "ltd", "lp", "llp", "company", "corporation", "trust"})
 
@@ -219,31 +221,137 @@ def _matches_last_name(payer_name: str, value: str) -> bool:
     return value == full or (not is_business and full.endswith(f" {value}"))
 
 
+def _clean_proof(value: str) -> str:
+    return " ".join(w for w in (t.strip(".,") for t in (value or "").lower().split()) if w)
+
+
+def _bill_amounts_cents(row) -> set[int]:
+    """Amounts a customer may read off this bill: billed, still owed, and billed before a late fee."""
+    due = _parse_cents(row[8])
+    items = row[18] if len(row) > 18 and isinstance(row[18], list) else []
+    late = sum(_parse_cents(i.get("amount")) for i in items if isinstance(i, dict) and i.get("label") == "Past-Due Late Fee")
+    paid = _parse_cents(row[19] if len(row) > 19 else "")
+    return {c for c in (due, due - late, due - paid) if c > 0}
+
+
+def _matches_bill_amount(row, verify: str) -> bool:
+    v = (verify or "").strip()
+    return bool(_BILL_AMOUNT_RE.match(v)) and _parse_cents(v) in _bill_amounts_cents(row)
+
+
+def _account_is_in_reference(row) -> bool:
+    """A citation's reference may be built from its complaint number, which then proves nothing more."""
+    account = (row[3] or "").strip().upper()
+    return bool(row[2] == "citation" and account and account in (row[1] or "").upper())
+
+
 def _matches_bill_verify(row, verify: str) -> bool:
-    """Verify proof of an account: its street number, ZIP code, or the customer's last name only."""
-    v = " ".join(w for w in (t.strip(".,") for t in (verify or "").lower().split()) if w)
-    if len(v) < 2:
+    """Verify the second detail given with a reference number.
+
+    Accepts the account number, street number, customer's last name (or business name), or billed
+    amount. A ZIP code proves too little: most customers in a small city share one. Fines are often a
+    standard amount, so a citation's amount counts only when the citation has no other detail on file.
+    """
+    v = _clean_proof(verify)
+    if not v:
         return False
-    addr = (row[6] or "").strip().lower()
-    street = _STREET_NUMBER_RE.match(addr)
+    account = "" if _account_is_in_reference(row) else _clean_proof(row[3])
+    if account and hmac.compare_digest(v.encode(), account.encode()):
+        return True
+    street = _STREET_NUMBER_RE.match((row[6] or "").strip().lower())
     if street and v == street.group(1):
         return True
-    meta = row[24] if len(row) > 24 and isinstance(row[24], dict) else {}
-    if re.fullmatch(r"\d{5}(-\d{4})?", v):
-        for text in (addr, _statement_mailing_zip(meta)):
-            found = _ZIP_AT_END_RE.search(str(text or "").strip())
-            if found and found.group(1) == v[:5]:
-                return True
+    if len(v) > 1 and _matches_last_name(row[4] or "", v):
+        return True
+    has_other_detail = bool(account or street or (row[4] or "").strip())
+    return (row[2] == "utility" or not has_other_detail) and _matches_bill_amount(row, verify)
+
+
+# An account lookup may be verified with the amount of one of this many newest bills.
+_RECENT_BILLS_FOR_PROOF = 3
+
+
+def _matches_account_verify(rows, verify: str) -> bool:
+    """Verify an account lookup with something printed on one of its bills: a reference number or recent amount."""
+    v = (verify or "").strip().upper()
+    if not v:
         return False
-    return _matches_last_name(row[4] or "", v)
+    if any(hmac.compare_digest(v.encode(), str(r[1] or "").strip().upper().encode()) for r in rows):
+        return True
+    newest = sorted((r for r in rows if r[2] == "utility"), key=lambda r: r[0], reverse=True)
+    return any(_matches_bill_amount(r, verify) for r in newest[:_RECENT_BILLS_FOR_PROOF])
+
+
+# Wrong second details are counted per bill or account as well as per address, so spreading guesses
+# over many addresses does not help.
+_lookup_failures = LoginAttemptTracker(max_failures=5, account_max_failures=15, lockout_sec=900)
+
+
+def _check_lookup_lock(term: str, request: Request) -> None:
+    if not is_rate_limiting_enabled():
+        return
+    wait = _lookup_failures.is_locked(f"bill:{term.strip()}", get_client_ip(request))
+    if wait:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many attempts for this bill or account. Try again in 15 minutes, or contact the city.",
+            headers={"Retry-After": str(wait)},
+        )
+
+
+def _record_lookup_failure(term: str, request: Request) -> None:
+    if is_rate_limiting_enabled():
+        _lookup_failures.record_failure(f"bill:{term.strip()}", get_client_ip(request))
+
+
+def _owns_bill(user: dict | None, row) -> bool:
+    """The signed-in customer whose verified email address is on the bill."""
+    email = ((user or {}).get("email") or "").strip().lower()
+    return bool(email and (user or {}).get("email_verified") and email == (row[5] or "").strip().lower())
+
+
+def _pay_link(reference_number: str) -> str:
+    """Pay Bills page with the reference filled in; the customer adds the second detail."""
+    return f"/pay?ref={quote(reference_number, safe='')}"
+
+
+def _lookup_hint(bill_type: str, reference_number: str) -> str:
+    """How to find an emailed bill online."""
+    details = "account number, street number, or last name" + (", or the amount billed" if bill_type == "utility" else "")
+    return f"Look up and pay online with Reference #{reference_number} and one more detail from your bill: your {details}."
+
+
+BILL_VERIFY_REQUIRED = "Bill not found. Check the reference number and the second detail from your bill."
+
+
+def load_verified_public_bill(conn, reference_number: str, verify: str, request: Request):
+    """The bill with this reference, for its signed-in owner or anyone who also knows a second detail."""
+    term = reference_number.strip()
+    row = conn.execute(
+        sql.SQL("SELECT {} FROM municipal_bills WHERE UPPER(reference_number) = UPPER(%s)").format(sql.SQL(_BILL_COLS)),
+        (term,),
+    ).fetchone()
+    if row and _owns_bill(current_user(request), row):
+        return row
+    _check_lookup_lock(term, request)
+    if row and _matches_bill_verify(row, verify):
+        return row
+    if verify.strip():
+        _record_lookup_failure(term, request)
+    raise HTTPException(status_code=404, detail=BILL_VERIFY_REQUIRED)
 
 
 @router.get("/bills/public-lookup")
 def public_lookup_bills(
+    request: Request,
     q: str = Query(..., min_length=3, max_length=64),
     verify: str = Query("", max_length=64),
 ):
-    """Public lookup of utility bills, citations, or misc fees by exact reference number, or account number + verification token."""
+    """Public lookup of utility bills and citations.
+
+    A reference number needs a second detail from the bill. An account number needs one of the account's
+    reference numbers or a recent amount. The signed-in customer named on a bill needs neither.
+    """
     allow_util = is_public_card_enabled("utilities")
     allow_cit = is_public_card_enabled("citations")
     if not allow_util and not allow_cit:
@@ -251,25 +359,31 @@ def public_lookup_bills(
     term = q.strip()
     if len(term) < 3:
         raise HTTPException(status_code=400, detail="Enter at least 3 characters")
+    user = current_user(request)
     with pool.connection() as conn:
-        rows = conn.execute(
+        ref_rows = conn.execute(
+            sql.SQL("SELECT {} FROM municipal_bills WHERE UPPER(reference_number) = UPPER(%s)").format(
+                sql.SQL(_BILL_COLS)
+            ),
+            (term,),
+        ).fetchall()
+        acct_rows = conn.execute(
             sql.SQL(
                 "SELECT {} FROM municipal_bills "
-                "WHERE UPPER(reference_number) = UPPER(%s) "
-                "ORDER BY (payment_status = 'unpaid') DESC, id DESC LIMIT 20"
+                "WHERE account_number != '' AND UPPER(account_number) = UPPER(%s) "
+                "ORDER BY (payment_status IN ('unpaid', 'partial')) DESC, id DESC LIMIT 20"
             ).format(sql.SQL(_BILL_COLS)),
             (term,),
         ).fetchall()
+    acct_rows = [r for r in acct_rows if not _account_is_in_reference(r)]
+    rows = [r for r in ref_rows if _owns_bill(user, r)] or [r for r in acct_rows if _owns_bill(user, r)]
+    if not rows:
+        _check_lookup_lock(term, request)
+        rows = [r for r in ref_rows if _matches_bill_verify(r, verify)]
+        if not rows and _matches_account_verify(acct_rows, verify):
+            rows = acct_rows
         if not rows and verify.strip():
-            acct_rows = conn.execute(
-                sql.SQL(
-                    "SELECT {} FROM municipal_bills "
-                    "WHERE account_number != '' AND UPPER(account_number) = UPPER(%s) "
-                    "ORDER BY (payment_status IN ('unpaid', 'partial')) DESC, id DESC LIMIT 20"
-                ).format(sql.SQL(_BILL_COLS)),
-                (term,),
-            ).fetchall()
-            rows = [r for r in acct_rows if _matches_bill_verify(r, verify)]
+            _record_lookup_failure(term, request)
     return [
         _row_to_bill(r, include_private=False)
         for r in rows
@@ -576,7 +690,9 @@ def delete_bill(bill_id: int, user: dict = Depends(_require_billing_staff)):
     require_not_demo_mode("Deleting bills")
     with pool.connection() as conn, conn.transaction():
         existing = conn.execute(
-            "SELECT reference_number, bill_type, account_number, payment_status FROM municipal_bills WHERE id = %s FOR UPDATE",
+            "SELECT reference_number, bill_type, account_number, payment_status, amount_paid, "
+            "EXISTS (SELECT 1 FROM bill_transactions t WHERE t.bill_id = municipal_bills.id) "
+            "FROM municipal_bills WHERE id = %s FOR UPDATE",
             (bill_id,),
         ).fetchone()
         if not existing:
@@ -584,6 +700,11 @@ def delete_bill(bill_id: int, user: dict = Depends(_require_billing_staff)):
         _require_bill_type_permission(user, existing[1])
         if (existing[3] or "").lower() in _TERMINAL_BILL_STATUSES:
             raise HTTPException(status_code=409, detail="Cannot delete a paid, rolled-over, or tax-certified bill")
+        if (existing[3] or "").lower() != "unpaid" or existing[5] or _parse_cents(existing[4]) > 0:
+            raise HTTPException(
+                status_code=409,
+                detail="This bill has payment history that must be kept. Waive it, or refund it and cancel the debt, instead of deleting it.",
+            )
         conn.execute("DELETE FROM municipal_bills WHERE id = %s", (bill_id,))
         if existing[1] == "utility" and existing[2]:
             from ..utilities import sync_utility_account_balance
@@ -659,8 +780,8 @@ def download_bills_csv_template(_: dict = Depends(_require_billing_staff)):
     buf = io.StringIO()
     w = safe_csv_writer(buf)
     w.writerow(["reference_number", "bill_type", "account_number", "payer_name", "payer_email", "service_address", "description", "amount_due", "due_date"])
-    w.writerow(["UTIL-2026-1001", "utility", "ACCT-1001", "Jane Resident", "jane@example.com", "101 Main St", "November Water & Sewer", "78.50", "2026-12-15"])
-    w.writerow(["CIT-2026-0042", "citation", "", "John Driver", "", "200 Oak Ave", "Overnight Street Parking", "35.00", "2026-12-01"])
+    w.writerow(["UTIL-7K3QX9M2", "utility", "ACCT-1001", "Jane Resident", "jane@example.com", "101 Main St", "November Water & Sewer", "78.50", "2026-12-15"])
+    w.writerow(["CIT-W4H8RT6P", "citation", "", "John Driver", "", "200 Oak Ave", "Overnight Street Parking", "35.00", "2026-12-01"])
     return Response(
         content=buf.getvalue(),
         media_type="text/csv; charset=utf-8",
@@ -709,7 +830,7 @@ async def import_bills_csv(
             errors.append({"row": processed_rows + 1, "reference_number": ref_text, "error": reason})
 
         affected_utility_accounts: set[str] = set()
-        pending_emails: list[tuple[str, str, str]] = []
+        pending_emails: list[tuple[str, str, str, str]] = []
         with pool.connection() as conn, conn.transaction():
             for row in reader:
                 processed_rows += 1
@@ -803,18 +924,19 @@ async def import_bills_csv(
                     pending_emails.append((
                         pemail,
                         f"[DocketHall] New {btype.title()} Statement — {ref}",
-                        f"Hello {pname or 'Resident'},\n\nA municipal statement ({ref}) for {amt} has been issued ({desc or btype}). Due date: {due or 'Upon receipt'}.\n\nLook up and pay online using Reference #{ref}.",
+                        f"Hello {pname or 'Resident'},\n\nA municipal statement ({ref}) for {amt} has been issued ({desc or btype}). Due date: {due or 'Upon receipt'}.\n\n{_lookup_hint(btype, ref)}",
+                        ref,
                     ))
             if affected_utility_accounts:
                 from ..utilities import sync_utility_account_balance
                 for util_acct in sorted(affected_utility_accounts):
                     sync_utility_account_balance(conn, util_acct)
-        for recipient, subject, body_txt in pending_emails:
+        for recipient, subject, body_txt, ref_num in pending_emails:
             send_direct_email(
                 [recipient],
                 subject,
                 body_txt,
-                link_path="/#pay",
+                link_path=_pay_link(ref_num),
                 request=request,
             )
             emailed += 1
@@ -1098,7 +1220,7 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
             [recipient],
             f"[DocketHall] Delinquency Notice — {ref_num}",
             f"Hello {payer_name or 'Resident'},\n\nStatement {ref_num} (due {orig_due}) remains unpaid/partial. Current amount due: {amt_due}. Please remit payment promptly.",
-            link_path="/#pay",
+            link_path=_pay_link(ref_num),
             request=request,
         )
         delinq_sent += 1
@@ -1174,7 +1296,7 @@ def apply_bill_payment(
     if not r:
         return None
     cur_status = (r[10] or "").strip().lower()
-    if cur_status in ("paid", "waived", "rolled_over", "certified_to_tax"):
+    if cur_status in ("paid", "waived", "refunded", "rolled_over", "certified_to_tax"):
         raise HTTPException(status_code=409, detail=f"Cannot record payment on a {cur_status} bill")
     due_cents = _parse_cents(r[8])
     prev_paid = _parse_cents(r[19] if len(r) > 19 else "")
@@ -1459,6 +1581,7 @@ def resolve_unapplied_payment(
 
 class ContestCitationIn(BaseModel):
     reference_number: str = Field(..., max_length=64)
+    verify: str = Field(default="", max_length=64)
     reason: str = Field(default="", max_length=2000)
 
 
@@ -1469,6 +1592,7 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
     if not ref or not reason:
         raise HTTPException(status_code=400, detail="Reference number and reason are required")
     with pool.connection() as conn:
+        load_verified_public_bill(conn, ref, body.verify, request)
         row = conn.execute(
             sql.SQL(
                 "UPDATE municipal_bills SET dispute_status = 'contested', dispute_notes = %s, updated_at = now() "

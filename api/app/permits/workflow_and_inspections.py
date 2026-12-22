@@ -51,6 +51,7 @@ from .helpers import (
     _get_permit_or_404,
     _notify_permit_staff,
     _reopen_on_applicant_resubmission,
+    _applicant_notice_allowed,
     _resolve_applicant_email,
 )
 
@@ -906,7 +907,11 @@ def renew_permit(
         ).fetchone()
         new_id = row[0]
         final_num = f"PRM-{year}-{new_id:04d}"
-        conn.execute("UPDATE permits SET permit_number = %s WHERE id = %s", (final_num, new_id))
+        conn.execute(
+            "UPDATE permits n SET permit_number = %s, parcel_verified_by = s.parcel_verified_by, "
+            "applicant_email_set_by = s.applicant_email_set_by FROM permits s WHERE n.id = %s AND s.id = %s",
+            (final_num, new_id, permit_id),
+        )
         initial_reviewer_emails = _finalize_permit_submission(
             conn,
             new_id,
@@ -940,7 +945,7 @@ def renew_permit(
         link_path=f"/app#permits-review/{new_id}",
         request=request,
     )
-    if applicant_email:
+    if applicant_email and _applicant_notice_allowed(applicant_email):
         email_body = (
             f"Your renewal application {final_num} ({t_row[1]} — {u_row[1]}) "
             f"from {src['permit_number']} has been received and is now in 'submitted' status."

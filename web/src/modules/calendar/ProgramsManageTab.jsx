@@ -18,7 +18,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
-import { api } from '../../core/api.js';
+import { api, formatDate } from '../../core/api.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { changedFields, formPayload } from '../../core/formFields.js';
 import { useToast } from '../../core/toast.jsx';
@@ -423,6 +423,20 @@ export default function ProgramsManageTab({ onCountChange }) {
                           <option value="waitlisted">Waitlisted</option>
                           <option value="cancelled">Cancelled</option>
                         </select>
+                        {r.hold_expires_at && (
+                          <div className="muted" style={{ fontSize: '.78rem', marginTop: '.25rem' }}>
+                            Held until {formatDate(r.hold_expires_at)}{' '}
+                            <button
+                              type="button"
+                              className="btn sm"
+                              aria-label={`Confirm spot for ${r.participant_name}`}
+                              disabled={busyRegId === r.id}
+                              onClick={() => updateRegistration(r, { status: 'confirmed' })}
+                            >
+                              Confirm
+                            </button>
+                          </div>
+                        )}
                       </td>
                       <td>
                         <select

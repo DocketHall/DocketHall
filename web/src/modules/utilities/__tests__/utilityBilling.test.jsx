@@ -146,6 +146,22 @@ describe('utility accounts and delinquency', () => {
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Approved APP-2', 'ok'));
   });
 
+  it('asks before closing another customer\'s account', async () => {
+    serve({
+      'GET /api/utilities/accounts': [{ id: 2, account_number: 'APP-2', customer_name: 'Bo', status: 'pending' }],
+      'POST /api/utilities/accounts/2/approve': (url) => {
+        if (!url.includes('confirm_close_existing=true')) throw new ApiError('Approving this application will close active account U-1 (Ann).', 409);
+        return {};
+      },
+    });
+    show(<UtilityAccountsTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve utility account APP-2' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Close the prior account?' });
+    expect(confirm).toHaveTextContent('U-1 (Ann)');
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Close it and approve' }));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Approved APP-2', 'ok'));
+  });
+
   it('previews late fees and does nothing when staff cancel', async () => {
     serve({ 'POST /api/utilities/apply-late-fees': { applied: 4, fee_total_cents: 8050, emails: 2 } });
     show(<UtilityDelinquencyTab settings={{ late_fee_mode: 'both', late_fee_flat: 15, late_penalty_pct: 5 }} />);

@@ -16,7 +16,7 @@ if str(API_ROOT) not in sys.path:
 class SecurityRound77Tests(unittest.TestCase):
     def test_applicant_survey_not_promoted_to_property_surveys_before_approval(self):
         src = (ROOT / "api" / "app" / "permits" / "documents.py").read_text(encoding="utf-8")
-        self.assertIn('can_promote_survey = is_mgr or (permit.get("status") in ("approved", "issued", "closed"))', src)
+        self.assertIn('permit.get("status") in ("approved", "issued", "closed") and permit.get("parcel_verified")', src)
         self.assertIn("if is_survey_doc and can_promote_survey:", src)
 
     def test_permit_rate_limit_rules_and_caps(self):

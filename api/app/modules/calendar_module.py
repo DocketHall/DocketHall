@@ -60,6 +60,7 @@ CALENDAR_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
             "participant_age", "guardian_name", "contact_email", "contact_phone",
             "emergency_contact", "notes", "status", "fee_amount", "payment_status",
             "staff_notes", "created_at", "updated_at",
+            "hold_expires_at", "confirmed_at", "confirm_token_hash",
         ],
         set(),
         True,

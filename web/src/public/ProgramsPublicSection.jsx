@@ -16,7 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { formatDateOnly } from '../core/api.js';
+import { formatDateOnly, formatDate } from '../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import { hasFee, publicJson, startCheckout } from './publicJson.js';
 
@@ -29,6 +29,22 @@ const EMPTY_REG = {
   emergency_contact: '',
   notes: '',
 };
+
+// What a registrant must do before a held spot is released.
+function holdText(reg) {
+  if (!reg?.hold_expires_at) return '';
+  const until = formatDate(reg.hold_expires_at);
+  if (hasFee(reg.fee_amount)) return `Your spot is held until ${until}. Pay the fee online or at City Hall to keep it.`;
+  if (reg.confirmation_emailed) return `Your spot is held until ${until}. Open the link we emailed you to confirm it.`;
+  return `Your spot is held until ${until}. Confirm it from the link in your email, or contact the city.`;
+}
+
+function pendingConfirmation() {
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get('confirm_registration') || '';
+  const programId = Number(params.get('program'));
+  return token && Number.isInteger(programId) && programId > 0 ? { token, programId } : null;
+}
 
 export default function ProgramsPublicSection({ me = null, stripeEnabled = false }) {
   const initialContact = loadKnownContact(me);
@@ -50,6 +66,9 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   const [lastReg, setLastReg] = useState(null);
   const [paying, setPaying] = useState(false);
 
+  const [toConfirm, setToConfirm] = useState(pendingConfirmation);
+  const [confirming, setConfirming] = useState(false);
+
   const [lookupNum, setLookupNum] = useState('');
   const [lookupRes, setLookupRes] = useState(null);
   const [lookupErr, setLookupErr] = useState('');
@@ -69,7 +88,28 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
     loadPrograms();
   }, [loadPrograms]);
 
-  if (!programs.length && !lastReg && !loadError) return null;
+  if (!programs.length && !lastReg && !loadError && !toConfirm && !regMsg) return null;
+
+  async function confirmSpot() {
+    setConfirming(true);
+    try {
+      const d = await publicJson(`/api/calendar/programs/${toConfirm.programId}/register`, {
+        method: 'POST',
+        body: JSON.stringify({ confirm_token: toConfirm.token }),
+      }, 'Your spot could not be confirmed');
+      setRegMsg({ isError: false, text: `${d.registration_number}: your spot in ${d.program_title} is confirmed.` });
+      setToConfirm(null);
+      const rest = new URLSearchParams(window.location.search);
+      rest.delete('confirm_registration');
+      rest.delete('program');
+      const qs = rest.toString();
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`);
+    } catch (err) {
+      setRegMsg({ isError: true, text: err.message || 'Your spot could not be confirmed' });
+    } finally {
+      setConfirming(false);
+    }
+  }
 
   async function submitRegistration(e) {
     e.preventDefault();
@@ -90,7 +130,9 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       });
       setRegMsg({
         isError: false,
-        text: `${d.registration_number}: ${d.participant_name} is ${d.status} for ${d.program_title}.`,
+        text: d.hold_expires_at
+          ? `${d.registration_number}: ${d.participant_name} is registered for ${d.program_title}. ${holdText(d)}`
+          : `${d.registration_number}: ${d.participant_name} is ${d.status} for ${d.program_title}.`,
       });
       setSelectedProg(null);
       setRegForm({
@@ -124,6 +166,15 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       <p className="muted" style={{ marginTop: '-.25rem', fontSize: '.9rem' }}>
         Register online for classes, youth sports, camps, and community activities.
       </p>
+
+      {toConfirm && (
+        <div style={{ marginBottom: '.75rem' }}>
+          <p style={{ margin: '0 0 .4rem' }}>Confirm your program registration to keep your spot.</p>
+          <button type="button" className="btn primary" disabled={confirming} onClick={confirmSpot}>
+            {confirming ? 'Confirming…' : 'Confirm My Spot'}
+          </button>
+        </div>
+      )}
 
       {regMsg && (
         <div
@@ -316,6 +367,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
             <strong>{lookupRes.registration_number}</strong> — {lookupRes.program_title}{' '}
             <span className="badge draft">{lookupRes.status}</span>{' '}
             <span className="badge">{lookupRes.payment_status} ({lookupRes.fee_amount || '$0'})</span>
+            {lookupRes.hold_expires_at && <div style={{ marginTop: '.35rem' }}>{holdText(lookupRes)}</div>}
             {canPay(lookupRes) && (
               <div style={{ marginTop: '.5rem' }}>
                 <button type="button" className="btn sm primary" disabled={paying} onClick={() => startPayment(lookupRes)}>

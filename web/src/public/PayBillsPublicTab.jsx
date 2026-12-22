@@ -102,6 +102,12 @@ export default function PayBillsPublicTab({ billType = '' }) {
     }
   };
 
+  // A bill found by its reference is proved again by the detail entered, and one found by account by that account.
+  const proofFor = (b) => (
+    searched.term.toUpperCase() === String(b.reference_number || '').toUpperCase() ? searched.proof : (b.account_number || '')
+  );
+  const proofQuery = (b) => (proofFor(b) ? `?verify=${encodeURIComponent(proofFor(b))}` : '');
+
   const startPay = async (bill) => {
     setPayingId(bill.id);
     setErr('');
@@ -130,7 +136,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
   return (
     <div className="card">
       <p className="muted" style={{ marginTop: 0 }}>
-        Look up water/sewer utility statements, municipal or parking citations, license renewals, or other city fees by your exact Reference / Citation #, or by your Account # with your street number, ZIP code, or last name.
+        Look up water/sewer utility statements, municipal or parking citations, license renewals, or other city fees by Reference / Citation # or Account #, together with one more detail from your bill.
       </p>
       {payMsg && <div className="ok-msg" role="status" style={{ marginBottom: '.75rem' }}>{payMsg}</div>}
       {payErr && <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>{payErr}</div>}
@@ -141,13 +147,13 @@ export default function PayBillsPublicTab({ billType = '' }) {
             id="pay-lookup-q"
             aria-invalid={Boolean(err)}
             aria-describedby={err ? 'pay-lookup-err' : undefined}
-            placeholder="Enter Account # (e.g. ACCT-1042) or Reference # (e.g. UTIL-00001, CIT-00002)…"
+            placeholder="Enter Account # (e.g. ACCT-1042) or Reference # printed on your bill…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
         <div className="field" style={{ flex: 1, minWidth: 'min(100%, 220px)' }}>
-          <label htmlFor="pay-lookup-verify">Street number, ZIP code, or last name</label>
+          <label htmlFor="pay-lookup-verify">Second detail from your bill</label>
           <input
             id="pay-lookup-verify"
             aria-describedby="pay-lookup-verify-help"
@@ -156,7 +162,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
             onChange={(e) => setProof(e.target.value)}
           />
           <span id="pay-lookup-verify-help" className="muted" style={{ fontSize: '.78rem' }}>
-            Needed only when you look up by Account #. For a business, enter its full name.
+            With an Account #: a Reference # or the amount of a recent bill. With a Reference #: your Account #, street number, last name (for a business, its full name), or the utility bill amount. Not needed for your own bills when you are signed in with a verified email.
           </span>
         </div>
         <button type="submit" className="btn primary" disabled={loading}>
@@ -169,8 +175,8 @@ export default function PayBillsPublicTab({ billType = '' }) {
           <p className="muted" role="status">
             No matching utility bills, citations, or fees found for "{searched.term}".{' '}
             {searched.proof
-              ? 'Check that the number and your street number, ZIP code, or last name match your statement.'
-              : 'If this is an Account #, also enter your street number, ZIP code, or last name.'}
+              ? 'Check that both details match your bill. With an Account #, the second detail must be a Reference # or a recent bill amount.'
+              : 'Also enter a second detail from your bill.'}
           </p>
         ) : (
           <div role="region" aria-label="Public bills, citations, and fees" tabIndex={0} style={{ overflowX: 'auto' }}>
@@ -219,7 +225,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
                     </td>
                     <td>
                       <div className="actions">
-                        <a className="btn sm" aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`} href={`/api/payments/public/bills/${encodeURIComponent(b.reference_number)}/receipt.pdf`} target="_blank" rel="noreferrer">
+                        <a className="btn sm" aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`} href={`/api/payments/public/bills/${encodeURIComponent(b.reference_number)}/receipt.pdf${proofQuery(b)}`} target="_blank" rel="noreferrer">
                           PDF
                         <span className="sr-only"> (opens in new tab)</span></a>
                         {OPEN_BILL_STATUSES.includes(b.payment_status) && (
@@ -297,7 +303,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
                   const r = await fetch('/api/payments/public/bills/contest', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-                    body: JSON.stringify({ reference_number: contestBill.reference_number, reason: contestReason.trim() }),
+                    body: JSON.stringify({ reference_number: contestBill.reference_number, verify: proofFor(contestBill), reason: contestReason.trim() }),
                   });
                   const updated = await r.json().catch(() => ({}));
                   if (!r.ok) throw new Error(formatApiError(updated, 'Failed to submit contest request.'));

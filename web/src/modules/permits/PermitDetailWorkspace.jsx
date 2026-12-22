@@ -230,6 +230,19 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
       .catch(() => {});
   }, [permit.id, permit.permit_type_id]);
 
+  const [confirmingParcel, setConfirmingParcel] = useState(false);
+  const confirmParcel = async () => {
+    setConfirmingParcel(true);
+    try {
+      onUpdated?.(await api(`/api/permits/${permit.id}`, { method: 'PATCH', body: JSON.stringify({ parcel_verified: true }) }));
+      showToast('Property confirmed', 'ok');
+    } catch (err) {
+      showToast(err.message || 'The property could not be confirmed', 'error');
+    } finally {
+      setConfirmingParcel(false);
+    }
+  };
+
   // The app shell confirms online payments; show the result here.
   useEffect(() => {
     const refresh = () => {
@@ -239,7 +252,8 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
     return () => window.removeEventListener('dockethall:payment-verified', refresh);
   }, [permit.id, onUpdated]);
 
-  const amountDue = payableAmount(permit);
+  // A draft's fee is payable once the application is submitted.
+  const amountDue = permit.status === 'draft' ? '' : payableAmount(permit);
 
   const workflow = permit.workflow_steps || [];
   const inspections = permit.inspections || [];
@@ -911,6 +925,19 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                       <>
                         <div>
                           <strong>Parcel / Owner:</strong> {permit.parcel_id || '—'} / {permit.owner_name || '—'}
+                          {isManager && ['approved', 'issued', 'closed'].includes(permit.status) && !permit.parcel_verified && (
+                            <div>
+                              <span className="muted">Property not confirmed: the applicant cannot see its survey records.</span>{' '}
+                              <button
+                                type="button"
+                                className="btn sm"
+                                disabled={confirmingParcel}
+                                onClick={confirmParcel}
+                              >
+                                {confirmingParcel ? 'Confirming…' : 'Confirm Property'}
+                              </button>
+                            </div>
+                          )}
                           {isManager && (permit.parcel_id || permit.property_address) && (
                             <a
                               href={`/app/properties?parcel=${encodeURIComponent(permit.parcel_id || '')}&address=${encodeURIComponent(permit.property_address || '')}`}
@@ -1217,7 +1244,6 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                       <span className="sr-only"> (opens in new tab)</span></a>
                     </div>
                   )}
-                  <div><strong>Assigned Reviewer:</strong> {permit.assigned_to || 'Unassigned'}</div>
                   {permit.expires_at && (() => {
                     const exp = permitExpiryInfo(permit.expires_at);
                     return (
