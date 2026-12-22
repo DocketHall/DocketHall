@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { useFeature } from '../../core/features.js';
 import { api } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
@@ -51,6 +52,8 @@ const settingsToForm = (s) => ({
 });
 
 export default function ComplaintPrefsPage() {
+  const workOrdersOn = useFeature('complaints', 'work_orders');
+  const novOn = useFeature('complaints', 'nov_enforcement');
   // null until the saved settings arrive, so blanks can never be saved over them.
   const [edit, setEdit] = useState(null);
   const [loadError, setLoadError] = useState('');
@@ -160,7 +163,9 @@ export default function ComplaintPrefsPage() {
       <ModuleNotificationsCard
         moduleId="complaints"
         title="Complaint Email Notifications"
-        events={COMPLAINT_NOTIFICATION_EVENTS}
+        events={COMPLAINT_NOTIFICATION_EVENTS.filter(
+          (e) => (workOrdersOn || e.key !== 'complaints_work_order') && (novOn || e.key !== 'complaints_escalated'),
+        )}
       />
     </section>
   );

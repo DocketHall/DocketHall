@@ -78,11 +78,11 @@ export function DirectoryPublicTab({ features = {} }) {
       <div className="card">
         <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
           <p className="muted" style={{ margin: 0 }}>
-            Find City Council &amp; staff contacts, local businesses, community resources, and FAQs.
+            Find City Council &amp; staff contacts{features.resources !== false ? ', local businesses, community resources,' : ''} and FAQs.
           </p>
           <input
-            aria-label="Search contacts, businesses, resources, or FAQs"
-            placeholder="Search contacts, businesses, resources, or FAQs…"
+            aria-label={features.resources !== false ? 'Search contacts, businesses, resources, or FAQs' : 'Search contacts or FAQs'}
+            placeholder={features.resources !== false ? 'Search contacts, businesses, resources, or FAQs…' : 'Search contacts or FAQs…'}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             style={{ width: 'min(100%, 370px)' }}
@@ -361,7 +361,7 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
       <div className="card">
         <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
           <p className="muted" style={{ margin: 0 }}>
-            Read city news flashes, public hearing notices, open RFPs/bids, and job postings.
+            Read city news flashes, public hearing notices{features.bids !== false ? ', open RFPs/bids' : ''}{features.jobs !== false ? ', and job postings' : ''}.
           </p>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
             <select aria-label="Filter notices by category" value={cat} onChange={(e) => setCat(e.target.value)} style={{ width: 'auto' }}>
@@ -372,8 +372,8 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
               {features.jobs !== false && <option value="job">Job Openings</option>}
             </select>
             <input
-              aria-label="Search notices, bids, and jobs"
-              placeholder="Search notices, bids, jobs…"
+              aria-label={features.bids !== false && features.jobs !== false ? 'Search notices, bids, and jobs' : 'Search notices'}
+              placeholder={features.bids !== false && features.jobs !== false ? 'Search notices, bids, jobs…' : 'Search notices…'}
               value={q}
               onChange={(e) => setQ(e.target.value)}
               style={{ width: 'min(100%, 240px)' }}

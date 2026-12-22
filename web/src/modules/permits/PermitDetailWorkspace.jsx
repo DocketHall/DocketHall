@@ -16,6 +16,7 @@
  */
 
 import React, { Suspense, useEffect, useState } from 'react';
+import { useFeature } from '../../core/features.js';
 import ActionMenu from '../../core/ActionMenu.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import StatusBadge, { formatStatusLabel } from '../../core/StatusBadge.jsx';
@@ -81,6 +82,7 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
   const [watchersBusy, setWatchersBusy] = useState(false);
   const [contractorCheck, setContractorCheck] = useState(null);
   const [registeredContractors, setRegisteredContractors] = useState([]);
+  const contractorsOn = useFeature('licensing', 'contractors');
   const [editingDetails, setEditingDetails] = useState(false);
   const detailsForm = useRecordForm(permit.id, {
     applicant_name: permit.applicant_name || '',
@@ -225,20 +227,20 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
       : (license ? `license=${encodeURIComponent(license)}` : '');
     let active = true;
     setContractorCheck(null);
-    if (qs) {
+    if (qs && contractorsOn) {
       api(`/api/permits/contractors/check?${qs}`)
         .then((res) => { if (active) setContractorCheck(res); })
         .catch(() => {});
     }
     return () => { active = false; };
-  }, [permit.contractor_id, permit.contractor_license]);
+  }, [permit.contractor_id, permit.contractor_license, contractorsOn]);
 
   useEffect(() => {
-    if (!isManager) return;
+    if (!isManager || !contractorsOn) return;
     api('/api/permits/contractors/registered')
       .then((rows) => setRegisteredContractors(Array.isArray(rows) ? rows : []))
       .catch(() => {});
-  }, [isManager]);
+  }, [isManager, contractorsOn]);
 
   useEffect(() => {
     api('/api/permits/public/catalog')

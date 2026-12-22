@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useMemo, useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import ModalHeader from '../../core/ModalHeader.jsx';
 import DataTable from '../../core/DataTable.jsx';
@@ -34,6 +34,7 @@ import { useDetailFromUrl } from '../records/shared/useDetailFromUrl.js';
 import { usePagedList } from '../records/shared/usePagedList.js';
 import AssetsManageTab from './AssetsManageTab.jsx';
 import { OralIntakeTab, ReinspectionQueueTab, WorkOrdersTab } from './ComplaintsSecondaryTabs.jsx';
+import { useFeature } from '../../core/features.js';
 
 const QUEUE_PAGE_SIZE = 500;
 const EMPTY_STATS = { total: 0, open_count: 0, overdue_nov_count: 0, avg_resolution_days: null };
@@ -124,7 +125,10 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
-  const [tab, setTab] = useUrlTab('complaints-manage', COMPLAINT_TABS, 'queue', initialTab);
+  const workOrdersOn = useFeature('complaints', 'work_orders');
+  const novOn = useFeature('complaints', 'nov_enforcement');
+  const tabs = useMemo(() => COMPLAINT_TABS.filter((t) => t !== 'work_orders' || workOrdersOn), [workOrdersOn]);
+  const [tab, setTab] = useUrlTab('complaints-manage', tabs, 'queue', initialTab);
   const [oralForm, setOralForm] = useState(EMPTY_INTAKE);
   const [savingOral, setSavingOral] = useState(false);
 
@@ -462,7 +466,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
             ? 'Assign, schedule, and track 311 maintenance and field work orders.'
             : tab === 'assets'
               ? 'Manage municipal infrastructure assets, inspection schedules, and preventive maintenance.'
-              : 'Review resident complaints, schedule code reinspections, and issue Notices of Violation.'}
+              : `Review resident complaints${novOn ? ', schedule code reinspections, and issue Notices of Violation' : ' and schedule code reinspections'}.`}
         </p>
       </div>
 
@@ -794,6 +798,8 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   <BusyButton type="submit" className="btn primary" busy={saving}>
                     {saving ? 'Saving...' : 'Save Case'}
                   </BusyButton>
+                  {novOn && (
+                    <>
                   <button
                     type="button"
                     className="btn"
@@ -810,6 +816,9 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   >
                     NOV / Citation PDF
                   <span className="sr-only"> (opens in new tab)</span></a>
+                    </>
+                  )}
+                  {workOrdersOn && (
                   <BusyButton
                     type="button"
                     className="btn"
@@ -818,6 +827,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   >
                     Create Work Order
                   </BusyButton>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -829,7 +839,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
               </div>
             </form>
 
-            {showNov && (
+            {novOn && showNov && (
               <form
                 onSubmit={handleIssueNov}
                 style={{

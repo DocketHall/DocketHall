@@ -37,6 +37,7 @@ from .audit import record_audit
 from .auth import is_demo_mode, require_not_demo_mode, require_permission
 from .db import pool
 from .pdf_ua import is_placeholder_alt
+from .feature_gate import off_notice_categories, require_notice_category
 from .registry import is_module_enabled, require_public_card_enabled
 from .integrations import send_notification_email
 from .storage import staged_object, validate_document_upload
@@ -241,6 +242,10 @@ def list_public_notices(
         sql.SQL("(expires_at IS NULL OR expires_at >= %s)"),
     ]
     params: list = [city_today()]
+    off = off_notice_categories()
+    if off:
+        clauses.append(sql.SQL("NOT (category = ANY(%s))"))
+        params.append(off)
     if category and category in NOTICE_CATEGORIES:
         clauses.append(sql.SQL("category = %s"))
         params.append(category)
@@ -270,6 +275,10 @@ def list_all_notices(
 ):
     clauses = []
     params: list = []
+    off = off_notice_categories()
+    if off:
+        clauses.append(sql.SQL("NOT (category = ANY(%s))"))
+        params.append(off)
     if category and category in NOTICE_CATEGORIES:
         clauses.append(sql.SQL("category = %s"))
         params.append(category)
@@ -297,6 +306,7 @@ def create_notice(
 ):
     title = body.title.strip()
     require_not_demo_mode("Creating notices")
+    require_notice_category(body.category)
     if not title:
         raise HTTPException(status_code=400, detail="Title is required")
     exp_date = _parse_optional_date(body.expires_at)
@@ -352,6 +362,8 @@ def update_notice(
     user: dict = Depends(require_permission("notices.manage")),
 ):
     require_not_demo_mode("Updating notices")
+    if body.category is not None:
+        require_notice_category(body.category)
     exp_date = _parse_optional_date(body.expires_at) if body.expires_at is not None else None
     dead_date = _parse_optional_date(body.deadline_at) if body.deadline_at is not None else None
     pub_dt = _parse_optional_ts(body.publish_at) if body.publish_at is not None else None
@@ -587,8 +599,8 @@ def download_notice_attachment(notice_id: int):
         row = conn.execute(
             "SELECT attachment_key, attachment_filename FROM city_notices "
             "WHERE id = %s AND is_published = TRUE AND publish_at <= now() "
-            "AND (expires_at IS NULL OR expires_at >= %s)",
-            (notice_id, city_today(conn)),
+            "AND (expires_at IS NULL OR expires_at >= %s) AND NOT (category = ANY(%s))",
+            (notice_id, city_today(conn), off_notice_categories()),
         ).fetchone()
     if not row or not row[0]:
         raise HTTPException(status_code=404, detail="Attachment not found")
@@ -667,6 +679,7 @@ def submit_notice_response(notice_id: int, body: NoticeResponseIn, request: Requ
         ).fetchone()
         if not n or not n[2] or not n[4] or not n[5]:
             raise HTTPException(status_code=404, detail="Posting not found")
+        require_notice_category(n[1])
         if n[6]:
             raise HTTPException(status_code=400, detail="The response deadline for this posting has passed")
         if n[1] not in ("job", "bid"):

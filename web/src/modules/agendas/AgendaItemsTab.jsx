@@ -23,6 +23,7 @@ import { InlineEditable } from '../../core/InlineEditable.jsx';
 import PdfComplianceButton from '../../core/PdfComplianceButton.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { CreateTodoModal, isAgendaFinalized } from './BacklogPage.jsx';
+import { useFeature } from '../../core/features.js';
 import { AdoptToCodeForm, ArchiveToRecordsForm, InlineTemplateDocForm, InlineTextDocForm } from './AgendaItemForms.jsx';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -148,6 +149,7 @@ function ItemCard({
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef(null);
   const cardRef = useRef(null);
+  const backlogOn = useFeature('agendas', 'backlog');
   const showToast = useToast();
 
   const handleUploadFiles = async (files, explicitTitle = '', altText = '') => {
@@ -460,6 +462,8 @@ function ItemCard({
               }}
             />
 
+            {backlogOn && (
+              <>
             <button
               type="button"
               className="btn sm"
@@ -485,6 +489,8 @@ function ItemCard({
             >
               To Backlog
             </button>
+              </>
+            )}
 
             <button
               type="button"

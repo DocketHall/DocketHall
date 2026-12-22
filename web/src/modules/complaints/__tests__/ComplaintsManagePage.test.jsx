@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { stubFetch } from '../../../test/fetch.js';
 import ComplaintsManagePage from '../ComplaintsManagePage.jsx';
+import { FeaturesContext } from '../../../core/features.js';
 
 const mockApi = vi.fn();
 const mockToast = vi.fn();
@@ -700,5 +701,24 @@ describe('staff work on complaints', () => {
       expect(await screen.findByText('No Public Works work orders yet.')).toBeInTheDocument();
       await settle();
     });
+  });
+});
+
+describe('switched-off work orders', () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/app/complaints-manage');
+    mockApi.mockReset();
+    mockApi.mockImplementation(async (path) => (path === '/api/complaints' ? { items: [] } : []));
+  });
+
+  it('falls back to the queue without asking for work orders', async () => {
+    render(
+      <FeaturesContext.Provider value={{ complaints: { work_orders: false } }}>
+        <ComplaintsManagePage me={{ role: 'admin', permissions: ['complaints.manage'] }} initialTab="work_orders" />
+      </FeaturesContext.Provider>,
+    );
+    expect(await screen.findByRole('tab', { name: /Complaint Queue/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('heading', { name: 'Work Orders' })).not.toBeInTheDocument();
+    expect(mockApi.mock.calls.some(([path]) => path.startsWith('/api/complaints/work-orders'))).toBe(false);
   });
 });

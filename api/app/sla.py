@@ -25,7 +25,7 @@ from .civic_time import city_today
 from .db import pool
 from .forms import normalize_forward_emails, parse_and_validate_forward_emails
 from .integrations import send_direct_email, send_notification_email
-from .registry import is_module_enabled
+from .registry import is_feature_enabled, is_module_enabled
 
 router = APIRouter(prefix="/api/sla", tags=["sla"])
 
@@ -125,7 +125,7 @@ def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:
 
     # 1. FOIA / Public Records Requests
     r_foia = rules.get("foia_deadline")
-    if (allowed_modules is None or "records" in allowed_modules) and is_module_enabled("records") and r_foia and r_foia["enabled"] and _table_exists(conn, "public_records_requests"):
+    if (allowed_modules is None or "records" in allowed_modules) and is_feature_enabled("records", "foia_requests") and r_foia and r_foia["enabled"] and _table_exists(conn, "public_records_requests"):
         rows = conn.execute(
             "SELECT id, request_number, subject, department, status, due_date, assigned_to, created_at "
             "FROM public_records_requests "

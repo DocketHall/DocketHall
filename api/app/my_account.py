@@ -27,7 +27,7 @@ from .civic_time import city_today
 from .crypto import decrypt_secret
 from .db import pool
 from .payments.schema import _get_external_payment_url, _parse_cents
-from .registry import get_enabled_module_ids
+from .registry import is_feature_enabled, get_enabled_module_ids
 
 router = APIRouter(prefix="/api/my-account", tags=["my-account"])
 
@@ -252,7 +252,7 @@ def get_my_account_summary(user: dict = Depends(_require_authenticated)):
             ]
 
         if email:
-            if "calendar" in enabled:
+            if "calendar" in enabled and is_feature_enabled("calendar", "reservations"):
                 r_rows = conn.execute(
                     "SELECT id, reservation_number, facility_name, event_date, rental_mode, "
                     "start_time, end_time, event_title, fee_amount, payment_status, status, created_at "
@@ -278,7 +278,7 @@ def get_my_account_summary(user: dict = Depends(_require_authenticated)):
                     for r in r_rows
                 ]
 
-            if "records" in enabled:
+            if "records" in enabled and is_feature_enabled("records", "foia_requests"):
                 rr_rows = conn.execute(
                     "SELECT id, request_number, subject, department, status, due_date, "
                     "fee_estimate, fulfillment_filename, created_at, updated_at "

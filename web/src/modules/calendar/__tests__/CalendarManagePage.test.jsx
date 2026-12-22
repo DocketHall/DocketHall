@@ -20,6 +20,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../../core/toast.jsx';
 import CalendarManagePage from '../CalendarManagePage.jsx';
+import { FeaturesContext } from '../../../core/features.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -141,5 +142,34 @@ describe('approving a reservation', () => {
         }),
       );
     });
+  });
+});
+
+describe('switched-off calendar features', () => {
+  beforeEach(() => {
+    history.replaceState(null, '', '/app/calendar-manage');
+    mockApi.mockReset();
+    mockApi.mockImplementation(async () => []);
+  });
+
+  const show = (calendar, initialTab = '') => render(
+    <FeaturesContext.Provider value={{ calendar }}>
+      <ToastProvider><CalendarManagePage initialTab={initialTab} /></ToastProvider>
+    </FeaturesContext.Provider>,
+  );
+
+  it('leaves only events, and asks the server for nothing else', async () => {
+    show({ reservations: false, programs: false, spot_reservations: false }, 'spots');
+    expect(await screen.findByRole('tab', { name: /City Events/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByRole('tab')).toHaveLength(1);
+    expect(await screen.findByText('No custom calendar events added yet.')).toBeInTheDocument();
+    expect(mockApi.mock.calls.every(([path]) => path.startsWith('/api/calendar/events'))).toBe(true);
+  });
+
+  it('keeps the other tabs when one is off', async () => {
+    show({ programs: false });
+    expect(await screen.findByRole('tab', { name: /Facility Reservations/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Pick-a-Spot' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Programs/ })).not.toBeInTheDocument();
   });
 });

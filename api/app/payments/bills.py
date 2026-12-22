@@ -36,7 +36,7 @@ from ..blog_utils import validate_optional_email
 from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..rate_limit import LoginAttemptTracker, get_client_ip, is_rate_limiting_enabled
-from ..registry import is_module_enabled, is_public_card_enabled, require_public_card_enabled
+from ..registry import is_feature_enabled, is_module_enabled, is_public_card_enabled, require_public_card_enabled
 
 
 from ..civic_time import city_today
@@ -864,6 +864,8 @@ async def import_bills_csv(
                 if btype not in ("utility", "citation", "license", "misc"):
                     btype = "utility"
                 _require_bill_type_permission(user, btype)
+                if btype == "utility" and not is_feature_enabled("utilities", "csv_import"):
+                    raise HTTPException(status_code=404, detail="Utility CSV import is turned off")
                 ref = (row.get("reference_number") or "").strip().upper()
                 row_label = ref or (row.get("account_number") or row.get("payer_name") or "").strip()
                 try:
@@ -1078,6 +1080,8 @@ def apply_late_fees(
     from ..integrations import send_direct_email
 
     _require_bill_type_permission(user, body.bill_type)
+    if body.bill_type == "utility" and not is_feature_enabled("utilities", "late_fees"):
+        raise HTTPException(status_code=404, detail="Utility late fees are turned off")
     if body.send_emails and not body.dry_run:
         require_not_demo_mode("Sending late fee emails")
     clean_flat = _validate_bill_amount(body.flat_fee, field_name="flat_fee", allow_zero=True)
@@ -1175,7 +1179,7 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
     if is_demo_mode():
         return {"enabled": False, "late_fees_applied": 0, "delinquency_notices": 0}
     enabled_bill_types: set[str] = set()
-    if is_module_enabled("utilities"):
+    if is_feature_enabled("utilities", "late_fees"):
         enabled_bill_types.add("utility")
     if is_module_enabled("citations"):
         enabled_bill_types.add("citation")

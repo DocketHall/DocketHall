@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { useFeature } from '../../core/features.js';
 import { api, formatDate, formatSize, formatDateOnly, formatTime12h } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
@@ -33,6 +34,7 @@ import { useViewFocus } from '../../core/useViewFocus.js';
 const LOG_PAGE_SIZE = 100;
 
 export default function ComplaintLogPage({ initialId = null }) {
+  const novOn = useFeature('complaints', 'nov_enforcement');
   const showToast = useToast();
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -214,7 +216,7 @@ export default function ComplaintLogPage({ initialId = null }) {
               </div>
             )}
 
-            {selected.nov_issued_at && (
+            {novOn && selected.nov_issued_at && (
               <div
                 style={{
                   background: '#fef2f2',

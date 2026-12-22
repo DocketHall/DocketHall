@@ -24,7 +24,7 @@ from .audit import record_audit
 from .auth import require_not_demo_mode, require_permission
 from .blog_utils import validate_optional_email
 from .db import pool
-from .registry import require_public_card_enabled
+from .registry import is_feature_enabled, require_public_card_enabled
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS city_directory_entries (
@@ -542,7 +542,7 @@ def get_public_directory(q: str = Query("", max_length=200), resource_category: 
     return {
         "contacts": [_row_to_contact(r) for r in c_rows],
         "faqs": [_row_to_faq(r) for r in f_rows],
-        "resources": [_row_to_resource(r) for r in r_rows],
+        "resources": [_row_to_resource(r) for r in r_rows] if is_feature_enabled("communications", "resources") else [],
         "boards": [_row_to_board(r) for r in b_rows],
         "locations": [_row_to_location(r) for r in l_rows],
     }

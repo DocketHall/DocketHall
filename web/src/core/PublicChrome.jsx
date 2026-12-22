@@ -108,7 +108,7 @@ export function PoweredByDocketHall() {
   );
 }
 
-export function PublicFooter({ branding, onSelectTab, isTabAllowed }) {
+export function PublicFooter({ branding, onSelectTab, isTabAllowed, features = {} }) {
   const footerText = (branding?.footer_text || '').trim();
   const websiteUrl = safeHttpUrl(branding?.city_website_url);
   const hasSite = Boolean(websiteUrl);
@@ -129,7 +129,7 @@ export function PublicFooter({ branding, onSelectTab, isTabAllowed }) {
           <h2>Permits &amp; Services</h2>
           <ul>
             {showTab('permits') && <li>{navLink('Permits & Fees', 'permits', '/permits')}</li>}
-            {showTab('calendar') && <li>{navLink('Facility Reservations', 'calendar', '/calendar')}</li>}
+            {showTab('calendar') && <li>{navLink(features.calendar?.reservations === false ? 'City Calendar' : 'Facility Reservations', 'calendar', '/calendar')}</li>}
             {showTab('forms') && <li>{navLink('Forms & Polls', 'forms', '/forms')}</li>}
             {showTab('blog') && <li>{navLink('News & Blog', 'blog', '/blog')}</li>}
           </ul>
@@ -139,16 +139,16 @@ export function PublicFooter({ branding, onSelectTab, isTabAllowed }) {
           <ul>
             {showTab('agendas') && <li>{navLink('Agendas & Minutes', 'agendas', '/agendas')}</li>}
             <li><a href="/code">City Code</a></li>
-            {showTab('records') && <li>{navLink('Public Records & FOIA', 'records', '/records')}</li>}
+            {showTab('records') && <li>{navLink(features.records?.foia_requests === false ? 'Public Records' : 'Public Records & FOIA', 'records', '/records')}</li>}
             <li><a href="/api/pdf/public/archive?format=html">Document Archive</a></li>
-            {showTab('notices') && <li>{navLink('Notices & Bids', 'notices', '/notices')}</li>}
+            {showTab('notices') && <li>{navLink(features.communications?.bids === false ? 'Notices' : 'Notices & Bids', 'notices', '/notices')}</li>}
           </ul>
         </div>
         <div className="doormat-col">
           <h2>Pay &amp; Report</h2>
           <ul>
             {showTab('pay') && <li>{navLink('Pay Utility Bill', 'pay', '/pay')}</li>}
-            {showTab('pay') && <li>{navLink('Pay / Contest Citation', 'pay', '/pay')}</li>}
+            {showTab('pay') && <li>{navLink(features.citations?.online_contest === false ? 'Pay Citation' : 'Pay / Contest Citation', 'pay', '/pay')}</li>}
             {showTab('complaints') && <li>{navLink('Report an Issue', 'complaints', '/complaints')}</li>}
             {showTab('permits') && <li><a href="/permits#permit-status">Track Permit Status</a></li>}
           </ul>

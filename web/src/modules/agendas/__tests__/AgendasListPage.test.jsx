@@ -22,6 +22,7 @@ import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { ApiError } from '../../../core/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import AgendasListPage from '../AgendasListPage.jsx';
+import { FeaturesContext } from '../../../core/features.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -383,5 +384,36 @@ describe('agenda actions', () => {
     fireEvent.click(button('Dismiss getting started'));
     expect(screen.queryByText('Getting Started with Agenda Management')).not.toBeInTheDocument();
     expect(localStorage.getItem('dockethall.agendasQuickStartDismissed')).toBe('1');
+  });
+});
+
+describe('switched-off agenda features', () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/app/agendas');
+    mockApi.mockReset();
+    mockApi.mockImplementation(async (path) => (path === '/api/agendas/preferences' ? { bodies: ['City Council'] } : []));
+  });
+
+  const show = (agendas, initialTab) => render(
+    <FeaturesContext.Provider value={{ agendas }}>
+      <AgendasListPage initialTab={initialTab} onNavigate={() => {}} />
+    </FeaturesContext.Provider>,
+  );
+  const asked = (path) => mockApi.mock.calls.some(([p]) => p === path);
+
+  it('shows only council proposals when the backlog is off', async () => {
+    show({ backlog: false }, 'queue');
+    expect(await screen.findByRole('heading', { name: 'Council & Staff Proposals' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Council Proposals' })).toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: 'Backlog filter tabs' })).not.toBeInTheDocument();
+    expect(asked('/api/agendas/backlog')).toBe(false);
+  });
+
+  it('drops the tab when the backlog and council proposals are both off', async () => {
+    show({ backlog: false, council_submissions: false }, 'queue');
+    expect(await screen.findByRole('tab', { name: /^Agendas/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('tab', { name: /Backlog|Proposals/ })).not.toBeInTheDocument();
+    expect(asked('/api/agendas/backlog')).toBe(false);
+    expect(asked('/api/agendas/council/submissions')).toBe(false);
   });
 });

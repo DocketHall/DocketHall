@@ -27,7 +27,8 @@ from fastapi.responses import HTMLResponse, Response
 from .csv_utils import safe_csv_writer
 from .civic_time import CITY_TODAY_SQL, city_today
 from .db import pool
-from .registry import get_enabled_module_ids, is_public_card_enabled, require_public_card_enabled
+from .feature_gate import off_notice_categories
+from .registry import get_enabled_module_ids, is_feature_enabled, is_public_card_enabled, require_public_card_enabled
 
 router = APIRouter(prefix="/api/public", tags=["public-search"])
 logger = logging.getLogger(__name__)
@@ -92,9 +93,9 @@ def global_public_search(q: str = Query("", max_length=200)):
                 for r in conn.execute(
                     "SELECT title, summary, category FROM city_notices "
                     f"WHERE is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) "
-                    "AND (title ILIKE %s OR summary ILIKE %s OR body ILIKE %s) "
+                    "AND (title ILIKE %s OR summary ILIKE %s OR body ILIKE %s) AND NOT (category = ANY(%s)) "
                     "ORDER BY is_pinned DESC, publish_at DESC LIMIT 6",
-                    (like, like, like),
+                    (like, like, like, off_notice_categories()),
                 ).fetchall():
                     results.append({
                         "module_id": "notices",
@@ -103,7 +104,7 @@ def global_public_search(q: str = Query("", max_length=200)):
                         "subtitle": r[1] or r[2].replace("_", " ").title(),
                         "tab": "notices",
                     })
-            if is_public_card_enabled("blog"):
+            if is_public_card_enabled("blog") and is_feature_enabled("communications", "blog"):
                 for r in conn.execute(
                     "SELECT p.title, p.lead_in, c.name, p.slug FROM blog_posts p "
                     "JOIN blog_categories c ON c.id = p.category_id "
@@ -163,19 +164,20 @@ def global_public_search(q: str = Query("", max_length=200)):
                         "subtitle": r[1],
                         "tab": "directory",
                     })
-                for r in conn.execute(
-                    "SELECT name, category, address FROM city_community_resources "
-                    "WHERE is_public = TRUE AND (name ILIKE %s OR category ILIKE %s OR description ILIKE %s OR address ILIKE %s) "
-                    "ORDER BY is_featured DESC, sort_order ASC, name ASC LIMIT 5",
-                    (like, like, like, like),
-                ).fetchall():
-                    results.append({
-                        "module_id": "directory",
-                        "module_label": "Community Resource",
-                        "title": r[0],
-                        "subtitle": " · ".join(x for x in (r[1], r[2]) if x),
-                        "tab": "directory",
-                    })
+                if is_feature_enabled("communications", "resources"):
+                    for r in conn.execute(
+                        "SELECT name, category, address FROM city_community_resources "
+                        "WHERE is_public = TRUE AND (name ILIKE %s OR category ILIKE %s OR description ILIKE %s OR address ILIKE %s) "
+                        "ORDER BY is_featured DESC, sort_order ASC, name ASC LIMIT 5",
+                        (like, like, like, like),
+                    ).fetchall():
+                        results.append({
+                            "module_id": "directory",
+                            "module_label": "Community Resource",
+                            "title": r[0],
+                            "subtitle": " · ".join(x for x in (r[1], r[2]) if x),
+                            "tab": "directory",
+                        })
                 for r in conn.execute(
                     "SELECT board_name, seat_name, member_name, is_vacant FROM city_board_members "
                     "WHERE is_public = TRUE AND (board_name ILIKE %s OR seat_name ILIKE %s OR member_name ILIKE %s) "
@@ -522,7 +524,7 @@ def _build_performance_metrics() -> dict:
             except Exception:
                 logger.debug("Optional search/metrics query skipped", exc_info=True)
 
-        if "records" in enabled:
+        if "records" in enabled and is_feature_enabled("records", "foia_requests"):
             try:
                 with conn.transaction():
                     rows = conn.execute(
@@ -671,7 +673,10 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
 
     with pool.connection() as conn:
         try:
-            if section == "blog" and item_key and is_public_card_enabled("blog"):
+            if (
+                section == "blog" and item_key and is_public_card_enabled("blog")
+                and is_feature_enabled("communications", "blog")
+            ):
                 r = conn.execute(
                     "SELECT p.id, p.title, p.lead_in, (p.image_key != '') FROM blog_posts p "
                     "JOIN blog_categories c ON c.id = p.category_id "

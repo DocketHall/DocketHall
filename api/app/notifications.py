@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 
 from . import auth, integrations
 from .db import pool
-from .registry import get_enabled_module_ids
+from .registry import is_feature_enabled, get_enabled_module_ids
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
@@ -346,7 +346,7 @@ def list_pending_notifications(request: Request):
                         })
 
             # 4. Clerk: pending agenda item proposals, public comments & speaker sign-ups
-            if agendas_enabled and not is_resident and has_council_subs and integrations.should_show_gavel_event(routing, "agendas_council_submission", uid, can_manage_agendas):
+            if agendas_enabled and not is_resident and has_council_subs and is_feature_enabled("agendas", "council_submissions") and integrations.should_show_gavel_event(routing, "agendas_council_submission", uid, can_manage_agendas):
                 cur.execute(
                     """
                     SELECT id, title, submitted_username, target_date, created_at
@@ -442,7 +442,7 @@ def list_pending_notifications(request: Request):
                         "created_at": created_at.isoformat() if created_at else "",
                     })
 
-            if complaints_enabled and not is_resident and _table_exists(cur, "public_works_orders") and integrations.should_show_gavel_event(routing, "complaints_work_order", uid, can_manage_complaints):
+            if complaints_enabled and not is_resident and _table_exists(cur, "public_works_orders") and is_feature_enabled("complaints", "work_orders") and integrations.should_show_gavel_event(routing, "complaints_work_order", uid, can_manage_complaints):
                 cur.execute(
                     """
                     SELECT id, work_order_number, category, location, description, priority, created_at
@@ -466,7 +466,7 @@ def list_pending_notifications(request: Request):
                     })
 
             # 6. Calendar: facility reservations & program registrations
-            if calendar_enabled and not is_resident and _table_exists(cur, "facility_reservations") and integrations.should_show_gavel_event(routing, "calendar_reservation_requested", uid, can_manage_calendar):
+            if calendar_enabled and not is_resident and _table_exists(cur, "facility_reservations") and is_feature_enabled("calendar", "reservations") and integrations.should_show_gavel_event(routing, "calendar_reservation_requested", uid, can_manage_calendar):
                 cur.execute(
                     """
                     SELECT id, reservation_number, facility_name, event_date, requester_name, event_title, created_at
@@ -513,7 +513,7 @@ def list_pending_notifications(request: Request):
                     })
 
             # 7. Records / FOIA requests
-            if records_enabled and not is_resident and _table_exists(cur, "public_records_requests") and integrations.should_show_gavel_event(routing, "records_foia", uid, can_manage_records):
+            if records_enabled and not is_resident and _table_exists(cur, "public_records_requests") and is_feature_enabled("records", "foia_requests") and integrations.should_show_gavel_event(routing, "records_foia", uid, can_manage_records):
                 cur.execute(
                     """
                     SELECT id, request_number, subject, requester_name, created_at

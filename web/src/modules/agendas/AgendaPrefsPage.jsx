@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useFeature } from '../../core/features.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
@@ -73,6 +74,7 @@ function toForm(prefs) {
 }
 
 export default function AgendaPrefsPage({ initialTab = '' }) {
+  const proposalsOn = useFeature('agendas', 'council_submissions');
   const [tab, setTab] = useUrlTab('preferences-agenda', AGENDA_PREF_TABS, 'cover', initialTab);
   const [coverSheets, setCoverSheets] = useState(true);
   const [pageNumbers, setPageNumbers] = useState(true);
@@ -509,7 +511,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
       <ModuleNotificationsCard
         moduleId="agendas"
         title="Agenda Email Notifications"
-        events={AGENDA_NOTIFICATION_EVENTS}
+        events={AGENDA_NOTIFICATION_EVENTS.filter((e) => proposalsOn || e.key !== 'agendas_council_submission')}
       />
       )}
     </section>

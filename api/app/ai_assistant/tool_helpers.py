@@ -68,6 +68,26 @@ _INSPECTION_TOOL_FEATURES: dict[str, tuple[str, ...]] = {
 }
 
 
+# A tool that works on a switched-off feature is not offered.
+_TOOL_FEATURES: dict[str, tuple[str, str]] = {
+    name: (module, feature)
+    for module, feature, names in (
+        ("agendas", "backlog", ("create_todo", "update_todo", "list_backlog_todos", "assign_todo_to_agenda")),
+        ("calendar", "reservations", (
+            "list_facilities", "create_facility", "create_facility_reservation",
+            "list_facility_reservations", "decide_facility_reservation",
+        )),
+        ("communications", "blog", ("create_blog_post", "list_blog_posts", "update_blog_post")),
+        ("complaints", "work_orders", ("create_work_order", "list_work_orders", "update_work_order")),
+        ("licensing", "contractors", ("add_contractor_license", "list_contractor_licenses", "update_contractor_license")),
+        ("licensing", "compliance_programs", (
+            "list_compliance_programs", "create_compliance_program", "record_compliance_inspection",
+        )),
+        ("records", "foia_requests", ("list_foia_requests", "update_foia_request")),
+    )
+    for name in names
+}
+
 _PUBLIC_TOOL_CARDS: dict[str, str] = {
     "search_city_code": "codification",
     "get_city_code_section": "codification",
@@ -154,6 +174,9 @@ def _check_tool_access(name: str, user: dict) -> str | None:
     features = _INSPECTION_TOOL_FEATURES.get(name)
     if features and not any(is_feature_enabled("permits", f) for f in features):
         return "Permit inspections are disabled in Modules -> City Permitting."
+    switch = _TOOL_FEATURES.get(name)
+    if switch and not is_feature_enabled(*switch):
+        return f"'{name}' belongs to a feature that is turned off in Manage Modules."
     if user.get("role") == "public":
         if name not in _PUBLIC_TOOL_NAMES:
             return "This tool is not available on the public portal."

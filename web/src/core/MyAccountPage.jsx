@@ -27,6 +27,7 @@ import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
 import { safeHttpUrl } from './safeUrl.js';
 import ContractorProfileCard from '../modules/permits/ContractorProfileCard.jsx';
+import { useFeature } from './features.js';
 import { buildItemPaymentUrl } from '../modules/permits/paymentUrl.js';
 import { saveKnownContact } from './contactPrefill.js';
 import BusyButton from './BusyButton.jsx';
@@ -62,7 +63,13 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [tab, setTab] = useUrlTab('my-account', ACCOUNT_TABS, 'all', initialTab);
+  const rentalsOn = useFeature('calendar', 'reservations');
+  const foiaOn = useFeature('records', 'foia_requests');
+  const contractorsOn = useFeature('licensing', 'contractors');
+  const tabs = useMemo(() => ACCOUNT_TABS.filter(
+    (t) => (t !== 'reservations' || rentalsOn) && (t !== 'records' || foiaOn) && (t !== 'contractor' || contractorsOn),
+  ), [rentalsOn, foiaOn, contractorsOn]);
+  const [tab, setTab] = useUrlTab('my-account', tabs, 'all', initialTab);
   usePageTitle({ reservations: 'Reservations', records: 'FOIA Requests', bills: 'Bills & Citations', forms: 'Forms & Alerts' }[tab]);
   const [firstNameInput, setFirstNameInput] = useState('');
   const [lastNameInput, setLastNameInput] = useState('');
@@ -110,7 +117,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
         });
       }
     }
-    for (const r of (data.reservations || [])) {
+    for (const r of ((rentalsOn && data.reservations) || [])) {
       if (r.payment_status === 'unpaid' && ['approved', 'confirmed'].includes(r.status) && hasPayableFee(r.fee_amount)) {
         items.push({
           key: `reservation-${r.id}`,
@@ -138,7 +145,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
       }
     }
     return items;
-  }, [data]);
+  }, [data, rentalsOn]);
 
   const handlePayOnline = async (item) => {
     setPayingKey(item.key);
@@ -236,6 +243,9 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   const displayName = [user.first_name, user.last_name].filter(Boolean).join(' ');
   const counts = data?.counts || {};
   const enabled = new Set(data?.enabled_modules || []);
+  const showRentals = enabled.has('calendar') && rentalsOn;
+  const showFoia = enabled.has('records') && foiaOn;
+  const showContractor = enabled.has('permits') && contractorsOn;
   const permits = data?.permits || [];
   const inspections = data?.inspections || [];
   const complaints = data?.complaints || [];
@@ -245,7 +255,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   const subscriptions = data?.subscriptions || [];
   const bills = data?.bills || [];
 
-  if (tab === 'contractor' && enabled.has('permits')) {
+  if (tab === 'contractor' && showContractor) {
     return (
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
         <div>
@@ -296,12 +306,12 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
           </div>
           {!user.email && (
             <div style={{ marginTop: '.4rem', fontSize: '.85rem', color: '#92400e', background: '#fef3c7', padding: '.35rem .6rem', borderRadius: '6px', display: 'inline-block' }}>
-              Add your email address to automatically link your facility reservations, FOIA requests, form submissions, and alert subscriptions.
+              Add your email address to automatically link your {[rentalsOn && 'facility reservations', foiaOn && 'FOIA requests', 'form submissions'].filter(Boolean).join(', ')}, and alert subscriptions.
             </div>
           )}
           {Boolean(user.email) && !user.email_verified && (
             <div style={{ marginTop: '.4rem', fontSize: '.85rem', color: '#92400e', background: '#fef3c7', padding: '.35rem .6rem', borderRadius: '6px', display: 'inline-block' }}>
-              Verify <strong>{user.email}</strong> to link utility bills, facility reservations, FOIA requests, form submissions, and Microsoft 365 SSO.
+              Verify <strong>{user.email}</strong> to link {['utility bills', rentalsOn && 'facility reservations', foiaOn && 'FOIA requests', 'form submissions'].filter(Boolean).join(', ')}, and Microsoft 365 SSO.
             </div>
           )}
         </div>
@@ -487,14 +497,14 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
             <div className="muted" style={{ fontSize: '.78rem' }}>{counts.total_complaints ?? 0} total</div>
           </button>
         )}
-        {enabled.has('calendar') && (
+        {showRentals && (
           <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => setTab('reservations')}>
             <div className="muted" style={{ fontSize: '.8rem' }}>Facility Bookings</div>
             <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{counts.reservations ?? 0}</div>
             <div className="muted" style={{ fontSize: '.78rem' }}>By account email</div>
           </button>
         )}
-        {enabled.has('records') && (
+        {showFoia && (
           <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => setTab('records')}>
             <div className="muted" style={{ fontSize: '.8rem' }}>FOIA Requests</div>
             <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{counts.records_requests ?? 0}</div>
@@ -522,8 +532,8 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
           <div className="tabs" style={{ marginBottom: 0 }} role="tablist" aria-label="Account settings sections" onKeyDown={handleTabListKeyDown}>
             {[
               ['all', 'All Activity'],
-              ...(enabled.has('calendar') ? [['reservations', `Reservations (${reservations.length})`]] : []),
-              ...(enabled.has('records') ? [['records', `FOIA Requests (${recordsRequests.length})`]] : []),
+              ...(showRentals ? [['reservations', `Reservations (${reservations.length})`]] : []),
+              ...(showFoia ? [['records', `FOIA Requests (${recordsRequests.length})`]] : []),
               ['bills', `Bills & Citations (${bills.length})`],
               ['forms', `Forms & Alerts (${formSubmissions.length + subscriptions.length})`],
             ].map(([id, label]) => (
@@ -538,7 +548,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
             ))}
           </div>
           <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
-            {enabled.has('calendar') && (
+            {showRentals && (
               <a className="btn sm" href="/calendar">Reserve Facility</a>
             )}
           </div>
@@ -546,7 +556,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
       </div>
 
       <div {...tabPanelAttrs('account', tab)} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }}>
-      {tab === 'contractor' && enabled.has('permits') && (
+      {tab === 'contractor' && showContractor && (
         <ContractorProfileCard userEmail={user.email || ''} />
       )}
 
@@ -555,7 +565,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
           <div>
             <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Permits, Licensing &amp; 311</h2>
             <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.88rem' }}>
-              Manage permit applications, contractor credentials, and 311 requests from their dedicated workspace views.
+              Manage permit applications{contractorsOn ? ', contractor credentials,' : ''} and 311 requests from their dedicated workspace views.
             </p>
           </div>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
@@ -564,9 +574,11 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 <button type="button" className="btn sm" onClick={() => onNavigate('my-permits')}>
                   My Permits ({permits.length}) →
                 </button>
-                <button type="button" className="btn sm" onClick={() => onNavigate('my-account/contractor')}>
-                  Contractor Registration →
-                </button>
+                {contractorsOn && (
+                  <button type="button" className="btn sm" onClick={() => onNavigate('my-account/contractor')}>
+                    Contractor Registration →
+                  </button>
+                )}
               </>
             )}
             {enabled.has('complaints') && (
@@ -578,7 +590,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
         </div>
       )}
 
-      {(tab === 'all' || tab === 'reservations') && enabled.has('calendar') && (
+      {(tab === 'all' || tab === 'reservations') && showRentals && (
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
             <h2 style={{ marginTop: 0 }}>My Facility Reservations ({reservations.length})</h2>
@@ -630,7 +642,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
         </div>
       )}
 
-      {(tab === 'all' || tab === 'records') && enabled.has('records') && (
+      {(tab === 'all' || tab === 'records') && showFoia && (
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
             <h2 style={{ marginTop: 0 }}>My FOIA / Public Records Requests ({recordsRequests.length})</h2>

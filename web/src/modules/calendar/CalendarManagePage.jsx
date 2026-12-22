@@ -39,8 +39,7 @@ import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { holdFocus } from '../agendas/holdFocus.js';
-
-const CALENDAR_TABS = ['reservations', 'events', 'programs', 'spots'];
+import { useFeature } from '../../core/features.js';
 
 const EMPTY_EVENT = {
   title: '',
@@ -81,7 +80,14 @@ function EventTimeField({ id, label, value, onChange }) {
 
 export default function CalendarManagePage({ initialTab = '' }) {
   const showToast = useToast();
-  const [tab, setTab] = useUrlTab('calendar-manage', CALENDAR_TABS, 'reservations', initialTab);
+  const rentalsOn = useFeature('calendar', 'reservations');
+  const programsOn = useFeature('calendar', 'programs');
+  const spotsOn = useFeature('calendar', 'spot_reservations');
+  const tabs = useMemo(
+    () => [rentalsOn && 'reservations', 'events', programsOn && 'programs', spotsOn && 'spots'].filter(Boolean),
+    [rentalsOn, programsOn, spotsOn],
+  );
+  const [tab, setTab] = useUrlTab('calendar-manage', tabs, tabs[0], initialTab);
   const [reservations, setReservations] = useState([]);
   const [events, setEvents] = useState([]);
   const [programCount, setProgramCount] = useState(0);
@@ -107,7 +113,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
     const seq = ++loadSeqRef.current;
     try {
       const [resList, evList] = await Promise.all([
-        fetchAllPages(`/api/calendar/reservations?status=${encodeURIComponent(statusFilter)}`),
+        rentalsOn ? fetchAllPages(`/api/calendar/reservations?status=${encodeURIComponent(statusFilter)}`) : Promise.resolve([]),
         fetchAllPages('/api/calendar/events'),
       ]);
       if (seq !== loadSeqRef.current) return;
@@ -120,7 +126,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
     } finally {
       if (seq === loadSeqRef.current) setLoading(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, rentalsOn]);
 
   useEffect(() => {
     // Rows of the previous status filter must not stay under the new one.
@@ -168,26 +174,32 @@ export default function CalendarManagePage({ initialTab = '' }) {
 
   return (
     <section id="section-calendar-manage">
-      <h1>Reservations &amp; Events</h1>
+      <h1>{rentalsOn ? 'Reservations & Events' : 'Calendar & Events'}</h1>
 
       <div className="tabs" role="tablist" aria-label="Calendar management sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'reservations'} tabIndex={tab === 'reservations' ? 0 : -1} type="button" className={`btn sm${tab === 'reservations' ? ' active' : ''}`} onClick={() => setTab('reservations')}>
-          Facility Reservations ({reservations.length})
-        </button>
+        {rentalsOn && (
+          <button role="tab" aria-selected={tab === 'reservations'} tabIndex={tab === 'reservations' ? 0 : -1} type="button" className={`btn sm${tab === 'reservations' ? ' active' : ''}`} onClick={() => setTab('reservations')}>
+            Facility Reservations ({reservations.length})
+          </button>
+        )}
         <button role="tab" aria-selected={tab === 'events'} tabIndex={tab === 'events' ? 0 : -1} type="button" className={`btn sm${tab === 'events' ? ' active' : ''}`} onClick={() => setTab('events')}>
           City Events &amp; Closures ({events.length})
         </button>
-        <button role="tab" aria-selected={tab === 'programs'} tabIndex={tab === 'programs' ? 0 : -1} type="button" className={`btn sm${tab === 'programs' ? ' active' : ''}`} onClick={() => setTab('programs')}>
-          Programs &amp; Activities ({programCount})
-        </button>
-        <button role="tab" aria-selected={tab === 'spots'} tabIndex={tab === 'spots' ? 0 : -1} type="button" className={`btn sm${tab === 'spots' ? ' active' : ''}`} onClick={() => setTab('spots')}>
-          Pick-a-Spot
-        </button>
+        {programsOn && (
+          <button role="tab" aria-selected={tab === 'programs'} tabIndex={tab === 'programs' ? 0 : -1} type="button" className={`btn sm${tab === 'programs' ? ' active' : ''}`} onClick={() => setTab('programs')}>
+            Programs &amp; Activities ({programCount})
+          </button>
+        )}
+        {spotsOn && (
+          <button role="tab" aria-selected={tab === 'spots'} tabIndex={tab === 'spots' ? 0 : -1} type="button" className={`btn sm${tab === 'spots' ? ' active' : ''}`} onClick={() => setTab('spots')}>
+            Pick-a-Spot
+          </button>
+        )}
       </div>
 
       {loadError && tab !== 'programs' && tab !== 'spots' && (
         <div role="alert" className="error-msg">
-          Reservations and events could not be loaded: {loadError}{' '}
+          {rentalsOn ? 'Reservations and events' : 'Events'} could not be loaded: {loadError}{' '}
           <button type="button" className="btn sm" onClick={loadAll}>Try Again</button>
         </div>
       )}

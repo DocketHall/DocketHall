@@ -38,7 +38,7 @@ from .db import pool
 from .field_errors import field_error
 from .public_limits import enforce_visitor_limit
 from .rate_limit import check_public_confirm_email_rate_limit
-from .registry import is_public_card_enabled, require_public_card_enabled
+from .registry import is_feature_enabled, is_public_card_enabled, require_public_card_enabled
 from .integrations import get_app_base_url, send_direct_email, send_notification_email
 from .subscriptions import _get_smtp_config
 
@@ -318,6 +318,9 @@ def get_public_calendar(month: str = Query("", max_length=16)):
             "ORDER BY event_date ASC, start_time ASC, id ASC",
             (start_dt, end_dt),
         ).fetchall()
+
+        if not is_feature_enabled("calendar", "reservations"):
+            facilities, res_rows = [], []
 
         # Include finalized agendas on the City Calendar only when Agendas is publicly enabled
         if is_public_card_enabled("agendas"):

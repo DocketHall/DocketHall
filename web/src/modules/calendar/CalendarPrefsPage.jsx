@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { useFeature } from '../../core/features.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import { api } from '../../core/api.js';
@@ -43,6 +44,11 @@ const EMPTY_FACILITY = { name: '', daily_fee: '$75.00', hourly_fee: '', deposit_
 
 export default function CalendarPrefsPage() {
   const showToast = useToast();
+  const rentalsOn = useFeature('calendar', 'reservations');
+  const programsOn = useFeature('calendar', 'programs');
+  const events = CALENDAR_NOTIFICATION_EVENTS.filter(
+    (e) => (e.key === 'calendar_reservation_requested' ? rentalsOn : programsOn),
+  );
   const [facilities, setFacilities] = useState([]);
   const [form, setForm] = useState(EMPTY_FACILITY);
 
@@ -51,6 +57,7 @@ export default function CalendarPrefsPage() {
   const [addErr, setAddErr] = useState(null);
 
   const load = useCallback(async () => {
+    if (!rentalsOn) return;
     try {
       const list = await api('/api/calendar/facilities');
       setFacilities(Array.isArray(list) ? list : []);
@@ -58,7 +65,7 @@ export default function CalendarPrefsPage() {
     } catch (err) {
       setLoadError(err.message || 'Facilities could not be loaded');
     }
-  }, []);
+  }, [rentalsOn]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -85,8 +92,9 @@ export default function CalendarPrefsPage() {
 
   return (
     <section id="section-preferences-calendar">
-      <h1>Calendar &amp; Rental Settings</h1>
+      <h1>{rentalsOn ? 'Calendar & Rental Settings' : 'Calendar Settings'}</h1>
 
+      {rentalsOn && (
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Reservable Facilities</h2>
         <p className="muted" style={{ marginTop: 0 }}>
@@ -247,12 +255,17 @@ export default function CalendarPrefsPage() {
         </DataTable>
         </div>
       </div>
+      )}
 
+      {events.length > 0 ? (
       <ModuleNotificationsCard
         moduleId="calendar"
-        title="Reservation Email Notifications"
-        events={CALENDAR_NOTIFICATION_EVENTS}
+        title={rentalsOn ? 'Reservation Email Notifications' : 'Program Email Notifications'}
+        events={events}
       />
+      ) : (
+        <p className="muted">There are no calendar settings for the features that are turned on.</p>
+      )}
     </section>
   );
 }

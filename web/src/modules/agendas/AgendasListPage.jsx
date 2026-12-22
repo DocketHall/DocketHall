@@ -24,6 +24,7 @@ import { api, formatDate, formatTime12h, todayIso, toTimeInputValue, formatDateO
 import { useToast } from '../../core/toast.jsx';
 import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
 import BacklogPage, { isAgendaFinalized } from './BacklogPage.jsx';
+import { useFeature } from '../../core/features.js';
 import LoadError from './LoadError.jsx';
 import { confirmCategoryChange } from './agendaStatus.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -344,7 +345,12 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
   const [subsErr, setSubsErr] = useState('');
   const [notice, setNotice] = useState({ hours: 72, time: '' });
 
-  const [tab, setTab] = useUrlTab('agendas', AGENDA_LIST_TABS, 'agendas', initialTab);
+  const backlogOn = useFeature('agendas', 'backlog');
+  const proposalsOn = useFeature('agendas', 'council_submissions');
+  const queueOn = backlogOn || proposalsOn;
+  const queueLabel = backlogOn && proposalsOn ? 'Backlog & Proposals' : backlogOn ? 'Backlog' : 'Council Proposals';
+  const tabs = useMemo(() => AGENDA_LIST_TABS.filter((t) => t !== 'queue' || queueOn), [queueOn]);
+  const [tab, setTab] = useUrlTab('agendas', tabs, 'agendas', initialTab);
   const [stageFilter, setStageFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [selectedBodies, setSelectedBodies] = useState([]);
@@ -354,6 +360,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
   const showToast = useToast();
 
   const loadSubs = useCallback(async () => {
+    if (!proposalsOn) return;
     try {
       const subs = await api('/api/agendas/council/submissions');
       setSubmissions(Array.isArray(subs) ? subs : []);
@@ -361,14 +368,14 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
     } catch (err) {
       setSubsErr(err.message || 'Proposals could not be loaded.');
     }
-  }, []);
+  }, [proposalsOn]);
 
   const loadAll = useCallback(async () => {
     const [ags, prefs, tpls, backlog] = await Promise.all([
       api('/api/agendas'),
       api('/api/agendas/preferences'),
       api('/api/agendas/templates'),
-      api('/api/agendas/backlog'),
+      backlogOn ? api('/api/agendas/backlog') : Promise.resolve([]),
     ]);
     const list = Array.isArray(ags) ? ags : [];
     setAgendas(list);
@@ -398,7 +405,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
 
     await loadSubs();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadSubs]);
+  }, [loadSubs, backlogOn]);
 
   const loadFirst = useCallback(() => loadAll().catch((e) => setLoadErr(e.message || 'Agendas could not be loaded.')), [loadAll]);
 
@@ -493,7 +500,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
     }
   };
 
-  usePageTitle(tab === 'queue' ? 'Backlog & Proposals' : tab === 'create' ? 'New Agenda' : '');
+  usePageTitle(tab === 'queue' ? queueLabel : tab === 'create' ? 'New Agenda' : '');
 
   useEffect(() => {
     if (!loaded || agendaReturn.id === null) return;
@@ -513,7 +520,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
   return (
     <section id="section-agendas">
       <div className="between" style={{ marginBottom: '.75rem' }}>
-        <h1 style={{ margin: 0 }}>{tab === 'queue' ? 'Submission Backlog' : 'Manage Agendas'}</h1>
+        <h1 style={{ margin: 0 }}>{tab === 'queue' ? (backlogOn ? 'Submission Backlog' : queueLabel) : 'Manage Agendas'}</h1>
         <div className="actions">
           <button type="button" className="btn sm" onClick={() => onNavigate('#preferences-agenda')}>
             Boards &amp; Templates
@@ -560,8 +567,13 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
               <strong>Create an Agenda (or Starter Template):</strong> Use the <em>New Agenda</em> form below, then click <strong>Save as Template</strong> so future meetings start pre-populated.
             </li>
             <li>
-              <strong>Add Items &amp; Supporting PDFs:</strong> Open an agenda to add items, attach backup files, or pull scheduled recurring items and council proposals from{' '}
-              <button type="button" className="link-btn" onClick={() => setTab('queue')}>Backlog &amp; Proposals</button>.
+              <strong>Add Items &amp; Supporting PDFs:</strong> Open an agenda to add items and attach backup files.
+              {queueOn && (
+                <>
+                  {' '}Pull {[backlogOn && 'scheduled recurring items', proposalsOn && 'council proposals'].filter(Boolean).join(' and ')} from{' '}
+                  <button type="button" className="link-btn" onClick={() => setTab('queue')}>{queueLabel}</button>.
+                </>
+              )}
             </li>
             <li>
               {hasFinalizedAgenda ? '✓ ' : ''}
@@ -577,19 +589,21 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
         <button role="tab" aria-selected={tab === 'agendas'} tabIndex={tab === 'agendas' ? 0 : -1} type="button" className={`btn sm${tab === 'agendas' ? ' active' : ''}`} onClick={() => setTab('agendas')}>
           Agendas ({agendas.length})
         </button>
+        {queueOn && (
         <button role="tab" aria-selected={tab === 'queue'} tabIndex={tab === 'queue' ? 0 : -1}
           type="button"
           className={`btn sm${tab === 'queue' ? ' active' : ''}`}
           onClick={() => setTab('queue')}
           style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem' }}
         >
-          <span>Backlog &amp; Proposals</span>
+            <span>{queueLabel}</span>
           {(submissions.length + dueBacklogCount) > 0 && (
             <span className="badge" style={{ background: '#fef3c7', color: '#92400e' }}>
               {submissions.length + dueBacklogCount}
             </span>
           )}
         </button>
+        )}
         <button role="tab" aria-selected={tab === 'create'} tabIndex={tab === 'create' ? 0 : -1} type="button" className={`btn sm${tab === 'create' ? ' active' : ''}`} onClick={() => setTab('create')}>
           + New Agenda
         </button>
@@ -603,6 +617,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
 
       {loaded && tab === 'queue' && (
         <>
+          {proposalsOn && (
           <div className="card">
             <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
@@ -632,7 +647,8 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
               </div>
             )}
           </div>
-          <BacklogPage embedded onNavigate={onNavigate} onBacklogCount={onBacklogCount} onAgendasChanged={loadAll} />
+          )}
+          {backlogOn && <BacklogPage embedded onNavigate={onNavigate} onBacklogCount={onBacklogCount} onAgendasChanged={loadAll} />}
         </>
       )}
 

@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useMemo, useCallback, useEffect, useRef, useState } from 'react';
+import { useFeature } from './features.js';
 import { confirmAction, useConfirmDialog } from './ConfirmDialog.jsx';
 import ModalHeader from './ModalHeader.jsx';
 import DataTable from './DataTable.jsx';
@@ -81,7 +82,10 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
   const allTypes = ledger.types.join(',');
   const hasTypeChoice = ledger.types.length > 1;
   const showToast = useToast();
-  const [tab, setTab] = useUrlTab(sectionKey, BILLING_TABS, 'ledger', initialTab);
+  // The utility ledger's tools are late fees and nothing else.
+  const lateFeesOn = useFeature('utilities', 'late_fees') || fixedBillType !== 'utility';
+  const tabs = useMemo(() => BILLING_TABS.filter((t) => t !== 'tools' || lateFeesOn), [lateFeesOn]);
+  const [tab, setTab] = useUrlTab(sectionKey, tabs, 'ledger', initialTab);
   usePageTitle(hideTabs ? '' : { ledger: 'Bills & Ledger', create: 'Create Bill', tools: 'Import & Late Fees', reconciliation: 'Reconciliation' }[tab]);
   const [bills, setBills] = useState([]);
   const pg = usePagination(bills, 25);
@@ -441,9 +445,11 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
               {ledger.create}
             </button>
           )}
-          <button role="tab" aria-selected={tab === 'tools'} {...tabAttrs('billing', 'tools', tab)} tabIndex={tab === 'tools' ? 0 : -1} type="button" className={`btn sm${tab === 'tools' ? ' active' : ''}`} onClick={() => setTab('tools')}>
-            {fixedBillType === 'utility' ? 'Late Fees' : 'CSV Import & Late Fees'}
-          </button>
+          {lateFeesOn && (
+            <button role="tab" aria-selected={tab === 'tools'} {...tabAttrs('billing', 'tools', tab)} tabIndex={tab === 'tools' ? 0 : -1} type="button" className={`btn sm${tab === 'tools' ? ' active' : ''}`} onClick={() => setTab('tools')}>
+              {fixedBillType === 'utility' ? 'Late Fees' : 'CSV Import & Late Fees'}
+            </button>
+          )}
           <button role="tab" aria-selected={tab === 'reconciliation'} {...tabAttrs('billing', 'reconciliation', tab)} tabIndex={tab === 'reconciliation' ? 0 : -1} type="button" className={`btn sm${tab === 'reconciliation' ? ' active' : ''}`} onClick={() => setTab('reconciliation')}>
             GL &amp; Reconciliation
           </button>
