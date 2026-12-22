@@ -20,6 +20,7 @@ from __future__ import annotations
 import io
 import random
 import re
+import signal
 import threading
 import time
 
@@ -29,16 +30,12 @@ from app.agenda_pdf import doc_renderers
 from app.codification_parser import clean_pdf_pages, ocr_and_clean, split_section_body_into_children, tree_parser
 from fastapi import HTTPException
 
-from tests.support.paths import REPO
-
 MAX_BODY = 500_000
 
 GENEROUS_SECONDS = 20  # the earlier patterns needed minutes for these
 
 def _fill(unit: str, before: str = "", after: str = "", size: int = MAX_BODY) -> str:
     return before + unit * ((size - len(before) - len(after)) // len(unit)) + after
-
-ROOT = REPO
 
 # ------------------------------------------------------------------ PDF checks
 def _one_page_pdf() -> bytes:
@@ -52,6 +49,10 @@ def _one_page_pdf() -> bytes:
 
 
 # ------------------------------------------------------------------ city code text
+def _too_slow(*_):
+    raise TimeoutError(f"not done after {GENEROUS_SECONDS} seconds")
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -69,22 +70,21 @@ def _one_page_pdf() -> bytes:
     ids=["letters", "hyphens", "dots", "numerals", "dashes", "spaces", "blank-lines", "table", "short-lines", "loose-text"],
 )
 def test_longest_section_text_is_cleaned_and_split_in_bounded_time(text):
-    start = time.perf_counter()
-    cleaned = clean_pdf_pages([text])
-    split_section_body_into_children(cleaned, "1")
-    tree_parser._detect_multi_section_book([p for p in cleaned.split("\n\n") if p], "", [])
-    tree_parser._is_toc_block(text)
-    for module in (ocr_and_clean, tree_parser):
-        module._CHAPTER_LINE_RE.match(text)
-    assert time.perf_counter() - start < GENEROUS_SECONDS
+    signal.signal(signal.SIGALRM, _too_slow)
+    signal.alarm(GENEROUS_SECONDS)
+    try:
+        cleaned = clean_pdf_pages([text])
+        split_section_body_into_children(cleaned, "1")
+        tree_parser._detect_multi_section_book([p for p in cleaned.split("\n\n") if p], "", [])
+        tree_parser._is_toc_block(text)
+        for module in (ocr_and_clean, tree_parser):
+            module._CHAPTER_LINE_RE.match(text)
+    finally:
+        signal.alarm(0)
 
 
 def test_faster_patterns_match_what_the_earlier_ones_did():
     old_chapter = re.compile(r"^(?:CHAPTER|TITLE)\s+([0-9IVXLCM]+[A-Za-z0-9.-]*)\b(?:\s*[-–—:.]\s*(.+))?$", re.I)
-    old_hyphen = re.compile(r"([a-z]{2,})-\n([a-z]{2,})")
-    new_hyphen = re.compile(r"(?<![a-z])([a-z]{2,})-\n([a-z]{2,})")
-    source = (ROOT / "api/app/codification_parser/ocr_and_clean.py").read_text(encoding="utf-8")
-    assert new_hyphen.pattern.replace("\n", "\\n") in source
     rng = random.Random(1)
     for _ in range(20_000):
         line = rng.choice(["CHAPTER ", "Title  ", "chapter"]) + "".join(rng.choice("1IVXa.-: –b") for _ in range(rng.randint(0, 9)))
@@ -92,8 +92,18 @@ def test_faster_patterns_match_what_the_earlier_ones_did():
         for module in (ocr_and_clean, tree_parser):
             got = module._CHAPTER_LINE_RE.match(line)
             assert (got and got.groups()) == (want and want.groups()), line
-        text = "".join(rng.choice("abcA-\n- ") for _ in range(rng.randint(0, 25)))
-        assert new_hyphen.sub(r"\1\2", text) == old_hyphen.sub(r"\1\2", text), repr(text)
+
+
+@pytest.mark.parametrize(("lines", "want"), [
+    ("the regu-\nlates it", "the regulates it"),
+    ("Regu-\nlates it", "Regulates it"),
+    ("one-\ntwo-\nthree", "onetwo- three"),
+    ("the non-\nCity land", "the non- City land"),
+    ("a-\nframe house", "a- frame house"),
+    ("plan b-\nc", "plan b- c"),
+])
+def test_only_words_split_at_the_end_of_a_line_are_joined(lines, want):
+    assert clean_pdf_pages([lines]) == want
 
 
 def test_ordinary_code_text_keeps_its_layout():
