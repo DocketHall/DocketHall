@@ -1,0 +1,43 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { render, screen } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
+
+const mockApi = vi.fn();
+vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../toast.jsx', () => ({ useToast: () => vi.fn() }));
+vi.mock('../registry.js', () => ({ loadEnabledFrontendModules: async () => ({}) }));
+vi.mock('../MyAccountPage.jsx', () => ({ default: () => <div>Start page</div> }));
+vi.mock('../ActionItemsPage.jsx', () => ({ default: () => <div>Start page</div> }));
+
+import CoreShell from '../CoreShell.jsx';
+
+it.each([['admin', true], ['non_admin_staff', true], ['read_only', false], ['applicant', false]])('the staff assistant for %s: %s', async (role, offered) => {
+  window.history.replaceState(null, '', '/app');
+  mockApi.mockImplementation(async (url) => ({
+    '/api/me': { id: 1, username: 'pat', role, permissions: [] },
+    '/api/modules': { modules: [{ id: 'ai_assistant', name: 'Assistant', nav_groups: [] }], permissions_catalog: [] },
+    '/api/branding': { city_title: 'Oakridge', has_city_logo: false },
+    '/api/backup/status': { overdue: false },
+    '/api/agendas/backlog': { items: [] },
+  }[url] || {}));
+  render(<CoreShell />);
+  await screen.findByText('Start page');
+  expect(Boolean(screen.queryByRole('button', { name: 'Open Staff Assistant' }))).toBe(offered);
+});

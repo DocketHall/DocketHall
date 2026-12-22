@@ -17,24 +17,11 @@
 
 from __future__ import annotations
 
-import ast
-import re
 import unittest
 from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
 from app import audit as audit_mod
-
-from tests.support.paths import REPO
-
-REPO_ROOT = REPO
-
-APP_ROOT = REPO_ROOT / "api" / "app"
-
-def _parse_file(rel_path: str) -> tuple[str, ast.Module]:
-    path = APP_ROOT / rel_path
-    src = path.read_text(encoding="utf-8")
-    return src, ast.parse(src, filename=str(path))
 
 
 def test_login_records_auth_login_in_audit_log(admin_client):
@@ -53,58 +40,15 @@ class AuditLogTests(unittest.TestCase):
             mock_warn.assert_called_once()
             self.assertIn("audit insert failed", mock_warn.call_args[0][0])
 
-    def test_audit_normalization_behavior(self):
-        src, tree = _parse_file("audit.py")
-        # Extract _AUDIT_TARGET_TYPE_RE and record_audit into an isolated namespace with a fake DB connection
-        ns: dict = {"re": re}
-        executed: list[tuple[str, tuple]] = []
-
-        class _FakeConn:
-            def execute(self, query, params):
-                executed.append((query, params))
-
-        class _FakePool:
-            def connection(self):
-                class _Ctx:
-                    def __enter__(self_inner):
-                        return _FakeConn()
-
-                    def __exit__(self_inner, *exc):
-                        return False
-
-                return _Ctx()
-
-        ns["pool"] = _FakePool()
-        for node in tree.body:
-            if isinstance(node, ast.Assign):
-                for t in node.targets:
-                    if isinstance(t, ast.Name) and t.id == "_TARGET_TYPE_RE":
-                        exec(compile(ast.Module(body=[node], type_ignores=[]), "audit.py", "exec"), ns)
-            elif isinstance(node, ast.FunctionDef) and node.name == "record_audit":
-                exec(compile(ast.Module(body=[node], type_ignores=[]), "audit.py", "exec"), ns)
-
-        record_audit = ns["record_audit"]
-
-        # Legacy 3-arg call with free-form summary text in target_type
-        record_audit("admin", "integrations.webhook_create", "Created webhook My Hook")
-        self.assertEqual(len(executed), 1)
-        _, params = executed[-1]
-        actor, action, target_type, target_id, summary = params
-        self.assertEqual(actor, "admin")
-        self.assertEqual(action, "integrations.webhook_create")
-        self.assertEqual(target_type, "integrations")
-        self.assertEqual(target_id, "")
-        self.assertEqual(summary, "Created webhook My Hook")
-
-        # Proper 5-arg call stays intact
-        record_audit("admin", "backup.imported", "backup", "archive", "Restored backup")
-        _, params2 = executed[-1]
-        self.assertEqual(params2, ("admin", "backup.imported", "backup", "archive", "Restored backup"))
-
-        # 3-arg call with a short identifier-like target_type (no spaces) is preserved as target_type
-        record_audit("admin", "system.ping", "health_check")
-        _, params3 = executed[-1]
-        self.assertEqual(params3, ("admin", "system.ping", "health_check", "", ""))
+    def test_short_calls_still_give_a_readable_entry(self):
+        conn = MagicMock()
+        for given, saved in (
+            (("integrations.webhook_create", "Created webhook My Hook"), ("integrations", "", "Created webhook My Hook")),
+            (("backup.imported", "backup", "archive", "Restored backup"), ("backup", "archive", "Restored backup")),
+            (("system.ping", "health_check"), ("health_check", "", "")),
+        ):
+            audit_mod.record_audit("admin", *given, conn=conn)
+            self.assertEqual(conn.execute.call_args.args[1], ("admin", given[0], *saved))
 
     def test_integrations_backup_and_subscriptions_emit_audit_events(self):
         from app import integrations, subscriptions
