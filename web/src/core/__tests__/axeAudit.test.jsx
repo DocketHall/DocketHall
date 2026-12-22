@@ -37,9 +37,15 @@ beforeAll(() => {
   }
 });
 
+// Addresses a page asked for that its test does not answer: the page was audited without that data.
+let unanswered = [];
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  const missed = unanswered;
+  unanswered = [];
+  expect(missed, 'requests this test does not answer').toEqual([]);
 });
 
 async function expectNoAxeViolations(container, label = 'component') {
@@ -180,7 +186,17 @@ function stubPublicFetch(overrides = {}) {
         }),
       };
     }
-    return { ok: true, status: 200, json: async () => ({}) };
+    const other = {
+      '/api/auth/sso-providers': { o365_enabled: false },
+      '/api/complaints/settings': { code_citation: '', privacy_statute: '', max_compliance_days: 60, ordinance_presets: ['Noise'] },
+      '/api/calendar/spots/public': { periods: [] },
+      '/api/calendar/programs/public': [],
+      '/api/payments/config': { enabled: false, currency: 'usd', external_payment_url: '' },
+      '/api/pdf/public/companions': { items: [], updating: [] },
+    }[url.split('?')[0]];
+    if (other) return { ok: true, status: 200, json: async () => other };
+    unanswered.push(url);
+    return { ok: false, status: 404, json: async () => ({ detail: 'Not found' }) };
   });
   vi.stubGlobal('fetch', fn);
   return fn;
@@ -428,7 +444,18 @@ describe('axe-core WCAG 2.2 AA automated audit', () => {
 
   it('Staff PdfAccessibilityPage passes axe-core in Audit and Upload tabs', async () => {
     stubPublicFetch({
-      '/api/pdf-accessibility/audit': { items: [], summary: { total: 0, passed: 0, failed: 0 } },
+      '/api/pdf/audit': {
+        summary: {
+          total: 1, scanned: 1, total_available: 60, next_offset: 1, has_more: true, needs_review: 0, human_reviewed: 0, needs_attention: 0, non_compliant: 1,
+          average_score: 40, active_needing_attention: 1, companions_approved: 0, companions_stale: 0, archived_exempt: 0, open_requests: 2,
+        },
+        items: [{
+          source_type: 'record', source_id: 1, module: 'Records', title: 'Budget summary', filename: 'budget.pdf', is_pdf: true, summary: 'Non-Compliant', score: 40,
+          triage_status: 'active', exempt_reason: '', companion_status: 'draft', is_finalized: false, has_original: true, human_review: null,
+          checks: [{ id: 'title', label: 'Document Title', status: 'fail', detail: 'Missing' }],
+        }],
+        warnings: ['Add the accessibility contact.'],
+      },
     });
     const { container } = render(
       <ToastProvider>
@@ -437,21 +464,21 @@ describe('axe-core WCAG 2.2 AA automated audit', () => {
         </main>
       </ToastProvider>,
     );
-    await screen.findByText(/Stored PDF Accessibility Audit/i);
+    expect(await screen.findByRole('button', { name: 'Accessible HTML: Budget summary' })).toBeInTheDocument();
     await expectNoAxeViolations(container, 'PdfAccessibilityPage (Audit)');
 
     fireEvent.click(screen.getByRole('tab', { name: /Upload/i }));
+    expect(screen.getByLabelText(/^PDF File/)).toBeInTheDocument();
     await expectNoAxeViolations(container, 'PdfAccessibilityPage (Upload)');
   });
 
   it('Staff GeneralPrefsPage passes axe-core across Identity, Homepage, and Theme tabs', async () => {
     stubPublicFetch({
-      '/api/preferences/general': {
-        branding: { city_title: 'Test City', footer_text: 'City Hall' },
-        homepage: {},
-        theme: { preset: 'civic' },
+      '/api/branding': {
+        city_title: 'Oakridge', footer_text: 'City Hall', city_timezone: '', city_timezone_effective: 'America/Chicago', has_city_logo: true, has_hero_image: true,
+        alert_enabled: true, alert_level: 'danger', alert_title: 'Water main break', alert_message: 'Boil water', home_heading: 'Welcome', home_hidden_cards: [],
+        theme_primary: '#1e3a5f', theme_secondary: '#2d5a87', theme_tint: '#e8f0f8', theme_bg: '#f5f7fa', theme_surface: '#ffffff', theme_header_bg: '#1e3a5f',
       },
-      '/api/system/update-status': { current_version: '1.0.0', update_available: false },
     });
     const { container } = render(
       <ToastProvider>
@@ -460,7 +487,7 @@ describe('axe-core WCAG 2.2 AA automated audit', () => {
         </main>
       </ToastProvider>,
     );
-    await screen.findByText(/City Branding/i);
+    expect(await screen.findByDisplayValue('Oakridge')).toBeInTheDocument();
     await expectNoAxeViolations(container, 'GeneralPrefsPage (Identity)');
 
     fireEvent.click(screen.getByRole('tab', { name: /Homepage/i }));
