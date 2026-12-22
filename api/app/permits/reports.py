@@ -391,6 +391,8 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
                 paid_cents += cents
             elif etype == "refund":
                 paid_cents -= cents
+            elif etype == "adjustment":
+                city_cents += cents
             elif etype == "fee":
                 has_fee_entries = True
                 # The category decides. The description is only a fallback for entries saved under the

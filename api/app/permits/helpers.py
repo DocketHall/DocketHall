@@ -1236,6 +1236,41 @@ def _ensure_quoted_fee_entry(conn, permit_id: int, recorded_by: str) -> bool:
     return True
 
 
+def _override_assessed_fee(conn, permit_id: int, status: str, new_fee: str, username: str) -> bool:
+    """Make `new_fee` the assessed total of a permit that already has fee entries.
+
+    The difference is recorded as an adjustment, so the original entries stay in the history. Returns
+    False when there are no fee entries: the quoted `permits.fee_amount` is then the only record.
+    """
+    rows = conn.execute(
+        "SELECT entry_type, amount_cents, status, category FROM permit_fee_entries WHERE permit_id = %s",
+        (permit_id,),
+    ).fetchall()
+    if not any(r[0] == "fee" for r in rows):
+        return False
+    target = _parse_cents(new_fee)
+    assessed = compute_permit_ledger_cents([r[:3] for r in rows])["fees_assessed_cents"]
+    if target == assessed:
+        return True
+    if (status or "").strip().lower() in ("denied", "withdrawn", "expired", "closed"):
+        raise HTTPException(status_code=409, detail="Cannot change the fee on a closed, denied, withdrawn, or expired permit")
+    # The state surcharge and plan check fees are reported separately, so the city's share cannot go below zero.
+    fixed = sum(int(r[1] or 0) for r in rows if r[0] == "fee" and r[3] in ("state_surcharge", "plan_check"))
+    if target <= 0 or target < fixed:
+        least = f" of at least ${fixed / 100:,.2f}" if fixed else ""
+        raise HTTPException(
+            status_code=400,
+            detail=f"Enter a fee amount{least}. To charge nothing, waive the fees under Fees & Escrow.",
+        )
+    conn.execute(
+        "INSERT INTO permit_fee_entries (permit_id, entry_type, category, description, amount_cents, recorded_by) "
+        "VALUES (%s, 'adjustment', 'other', %s, %s, %s)",
+        (permit_id, f"Assessed fee changed from ${assessed / 100:,.2f} to ${target / 100:,.2f}", target - assessed, username),
+    )
+    _sync_permit_fee_totals(conn, permit_id)
+    return True
+
+
 def _sync_permit_fee_totals(conn, permit_id: int) -> None:
     rows = conn.execute(
         "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s",

@@ -71,6 +71,7 @@ from .helpers import (
     _get_permit_or_404,
     _maybe_auto_issue_permit,
     _maybe_trigger_as_built_pending,
+    _override_assessed_fee,
     _sync_permit_fee_totals,
     _hydrate_permits,
     _load_catalog,
@@ -762,6 +763,11 @@ def update_permit(
         if body.assessment_final_date is not None:
             final_date = _parse_optional_date(body.assessment_final_date, "Assessment final date")
             conn.execute("UPDATE permits SET assessment_final_date = %s WHERE id = %s", (final_date, permit_id))
+        # Before the update below, so that a payment status sent with the new fee wins over the recomputed one.
+        next_fee = body.fee_amount.strip() if body.fee_amount is not None else None
+        if next_fee is not None and next_fee != cur["fee_amount"]:
+            if _override_assessed_fee(conn, permit_id, cur["status"], next_fee, user["username"]):
+                next_fee = None  # the ledger has set the formatted total
         conn.execute(
             sql.SQL(
                 "UPDATE permits SET "
@@ -791,7 +797,7 @@ def update_permit(
                 "WHERE id = %s"
             ).format(exp_clause),
             (
-                body.fee_amount.strip() if body.fee_amount is not None else None,
+                next_fee,
                 body.payment_status,
                 body.review_notes.strip() if body.review_notes is not None else None,
                 body.assigned_to.strip() if body.assigned_to is not None else None,
