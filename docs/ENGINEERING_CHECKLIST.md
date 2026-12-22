@@ -1,0 +1,233 @@
+# DocketHall engineering checklist
+
+**Date:** 2026-12-22
+**Reviewed revision:** `b4192d2d` (`main`)
+**Scope:** engineering quality of the API, web app, tests, CI, scripts and docs. It is not a line-by-line bug review.
+
+Work from top to bottom. Phases 1 and 2 are small and make the later ones safer. Refactors (phases 4 to 6) should not change behavior: keep each to its own pull request, separate from fixes.
+
+Backend paths are relative to `api/app/` and frontend paths to `web/src/` unless they start with another top-level folder. Line numbers are from the reviewed revision.
+
+**How sure each item is**
+
+- No mark: confirmed in the code, by a measurement, or by running the function.
+- **[Check]**: a lead or a judgment call. Confirm it before changing anything.
+
+## Where things stand
+
+| Measure | Now | Goal |
+| --- | --- | --- |
+| Backend functions over 100 lines | 89 of 1,989 | 0 new; under 20 in total |
+| Longest backend function | 741 lines | under 150 |
+| Frontend functions over 500 lines (mostly page components) | 39 | 0 |
+| Frontend production files over 500 lines | 46 of 213 | under 15 |
+| Star imports in the backend | 55 | 0 |
+| App imports inside functions | 527 | only where a comment gives the reason |
+| Largest import cycle, counting those | 14 modules | none |
+| `ALTER TABLE` mentions outside the migration system | 250 in 19 files | no new ones |
+| Inline `style={{` | about 4,260 | falling every month |
+| Files named in the type check | 5 | all of `core/`, then the rest |
+| Backend CI job | about 12 minutes, one process | under 5 minutes |
+
+**Already good; keep it that way:** the module registry, tenant isolation, hash-locked dependencies, pinned CI actions, image scanning, accessibility checks in CI, lazy-loaded pages, and a large suite that runs in random order. The commit before this one passed 3,307 backend, 1,145 frontend and 44 browser tests.
+
+---
+
+## Phase 1: Fix what is wrong today
+
+- [x] **Read program fees one way.** Registration (`calendar_programs.py:111`) and checkout (`payments/schema.py:183`) use different parsers. "Free for 12 and under" is $12.00 at registration and $0 at checkout, so the resident is told to pay and then refused. ".50" is read as $50.00 at registration.
+  - Done when: one shared parser is used, staff cannot save a fee it does not understand, and a test covers both cases through registration and checkout.
+- [x] **Use the city's date, not the server's.** There are 21 uses of `date.today()` in 13 files, although `civic_time.city_today()` exists. No time zone is set in the API image or stack file, so the date can change during the city's evening. Start with the permit decision deadline (`permits/helpers.py:575`), compliance due dates (`permits/compliance.py:66`), dates printed on documents (`permits/documents.py`, `permits/fees_and_renewals.py`), and year-based case numbers (`complaints/helpers.py:644`).
+  - Done when: `date.today()` is refused by a lint rule and a test runs one deadline at 11 p.m. city time.
+- [x] **Repair the pre-commit hook.** `.githooks/pre-commit` runs six test files that no longer exist, so it fails for anyone who installs it.
+  - Done when: it runs only fast checks (lint, types, `pytest -m "not db"`) and leaves the full suites to CI.
+- [ ] **Stop dropping email and webhooks.** Email, subscription mail and webhooks wait in memory. When 64 are pending, new ones are dropped with only a log line, and anything waiting is lost if the process is killed (`integrations.py:55`, `subscriptions.py:49`, `webhooks.py:294`).
+  - Done when: messages are saved to a database table in the same transaction as the change that caused them, then sent with retries, and staff can see failures.
+- [x] **Make slugs consistent.** Seven functions make web addresses from titles. Forms and pages keep accents ("café-hours") while the rest drop them ("caf-hours"), and forms and pages can end in a hyphen.
+  - Done when: one function turns "Café" into "cafe" everywhere, and existing addresses still work.
+
+## Phase 2: Stop it getting worse
+
+Do this before the large refactors, so that finished work stays finished.
+
+- [ ] Turn on Ruff's complexity and function-length rules (`C901`, `PLR0912`, `PLR0915`), with today's offenders listed as exceptions. Remove names from the list; never add any.
+- [ ] Add ESLint `max-lines-per-function` and `complexity` limits the same way.
+- [ ] Turn on Ruff's `UP`, `SIM`, `ARG` and `B904` rules. Many of the fixes are automatic.
+- [ ] Add a check that fails on new import cycles and on one feature importing another feature's private (`_name`) functions.
+- [ ] Measure test coverage in CI for both sides. Report it first, then stop it from falling.
+- [ ] Add a Python type checker, starting with `payments/`, `auth.py`, `db.py` and `tenancy.py`. 1,265 of 1,989 functions already state a return type.
+- [ ] Extend the frontend type check from five files to all of `core/`, then folder by folder. Checking everything today gives more than 1,100 errors, so do not switch it on at once.
+- [ ] Run ShellCheck on `scripts/*.sh` in CI. They install, upgrade and back up live cities, and nothing lints them now.
+- [ ] Run the backend tests in parallel in CI, with a separate database for each worker.
+- [ ] Let the browser tests start without waiting for the backend tests, or split them, to shorten the 19-minute run.
+
+## Phase 3: Remove dead and duplicate code
+
+### Dead code
+
+- [ ] Delete code that nothing uses:
+  - [ ] `_render_note_pdf` (`agenda_pdf/doc_renderers.py:501`)
+  - [ ] `verify_totp_code` (`auth.py:494`)
+  - [ ] `_resolve_public_ip` (`codification/url_discovery.py:45`)
+  - [ ] `COUNCIL_ACCESS_ROLES` (`agendas/schema.py:40`)
+  - [ ] `POST_COMMENT_OVERRIDES` and `RSS_POLICIES` (`blog_utils.py:25`)
+  - [ ] `RESERVATION_STATUSES` (`calendar_mod.py:51`)
+  - [ ] `ASSET_STATUSES` and `ASSET_CONDITIONS` (`complaints/assets.py:32`). First check whether they were meant to validate input.
+  - [ ] `_SAFE_INLINE_TYPES` (`complaints/schema.py:29`). First check that the download it was written for is still restricted.
+  - [ ] `isStaffRole` (`core/api.js:27`)
+- [ ] Remove code used only by tests, and test the real path instead: `_verify_pending_action`, `get_google_cloud_api_key`, `post_commit_delete`.
+- [ ] Decide on each endpoint the web app does not call: add a screen, document it as a supported API, or remove it. **[Check]**
+  - [ ] Billing `automation-settings`, read and update (`payments/bills.py:1122`)
+  - [ ] Bill `transactions` (`payments/bills.py:1280`)
+  - [ ] Utility `generate-bill` and `calculate` (`utilities.py:740`)
+  - [ ] PDF `verapdf` upload (`pdf_check.py:171`)
+- [ ] Remove unused function arguments that Ruff's `ARG001` reports (11), except those a framework requires.
+- [ ] Stop exporting frontend functions used only in their own file, unless a test needs them.
+
+### Duplicates
+
+- [ ] Money: one parser and one formatter for each side. There are three backend parsers now.
+- [ ] Dates: one `parse_optional_date` (five copies), one `parse_optional_timestamp` (two) and one `add_months` (two).
+- [ ] Email checks: one shared validator that raises the standard error, in place of the wrappers in `users.py`, `utilities.py`, `directory.py`, `payments/bills.py` and `permits/models.py`.
+- [ ] Coordinates: `_check_finite_coord` is written three times in `complaints/`.
+- [ ] Sign-in check: `my_account.py:35` repeats `auth.require_authenticated`.
+- [ ] PDF helpers: the restricted URL fetcher and the page-list formatter each have two copies. The fetcher is a security control, so keep exactly one.
+- [ ] Frontend: one `LoadError` (three versions), `changedFields` (three, with different comparisons), `fetchAllPages`, `isSafeImageUrl`, `StatusBadge` and `hasPayableFee` (two each).
+- [ ] Public pages: replace raw `fetch(` calls with one public request helper. `api.js`, `publicJson.js` and `records/shared/publicFetch.js` already overlap.
+- [ ] Combine the shared parts of `web/nginx.conf` and `web/nginx.demo.conf`, so a security header cannot be added to only one. **[Check]**
+
+## Phase 4: Backend structure
+
+### Boundaries
+
+- [ ] Replace every star import with explicit names, one package at a time: `agendas`, `permits`, `complaints`, `ai_assistant`, `blog`, `codification_parser`. Then turn Ruff's `F403` and `F405` back on and delete the custom test that covers the gap (`tests/rules/test_frontend.py:227`).
+- [ ] Break the core import cycle. `db`, `crypto`, `civic_time`, `tenancy` and `audit` should not import features. Today they form a loop with `auth`, `payments.schema`, `permits.helpers`, `integrations` and others.
+- [ ] Break the smaller loops: `payments` with `utilities`, the PDF modules, `permits.compliance` with `permits.reports`, and the two AI packages.
+- [ ] Move imports out of functions once the loops are gone. Keep any that delay a slow library, with a comment.
+- [ ] Give each feature a small public interface. Private functions are now imported across modules 422 times. Rename the shared ones without the underscore.
+- [ ] Separate three layers in new and refactored code: routes (request and permission), services (rules and transactions), queries (SQL). Start with permits and payments.
+- [ ] Have AI tools call the same services as the screens. The five `exec_*.py` files contain about 39 lines with their own `INSERT`, `UPDATE` or `DELETE`, so a rule added to a screen can be missed there.
+- [ ] Remove the lookups that appear to exist only so tests can replace functions: `_pkg_fn` (`ai_assistant/routes.py:108`) and the Stripe wrappers (`payments/stripe_routes.py:46`). Pass the client in, or patch it where it is used.
+
+### Functions to split
+
+- [ ] `execute_search_records_tool` (741 lines, 19 tools in one chain): one function per tool and a lookup table. Do the same for `execute_ops_permits_tool` (458), `execute_agendas_cms_tool` (401), `execute_admin_ext_tool` (328) and `execute_civic_ext_tool` (294).
+- [ ] `list_pending_notifications` (619): one function for each of its 12 numbered sections, owned by the feature it reports on.
+- [ ] `global_public_search` (267): one search function per feature.
+- [ ] `get_my_account_summary` (256): one section per feature.
+- [ ] `_hydrate_permits` (248) and `update_permit` (205).
+- [ ] `create_checkout_session` (225) and `_mark_item_paid` (184): one handler per kind of payment.
+- [ ] `_build_backup_zip` (228) and `_restore_archive_sync` (197).
+- [ ] `import_utility_csv` (231): separate reading, checking and saving.
+- [ ] `inspect_pdf` (254), `audit_stored_pdfs` (237), `_detect_multi_section_book` (259) and `extract_pdf_document` (230). Add sample-file tests first.
+- [ ] `o365_login_callback` (206). Security-sensitive: add tests for each refusal first.
+
+### Files to split or rename
+
+- [ ] `utilities.py` (2,258 lines) into a package: accounts, rates, billing, imports, mailing, tax certification.
+- [ ] `auth.py` (1,569) into passwords, sessions, two-factor, platform support and routes.
+- [ ] `permits/helpers.py` (1,664) into fees, contractors, workflow, status changes and notices. "Helpers" says nothing about the contents.
+- [ ] `payments/bills.py` (1,664) into bills, imports, late fees and refunds.
+- [ ] `integrations.py` (1,376): separate email sending from provider settings.
+- [ ] Rename `calendar_mod.py`, and move it, `calendar_programs.py` and the `spots_*.py` files into a `calendar` package.
+- [ ] Split files named for two things: `permits/imports_and_contractors.py`, `agendas/packets_and_comments.py`, `permits/fees_and_renewals.py`, `payments/pdf_and_reconciliation.py`, `backup/offsite_and_demo.py`.
+- [ ] Merge `ai_tools_ext/` into `ai_assistant/`, and name tool files for their subject instead of `exec_*`.
+- [ ] Move `slugify` out of `blog_utils.py`. 28 modules import that file, so it is no longer about the blog.
+- [ ] Group the six `pdf_*.py` files in a `pdf` package.
+
+### Data and database
+
+- [ ] Use real migrations for every new schema change. `migrations.py` works but holds two entries, while startup re-runs hundreds of statements for every city.
+- [ ] Then freeze the startup schema as the baseline, and test an upgrade from the last release as well as a new install.
+- [ ] Read rows by name. About 3,500 places use a position such as `r[17]`, 663 of them at 10 or higher, so adding a column can silently shift values. Use `dict_row` or `class_row` in new code, then convert payments and permits.
+- [ ] Store money as whole cents. Many amounts are text (`amount_due TEXT`), some are `NUMERIC`, and some are integer cents. New columns use cents; convert bills first, then permits and rentals.
+- [ ] Store `percent_fee` as an exact number instead of `DOUBLE PRECISION` (`payments/schema.py:106`).
+- [ ] Compare the 78 foreign keys and 82 indexes with the slowest real queries, and add what is missing. **[Check]**
+
+### API
+
+- [ ] Add response models. No endpoint has one, so the generated API description cannot say what comes back. Start with public and payment endpoints.
+- [ ] Check in CI that every address the web app calls exists in the API. Frontend tests replace the API with a stand-in, so a mismatch passes today.
+- [ ] Page the lists that grow for ever. These return every row: permits (`permits/routes.py:843`, which also loads details for each one), agendas, contractors, utility accounts and users. Review the other lists that have no limit.
+- [ ] Use one paging style, and say in the response when a list was cut short.
+
+### Errors, settings and background work
+
+- [ ] Review the 232 `except Exception` blocks. Catch the specific error or log it. Start with the 37 places that hide the error completely (`ruff --select S110,S112`), then turn those two rules back on.
+- [ ] Read settings in one place. 69 different environment variables are read in 38 files. Use one typed settings object that checks values at startup and fails with a clear message.
+- [ ] Generate the environment variable list in `docs/SELF_HOSTING.md` from that object, or test that the two match.
+- [ ] Define the module list once. The default list (`registry.py:99`) is written by hand, and the preset text says "All 10 municipal modules" when there are 13.
+- [ ] Move scheduled jobs and slow work out of the web process into a worker. Daily jobs, publishing, email, webhooks and PDF work share one process with page requests. **[Check]** the load first; the job table from Phase 1 is the foundation.
+- [ ] Move the four middleware functions out of `main.py` into their own modules, with tests.
+- [ ] Set time limits and a retry policy for outside services in one HTTP client. Several modules call `urlopen` directly.
+- [ ] Record basic numbers: request time, failed jobs, waiting messages and database pool use. Only logs and error alerts exist now.
+
+## Phase 5: Frontend structure
+
+- [ ] Split the largest components. Move data loading into hooks and each tab or dialog into its own file:
+  - [ ] `PermitDetailWorkspace` (1,624 lines, 28 state values)
+  - [ ] `PdfAccessibilityPage` (1,350 lines, 44 state values)
+  - [ ] `CoreShell` (1,201 lines, 18 effects), changed often
+  - [ ] `ComplaintsManagePage` (1,130)
+  - [ ] `IntegrationsPage` (1,104 lines, 41 state values): one card per provider
+  - [ ] `BlogPublicTab` (1,000), `PermitApplyPage` (966), `PropertyProfilePage` (963), `PublicHomePage` in `home.jsx` (957), `CodeLibraryViewer` (956)
+  - [ ] The remaining components over 500 lines, whenever a change touches them
+- [ ] Use one data-loading hook for loading, error, retry and cancel. Many pages write this by hand; `records/shared/` has a good start.
+- [ ] Use one form approach for "send only what changed" and unsaved-change warnings. `useRecordForm`, `useRecordEdits` and `editDiff` do nearly the same job.
+- [ ] Use one router. `home.jsx`, `CoreShell.jsx`, `useUrlTab.js` and several pages each listen for address changes. Every tab and record should have an address that survives refresh and Back.
+- [ ] Keep `core/` independent of features. `CoreShell`, `MyAccountPage` and `fieldWork.js` import from `modules/`; the registry should be the only link.
+- [ ] Move `holdFocus`, `warnPdf` and `LoadError` from `modules/agendas/` to `core/`. Other features already import the first two.
+- [ ] Split `core/api.js`. It holds requests, session cleanup, role labels, and date and money formatting.
+- [ ] Move `core/` pages that belong to one feature, such as billing, into that feature. **[Check]**
+- [ ] Replace inline styles with shared classes and components, page by page. Start with `PermitDetailWorkspace` (141) and `PermitCatalogAdminPage` (128).
+- [ ] Replace the 860 color codes written in JSX with theme variables, so contrast and city colors are controlled in one place.
+- [ ] Split `web/app.css` (1,754 lines) into base, layout and component files.
+- [ ] Review the roughly 85 places that ignore an error. Keep the harmless ones with a comment; elsewhere tell the user what failed.
+- [ ] Remove the eight `exhaustive-deps` exceptions, or explain each one. Only some have a reason now.
+
+## Phase 6: Tests
+
+- [ ] Add direct tests for the larger untested files. No test imports these; some may be covered through their parent page: `BlogSecondaryTabs`, `ProgramsPublicSection`, `ComplaintsSecondaryTabs`, `SpeakerSignupSection`, `FoiaRequestsTab`, `ReauthDialog`, `ActionMenu`, `rollCall.js`. **[Check]**
+- [ ] Put money, permission, tenancy and restore code first when raising coverage.
+- [ ] Add a small set of browser tests for the main money and record paths: pay a permit, pay a bill, register for a program, publish an agenda, restore a backup.
+- [ ] Remove the waits in tests (19 `time.sleep` calls), or replace them with a wait for the event.
+- [ ] Rename tests that carry audit numbers (`..._round15_endpoints`) for what they check, as `tests/README.md` asks.
+- [ ] Move backend rules out of `tests/rules/test_frontend.py`. It checks Python star imports and nginx settings.
+- [ ] Split `tests/features/permits/test_permits.py` (1,163 lines) by behavior.
+- [ ] Load-test the busiest public pages and a large agenda packet, and record the results. **[Check]**
+
+## Phase 7: Docs and housekeeping
+
+- [ ] Write `docs/ARCHITECTURE.md`: request flow, tenancy, modules, layers, background jobs, and where new code goes. None exists.
+- [ ] Add short decision notes for choices people will question, such as plain SQL, one web process, and per-city schemas.
+- [ ] Add `CONTRIBUTING.md` with setup, checks and naming rules, and link it from the README.
+- [ ] Correct stale instructions:
+  - [ ] `AGENTS.md` names `api/app/ai_assistant.py`, which is now a package.
+  - [ ] `tests/README.md` describes `test_source_checks.py` files, and none remain.
+  - [ ] `.github/dependabot.yml` holds back jsdom because of "Node 20 CI"; CI uses Node 26.
+- [ ] Clear out finished and archived reviews: `UI_REVIEW.md`, `docs/BUG_CHECKLIST.md`, `docs/CODE_REVIEW_CHECKLIST.md`, `docs/CIVIC_STOREFRONT_UI_AND_WCAG_CHECKLIST.md`, `docs/SECURITY_CHECKLIST.md` and `docs/SECURITY_ROUND57_CHECKLIST.md`. Move anything still open to GitHub issues first; the security list has two open items.
+- [ ] Decide what to do with the untracked 2026-12-21 and 2026-12-22 review files in the working folder. They may hold open bugs that are not repeated here.
+- [ ] Say in `docs/ARCHITECTURE.md` that `civicdesk` is the old name and still used in settings. Do not rename those settings without a compatibility plan, because installed cities use them.
+- [ ] Remove the one-time `civicdesk_permit_prefill` browser cleanup once old sessions have expired. **[Check]**
+- [ ] Split `scripts/security_guard.py` (783 lines) into one function per rule, and drop rules Ruff already covers. **[Check]**
+- [ ] Set review dates for temporary exceptions, such as the ignored Pillow advisory in `ci.yml`.
+
+---
+
+## Rules for new code
+
+- A function does one job. Past about 60 lines, look for a split.
+- Name files for their subject, not `helpers`, `utils`, `mod` or `X_and_Y`.
+- No star imports, and no imports of another feature's private names.
+- Money is whole cents. Dates use the city's time zone.
+- Read database rows by name. Change the schema only through a migration.
+- Never hide an error: handle it, log it, or show it.
+- Every bug fix comes with a test that fails without the fix.
+- Search for an existing helper before writing one.
+
+## Done when
+
+- [ ] The exception lists from Phase 2 are empty or have a written reason for each entry.
+- [ ] There are no import cycles or star imports.
+- [ ] A new developer can set up, run the checks and find where a change belongs from the docs alone.
+- [ ] Each rule about money, permissions and dates lives in one place, and both the screens and the AI assistant use it.
