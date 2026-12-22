@@ -36,6 +36,15 @@ and concert seats. What differs between cities is data, not code.
    required document and pay.
 5. Payment confirms the bookings. An unpaid hold expires and frees the spots.
 
+## Paying later
+
+A period may give buyers a number of days to pay by check or in person, with
+its own instructions on where to do that. It works without Stripe. The buyer
+finishes the application online and the spots are kept until the end of the last
+day. Staff record the payment, which confirms the bookings and issues any
+permits. If nothing arrives, the spots go back on sale; staff can also release
+them sooner.
+
 Starting checkout extends the hold to 33 minutes, because a Stripe session
 cannot expire sooner than 30. That way nobody pays for a spot that went back on
 sale. A hold cannot be extended more than two hours after it was made. A payment
@@ -55,8 +64,8 @@ at full price.
   it.
 - **Occupancy view:** the same diagram with holder, payment and sticker number.
 - **Counter and mail sales:** staff enter a booking for a paper application and
-  record the check number. The spot is taken only when both the application and
-  the payment are in hand. Choosing to pay by check online does not hold a spot.
+  record the check number. A paper application takes the spot only when both it
+  and the payment are in hand.
 - **Cancel and refund:** cancels the booking, frees the spot and returns a card
   payment through Stripe. A check refund is recorded with its reference.
 
@@ -68,6 +77,11 @@ expiration rule: a `calendar_year` permit bought in December would otherwise
 expire before the next season starts.
 
 Without a permit type, the booking is the only record.
+
+A permit type named by an active map is sold only through the map. New
+applications, draft submissions, renewals and the assistant refuse it and point
+to the map, and it is left out of upcoming renewals. Permits already issued
+stay in the permit lists and reports.
 
 ## Fitting concert tickets
 
@@ -107,5 +121,5 @@ Each year's period is created by copying the previous one and moving the dates.
 
 ## Before going live
 
-Online sales need Stripe configured for the city, including the webhook signing
-secret.
+Card payments need Stripe configured for the city, including the webhook
+signing secret. Without it, turn on paying later.

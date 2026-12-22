@@ -46,11 +46,13 @@ function wallTime(value) {
 function span(period) {
   const wholeDays = period.starts_at.endsWith('T00:00') && period.ends_at.endsWith('T23:59');
   if (!wholeDays) return `${wallTime(period.starts_at)} to ${wallTime(period.ends_at)}`;
-  const day = (v) => {
-    const [y, m, d] = v.slice(0, 10).split('-').map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString(undefined, { dateStyle: 'long' });
-  };
-  return `${day(period.starts_at)} to ${day(period.ends_at)}`;
+  return `${wallDay(period.starts_at)} to ${wallDay(period.ends_at)}`;
+}
+
+/** "March 8, 2027" from "YYYY-MM-DD". */
+function wallDay(value) {
+  const [y, m, d] = String(value).slice(0, 10).split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { dateStyle: 'long' });
 }
 
 const returningFromPayment = () => new URLSearchParams(window.location.search).get('payment') === 'success';
@@ -74,6 +76,7 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
   const [accepted, setAccepted] = useState(false);
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [payLater, setPayLater] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -95,7 +98,7 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
     if (number) {
       publicJson(`${BASE}/orders/${encodeURIComponent(number)}`)
         .then((o) => {
-          if (o.status === 'held') setOrder(o);
+          if (o.status === 'held' || o.status === 'awaiting_payment') setOrder(o);
           else {
             store('');
             if (o.status === 'confirmed') setNotice(`Your reservation ${o.order_number} is confirmed.`);
@@ -118,7 +121,7 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
   const awaitingPayment = confirming && paymentChecks === 0;
 
   const spots = (layout?.groups || []).flatMap((g) => g.spots);
-  const canBuy = Boolean(period?.on_sale && stripeEnabled);
+  const canBuy = Boolean(period?.on_sale && (stripeEnabled || period.pay_later_days > 0));
   const total = [...picked.values()].reduce((sum, s) => sum + s.price_cents, 0);
 
   function toggle(spot) {
@@ -169,8 +172,17 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
     loadLayout();
   }
 
-  async function pay(e) {
+  function reserveAnother() {
+    store('');
+    setOrder(null);
+    setAnswers({});
+    loadLayout();
+  }
+
+  async function submit(e) {
     e.preventDefault();
+    // With no card payments, the only button is the pay-later one.
+    const later = payLater || !stripeEnabled;
     setBusy(true);
     setError('');
     try {
@@ -182,7 +194,14 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new ApiError(formatApiError(data, 'Your application could not be saved'), res.status, data?.detail);
-      await startCheckout('spot_order', order.id, order.order_number);
+      if (later) {
+        setOrder(await publicJson(`${BASE}/orders/${encodeURIComponent(order.order_number)}/pay-later`, {
+          method: 'POST', headers: { 'X-Requested-With': 'fetch' },
+        }));
+        setBusy(false);
+      } else {
+        await startCheckout('spot_order', order.id, order.order_number);
+      }
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -200,8 +219,21 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
 
       {order && awaitingPayment ? (
         <p role="status">Confirming your payment…</p>
+      ) : order?.status === 'awaiting_payment' ? (
+        <div role="status">
+          <p>
+            <strong>Reserved. Pay {formatCents(order.total_cents)} by {wallDay(order.pay_by)}</strong> or the spot goes back on sale.
+          </p>
+          <ul>{order.bookings.map((b) => <li key={b.id}>{b.map_name}, spot {b.spot_label}</li>)}</ul>
+          {form.pay_later_instructions && <p style={{ whiteSpace: 'pre-wrap' }}>{form.pay_later_instructions}</p>}
+          <p>Reference number: <strong>{order.order_number}</strong></p>
+          <div className="row">
+            <button type="button" className="btn primary" onClick={reserveAnother}>Reserve another spot</button>
+            <button type="button" className="btn" disabled={busy} onClick={release}>Cancel this reservation</button>
+          </div>
+        </div>
       ) : order ? (
-        <form onSubmit={pay} aria-label="Finish your reservation">
+        <form onSubmit={submit} aria-label="Finish your reservation">
           <p>
             Held for you until <strong>{new Date(order.hold_expires_at).toLocaleTimeString(undefined, { timeStyle: 'short' })}</strong>.
             Reference number: <strong>{order.order_number}</strong>
@@ -246,8 +278,18 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
               </label>
             </>
           )}
+          {form.pay_later_days > 0 && (
+            <p className="muted">Paying later: bring or drop off payment within {form.pay_later_days} days to keep your spot.</p>
+          )}
           <div className="row" style={{ marginTop: '.75rem' }}>
-            <button type="submit" className="btn primary" disabled={busy}>Pay {formatCents(order.total_cents)}</button>
+            {stripeEnabled && (
+              <button type="submit" className="btn primary" disabled={busy} onClick={() => setPayLater(false)}>Pay {formatCents(order.total_cents)} now</button>
+            )}
+            {form.pay_later_days > 0 && (
+              <button type="submit" className={`btn${stripeEnabled ? '' : ' primary'}`} disabled={busy} onClick={() => setPayLater(true)}>
+                I will pay {formatCents(order.total_cents)} by check or in person
+              </button>
+            )}
             <button type="button" className="btn" disabled={busy} onClick={release}>Release these spots</button>
           </div>
         </form>
@@ -276,7 +318,7 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
             {span(period)} · {formatCents(period.price_cents)} per spot
           </p>
           {!period.on_sale && <p role="status"><strong>Sales open {wallTime(period.sales_open_at)}.</strong></p>}
-          {period.on_sale && !stripeEnabled && <p role="status">Online payment is not available. Please contact city hall to reserve.</p>}
+          {period.on_sale && !stripeEnabled && !period.pay_later_days && <p role="status">Online payment is not available. Please contact city hall to reserve.</p>}
           {!layout ? <p className="muted" role="status">Loading diagram…</p> : (
             <>
               {layout.description && <p>{layout.description}</p>}

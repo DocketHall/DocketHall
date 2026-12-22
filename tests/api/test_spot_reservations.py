@@ -287,3 +287,72 @@ def test_abandoned_holds_do_not_block_deletion(admin_client, anon_client, stripe
     anon_client.delete(f"/api/calendar/spots/public/orders/{order['order_number']}")
     assert admin_client.delete(f"/api/calendar/spots/periods/{period_id}").status_code == 200
     assert admin_client.delete(f"/api/calendar/spots/maps/{map_id}").status_code == 200
+
+
+def test_promise_to_pay_holds_the_spot_until_staff_record_the_check(admin_client, anon_client):
+    map_id, period_id, spots = _setup(admin_client, pay_later_days=7, pay_later_instructions="Use the drop box.")
+    held = _hold(anon_client, period_id, [spots["1"]])
+    assert held.status_code == 201, held.text
+    order = held.json()
+    url = f"/api/calendar/spots/public/orders/{order['order_number']}/pay-later"
+    assert anon_client.post(url).status_code == 400, "details come first"
+    assert _details(anon_client, order).status_code == 200
+    promised = anon_client.post(url)
+    assert promised.status_code == 200, promised.text
+    assert promised.json()["status"] == "awaiting_payment" and promised.json()["pay_by"]
+    assert _states(anon_client, period_id, map_id)["1"] == "taken"
+    [waiting] = _staff_orders(admin_client, period_id)
+    assert waiting["bookings"][0]["permit_id"] is None, "no permit until the money arrives"
+
+    pay = f"/api/calendar/spots/orders/{waiting['id']}/payment"
+    assert anon_client.post(pay, json={"payment_ref": "1"}).status_code == 401
+    assert admin_client.post(pay, json={}).status_code == 400
+    paid = admin_client.post(pay, json={"payment_ref": "3001"})
+    assert paid.status_code == 200, paid.text
+    assert paid.json()["payment_status"] == "paid" and paid.json()["bookings"][0]["permit_id"]
+    assert admin_client.post(pay, json={"payment_ref": "3001"}).status_code == 409
+
+
+def test_an_unkept_promise_frees_the_spot_and_staff_can_release_one(admin_client, anon_client):
+    from app.db import pool
+
+    map_id, period_id, spots = _setup(admin_client, pay_later_days=7)
+    orders = []
+    for label in ("1", "2"):
+        order = _hold(anon_client, period_id, [spots[label]]).json()
+        _details(anon_client, order)
+        assert anon_client.post(f"/api/calendar/spots/public/orders/{order['order_number']}/pay-later").status_code == 200
+        orders.append(order)
+    with pool.connection() as conn:
+        conn.execute("UPDATE spot_orders SET hold_expires_at = now() - interval '1 minute' WHERE id = %s", (orders[0]["id"],))
+    assert _states(anon_client, period_id, map_id)["1"] == "open"
+    assert admin_client.post(f"/api/calendar/spots/orders/{orders[1]['id']}/release").status_code == 200
+    assert _states(anon_client, period_id, map_id)["2"] == "open"
+
+
+def test_a_spot_permit_cannot_be_applied_for_or_renewed_without_a_spot(admin_client, anon_client, applicant_client):
+    map_id, period_id, spots = _setup(admin_client)
+    catalog = admin_client.get("/api/permits/catalog").json()
+    type_id = next(m for m in admin_client.get("/api/calendar/spots/maps").json() if m["id"] == map_id)["permit_type_id"]
+    assert next(t for t in catalog["types"] if t["id"] == type_id)["sold_by_spot"] is True
+    use = admin_client.post("/api/permits/admin/uses", json={"permit_type_id": type_id, "name": "Rack slot"})
+    assert use.status_code == 201, use.text
+    application = {
+        "permit_type_id": type_id, "permit_use_id": use.json()["id"], "applicant_name": "Pat Doe",
+        "applicant_email": "pat@example.com", "property_address": "1 Main St", "accepted_terms": True,
+    }
+    for client in (applicant_client, admin_client):
+        refused = client.post("/api/permits", json=application)
+        assert refused.status_code == 409, refused.text
+        assert "spot" in refused.json()["detail"]
+
+    sold = admin_client.post("/api/calendar/spots/orders", json={
+        "period_id": period_id, "spot_ids": [spots["1"]], "name": "Walk In", "payment_ref": "9",
+        "application_received": True, "answers": {str(spots["1"]): {"color": "blue"}},
+    })
+    permit_id = sold.json()["bookings"][0]["permit_id"]
+    assert admin_client.post(f"/api/permits/{permit_id}/renew").status_code == 409
+
+    # Turning the map off gives the ordinary application back.
+    assert admin_client.patch(f"/api/calendar/spots/maps/{map_id}", json={"is_active": False}).status_code == 200
+    assert admin_client.post("/api/permits", json=application).status_code == 201

@@ -118,6 +118,7 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/calendar/spots/public/orders/{order_number}"),
     ("DELETE", "/api/calendar/spots/public/orders/{order_number}"),
     ("POST", "/api/calendar/spots/public/orders/{order_number}/details"),
+    ("POST", "/api/calendar/spots/public/orders/{order_number}/pay-later"),
     # Public Codification
     ("GET", "/api/codification/public"),
     ("GET", "/api/codification/public/full.pdf"),

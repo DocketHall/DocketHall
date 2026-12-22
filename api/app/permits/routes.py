@@ -34,6 +34,7 @@ from ..audit import record_audit
 from ..auth import effective_permissions, has_permission, require_not_demo_mode, require_permission
 from ..csv_utils import safe_csv_writer
 from ..db import pool
+from ..spots_core import refuse_if_sold_by_spot
 from ..integrations import send_direct_email, send_notification_email
 from ..registry import require_public_card_enabled
 from .models import *  # noqa: F401,F403
@@ -348,6 +349,8 @@ def create_permit(
         else:
             custom_data = _validate_submission_fields(t_row, body.model_dump())
 
+        refuse_if_sold_by_spot(conn, t_row[0])
+
         u_row = conn.execute(
             "SELECT id, name, fee_amount FROM permit_uses "
             "WHERE id = %s AND permit_type_id = %s AND is_active = TRUE",
@@ -557,6 +560,8 @@ def submit_draft_permit(
             raise HTTPException(status_code=403, detail="You can only submit your own draft permits")
         if cur["status"] != "draft":
             raise HTTPException(status_code=400, detail="Only draft permits can be submitted")
+
+        refuse_if_sold_by_spot(conn, cur.get("permit_type_id"))
 
         t_row = conn.execute(
             "SELECT id, name, kind, required_fields, custom_fields, workflow_template, "

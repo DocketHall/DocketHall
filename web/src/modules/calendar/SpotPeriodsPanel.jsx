@@ -25,6 +25,7 @@ const BASE = '/api/calendar/spots';
 const EMPTY = {
   name: '', sales_open_at: '', starts_at: '', ends_at: '', price: '', hold_minutes: 10, fields: [], waiver_text: '',
   address_required: false, attachment_required: false, attachment_label: '', is_active: true, map_ids: [],
+  pay_later_days: 0, pay_later_instructions: '',
 };
 
 function toForm(p) {
@@ -58,6 +59,7 @@ export function periodPayload(form) {
     waiver_text: form.waiver_text, address_required: form.address_required,
     attachment_required: form.attachment_required, attachment_label: form.attachment_label,
     is_active: form.is_active, map_ids: form.map_ids,
+    pay_later_days: Number(form.pay_later_days) || 0, pay_later_instructions: form.pay_later_instructions || '',
   };
 }
 
@@ -145,6 +147,7 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }) {
             {input('ends_at', 'Ends', { type: 'datetime-local' })}
             {input('price', 'Price per spot ($)', { type: 'number', min: '0.50', step: '0.01' })}
             {input('hold_minutes', 'Hold while filling in (minutes)', { type: 'number', min: 2, max: 120 })}
+            {input('pay_later_days', 'Days to pay by check or in person (0 = not offered)', { type: 'number', min: 0, max: 60 })}
           </div>
           <fieldset>
             <legend>Maps on sale *</legend>
@@ -182,6 +185,12 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }) {
             ))}
             <button type="button" className="btn sm" onClick={() => set({ fields: [...form.fields, { key: '', label: '', type: 'text', options: '', required: false }] })}>Add a question</button>
           </fieldset>
+          {Number(form.pay_later_days) > 0 && (
+            <div className="field">
+              <label htmlFor="spot-period-later">Where and how to pay later (shown to the buyer)</label>
+              <textarea id="spot-period-later" rows={3} maxLength={10000} value={form.pay_later_instructions} onChange={(e) => set({ pay_later_instructions: e.target.value })} />
+            </div>
+          )}
           <div className="field">
             <label htmlFor="spot-period-waiver">Agreement the buyer must accept (optional)</label>
             <textarea id="spot-period-waiver" rows={5} maxLength={10000} value={form.waiver_text} onChange={(e) => set({ waiver_text: e.target.value })} />

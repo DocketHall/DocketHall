@@ -365,7 +365,7 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
     elif item_type == "spot_order":
         prev = conn.execute(
             "SELECT total_cents FROM spot_orders WHERE id = %s AND payment_status = 'unpaid' "
-            "AND status IN ('held', 'expired') FOR UPDATE",
+            "AND status IN ('held', 'awaiting_payment', 'expired') FOR UPDATE",
             (item_id,),
         ).fetchone()
         if not prev:

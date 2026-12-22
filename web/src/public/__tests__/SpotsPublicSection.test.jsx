@@ -73,6 +73,26 @@ describe('SpotsPublicSection', () => {
   });
 });
 
+describe('paying later', () => {
+  it('is offered without card payments and shows the deadline', async () => {
+    sessionStorage.setItem('dockethall_spot_order', 'SPT-2');
+    const later = { ...period, pay_later_days: 7, pay_later_instructions: 'Use the drop box.' };
+    const order = {
+      status: 'awaiting_payment', order_number: 'SPT-2', total_cents: 4000, pay_by: '2031-03-08', period: later,
+      bookings: [{ id: 1, map_name: 'Harbor', spot_label: '1' }],
+    };
+    vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve({
+      ok: true, status: 200,
+      json: () => Promise.resolve(url.includes('/orders/') ? order : url.endsWith('/public') ? { periods: [later] } : layout),
+    })));
+    render(<SpotsPublicSection stripeEnabled={false} />);
+    expect(await screen.findByText(/Pay \$40\.00 by March 8, 2031/)).toBeInTheDocument();
+    expect(screen.getByText('Use the drop box.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserve another spot' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Spot 1, North, open' })).toBeEnabled());
+  });
+});
+
 describe('returning from checkout', () => {
   it('hides the payment form until the payment has been looked up', async () => {
     sessionStorage.setItem('dockethall_spot_order', 'SPT-1');

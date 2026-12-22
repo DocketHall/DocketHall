@@ -34,6 +34,7 @@ export default function SpotOrdersPanel({ maps, periods }) {
   const [sale, setSale] = useState(EMPTY_SALE);
   const [answers, setAnswers] = useState({});
   const [refundRef, setRefundRef] = useState('');
+  const [received, setReceived] = useState({ payment_method: 'check', payment_ref: '' });
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
 
@@ -99,6 +100,8 @@ export default function SpotOrdersPanel({ maps, periods }) {
       await run(() => api(`${BASE}/bookings/${b.id}/cancel`, { method: 'POST', body: { refund, refund_ref: refundRef } }), 'Cancelled');
     }
   }
+
+  const awaiting = orders.filter((o) => o.status === 'awaiting_payment');
 
   const text = (key, label, props = {}) => (
     <div className="field">
@@ -186,6 +189,38 @@ export default function SpotOrdersPanel({ maps, periods }) {
             </label>
             <div><button type="submit" className="btn primary" disabled={busy}>Record {picked.size} {picked.size === 1 ? 'spot' : 'spots'}</button></div>
           </form>
+        </div>
+      )}
+
+      {awaiting.length > 0 && (
+        <div className="card">
+          <h2>Awaiting payment ({awaiting.length})</h2>
+          <div className="row">
+            <div className="field">
+              <label htmlFor="spot-received-method">Paid by</label>
+              <select id="spot-received-method" value={received.payment_method} onChange={(e) => setReceived({ ...received, payment_method: e.target.value })}>
+                <option value="check">Check</option>
+                <option value="cash">Cash</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="spot-received-ref">{received.payment_method === 'check' ? 'Check number received' : 'Receipt number'}</label>
+              <input id="spot-received-ref" maxLength={128} value={received.payment_ref} onChange={(e) => setReceived({ ...received, payment_ref: e.target.value })} />
+            </div>
+          </div>
+          <ul>
+            {awaiting.map((o) => (
+              <li key={o.id} style={{ marginBottom: '.5rem' }}>
+                <strong>{o.buyer_name}</strong>: {o.bookings.map((b) => `${b.map_name} ${b.spot_label}`).join(', ')} · {formatCents(o.total_cents)} due {o.pay_by}{' '}
+                <button type="button" className="btn sm primary" disabled={busy} aria-label={`Record payment from ${o.buyer_name}`} onClick={async () => {
+                  if (await run(() => api(`${BASE}/orders/${o.id}/payment`, { method: 'POST', body: received }), 'Payment recorded')) setReceived({ ...received, payment_ref: '' });
+                }}>Record payment</button>{' '}
+                <button type="button" className="btn sm" disabled={busy} aria-label={`Release the spots held for ${o.buyer_name}`} onClick={async () => {
+                  if (await confirmAction(`Put ${o.buyer_name}'s spots back on sale?`)) await run(() => api(`${BASE}/orders/${o.id}/release`, { method: 'POST' }), 'Released');
+                }}>Release</button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

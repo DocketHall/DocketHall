@@ -23,10 +23,10 @@ import os
 import secrets
 import urllib.parse
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from psycopg.errors import DeadlockDetected, ExclusionViolation, UniqueViolation
 from psycopg.types.json import Jsonb
@@ -36,10 +36,11 @@ from .audit import record_audit
 from .auth import require_not_demo_mode, require_permission
 from .blog_utils import validate_optional_email
 from .bounded_types import EmailStr, NameStr, ShortStr, TextStr
-from .civic_time import city_timezone
+from .civic_time import city_timezone, city_today
 from .db import pool
 from .registry import require_feature_enabled, require_public_card_enabled
-from .spots_core import cancel_booking_permit, confirm_order, expire_holds
+from .integrations import send_direct_email, send_notification_email
+from .spots_core import UNPAID_STATES, cancel_booking_permit, confirm_order, expire_holds
 from .storage import get_object_or_404, get_storage_client, read_object_limited, staged_object, validate_document_upload
 
 logger = logging.getLogger(__name__)
@@ -124,6 +125,9 @@ class PeriodIn(BaseModel):
     attachment_required: bool = False
     attachment_label: NameStr = ""
     is_active: bool = True
+    # Days a buyer may take to pay by check or in person. 0 turns that choice off.
+    pay_later_days: int = Field(default=0, ge=0, le=60)
+    pay_later_instructions: TextStr = ""
     map_ids: list[int] = Field(..., min_length=1, max_length=100)
 
 
@@ -149,6 +153,11 @@ class StaffOrderIn(HoldIn):
     payment_ref: ShortStr = ""
     application_received: bool = False
     answers: dict[int, dict[str, ShortStr]] = Field(default_factory=dict, max_length=MAX_SPOTS_PER_ORDER)
+
+
+class PaymentIn(BaseModel):
+    payment_method: Literal["check", "cash"] = "check"
+    payment_ref: ShortStr = ""
 
 
 class BookingPatch(BaseModel):
@@ -177,7 +186,7 @@ def _wall(value: datetime, tz) -> str:
 
 _PERIOD_COLS = (
     "id, name, sales_open_at, starts_at, ends_at, price_cents, hold_minutes, fields, waiver_text, "
-    "address_required, attachment_required, attachment_label, is_active"
+    "address_required, attachment_required, attachment_label, is_active, pay_later_days, pay_later_instructions"
 )
 
 
@@ -197,6 +206,8 @@ def _period_dict(conn, row, tz) -> dict:
         "attachment_required": row[10],
         "attachment_label": row[11],
         "is_active": row[12],
+        "pay_later_days": row[13],
+        "pay_later_instructions": row[14],
         "on_sale": bool(row[12]) and row[2] <= now < row[4],
         "map_ids": [
             r[0]
@@ -338,6 +349,7 @@ def _public_order_dict(conn, row) -> dict:
         "hold_expires_at": row[6].isoformat() if row[6] else "",
         "details_complete": row[7] is not None,
         "buyer_name": row[8],
+        "pay_by": row[6].astimezone(tz).date().isoformat() if row[3] == "awaiting_payment" and row[6] else "",
         "period": period,
         "bookings": [
             {k: b[k] for k in ("id", "spot_id", "spot_label", "map_name", "price_cents", "status", "tag_number")}
@@ -410,11 +422,10 @@ def public_map(period_id: int, map_id: int):
 
 @router.post("/public/orders", status_code=201, dependencies=_PUBLIC)
 def hold_spots(body: HoldIn):
-    require_not_demo_mode("Online payments")
+    require_not_demo_mode("Online reservations")
     from .payments import _get_active_stripe_secrets
 
-    if not _get_active_stripe_secrets():
-        raise HTTPException(status_code=400, detail="Online reservations are not available. Please contact city hall.")
+    card_payments = bool(_get_active_stripe_secrets())
     email = body.email.strip().lower()
     if not email:
         raise HTTPException(status_code=400, detail="An email address is required")
@@ -423,9 +434,11 @@ def hold_spots(body: HoldIn):
         now = datetime.now(timezone.utc)
         if not period[12] or not (period[2] <= now < period[4]):
             raise HTTPException(status_code=409, detail="These spots are not on sale right now")
+        if not card_payments and not period[13]:
+            raise HTTPException(status_code=400, detail="Online reservations are not available. Please contact city hall.")
         expire_holds(conn)
         active = conn.execute(
-            "SELECT COUNT(*) FROM spot_orders WHERE status = 'held' AND buyer_email = %s", (email,)
+            "SELECT COUNT(*) FROM spot_orders WHERE status = ANY(%s) AND buyer_email = %s", (list(UNPAID_STATES), email)
         ).fetchone()[0]
         if active >= MAX_ACTIVE_HOLDS_PER_EMAIL:
             raise HTTPException(status_code=429, detail="Finish or release your other reservations first")
@@ -447,8 +460,8 @@ def release_order(order_number: str):  # audit-exempt: a buyer dropping their ow
     require_not_demo_mode("Releasing reservations")
     with pool.connection() as conn, conn.transaction():
         row = _public_order(conn, order_number, lock=True)
-        if row[3] != "held":
-            raise HTTPException(status_code=409, detail="Only an unpaid hold can be released")
+        if row[3] not in UNPAID_STATES:
+            raise HTTPException(status_code=409, detail="Only an unpaid reservation can be released")
         conn.execute("UPDATE spot_orders SET status = 'cancelled' WHERE id = %s", (row[0],))
         conn.execute("UPDATE spot_bookings SET status = 'cancelled' WHERE order_id = %s", (row[0],))
     return {"released": True}
@@ -461,7 +474,7 @@ def save_order_details(
     file: Annotated[UploadFile | None, File()] = None,
 ):
     """Application answers, address, waiver and attachment for a held order."""
-    require_not_demo_mode("Online payments")
+    require_not_demo_mode("Online reservations")
     try:
         data = json.loads(payload)
         address = str(data.get("address") or "").strip()
@@ -520,6 +533,53 @@ def save_order_details(
             get_storage_client().remove_object(_bucket(), replaced)
         except Exception:  # left behind, it shows up as an orphan in storage admin
             logger.warning("Could not remove replaced attachment %s", replaced, exc_info=True)
+    return result
+
+
+@router.post("/public/orders/{order_number}/pay-later", dependencies=_PUBLIC)
+def promise_to_pay(order_number: str, request: Request):
+    """Keep the spots while the buyer brings or drops off payment. No permit until it arrives."""
+    require_not_demo_mode("Online reservations")
+    with pool.connection() as conn, conn.transaction():
+        expire_holds(conn)
+        row = _public_order(conn, order_number, lock=True)
+        if row[3] != "held":
+            raise HTTPException(status_code=409, detail="This hold has ended. Please choose your spots again.")
+        if row[7] is None:
+            raise HTTPException(status_code=400, detail="Complete the application details first")
+        period = _get_period(conn, row[2])
+        if not period[13]:
+            raise HTTPException(status_code=400, detail="Paying later is not offered for these spots")
+        tz = city_timezone(conn)
+        # The whole of the last day counts, but never past the end of the period.
+        due = datetime.combine(city_today(conn) + timedelta(days=period[13]), time(23, 59), tzinfo=tz)
+        due = min(due, period[4])
+        conn.execute(
+            "UPDATE spot_orders SET status = 'awaiting_payment', hold_expires_at = %s WHERE id = %s", (due, row[0])
+        )
+        email = conn.execute("SELECT buyer_email FROM spot_orders WHERE id = %s", (row[0],)).fetchone()[0]
+        result = _public_order_dict(conn, _public_order(conn, order_number))
+    spots = ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in result["bookings"])
+    owed = f"${result['total_cents'] / 100:.2f}"
+    due_day = due.astimezone(tz).strftime("%B %d, %Y")
+    send_notification_email(
+        "calendar_reservation_requested",
+        f"[DocketHall] Spot reservation awaiting payment: {result['order_number']}",
+        f"{spots}\n{owed} is due by {due_day}.",
+        link_path="/app#calendar-manage/spots",
+        request=request,
+    )
+    from .rate_limit import check_public_confirm_email_rate_limit
+
+    if check_public_confirm_email_rate_limit(email):
+        send_direct_email(
+            [email],
+            f"[DocketHall] Pay by {due_day} to keep your spot: {result['order_number']}",
+            f"{spots}\nPlease pay {owed} by {due_day}, or the spot goes back on sale.\n\n"
+            f"{period[14]}\n\nReference number: {result['order_number']}",
+            link_path="/calendar",
+            request=request,
+        )
     return result
 
 
@@ -710,10 +770,11 @@ def _write_period(conn, body: PeriodIn, period_id: int | None) -> int:
         body.name.strip(), opens, starts, ends, body.price_cents, body.hold_minutes,
         Jsonb([f.model_dump() for f in body.fields]), body.waiver_text, body.address_required,
         body.attachment_required, body.attachment_label.strip(), body.is_active,
+        body.pay_later_days, body.pay_later_instructions.strip(),
     )
     columns = (
         "name, sales_open_at, starts_at, ends_at, price_cents, hold_minutes, fields, waiver_text, "
-        "address_required, attachment_required, attachment_label, is_active"
+        "address_required, attachment_required, attachment_label, is_active, pay_later_days, pay_later_instructions"
     )
     marks = ", ".join(["%s"] * len(values))
     if period_id is None:
@@ -723,7 +784,8 @@ def _write_period(conn, body: PeriodIn, period_id: int | None) -> int:
     else:
         old = _get_period(conn, period_id)
         sold = conn.execute(
-            "SELECT 1 FROM spot_orders WHERE period_id = %s AND status IN ('held', 'confirmed') LIMIT 1",
+            "SELECT 1 FROM spot_orders WHERE period_id = %s "
+            "AND status IN ('held', 'awaiting_payment', 'confirmed') LIMIT 1",
             (period_id,),
         ).fetchone()
         if sold and (old[3] != starts or old[4] != ends):
@@ -816,13 +878,14 @@ def _staff_order_dict(conn, row) -> dict:
         "buyer_phone": row[5], "buyer_address": row[6], "total_cents": row[7], "status": row[8],
         "payment_status": row[9], "payment_method": row[10], "payment_ref": row[11],
         "has_attachment": bool(row[12]), "attachment_name": row[13], "created_at": row[14].isoformat(),
+        "pay_by": row[15].astimezone(city_timezone(conn)).date().isoformat() if row[8] == "awaiting_payment" else "",
         "bookings": _bookings_for_order(conn, row[0]),
     }
 
 
 _ORDER_COLS = (
     "id, order_number, period_id, buyer_name, buyer_email, buyer_phone, buyer_address, total_cents, status, "
-    "payment_status, payment_method, payment_ref, attachment_key, attachment_name, created_at"
+    "payment_status, payment_method, payment_ref, attachment_key, attachment_name, created_at, hold_expires_at"
 )
 
 
@@ -840,7 +903,7 @@ def list_orders(
         expire_holds(conn)
         rows = conn.execute(
             f"SELECT {_ORDER_COLS} FROM spot_orders o WHERE period_id = %s "
-            "AND (status IN ('held', 'confirmed') OR payment_status <> 'unpaid') "
+            "AND (status IN ('held', 'awaiting_payment', 'confirmed') OR payment_status <> 'unpaid') "
             "AND (%s = '' OR position(%s in lower(buyer_name || ' ' || buyer_email || ' ' || order_number)) > 0 "
             "     OR EXISTS (SELECT 1 FROM spot_bookings b JOIN spots s ON s.id = b.spot_id "
             "                WHERE b.order_id = o.id AND (lower(s.label) = %s OR lower(b.tag_number) = %s))) "
@@ -879,6 +942,52 @@ def create_staff_order(body: StaffOrderIn, user: dict = Depends(require_permissi
         result = _staff_order_dict(conn, row)
     record_audit(user["username"], "spot_order.counter_sale", "spot_orders", order_id, number)
     return result
+
+
+@router.post("/orders/{order_id}/payment")
+def record_payment(order_id: int, body: PaymentIn, user: dict = Depends(require_permission("calendar.manage"))):
+    """The check or cash promised online has arrived: the spots are now taken and permits issue."""
+    if body.payment_method == "check" and not body.payment_ref.strip():
+        raise HTTPException(status_code=400, detail="Enter the check number")
+    with pool.connection() as conn, conn.transaction():
+        row = conn.execute("SELECT status FROM spot_orders WHERE id = %s FOR UPDATE", (order_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Order not found")
+        # A late payment is accepted while nobody else has taken the spot.
+        if row[0] not in ("awaiting_payment", "expired") or not confirm_order(
+            conn, order_id, method=body.payment_method, reference=body.payment_ref.strip(), actor=user["username"]
+        ):
+            raise HTTPException(status_code=409, detail="This reservation can no longer be paid")
+        result = _staff_order_dict(
+            conn, conn.execute(f"SELECT {_ORDER_COLS} FROM spot_orders WHERE id = %s", (order_id,)).fetchone()
+        )
+    record_audit(user["username"], "spot_order.payment_recorded", "spot_orders", order_id, result["order_number"])
+    if result["buyer_email"]:
+        send_direct_email(
+            [result["buyer_email"]],
+            f"[DocketHall] Payment received: {result['order_number']}",
+            "Your reservation is confirmed: "
+            + ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in result["bookings"]),
+            link_path="/calendar",
+        )
+    return result
+
+
+@router.post("/orders/{order_id}/release")
+def release_unpaid_order(order_id: int, user: dict = Depends(require_permission("calendar.manage"))):
+    """Put the spots of an unpaid reservation back on sale."""
+    require_not_demo_mode("Releasing reservations")
+    with pool.connection() as conn, conn.transaction():
+        row = conn.execute(
+            "UPDATE spot_orders SET status = 'cancelled' WHERE id = %s AND status = 'awaiting_payment' "
+            "RETURNING order_number",
+            (order_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=409, detail="Only a reservation awaiting payment can be released")
+        conn.execute("UPDATE spot_bookings SET status = 'cancelled' WHERE order_id = %s", (order_id,))
+    record_audit(user["username"], "spot_order.released", "spot_orders", order_id, row[0])
+    return {"released": True}
 
 
 @router.get("/orders/{order_id}/attachment")

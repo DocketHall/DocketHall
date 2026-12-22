@@ -596,14 +596,24 @@ def _collect_upcoming_renewals(conn, days_ahead: int = 60) -> list[dict]:
     items: list[dict] = []
 
     # 1. Expiring annual licenses. Construction permits expire too, but they are not renewed yearly.
+    from ..spots_core import spot_sold_permit_types
+
+    # Spot permits are not renewed: the holder picks a spot again when sales reopen.
+    not_from_spots = (
+        "AND NOT EXISTS (SELECT 1 FROM spot_bookings b WHERE b.permit_id = permits.id) "
+        if conn.execute("SELECT to_regclass('spot_bookings')").fetchone()[0]
+        else ""
+    )
     p_rows = conn.execute(
         "SELECT id, permit_number, permit_type_name, permit_kind, applicant_name, applicant_email, "
         "       property_address, fee_amount, expires_at "
         "FROM permits "
         "WHERE permit_kind = 'annual_license' AND expires_at BETWEEN %s AND %s AND status IN ('approved', 'issued') "
         "AND NOT EXISTS (SELECT 1 FROM permits n WHERE n.renewed_from_id = permits.id AND n.status NOT IN ('denied', 'withdrawn')) "
+        + not_from_spots
+        + "AND (permit_type_id IS NULL OR NOT permit_type_id = ANY(%s)) "
         "ORDER BY expires_at ASC, id ASC",
-        (earliest, cutoff),
+        (earliest, cutoff, list(spot_sold_permit_types(conn))),
     ).fetchall()
     for r in p_rows:
         exp_d = r[8]

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import uuid
 
+from fastapi import HTTPException
 from psycopg.errors import ExclusionViolation
 
 from .civic_time import city_timezone, city_today
@@ -115,9 +116,39 @@ CREATE TABLE IF NOT EXISTS spot_bookings (
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT spot_bookings_no_overlap EXCLUDE USING gist (spot_id WITH =, tstzrange(starts_at, ends_at) WITH &&) WHERE (status IN ('held', 'confirmed'))
 );
+ALTER TABLE spot_periods ADD COLUMN IF NOT EXISTS pay_later_days INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE spot_periods ADD COLUMN IF NOT EXISTS pay_later_instructions TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS spot_bookings_order_idx ON spot_bookings(order_id);
 CREATE INDEX IF NOT EXISTS spot_orders_hold_idx ON spot_orders(status, hold_expires_at);
 """
+
+
+# An order in one of these states has not been paid for but still keeps its spots until its hold runs out.
+UNPAID_STATES = ("held", "awaiting_payment")
+
+
+def spot_sold_permit_types(conn) -> set[int]:
+    """Permit types that are only issued by buying a spot on a map."""
+    from .registry import is_feature_enabled
+
+    if not is_feature_enabled("calendar", "spot_reservations"):
+        return set()
+    if not conn.execute("SELECT to_regclass('spot_maps')").fetchone()[0]:
+        return set()
+    rows = conn.execute(
+        "SELECT DISTINCT permit_type_id FROM spot_maps WHERE is_active AND permit_type_id IS NOT NULL"
+    ).fetchall()
+    return {r[0] for r in rows}
+
+
+SOLD_BY_SPOT_MESSAGE = (
+    "This permit comes with a reserved spot. Choose your spot under Calendar & Rentals to get it."
+)
+
+
+def refuse_if_sold_by_spot(conn, permit_type_id: int | None) -> None:
+    if permit_type_id in spot_sold_permit_types(conn):
+        raise HTTPException(status_code=409, detail=SOLD_BY_SPOT_MESSAGE)
 
 
 def expire_holds(conn) -> None:
@@ -125,7 +156,7 @@ def expire_holds(conn) -> None:
     conn.execute(
         "WITH gone AS ("
         "  UPDATE spot_orders SET status = 'expired' "
-        "  WHERE status = 'held' AND hold_expires_at < now() RETURNING id"
+        "  WHERE status IN ('held', 'awaiting_payment') AND hold_expires_at < now() RETURNING id"
         ") "
         "UPDATE spot_bookings SET status = 'expired' "
         "WHERE status = 'held' AND order_id IN (SELECT id FROM gone)"
@@ -202,7 +233,7 @@ def confirm_order(conn, order_id: int, *, method: str, reference: str, actor: st
     row = conn.execute(
         "SELECT status, payment_status FROM spot_orders WHERE id = %s FOR UPDATE", (order_id,)
     ).fetchone()
-    if not row or row[1] != "unpaid" or row[0] not in ("held", "expired"):
+    if not row or row[1] != "unpaid" or row[0] not in (*UNPAID_STATES, "expired"):
         return False
     expire_holds(conn)
     try:
