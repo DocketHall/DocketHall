@@ -553,14 +553,14 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
               <input id="perm-app-name" autoComplete="name" required value={applicantName} onChange={(e) => setApplicantName(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '180px' }}>
-              <label htmlFor="perm-app-email">Email{isReq('applicant_email') ? ' *' : ''} (required)</label>
+              <label htmlFor="perm-app-email">Email{isReq('applicant_email') ? ' (required)' : ''}</label>
               <input id="perm-app-email" type="email" autoComplete="email" required={isReq('applicant_email')} value={applicantEmail} onChange={(e) => setApplicantEmail(e.target.value)} aria-describedby="perm-app-email-help" />
               <span id="perm-app-email-help" className="muted" style={{ fontSize: '.78rem' }}>
                 Email updates go to your account&rsquo;s verified address.
               </span>
             </div>
             <div className="field" style={{ flex: 1, minWidth: '160px' }}>
-              <label htmlFor="perm-app-phone">Phone{isReq('applicant_phone') ? ' *' : ''} (required)</label>
+              <label htmlFor="perm-app-phone">Phone{isReq('applicant_phone') ? ' (required)' : ''}</label>
               <input id="perm-app-phone" type="tel" autoComplete="tel" required={isReq('applicant_phone')} value={applicantPhone} onChange={(e) => setApplicantPhone(e.target.value)} />
             </div>
           </div>
@@ -568,7 +568,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 2, minWidth: '240px' }}>
               <label htmlFor="perm-prop-addr">
-                {isAnnualLicense ? 'Location / Rack / Resident Address' : 'Land Address'}{isReq('property_address') ? ' *' : ' (optional)'} (required)
+                {isAnnualLicense ? 'Location / Rack / Resident Address' : 'Land Address'}{isReq('property_address') ? ' (required)' : ' (optional)'}
               </label>
               <input
                 id="perm-prop-addr"
@@ -579,11 +579,11 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
               />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '150px' }}>
-              <label htmlFor="perm-bldg">{isAnnualLicense ? 'Beach / Zone' : 'Building Name'}{isReq('building_name') ? ' *' : ''} (required)</label>
+              <label htmlFor="perm-bldg">{isAnnualLicense ? 'Beach / Zone' : 'Building Name'}{isReq('building_name') ? ' (required)' : ''}</label>
               <input id="perm-bldg" required={isReq('building_name')} value={buildingName} onChange={(e) => setBuildingName(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '120px' }}>
-              <label htmlFor="perm-suite">{isAnnualLicense ? 'Rack / Slot / Tag #' : 'Suite / Unit ID'}{isReq('suite_name') ? ' *' : ''} (required)</label>
+              <label htmlFor="perm-suite">{isAnnualLicense ? 'Rack / Slot / Tag #' : 'Suite / Unit ID'}{isReq('suite_name') ? ' (required)' : ''}</label>
               <input id="perm-suite" required={isReq('suite_name')} value={suiteName} onChange={(e) => setSuiteName(e.target.value)} />
             </div>
           </div>
@@ -609,12 +609,12 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
             <>
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 1, minWidth: '160px' }}>
-                  <label htmlFor="perm-parcel">Parcel Number{isReq('parcel_id') ? ' *' : ''} (required)</label>
+                  <label htmlFor="perm-parcel">Parcel Number{isReq('parcel_id') ? ' (required)' : ''}</label>
                   <input id="perm-parcel" required={isReq('parcel_id')} value={parcelId} onChange={(e) => setParcelId(e.target.value)} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: '180px' }}>
                   <div className="between" style={{ gap: '.5rem', marginBottom: '.25rem' }}>
-                    <label htmlFor="perm-owner" style={{ margin: 0 }}>Owner Name{isReq('owner_name') ? ' *' : ''} (required)</label>
+                    <label htmlFor="perm-owner" style={{ margin: 0 }}>Owner Name{isReq('owner_name') ? ' (required)' : ''}</label>
                     {(applicantName.trim() || initialContact.name) && ownerName.trim() !== (applicantName.trim() || initialContact.name) && (
                       <button
                         type="button"
@@ -629,7 +629,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                   <input id="perm-owner" autoComplete="name" required={isReq('owner_name')} value={ownerName} onChange={(e) => setOwnerName(e.target.value)} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: '150px' }}>
-                  <label htmlFor="perm-value">Estimated Project Value{isReq('estimated_value') ? ' *' : ''} (required)</label>
+                  <label htmlFor="perm-value">Estimated Project Value{isReq('estimated_value') ? ' (required)' : ''}</label>
                   <input id="perm-value" required={isReq('estimated_value')} placeholder="e.g. $15,000" value={estValue} onChange={(e) => setEstValue(e.target.value)} />
                 </div>
               </div>
@@ -666,7 +666,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                     <div style={{ marginBottom: '.75rem' }}>
                       <div className="between" style={{ marginBottom: '.25rem', gap: '.5rem', flexWrap: 'wrap' }}>
                         <label htmlFor="perm-contractor-select" style={{ margin: 0 }}>
-                          Select Registered Contractor{isReq('contractor_name') || isReq('contractor_license') ? ' *' : ''} (required)
+                          Select Registered Contractor{isReq('contractor_name') || isReq('contractor_license') ? ' (required)' : ''}
                         </label>
                         <button
                           type="button"
@@ -763,11 +763,11 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                       )}
                       <div className="row">
                         <div className="field" style={{ flex: 1, minWidth: '200px' }}>
-                          <label htmlFor="perm-contractor">Contractor Name{isReq('contractor_name') ? ' *' : ' (if applicable)'} (required)</label>
+                          <label htmlFor="perm-contractor">Contractor Name{isReq('contractor_name') ? ' (required)' : ' (if applicable)'}</label>
                           <input id="perm-contractor" required={isReq('contractor_name')} value={contractorName} onChange={(e) => setContractorName(e.target.value)} />
                         </div>
                         <div className="field" style={{ flex: 1, minWidth: '180px' }}>
-                          <label htmlFor="perm-license">Contractor State License #{isReq('contractor_license') ? ' *' : ''} (required)</label>
+                          <label htmlFor="perm-license">Contractor State License #{isReq('contractor_license') ? ' (required)' : ''}</label>
                           <input
                             id="perm-license"
                             required={isReq('contractor_license')}
@@ -813,7 +813,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
 
           <div className="field" style={{ marginBottom: '.85rem' }}>
             <label htmlFor="perm-desc">
-              {isAnnualLicense ? 'Vessel / Item Details (make, color, length, notes)' : 'Project Description / Scope of Work'}{isReq('project_description') ? ' *' : ''} (required)
+              {isAnnualLicense ? 'Vessel / Item Details (make, color, length, notes)' : 'Project Description / Scope of Work'}{isReq('project_description') ? ' (required)' : ''}
             </label>
             <textarea
               id="perm-desc"
