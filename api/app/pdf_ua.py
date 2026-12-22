@@ -16,10 +16,14 @@
 """Shared WeasyPrint PDF/UA-1 renderer for tagged, accessible platform-generated PDFs."""
 from __future__ import annotations
 
+import base64
 import html
+import logging
 import re
 import unicodedata
 from typing import Iterable, Sequence
+
+logger = logging.getLogger(__name__)
 
 # Unicode Mathematical Alphanumeric Symbols (U+1D400..U+1D7FF) and letterlike
 # italic/script characters (e.g. U+210E Planck constant 'ℎ' -> 'h') are not
@@ -56,6 +60,51 @@ def restricted_weasyprint_url_fetcher(url: str, *args, **kwargs):
 
 
 restricted_weasyprint_url_fetcher._fail_on_errors = False  # type: ignore[attr-defined]
+
+
+_PLACEHOLDER_ALTS = {
+    "", "alt", "alt text", "alternative text", "alternate text", "description", "diagram", "figure",
+    "graphic", "image", "img", "photo", "photograph", "picture", "screenshot", "untitled",
+}
+_FILE_NAME_ALT_RE = re.compile(
+    r"^(?:\S+\.(?:png|jpe?g|gif|webp|bmp|tiff?|svg|heic)|(?:img|dsc|dscn|image|photo|picture|screenshot)[-_ ]?\d+)$",
+    re.IGNORECASE,
+)
+
+
+def is_placeholder_alt(text: str | None) -> bool:
+    """True when image alt text is empty, a stock word or a file name, so it describes nothing."""
+    clean = " ".join(str(text or "").split()).strip(" .[]").lower()
+    return clean in _PLACEHOLDER_ALTS or bool(_FILE_NAME_ALT_RE.match(clean))
+
+
+NO_DESCRIPTION_ALT = "Image without a description"
+
+
+def qr_img_html(verify_url: str, alt: str, *, size_pt: int = 64) -> str:
+    """A QR code as an <img> with real alt text (WeasyPrint ignores labels on inline SVG). Empty on failure."""
+    try:
+        from reportlab.graphics import renderSVG
+        from reportlab.graphics.barcode import qr
+        from reportlab.graphics.shapes import Drawing
+
+        widget = qr.QrCodeWidget(verify_url)
+        x0, y0, x1, y1 = widget.getBounds()
+        drawing = Drawing(
+            size_pt, size_pt, transform=[size_pt / max(1.0, x1 - x0), 0, 0, size_pt / max(1.0, y1 - y0), 0, 0]
+        )
+        drawing.add(widget)
+        svg = renderSVG.drawToString(drawing)
+        if isinstance(svg, str):
+            svg = svg.encode("utf-8")
+        data = base64.b64encode(svg).decode("ascii")
+    except Exception:
+        logger.warning("Unable to draw verification QR code", exc_info=True)
+        return ""
+    return (
+        f'<img src="data:image/svg+xml;base64,{data}" alt="{esc(alt)}" '
+        f'style="width:{size_pt}pt;height:{size_pt}pt;flex-shrink:0;" />'
+    )
 
 
 def kv_table_html(rows: Iterable[tuple[str, object]], *, caption: str = "") -> str:

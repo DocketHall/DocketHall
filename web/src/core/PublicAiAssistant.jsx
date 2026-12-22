@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import BusyButton from './BusyButton.jsx';
 import { attachDialogA11y, scrollBehavior } from './a11y.js';
 import { aiHistoryPayload } from './aiHistory.js';
 import { formatApiError } from './api.js';
@@ -20,6 +21,15 @@ function SparkleIcon({ size = 16 }) {
   );
 }
 
+/** The answer as it should be read aloud: no Markdown punctuation or link addresses. */
+function speakable(markdown) {
+  return String(markdown || '')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`#>|]+/g, ' ')
+    .replace(/[ \t]+/g, ' ')
+    .trim();
+}
+
 export default function PublicAiAssistant({ activeTab = 'home', embedded = false }) {
   const [open, setOpen] = useState(embedded);
   const [status, setStatus] = useState({ loaded: false, enabled: false, configured: false });
@@ -30,6 +40,9 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
   const endRef = useRef(null);
   const panelRef = useRef(null);
   const launcherBtnRef = useRef(null);
+  const inputRef = useRef(null);
+  // Spoken status: each answer is read once, when it has finished arriving.
+  const [spoken, setSpoken] = useState('');
   const wasOpenRef = useRef(false);
   const streamAbortRef = useRef(null);
   useEffect(() => () => streamAbortRef.current?.abort(), []);
@@ -113,6 +126,9 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
     setInput('');
     setError('');
     setLoading(true);
+    setSpoken('Searching public records…');
+    // Starter questions disappear once used; keep focus in the conversation.
+    inputRef.current?.focus();
 
     const updateLastAssistant = (updater) => {
       setMessages((prev) => {
@@ -149,6 +165,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
       const decoder = new TextDecoder();
       let buf = '';
       let finalPayload = null;
+      let streamed = '';
       let streamErr = null;
 
       while (true) {
@@ -174,10 +191,12 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
           if (evName === 'status') {
             updateLastAssistant((m) => ({ ...m, statusText: payload.text || 'Searching public records…' }));
           } else if (evName === 'reset') {
+            streamed = '';
             updateLastAssistant((m) => ({ ...m, text: '' }));
           } else if (evName === 'delta') {
             const chunk = payload.text || '';
             if (chunk) {
+              streamed += chunk;
               updateLastAssistant((m) => ({ ...m, text: (m.text || '') + chunk, statusText: '' }));
             }
           } else if (evName === 'done') {
@@ -192,12 +211,9 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         throw new Error(streamErr);
       }
       const data = finalPayload || {};
-      updateLastAssistant((m) => ({
-        ...m,
-        text: data.reply || m.text || 'No response returned.',
-        statusText: '',
-        streaming: false,
-      }));
+      const answer = data.reply || streamed || 'No response returned.';
+      updateLastAssistant((m) => ({ ...m, text: answer, statusText: '', streaming: false }));
+      setSpoken(speakable(answer));
     } catch (err) {
       if (err?.name === 'AbortError' || streamAbortRef.current?.signal?.aborted) return;
       setMessages((prev) => {
@@ -207,6 +223,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         }
         return prev.map((m, i) => (i === prev.length - 1 ? { ...m, streaming: false, statusText: '' } : m));
       });
+      setSpoken('');
       setError(err.message || 'Unable to reach the assistant right now.');
     } finally {
       setLoading(false);
@@ -226,7 +243,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         <button
           ref={launcherBtnRef}
           type="button"
-          className="btn primary"
+          className="btn primary ai-launcher"
           onClick={() => setOpen(true)}
           aria-haspopup="dialog"
           aria-expanded={open}
@@ -236,7 +253,6 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
             alignItems: 'center',
             gap: '.45rem',
             borderRadius: '999px',
-            boxShadow: '0 8px 24px rgba(15, 41, 66, 0.28)',
             padding: '.6rem 1.05rem',
             fontWeight: 600,
           }}
@@ -249,7 +265,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
   }
 
   return (
-    <aside
+    <div
       ref={panelRef}
       role={embedded ? undefined : 'dialog'}
       aria-modal={embedded ? undefined : 'true'}
@@ -307,6 +323,8 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
               onClick={() => {
                 setMessages([]);
                 setError('');
+                setSpoken('');
+                inputRef.current?.focus();
               }}
               title="Clear conversation"
               style={{
@@ -350,8 +368,6 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
       </div>
 
       <div
-        aria-live="polite"
-        aria-relevant="additions"
         style={{
           flex: 1,
           overflowY: 'auto',
@@ -426,7 +442,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
                 {m.role === 'user' ? (
                   m.text
                 ) : m.streaming && !m.text ? (
-                  <div className="ai-thinking-bubble" role="status" aria-live="polite" style={{ padding: 0, background: 'transparent', border: 'none' }}>
+                  <div className="ai-thinking-bubble" style={{ padding: 0, background: 'transparent', border: 'none' }}>
                     <span className="ai-thinking-dots" aria-hidden="true">
                       <span />
                       <span />
@@ -476,13 +492,14 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         }}
       >
         <input
+          ref={inputRef}
           type="text"
           aria-label="Ask a question about city services"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask about city rules, upcoming meetings, permits, or events..."
           maxLength={2000}
-          disabled={loading}
+          readOnly={loading}
           style={{
             flex: 1,
             margin: 0,
@@ -492,14 +509,15 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
             border: '1px solid #64748b',
           }}
         />
-        <button
+        <BusyButton
           type="submit"
           className="btn primary"
-          disabled={loading || !input.trim()}
+          busy={loading}
+          unavailable={!input.trim()}
           style={{ padding: '.45rem .8rem', borderRadius: '8px', fontSize: '.84rem' }}
         >
           Send
-        </button>
+        </BusyButton>
       </form>
       <div
         style={{
@@ -513,6 +531,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
       >
         Responses are AI-generated from published city records for convenience only. Verify official rules, fees, and deadlines in the City Code or with City Hall.
       </div>
-    </aside>
+      <div className="sr-only" role="status" data-testid="public-ai-status">{spoken}</div>
+    </div>
   );
 }

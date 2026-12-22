@@ -27,6 +27,11 @@ import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 
 import { BlogCategoriesTab, BlogCommentsTab, BlogSettingsTab } from './BlogSecondaryTabs.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import FormError from '../../core/FormError.jsx';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { usePageTitle } from '../../core/pageTitle.js';
 
 const BLOG_TABS = ['posts', 'categories', 'comments', 'settings'];
 
@@ -88,6 +93,8 @@ const EMPTY_POST = {
   include_in_rss: true,
   comment_policy_override: 'inherit',
   notify_subscribers: false,
+  image_mode: '',
+  image_alt: '',
 };
 
 const BLOG_NOTIFICATION_EVENTS = [
@@ -118,11 +125,15 @@ function postToForm(p) {
     include_in_rss: Boolean(p.include_in_rss),
     comment_policy_override: p.comment_policy_override || 'inherit',
     notify_subscribers: Boolean(p.notify_on_publish),
+    image_mode: p.image_decorative ? 'decorative' : (p.image_alt ? 'describe' : ''),
+    image_alt: p.image_alt || '',
   };
 }
 
 function postPayload(form) {
   return {
+      image_alt: form.image_mode === 'describe' ? form.image_alt.trim() : '',
+      image_decorative: form.image_mode === 'decorative',
     category_id: Number(form.category_id),
     title: form.title.trim(),
     author_name: form.author_name.trim(),
@@ -166,6 +177,7 @@ function categoryPayload(form) {
 const ITEM_PATH_RE = /^\/app\/blog-manage\/(posts|categories)\/(\d+)$/;
 
 export default function BlogManagePage({ initialTab = '', initialItemId = null }) {
+  const keepRef = useKeepFocus();
   const [tab, setTab] = useUrlTab('blog-manage', BLOG_TABS, 'posts', initialTab);
   const [categories, setCategories] = useState([]);
   const [posts, setPosts] = useState([]);
@@ -188,12 +200,18 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
 
   const [postForm, setPostForm] = useState({ ...EMPTY_POST });
   const [editPostId, setEditPostId] = useState(null);
+  const postHeadingRef = useViewFocus(editPostId);
+  const [postError, setPostError] = useState(null);
+  useEffect(() => { setPostError(null); }, [editPostId]);
   const [editingPostObj, setEditingPostObj] = useState(null);
   const [postImageFile, setPostImageFile] = useState(null);
   const [postImageInputKey, setPostImageInputKey] = useState(0);
 
+  const [homeError, setHomeError] = useState(null);
+  const [categoryError, setCategoryError] = useState(null);
   const [catForm, setCatForm] = useState({ ...EMPTY_CATEGORY });
   const [editCatId, setEditCatId] = useState(null);
+  const catHeadingRef = useViewFocus(editCatId);
   const [editingCatObj, setEditingCatObj] = useState(null);
   const [catImageFile, setCatImageFile] = useState(null);
   const [catImageInputKey, setCatImageInputKey] = useState(0);
@@ -291,6 +309,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
 
   const handleSaveHomeBlogSettings = async (e) => {
     e.preventDefault();
+    setHomeError(null);
     setSavingHomeBlog(true);
     try {
       const saved = await api('/api/branding/home-text', {
@@ -310,7 +329,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
       setHomeBlogHeading(saved?.home_blog_heading || '');
       showToast('Main page blog display settings saved', 'ok');
     } catch (err) {
-      showToast(err.message, 'error');
+      setHomeError(err);
     } finally {
       setSavingHomeBlog(false);
     }
@@ -348,10 +367,11 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
 
   const handleSavePost = async (e) => {
     e.preventDefault();
+    setPostError(null);
     if (!postForm.title.trim()) return;
     const catId = Number(postForm.category_id);
     if (!catId) {
-      showToast('Create or select a blog category first', 'error');
+      setPostError({ message: 'Create or select a blog category first', detail: [{ loc: ['category_id'], msg: 'Create or select a blog category first' }] });
       return;
     }
     setSaving(true);
@@ -374,22 +394,25 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
       if (postImageFile && saved?.id) {
         const fd = new FormData();
         fd.append('file', postImageFile);
+        fd.append('image_alt', payload.image_alt);
+        fd.append('image_decorative', String(payload.image_decorative));
         try {
           await api(`/api/blog/posts/${saved.id}/image`, { method: 'POST', body: fd });
         } catch (err) {
           // The post itself exists now: keep editing it, so that saving again does not add a second one.
           setEditPostId(saved.id);
           setEditingPostObj(saved);
-          setPostForm(postToForm(saved));
+          // Keep the description typed for the picture that still has to be uploaded.
+          setPostForm({ ...postToForm(saved), image_mode: postForm.image_mode, image_alt: postForm.image_alt });
           loadPosts();
-          showToast(`The post was saved, but its image was not uploaded: ${err.message}. Save again to retry.`, 'error');
+          setPostError(`The post was saved, but its image was not uploaded: ${err.message}. Save again to retry.`);
           return;
         }
       }
       resetPostForm();
       await Promise.all([loadPosts(), loadCategories()]);
     } catch (err) {
-      showToast(err.message, 'error');
+      setPostError(err);
     } finally {
       setSaving(false);
     }
@@ -424,6 +447,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
 
   const handleSaveCategory = async (e) => {
     e.preventDefault();
+    setCategoryError(null);
     if (!catForm.name.trim()) return;
     setSaving(true);
     try {
@@ -452,14 +476,14 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
           setEditingCatObj(saved);
           setCatForm(categoryToForm(saved));
           loadCategories().catch(() => {});
-          showToast(`The category was saved, but its image was not uploaded: ${err.message}. Save again to retry.`, 'error');
+          setCategoryError(`The category was saved, but its image was not uploaded: ${err.message}. Save again to retry.`);
           return;
         }
       }
       resetCategoryForm();
       await Promise.all([loadCategories(), loadPosts()]);
     } catch (err) {
-      showToast(err.message, 'error');
+      setCategoryError(err);
     } finally {
       setSaving(false);
     }
@@ -502,8 +526,10 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
 
   const pendingCount = commentData.counts?.pending || 0;
 
+  usePageTitle(editPostId ? `Editing: ${postForm.title}` : { posts: 'Posts', categories: 'Categories', comments: 'Comments', settings: 'Settings' }[tab]);
+
   return (
-    <section id="section-blog-manage">
+    <section ref={keepRef} id="section-blog-manage">
       <div className="between" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>Blog &amp; Community Articles</h1>
         <div className="actions">
@@ -550,16 +576,17 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
       {tab === 'posts' && (
         <>
           <div className="card">
-            <h2>{editPostId ? 'Edit Blog Post' : 'Create Blog Post'}</h2>
+            <h2 ref={postHeadingRef} tabIndex={-1}>{editPostId ? 'Edit Blog Post' : 'Create Blog Post'}</h2>
             {categories.length === 0 ? (
               <p className="muted" style={{ margin: 0 }}>
                 Create a blog category first under the <strong>Categories &amp; Custom Headers</strong> tab before adding posts.
               </p>
             ) : (
               <form onSubmit={handleSavePost}>
+                <FormError error={postError} fields={{ title: 'blog-post-title', category_id: 'blog-post-cat', author_name: 'blog-post-author', lead_in: 'blog-post-lead', body: 'blog-post-body', tags_text: 'blog-post-tags', publish_at: 'blog-post-start', expires_at: 'blog-post-stop', comment_policy_override: 'blog-post-comments' }} />
                 <div className="row" style={{ marginBottom: '.75rem' }}>
                   <div className="field" style={{ flex: 2, minWidth: 230 }}>
-                    <label htmlFor="blog-post-title">Post Title *</label>
+                    <label htmlFor="blog-post-title">Post Title (required)</label>
                     <input
                       id="blog-post-title"
                       required
@@ -665,7 +692,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                       <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginTop: '.35rem' }}>
                         <img
                           src={`${editingPostObj.image_url}?v=${editingPostObj.updated_at || ''}`}
-                          alt={editingPostObj.title}
+                          alt={editingPostObj.image_alt || ''}
                           style={{ height: 48, width: 72, objectFit: 'cover', borderRadius: 4, border: '1px solid #cbd5e1' }}
                         />
                         <button
@@ -675,6 +702,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                             if (!(await confirmAction('Remove the cover image from this post?'))) return;
                             const updated = await api(`/api/blog/posts/${editingPostObj.id}/image`, { method: 'DELETE' });
                             setEditingPostObj(updated);
+                            setPostForm((f) => ({ ...f, image_mode: '', image_alt: '' }));
                             await loadPosts();
                             showToast('Cover image removed', 'ok');
                           }}
@@ -682,6 +710,33 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                           Remove Image
                         </button>
                       </div>
+                    )}
+                    {(postImageFile || editingPostObj?.has_image) && (
+                      <fieldset style={{ border: 'none', padding: 0, margin: '.5rem 0 0' }}>
+                        <legend style={{ fontSize: '.85rem', fontWeight: 600 }}>Cover image for screen reader users (required)</legend>
+                        <label className="checkbox-row">
+                          <input type="radio" name="blog-img-mode" required style={{ width: 'auto' }} checked={postForm.image_mode === 'describe'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'describe' }))} />
+                          <span>Describe this image</span>
+                        </label>
+                        <label className="checkbox-row">
+                          <input type="radio" name="blog-img-mode" required style={{ width: 'auto' }} checked={postForm.image_mode === 'decorative'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'decorative' }))} />
+                          <span>Decorative (adds no information)</span>
+                        </label>
+                        {postForm.image_mode === 'describe' && (
+                          <div className="field" style={{ marginTop: '.25rem' }}>
+                            <label htmlFor="blog-post-img-alt">Image description (required)</label>
+                            <input
+                              id="blog-post-img-alt"
+                              data-field="image_alt"
+                              required
+                              maxLength={500}
+                              placeholder="What the picture shows, including any text in it"
+                              value={postForm.image_alt}
+                              onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, image_alt: value })); }}
+                            />
+                          </div>
+                        )}
+                      </fieldset>
                     )}
                   </div>
 
@@ -754,9 +809,9 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                 </div>
 
                 <div className="actions">
-                  <button type="submit" className="btn primary" disabled={saving}>
+                  <BusyButton type="submit" className="btn primary" busy={saving}>
                     {saving ? 'Saving…' : (editPostId ? 'Save Changes' : (postForm.is_published ? 'Save & Publish Post' : 'Save Draft'))}
-                  </button>
+                  </BusyButton>
                   {editPostId && (
                     <button type="button" className="btn" onClick={resetPostForm}>
                       Cancel
@@ -917,10 +972,11 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
 
       {tab === 'categories' && (
         <BlogCategoriesTab
+          headingRef={catHeadingRef}
           categories={categories} editCatId={editCatId}
           catForm={catForm} setCatForm={setCatForm}
           COMMENT_POLICY_OPTIONS={COMMENT_POLICY_OPTIONS} RSS_POLICY_OPTIONS={RSS_POLICY_OPTIONS}
-          POLICY_LABELS={POLICY_LABELS} saving={saving} handleSaveCategory={handleSaveCategory}
+          POLICY_LABELS={POLICY_LABELS} saving={saving} handleSaveCategory={handleSaveCategory} formError={categoryError}
           resetCategoryForm={resetCategoryForm} catImageInputKey={catImageInputKey}
           setCatImageFile={setCatImageFile} editingCatObj={editingCatObj} setEditingCatObj={setEditingCatObj}
           loadCategories={loadCategories} loadPosts={loadPosts} loadComments={loadComments}
@@ -940,7 +996,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
           homeBlogStyle={homeBlogStyle} setHomeBlogStyle={setHomeBlogStyle}
           homeBlogPosition={homeBlogPosition} setHomeBlogPosition={setHomeBlogPosition}
           homeBlogHeading={homeBlogHeading} setHomeBlogHeading={setHomeBlogHeading}
-          savingHomeBlog={savingHomeBlog} handleSaveHomeBlogSettings={handleSaveHomeBlogSettings}
+          savingHomeBlog={savingHomeBlog} handleSaveHomeBlogSettings={handleSaveHomeBlogSettings} formError={homeError}
           events={BLOG_NOTIFICATION_EVENTS}
         />
       )}

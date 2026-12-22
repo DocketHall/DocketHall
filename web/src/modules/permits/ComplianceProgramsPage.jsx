@@ -23,6 +23,11 @@ import ModalDialog from '../../core/ModalDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import { changedFields } from './useRecordForm.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import FormError from '../../core/FormError.jsx';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { usePageTitle } from '../../core/pageTitle.js';
 
 const COMPLIANCE_TABS = ['directory', 'add'];
 
@@ -95,7 +100,7 @@ function RecordInspectionDialog({ program, onClose, onSaved }) {
         <h2 id="record-inspection-title" style={{ marginTop: 0 }}>Record Inspection</h2>
         <p className="muted" style={{ marginTop: 0 }}>{program.program_type} — {program.property_address}</p>
         <div className="field" style={{ marginBottom: '.65rem' }}>
-          <label htmlFor="record-inspection-result">Result *</label>
+          <label htmlFor="record-inspection-result">Result (required)</label>
           <select id="record-inspection-result" required value={form.result} onChange={set('result')}>
             <option value="">Choose a result…</option>
             <option value="passed">Passed</option>
@@ -106,7 +111,7 @@ function RecordInspectionDialog({ program, onClose, onSaved }) {
         </div>
         <div className="row" style={{ marginBottom: '.65rem' }}>
           <div className="field" style={{ flex: 1, minWidth: 150 }}>
-            <label htmlFor="record-inspection-date">Inspection Date *</label>
+            <label htmlFor="record-inspection-date">Inspection Date (required)</label>
             <input id="record-inspection-date" type="date" required max={todayIso()} value={form.inspected_date} onChange={set('inspected_date')} />
           </div>
           <div className="field" style={{ flex: 1, minWidth: 150 }}>
@@ -121,7 +126,7 @@ function RecordInspectionDialog({ program, onClose, onSaved }) {
         {error && <div className="error-msg" role="alert">{error}</div>}
         <div className="actions" style={{ justifyContent: 'flex-end' }}>
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save Result'}</button>
+          <BusyButton type="submit" className="btn primary" busy={busy}>{busy ? 'Saving…' : 'Save Result'}</BusyButton>
         </div>
       </form>
     </ModalDialog>
@@ -129,6 +134,7 @@ function RecordInspectionDialog({ program, onClose, onSaved }) {
 }
 
 export default function ComplianceProgramsPage({ initialTab = '' }) {
+  const keepRef = useKeepFocus();
   const [items, setItems] = useState([]);
   const [tab, setTab] = useUrlTab('compliance-programs', COMPLIANCE_TABS, 'directory', initialTab);
   const [q, setQ] = useState('');
@@ -136,6 +142,9 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
   const [statusFilter, setStatusFilter] = useState('');
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [editId, setEditId] = useState(null);
+  const editHeadingRef = useViewFocus(editId);
+  const [saveError, setSaveError] = useState(null);
+  useEffect(() => { setSaveError(null); }, [editId]);
   const [original, setOriginal] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -170,6 +179,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
 
   const save = async (e) => {
     e.preventDefault();
+    setSaveError(null);
     if (!form.property_address.trim()) return;
     setBusy(true);
     try {
@@ -199,7 +209,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
       setTab('directory');
       await load();
     } catch (err) {
-      showToast(err.message, 'error');
+      setSaveError(err);
     } finally {
       setBusy(false);
     }
@@ -208,8 +218,10 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
   const overdueCount = items.filter((i) => i.due_status === 'overdue').length;
   const dueSoonCount = items.filter((i) => i.due_status === 'due_soon').length;
 
+  usePageTitle(editId ? `Editing: ${form.property_address}` : { directory: 'Registered Properties', add: 'Register Property' }[tab]);
+
   return (
-    <section id="section-compliance-programs">
+    <section ref={keepRef} id="section-compliance-programs">
       <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
         <div>
           <h1 style={{ margin: 0 }}>Rental &amp; Fire Recurring Compliance Programs</h1>
@@ -249,8 +261,9 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
 
       {tab === 'add' && (
       <div className="card">
-        <h2>{editId ? 'Edit Compliance Program' : 'Register Property for Recurring Inspection'}</h2>
+        <h2 ref={editHeadingRef} tabIndex={-1}>{editId ? 'Edit Compliance Program' : 'Register Property for Recurring Inspection'}</h2>
         <form onSubmit={save}>
+          <FormError error={saveError} fields={{ program_type: 'cp-type', property_address: 'cp-addr', parcel_id: 'cp-parcel', unit_count: 'cp-units', owner_name: 'cp-owner', local_agent_name: 'cp-agent', local_agent_phone: 'cp-phone', local_agent_email: 'cp-email', cycle_months: 'cp-cycle', last_inspected_date: 'cp-last', next_inspection_date: 'cp-next', status: 'cp-status', inspector: 'cp-insp', certificate_number: 'cp-cert', notes: 'cp-notes' }} />
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 1, minWidth: 180 }}>
               <label htmlFor="cp-type">Program Type</label>
@@ -259,7 +272,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
               </select>
             </div>
             <div className="field" style={{ flex: 2, minWidth: 210 }}>
-              <label htmlFor="cp-addr">Property Address *</label>
+              <label htmlFor="cp-addr">Property Address (required)</label>
               <input id="cp-addr" required placeholder="e.g. 312 Cedar Lane" value={form.property_address} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, property_address: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 120 }}>
@@ -336,9 +349,9 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
           </div>
 
           <div className="actions">
-            <button type="submit" className="btn primary" disabled={busy}>
+            <BusyButton type="submit" className="btn primary" busy={busy}>
               {busy ? 'Saving…' : (editId ? 'Save Program' : 'Add Program')}
-            </button>
+            </BusyButton>
             {editId && (
               <button type="button" className="btn" onClick={() => { setEditId(null); setForm({ ...EMPTY_FORM }); setTab('directory'); }}>
                 Cancel

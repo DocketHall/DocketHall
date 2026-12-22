@@ -42,7 +42,7 @@ describe('CalendarPublicTab', () => {
   const reservationLookup = async (over) => {
     routes['/api/calendar/reservations/public-lookup'] = reply({ id: 9, reservation_number: 'RES-9', facility_name: 'Hall', event_date: '2099-02-03', status: 'approved', payment_status: 'unpaid', fee_amount: '$50.00', ...over });
     render(<CalendarPublicTab />);
-    fireEvent.change(await screen.findByLabelText('Reservation number'), { target: { value: 'RES-9' } });
+    fireEvent.change(await screen.findByLabelText('Reservation number (required)'), { target: { value: 'RES-9' } });
     fireEvent.click(screen.getByRole('button', { name: 'Check Status' }));
     await screen.findByText('RES-9');
   };
@@ -111,7 +111,7 @@ describe('CalendarPublicTab', () => {
     routes['/api/calendar/programs/registrations/public-lookup'] = reply({ id: 6, registration_number: 'REG-6', program_title: 'Camp', status: 'confirmed', payment_status: 'unpaid', fee_amount: '$20.00' });
     render(<CalendarPublicTab />);
     expect(await screen.findByText('Full (Waitlist open)')).toBeInTheDocument();
-    const input = screen.getByLabelText('Registration number');
+    const input = screen.getByLabelText('Registration number (required)');
     fireEvent.change(input, { target: { value: 'REG-6' } });
     fireEvent.submit(input.closest('form'));
     expect(await screen.findByRole('button', { name: 'Pay Registration Fee Online ($20.00)' })).toBeInTheDocument();

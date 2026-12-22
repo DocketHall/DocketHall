@@ -36,7 +36,7 @@ class SecurityAuditRound19StaticGuards(unittest.TestCase):
         self.assertIn("_MAX_CELL_CHARS = 1000", src)
 
         tree = ast.parse(src)
-        for fn_name in ("_extract_docx_paragraphs", "_render_xlsx_body_html", "_render_pptx_body_html"):
+        for fn_name in ("_render_docx_body_html", "_render_xlsx_body_html", "_render_pptx_body_html"):
             fn = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == fn_name)
             fn_src = ast.get_source_segment(src, fn) or ""
             self.assertIn("_validate_zip_archive_budget(data)", fn_src, f"Missing zip budget check in {fn_name}")

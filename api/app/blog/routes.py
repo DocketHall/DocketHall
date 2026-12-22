@@ -22,7 +22,7 @@ import os
 import re
 import uuid
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from psycopg.types.json import Jsonb
@@ -409,8 +409,8 @@ def create_post(
             "INSERT INTO blog_posts "
             "(category_id, slug, title, lead_in, body, tags, author_name, is_featured, "
             " is_published, publish_at, expires_at, include_in_rss, comment_policy_override, created_by, "
-            " pending_announcement) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            " pending_announcement, image_alt, image_decorative) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
             (
                 body.category_id,
                 slug,
@@ -427,6 +427,8 @@ def create_post(
                 body.comment_policy_override,
                 user["username"],
                 pending,
+                body.image_alt.strip(),
+                body.image_decorative,
             ),
         ).fetchone()[0]
         full_row = conn.execute(
@@ -503,6 +505,8 @@ def update_post(
             "expires_at = CASE WHEN %s THEN %s ELSE expires_at END, "
             "include_in_rss = COALESCE(%s, include_in_rss), "
             "comment_policy_override = COALESCE(%s, comment_policy_override), "
+            "image_alt = COALESCE(%s, image_alt), "
+            "image_decorative = COALESCE(%s, image_decorative), "
             "updated_at = now() "
             "WHERE id = %s",
             (
@@ -519,6 +523,8 @@ def update_post(
                 exp_date,
                 rss_val,
                 body.comment_policy_override,
+                body.image_alt.strip() if body.image_alt is not None else None,
+                body.image_decorative,
                 post_id,
             ),
         )
@@ -570,6 +576,8 @@ def delete_post(post_id: int, user: dict = Depends(require_permission("blog.mana
 async def upload_post_image(
     post_id: int,
     file: UploadFile = File(...),
+    image_alt: str | None = Form(default=None, max_length=500),
+    image_decorative: bool | None = Form(default=None),
     user: dict = Depends(require_permission("blog.manage")),
 ):
     """Upload a featured cover image for a blog post."""
@@ -594,9 +602,17 @@ async def upload_post_image(
                     raise HTTPException(status_code=404, detail="Blog post not found")
                 old_key = locked[0]
                 conn.execute(
-                    "UPDATE blog_posts SET image_key = %s, image_filename = %s, updated_at = now() WHERE id = %s",
+                    "UPDATE blog_posts SET image_key = %s, image_filename = %s, updated_at = now(), "
+                    # A replaced picture needs a new description; a first one keeps what was just saved.
+                    "image_alt = CASE WHEN image_key = '' THEN image_alt ELSE '' END, "
+                    "image_decorative = image_decorative AND image_key = '' WHERE id = %s",
                     (obj_key, orig, post_id),
                 )
+                if image_alt is not None or image_decorative is not None:
+                    conn.execute(
+                        "UPDATE blog_posts SET image_alt = %s, image_decorative = %s WHERE id = %s",
+                        ((image_alt or "").strip(), bool(image_decorative), post_id),
+                    )
                 full_row = conn.execute(
                     sql.SQL(
                         "SELECT {} FROM blog_posts p "
@@ -623,7 +639,8 @@ def delete_post_image(post_id: int, user: dict = Depends(require_permission("blo
             raise HTTPException(status_code=404, detail="Blog post not found")
         old_key = existing[0]
         conn.execute(
-            "UPDATE blog_posts SET image_key = '', image_filename = '', updated_at = now() WHERE id = %s",
+            "UPDATE blog_posts SET image_key = '', image_filename = '', image_alt = '', image_decorative = FALSE, "
+            "updated_at = now() WHERE id = %s",
             (post_id,),
         )
         full_row = conn.execute(

@@ -31,6 +31,7 @@ from ..blog_utils import validate_optional_email
 from ..civic_time import city_today
 from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
 from ..db import pool
+from ..field_errors import field_error
 from ..registry import is_public_card_enabled, require_public_card_enabled
 from ..integrations import send_notification_email
 
@@ -451,7 +452,7 @@ def _row_to_wo(r) -> dict:
 def _create_work_order_row(conn, body: WorkOrderIn) -> dict:
     desc = body.description.strip()
     if not desc:
-        raise HTTPException(status_code=400, detail="Description is required")
+        raise field_error("Description is required", "description")
     prio = body.priority.strip().lower()
     if prio not in WO_PRIORITIES:
         prio = "normal"

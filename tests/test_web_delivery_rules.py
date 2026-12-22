@@ -48,6 +48,12 @@ class WebDeliveryRulesTest(unittest.TestCase):
                 self.assertEqual(policy["object-src"], ["'none'"])
                 self.assertEqual(policy["frame-ancestors"], ["'self'"])
 
+    def test_public_document_archive_reaches_the_api(self):
+        for conf in ("nginx.conf", "nginx.demo.conf"):
+            with self.subTest(conf=conf):
+                text = (WEB / conf).read_text(encoding="utf-8")
+                self.assertRegex(text, r"location (~ \^/api/\([^)]*\bpdf\b[^)]*\)/|/api/) \{")
+
     def test_sticky_panels_clear_the_workspace_header(self):
         css = (WEB / "app.css").read_text(encoding="utf-8")
         header = float(re.search(r"scroll-padding-top:\s*([\d.]+)rem", css).group(1))

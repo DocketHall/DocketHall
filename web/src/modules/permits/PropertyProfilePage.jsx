@@ -24,6 +24,11 @@ import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { permitStatusBadge } from './MyPermitsPage.jsx';
 import ParcelAutocompleteInput from './ParcelAutocompleteInput.jsx';
 import { changedFields } from './useRecordForm.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import FormError from '../../core/FormError.jsx';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { usePageTitle } from '../../core/pageTitle.js';
 
 const TILE_SIZE = 256;
 const GEOCODE_DELAY_MS = 800;
@@ -48,6 +53,13 @@ function latToWorldY(lat, zoom) {
   const clamped = Math.max(-85.0511, Math.min(85.0511, lat));
   const rad = (clamped * Math.PI) / 180;
   return ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * (2 ** zoom) * TILE_SIZE;
+}
+
+/** Status as a glyph and words, so map pins do not rely on colour alone (WCAG 1.4.1). */
+function parcelStatus(p) {
+  if (p.open_code_cases > 0) return { glyph: '!', label: 'open code case' };
+  if (p.active_permits > 0) return { glyph: 'P', label: 'active permit' };
+  return { glyph: '✓', label: 'clear' };
 }
 
 function ParcelTileMap({ centerLat, centerLon, zoom, onZoomChange, pins, selectedId, onSelectPin }) {
@@ -98,7 +110,7 @@ function ParcelTileMap({ centerLat, centerLon, zoom, onZoomChange, pins, selecte
             <button
               key={p.id}
               type="button"
-              title={`${p.parcel_id} — ${p.address}`}
+              title={`${p.parcel_id} — ${p.address} (${parcelStatus(p).label})`}
               aria-pressed={isSel}
               onClick={() => onSelectPin(p)}
               style={{
@@ -115,9 +127,15 @@ function ParcelTileMap({ centerLat, centerLon, zoom, onZoomChange, pins, selecte
                 cursor: 'pointer',
                 padding: 0,
                 zIndex: isSel ? 10 : 5,
+                color: '#fff',
+                fontSize: '.8rem',
+                fontWeight: 700,
+                lineHeight: 1,
               }}
-              aria-label={`Select parcel ${p.parcel_id} ${p.address}`}
-            />
+              aria-label={`Select parcel ${p.parcel_id} ${p.address} (${parcelStatus(p).label})`}
+            >
+              <span aria-hidden="true">{parcelStatus(p).glyph}</span>
+            </button>
           );
         })}
       </div>
@@ -133,6 +151,9 @@ function ParcelTileMap({ centerLat, centerLon, zoom, onZoomChange, pins, selecte
 }
 
 export default function PropertyProfilePage({ onNavigate, initialParcel = '', initialAddress = '' }) {
+  const keepRef = useKeepFocus();
+  const [surveyError, setSurveyError] = useState(null);
+  const [parcelError, setParcelError] = useState(null);
   const [parcels, setParcels] = useState([]);
   const [mapParcels, setMapParcels] = useState([]);
   const [parcelsError, setParcelsError] = useState('');
@@ -149,6 +170,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
   const [parcelId, setParcelId] = useState(initialParcel);
   const [address, setAddress] = useState(initialAddress);
   const [profile, setProfile] = useState(null);
+  const profileHeadingRef = useViewFocus(profile?.parcel?.parcel_id);
   const [showSurveyForm, setShowSurveyForm] = useState(false);
   const [surveyType, setSurveyType] = useState('boundary');
   const [surveyDate, setSurveyDate] = useState('');
@@ -158,6 +180,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
   const [surveyBusy, setSurveyBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [editingParcel, setEditingParcel] = useState(null);
+  const parcelHeadingRef = useViewFocus(editingParcel ? editingParcel.original?.parcel_id || 'new' : null);
   const [savingParcel, setSavingParcel] = useState(false);
   const [showSavedList, setShowSavedList] = useState(false);
   const [parcelFilter, setParcelFilter] = useState('');
@@ -177,10 +200,11 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
 
   async function saveParcel(e) {
     e.preventDefault();
+    setParcelError(null);
     if (!editingParcel) return;
     const pid = (editingParcel.parcel_id || '').trim();
     if (!pid) {
-      showToast('Parcel ID is required', 'error');
+      setParcelError({ message: 'Parcel ID is required', detail: [{ loc: ['parcel_id'], msg: 'Parcel ID is required' }] });
       return;
     }
     const { original, ...values } = editingParcel;
@@ -202,7 +226,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
       loadParcels();
       loadProfile(saved.parcel_id || '', saved.address || '');
     } catch (err) {
-      showToast(err.message || 'Failed to save parcel', 'error');
+      setParcelError(err);
     } finally {
       setSavingParcel(false);
     }
@@ -317,8 +341,10 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
     }
   }, [initialParcel, initialAddress, loadProfile]);
 
+  usePageTitle(profile?.parcel ? profile.parcel.address || `Parcel ${profile.parcel.parcel_id}` : null);
+
   return (
-    <section id="section-properties">
+    <section ref={keepRef} id="section-properties">
         <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
           <div>
             <h1 style={{ margin: 0 }}>Property &amp; Parcel Profile</h1>
@@ -461,6 +487,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                         <button
                           key={mp.id}
                           type="button"
+                          aria-pressed={Boolean(isSel)}
                           onClick={() => {
                             setSelectedMapParcelId(mp.id);
                             setParcelId(mp.parcel_id || '');
@@ -479,7 +506,8 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontWeight: 600, fontSize: '.86rem', color: '#0f172a' }}>
-                            <span style={{ width: 9, height: 9, borderRadius: '50%', background: dotColor, flexShrink: 0 }} />
+                            <span aria-hidden="true" style={{ width: 16, height: 16, borderRadius: '50%', background: dotColor, color: '#fff', fontSize: '.7rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{parcelStatus(mp).glyph}</span>
+                            <span className="sr-only">{parcelStatus(mp).label}: </span>
                             <span>{mp.address || mp.parcel_id}</span>
                           </div>
                           <div className="muted" style={{ fontSize: '.76rem' }}>
@@ -504,7 +532,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                 <p id="parcel-map-summary" className="sr-only">
                   GeoJSON parcel map displaying {geojsonFeatures.length} parcel feature{geojsonFeatures.length === 1 ? '' : 's'}.
                 </p>
-                <svg role="img" aria-label="GeoJSON parcel map" aria-describedby="parcel-map-summary" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: '#f8fafc', border: '1px solid #64748b', borderRadius: 8 }}>
+                <svg role="group" aria-label="GeoJSON parcel map" aria-describedby="parcel-map-summary" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: '#f8fafc', border: '1px solid #64748b', borderRadius: 8 }}>
                   <title>GeoJSON parcel map ({geojsonFeatures.length} parcel{geojsonFeatures.length === 1 ? '' : 's'})</title>
                   {geojsonFeatures.map((f, idx) => {
                     const rings = f.geometry?.type === 'Polygon' ? f.geometry.coordinates : (f.geometry?.type === 'MultiPolygon' ? f.geometry.coordinates.flat() : []);
@@ -559,7 +587,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                         key={mp.id}
                         role="button"
                         tabIndex={0}
-                        aria-label={`Open parcel ${mp.parcel_id || ''} ${mp.address || ''}`.trim()}
+                        aria-label={`Open parcel ${mp.parcel_id || ''} ${mp.address || ''} (${parcelStatus(mp).label})`}
                         style={{ cursor: 'pointer' }}
                         onClick={selectParcel}
                         onKeyDown={(e) => {
@@ -569,8 +597,11 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                           }
                         }}
                       >
-                        <circle cx={cx} cy={cy} r="9" fill={fill} stroke="#fff" strokeWidth="2" />
-                        <text x={cx} y={cy + 20} textAnchor="middle" fontSize="9" fill="#334155">
+                        <circle aria-hidden="true" cx={cx} cy={cy} r="9" fill={fill} stroke="#fff" strokeWidth="2" />
+                        <text aria-hidden="true" x={cx} y={cy + 4} textAnchor="middle" fontSize="11" fontWeight="700" fill="#fff">
+                          {parcelStatus(mp).glyph}
+                        </text>
+                        <text aria-hidden="true" x={cx} y={cy + 20} textAnchor="middle" fontSize="9" fill="#334155">
                           {mp.parcel_id}
                         </text>
                         <title>{`${mp.parcel_id} — ${mp.address} (Permits: ${mp.active_permits}, Code: ${mp.open_code_cases})`}</title>
@@ -581,7 +612,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                 </>
               )}
               <div className="muted" style={{ fontSize: '.8rem', marginTop: '.4rem' }}>
-                Showing: <strong>{mapQuery}</strong>. Click any parcel to focus the map and open its Property &amp; Parcel Profile. Colors: Green = clear, Blue = active permits, Red = open code enforcement.
+                Showing: <strong>{mapQuery}</strong>. Click any parcel to focus the map and open its Property &amp; Parcel Profile. Pins: ✓ (green) = clear, P (blue) = active permits, ! (red) = open code enforcement.
                 {mapView === 'map' && ' Addresses without saved coordinates are looked up with OpenStreetMap, an outside service, which receives the address.'}
               </div>
             </div>
@@ -629,9 +660,9 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
               }}
             />
           </div>
-          <button type="submit" className="btn primary" disabled={loading || (!parcelId.trim() && !address.trim())}>
+          <BusyButton type="submit" className="btn primary" busy={loading || (!parcelId.trim() && !address.trim())}>
             {loading ? 'Loading…' : 'Open Property Profile'}
-          </button>
+          </BusyButton>
           <button
             type="button"
             className="btn"
@@ -740,13 +771,14 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
 
       {editingParcel && (
         <form className="card" onSubmit={saveParcel}>
+          <FormError error={parcelError} fields={{ parcel_id: 'propertyprofilepage-parcel-id', address: 'propertyprofilepage-street-address', owner_name: 'propertyprofilepage-owner-name', zoning_district: 'propertyprofilepage-zoning-district', lot: 'propertyprofilepage-lot', block: 'propertyprofilepage-block', section: 'propertyprofilepage-section', notes: 'propertyprofilepage-notes' }} />
           <div className="between" style={{ marginBottom: '.65rem' }}>
-            <h2 style={{ margin: 0 }}>{editingParcel.original ? 'Edit Property / Parcel' : 'Register Property / Parcel'}</h2>
+            <h2 ref={parcelHeadingRef} tabIndex={-1} style={{ margin: 0 }}>{editingParcel.original ? 'Edit Property / Parcel' : 'Register Property / Parcel'}</h2>
             <button type="button" className="btn sm" onClick={() => setEditingParcel(null)}>Cancel</button>
           </div>
           <div className="row" style={{ marginBottom: '.55rem' }}>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
-              <label htmlFor="propertyprofilepage-parcel-id">Parcel ID *</label>
+              <label htmlFor="propertyprofilepage-parcel-id">Parcel ID (required)</label>
               <input id="propertyprofilepage-parcel-id"
                 required
                 value={editingParcel.parcel_id}
@@ -801,9 +833,9 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
             />
           </div>
           <div className="actions">
-            <button type="submit" className="btn primary sm" disabled={savingParcel}>
+            <BusyButton type="submit" className="btn primary sm" busy={savingParcel}>
               {savingParcel ? 'Saving…' : 'Save Property'}
-            </button>
+            </BusyButton>
             <button type="button" className="btn sm" onClick={() => setEditingParcel(null)}>Cancel</button>
           </div>
         </form>
@@ -814,7 +846,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
           <div className="card" style={{ overflow: 'visible' }}>
             <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem' }}>
               <div>
-                <h2 style={{ margin: 0 }}>{profile.parcel.address || `Parcel ${profile.parcel.parcel_id}`}</h2>
+                <h2 ref={profileHeadingRef} tabIndex={-1} style={{ margin: 0 }}>{profile.parcel.address || `Parcel ${profile.parcel.parcel_id}`}</h2>
                 <div className="muted" style={{ fontSize: '.88rem', marginTop: 4 }}>
                   Parcel ID: <strong>{profile.parcel.parcel_id || '—'}</strong>
                   {profile.parcel.owner_name && <> · Owner: <strong>{profile.parcel.owner_name}</strong></>}
@@ -902,6 +934,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                 style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.75rem', marginBottom: '.85rem' }}
                 onSubmit={async (e) => {
                   e.preventDefault();
+                  setSurveyError(null);
                   if (!surveyFile) return;
                   setSurveyBusy(true);
                   try {
@@ -920,16 +953,17 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                     loadProfile(profile.parcel.parcel_id, profile.parcel.address);
                     showToast('Historical survey uploaded', 'ok');
                   } catch (err) {
-                    showToast(err.message, 'error');
+                    setSurveyError(err);
                   } finally {
                     setSurveyBusy(false);
                   }
                 }}
               >
+                <FormError error={surveyError} />
                 <div className="row" style={{ marginBottom: '.5rem' }}>
                   <div className="field" style={{ flex: 1, minWidth: 150 }}>
                     <label htmlFor="propertyprofilepage-survey-type">Survey Type</label>
-                    <select id="propertyprofilepage-survey-type" value={surveyType} onChange={(e) => setSurveyType(e.target.value)}>
+                    <select id="propertyprofilepage-survey-type" name="survey_type" value={surveyType} onChange={(e) => setSurveyType(e.target.value)}>
                       <option value="boundary">Boundary</option>
                       <option value="topographic">Topographic</option>
                       <option value="as_built">As-Built</option>
@@ -939,25 +973,25 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                   </div>
                   <div className="field" style={{ flex: 1, minWidth: 140 }}>
                     <label htmlFor="propertyprofilepage-survey-date">Survey Date</label>
-                    <input id="propertyprofilepage-survey-date" type="date" value={surveyDate} onChange={(e) => setSurveyDate(e.target.value)} />
+                    <input id="propertyprofilepage-survey-date" type="date" name="survey_date" value={surveyDate} onChange={(e) => setSurveyDate(e.target.value)} />
                   </div>
                   <div className="field" style={{ flex: 1, minWidth: 160 }}>
                     <label htmlFor="propertyprofilepage-surveyor-firm">Surveyor / Firm</label>
-                    <input id="propertyprofilepage-surveyor-firm" placeholder="e.g. Northwoods Surveying" value={surveyorName} onChange={(e) => setSurveyorName(e.target.value)} />
+                    <input id="propertyprofilepage-surveyor-firm" placeholder="e.g. Northwoods Surveying" name="surveyor_name" value={surveyorName} onChange={(e) => setSurveyorName(e.target.value)} />
                   </div>
                 </div>
                 <div className="row" style={{ alignItems: 'flex-end' }}>
                   <div className="field" style={{ flex: 2, minWidth: 180 }}>
                     <label htmlFor="propertyprofilepage-notes-optional">Notes (optional)</label>
-                    <input id="propertyprofilepage-notes-optional" placeholder="e.g. 2019 lot line & impervious calc" value={surveyNotes} onChange={(e) => setSurveyNotes(e.target.value)} />
+                    <input id="propertyprofilepage-notes-optional" placeholder="e.g. 2019 lot line & impervious calc" name="notes" value={surveyNotes} onChange={(e) => setSurveyNotes(e.target.value)} />
                   </div>
                   <div className="field" style={{ flex: 1, minWidth: 180 }}>
-                    <label htmlFor="propertyprofilepage-survey-pdf-file">Survey PDF / File *</label>
+                    <label htmlFor="propertyprofilepage-survey-pdf-file">Survey PDF / File (required)</label>
                     <input id="propertyprofilepage-survey-pdf-file" type="file" required onChange={(e) => setSurveyFile(e.target.files?.[0] || null)} />
                   </div>
-                  <button type="submit" className="btn sm primary" disabled={surveyBusy || !surveyFile}>
+                  <BusyButton type="submit" className="btn sm primary" busy={surveyBusy || !surveyFile}>
                     {surveyBusy ? 'Uploading…' : 'Save Survey'}
-                  </button>
+                  </BusyButton>
                 </div>
               </form>
             )}

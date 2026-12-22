@@ -18,6 +18,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 
 const fmtMoney = (cents) =>
   `$${((Number(cents) || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -38,6 +40,7 @@ const DEFAULT_LEDGER_CFG = {
 };
 
 export default function PermitsReportsPage({ onNavigate }) {
+  const keepRef = useKeepFocus();
   const currentYear = new Date().getFullYear();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -174,9 +177,9 @@ export default function PermitsReportsPage({ onNavigate }) {
 
   if (loadError) {
     return (
-      <section id="section-permits-reports">
+      <section ref={keepRef} id="section-permits-reports">
         <div className="card error-msg" role="alert">
-          {loadError} <button type="button" className="btn sm" onClick={load} disabled={loading}>Try Again</button>
+          {loadError} <BusyButton type="button" className="btn sm" onClick={load} busy={loading}>Try Again</BusyButton>
         </div>
       </section>
     );
@@ -184,7 +187,7 @@ export default function PermitsReportsPage({ onNavigate }) {
 
   if (loading || !data) {
     return (
-      <section id="section-permits-reports">
+      <section ref={keepRef} id="section-permits-reports">
         <div className="card"><p className="muted">Loading operational &amp; revenue dashboard…</p></div>
       </section>
     );
@@ -194,7 +197,7 @@ export default function PermitsReportsPage({ onNavigate }) {
   const maxMonth = Math.max(1, ...(p.by_month || []).map((m) => m.count));
 
   return (
-    <section id="section-permits-reports">
+    <section ref={keepRef} id="section-permits-reports">
       <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
         <div>
           <h1 style={{ margin: 0 }}>Operational Reporting &amp; Revenue Dashboard</h1>
@@ -296,7 +299,7 @@ export default function PermitsReportsPage({ onNavigate }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '1rem' }}>
         <div className="card" style={{ margin: 0 }}>
-          <h3 style={{ marginTop: 0 }}>Inspections</h3>
+          <h2 style={{ marginTop: 0, fontSize: '1.17em' }}>Inspections</h2>
           <div style={{ fontSize: '.9rem', lineHeight: 1.7 }}>
             <div>Scheduled: <strong>{ins.scheduled}</strong></div>
             <div>Passed: <strong style={{ color: '#15803d' }}>{ins.passed}</strong></div>
@@ -308,7 +311,7 @@ export default function PermitsReportsPage({ onNavigate }) {
         </div>
 
         <div className="card" style={{ margin: 0 }}>
-          <h3 style={{ marginTop: 0 }}>Contractor Licensing</h3>
+          <h2 style={{ marginTop: 0, fontSize: '1.17em' }}>Contractor Licensing</h2>
           <div style={{ fontSize: '.9rem', lineHeight: 1.7 }}>
             <div>Compliant: <strong style={{ color: '#15803d' }}>{ct.compliant}</strong></div>
             <div>Blocked / Expired: <strong style={{ color: '#b91c1c' }}>{ct.blocked}</strong></div>
@@ -320,7 +323,7 @@ export default function PermitsReportsPage({ onNavigate }) {
         </div>
 
         <div className="card" style={{ margin: 0 }}>
-          <h3 style={{ marginTop: 0 }}>Rental &amp; Fire Compliance</h3>
+          <h2 style={{ marginTop: 0, fontSize: '1.17em' }}>Rental &amp; Fire Compliance</h2>
           <div style={{ fontSize: '.9rem', lineHeight: 1.7 }}>
             <div>On Schedule: <strong style={{ color: '#15803d' }}>{cp.ok}</strong></div>
             <div>Due &le; 30d: <strong style={{ color: '#b45309' }}>{cp.due_soon}</strong></div>
@@ -332,7 +335,7 @@ export default function PermitsReportsPage({ onNavigate }) {
         </div>
 
         <div className="card" style={{ margin: 0 }}>
-          <h3 style={{ marginTop: 0 }}>Code Enforcement</h3>
+          <h2 style={{ marginTop: 0, fontSize: '1.17em' }}>Code Enforcement</h2>
           <div style={{ fontSize: '.9rem', lineHeight: 1.7 }}>
             <div>Total Cases: <strong>{ce.total}</strong></div>
             <div>Open Cases: <strong>{ce.open}</strong></div>
@@ -484,22 +487,22 @@ export default function PermitsReportsPage({ onNavigate }) {
               ))}
             </div>
             <div className="actions">
-              <button
+              <BusyButton
                 type="button"
                 className="btn sm primary"
-                disabled={savingLedgerCfg}
+                busy={savingLedgerCfg}
                 onClick={() => saveLedgerCfg(ledgerCfg)}
               >
                 {savingLedgerCfg ? 'Saving…' : 'Save Configuration'}
-              </button>
-              <button
+              </BusyButton>
+              <BusyButton
                 type="button"
                 className="btn sm"
-                disabled={savingLedgerCfg}
+                busy={savingLedgerCfg}
                 onClick={() => saveLedgerCfg(DEFAULT_LEDGER_CFG)}
               >
                 Reset Defaults
-              </button>
+              </BusyButton>
             </div>
           </div>
         )}

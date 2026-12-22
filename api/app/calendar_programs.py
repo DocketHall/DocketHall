@@ -34,6 +34,7 @@ from .blog_utils import validate_optional_email
 from .csv_utils import safe_csv_writer
 from .civic_time import city_today
 from .db import pool
+from .field_errors import field_error
 from .integrations import send_direct_email, send_notification_email
 from .registry import require_public_card_enabled
 
@@ -414,10 +415,10 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
         return _confirm_registration(program_id, body.confirm_token)
     participant_name = body.participant_name.strip()
     if not participant_name:
-        raise HTTPException(status_code=400, detail="Participant name is required")
+        raise field_error("Participant name is required", "participant_name")
     contact_email = body.contact_email.strip()
     if not contact_email and not body.contact_phone.strip():
-        raise HTTPException(status_code=400, detail="Please provide a contact email or phone number")
+        raise field_error("Please provide a contact email or phone number", "contact_email", "contact_phone")
 
     with pool.connection() as conn, conn.transaction():
         prog = conn.execute(

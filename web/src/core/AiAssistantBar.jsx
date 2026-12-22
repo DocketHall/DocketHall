@@ -21,6 +21,10 @@ import { aiHistoryPayload } from './aiHistory.js';
 import { api, apiFetch, formatApiError } from './api.js';
 import { useToast } from './toast.jsx';
 import { MarkdownMessage } from './MarkdownMessage.jsx';
+import ServiceIcon from './ServiceIcon.jsx';
+import BusyButton from './BusyButton.jsx';
+import { announce } from './announce.js';
+import { useMediaQuery } from './useMediaQuery.js';
 
 export { MarkdownMessage };
 
@@ -80,6 +84,27 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
   const [messages, setMessages] = useState([]);
   const chatEndRef = useRef(null);
   const showToast = useToast();
+  const inputRef = useRef(null);
+  const phone = useMediaQuery('(max-width: 820px)');
+  const [typingElsewhere, setTypingElsewhere] = useState(false);
+
+  // On phones the launcher floats over form fields, so it steps aside while one has focus.
+  useEffect(() => {
+    if (!phone) {
+      setTypingElsewhere(false);
+      return undefined;
+    }
+    const check = () => setTypingElsewhere(Boolean(
+      document.activeElement?.matches?.('input, textarea, select, [contenteditable="true"], canvas'),
+    ));
+    const onFocusOut = () => setTimeout(check, 0);
+    document.addEventListener('focusin', check);
+    document.addEventListener('focusout', onFocusOut);
+    return () => {
+      document.removeEventListener('focusin', check);
+      document.removeEventListener('focusout', onFocusOut);
+    };
+  }, [phone]);
 
   useEffect(() => {
     const loadStatus = () => {
@@ -101,7 +126,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
   }, []);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: busy ? 'auto' : scrollBehavior() });
+    chatEndRef.current?.scrollIntoView?.({ behavior: busy ? 'auto' : scrollBehavior() });
   }, [messages, busy, minimized]);
 
   // Floating assistant is non-modal: allow Escape inside panel to minimize and restore launcher focus.
@@ -136,6 +161,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
     ]);
     setPrompt('');
     setBusy(true);
+    announce('Thinking…');
     const updateLastAssistant = (updater) => {
       setMessages((prev) => {
         const next = [...prev];
@@ -215,6 +241,8 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
       const res = finalPayload || {};
       const actions = Array.isArray(res?.actions) ? res.actions : [];
       const pendingActions = Array.isArray(res?.pending_actions) ? res.pending_actions : [];
+      // Announced once, whole, instead of chunk by chunk as it streams in.
+      announce(`Assistant said: ${res?.reply || 'Done.'}${pendingActions.length ? ' Proposed changes are waiting for you to confirm.' : ''}`);
       updateLastAssistant((m) => ({
         ...m,
         text: res?.reply || m.text || 'Done.',
@@ -265,6 +293,8 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
   async function handleConfirm(msgIndex, pendingActions) {
     if (busy || !Array.isArray(pendingActions) || pendingActions.length === 0) return;
     setBusy(true);
+    // Confirm and Cancel are replaced by a status line, so focus moves to the input.
+    inputRef.current?.focus();
     try {
       const res = await api('/api/ai/confirm', {
         method: 'POST',
@@ -281,6 +311,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
         ...prev.map((m, idx) => (idx === msgIndex ? { ...m, resolvedState: 'confirmed' } : m)),
         { role: 'assistant', text: res?.reply || 'Done.', actions },
       ]);
+      announce(`Assistant said: ${res?.reply || 'Done.'}`);
       if (actions.length > 0) {
         showToast(actions[0].summary, 'ok');
         window.dispatchEvent(new CustomEvent('dockethall:ai-action', { detail: actions }));
@@ -299,6 +330,8 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
 
   function handleCancel(msgIndex) {
     if (busy) return;
+    inputRef.current?.focus();
+    announce('Cancelled. No changes were made.');
     setMessages((prev) => [
       ...prev.map((m, idx) => (idx === msgIndex ? { ...m, resolvedState: 'cancelled' } : m)),
       { role: 'assistant', text: 'Cancelled — no changes were made.' },
@@ -349,22 +382,26 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
         <button
           ref={restoreBtnRef}
           type="button"
-          className="btn primary"
+          className="btn primary ai-launcher"
           aria-haspopup="dialog"
           aria-expanded={false}
           onClick={() => {
             setMinimized(false);
             requestAnimationFrame(() => minimizeBtnRef.current?.focus?.());
           }}
-          aria-label="Restore Ask City Hall window"
+          aria-label="Ask City Hall: restore window"
+          title="Ask City Hall"
           style={{
             borderRadius: '999px',
-            boxShadow: '0 8px 24px rgba(15, 41, 66, 0.28)',
-            padding: '.55rem 1rem',
+            padding: phone ? 0 : '.55rem 1rem',
             fontWeight: 600,
+            ...(phone ? { width: 44, height: 44 } : null),
+            ...(typingElsewhere ? { visibility: 'hidden' } : null),
           }}
         >
-          Ask City Hall{messages.length > 0 ? ` (${messages.length})` : ''} &#9650;
+          {phone
+            ? <ServiceIcon id="ai_assistant" size={20} inheritColor />
+            : <>Ask City Hall{messages.length > 0 ? ` (${messages.length})` : ''} <span aria-hidden="true">&#9650;</span></>}
         </button>
       </div>
     );
@@ -427,7 +464,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
               setDockSide((s) => (s === 'right' ? 'left' : 'right'));
             }}
             title={dockSide === 'right' ? 'Dock window on left' : 'Dock window on right'}
-            aria-label={dockSide === 'right' ? 'Dock AI Assistant on left' : 'Dock AI Assistant on right'}
+            aria-label={dockSide === 'right' ? 'Dock Left: AI Assistant' : 'Dock Right: AI Assistant'}
             style={{ fontSize: '.74rem' }}
           >
             {dockSide === 'right' ? 'Dock Left' : 'Dock Right'}
@@ -436,7 +473,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
             <button
               type="button"
               className="btn sm"
-              onClick={() => setPos(null)}
+              onClick={() => { setPos(null); inputRef.current?.focus(); }}
               title="Reset window position"
               aria-label="Reset AI Assistant window position"
               style={{ fontSize: '.74rem' }}
@@ -448,7 +485,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
             <button
               type="button"
               className="btn sm"
-              onClick={() => setMessages([])}
+              onClick={() => { setMessages([]); inputRef.current?.focus(); }}
               title="Clear chat"
               style={{ fontSize: '.74rem' }}
             >
@@ -503,8 +540,6 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
 
       <div
         ref={listRef}
-        aria-live="polite"
-        aria-relevant="additions"
         style={{
           flex: 1,
           minHeight: '170px',
@@ -542,6 +577,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
                 border: m.role === 'user' ? 'none' : `1px solid ${m.isError ? '#fecaca' : '#e2e8f0'}`,
               }}
             >
+              <span className="sr-only">{m.role === 'user' ? 'You said: ' : 'Assistant said: '}</span>
               {m.role === 'user' || m.isError ? (
                 <div style={{ whiteSpace: 'pre-wrap' }}>{m.text}</div>
               ) : m.streaming && !m.text ? (
@@ -571,24 +607,24 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
                   </ul>
                   {!m.resolvedState ? (
                     <div style={{ display: 'flex', gap: '.4rem' }}>
-                      <button
+                      <BusyButton
                         type="button"
                         className="btn sm primary"
-                        disabled={busy}
+                        busy={busy}
                         onClick={() => handleConfirm(i, m.pendingActions)}
                         style={{ fontSize: '.75rem' }}
                       >
                         Confirm
-                      </button>
-                      <button
+                      </BusyButton>
+                      <BusyButton
                         type="button"
                         className="btn sm"
-                        disabled={busy}
+                        busy={busy}
                         onClick={() => handleCancel(i)}
                         style={{ fontSize: '.75rem' }}
                       >
                         Cancel
-                      </button>
+                      </BusyButton>
                     </div>
                   ) : (
                     <span className="muted" style={{ fontSize: '.74rem', fontWeight: 600 }}>
@@ -618,7 +654,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
           ))
         )}
         {busy && (
-          <div className="ai-thinking-bubble" role="status" aria-live="polite">
+          <div className="ai-thinking-bubble">
             <span className="ai-thinking-dots" aria-hidden="true">
               <span />
               <span />
@@ -641,18 +677,20 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
         }}
       >
         <input
+          ref={inputRef}
           type="text"
           aria-label="AI Admin Command"
           placeholder={status.configured ? 'Type a command…' : 'Configure Gemini key in Email & Integrations…'}
           value={prompt}
           maxLength={2000}
-          disabled={!status.configured || busy}
+          disabled={!status.configured}
+          readOnly={busy}
           onChange={(e) => setPrompt(e.target.value)}
           style={{ flex: 1, minWidth: 0 }}
         />
-        <button type="submit" className="btn sm primary" disabled={!status.configured || busy || !prompt.trim()}>
+        <BusyButton type="submit" className="btn sm primary" busy={!status.configured || busy || !prompt.trim()}>
           Send
-        </button>
+        </BusyButton>
       </form>
     </aside>
   );

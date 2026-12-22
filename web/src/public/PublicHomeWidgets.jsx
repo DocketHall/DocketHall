@@ -16,7 +16,9 @@
  */
 
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
+import { announce } from '../core/announce.js';
+import BusyButton from '../core/BusyButton.jsx';
 import { formatApiError, formatDate } from '../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import RichTextContent from '../core/RichTextContent.jsx';
@@ -28,9 +30,11 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
   const [results, setResults] = useState(null);
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState('');
+  const inputRef = useRef(null);
 
   const runSearch = async (e) => {
     e.preventDefault();
+    if (busy) return;
     const term = q.trim();
     if (term.length < 2) {
       setResults(null);
@@ -43,7 +47,9 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
       const r = await fetch(`/api/public/search?q=${encodeURIComponent(term)}`);
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(formatApiError(d, 'Please try again in a moment.'));
-      setResults(Array.isArray(d.results) ? d.results : []);
+      const found = Array.isArray(d.results) ? d.results : [];
+      setResults(found);
+      announce(`${found.length} search result${found.length === 1 ? '' : 's'}`);
     } catch (err) {
       setResults(null);
       setHint(`Search is not available right now: ${err.message}`);
@@ -72,6 +78,7 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
             <path d="M21 21l-4.35-4.35" />
           </svg>
           <input
+            ref={inputRef}
             type="search"
             aria-label="Search all public services"
             placeholder="Search everything: agendas, City Code, permits, trash, directory, notices…"
@@ -84,7 +91,7 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
             style={{ width: '100%', paddingLeft: '2.15rem' }}
           />
         </div>
-        <button type="submit" className="btn primary" disabled={busy} style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+        <BusyButton type="submit" className="btn primary" busy={busy} style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
@@ -100,23 +107,24 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
             <path d="M21 21l-4.35-4.35" />
           </svg>
           <span>{busy ? 'Searching…' : 'Search'}</span>
-        </button>
+        </BusyButton>
         {results !== null && (
-          <button type="button" className="btn" onClick={() => { setQ(''); setResults(null); setHint(''); }}>
+          <button type="button" className="btn" onClick={() => { setQ(''); setResults(null); setHint(''); inputRef.current?.focus(); }}>
             Clear
           </button>
         )}
       </form>
-      {hint && (
-        <p role="status" style={{ margin: '.45rem 0 0', fontSize: '.84rem', color: heroMode ? '#ffffff' : '#475569' }}>
-          {hint}
-        </p>
-      )}
+      {/* Mounted before the text so that screen readers pick up changes. */}
+      <div role="status">
+        {hint && (
+          <p style={{ margin: '.45rem 0 0', fontSize: '.84rem', color: heroMode ? '#ffffff' : '#475569' }}>
+            {hint}
+          </p>
+        )}
+      </div>
 
       {Array.isArray(results) && (
         <div
-          role="status"
-          aria-live="polite"
           className={heroMode ? 'card' : ''}
           style={{
             marginTop: '.75rem',
@@ -196,7 +204,7 @@ export function TransparencySnapshotBar({ onSelectTab }) {
           Full Performance Dashboard <span aria-hidden="true">→</span>
         </button>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '.6rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: '.6rem' }}>
         {metrics.map((m) => (
           <button
             key={m.label}
@@ -315,9 +323,9 @@ export function NotifyMeCard({ t = (k) => k }) {
                 onChange={(e) => setEmail(e.target.value)}
               />
             </div>
-            <button type="submit" className="btn primary" disabled={busy}>
+            <BusyButton type="submit" className="btn primary" busy={busy}>
               {busy ? t('Subscribing…') : t('Subscribe')}
-            </button>
+            </BusyButton>
           </form>
           {msg.text && (
             <div className={msg.isError ? 'error-msg' : 'ok-msg'} style={{ marginTop: '.6rem' }} role={msg.isError ? 'alert' : 'status'}>
@@ -434,7 +442,7 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
           ))}
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '.75rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '.75rem' }}>
           {posts.map((p) => (
             <article
               key={p.id}

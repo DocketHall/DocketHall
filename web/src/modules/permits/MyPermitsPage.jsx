@@ -23,6 +23,9 @@ import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
 import { buildPermitPaymentUrl, payableAmount } from './paymentUrl.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import { useViewFocus } from '../../core/useViewFocus.js';
 
 export function permitStatusBadge(status) {
   if (status === 'issued' || status === 'approved' || status === 'closed') return 'badge active';
@@ -43,6 +46,7 @@ export function permitExpiryInfo(expiresAt) {
 }
 
 export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId = null }) {
+  const keepRef = useKeepFocus();
   const permitsMod = Array.isArray(modulesMeta) ? modulesMeta.find((m) => m.id === 'permits') : null;
   const inspectionsEnabled = permitsMod?.features ? permitsMod.features.inspections !== false : true;
   const [permits, setPermits] = useState([]);
@@ -96,10 +100,12 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
     () => permits.find(p => p.id === selectedId) || null,
     [permits, selectedId],
   );
+  // Returns focus to the row that was opened when the detail view closes.
+  useViewFocus(selectedPermit?.id);
 
   if (selectedPermit) {
     return (
-      <section id="section-my-permits">
+      <section ref={keepRef} id="section-my-permits">
         <PermitDetailWorkspace
           permit={selectedPermit}
           isManager={false}
@@ -112,7 +118,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
   }
 
   return (
-    <section id="section-my-permits">
+    <section ref={keepRef} id="section-my-permits">
       <div className="between" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>My Permits</h1>
         <button type="button" className="btn primary" onClick={() => onNavigate('#permits-apply')}>
@@ -239,11 +245,11 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                             <span className="sr-only"> (opens in new tab)</span></a>
                           )}
                           {(p.permit_kind === 'annual_license' || p.expires_at) && (p.status === 'issued' || p.status === 'closed') && (
-                            <button
+                            <BusyButton
                               type="button"
                               className="btn sm"
                               aria-label={`Renew permit ${p.permit_number}`}
-                              disabled={renewingId === p.id}
+                              unavailable={renewingId === p.id}
                               onClick={async () => {
                                 setRenewingId(p.id);
                                 try {
@@ -257,7 +263,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                               }}
                             >
                               Renew
-                            </button>
+                            </BusyButton>
                           )}
                         </>
                       )}

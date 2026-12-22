@@ -22,6 +22,11 @@ import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import FormError from '../../core/FormError.jsx';
+import { usePageTitle } from '../../core/pageTitle.js';
+import { announce } from '../../core/announce.js';
 
 const PERMIT_ADMIN_TABS = ['catalog', 'portal', 'notifications'];
 
@@ -287,16 +292,20 @@ function WorkflowTemplateEditor({ permitType, onSave }) {
     setAssignee('');
   };
 
-  const moveStep = (idx, dir) => {
+  const rootRef = useRef(null);
+  const moveStep = async (idx, dir) => {
     const target = idx + dir;
     if (target < 0 || target >= steps.length) return;
     const next = [...steps];
     [next[idx], next[target]] = [next[target], next[idx]];
-    onSave(next);
+    await onSave(next);
+    announce(`${steps[idx].step_name} moved to position ${target + 1} of ${steps.length}`);
+    // Focus follows the step that moved.
+    rootRef.current?.querySelector(`[aria-label="Move workflow step ${target + 1} ${dir < 0 ? 'up' : 'down'}"]`)?.focus();
   };
 
   return (
-    <div style={{ marginTop: '.6rem', paddingTop: '.6rem', borderTop: '1px dashed #cbd5e1' }}>
+    <div ref={rootRef} style={{ marginTop: '.6rem', paddingTop: '.6rem', borderTop: '1px dashed #cbd5e1' }}>
       <div className="between" style={{ marginBottom: '.35rem', gap: '.5rem', flexWrap: 'wrap' }}>
         <div style={{ fontWeight: 600, fontSize: '.82rem' }}>Review Workflow Template</div>
         <button
@@ -333,28 +342,28 @@ function WorkflowTemplateEditor({ permitType, onSave }) {
                 {s.assigned_to ? <span className="muted"> · Assignee: {s.assigned_to}</span> : null}
               </div>
               <div style={{ display: 'flex', gap: '.2rem', flexShrink: 0 }}>
-                <button
+                <BusyButton
                   type="button"
                   className="btn sm"
                   style={{ fontSize: '.72rem', padding: '1px 5px' }}
-                  disabled={idx === 0}
+                  unavailable={idx === 0}
                   onClick={() => moveStep(idx, -1)}
                   aria-label={`Move workflow step ${idx + 1} up`}
                   title="Move up"
                 >
                   &uarr;
-                </button>
-                <button
+                </BusyButton>
+                <BusyButton
                   type="button"
                   className="btn sm"
                   style={{ fontSize: '.72rem', padding: '1px 5px' }}
-                  disabled={idx === steps.length - 1}
+                  unavailable={idx === steps.length - 1}
                   onClick={() => moveStep(idx, 1)}
                   aria-label={`Move workflow step ${idx + 1} down`}
                   title="Move down"
                 >
                   &darr;
-                </button>
+                </BusyButton>
                 <button
                   type="button"
                   className="btn sm danger"
@@ -397,6 +406,8 @@ function WorkflowTemplateEditor({ permitType, onSave }) {
 }
 
 function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSignal }) {
+  const [itemError, setItemError] = useState(null);
+  const [categoryError, setCategoryError] = useState(null);
   const [expanded, setExpanded] = useState(false);
   const [editingCat, setEditingCat] = useState(false);
   const [catName, setCatName] = useState(permitType.name || '');
@@ -455,6 +466,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
 
   const saveCat = async (e) => {
     e.preventDefault();
+    setCategoryError(null);
     if (!catName.trim()) return;
     try {
       const parsedBase = catBaseFee.trim() === '' ? null : Math.max(0, Math.round(parseFloat(catBaseFee) * 100));
@@ -480,7 +492,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
       await onReload();
       showToast(`Saved "${catName.trim()}"`, 'ok');
     } catch (err) {
-      showToast(err.message, 'error');
+      setCategoryError(err);
     }
   };
 
@@ -567,21 +579,22 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
       {expanded && editingCat && (
         <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.75rem', marginBottom: '.75rem' }}>
         <form onSubmit={saveCat}>
+          <FormError error={categoryError} />
           <div className="row" style={{ marginBottom: '.55rem' }}>
             <div className="field" style={{ flex: 2, minWidth: 180 }}>
-              <label htmlFor="permitcatalogadminpage-category-name">Category Name</label>
-              <input id="permitcatalogadminpage-category-name" value={catName} onChange={(e) => setCatName(e.target.value)} required />
+              <label htmlFor="permitcatalogadminpage-category-name">Category Name (required)</label>
+              <input id="permitcatalogadminpage-category-name" name="name" value={catName} onChange={(e) => setCatName(e.target.value)} required />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
               <label htmlFor="permitcatalogadminpage-form-style">Form Style</label>
-              <select id="permitcatalogadminpage-form-style" value={catKind} onChange={(e) => setCatKind(e.target.value)}>
+              <select id="permitcatalogadminpage-form-style" name="kind" value={catKind} onChange={(e) => setCatKind(e.target.value)}>
                 <option value="construction">Zoning / Construction</option>
                 <option value="annual_license">Annual License / Permit</option>
               </select>
             </div>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
               <label htmlFor="permitcatalogadminpage-auto-expiration">Auto-Expiration</label>
-              <select id="permitcatalogadminpage-auto-expiration" value={catExp} onChange={(e) => setCatExp(e.target.value)}>
+              <select id="permitcatalogadminpage-auto-expiration" name="expiration_rule" value={catExp} onChange={(e) => setCatExp(e.target.value)}>
                 <option value="none">No Auto-Expiration</option>
                 <option value="calendar_year">Expires Dec 31</option>
                 <option value="one_year">Expires +365 Days</option>
@@ -590,12 +603,12 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
           </div>
           <div className="field" style={{ marginBottom: '.55rem' }}>
             <label htmlFor="permitcatalogadminpage-description-optional">Description (optional)</label>
-            <input id="permitcatalogadminpage-description-optional" value={catDesc} onChange={(e) => setCatDesc(e.target.value)} />
+            <input id="permitcatalogadminpage-description-optional" name="description" value={catDesc} onChange={(e) => setCatDesc(e.target.value)} />
           </div>
           <div className="row" style={{ marginBottom: '.55rem', alignItems: 'flex-end' }}>
             <div className="field" style={{ flex: 1, minWidth: 180 }}>
               <label htmlFor="permitcatalogadminpage-pricing-mode">Pricing Mode</label>
-              <select id="permitcatalogadminpage-pricing-mode" value={catPricingMode} onChange={(e) => setCatPricingMode(e.target.value)}>
+              <select id="permitcatalogadminpage-pricing-mode" name="pricing_mode" value={catPricingMode} onChange={(e) => setCatPricingMode(e.target.value)}>
                 <option value="quote_required">Quote Required ($0 at submission)</option>
                 <option value="fixed_instant">Fixed Instant (seeded upfront)</option>
                 <option value="base_plus_review">Base + Review (base upfront, extras later)</option>
@@ -603,11 +616,11 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
             </div>
             <div className="field" style={{ width: 140 }}>
               <label htmlFor="permitcatalogadminpage-base-fee">Base Fee ($)</label>
-              <input id="permitcatalogadminpage-base-fee" type="number" step="0.01" min="0" placeholder="150.00" value={catBaseFee} onChange={(e) => setCatBaseFee(e.target.value)} />
+              <input id="permitcatalogadminpage-base-fee" type="number" step="0.01" min="0" placeholder="150.00" name="base_fee_cents" value={catBaseFee} onChange={(e) => setCatBaseFee(e.target.value)} />
             </div>
             <div className="field" style={{ width: 150 }}>
               <label htmlFor="permitcatalogadminpage-state-surcharge">State Surcharge ($)</label>
-              <input id="permitcatalogadminpage-state-surcharge" type="number" step="0.01" min="0" placeholder="1.00" value={catSurcharge} onChange={(e) => setCatSurcharge(e.target.value)} />
+              <input id="permitcatalogadminpage-state-surcharge" type="number" step="0.01" min="0" placeholder="1.00" name="state_surcharge_cents" value={catSurcharge} onChange={(e) => setCatSurcharge(e.target.value)} />
             </div>
             <label style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontSize: '.84rem', paddingBottom: '.35rem' }}>
               <input type="checkbox" style={{ width: 'auto' }} checked={catAutoIssue} onChange={(e) => setCatAutoIssue(e.target.checked)} />
@@ -846,6 +859,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
         onSubmit={async (e) => {
           e.preventDefault();
           if (!newItemName.trim()) return;
+          setItemError(null);
           try {
             await api('/api/permits/admin/uses', {
               method: 'POST',
@@ -865,13 +879,14 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
             setNewItemGl('');
             await onReload();
           } catch (err) {
-            showToast(err.message, 'error');
+            setItemError(err);
           }
         }}
       >
+        <FormError error={itemError} />
         <input aria-label="New Item Name"
           placeholder={`+ Add item under ${permitType.name}...`}
-          value={newItemName}
+          name="name" value={newItemName}
           onChange={(e) => setNewItemName(e.target.value)}
           style={{ flex: 2, minWidth: 180, fontSize: '.84rem', padding: '4px 8px' }}
         />
@@ -908,6 +923,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
 }
 
 export default function PermitCatalogAdminPage({ initialTab = '' }) {
+  const keepRef = useKeepFocus();
   const [settings, setSettings] = useState({
     general_instructions: '',
     required_documents_note: '',
@@ -945,7 +961,10 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
     loadCatalog().catch(e => showToast(e.message, 'error'));
   }, [loadCatalog, showToast]);
 
+  const [typeError, setTypeError] = useState(null);
+  const [settingsError, setSettingsError] = useState(null);
   const saveSettings = async (successText) => {
+    setSettingsError(null);
     setMsg({ text: '', isError: false });
     try {
       const updated = await api('/api/permits/admin/settings', {
@@ -957,7 +976,7 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
       showToast(successText, 'ok');
     } catch (err) {
       setMsg({ text: err.message, isError: true });
-      showToast(err.message, 'error');
+      setSettingsError(err);
     }
   };
 
@@ -973,8 +992,10 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
 
   const [tab, setTab] = useUrlTab('preferences-permits', PERMIT_ADMIN_TABS, 'catalog', initialTab);
 
+  usePageTitle({ catalog: 'Catalog', portal: 'Portal Settings', notifications: 'Notifications' }[tab]);
+
   return (
-    <section id="section-permits-catalog-admin">
+    <section ref={keepRef} id="section-permits-catalog-admin">
       <div className="between" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>Permit Catalog &amp; Portal Settings</h1>
         <a href="/portal" target="_blank" rel="noreferrer" className="btn sm">Open Public Permits Portal<span className="sr-only"> (opens in new tab)</span></a>
@@ -996,6 +1017,7 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
       <div className="card">
         <h2>Public Portal Instructions &amp; Payment Links</h2>
         <form onSubmit={handleSaveSettings}>
+          <FormError error={settingsError} />
           <div className="field" style={{ marginBottom: '.75rem' }}>
             <label htmlFor="permitcatalogadminpage-general-instructions">General Instructions</label>
             <textarea id="permitcatalogadminpage-general-instructions" rows={3} value={settings.general_instructions} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, general_instructions: value })); }} />
@@ -1060,27 +1082,33 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
           onSubmit={async (e) => {
             e.preventDefault();
             if (!newTypeName.trim()) return;
-            await api('/api/permits/admin/types', {
-              method: 'POST',
-              body: JSON.stringify({
-                name: newTypeName.trim(),
-                sort_order: types.length + 1,
-                kind: newTypeKind,
-                expiration_rule: newTypeExpRule,
-              }),
-            });
-            setNewTypeName('');
-            await loadCatalog();
+            setTypeError(null);
+            try {
+              await api('/api/permits/admin/types', {
+                method: 'POST',
+                body: JSON.stringify({
+                  name: newTypeName.trim(),
+                  sort_order: types.length + 1,
+                  kind: newTypeKind,
+                  expiration_rule: newTypeExpRule,
+                }),
+              });
+              setNewTypeName('');
+              await loadCatalog();
+            } catch (err) {
+              setTypeError(err);
+            }
           }}
         >
+          <FormError error={typeError} />
           <div className="field" style={{ flex: 2, minWidth: '200px' }}>
             <label htmlFor="permitcatalogadminpage-new-permit-category">New Permit Category</label>
-            <input id="permitcatalogadminpage-new-permit-category" placeholder="e.g. Small Craft Permits, Golf Cart Permits" value={newTypeName} onChange={(e) => setNewTypeName(e.target.value)} />
+            <input id="permitcatalogadminpage-new-permit-category" placeholder="e.g. Small Craft Permits, Golf Cart Permits" name="name" value={newTypeName} onChange={(e) => setNewTypeName(e.target.value)} />
           </div>
           <div className="field" style={{ minWidth: '170px' }}>
             <label htmlFor="permitcatalogadminpage-form-style-2">Form Style</label>
             <select id="permitcatalogadminpage-form-style-2"
-              value={newTypeKind}
+              name="kind" value={newTypeKind}
               onChange={(e) => {
                 const k = e.target.value;
                 setNewTypeKind(k);
@@ -1093,7 +1121,7 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
           </div>
           <div className="field" style={{ minWidth: '180px' }}>
             <label htmlFor="permitcatalogadminpage-auto-expiration-on-issue">Auto-Expiration on Issue</label>
-            <select id="permitcatalogadminpage-auto-expiration-on-issue" value={newTypeExpRule} onChange={(e) => setNewTypeExpRule(e.target.value)}>
+            <select id="permitcatalogadminpage-auto-expiration-on-issue" name="expiration_rule" value={newTypeExpRule} onChange={(e) => setNewTypeExpRule(e.target.value)}>
               <option value="none">None</option>
               <option value="calendar_year">End of Year (Dec 31)</option>
               <option value="one_year">1 Year (365 days)</option>
@@ -1116,6 +1144,7 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
 
       <div className="card" style={{ marginTop: '1rem' }}>
         <form onSubmit={handleSaveBrackets}>
+          <FormError error={settingsError} />
           <div className="between" style={{ marginBottom: '.45rem', flexWrap: 'wrap', gap: '.5rem' }}>
             <div>
               <h2 style={{ margin: 0 }}>Building Permit Valuation Fee Brackets</h2>

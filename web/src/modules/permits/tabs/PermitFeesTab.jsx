@@ -20,6 +20,8 @@ import { api, formatDate } from '../../../core/api.js';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import TermTip from '../../../core/TermTip.jsx';
 import { useToast } from '../../../core/toast.jsx';
+import BusyButton from '../../../core/BusyButton.jsx';
+import FormError from '../../../core/FormError.jsx';
 
 const FEE_CATEGORY_LABELS = {
   base_permit: 'Base Permit',
@@ -32,6 +34,7 @@ const FEE_CATEGORY_LABELS = {
 };
 
 export default function PermitFeesTab({ permit, isManager, onUpdated }) {
+  const [entryError, setEntryError] = useState(null);
   const [feeType, setFeeType] = useState('fee');
   const [feeCategory, setFeeCategory] = useState('consultant');
   const [feeDesc, setFeeDesc] = useState('');
@@ -96,10 +99,10 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                 <label htmlFor={`fee-calc-pct-${permit.id}`}>Plan Review %</label>
                 <input id={`fee-calc-pct-${permit.id}`} type="number" min="0" max="100" value={calcPlanPct} onChange={(e) => setCalcPlanPct(e.target.value)} />
               </div>
-              <button
+              <BusyButton
                 type="button"
                 className="btn sm"
-                disabled={busy || (!Number(calcVal) && !Number(calcSqft))}
+                busy={busy || (!Number(calcVal) && !Number(calcSqft))}
                 onClick={async () => {
                   setBusy(true);
                   try {
@@ -122,7 +125,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                 }}
               >
                 Calculate &amp; Add to Ledger
-              </button>
+              </BusyButton>
             </div>
           </div>
           <form
@@ -130,6 +133,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
             style={{ marginBottom: '1rem', alignItems: 'flex-end' }}
             onSubmit={async (e) => {
               e.preventDefault();
+              setEntryError(null);
               const amt = parseFloat(feeAmt);
               if (!feeDesc.trim() || Number.isNaN(amt) || amt <= 0) return;
               setBusy(true);
@@ -152,15 +156,16 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                 onUpdated(updated);
                 showToast('Ledger entry recorded', 'ok');
               } catch (err) {
-                showToast(err.message, 'error');
+                setEntryError(err);
               } finally {
                 setBusy(false);
               }
             }}
           >
+            <FormError error={entryError} />
             <div className="field" style={{ minWidth: 150 }}>
               <label htmlFor={`fee-entry-type-${permit.id}`}>Entry Type</label>
-              <select id={`fee-entry-type-${permit.id}`} value={feeType} onChange={(e) => setFeeType(e.target.value)}>
+              <select id={`fee-entry-type-${permit.id}`} name="entry_type" value={feeType} onChange={(e) => setFeeType(e.target.value)}>
                 <option value="fee">Fee Assessed</option>
                 <option value="payment">Payment Received</option>
                 <option value="refund">Payment Refund / Correction</option>
@@ -172,7 +177,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
             {feeType === 'fee' && (
               <div className="field" style={{ minWidth: 145 }}>
                 <label htmlFor={`fee-cat-${permit.id}`}>Category</label>
-                <select id={`fee-cat-${permit.id}`} value={feeCategory} onChange={(e) => setFeeCategory(e.target.value)}>
+                <select id={`fee-cat-${permit.id}`} name="category" value={feeCategory} onChange={(e) => setFeeCategory(e.target.value)}>
                   {Object.entries(FEE_CATEGORY_LABELS).map(([k, lbl]) => (
                     <option key={k} value={k}>{lbl}</option>
                   ))}
@@ -180,22 +185,22 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
               </div>
             )}
             <div className="field" style={{ flex: 2, minWidth: 180 }}>
-              <label htmlFor={`fee-desc-${permit.id}`}>Description</label>
-              <input id={`fee-desc-${permit.id}`} required placeholder="e.g. Application Fee, Engineering Review, Check Payment" value={feeDesc} onChange={(e) => setFeeDesc(e.target.value)} />
+              <label htmlFor={`fee-desc-${permit.id}`}>Description (required)</label>
+              <input id={`fee-desc-${permit.id}`} required placeholder="e.g. Application Fee, Engineering Review, Check Payment" name="description" value={feeDesc} onChange={(e) => setFeeDesc(e.target.value)} />
             </div>
             <div className="field" style={{ width: 110 }}>
-              <label htmlFor={`fee-amt-${permit.id}`}>Amount ($)</label>
-              <input id={`fee-amt-${permit.id}`} required type="number" step="0.01" min="0.01" placeholder="150.00" value={feeAmt} onChange={(e) => setFeeAmt(e.target.value)} />
+              <label htmlFor={`fee-amt-${permit.id}`}>Amount ($) (required)</label>
+              <input id={`fee-amt-${permit.id}`} required type="number" step="0.01" min="0.01" placeholder="150.00" name="amount_dollars" value={feeAmt} onChange={(e) => setFeeAmt(e.target.value)} />
             </div>
             <div className="field" style={{ minWidth: 120 }}>
               <label htmlFor={`fee-method-${permit.id}`}>Method</label>
-              <input id={`fee-method-${permit.id}`} placeholder="Check / Card" value={feeMethod} onChange={(e) => setFeeMethod(e.target.value)} />
+              <input id={`fee-method-${permit.id}`} placeholder="Check / Card" name="payment_method" value={feeMethod} onChange={(e) => setFeeMethod(e.target.value)} />
             </div>
             <div className="field" style={{ minWidth: 120 }}>
               <label htmlFor={`fee-ref-${permit.id}`}>Ref / Check #</label>
-              <input id={`fee-ref-${permit.id}`} placeholder="Ref #" value={feeRef} onChange={(e) => setFeeRef(e.target.value)} />
+              <input id={`fee-ref-${permit.id}`} placeholder="Ref #" name="reference_number" value={feeRef} onChange={(e) => setFeeRef(e.target.value)} />
             </div>
-            <button type="submit" className="btn sm primary" disabled={busy}>+ Add Fee / Entry</button>
+            <BusyButton type="submit" className="btn sm primary" busy={busy}>+ Add Fee / Entry</BusyButton>
           </form>
           {!entries.length && Number(fs.fees_assessed_cents) > 0 && (
             <p className="muted" style={{ marginTop: 0, fontSize: '.84rem' }}>
@@ -239,11 +244,11 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                     <div className="row" style={{ gap: '.35rem', alignItems: 'center' }}>
                       <input aria-label="Edit fee description" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} style={{ minWidth: 140 }} />
                       <input aria-label="Edit fee amount" type="number" step="0.01" min="0.01" value={editAmt} onChange={(e) => setEditAmt(e.target.value)} style={{ width: 90 }} />
-                      <button
+                      <BusyButton
                         type="button"
                         className="btn sm primary"
                         aria-label={`Save fee ${fe.description || fe.id}`}
-                        disabled={busy}
+                        busy={busy}
                         onClick={async () => {
                           const parsed = parseFloat(editAmt);
                           if (!editDesc.trim() || Number.isNaN(parsed) || parsed <= 0) return;
@@ -264,7 +269,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                         }}
                       >
                         Save
-                      </button>
+                      </BusyButton>
                       <button type="button" className="btn sm" aria-label={`Cancel editing fee ${fe.description || fe.id}`} onClick={() => setEditingEntryId(null)}>Cancel</button>
                     </div>
                   ) : (
@@ -297,11 +302,11 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                           >
                             Adjust
                           </button>
-                          <button
+                          <BusyButton
                             type="button"
                             className="btn sm"
                             aria-label={`Waive fee ${fe.description}`}
-                            disabled={busy}
+                            busy={busy}
                             onClick={async () => {
                               if (!(await confirmAction({ message: `Waive "${fe.description}" (${fmt(fe.amount_cents)})?`, confirmLabel: 'Waive Fee' }))) return;
                               setBusy(true);
@@ -318,15 +323,15 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                             }}
                           >
                             Waive
-                          </button>
+                          </BusyButton>
                         </>
                       )}
                       {!['payment', 'refund'].includes(fe.entry_type) && (
-                        <button
+                        <BusyButton
                           type="button"
                           className="btn sm danger"
                           aria-label={`Remove ledger entry ${fe.description}`}
-                          disabled={busy}
+                          busy={busy}
                           onClick={async () => {
                             if (!(await confirmAction({ message: `Remove "${fe.description}" (${fmt(fe.amount_cents)}) from the ledger?`, confirmLabel: 'Remove', danger: true }))) return;
                             setBusy(true);
@@ -338,7 +343,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                           }}
                         >
                           Remove
-                        </button>
+                        </BusyButton>
                       )}
                     </div>
                   </td>

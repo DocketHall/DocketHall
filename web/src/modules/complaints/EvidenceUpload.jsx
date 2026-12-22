@@ -17,6 +17,7 @@
 
 import React from 'react';
 import { publicFetch } from '../records/shared/publicFetch.js';
+import BusyButton from '../../core/BusyButton.jsx';
 
 const EVIDENCE_NOTICE = 'City staff review attachments before anyone else can see them. Staff may add them to the public Complaint Log Book after review.';
 
@@ -61,10 +62,10 @@ export async function uploadEvidence(complaint, files, confidential) {
 }
 
 /** Shown instead of the form once the complaint exists, so retrying cannot file it twice. */
-export function AttachmentRetry({ complaint, failed, busy, onRetry, onReplace, onFinish }) {
+export function AttachmentRetry({ complaint, failed, busy, onRetry, onReplace, onFinish, headingRef }) {
   return (
     <div className="card" style={{ display: 'grid', gap: 12 }}>
-      <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Complaint {complaint.complaint_number} is filed</h2>
+      <h2 ref={headingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.1rem' }}>Complaint {complaint.complaint_number} is filed</h2>
       <div className="error-msg" role="alert">
         City staff have your complaint, but these attachments were not added:
         <ul style={{ margin: '.35rem 0 0', paddingLeft: '1.2rem' }}>
@@ -73,13 +74,13 @@ export function AttachmentRetry({ complaint, failed, busy, onRetry, onReplace, o
       </div>
       <label>
         <div className="muted" style={{ fontSize: 12 }}>Choose different files (optional)</div>
-        <input type="file" multiple disabled={busy} onChange={(e) => onReplace(Array.from(e.target.files || []))} />
+        <input type="file" multiple aria-disabled={busy || undefined} onClick={(e) => { if (busy) e.preventDefault(); }} onChange={(e) => onReplace(Array.from(e.target.files || []))} />
       </label>
       <div className="actions">
-        <button type="button" className="btn primary" disabled={busy} onClick={onRetry}>
+        <BusyButton type="button" className="btn primary" busy={busy} onClick={onRetry}>
           {busy ? 'Uploading…' : 'Try the Attachments Again'}
-        </button>
-        <button type="button" className="btn" disabled={busy} onClick={onFinish}>Finish Without Them</button>
+        </BusyButton>
+        <BusyButton type="button" className="btn" busy={busy} onClick={onFinish}>Finish Without Them</BusyButton>
       </div>
     </div>
   );

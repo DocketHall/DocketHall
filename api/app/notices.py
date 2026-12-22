@@ -25,7 +25,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response
+from fastapi.responses import RedirectResponse, Response
 from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
 
@@ -36,6 +36,7 @@ from .agendas import _bucket, _remove_storage_objects, _storage
 from .audit import record_audit
 from .auth import is_demo_mode, require_not_demo_mode, require_permission
 from .db import pool
+from .pdf_ua import is_placeholder_alt
 from .registry import is_module_enabled, require_public_card_enabled
 from .integrations import send_notification_email
 from .storage import staged_object, validate_document_upload
@@ -68,6 +69,7 @@ CREATE TABLE IF NOT EXISTS city_notices (
 ALTER TABLE city_notices ADD COLUMN IF NOT EXISTS attachment_key TEXT NOT NULL DEFAULT '';
 ALTER TABLE city_notices ADD COLUMN IF NOT EXISTS attachment_filename TEXT NOT NULL DEFAULT '';
 ALTER TABLE city_notices ADD COLUMN IF NOT EXISTS scheduled_publish_at TIMESTAMPTZ;
+ALTER TABLE city_notices ADD COLUMN IF NOT EXISTS attachment_alt TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS city_notices_cat_idx ON city_notices(category, is_published, publish_at DESC);
 CREATE TABLE IF NOT EXISTS city_notice_responses (
     id              BIGSERIAL PRIMARY KEY,
@@ -102,6 +104,7 @@ class NoticeIn(BaseModel):
     department: str = Field(default="", max_length=120)
     contact_info: str = Field(default="", max_length=500)
     attachment_url: str = Field(default="", max_length=2048)
+    attachment_alt: str = Field(default="", max_length=2000)
     expires_at: str | None = Field(default=None, max_length=64)
     deadline_at: str | None = Field(default=None, max_length=64)
     publish_at: str | None = Field(default=None, max_length=64)
@@ -117,6 +120,7 @@ class NoticePatch(BaseModel):
     department: str | None = Field(default=None, max_length=120)
     contact_info: str | None = Field(default=None, max_length=500)
     attachment_url: str | None = Field(default=None, max_length=2048)
+    attachment_alt: str | None = Field(default=None, max_length=2000)
     expires_at: str | None = Field(default=None, max_length=64)
     deadline_at: str | None = Field(default=None, max_length=64)
     publish_at: str | None = Field(default=None, max_length=64)
@@ -139,6 +143,25 @@ def _validate_attachment_url(url: str) -> str:
     if clean.lower().startswith(("http://", "https://")):
         return clean
     raise HTTPException(status_code=400, detail="Attachment URL must start with https://, http://, or /")
+
+
+_IMAGE_ATTACHMENT_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
+_ALT_REQUIRED = "Add an image description for the attached picture before publishing this notice"
+
+
+def _is_image_attachment(filename: str | None) -> bool:
+    return (filename or "").lower().endswith(_IMAGE_ATTACHMENT_EXTS)
+
+
+def _upload_description(notice_id: int, alt_text, ext: str) -> str:
+    """The description sent with an upload; a picture added to a live notice must have one."""
+    description = alt_text.strip() if isinstance(alt_text, str) else ""  # direct callers get the Form default
+    if ext in _IMAGE_ATTACHMENT_EXTS and is_placeholder_alt(description):
+        with pool.connection() as conn:
+            row = conn.execute("SELECT is_published FROM city_notices WHERE id = %s", (notice_id,)).fetchone()
+        if row and row[0]:
+            raise HTTPException(status_code=400, detail=_ALT_REQUIRED)
+    return description
 
 
 def _uploaded_attachment_url(notice_id: int) -> str:
@@ -190,6 +213,8 @@ def _row_to_notice(r, public_only: bool = False) -> dict:
         "is_published": bool(r[12]),
         "created_at": r[14].isoformat() if r[14] else None,
         "updated_at": r[15].isoformat() if r[15] else None,
+        "attachment_alt": r[16],
+        "attachment_filename": r[17],
     }
     if not public_only:
         out["created_by"] = r[13]
@@ -198,7 +223,8 @@ def _row_to_notice(r, public_only: bool = False) -> dict:
 
 _COLS = (
     "id, title, category, summary, body, department, contact_info, attachment_url, "
-    "publish_at, expires_at, deadline_at, is_pinned, is_published, created_by, created_at, updated_at"
+    "publish_at, expires_at, deadline_at, is_pinned, is_published, created_by, created_at, updated_at, "
+    "attachment_alt, attachment_filename"
 )
 
 
@@ -282,8 +308,9 @@ def create_notice(
             sql.SQL(
                 "INSERT INTO city_notices "
                 "(title, category, summary, body, department, contact_info, attachment_url, "
-                " publish_at, scheduled_publish_at, expires_at, deadline_at, is_pinned, is_published, created_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, COALESCE(%s, now()), %s, %s, %s, %s, %s, %s) "
+                " publish_at, scheduled_publish_at, expires_at, deadline_at, is_pinned, is_published, created_by, "
+                " attachment_alt) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, COALESCE(%s, now()), %s, %s, %s, %s, %s, %s, %s) "
                 "RETURNING {}"
             ).format(sql.SQL(_COLS)),
             (
@@ -301,6 +328,7 @@ def create_notice(
                 body.is_pinned,
                 body.is_published,
                 user["username"],
+                body.attachment_alt.strip(),
             ),
         ).fetchone()
     notice = _row_to_notice(row)
@@ -332,7 +360,8 @@ def update_notice(
     clear_pub = body.publish_at is not None and not body.publish_at.strip()
     with pool.connection() as conn, conn.transaction():
         prev = conn.execute(
-            "SELECT is_published, scheduled_publish_at, attachment_key FROM city_notices WHERE id = %s FOR UPDATE",
+            "SELECT is_published, scheduled_publish_at, attachment_key, attachment_filename, attachment_alt "
+            "FROM city_notices WHERE id = %s FOR UPDATE",
             (notice_id,),
         ).fetchone()
         if not prev:
@@ -351,6 +380,11 @@ def update_notice(
             next_sched = None
         else:
             next_sched = prev[1]
+        # Checked when staff publish or schedule, not by the scheduler: a legal notice must still post on time.
+        publishing = (target_published and not was_published) or (next_sched is not None and next_sched != prev[1])
+        alt_now = body.attachment_alt if body.attachment_alt is not None else prev[4]
+        if publishing and not drop_file and prev[2] and _is_image_attachment(prev[3]) and is_placeholder_alt(alt_now):
+            raise HTTPException(status_code=400, detail=_ALT_REQUIRED)
         row = conn.execute(
             sql.SQL(
                 "UPDATE city_notices SET "
@@ -363,6 +397,7 @@ def update_notice(
                 "attachment_url = COALESCE(%s, attachment_url), "
                 "attachment_key = CASE WHEN %s THEN '' ELSE attachment_key END, "
                 "attachment_filename = CASE WHEN %s THEN '' ELSE attachment_filename END, "
+                "attachment_alt = CASE WHEN %s THEN '' ELSE COALESCE(%s, attachment_alt) END, "
                 "publish_at = COALESCE(%s, publish_at), "
                 "scheduled_publish_at = %s, "
                 "expires_at = CASE WHEN %s THEN NULL ELSE COALESCE(%s, expires_at) END, "
@@ -382,6 +417,8 @@ def update_notice(
                 new_url,
                 drop_file,
                 drop_file,
+                drop_file,
+                body.attachment_alt.strip() if body.attachment_alt is not None else None,
                 pub_dt,
                 next_sched,
                 clear_exp,
@@ -470,6 +507,7 @@ async def upload_notice_attachment(
     notice_id: int,
     file: UploadFile = File(...),
     override_reason: str = Form("", max_length=500),
+    alt_text: str = Form("", max_length=2000),
     user: dict = Depends(require_permission("notices.manage")),
 ):
     require_not_demo_mode("Uploading notice attachments")
@@ -488,6 +526,14 @@ async def upload_notice_attachment(
         orig = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or "attachment.pdf")) or "attachment.pdf"
         ctype = validate_document_upload(orig, raw, allowed_exts=_ALLOWED_NOTICE_EXTS)
         ext = os.path.splitext(orig)[1].lower()
+        description = _upload_description(notice_id, alt_text, ext)
+        if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
+            try:
+                cleaned = strip_image_metadata(raw, ext, strict=True)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+        else:
+            cleaned = raw
         if ext == ".pdf":
             with pool.connection() as conn:
                 from .pdf_companions import enforce_pdf_upload_policy
@@ -500,13 +546,12 @@ async def upload_notice_attachment(
                     filename=orig,
                     override_reason=override_reason,
                 )
-        if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
-            try:
-                cleaned = strip_image_metadata(raw, ext, strict=True)
-            except ValueError as exc:
-                raise HTTPException(status_code=400, detail=str(exc)) from exc
         else:
-            cleaned = raw
+            with pool.connection() as conn:
+                from .pdf_companions import enforce_document_upload_policy
+                enforce_document_upload_policy(
+                    conn, user, "notice", notice_id, raw, filename=orig, override_reason=override_reason,
+                )
         obj_key = tenant_object_key(f"notices/{notice_id}/{uuid.uuid4().hex[:12]}-{orig}")
         public_url = _uploaded_attachment_url(notice_id)
         with staged_object(_storage(), _bucket(), obj_key, __import__("io").BytesIO(cleaned), length=len(cleaned), content_type=ctype):
@@ -520,10 +565,11 @@ async def upload_notice_attachment(
                 old_key = locked[0]
                 row = conn.execute(
                     sql.SQL(
-                        "UPDATE city_notices SET attachment_key = %s, attachment_filename = %s, attachment_url = %s, updated_at = now() "
+                        "UPDATE city_notices SET attachment_key = %s, attachment_filename = %s, attachment_url = %s, "
+                        "attachment_alt = %s, updated_at = now() "
                         "WHERE id = %s RETURNING {}"
                     ).format(sql.SQL(_COLS)),
-                    (obj_key, orig, public_url, notice_id),
+                    (obj_key, orig, public_url, description, notice_id),
                 ).fetchone()
                 from .pdf_companions import mark_companion_stale_if_changed
                 mark_companion_stale_if_changed(conn, "notice", notice_id, hashlib.sha256(cleaned).hexdigest())
@@ -546,6 +592,12 @@ def download_notice_attachment(notice_id: int):
         ).fetchone()
     if not row or not row[0]:
         raise HTTPException(status_code=404, detail="Attachment not found")
+    from .pdf_companions import web_only_url
+
+    with pool.connection() as conn:
+        page = web_only_url(conn, "notice", notice_id)
+    if page:
+        return RedirectResponse(page, status_code=303, headers={"Cache-Control": "no-store"})
     from .storage import get_object_or_404, read_object_limited, safe_inline_media_type
     resp = get_object_or_404(_bucket(), row[0], detail="Attachment file not found in storage")
     try:

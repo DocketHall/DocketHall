@@ -63,7 +63,11 @@ export default function ActionMenu({ items = [], label = 'More actions' }) {
     const els = Array.from(menuRef.current?.querySelectorAll('[role="menuitem"]:not([disabled])') || []);
     if (els.length === 0) return;
     const idx = els.indexOf(document.activeElement);
-    if (e.key === 'ArrowDown') {
+    // Tab leaves the menu: close it and continue from the opener.
+    if (e.key === 'Tab') {
+      btnRef.current?.focus();
+      setOpen(false);
+    } else if (e.key === 'ArrowDown') {
       e.preventDefault();
       els[(idx + 1) % els.length]?.focus();
     } else if (e.key === 'ArrowUp') {
@@ -121,6 +125,8 @@ export default function ActionMenu({ items = [], label = 'More actions' }) {
               role="menuitem"
               disabled={Boolean(it.disabled)}
               onClick={() => {
+                // Before onClick, so a dialog it opens returns focus to the opener.
+                btnRef.current?.focus();
                 setOpen(false);
                 it.onClick?.();
               }}

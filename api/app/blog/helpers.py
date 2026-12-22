@@ -82,6 +82,8 @@ class PostIn(BaseModel):
     expires_at: str | None = Field(default=None, max_length=64)
     include_in_rss: bool = True
     comment_policy_override: Literal["inherit", "disabled", "moderated", "open"] = "inherit"
+    image_alt: str = Field(default="", max_length=500)
+    image_decorative: bool = False
     notify_subscribers: bool = False
 
 
@@ -98,6 +100,8 @@ class PostPatch(BaseModel):
     expires_at: str | None = Field(default=None, max_length=64)
     include_in_rss: bool | None = None
     comment_policy_override: Literal["inherit", "disabled", "moderated", "open"] | None = None
+    image_alt: str | None = Field(default=None, max_length=500)
+    image_decorative: bool | None = None
     notify_subscribers: bool = False
 
 
@@ -205,6 +209,7 @@ _POST_JOIN_COLS = (
     "c.slug, c.name, c.comment_policy, c.rss_policy, c.allow_subscriptions, c.is_public, "
     "COALESCE(cm.approved_cnt, 0), COALESCE(cm.pending_cnt, 0), p.pending_announcement, "
     + CITY_TODAY_SQL
+    + ", p.image_alt, p.image_decorative"
 )
 
 _POST_COMMENT_COUNTS_JOIN = (
@@ -237,6 +242,8 @@ def _row_to_post(r, public: bool = False) -> dict:
         "has_image": has_img,
         "image_url": f"/api/blog/public/posts/{r[0]}/image" if has_img else "",
         "image_filename": r[9],
+        "image_alt": r[29] if len(r) > 30 and not r[30] else "",
+        "image_decorative": bool(r[30]) if len(r) > 30 else False,
         "is_featured": bool(r[10]),
         "is_published": is_pub,
         "publish_at": pub_at.isoformat() if pub_at else None,

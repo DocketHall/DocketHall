@@ -91,8 +91,8 @@ describe('UsersPage', () => {
     await waitFor(() => expect(start).toBeEnabled());
     fireEvent.click(start);
     expect(await screen.findByText('ABC234')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } });
-    fireEvent.change(screen.getByLabelText('6-digit code'), { target: { value: '123456' } });
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'pw' } });
+    fireEvent.change(screen.getByLabelText(/^6-digit code/), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: /Turn On/ }));
     await waitFor(() => expect(calls('POST', '/api/auth/totp/enable')).toHaveLength(1));
     expect(sentBody('POST', '/api/auth/totp/enable')).toEqual({ password: 'pw', code: '123456' });
@@ -114,7 +114,7 @@ describe('GeneralPrefsPage', () => {
     serve({ '/api/branding': new Error('Offline') });
     render(<GeneralPrefsPage />);
     expect(await screen.findByText(/Offline/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Save/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Save/ })).toHaveAttribute('aria-disabled', 'true');
   });
 });
 
@@ -142,7 +142,7 @@ describe('BackupRestorePage', () => {
     render(<BackupRestorePage reminderDays={0} />);
     expect(await screen.findByText(/Timed out/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Retention/ }));
-    expect(screen.getByRole('button', { name: /Save/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Save/ })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('shows only what an administrator without infrastructure access can use', async () => {
@@ -176,7 +176,7 @@ describe('IntegrationsPage', () => {
     serve({ ...base, '/api/integrations/o365': new Error('Lookup failed') });
     render(<IntegrationsPage initialTab="o365" />);
     expect(await screen.findByText(/Lookup failed/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Save/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Save/ })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('tab', { name: /Subscribers.*\(250\)/ })).toBeInTheDocument();
   });
 

@@ -40,6 +40,13 @@ import {
   ENFORCEMENT_STAGES,
   StatusBadge,
 } from './constants.jsx';
+import { announce } from '../../core/announce.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import { usePageTitle } from '../../core/pageTitle.js';
+import { focusElement, useViewFocus } from '../../core/useViewFocus.js';
+import { holdFocus } from '../agendas/holdFocus.js';
+import { warnPdf } from '../agendas/warnPdf.js';
 
 const EMPTY_INTAKE = {
   intake_channel: 'oral',
@@ -141,6 +148,13 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   const [creatingWo, setCreatingWo] = useState(false);
   const [reinspForm, setReinspForm] = useState(() => emptyReinspection(me));
   const [savingReinsp, setSavingReinsp] = useState(false);
+  // Persistent form errors (the toast alone is not tied to a field).
+  const [errors, setErrors] = useState({});
+  const setError = useCallback((key, value) => setErrors((prev) => ({ ...prev, [key]: value })), []);
+  const detailHeadingRef = useViewFocus(selected?.id);
+  const pageHeadingRef = useRef(null);
+  usePageTitle(tab === 'queue' && selected ? selected.complaint_number
+    : { reinspection: 'Reinspection and Deadlines', intake: 'Log Complaint', work_orders: 'Work Orders', assets: 'Assets' }[tab] || '');
 
   const loadQueuePage = useCallback(async (offset) => {
     const params = new URLSearchParams();
@@ -220,6 +234,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
     setMsgInternal(false);
     setDocConfidential(false);
     setDocCategory('investigation_report');
+    setErrors({});
   }
 
   function openCase(c, pushUrl = true) {
@@ -268,6 +283,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
     e.preventDefault();
     if (savingOral) return;
     setSavingOral(true);
+    setError('oral', null);
     try {
       const created = await api('/api/complaints', {
         method: 'POST',
@@ -278,7 +294,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       openCase(created);
       await loadAll();
     } catch (err) {
-      showToast(err.message || 'Failed to log complaint', 'error');
+      setError('oral', err);
     } finally {
       setSavingOral(false);
     }
@@ -293,6 +309,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       return;
     }
     setSaving(true);
+    setError('case', null);
     try {
       const updated = await api(`/api/complaints/${selected.id}`, {
         method: 'PATCH',
@@ -302,7 +319,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       showToast('Complaint updated', 'ok');
       await loadAll();
     } catch (err) {
-      showToast(err.message || 'Failed to update complaint', 'error');
+      setError('case', err);
     } finally {
       setSaving(false);
     }
@@ -312,6 +329,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
     e.preventDefault();
     if (!selected || issuingNov) return;
     setIssuingNov(true);
+    setError('nov', null);
     try {
       const updated = await api(`/api/complaints/${selected.id}/nov`, {
         method: 'POST',
@@ -321,18 +339,20 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
         applyCase(updated);
         setShowNov(false);
         setNovForm(emptyNov(me));
+        // The notice form, with the pressed button, has just closed.
+        setTimeout(() => focusElement(detailHeadingRef.current), 0);
       }
       showToast('Notice of Violation issued', 'ok');
       await loadAll();
     } catch (err) {
-      showToast(err.message || 'Failed to issue Notice of Violation', 'error');
+      setError('nov', err);
     } finally {
       setIssuingNov(false);
     }
   }
 
   async function handleUploadDoc(fileList) {
-    if (!selected || !fileList || fileList.length === 0) return;
+    if (!selected || uploading || !fileList || fileList.length === 0) return;
     setUploading(true);
     try {
       for (const f of Array.from(fileList)) {
@@ -348,6 +368,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       }
       showToast('Document uploaded', 'ok');
       await loadAll();
+      if (!docConfidential) for (const f of Array.from(fileList)) await warnPdf(f, showToast);
     } catch (err) {
       showToast(err.message || 'Failed to upload document', 'error');
     } finally {
@@ -356,6 +377,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   }
 
   async function handleDocVisibility(d, confidential) {
+    const restore = holdFocus();
     if (!confidential && !(await confirmAction({
       message: `Show ${d.filename} in the public Complaint Log Book? Anyone will be able to download it. Check first that it does not identify the complainant.`,
       confirmLabel: 'Make Public',
@@ -367,13 +389,16 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
     }));
     showToast(confidential ? 'Document is now confidential' : 'Document is now public', 'ok');
     await loadAll();
+    restore();
   }
 
   async function handleDeleteDoc(d) {
+    const restore = holdFocus();
     if (!(await confirmAction({ message: `Delete ${d.filename}? The file cannot be recovered.`, confirmLabel: 'Delete', danger: true }))) return;
     applyCase(await api(`/api/complaints/${selected.id}/documents/${d.id}`, { method: 'DELETE' }));
     showToast('Document deleted', 'ok');
     await loadAll();
+    restore();
   }
 
   async function handleCreateWorkOrder() {
@@ -391,6 +416,10 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       });
       showToast(`Created Work Order ${wo.work_order_number}`, 'ok');
       setTab('work_orders');
+      // The pressed button leaves with the case panel.
+      setTimeout(() => focusElement(pageHeadingRef.current), 0);
+    } catch (err) {
+      setError('case', err);
     } finally {
       setCreatingWo(false);
     }
@@ -411,7 +440,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
-        <h1 style={{ margin: 0 }}>
+        <h1 ref={pageHeadingRef} tabIndex={-1} style={{ margin: 0 }}>
           {tab === 'work_orders'
             ? '311 / Work Orders'
             : tab === 'assets'
@@ -451,7 +480,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
         <ReinspectionQueueTab list={reinspections} onOpen={openById} />
       )}
       {tab === 'intake' && (
-        <OralIntakeTab oralForm={oralForm} setOralForm={setOralForm} handleLogOral={handleLogOral} saving={savingOral} />
+        <OralIntakeTab oralForm={oralForm} setOralForm={setOralForm} handleLogOral={handleLogOral} saving={savingOral} error={errors.oral} />
       )}
 
       {tab === 'queue' && (
@@ -532,7 +561,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                     }}
                   >
                     <td style={{ padding: '8px 6px', whiteSpace: 'nowrap', fontWeight: 500 }}>
-                      <button type="button" className="link-btn" onClick={(e) => { e.stopPropagation(); openCase(c); }}>
+                      <button type="button" className="link-btn" data-focus-key={`complaint-${c.id}`} onClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); openCase(c); }}>
                         {c.complaint_number}
                       </button>
                     </td>
@@ -563,7 +592,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
         {selected && editForm && (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ margin: 0 }}>{selected.complaint_number}</h2>
+              <h2 ref={detailHeadingRef} tabIndex={-1} style={{ margin: 0 }}>{selected.complaint_number}</h2>
               <button
                 type="button"
                 className="btn sm"
@@ -603,11 +632,12 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
             </div>
 
             <form onSubmit={handleSaveCase} style={{ display: 'grid', gap: 10 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 8 }}>
                 <label>
                   <div className="muted" style={{ fontSize: 12 }}>Status</div>
                   <select
                     className="input"
+                    data-field="status"
                     value={editForm.status}
                     onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
                   >
@@ -620,6 +650,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   <div className="muted" style={{ fontSize: 12 }}>Assisting Agency</div>
                   <select
                     className="input"
+                    data-field="assisting_agency"
                     value={editForm.assisting_agency}
                     onChange={(e) => setEditForm({ ...editForm, assisting_agency: e.target.value })}
                   >
@@ -630,6 +661,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   <div className="muted" style={{ fontSize: 12 }}>Assigned Staff</div>
                   <input
                     className="input"
+                    data-field="assigned_to"
                     value={editForm.assigned_to}
                     onChange={(e) => setEditForm({ ...editForm, assigned_to: e.target.value })}
                   />
@@ -639,7 +671,8 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                       <input
                         type="date"
                         className="input"
-                        value={editForm.council_meeting_date}
+                        data-field="council_meeting_date"
+                    value={editForm.council_meeting_date}
                         onChange={(e) => setEditForm({ ...editForm, council_meeting_date: e.target.value })}
                       />
                     </label>
@@ -647,7 +680,8 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                       <div className="muted" style={{ fontSize: 12 }}>Enforcement Stage</div>
                       <select
                         className="input"
-                        value={editForm.enforcement_stage}
+                        data-field="enforcement_stage"
+                    value={editForm.enforcement_stage}
                         onChange={(e) => setEditForm({ ...editForm, enforcement_stage: e.target.value })}
                       >
                         {ENFORCEMENT_STAGES.map((st) => (
@@ -660,7 +694,8 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                       <input
                         type="date"
                         className="input"
-                        value={editForm.reinspection_date}
+                        data-field="reinspection_date"
+                    value={editForm.reinspection_date}
                         onChange={(e) => setEditForm({ ...editForm, reinspection_date: e.target.value })}
                       />
                     </label>
@@ -669,7 +704,8 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                       <input
                         className="input"
                         placeholder="e.g. $150.00"
-                        value={editForm.citation_amount}
+                        data-field="citation_amount"
+                    value={editForm.citation_amount}
                         onChange={(e) => setEditForm({ ...editForm, citation_amount: e.target.value })}
                       />
                     </label>
@@ -678,7 +714,8 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                         <div className="muted" style={{ fontSize: 12 }}>Link City Code Section (§)</div>
                         <select
                           className="input"
-                          value={editForm.code_section_id || 0}
+                          data-field="code_section_id"
+                    value={editForm.code_section_id || 0}
                           onChange={(e) => {
                             const cid = Number(e.target.value) || 0;
                             const sec = codeSections.find((s) => s.id === cid);
@@ -711,7 +748,8 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 <textarea
                   className="input"
                   rows={3}
-                  value={editForm.investigation_report}
+                  data-field="investigation_report"
+                    value={editForm.investigation_report}
                   onChange={(e) => setEditForm({ ...editForm, investigation_report: e.target.value })}
                 />
               </label>
@@ -723,7 +761,8 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 <textarea
                   className="input"
                   rows={2}
-                  value={editForm.internal_notes}
+                  data-field="internal_notes"
+                    value={editForm.internal_notes}
                   onChange={(e) => setEditForm({ ...editForm, internal_notes: e.target.value })}
                 />
               </label>
@@ -735,16 +774,18 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 <textarea
                   className="input"
                   rows={2}
-                  value={editForm.final_resolution}
+                  data-field="final_resolution"
+                    value={editForm.final_resolution}
                   onChange={(e) => setEditForm({ ...editForm, final_resolution: e.target.value })}
                 />
               </label>
 
+              <FormError error={errors.case} />
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button type="submit" className="btn primary" disabled={saving}>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <BusyButton type="submit" className="btn primary" busy={saving}>
                     {saving ? 'Saving...' : 'Save Case'}
-                  </button>
+                  </BusyButton>
                   <button
                     type="button"
                     className="btn"
@@ -761,14 +802,14 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   >
                     NOV / Citation PDF
                   <span className="sr-only"> (opens in new tab)</span></a>
-                  <button
+                  <BusyButton
                     type="button"
                     className="btn"
-                    disabled={creatingWo}
+                    busy={creatingWo}
                     onClick={handleCreateWorkOrder}
                   >
                     Create Work Order
-                  </button>
+                  </BusyButton>
                 </div>
                 <button
                   type="button"
@@ -793,40 +834,44 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 }}
               >
                 <strong>Issue Notice of Violation</strong>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 8 }}>
                   <label>
-                    <div className="muted" style={{ fontSize: 12 }}>Issuing Official *</div>
+                    <div className="muted" style={{ fontSize: 12 }}>Issuing Official (required)</div>
                     <input
                       className="input"
                       required
-                      value={novForm.issuing_official}
+                      data-field="issuing_official"
+                    value={novForm.issuing_official}
                       onChange={(e) => setNovForm({ ...novForm, issuing_official: e.target.value })}
                     />
                   </label>
                   <label>
-                    <div className="muted" style={{ fontSize: 12 }}>Compliance Deadline (≤ 60 days) *</div>
+                    <div className="muted" style={{ fontSize: 12 }}>Compliance Deadline (≤ 60 days) (required)</div>
                     <input
                       type="date"
                       className="input"
                       required
-                      value={novForm.compliance_deadline}
+                      data-field="compliance_deadline"
+                    value={novForm.compliance_deadline}
                       onChange={(e) => setNovForm({ ...novForm, compliance_deadline: e.target.value })}
                     />
                   </label>
                 </div>
                 <label>
-                  <div className="muted" style={{ fontSize: 12 }}>Required Compliance Action *</div>
+                  <div className="muted" style={{ fontSize: 12 }}>Required Compliance Action (required)</div>
                   <textarea
                     className="input"
                     rows={2}
                     required
+                    data-field="required_action"
                     value={novForm.required_action}
                     onChange={(e) => setNovForm({ ...novForm, required_action: e.target.value })}
                   />
                 </label>
-                <button type="submit" className="btn danger" disabled={issuingNov}>
+                <BusyButton type="submit" className="btn danger" busy={issuingNov}>
                   {issuingNov ? 'Issuing…' : 'Confirm & Issue Notice of Violation'}
-                </button>
+                </BusyButton>
+                <FormError error={errors.nov} />
               </form>
             )}
 
@@ -841,6 +886,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   e.preventDefault();
                   if (savingReinsp) return;
                   setSavingReinsp(true);
+                  setError('reinsp', null);
                   try {
                     const updated = await api(`/api/complaints/${selected.id}/reinspections`, {
                       method: 'POST',
@@ -853,26 +899,28 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                     showToast('Reinspection recorded', 'ok');
                     await loadAll();
                   } catch (err) {
-                    showToast(err.message || 'Failed to log reinspection', 'error');
+                    setError('reinsp', err);
                   } finally {
                     setSavingReinsp(false);
                   }
                 }}
               >
                 <input
-                  aria-label={reinspForm.outcome === 'extended' ? 'New compliance deadline' : 'Inspect date'}
-                  title={reinspForm.outcome === 'extended' ? 'New compliance deadline' : 'Inspect date'}
+                  aria-label={reinspForm.outcome === 'extended' ? 'New compliance deadline (required)' : 'Inspect date'}
+                  title={reinspForm.outcome === 'extended' ? 'New compliance deadline (required)' : 'Inspect date'}
                   type="date"
                   required={reinspForm.outcome === 'extended'}
                   className="input"
                   style={{ width: 'auto' }}
-                  value={reinspForm.inspect_date}
+                  data-field="inspect_date"
+                    value={reinspForm.inspect_date}
                   onChange={(e) => setReinspForm({ ...reinspForm, inspect_date: e.target.value })}
                 />
                 <select aria-label="Outcome"
                   className="input"
                   style={{ width: 'auto' }}
-                  value={reinspForm.outcome}
+                  data-field="outcome"
+                    value={reinspForm.outcome}
                   onChange={(e) => setReinspForm({ ...reinspForm, outcome: e.target.value })}
                 >
                   <option value="scheduled">Scheduled Reinspection</option>
@@ -884,7 +932,8 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   className="input"
                   style={{ flex: '1 1 160px' }}
                   placeholder="Field observations / notes..."
-                  value={reinspForm.notes}
+                  data-field="notes"
+                    value={reinspForm.notes}
                   onChange={(e) => setReinspForm({ ...reinspForm, notes: e.target.value })}
                 />
                 {reinspForm.outcome === 'in_compliance' && (
@@ -902,7 +951,8 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                     The date is the new deadline (current: {selected.nov_compliance_deadline || selected.reinspection_date || 'none'}).
                   </span>
                 )}
-                <button type="submit" className="btn sm primary" disabled={savingReinsp}>Log</button>
+                <BusyButton type="submit" className="btn sm primary" busy={savingReinsp}>Log</BusyButton>
+                <FormError error={errors.reinsp} />
               </form>
               {(selected.reinspections || []).length > 0 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -916,10 +966,15 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                         type="button"
                         className="btn sm danger"
                         aria-label={`Remove reinspection on ${ri.inspect_date || 'TBD'}`}
-                        onClick={async () => {
+                        data-focus-group="reinspection"
+                        onClick={async (e) => {
+                          const restore = holdFocus(e.currentTarget);
+                          if (!(await confirmAction({ message: `Remove the reinspection on ${ri.inspect_date || 'TBD'}?`, confirmLabel: 'Remove', danger: true }))) return;
                           const updated = await api(`/api/complaints/${selected.id}/reinspections/${ri.id}`, { method: 'DELETE' });
                           applyCase(updated);
                           await loadAll();
+                          announce('Reinspection removed');
+                          restore();
                         }}
                       >
                         ×
@@ -961,7 +1016,8 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 <input aria-label="Upload complaint supporting documents"
                   type="file"
                   multiple
-                  disabled={uploading}
+                  aria-disabled={uploading || undefined}
+                  onClick={(e) => { if (uploading) e.preventDefault(); }}
                   onChange={(e) => {
                     handleUploadDoc(e.target.files);
                     e.target.value = '';
@@ -994,7 +1050,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                         Make Confidential
                       </button>
                     )}
-                    <button type="button" className="btn sm danger" aria-label={`Delete document ${d.filename}`} onClick={() => handleDeleteDoc(d)}>
+                    <button type="button" className="btn sm danger" aria-label={`Delete document ${d.filename}`} data-focus-group="complaint-doc" onClick={() => handleDeleteDoc(d)}>
                       Delete
                     </button>
                   </span>
@@ -1031,6 +1087,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   e.preventDefault();
                   if (!msgText.trim()) return;
                   setSendingMsg(true);
+                  setError('msg', null);
                   try {
                     const updated = await api(`/api/complaints/${selected.id}/messages`, {
                       method: 'POST',
@@ -1044,7 +1101,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                     showToast(msgInternal ? 'Internal note added' : 'Message sent', 'ok');
                     await loadAll();
                   } catch (err) {
-                    showToast(err.message || 'Failed to send message', 'error');
+                    setError('msg', err);
                   } finally {
                     setSendingMsg(false);
                   }
@@ -1054,7 +1111,8 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 <textarea aria-label="Write an update for the complainant or an internal staff note"
                   rows={2}
                   placeholder="Write an update for the complainant or an internal staff note..."
-                  value={msgText}
+                  data-field="body"
+                    value={msgText}
                   onChange={(e) => setMsgText(e.target.value)}
                 />
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
@@ -1067,10 +1125,11 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                     />
                     <span>Internal note (hidden from resident &amp; public)</span>
                   </label>
-                  <button type="submit" className="btn sm primary" disabled={sendingMsg}>
+                  <BusyButton type="submit" className="btn sm primary" busy={sendingMsg}>
                     {sendingMsg ? 'Sending...' : 'Send Message'}
-                  </button>
+                  </BusyButton>
                 </div>
+                <FormError error={errors.msg} />
               </form>
               </div>
             </details>
@@ -1083,7 +1142,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       {editingWo && (
         <ModalDialog
           ariaLabelledBy="edit-wo-title"
-          onClose={() => { if (!savingWo) setEditingWo(null); }}
+          onClose={() => { if (!savingWo) { setEditingWo(null); setError('wo', null); } }}
           style={{
             position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.45)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 1000,
@@ -1095,6 +1154,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
               onSubmit={async (e) => {
                 e.preventDefault();
                 setSavingWo(true);
+                setError('wo', null);
                 try {
                   const original = woList.find((x) => x.id === editingWo.id) || {};
                   const updated = await api(`/api/complaints/work-orders/${editingWo.id}`, {
@@ -1105,7 +1165,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   setEditingWo(null);
                   showToast('Work order details saved', 'ok');
                 } catch (err) {
-                  showToast(err.message || 'Failed to save work order', 'error');
+                  setError('wo', err);
                 } finally {
                   setSavingWo(false);
                 }
@@ -1141,9 +1201,10 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 <label htmlFor="wo-edit-notes">Completion / Staff Notes</label>
                 <textarea id="wo-edit-notes" rows={3} value={editingWo.completion_notes} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f, completion_notes: value })); }} />
               </div>
+              <FormError error={errors.wo} fields={{ assigned_crew: 'wo-edit-crew', priority: 'wo-edit-prio', asset_id: 'wo-edit-asset', estimated_cost: 'wo-edit-cost', completion_notes: 'wo-edit-notes' }} />
               <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                <button type="button" className="btn" disabled={savingWo} onClick={() => setEditingWo(null)}>Cancel</button>
-                <button type="submit" className="btn primary" disabled={savingWo}>{savingWo ? 'Saving…' : 'Save Details'}</button>
+                <BusyButton type="button" className="btn" busy={savingWo} onClick={() => setEditingWo(null)}>Cancel</BusyButton>
+                <BusyButton type="submit" className="btn primary" busy={savingWo}>{savingWo ? 'Saving…' : 'Save Details'}</BusyButton>
               </div>
             </form>
           </div>

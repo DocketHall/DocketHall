@@ -23,6 +23,11 @@ import { InlineEditable } from '../../core/InlineEditable.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import LoadError from './LoadError.jsx';
+import { announce } from '../../core/announce.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import { holdFocus } from './holdFocus.js';
+import { warnPdf } from './warnPdf.js';
 
 const MONTHS = [
   '', 'January', 'February', 'March', 'April', 'May', 'June',
@@ -57,7 +62,7 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
   const [recurrence, setRecurrence] = useState('none');
   const [recMonth, setRecMonth] = useState('1');
   const [notes, setNotes] = useState('');
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
   const showToast = useToast();
 
@@ -70,7 +75,7 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
       setRecurrence('none');
       setRecMonth('1');
       setNotes('');
-      setErr('');
+      setErr(null);
     }
   }, [context]);
 
@@ -79,7 +84,7 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!context || busy) return;
-    setErr('');
+    setErr(null);
     setBusy(true);
     try {
       await api('/api/agendas/backlog', {
@@ -100,7 +105,7 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
       onCreated?.();
       onClose?.();
     } catch (error) {
-      setErr(error.message);
+      setErr(error);
     } finally {
       setBusy(false);
     }
@@ -118,7 +123,7 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
       </p>
       <form onSubmit={handleSubmit}>
         <div className="field">
-          <label htmlFor="backlogpage-todo-title">Todo Title</label>
+          <label htmlFor="backlogpage-todo-title">Todo Title (required)</label>
           <input id="backlogpage-todo-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
         <div className="row" style={{ marginBottom: '.65rem' }}>
@@ -163,10 +168,10 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
           <label htmlFor="backlogpage-notes">Notes</label>
           <textarea id="backlogpage-notes" rows={2} placeholder="Follow-up details..." value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
-        {err && <div className="error-msg" role="alert">{err}</div>}
+        <FormError error={err} fields={{ title: 'backlogpage-todo-title', assigned_to: 'backlogpage-assigned-to-optional', target_body: 'backlogpage-target-body', target_date: 'backlogpage-due-pop-up-date', recurrence: 'backlogpage-recurrence', recurrence_month: 'backlogpage-month', description: 'backlogpage-notes' }} />
         <div className="modal-footer">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn primary" disabled={busy}>Create Todo</button>
+          <BusyButton type="submit" className="btn primary" busy={busy}>Create Todo</BusyButton>
         </div>
       </form>
       </div>
@@ -192,7 +197,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
   const [fiscal, setFiscal] = useState('');
   const [description, setDescription] = useState('');
   const [folder, setFolder] = useState('');
-  const [formErr, setFormErr] = useState('');
+  const [formErr, setFormErr] = useState(null);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [loadErr, setLoadErr] = useState('');
@@ -262,7 +267,8 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
   const handleCreate = async (e) => {
     e.preventDefault();
     if (busy) return;
-    setFormErr('');
+    setFormErr(null);
+    const restore = holdFocus();
     setBusy(true);
     try {
       await api('/api/agendas/backlog', {
@@ -287,8 +293,9 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
       showToast('Added to Todos & Backlog', 'ok');
       setTab('list');
       await loadAll();
+      restore();
     } catch (err) {
-      setFormErr(err.message);
+      setFormErr(err);
     } finally {
       setBusy(false);
     }
@@ -300,6 +307,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
     await api(`/api/agendas/backlog/${itemId}/documents`, { method: 'POST', body: fd });
     showToast(`Uploaded "${file.name}"`, 'ok');
     await loadAll();
+    await warnPdf(file, showToast);
   };
 
   const today = todayIso();
@@ -333,7 +341,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
         <form onSubmit={handleCreate}>
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 2, minWidth: '220px' }}>
-              <label htmlFor="backlog-title">Title</label>
+              <label htmlFor="backlog-title">Title (required)</label>
               <input id="backlog-title" required placeholder="e.g. Review Water Rates Ordinance" value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '150px' }}>
@@ -399,8 +407,8 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
             <label htmlFor="backlog-desc">Description / Notes</label>
             <textarea id="backlog-desc" rows={2} placeholder="Details, follow-up notes, or context..." value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
-          <button type="submit" className="btn primary" disabled={busy}>Add to Backlog</button>
-          {formErr && <div className="error-msg" role="alert">{formErr}</div>}
+          <BusyButton type="submit" className="btn primary" busy={busy}>Add to Backlog</BusyButton>
+          <FormError error={formErr} fields={{ title: 'backlog-title', assigned_to: 'backlog-assigned', target_body: 'backlog-target-body', target_date: 'backlog-target-date', recurrence: 'backlog-recurrence', recurrence_month: 'backlog-recurrence-month', section: 'backlog-section', presenter: 'backlog-presenter', folder: 'backlog-folder', recommended_motion: 'backlog-motion', fiscal_impact: 'backlog-fiscal', description: 'backlog-desc' }} />
         </form>
       </div>
       )}
@@ -478,6 +486,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                         value={it.title}
                         required
                         style={{ fontWeight: 700, fontSize: '1rem', textDecoration: isDone ? 'line-through' : 'none' }}
+                        title={`Click to edit title of ${it.title}`}
                         onSave={async (next) => {
                           await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ title: next }) });
                           await loadAll();
@@ -494,6 +503,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                           <InlineEditable
                             value={it.folder || ''}
                             placeholder="Unfiled"
+                            title={`Click to edit folder of ${it.title}`}
                             onSave={async (next) => {
                               await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ folder: next }) });
                               await loadAll();
@@ -512,12 +522,20 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                         style={{ width: 'auto' }}
                         defaultValue=""
                         aria-label={`Assign ${it.title} to agenda`}
+                        data-focus-group="backlog-assign"
                         onChange={async (e) => {
                           const val = e.target.value;
                           if (!val) return;
                           const [mode, idStr] = val.split(':');
                           const agendaId = Number(idStr);
                           const copy = mode === 'copy';
+                          const select = e.target;
+                          const restore = holdFocus(select);
+                          const agendaTitle = agendas.find((a) => a.id === agendaId)?.title || 'the agenda';
+                          if (!(await confirmAction({
+                            message: `${copy ? 'Copy' : 'Add'} "${it.title}" to "${agendaTitle}"?`,
+                            confirmLabel: copy ? 'Copy' : 'Add',
+                          }))) { select.value = ''; return; }
                           try {
                             await api(`/api/agendas/backlog/${it.id}/assign`, {
                               method: 'POST',
@@ -529,10 +547,11 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                             });
                             await loadAll();
                             onAgendasChanged?.();
+                            restore();
                           } catch (err) {
                             showToast(err.message, 'error');
                           } finally {
-                            e.target.value = '';
+                            select.value = '';
                           }
                         }}
                       >
@@ -562,12 +581,17 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                         type="button"
                         className="btn sm"
                         aria-label={`${isDone ? 'Reopen' : 'Mark Done'} ${it.title}`}
-                        onClick={async () => {
+                        data-focus-key={`backlog-done-${it.id}`}
+                        data-focus-group="backlog-done"
+                        onClick={async (e) => {
+                          const restore = holdFocus(e.currentTarget);
                           await api(`/api/agendas/backlog/${it.id}`, {
                             method: 'PATCH',
                             body: JSON.stringify({ todo_status: isDone ? 'open' : 'done' }),
                           });
                           await loadAll();
+                          announce(`${it.title} ${isDone ? 'reopened' : 'marked done'}`);
+                          restore();
                         }}
                       >
                         {isDone ? 'Reopen' : 'Mark Done'}
@@ -576,10 +600,14 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                         type="button"
                         className="btn sm danger"
                         aria-label={`Delete backlog item ${it.title}`}
-                        onClick={async () => {
+                        data-focus-group="backlog-delete"
+                        onClick={async (e) => {
+                          const restore = holdFocus(e.currentTarget);
                           if (!(await confirmAction(`Delete "${it.title}" from backlog?`))) return;
                           await api(`/api/agendas/backlog/${it.id}`, { method: 'DELETE' });
                           await loadAll();
+                          announce(`Deleted ${it.title}`);
+                          restore();
                         }}
                       >
                         Delete
@@ -592,6 +620,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                     multiline
                     value={it.description || ''}
                     placeholder="Add description or follow-up notes…"
+                    title={`Click to edit description of ${it.title}`}
                     className="muted"
                     style={{ fontSize: '.88rem', marginBottom: '.45rem' }}
                     onSave={async (next) => {
@@ -609,15 +638,20 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                             {d.title} <span className="muted">({formatSize(d.size_bytes)})</span>
                           </span>
                           <div className="actions">
-                            <a className="btn sm" href={`/api/agendas/backlog/documents/${d.id}/download`} target="_blank" rel="noreferrer">Download<span className="sr-only"> (opens in new tab)</span></a>
+                            <a className="btn sm" aria-label={`Download ${d.title} (opens in new tab)`} href={`/api/agendas/backlog/documents/${d.id}/download`} target="_blank" rel="noreferrer">Download<span className="sr-only"> (opens in new tab)</span></a>
                             <button
                               type="button"
                               className="btn sm danger"
                               aria-label={`Remove document ${d.title}`}
-                              onClick={async () => {
+                              data-focus-group={`backlog-doc-${it.id}`}
+                              onClick={async (e) => {
+                                const restore = holdFocus(e.currentTarget);
+                                if (!(await confirmAction({ message: `Remove document "${d.title}"? The file cannot be recovered.`, confirmLabel: 'Remove', danger: true }))) return;
                                 await api(`/api/agendas/backlog/${it.id}/documents/${d.id}`, { method: 'DELETE' });
                                 await loadAll();
-                            onAgendasChanged?.();
+                                onAgendasChanged?.();
+                                announce(`Removed document ${d.title}`);
+                                restore();
                               }}
                             >
                               Remove
@@ -635,6 +669,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                       <input
                         type="file"
                         className="sr-only"
+                        aria-label={`Browse files for ${it.title}`}
                         onChange={async (e) => {
                           const f = e.target.files?.[0];
                           if (f) {

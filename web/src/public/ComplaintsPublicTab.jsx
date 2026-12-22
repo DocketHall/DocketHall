@@ -17,6 +17,11 @@
 
 
 import React, { useCallback, useEffect, useState } from 'react';
+import BusyButton from '../core/BusyButton.jsx';
+import FormError from '../core/FormError.jsx';
+import { usePageTitle } from '../core/pageTitle.js';
+import { useViewFocus } from '../core/useViewFocus.js';
+import { countFound, useResultAnnouncement } from './useResultAnnouncement.js';
 import { formatDate } from '../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
@@ -56,7 +61,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
   const [isRealProperty, setIsRealProperty] = useState(true);
   const [complainantName, setComplainantName] = useState(() => initialContact.name);
   const [complainantEmail, setComplainantEmail] = useState(() => initialContact.email);
-  const [woErr, setWoErr] = useState('');
+  const [woErr, setWoErr] = useState(null);
   const [complainantPhone, setComplainantPhone] = useState(() => initialContact.phone);
   const [complainantAddress, setComplainantAddress] = useState(() => initialContact.address);
 
@@ -95,6 +100,9 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
   const { items } = log;
   const pg = usePagination(items, 25);
 
+  const detailHeadingRef = useViewFocus(selected?.id);
+  usePageTitle(selected?.complaint_number);
+  useResultAnnouncement(`${q}|${statusFilter}`, log.loading ? null : countFound(items.length, 'complaint'));
   const selectedKey = selected ? [selected.complaint_number, String(selected.id)] : null;
   const isOpen = Boolean(selectedKey?.includes(String(initialItemId)));
   useEffect(() => {
@@ -153,9 +161,11 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
 
   async function handleFileComplaint(e) {
     e.preventDefault();
+    if (submitting) return;
     setFormMsg({ text: '', isError: false });
     if (!conduct.trim()) {
-      setFormMsg({ text: 'Please describe the specific conduct complained about.', isError: true });
+      const text = 'Please describe the specific conduct complained about.';
+      setFormMsg({ text, isError: true, error: { message: text, detail: [{ loc: ['body', 'conduct_description'], msg: text }] } });
       return;
     }
     if (!isAnonymous) {
@@ -189,7 +199,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
       });
       await attachFiles(created, files);
     } catch (err) {
-      setFormMsg({ text: err.message || 'Failed to submit complaint', isError: true });
+      setFormMsg({ text: err.message || 'Failed to submit complaint', isError: true, error: err });
     } finally {
       setSubmitting(false);
     }
@@ -223,7 +233,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
           onSubmit={async (e) => {
             e.preventDefault();
             if (woSubmitting) return;
-            setWoErr('');
+            setWoErr(null);
             setWoSubmitting(true);
             const payload = {
               ...woForm,
@@ -237,7 +247,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               }));
               setWoForm({ category: 'Pothole / Street', location: '', description: '', reporter_name: '', reporter_email: '', latitude: '', longitude: '' });
             } catch (err) {
-              setWoErr(err.message);
+              setWoErr(err);
             } finally {
               setWoSubmitting(false);
             }
@@ -252,7 +262,10 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               <strong>Formal Code Complaint:</strong> Zoning, property maintenance, nuisance, noise, or ordinance violations.
             </div>
           </div>
-          {woErr && <div id="pub-311-err" className="error-msg" role="alert">{woErr}</div>}
+          <FormError
+            error={woErr}
+            fields={{ description: 'pub-311-desc', reporter_email: 'pub-311-email', reporter_name: 'pub-311-name', location: 'pub-311-location', latitude: 'pub-311-lat', longitude: 'pub-311-lng' }}
+          />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 10 }}>
             <div className="field" style={{ margin: 0 }}>
               <label htmlFor="pub-311-category">Category</label>
@@ -280,7 +293,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
           </div>
           <div className="field" style={{ margin: 0 }}>
             <label htmlFor="pub-311-desc">Maintenance Issue Description *</label>
-            <textarea id="pub-311-desc" required rows={3} aria-invalid={Boolean(woErr) || undefined} aria-describedby={woErr ? 'pub-311-err' : undefined} placeholder="Describe the maintenance issue..." value={woForm.description} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, description: value })); }} />
+            <textarea id="pub-311-desc" required rows={3} placeholder="Describe the maintenance issue..." value={woForm.description} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, description: value })); }} />
           </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <button
@@ -316,7 +329,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               <input id="pub-311-lng" placeholder="e.g. -92.971000" value={woForm.longitude} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, longitude: value })); }} />
             </div>
           </div>
-          <div className="actions"><button type="submit" className="btn primary" disabled={woSubmitting}>{woSubmitting ? 'Submitting…' : 'Submit 311 Request'}</button></div>
+          <div className="actions"><BusyButton type="submit" className="btn primary" busy={woSubmitting}>{woSubmitting ? 'Submitting…' : 'Submit 311 Request'}</BusyButton></div>
           {woDone && (
             <div role="status" style={{ padding: '.6rem .8rem', background: '#dcfce7', borderRadius: 6, fontSize: '.9rem' }}>
               Submitted Work Order <strong>{woDone.work_order_number}</strong> ({woDone.category}).
@@ -344,11 +357,9 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             >
               Check 311 Status
             </button>
-            {woLookupRes && (
-              <span role="status" aria-live="polite" style={{ fontSize: '.88rem' }}>
-                {woLookupRes.error ? woLookupRes.error : `${woLookupRes.work_order_number}: ${woLookupRes.status.replace('_', ' ')} (${woLookupRes.category}${woLookupRes.assigned_crew ? ` · ${woLookupRes.assigned_crew}` : ''})`}
-              </span>
-            )}
+            <span role="status" style={{ fontSize: '.88rem' }}>
+              {woLookupRes && (woLookupRes.error ? woLookupRes.error : `${woLookupRes.work_order_number}: ${woLookupRes.status.replace('_', ' ')} (${woLookupRes.category}${woLookupRes.assigned_crew ? ` · ${woLookupRes.assigned_crew}` : ''})`)}
+            </span>
           </div>
         </form>
       ) : subView === 'file' && pending ? (
@@ -391,7 +402,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                 </label>
                 <label>
                   <div className="muted" style={{ fontSize: 12 }}>Email (Private)</div>
-                  <input className="input" type="email" autoComplete="email" value={complainantEmail} onChange={(e) => setComplainantEmail(e.target.value)} />
+                  <input id="pub-complaint-email" className="input" type="email" autoComplete="email" value={complainantEmail} onChange={(e) => setComplainantEmail(e.target.value)} />
                 </label>
                 <label>
                   <div className="muted" style={{ fontSize: 12 }}>Phone (Private)</div>
@@ -404,7 +415,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               </div>
             )}
           </fieldset>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 10 }}>
             <label>
               <div className="muted" style={{ fontSize: 12 }}>Property / Location Involved</div>
               <input className="input" value={subjectProperty} onChange={(e) => setSubjectProperty(e.target.value)} placeholder="e.g. 123 Main St" />
@@ -447,16 +458,21 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             >
               Pin My GPS Location
             </button>
-            <input aria-label="Complaint latitude (optional)" placeholder="Latitude (optional)" value={compLat} onChange={(e) => setCompLat(e.target.value)} style={{ width: 'min(100%, 175px)' }} />
-            <input aria-label="Complaint longitude (optional)" placeholder="Longitude (optional)" value={compLng} onChange={(e) => setCompLng(e.target.value)} style={{ width: 'min(100%, 175px)' }} />
+            <label>
+              <div className="muted" style={{ fontSize: 12 }}>Latitude (optional)</div>
+              <input id="pub-complaint-lat" value={compLat} onChange={(e) => setCompLat(e.target.value)} style={{ width: 'min(100%, 175px)' }} />
+            </label>
+            <label>
+              <div className="muted" style={{ fontSize: 12 }}>Longitude (optional)</div>
+              <input id="pub-complaint-lng" value={compLng} onChange={(e) => setCompLng(e.target.value)} style={{ width: 'min(100%, 175px)' }} />
+            </label>
           </div>
           <label style={{ display: 'block', width: '100%' }}>
             <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>Specific Conduct Complained About *</div>
             <textarea
+              id="pub-complaint-conduct"
               rows={8}
               required
-              aria-invalid={formMsg.isError || undefined}
-              aria-describedby={formMsg.isError ? 'pub-complaint-msg' : undefined}
               style={{ width: '100%', minHeight: 180, boxSizing: 'border-box', resize: 'vertical' }}
               value={conduct}
               onChange={(e) => setConduct(e.target.value)}
@@ -468,11 +484,15 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             <input key={fileInputKey} type="file" multiple aria-describedby="pub-evidence-notice" onChange={(e) => setFiles(Array.from(e.target.files || []))} />
           </label>
           <EvidencePrivacy id="pub-evidence-notice" confidential={filesConfidential} onChange={setFilesConfidential} />
-          {formMsg.text && <div id="pub-complaint-msg" className={formMsg.isError ? 'error-msg' : 'ok-msg'} role={formMsg.isError ? 'alert' : 'status'}>{formMsg.text}</div>}
+          <FormError
+            error={formMsg.isError ? (formMsg.error || formMsg.text) : null}
+            fields={{ conduct_description: 'pub-complaint-conduct', complainant_email: 'pub-complaint-email', latitude: 'pub-complaint-lat', longitude: 'pub-complaint-lng' }}
+          />
+          {formMsg.text && !formMsg.isError && <div className="ok-msg" role="status">{formMsg.text}</div>}
           <div>
-            <button type="submit" className="btn primary" disabled={submitting}>
+            <BusyButton type="submit" className="btn primary" busy={submitting}>
               {submitting ? 'Submitting…' : 'Submit Complaint (No Fee)'}
-            </button>
+            </BusyButton>
           </div>
         </form>
       ) : (
@@ -493,8 +513,8 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             }}
             style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: '.85rem', paddingBottom: '.75rem', borderBottom: '1px solid #e5e7eb' }}
           >
-            <strong style={{ fontSize: '.9rem' }}>Track by Number:</strong>
-            <input name="trackNum" aria-label="Track complaint by number" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. COM-2026-0001" style={{ maxWidth: 200 }} />
+            <label htmlFor="pub-track-num" style={{ fontSize: '.9rem', fontWeight: 700, margin: 0 }}>Track complaint by number</label>
+            <input id="pub-track-num" name="trackNum" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. COM-2026-0001" style={{ maxWidth: 200 }} />
             <button type="submit" className="btn sm">Look Up</button>
           </form>
           {trackErr && <div id="pub-track-err" className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>{trackErr}</div>}
@@ -536,6 +556,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.4rem', marginBottom: '.35rem' }}>
                             <button
                               type="button"
+                              data-focus-key={`complaint-${c.id}`}
                               className="link-btn"
                               style={{ fontWeight: 700, fontSize: '.95rem', padding: 0 }}
                               aria-pressed={isSel}
@@ -580,7 +601,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             {selected && (
               <div style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 12, display: 'grid', gap: 8 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h2 style={{ margin: 0, fontSize: '1.1rem' }}>{selected.complaint_number}</h2>
+                  <h2 ref={detailHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.1rem' }}>{selected.complaint_number}</h2>
                   <button type="button" className="btn sm" onClick={() => { setSelected(null); onItemChange?.(''); }}>Close</button>
                 </div>
                 <div><StatusBadge status={selected.status} /></div>

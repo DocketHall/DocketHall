@@ -16,7 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { handleTabListKeyDown } from './a11y.js';
+import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from './a11y.js';
 import { ROLE_LABELS, api, formatDate, formatDateOnly, formatTime12h } from './api.js';
 import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, centsToAmount, remainingCents } from './billPayments.js';
 import { changedFields } from './formFields.js';
@@ -26,6 +26,9 @@ import { safeHttpUrl } from './safeUrl.js';
 import ContractorProfileCard from '../modules/permits/ContractorProfileCard.jsx';
 import { buildItemPaymentUrl } from '../modules/permits/paymentUrl.js';
 import { saveKnownContact } from './contactPrefill.js';
+import BusyButton from './BusyButton.jsx';
+import FormError from './FormError.jsx';
+import { usePageTitle } from './pageTitle.js';
 
 const ACCOUNT_TABS = ['all', 'permits', 'contractor', 'complaints', 'reservations', 'records', 'bills', 'forms'];
 
@@ -66,6 +69,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [tab, setTab] = useUrlTab('my-account', ACCOUNT_TABS, 'all', initialTab);
+  usePageTitle({ reservations: 'Reservations', records: 'FOIA Requests', bills: 'Bills & Citations', forms: 'Forms & Alerts' }[tab]);
   const [firstNameInput, setFirstNameInput] = useState('');
   const [lastNameInput, setLastNameInput] = useState('');
   const [emailInput, setEmailInput] = useState('');
@@ -162,8 +166,10 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
     }
   };
 
+  const [profileError, setProfileError] = useState(null);
   const handleSaveProfile = async (e) => {
     e.preventDefault();
+    setProfileError(null);
     setSavingProfile(true);
     try {
       const cleanFirst = firstNameInput.trim();
@@ -191,7 +197,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
       showToast('Profile updated', 'success');
       await load();
     } catch (err) {
-      showToast(err.message || 'Failed to update profile', 'error');
+      setProfileError(err);
     } finally {
       setSavingProfile(false);
     }
@@ -247,7 +253,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
 
   if (tab === 'contractor' && enabled.has('permits')) {
     return (
-      <div style={{ display: 'grid', gap: '1rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
         <div>
           <h1 style={{ margin: 0 }}>Contractor Registration &amp; Credentials</h1>
           <p className="muted" style={{ margin: '.25rem 0 0' }}>
@@ -307,24 +313,25 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
         </div>
         <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
           {Boolean(user.email) && !user.email_verified && (
-            <button
+            <BusyButton
               type="button"
               className="btn sm primary"
               onClick={handleRequestVerification}
-              disabled={sendingVerify}
+              busy={sendingVerify}
             >
               {sendingVerify ? 'Sending…' : 'Verify Email'}
-            </button>
+            </BusyButton>
           )}
-          <button type="button" className="btn sm" onClick={load} disabled={loading}>
+          <BusyButton type="button" className="btn sm" onClick={load} busy={loading}>
             Refresh
-          </button>
+          </BusyButton>
         </div>
       </div>
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Profile</h2>
           <form onSubmit={handleSaveProfile} className="row" style={{ gap: '.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+            <FormError error={profileError} fields={{ first_name: 'my-account-first-name', last_name: 'my-account-last-name', email: 'my-account-email' }} />
             <div className="field" style={{ flex: 1, minWidth: 160, marginBottom: 0 }}>
               <label htmlFor="my-account-first-name">First Name</label>
               <input
@@ -360,9 +367,9 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 placeholder="you@example.com"
               />
             </div>
-            <button type="submit" className="btn primary" disabled={savingProfile}>
+            <BusyButton type="submit" className="btn primary" busy={savingProfile}>
               {savingProfile ? 'Saving…' : 'Save Profile'}
-            </button>
+            </BusyButton>
           </form>
         </div>
 
@@ -393,15 +400,15 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem', flexWrap: 'wrap' }}>
                   <strong>{item.fee_amount}</strong>
                   {data?.stripe_enabled ? (
-                    <button
+                    <BusyButton
                       type="button"
                       className="btn sm primary"
                       aria-label={payingKey === item.key ? `Redirecting to pay ${item.label}` : `Pay Online for ${item.label}`}
-                      disabled={payingKey === item.key}
+                      busy={payingKey === item.key}
                       onClick={() => handlePayOnline(item)}
                     >
                       {payingKey === item.key ? 'Redirecting…' : 'Pay Online'}
-                    </button>
+                    </BusyButton>
                   ) : data?.external_payment_url ? (
                     <a
                       className="btn sm primary"
@@ -526,7 +533,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
               ['bills', `Bills & Citations (${bills.length})`],
               ['forms', `Forms & Alerts (${formSubmissions.length + subscriptions.length})`],
             ].map(([id, label]) => (
-              <button role="tab" aria-selected={tab === id} tabIndex={tab === id ? 0 : -1}
+              <button role="tab" aria-selected={tab === id} {...tabAttrs('account', id, tab)} tabIndex={tab === id ? 0 : -1}
                 key={id}
                 type="button"
                 className={`btn sm${tab === id ? ' active' : ''}`}
@@ -544,6 +551,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
         </div>
       </div>
 
+      <div {...tabPanelAttrs('account', tab)} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }}>
       {tab === 'contractor' && enabled.has('permits') && (
         <ContractorProfileCard userEmail={user.email || ''} />
       )}
@@ -790,6 +798,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

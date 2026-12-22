@@ -26,6 +26,12 @@ import LoadError from './LoadError.jsx';
 import { confirmCategoryChange } from './agendaStatus.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
+import { announce } from '../../core/announce.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import { usePageTitle } from '../../core/pageTitle.js';
+import { focusElement } from '../../core/useViewFocus.js';
+import { agendaReturn, holdFocus } from './holdFocus.js';
 
 const AGENDA_LIST_TABS = ['agendas', 'queue', 'create'];
 
@@ -62,7 +68,7 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
                 return (
                   <tr key={a.id}>
                     <td>
-                      <button type="button" className="link-btn" onClick={() => onNavigate(`#agendas/${a.id}`)}>
+                      <button type="button" className="link-btn" data-focus-key={`agenda-title-${a.id}`} onClick={() => onNavigate(`#agendas/${a.id}`)}>
                         {a.title}
                       </button>
                     </td>
@@ -73,35 +79,39 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
                     <td className="muted">{formatDate(a.updated_at)}</td>
                     <td>
                       <div className="actions">
-                        <button type="button" className="btn sm primary" aria-label={`Open agenda ${a.title}`} onClick={() => onNavigate(`#agendas/${a.id}`)}>Open</button>
+                        <button type="button" className="btn sm primary" aria-label={`Open agenda ${a.title}`} data-focus-key={`agenda-open-${a.id}`} onClick={() => onNavigate(`#agendas/${a.id}`)}>Open</button>
                         <select
                           className="btn sm"
                           style={{ width: 'auto' }}
                           aria-label={`Category for ${a.title}`}
+                          title="Saves when changed"
+                          data-focus-key={`agenda-category-${a.id}`}
                           value={a.status || ''}
                           onChange={(e) => onStatusChange(a, e.target.value)}
                         >
                           <option value="">(No Category)</option>
                           {catNames.map(cn => <option key={cn} value={cn}>{cn}</option>)}
                         </select>
-                        <button
+                        <BusyButton
                           type="button"
                           className="btn sm"
                           aria-label={`Clone agenda ${a.title}`}
-                          disabled={busy}
+                          busy={busy}
                           onClick={() => runOnce(async () => {
                             const cloned = await api(`/api/agendas/${a.id}/clone`, { method: 'POST' });
                             onNavigate(`#agendas/${cloned.id}`);
                           })}
                         >
                           Clone
-                        </button>
-                        <button
+                        </BusyButton>
+                        <BusyButton
                           type="button"
                           className="btn sm danger"
                           aria-label={`Remove agenda ${a.title}`}
-                          disabled={busy}
+                          data-focus-group="agenda-remove"
+                          busy={busy}
                           onClick={() => runOnce(async () => {
+                            const restore = holdFocus();
                             if (!(await confirmAction(`Remove agenda "${a.title}"? Unique items will be moved to the Backlog; duplicate/template items will be deleted.`))) return;
                             const res = await api(`/api/agendas/${a.id}`, { method: 'DELETE' });
                             if (res?.moved_to_backlog > 0) {
@@ -110,10 +120,11 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
                               showToast('Agenda removed', 'ok');
                             }
                             await onReloadAll();
+                            restore();
                           })}
                         >
                           Remove
-                        </button>
+                        </BusyButton>
                       </div>
                     </td>
                   </tr>
@@ -153,6 +164,20 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
   const [newTitle, setNewTitle] = useState('Regular Meeting');
   const [newDate, setNewDate] = useState(sub.target_date || '');
   const [busy, setBusy] = useState(false);
+
+  /** Accept or decline removes the pressed button (often the whole row). */
+  const runSubmission = async (action) => {
+    const restore = holdFocus();
+    setBusy(true);
+    try {
+      await action();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setBusy(false);
+      restore();
+    }
+  };
 
   const subDocs = Array.isArray(sub.documents) ? sub.documents : [];
   const meta = [
@@ -210,97 +235,75 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
           {sub.status === 'accepted' ? (
             subDocs.filter(d => d.approval_status === 'pending').map(d => (
               <React.Fragment key={d.id}>
-                <button
+                <BusyButton
                   type="button"
                   className="btn sm primary"
-                  disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/approve`, { method: 'POST' });
-                      showToast(`Approved "${d.filename}"`, 'ok');
-                      await onReloadAll();
-                    } catch (err) {
-                      showToast(err.message, 'error');
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
+                  busy={busy}
+                  data-focus-group="submission-action"
+                  onClick={() => runSubmission(async () => {
+                    await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/approve`, { method: 'POST' });
+                    showToast(`Approved "${d.filename}"`, 'ok');
+                    await onReloadAll();
+                  })}
                 >
                   Approve {d.filename}
-                </button>
-                <button
+                </BusyButton>
+                <BusyButton
                   type="button"
                   className="btn sm danger"
-                  disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/decline`, { method: 'POST' });
-                      showToast(`Declined "${d.filename}"`, 'ok');
-                      await onReloadSubs();
-                    } catch (err) {
-                      showToast(err.message, 'error');
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
+                  busy={busy}
+                  data-focus-group="submission-decline"
+                  onClick={() => runSubmission(async () => {
+                    if (!(await confirmAction({ message: `Decline the attachment "${d.filename}"?`, confirmLabel: 'Decline', danger: true }))) return;
+                    await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/decline`, { method: 'POST' });
+                    showToast(`Declined "${d.filename}"`, 'ok');
+                    await onReloadSubs();
+                  })}
                 >
                   Decline {d.filename}
-                </button>
+                </BusyButton>
               </React.Fragment>
             ))
           ) : (
             <>
-              <button
+              <BusyButton
                 type="button"
                 className="btn sm primary"
-                aria-label={`Accept and add ${sub.title}`}
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  try {
-                    const payload = selAgenda === '__new__'
-                      ? { new_agenda_title: newTitle.trim(), new_agenda_date: newDate || null }
-                      : { agenda_id: Number(selAgenda) };
-                    await api(`/api/agendas/council/submissions/${sub.id}/accept`, {
-                      method: 'POST',
-                      body: JSON.stringify(payload),
-                    });
-                    showToast(`Added "${sub.title}" to agenda`, 'ok');
-                    await onReloadAll();
-                  } catch (err) {
-                    showToast(err.message, 'error');
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
+                aria-label={`Accept & Add: ${sub.title}`}
+                busy={busy}
+                data-focus-group="submission-action"
+                onClick={() => runSubmission(async () => {
+                  const payload = selAgenda === '__new__'
+                    ? { new_agenda_title: newTitle.trim(), new_agenda_date: newDate || null }
+                    : { agenda_id: Number(selAgenda) };
+                  await api(`/api/agendas/council/submissions/${sub.id}/accept`, {
+                    method: 'POST',
+                    body: JSON.stringify(payload),
+                  });
+                  showToast(`Added "${sub.title}" to agenda`, 'ok');
+                  await onReloadAll();
+                })}
               >
                 Accept &amp; Add
-              </button>
-              <button
+              </BusyButton>
+              <BusyButton
                 type="button"
                 className="btn sm danger"
                 aria-label={`Decline ${sub.title}`}
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  try {
-                    await api(`/api/agendas/council/submissions/${sub.id}/decline`, {
-                      method: 'POST',
-                      body: JSON.stringify({ review_note: '' }),
-                    });
-                    showToast(`Declined "${sub.title}"`, 'ok');
-                    await onReloadSubs();
-                  } catch (err) {
-                    showToast(err.message, 'error');
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
+                busy={busy}
+                data-focus-group="submission-decline"
+                onClick={() => runSubmission(async () => {
+                  if (!(await confirmAction({ message: `Decline the proposal "${sub.title}"?`, confirmLabel: 'Decline', danger: true }))) return;
+                  await api(`/api/agendas/council/submissions/${sub.id}/decline`, {
+                    method: 'POST',
+                    body: JSON.stringify({ review_note: '' }),
+                  });
+                  showToast(`Declined "${sub.title}"`, 'ok');
+                  await onReloadSubs();
+                })}
               >
                 Decline
-              </button>
+              </BusyButton>
             </>
           )}
         </div>
@@ -329,7 +332,8 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
   const [guideOpen, setGuideOpen] = useState(false);
   const [meetingTime, setMeetingTime] = useState('');
   const [templateId, setTemplateId] = useState('');
-  const [formErr, setFormErr] = useState('');
+  const [formErr, setFormErr] = useState(null);
+  const [statusErr, setStatusErr] = useState(null);
   const [creating, setCreating] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [loadErr, setLoadErr] = useState('');
@@ -444,7 +448,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
   const handleCreate = async (e) => {
     e.preventDefault();
     if (creating) return;
-    setFormErr('');
+    setFormErr(null);
     setCreating(true);
     try {
       const created = await api('/api/agendas', {
@@ -462,24 +466,38 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
       setTemplateId('');
       onNavigate(`#agendas/${created.id}`);
     } catch (err) {
-      setFormErr(err.message);
+      setFormErr(err);
     } finally {
       setCreating(false);
     }
   };
 
   const handleStatusChange = async (a, nextCat) => {
+    setStatusErr(null);
     if (nextCat === a.status) return;
     if (!(await confirmCategoryChange({
       agenda: a, nextStatus: nextCat, categories, noticeHours: notice.hours, defaultMeetingTime: notice.time,
     }))) return;
     try {
       await api(`/api/agendas/${a.id}`, { method: 'PATCH', body: JSON.stringify({ status: nextCat }) });
+      const restore = holdFocus();
       await loadAll();
+      announce(`${a.title} moved to ${nextCat || 'no category'}`);
+      restore();
     } catch (err) {
-      showToast(err.message, 'error');
+      setStatusErr(new Error(`${a.title} was not moved. ${err.message}`));
     }
   };
+
+  usePageTitle(tab === 'queue' ? 'Backlog & Proposals' : tab === 'create' ? 'New Agenda' : '');
+
+  useEffect(() => {
+    if (!loaded || agendaReturn.id === null) return;
+    const id = agendaReturn.id;
+    agendaReturn.id = null;
+    focusElement(document.querySelector(`[data-focus-key="agenda-open-${id}"]`)
+      || document.querySelector('#section-agendas h1'));
+  }, [loaded]);
 
   const hasAnyAgenda = agendas.length > 0;
   const hasFinalizedAgenda = agendas.some(a => {
@@ -516,7 +534,10 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
               <button
                 type="button"
                 className="btn sm"
-                onClick={() => {
+                aria-label="Dismiss getting started"
+                onClick={(e) => {
+                  const restore = holdFocus(e.currentTarget);
+                  restore();
                   setQuickStartDismissed(true);
                   try { localStorage.setItem('dockethall.agendasQuickStartDismissed', '1'); } catch { /* ignore */ }
                 }}
@@ -570,6 +591,8 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
         </button>
       </div>
 
+      <FormError error={statusErr} />
+
       {!loaded && (loadErr
         ? <div className="card"><LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} /></div>
         : <div className="card muted" role="status">Loading agendas…</div>)}
@@ -620,17 +643,17 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
         <form onSubmit={handleCreate}>
           <div className="row">
             <div className="field" style={{ flex: 2, minWidth: '200px' }}>
-              <label htmlFor="agenda-title">Meeting Name</label>
+              <label htmlFor="agenda-title">Meeting Name (required)</label>
               <input id="agenda-title" required placeholder="e.g. Regular Meeting" value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '170px' }}>
-              <label htmlFor="agenda-body">Governing Body</label>
+              <label htmlFor="agenda-body">Governing Body (required)</label>
               <select id="agenda-body" required value={body} onChange={(e) => setBody(e.target.value)}>
                 {bodies.map(b => <option key={b} value={b}>{b}</option>)}
               </select>
             </div>
             <div className="field">
-              <label htmlFor="agenda-date">Meeting Date</label>
+              <label htmlFor="agenda-date">Meeting Date (required)</label>
               <input id="agenda-date" type="date" required value={meetingDate} onChange={(e) => setMeetingDate(e.target.value)} />
             </div>
             <div className="field">
@@ -658,15 +681,16 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
                 ))}
               </select>
             </div>
-            <button type="submit" className="btn primary" disabled={creating}>Create Agenda</button>
+            <BusyButton type="submit" className="btn primary" busy={creating}>Create Agenda</BusyButton>
           </div>
-          {formErr && <div className="error-msg" role="alert">{formErr}</div>}
+          <FormError error={formErr} fields={{ title: 'agenda-title', body: 'agenda-body', meeting_date: 'agenda-date', meeting_time: 'agenda-time', template_id: 'agenda-template' }} />
         </form>
       </div>
       )}
 
       {loaded && tab === 'agendas' && (
       <div className="card">
+        <p className="muted" style={{ marginTop: 0, fontSize: '.84rem' }}>Changing an agenda&rsquo;s category saves at once.</p>
         <div className="actions" role="group" aria-label="Agenda status filter" style={{ marginBottom: '.85rem', flexWrap: 'wrap' }}>
           <button type="button" aria-pressed={stageFilter === 'all'} className={`btn sm${stageFilter === 'all' ? ' primary' : ''}`} onClick={() => setStageFilter('all')}>
             All ({agendas.length})
@@ -695,7 +719,11 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
           </div>
           <div className="field" style={{ minWidth: '175px' }}>
             <label>Body</label>
-            <details className="multi-filter">
+            <details
+              className="multi-filter"
+              onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}
+              onKeyDown={(e) => { if (e.key === 'Escape' && e.currentTarget.open) { e.currentTarget.open = false; e.currentTarget.querySelector('summary')?.focus(); } }}
+            >
               <summary>
                 <span>{selectedBodies.length ? `${selectedBodies.length} selected` : 'All Bodies'}</span>
               </summary>
@@ -715,7 +743,11 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
           </div>
           <div className="field" style={{ minWidth: '175px' }}>
             <label>Category</label>
-            <details className="multi-filter">
+            <details
+              className="multi-filter"
+              onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}
+              onKeyDown={(e) => { if (e.key === 'Escape' && e.currentTarget.open) { e.currentTarget.open = false; e.currentTarget.querySelector('summary')?.focus(); } }}
+            >
               <summary>
                 <span>{selectedCats.length ? `${selectedCats.length} selected` : 'All Categories'}</span>
               </summary>

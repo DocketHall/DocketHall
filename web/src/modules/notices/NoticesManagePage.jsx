@@ -29,6 +29,12 @@ import { LoadError, LoadMore } from '../records/shared/ListStatus.jsx';
 import { useDetailFromUrl } from '../records/shared/useDetailFromUrl.js';
 import { fetchAllPages, usePagedList } from '../records/shared/usePagedList.js';
 import { usePdfUpload } from '../records/shared/usePdfUpload.js';
+import { announce } from '../../core/announce.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import { usePageTitle } from '../../core/pageTitle.js';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { holdFocus } from '../agendas/holdFocus.js';
 
 const PAGE_SIZE = 200;
 const RESPONSES_PAGE_SIZE = 500;
@@ -52,6 +58,7 @@ const EMPTY_FORM = {
   department: '',
   contact_info: '',
   attachment_url: '',
+  attachment_alt: '',
   deadline_at: '',
   expires_at: '',
   is_pinned: false,
@@ -66,11 +73,20 @@ const noticeToForm = (n) => ({
   department: n.department || '',
   contact_info: n.contact_info || '',
   attachment_url: n.attachment_url || '',
+  attachment_alt: n.attachment_alt || '',
   deadline_at: n.deadline_at || '',
   expires_at: n.expires_at || '',
   is_pinned: Boolean(n.is_pinned),
   is_published: Boolean(n.is_published),
 });
+
+const IMAGE_FILE_RE = /\.(png|jpe?g|webp|gif)$/i;
+
+/** Let the server's "add an image description" refusal mark the description field. */
+function markDescriptionError(err) {
+  if (!/image description/i.test(err?.message || '')) return err;
+  return Object.assign(new Error(err.message), { detail: [{ loc: ['body', 'attachment_alt'], msg: err.message }] });
+}
 
 const NOTICE_NOTIFICATION_EVENTS = [
   {
@@ -92,6 +108,8 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
   // Values the open post was loaded with, so a save sends only edits.
   const [baseForm, setBaseForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
+  // Name of the file already uploaded to the open post.
+  const [storedFile, setStoredFile] = useState('');
   const [tab, setTab] = useUrlTab('notices-manage', NOTICE_TABS, 'list', initialTab);
   const [attachFile, setAttachFile] = useState(null);
   const [fileInputKey, setFileInputKey] = useState(0);
@@ -101,6 +119,12 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
   const [respPanel, setRespPanel] = useState(null);
   const showToast = useToast();
   const { uploadFile, overrideDialog } = usePdfUpload(me);
+  const [saveErr, setSaveErr] = useState(null);
+  const editHeadingRef = useViewFocus(tab === 'create' ? editingId : null);
+  const responsesHeadingRef = useViewFocus(respPanel?.notice.id);
+  usePageTitle(tab === 'create' ? (editingId ? `Edit: ${baseForm.title}` : 'Create Post')
+    : tab === 'notifications' ? 'Email Notifications'
+      : respPanel ? `Responses: ${respPanel.notice.title}` : '');
 
   const loadPage = useCallback(async (offset) => {
     const params = new URLSearchParams();
@@ -134,6 +158,10 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
     attachFileRef.current = f;
     setAttachFile(f);
     setPdfWarn('');
+    // The saved description is of the old picture.
+    if (f && baseForm.attachment_alt) {
+      setForm((prev) => (prev.attachment_alt === baseForm.attachment_alt ? { ...prev, attachment_alt: '' } : prev));
+    }
     const res = await checkPdfFileBeforeUpload(f);
     if (attachFileRef.current !== f || !res || res.compliant) return;
     const textCheck = (res.checks || []).find((c) => c.id === 'text');
@@ -148,6 +176,8 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
     setEditingId(null);
     setBaseForm(EMPTY_FORM);
     setForm({ ...EMPTY_FORM });
+    setStoredFile('');
+    setSaveErr(null);
     clearAttachment();
   }
 
@@ -155,6 +185,9 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
     e.preventDefault();
     if (saving || !form.title.trim()) return;
     setSaving(true);
+    setSaveErr(null);
+    // The form is left on success, taking the pressed button with it.
+    const restore = editingId ? null : holdFocus();
     const payload = Object.fromEntries(
       Object.entries(form).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]),
     );
@@ -176,9 +209,11 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
         }
       }
       if (attachFile) {
-        const { attachment_url: url } = await uploadFile(`/api/notices/${id}/attachment`, attachFile);
+        const uploaded = await uploadFile(`/api/notices/${id}/attachment`, attachFile, { alt_text: payload.attachment_alt });
+        const { attachment_url: url } = uploaded;
         payload.attachment_url = url;
-        base = { ...base, attachment_url: url };
+        setStoredFile(uploaded.attachment_filename || attachFile.name);
+        base = { ...base, attachment_url: url, attachment_alt: payload.attachment_alt };
         setBaseForm(base);
         setForm((f) => ({ ...f, attachment_url: url }));
         clearAttachment();
@@ -192,8 +227,12 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
       showToast(editingId ? 'Post updated' : 'Post created', 'ok');
       stopEditing();
       setTab('list');
+      restore?.();
     } catch (err) {
-      showToast(id && !editingId ? `Saved as a draft, not published. ${err.message}` : err.message, 'error');
+      const shown = markDescriptionError(err);
+      setSaveErr(id && !editingId
+        ? Object.assign(new Error(`Saved as a draft, not published. ${shown.message}`), { detail: shown.detail })
+        : shown);
     } finally {
       setSaving(false);
     }
@@ -206,6 +245,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
       setEditingId(n.id);
       setBaseForm(noticeToForm(n));
       setForm(noticeToForm(n));
+      setStoredFile(n.attachment_filename || '');
     }
     setTab('create', { skipUrl: true });
     const target = `/app/notices-manage/${n.id}`;
@@ -236,6 +276,12 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
     }
   }
 
+  const hasPicture = attachFile
+    ? IMAGE_FILE_RE.test(attachFile.name)
+    : IMAGE_FILE_RE.test(storedFile) && form.attachment_url === baseForm.attachment_url;
+  // The server refuses to publish, or to add a picture to a live post, without a description.
+  const needsDescription = hasPicture && form.is_published && (Boolean(attachFile) || !editingId || !baseForm.is_published);
+
   return (
     <section id="section-notices-manage">
       <div className="between" style={{ marginBottom: '1rem' }}>
@@ -264,11 +310,11 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
 
       {tab === 'create' && (
       <div className="card">
-        <h2>{editingId ? 'Edit Post' : 'Create News, Notice, Bid, or Job Posting'}</h2>
+        <h2 ref={editHeadingRef} tabIndex={-1}>{editingId ? 'Edit Post' : 'Create News, Notice, Bid, or Job Posting'}</h2>
         <form onSubmit={handleSubmit}>
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 2, minWidth: 220 }}>
-              <label htmlFor="notice-title">Title *</label>
+              <label htmlFor="notice-title">Title (required)</label>
               <input
                 id="notice-title"
                 required
@@ -356,6 +402,19 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                 </div>
               )}
             </div>
+            {(hasPicture || form.attachment_alt) && (
+              <div className="field" style={{ flexBasis: '100%' }}>
+                <label htmlFor="notice-alt">Image description{needsDescription ? ' (required)' : ''}</label>
+                <input
+                  id="notice-alt"
+                  required={needsDescription}
+                  maxLength={2000}
+                  placeholder="What the attached picture shows, for people who cannot see it"
+                  value={form.attachment_alt}
+                  onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, attachment_alt: value })); }}
+                />
+              </div>
+            )}
             <div className="field" style={{ minWidth: 150 }}>
               <label htmlFor="notice-deadline">Deadline Date (Bids/Jobs)</label>
               <input
@@ -397,10 +456,11 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
             </label>
           </div>
 
+          <FormError error={saveErr} fields={{ title: 'notice-title', category: 'notice-cat', department: 'notice-dept', summary: 'notice-summary', body: 'notice-body', contact_info: 'notice-contact', attachment_url: 'notice-url', attachment_alt: 'notice-alt', alt_text: 'notice-alt', deadline_at: 'notice-deadline', expires_at: 'notice-expires' }} />
           <div className="actions">
-            <button type="submit" className="btn primary" disabled={saving}>
+            <BusyButton type="submit" className="btn primary" busy={saving}>
               {saving ? 'Saving…' : (editingId ? 'Save Changes' : 'Publish Post')}
-            </button>
+            </BusyButton>
             {editingId && (
               <button
                 type="button"
@@ -475,12 +535,13 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                   </td>
                   <td>
                     <div className="actions">
-                      <button type="button" className="btn sm" aria-label={`Edit notice ${n.title}`} onClick={() => startEdit(n)}>Edit</button>
+                      <button type="button" className="btn sm" aria-label={`Edit notice ${n.title}`} data-focus-key={`notice-edit-${n.id}`} onClick={() => startEdit(n)}>Edit</button>
                       {(n.category === 'job' || n.category === 'bid') && (
                         <button
                           type="button"
                           className="btn sm"
                           aria-label={`Responses for ${n.title}`}
+                          data-focus-key={`notice-responses-${n.id}`}
                           onClick={() => openResponses(n)}
                         >
                           Responses
@@ -490,12 +551,16 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                         type="button"
                         className="btn sm"
                         aria-label={`${n.is_published ? 'Unpublish' : 'Publish'} notice ${n.title}`}
-                        onClick={async () => {
+                        data-focus-key={`notice-publish-${n.id}`}
+                        onClick={async (e) => {
+                          const restore = holdFocus(e.currentTarget);
                           await api(`/api/notices/${n.id}`, {
                             method: 'PATCH',
                             body: JSON.stringify({ is_published: !n.is_published }),
                           });
                           await loadItems();
+                          announce(`${n.title} ${n.is_published ? 'unpublished' : 'published'}`);
+                          restore();
                         }}
                       >
                         {n.is_published ? 'Unpublish' : 'Publish'}
@@ -504,10 +569,14 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                         type="button"
                         className="btn sm danger"
                         aria-label={`Delete notice ${n.title}`}
-                        onClick={async () => {
+                        data-focus-group="notice-delete"
+                        onClick={async (e) => {
+                          const restore = holdFocus(e.currentTarget);
                           if (!(await confirmAction(`Delete "${n.title}"?`))) return;
                           await api(`/api/notices/${n.id}`, { method: 'DELETE' });
                           await loadItems();
+                          announce(`Deleted ${n.title}`);
+                          restore();
                         }}
                       >
                         Delete
@@ -535,7 +604,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
       {respPanel && (
         <div className="card">
           <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
-            <h2 style={{ margin: 0 }}>
+            <h2 ref={responsesHeadingRef} tabIndex={-1} style={{ margin: 0 }}>
               {respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'} — {respPanel.notice.title} ({respPanel.items.length})
             </h2>
             <div className="actions">
@@ -551,7 +620,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                   Export CSV
                 </button>
               )}
-              <button type="button" className="btn sm" onClick={() => setRespPanel(null)}>Close</button>
+              <button type="button" className="btn sm" aria-label="Close responses" onClick={() => setRespPanel(null)}>Close</button>
             </div>
           </div>
           {!respPanel.items.length ? (

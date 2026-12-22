@@ -19,6 +19,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import LoadError from './LoadError.jsx';
+import { announce } from '../../core/announce.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import { holdFocus } from './holdFocus.js';
 
 export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker }) {
   const showToast = useToast();
@@ -27,6 +31,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
   const [walkinItemId, setWalkinItemId] = useState('');
   const [adding, setAdding] = useState(false);
   const [loadErr, setLoadErr] = useState('');
+  const [addErr, setAddErr] = useState(null);
 
   const loadSpeakers = useCallback(async () => {
     if (!agendaId) return;
@@ -47,6 +52,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
     e.preventDefault();
     if (!walkinName.trim()) return;
     setAdding(true);
+    setAddErr(null);
     try {
       await api(`/api/agendas/${agendaId}/speakers`, {
         method: 'POST',
@@ -55,16 +61,18 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
           agenda_item_id: walkinItemId ? Number(walkinItemId) : null,
         }),
       });
+      announce(`${walkinName.trim()} added to the speaker queue`);
       setWalkinName('');
       await loadSpeakers();
     } catch (err) {
-      showToast(err.message || 'Failed to add speaker', 'error');
+      setAddErr(err);
     } finally {
       setAdding(false);
     }
   }
 
   async function setSpeakerStatus(s, status) {
+    const restore = holdFocus();
     try {
       await api(`/api/agendas/${agendaId}/speakers/${s.id}`, {
         method: 'PATCH',
@@ -74,6 +82,8 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
         onCallSpeaker?.(s);
       }
       await loadSpeakers();
+      if (status !== 'speaking') announce(`${s.speaker_name}: ${status}`);
+      restore();
     } catch (err) {
       showToast(err.message || 'Failed to update speaker', 'error');
     }
@@ -113,17 +123,17 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
               </div>
               <div style={{ display: 'flex', gap: '.25rem', flexShrink: 0 }}>
                 {s.status === 'waiting' && (
-                  <button type="button" className="btn sm primary" onClick={() => setSpeakerStatus(s, 'speaking')}>
+                  <button type="button" className="btn sm primary" aria-label={`Call Up: ${s.speaker_name}`} data-focus-key={`speaker-action-${s.id}`} data-focus-group="speaker-action" onClick={() => setSpeakerStatus(s, 'speaking')}>
                     Call Up
                   </button>
                 )}
                 {s.status === 'speaking' && (
-                  <button type="button" className="btn sm primary" onClick={() => setSpeakerStatus(s, 'completed')}>
+                  <button type="button" className="btn sm primary" aria-label={`Done: ${s.speaker_name}`} data-focus-key={`speaker-action-${s.id}`} data-focus-group="speaker-action" onClick={() => setSpeakerStatus(s, 'completed')}>
                     Done
                   </button>
                 )}
                 {(s.status === 'waiting' || s.status === 'speaking') && (
-                  <button type="button" className="btn sm" onClick={() => setSpeakerStatus(s, 'skipped')}>
+                  <button type="button" className="btn sm" aria-label={`Skip: ${s.speaker_name}`} data-focus-key={`speaker-skip-${s.id}`} data-focus-group="speaker-skip" onClick={() => setSpeakerStatus(s, 'skipped')}>
                     Skip
                   </button>
                 )}
@@ -135,6 +145,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
 
       <form onSubmit={addWalkin} className="row" style={{ gap: '.4rem', flexWrap: 'wrap' }}>
         <input aria-label="Add walk-in speaker"
+          data-field="speaker_name"
           placeholder="Add walk-in speaker…"
           value={walkinName}
           onChange={(e) => setWalkinName(e.target.value)}
@@ -144,6 +155,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
           value={walkinItemId}
           onChange={(e) => setWalkinItemId(e.target.value)}
           aria-label="Walk-in agenda item"
+          data-field="agenda_item_id"
           style={{ width: 'auto', maxWidth: 180 }}
         >
           <option value="">General Comment</option>
@@ -151,9 +163,10 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
             <option key={it.id} value={it.id}>{it.position}. {it.title}</option>
           ))}
         </select>
-        <button type="submit" className="btn sm" disabled={adding || !walkinName.trim()}>
+        <BusyButton type="submit" className="btn sm" busy={adding || !walkinName.trim()}>
           Add
-        </button>
+        </BusyButton>
+        <FormError error={addErr} />
       </form>
     </div>
   );

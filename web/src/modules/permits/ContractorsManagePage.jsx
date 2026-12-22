@@ -22,6 +22,11 @@ import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import { changedFields } from './useRecordForm.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import FormError from '../../core/FormError.jsx';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { usePageTitle } from '../../core/pageTitle.js';
 
 const CONTRACTOR_TABS = ['directory', 'add'];
 
@@ -56,6 +61,7 @@ const EMPTY_FORM = {
 };
 
 export default function ContractorsManagePage({ initialTab = '' }) {
+  const keepRef = useKeepFocus();
   const [items, setItems] = useState([]);
   const [tab, setTab] = useUrlTab('contractors', CONTRACTOR_TABS, 'directory', initialTab);
   const [q, setQ] = useState('');
@@ -63,6 +69,9 @@ export default function ContractorsManagePage({ initialTab = '' }) {
   const [docCategory, setDocCategory] = useState('Certificate of Insurance');
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [editId, setEditId] = useState(null);
+  const editHeadingRef = useViewFocus(editId);
+  const [saveError, setSaveError] = useState(null);
+  useEffect(() => { setSaveError(null); }, [editId]);
   const [original, setOriginal] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -97,6 +106,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    setSaveError(null);
     if (!form.license_number.trim() || !form.business_name.trim()) return;
     setBusy(true);
     try {
@@ -125,7 +135,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
       setTab('directory');
       await load();
     } catch (err) {
-      showToast(err.message, 'error');
+      setSaveError(err);
     } finally {
       setBusy(false);
     }
@@ -236,8 +246,10 @@ export default function ContractorsManagePage({ initialTab = '' }) {
   const nonCompliantCount = items.filter((i) => !i.compliant).length;
   const expiringCount = items.filter((i) => i.expiring_soon).length;
 
+  usePageTitle(editId ? `Editing: ${form.business_name}` : { directory: 'Registered Contractors', add: 'Register Contractor' }[tab]);
+
   return (
-    <section id="section-contractors">
+    <section ref={keepRef} id="section-contractors">
       <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
         <div>
           <h1 style={{ margin: 0 }}>Contractor &amp; Business Licensing</h1>
@@ -277,15 +289,16 @@ export default function ContractorsManagePage({ initialTab = '' }) {
 
       {tab === 'add' && (
       <div className="card">
-        <h2>{editId ? 'Edit Contractor / Business License' : 'Register Contractor or Business License'}</h2>
+        <h2 ref={editHeadingRef} tabIndex={-1}>{editId ? 'Edit Contractor / Business License' : 'Register Contractor or Business License'}</h2>
         <form onSubmit={handleSave}>
+          <FormError error={saveError} fields={{ license_number: 'ctr-lic', business_name: 'ctr-biz', license_type: 'ctr-type', status: 'ctr-status', contact_name: 'ctr-contact', email: 'ctr-email', phone: 'ctr-phone', address: 'ctr-addr', license_expires_at: 'ctr-lic-exp', insurance_carrier: 'ctr-ins-co', insurance_policy_no: 'ctr-ins-pol', insurance_expires_at: 'ctr-ins-exp', bond_amount: 'ctr-bond-amt', bond_expires_at: 'ctr-bond-exp', notes: 'ctr-notes' }} />
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
-              <label htmlFor="ctr-lic">License Number *</label>
+              <label htmlFor="ctr-lic">License Number (required)</label>
               <input id="ctr-lic" required placeholder="e.g. MN-GC-40821" value={form.license_number} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, license_number: value })); }} />
             </div>
             <div className="field" style={{ flex: 2, minWidth: 200 }}>
-              <label htmlFor="ctr-biz">Business / Contractor Name *</label>
+              <label htmlFor="ctr-biz">Business / Contractor Name (required)</label>
               <input id="ctr-biz" required placeholder="e.g. Northshore Builders LLC" value={form.business_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, business_name: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 160 }}>
@@ -359,9 +372,9 @@ export default function ContractorsManagePage({ initialTab = '' }) {
           </div>
 
           <div className="actions">
-            <button type="submit" className="btn primary" disabled={busy}>
+            <BusyButton type="submit" className="btn primary" busy={busy}>
               {busy ? 'Saving…' : (editId ? 'Save License' : 'Add Contractor License')}
-            </button>
+            </BusyButton>
             {editId && (
               <button type="button" className="btn" onClick={() => { setEditId(null); setForm({ ...EMPTY_FORM }); setTab('directory'); }}>
                 Cancel

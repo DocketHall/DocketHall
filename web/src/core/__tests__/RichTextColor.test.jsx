@@ -51,7 +51,7 @@ describe('RichTextEditor font color picker', () => {
     const textarea = screen.getByLabelText('Body');
     textarea.setSelectionRange(6, 11);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Text Color' }));
+    fireEvent.click(screen.getByRole('button', { name: 'A — Text Color' }));
     fireEvent.click(screen.getByRole('button', { name: 'Crimson (#b91c1c)' }));
 
     expect(onChange).toHaveBeenCalledWith('Hello {color:#b91c1c}world{/color}');
@@ -75,7 +75,7 @@ describe('RichTextEditor font color picker', () => {
     const textarea = screen.getByLabelText('Body');
     textarea.setSelectionRange(0, 9);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Text Color' }));
+    fireEvent.click(screen.getByRole('button', { name: 'A — Text Color' }));
     const colorInput = screen.getByLabelText('Custom:');
     fireEvent.change(colorInput, { target: { value: '#2563eb' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));

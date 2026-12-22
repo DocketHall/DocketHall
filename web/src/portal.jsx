@@ -16,6 +16,8 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
+import BusyButton from './core/BusyButton.jsx';
+import { setSectionTitle } from './core/pageTitle.js';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
 import { ConfirmDialogHost } from './core/ConfirmDialog.jsx';
@@ -43,7 +45,7 @@ function PublicPermitsPortal() {
   useEffect(() => {
     const cancelBranding = fetchBrandingWithRetry((b) => {
       setBranding(b);
-      document.title = b.city_title ? `${b.city_title} - Permits Portal` : 'Permits Portal - DocketHall';
+      setSectionTitle('Permits Portal', b.city_title || 'DocketHall');
     });
     fetch('/api/permits/public/catalog').then(r => {
       if (!r.ok) throw new Error('catalog');
@@ -244,6 +246,7 @@ function PermitLookupCard() {
 
   const searchPermits = async (e) => {
     e.preventDefault();
+    if (busy) return;
     if (q.trim().length < 2) {
       setHint('Enter at least 2 characters to search.');
       return;
@@ -279,17 +282,19 @@ function PermitLookupCard() {
           <input
             id="permit-lookup-q"
             aria-describedby={hint ? 'permit-lookup-hint' : undefined}
-            aria-invalid={Boolean(hint)}
+            aria-invalid={hint.startsWith('Enter at least') || undefined}
             placeholder="e.g. PRM-2026- or 123 Lake Ave"
             value={q}
             onChange={(e) => { setQ(e.target.value); if (hint) setHint(''); }}
           />
         </div>
-        <button type="submit" className="btn primary" disabled={busy}>
+        <BusyButton type="submit" className="btn primary" busy={busy}>
           {busy ? 'Searching…' : 'Check Status'}
-        </button>
+        </BusyButton>
       </form>
-      {hint && <div id="permit-lookup-hint" role="status" className="error-msg" style={{ marginBottom: '.65rem' }}>{hint}</div>}
+      <div role="status">
+        {hint && <div id="permit-lookup-hint" className="error-msg" style={{ marginBottom: '.65rem' }}>{hint}</div>}
+      </div>
       <div role="status" aria-live="polite">
       {Array.isArray(rows) && (
         rows.length === 0 ? (

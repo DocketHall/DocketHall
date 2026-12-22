@@ -15,7 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import BusyButton from '../core/BusyButton.jsx';
+import FormError from '../core/FormError.jsx';
 import { formatDateOnly, formatDate } from '../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import { hasFee, publicJson, startCheckout } from './publicJson.js';
@@ -68,6 +70,9 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
 
   const [toConfirm, setToConfirm] = useState(pendingConfirmation);
   const [confirming, setConfirming] = useState(false);
+  // The confirm button goes away once it works, so the result takes focus.
+  const msgRef = useRef(null);
+  useEffect(() => { if (regMsg?.takeFocus) msgRef.current?.focus(); }, [regMsg]);
 
   const [lookupNum, setLookupNum] = useState('');
   const [lookupRes, setLookupRes] = useState(null);
@@ -97,7 +102,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         method: 'POST',
         body: JSON.stringify({ confirm_token: toConfirm.token }),
       }, 'Your spot could not be confirmed');
-      setRegMsg({ isError: false, text: `${d.registration_number}: your spot in ${d.program_title} is confirmed.` });
+      setRegMsg({ isError: false, text: `${d.registration_number}: your spot in ${d.program_title} is confirmed.`, takeFocus: true });
       setToConfirm(null);
       const rest = new URLSearchParams(window.location.search);
       rest.delete('confirm_registration');
@@ -113,7 +118,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
 
   async function submitRegistration(e) {
     e.preventDefault();
-    if (!selectedProg) return;
+    if (!selectedProg || submitting) return;
     setSubmitting(true);
     setRegMsg(null);
     setLastReg(null);
@@ -142,7 +147,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       });
       await loadPrograms();
     } catch (err) {
-      setRegMsg({ isError: true, text: err.message || 'Registration failed' });
+      setRegMsg({ isError: true, text: err.message || 'Registration failed', field: true, error: err });
     } finally {
       setSubmitting(false);
     }
@@ -170,14 +175,16 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       {toConfirm && (
         <div style={{ marginBottom: '.75rem' }}>
           <p style={{ margin: '0 0 .4rem' }}>Confirm your program registration to keep your spot.</p>
-          <button type="button" className="btn primary" disabled={confirming} onClick={confirmSpot}>
+          <BusyButton className="btn primary" busy={confirming} onClick={confirmSpot}>
             {confirming ? 'Confirming…' : 'Confirm My Spot'}
-          </button>
+          </BusyButton>
         </div>
       )}
 
-      {regMsg && (
+      {regMsg && !regMsg.field && (
         <div
+          ref={msgRef}
+          tabIndex={-1}
           role={regMsg.isError ? 'alert' : 'status'}
           style={{
             marginBottom: '.75rem',
@@ -195,8 +202,8 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
               type="button"
               className="btn sm primary"
               style={{ marginTop: '.5rem' }}
-              disabled={paying}
-              onClick={() => startPayment(lastReg)}
+              aria-disabled={paying || undefined}
+              onClick={() => { if (!paying) startPayment(lastReg); }}
             >
               {paying ? 'Redirecting…' : `Pay Registration Fee (${lastReg.fee_amount})`}
             </button>
@@ -211,7 +218,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '.75rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '.75rem' }}>
         {programs.map((p) => {
           const spotsText = p.capacity > 0
             ? (p.is_full ? 'Full (Waitlist open)' : `${p.spots_remaining} of ${p.capacity} spots left`)
@@ -260,6 +267,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
                     }}
                   >
                     {p.is_full ? 'Join Waitlist' : 'Register'}
+                    {' '}<span className="sr-only">for {p.title}</span>
                   </button>
                 ) : (
                   <span className="badge draft">Closed</span>
@@ -290,7 +298,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
             </h3>
             <button type="button" className="btn sm" onClick={() => setSelectedProg(null)}>Cancel</button>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '.55rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '.55rem' }}>
             <div>
               <label htmlFor="prog-part-name">Participant Name *</label>
               <input id="prog-part-name" autoComplete="name" required value={regForm.participant_name} onChange={(e) => { const { value } = e.target; setRegForm((f) => ({ ...f, participant_name: value })); }} />
@@ -320,16 +328,20 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
             <label htmlFor="prog-notes">Notes / Allergies</label>
             <textarea id="prog-notes" rows={2} value={regForm.notes} onChange={(e) => { const { value } = e.target; setRegForm((f) => ({ ...f, notes: value })); }} />
           </div>
+          <FormError
+            error={regMsg?.field ? (regMsg.error || regMsg.text) : null}
+            fields={{ participant_name: 'prog-part-name', contact_email: 'prog-email', contact_phone: 'prog-phone' }}
+          />
           <div>
-            <button type="submit" className="btn sm primary" disabled={submitting}>
+            <BusyButton type="submit" className="btn sm primary" busy={submitting}>
               {submitting ? 'Submitting…' : (selectedProg.is_full ? 'Submit Waitlist Request' : 'Complete Registration')}
-            </button>
+            </BusyButton>
           </div>
         </form>
       )}
 
       <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0', maxWidth: 680 }}>
-        <strong style={{ fontSize: '.92rem', display: 'block', marginBottom: '.4rem' }}>Check Program Registration Status</strong>
+        <h3 style={{ fontSize: '.92rem', margin: '0 0 .4rem' }}>Check Program Registration Status</h3>
         <form
           className="row"
           style={{ gap: '.5rem' }}
@@ -352,14 +364,14 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
           }}
         >
           <input
-            aria-label="Registration number"
+            aria-label="Registration number (required)"
             required
-            placeholder="Enter Registration # (e.g. REG-2026-0001)"
+            placeholder="Registration # (required), e.g. REG-2026-0001"
             value={lookupNum}
             onChange={(e) => setLookupNum(e.target.value)}
             style={{ flex: 1 }}
           />
-          <button type="submit" className="btn sm" disabled={lookupBusy}>{lookupBusy ? 'Checking…' : 'Check Status'}</button>
+          <BusyButton type="submit" className="btn sm" busy={lookupBusy}>{lookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
         </form>
         {lookupErr && <div className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{lookupErr}</div>}
         {lookupRes && (
@@ -370,7 +382,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
             {lookupRes.hold_expires_at && <div style={{ marginTop: '.35rem' }}>{holdText(lookupRes)}</div>}
             {canPay(lookupRes) && (
               <div style={{ marginTop: '.5rem' }}>
-                <button type="button" className="btn sm primary" disabled={paying} onClick={() => startPayment(lookupRes)}>
+                <button type="button" className="btn sm primary" aria-disabled={paying || undefined} onClick={() => { if (!paying) startPayment(lookupRes); }}>
                   {paying ? 'Redirecting…' : `Pay Registration Fee Online (${lookupRes.fee_amount})`}
                 </button>
               </div>

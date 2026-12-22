@@ -8,6 +8,7 @@ import ModalDialog from './ModalDialog.jsx';
 import TimezoneSelect from './TimezoneSelect.jsx';
 import { api } from './api.js';
 import { useToast } from './toast.jsx';
+import BusyButton from './BusyButton.jsx';
 
 const STEPS = [
   { key: 'identity', title: '1. City Identity' },
@@ -174,9 +175,9 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
               </div>
             )}
             <div className="actions">
-              <button type="button" className="btn primary" disabled={saving || !saved} onClick={saveBranding}>
+              <BusyButton type="button" className="btn primary" busy={saving || !saved} onClick={saveBranding}>
                 {saving ? 'Saving…' : 'Save & Continue'}
-              </button>
+              </BusyButton>
             </div>
           </div>
         )}
@@ -218,9 +219,9 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
               Publish standard Accessibility Statement (WCAG 2.1 AA), Privacy Policy, and Portal Terms of Use pages in one click.
             </p>
             <div className="actions">
-              <button type="button" className="btn primary" disabled={saving} onClick={seedLegal}>
+              <BusyButton type="button" className="btn primary" busy={saving} onClick={seedLegal}>
                 {saving ? 'Seeding…' : 'Seed Legal & Accessibility Pages'}
-              </button>
+              </BusyButton>
               <button type="button" className="btn" onClick={() => setStep(4)}>Next</button>
             </div>
           </div>

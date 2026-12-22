@@ -146,24 +146,24 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
         </p>
       ),
       h1: ({ children }) => (
-        <div style={{ fontWeight: 700, fontSize: '1.05em', margin: '0.45rem 0 0.25rem', color: '#0f172a' }}>
+        <h3 style={{ fontWeight: 700, fontSize: '1.05em', margin: '0.45rem 0 0.25rem', color: '#0f172a' }}>
           {linkifyChildren(children, allowStaffLinks, 'h1')}
-        </div>
+        </h3>
       ),
       h2: ({ children }) => (
-        <div style={{ fontWeight: 700, fontSize: '0.98em', margin: '0.4rem 0 0.2rem', color: '#0f172a' }}>
+        <h4 style={{ fontWeight: 700, fontSize: '0.98em', margin: '0.4rem 0 0.2rem', color: '#0f172a' }}>
           {linkifyChildren(children, allowStaffLinks, 'h2')}
-        </div>
+        </h4>
       ),
       h3: ({ children }) => (
-        <div style={{ fontWeight: 700, fontSize: '0.93em', margin: '0.35rem 0 0.15rem', color: '#0f172a' }}>
+        <h5 style={{ fontWeight: 700, fontSize: '0.93em', margin: '0.35rem 0 0.15rem', color: '#0f172a' }}>
           {linkifyChildren(children, allowStaffLinks, 'h3')}
-        </div>
+        </h5>
       ),
       h4: ({ children }) => (
-        <div style={{ fontWeight: 700, fontSize: '0.9em', margin: '0.3rem 0 0.15rem', color: '#0f172a' }}>
+        <h6 style={{ fontWeight: 700, fontSize: '0.9em', margin: '0.3rem 0 0.15rem', color: '#0f172a' }}>
           {linkifyChildren(children, allowStaffLinks, 'h4')}
-        </div>
+        </h6>
       ),
       ul: ({ children }) => (
         <ul style={{ margin: '0.25rem 0', paddingLeft: '1.15rem' }}>{children}</ul>

@@ -86,7 +86,7 @@ describe('City Code section editor', () => {
   it('saves only the fields that changed, with the version they were based on', async () => {
     routes.push(['PATCH', '/sections/7', () => jsonResponse({ ...SECTION, title: 'New title', updated_at: 'second' })]);
     renderEditor();
-    fireEvent.change(screen.getByLabelText('Section Title'), { target: { value: 'New title' } });
+    fireEvent.change(screen.getByLabelText('Section Title (required)'), { target: { value: 'New title' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Section' }));
     await waitFor(() => expect(callsTo('PATCH', '/sections/7')).toHaveLength(1));
     expect(JSON.parse(callsTo('PATCH', '/sections/7')[0].body)).toEqual({
@@ -156,7 +156,7 @@ describe('City Code section editor', () => {
     await waitFor(() => expect(screen.getByLabelText('Ordinance Ref')).toHaveValue('Ord. 9'));
     expect(screen.getByLabelText('Effective Date')).toHaveValue('2026-01-01');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save Section' })).toBeEnabled());
-    fireEvent.change(screen.getByLabelText('Section Title'), { target: { value: 'T2' } });
+    fireEvent.change(screen.getByLabelText('Section Title (required)'), { target: { value: 'T2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Section' }));
     await waitFor(() => expect(callsTo('PATCH', '/sections/7')).toHaveLength(1));
     expect(JSON.parse(callsTo('PATCH', '/sections/7')[0].body)).toEqual({ title: 'T2', expected_updated_at: 'after-split' });
@@ -227,7 +227,7 @@ describe('City Code admin page', () => {
   it('opens a section with focus on its heading and follows Back', async () => {
     render(<CodificationAdminPage me={{ role: 'admin' }} />);
     fireEvent.click(await screen.findByRole('button', { name: /1XX\s*General/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Edit section 101' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit / Codify section 101' }));
     expect(window.location.pathname).toBe('/app/codification-admin/sections/7');
     expect(screen.getByRole('heading', { level: 1, name: /Section 101/ })).toHaveFocus();
     window.history.replaceState(null, '', '/app/codification-admin');
@@ -255,7 +255,7 @@ describe('City Code admin page', () => {
     routes.push(['POST', '/bulk-action', ({ body }) => jsonResponse({ affected: JSON.parse(body).section_ids.length, failed: [] })]);
     render(<CodificationAdminPage me={{ role: 'admin' }} />);
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select all sections in 9XX' }));
-    fireEvent.click(within(screen.getByRole('region', { name: 'Bulk City Code actions' })).getByRole('button', { name: 'Publish' }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Bulk City Code actions' })).getByRole('button', { name: 'Publish selected sections' }));
     await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(expect.stringContaining('620 affected'), 'ok'));
     expect(callsTo('POST', '/bulk-action').map((c) => JSON.parse(c.body).section_ids.length)).toEqual([500, 120]);
   });

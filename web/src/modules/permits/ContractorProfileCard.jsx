@@ -19,6 +19,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useRecordForm } from './useRecordForm.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
 
 const LICENSE_TYPES = [
   'General Contractor',
@@ -50,6 +52,7 @@ const EMPTY_PROFILE = {
 
 export default function ContractorProfileCard({ userEmail = '' }) {
   const showToast = useToast();
+  const [saveError, setSaveError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [contractor, setContractor] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -80,6 +83,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    setSaveError(null);
     setSaving(true);
     try {
       const res = contractor
@@ -95,7 +99,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
         'ok',
       );
     } catch (err) {
-      showToast(err.message || 'Could not save contractor registration', 'error');
+      setSaveError(err);
     } finally {
       setSaving(false);
     }
@@ -160,9 +164,10 @@ export default function ContractorProfileCard({ userEmail = '' }) {
       )}
 
       <form onSubmit={handleSave}>
+        <FormError error={saveError} fields={{ business_name: 'self-ctr-biz', license_number: 'self-ctr-lic', license_type: 'self-ctr-type', contact_name: 'self-ctr-contact', email: 'self-ctr-email', phone: 'self-ctr-phone', address: 'self-ctr-addr', license_expires_at: 'self-ctr-lic-exp', insurance_carrier: 'self-ctr-ins-carrier', insurance_policy_no: 'self-ctr-ins-pol', insurance_expires_at: 'self-ctr-ins-exp', bond_amount: 'self-ctr-bond', bond_expires_at: 'self-ctr-bond-exp' }} />
         <div className="row" style={{ marginBottom: '.65rem' }}>
           <div className="field" style={{ flex: 1, minWidth: '200px' }}>
-            <label htmlFor="self-ctr-biz">Business Name *</label>
+            <label htmlFor="self-ctr-biz">Business Name (required)</label>
             <input
               id="self-ctr-biz"
               required
@@ -171,7 +176,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
             />
           </div>
           <div className="field" style={{ flex: 1, minWidth: '180px' }}>
-            <label htmlFor="self-ctr-lic">State License # *</label>
+            <label htmlFor="self-ctr-lic">State License # (required)</label>
             <input
               id="self-ctr-lic"
               required
@@ -294,9 +299,9 @@ export default function ContractorProfileCard({ userEmail = '' }) {
         </div>
 
         <div className="actions">
-          <button type="submit" className="btn primary" disabled={saving}>
+          <BusyButton type="submit" className="btn primary" busy={saving}>
             {saving ? 'Saving…' : (contractor ? 'Save Registration Updates' : 'Submit Contractor Registration')}
-          </button>
+          </BusyButton>
           {contractor && (
             <label className="btn" style={{ cursor: uploadingCoi ? 'wait' : 'pointer', marginBottom: 0 }}>
               {uploadingCoi ? 'Uploading COI…' : (contractor.coi_on_file ? 'Upload New COI' : 'Upload COI')}
@@ -304,8 +309,8 @@ export default function ContractorProfileCard({ userEmail = '' }) {
                 type="file"
                 accept=".pdf,.png,.jpg,.jpeg"
                 className="sr-only"
-                disabled={uploadingCoi}
-                onChange={handleCoiUpload}
+                aria-disabled={uploadingCoi || undefined}
+                onChange={(e) => { if (!uploadingCoi) handleCoiUpload(e); }}
               />
             </label>
           )}

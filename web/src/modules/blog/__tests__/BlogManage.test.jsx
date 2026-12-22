@@ -94,8 +94,9 @@ describe('BlogManagePage', () => {
     imageFails = true;
     show();
     await screen.findByRole('button', { name: 'Edit post Trail update' });
-    fireEvent.change(screen.getByLabelText('Post Title *'), { target: { value: 'Trail update' } });
+    fireEvent.change(screen.getByLabelText('Post Title (required)'), { target: { value: 'Trail update' } });
     fireEvent.change(screen.getByLabelText(/Featured Cover Image/), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Decorative (adds no information)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save & Publish Post' }));
     expect(await screen.findByText(/image was not uploaded: Image is too large/)).toBeInTheDocument();
     imageFails = false;

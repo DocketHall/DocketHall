@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, formatDate } from './api.js';
 import { useToast } from './toast.jsx';
 import Pagination, { usePagination } from './Pagination.jsx';
+import BusyButton from './BusyButton.jsx';
 
 export default function AuditLogPage() {
   const showToast = useToast();
@@ -161,9 +162,9 @@ export default function AuditLogPage() {
           />
           {hasMore && (
             <div className="actions" style={{ marginTop: '.6rem' }}>
-              <button type="button" className="btn sm" disabled={loadingMore} onClick={loadOlder}>
+              <BusyButton type="button" className="btn sm" busy={loadingMore} onClick={loadOlder}>
                 {loadingMore ? 'Loading…' : 'Load older events'}
-              </button>
+              </BusyButton>
               <span className="muted" style={{ fontSize: '.85rem' }}>Showing the newest {items.length}. Older events are not listed yet.</span>
             </div>
           )}

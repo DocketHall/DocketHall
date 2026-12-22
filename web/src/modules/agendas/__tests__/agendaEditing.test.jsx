@@ -149,14 +149,14 @@ describe('minutes tab', () => {
     render(<Harness>{(props) => <AgendaMinutesTab {...props} />}</Harness>);
     await screen.findAllByText('Ruiz');
     const first = within(card('1. Item 1'));
-    press('1. Item 1', 'Aye', 0);
+    press('1. Item 1', /^Aye:/, 0);
     expect(first.getByLabelText('Action Taken')).toHaveValue('Passed');
-    press('1. Item 1', 'Nay', 1);
-    press('1. Item 1', 'Nay', 2);
+    press('1. Item 1', /^Nay:/, 1);
+    press('1. Item 1', /^Nay:/, 2);
     expect(first.getByLabelText('Action Taken')).toHaveValue('Failed');
     expect(first.getByLabelText('Vote Tally')).toHaveValue('1-2');
     fill('Action Taken', 'Tabled', first);
-    press('1. Item 1', 'Aye', 1);
+    press('1. Item 1', /^Aye:/, 1);
     expect(first.getByLabelText('Action Taken')).toHaveValue('Tabled');
   });
 
@@ -166,8 +166,8 @@ describe('minutes tab', () => {
     });
     render(<Harness>{(props) => <AgendaMinutesTab {...props} />}</Harness>);
     await screen.findAllByText('Ruiz');
-    press('1. Item 1', 'Aye', 0);
-    fireEvent.click(within(card('1. Item 1')).getByRole('button', { name: 'Save Item Minutes' }));
+    press('1. Item 1', /^Aye:/, 0);
+    fireEvent.click(within(card('1. Item 1')).getByRole('button', { name: /^Save Item Minutes:/ }));
     await waitFor(() => expect(sent('PATCH')).toEqual([
       ['/api/agendas/10/items/1', { minutes_roll_call: [], minutes_vote: '', minutes_action: '' }],
     ]));
@@ -178,7 +178,7 @@ describe('minutes tab', () => {
     fill('Motion By', 'Lee', within(card('1. Item 1')));
     fill('Motion By', 'Patel', within(card('2. Item 2')));
     fill(/Attendance/, 'Present: all');
-    fireEvent.click(within(card('1. Item 1')).getByRole('button', { name: 'Save Item Minutes' }));
+    fireEvent.click(within(card('1. Item 1')).getByRole('button', { name: /^Save Item Minutes:/ }));
     expect(await within(card('1. Item 1')).findByText('Saved.')).toBeInTheDocument();
     expect(within(card('2. Item 2')).getByLabelText('Motion By')).toHaveValue('Patel');
     expect(screen.getByLabelText(/Attendance/)).toHaveValue('Present: all');
@@ -199,7 +199,7 @@ describe('minutes tab', () => {
 describe('agenda page', () => {
   const open = async () => {
     render(<AgendaDetailPage agendaId={10} onNavigate={vi.fn()} />);
-    await screen.findByLabelText('Meeting Date');
+    await screen.findByLabelText('Meeting Date (required)');
   };
 
   it('lists public comments and asks before deleting one', async () => {
@@ -229,7 +229,7 @@ describe('agenda page', () => {
     agenda.body = 'Retired Board';
     await open();
     expect(screen.getByText(/after the workshop/)).toBeInTheDocument();
-    fill('Meeting Date', '2099-02-01');
+    fill('Meeting Date (required)', '2099-02-01');
     fireEvent.click(screen.getByRole('button', { name: 'Save Details' }));
     await screen.findByText('Saved.');
     expect(sent('PATCH')).toEqual([['/api/agendas/10', { meeting_date: '2099-02-01' }]]);
@@ -237,10 +237,10 @@ describe('agenda page', () => {
 
   it('keeps unsaved details when something else on the agenda is saved', async () => {
     await open();
-    fill('Meeting Date', '2099-02-01');
-    fireEvent.change(screen.getAllByLabelText('Revision status')[0], { target: { value: 'revised' } });
+    fill('Meeting Date (required)', '2099-02-01');
+    fireEvent.change(screen.getAllByLabelText(/^Revision status:/)[0], { target: { value: 'revised' } });
     await waitFor(() => expect(sent('PATCH')).toHaveLength(1));
-    expect(screen.getByLabelText('Meeting Date')).toHaveValue('2099-02-01');
+    expect(screen.getByLabelText('Meeting Date (required)')).toHaveValue('2099-02-01');
   });
 
   it('shows why the agenda did not load', async () => {
@@ -270,11 +270,11 @@ describe('agenda page', () => {
   it('adds an item once when the form is submitted twice', async () => {
     routes['POST /api/agendas/10/items'] = () => agenda;
     await open();
-    fill('Item Title', 'New item');
-    const form = screen.getByLabelText('Item Title').closest('form');
+    fill('Item Title (required)', 'New item');
+    const form = screen.getByLabelText('Item Title (required)').closest('form');
     fireEvent.submit(form);
     fireEvent.submit(form);
-    await waitFor(() => expect(screen.getByLabelText('Item Title')).toHaveValue(''));
+    await waitFor(() => expect(screen.getByLabelText('Item Title (required)')).toHaveValue(''));
     expect(sent('POST')).toHaveLength(1);
   });
 });

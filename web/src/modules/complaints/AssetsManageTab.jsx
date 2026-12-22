@@ -21,6 +21,10 @@ import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { changedFields } from '../records/shared/editDiff.js';
 import { LoadError } from '../records/shared/ListStatus.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { holdFocus } from '../agendas/holdFocus.js';
 
 const ASSET_CATEGORIES = [
   'Streets & Sidewalks',
@@ -66,6 +70,8 @@ export default function AssetsManageTab() {
   const [form, setForm] = useState(EMPTY_ASSET);
   const [saving, setSaving] = useState(false);
   const [generatingPm, setGeneratingPm] = useState(false);
+  const [saveErr, setSaveErr] = useState(null);
+  const formHeadingRef = useViewFocus(editingId);
 
   const loadAssets = useCallback(async () => {
     const seq = ++seqRef.current;
@@ -93,6 +99,7 @@ export default function AssetsManageTab() {
   async function saveAsset(e) {
     e.preventDefault();
     setSaving(true);
+    setSaveErr(null);
     try {
       const payload = editingId ? changedFields(baseForm, form) : { ...form };
       if ('maintenance_interval_days' in payload) {
@@ -115,7 +122,7 @@ export default function AssetsManageTab() {
       setForm(EMPTY_ASSET);
       await loadAssets();
     } catch (err) {
-      showToast(err.message || 'Failed to save asset', 'error');
+      setSaveErr(err);
     } finally {
       setSaving(false);
     }
@@ -128,11 +135,13 @@ export default function AssetsManageTab() {
   }
 
   async function deleteAsset(a) {
+    const restore = holdFocus();
     if (!(await confirmAction(`Delete asset ${a.asset_tag} (${a.name})?`))) return;
     try {
       await api(`/api/complaints/assets/${a.id}`, { method: 'DELETE' });
       showToast('Asset deleted', 'ok');
       await loadAssets();
+      restore();
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -155,6 +164,7 @@ export default function AssetsManageTab() {
   }
 
   async function createWoForAsset(a) {
+    const restore = holdFocus();
     try {
       const wo = await api('/api/complaints/work-orders', {
         method: 'POST',
@@ -169,6 +179,7 @@ export default function AssetsManageTab() {
       });
       showToast(`Created work order ${wo.work_order_number} for ${a.asset_tag}`, 'ok');
       await loadAssets();
+      restore();
     } catch (err) {
       showToast(err.message || 'Failed to create work order', 'error');
     }
@@ -203,15 +214,15 @@ export default function AssetsManageTab() {
 
       <div className="card">
         <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem', marginBottom: '.65rem' }}>
-          <h2 style={{ margin: 0 }}>{editingId ? 'Edit Municipal Asset' : 'Add Municipal Asset'}</h2>
-          <button
+          <h2 ref={formHeadingRef} tabIndex={-1} style={{ margin: 0 }}>{editingId ? 'Edit Municipal Asset' : 'Add Municipal Asset'}</h2>
+          <BusyButton
             type="button"
             className="btn sm primary"
-            disabled={generatingPm || !summary?.pm_due}
+            busy={generatingPm || !summary?.pm_due}
             onClick={generateDuePm}
           >
             {generatingPm ? 'Generating…' : `Generate Due PM Work Orders (${summary?.pm_due ?? 0})`}
-          </button>
+          </BusyButton>
         </div>
         <form onSubmit={saveAsset} style={{ display: 'grid', gap: '.65rem' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: '.6rem' }}>
@@ -220,7 +231,7 @@ export default function AssetsManageTab() {
               <input id="assetsmanagetab-asset-tag-auto-if-blank" className="input" value={form.asset_tag} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, asset_tag: value })); }} placeholder="e.g. HYD-014" />
             </div>
             <div>
-              <label htmlFor="assetsmanagetab-asset-name" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Asset Name *</label>
+              <label htmlFor="assetsmanagetab-asset-name" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Asset Name (required)</label>
               <input id="assetsmanagetab-asset-name" className="input" required value={form.name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, name: value })); }} placeholder="e.g. Oak & Main Fire Hydrant" />
             </div>
             <div>
@@ -277,12 +288,13 @@ export default function AssetsManageTab() {
             <label htmlFor="assetsmanagetab-notes" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Notes</label>
             <input id="assetsmanagetab-notes" className="input" value={form.notes} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, notes: value })); }} placeholder="Maintenance specifications or warranty notes" />
           </div>
+          <FormError error={saveErr} fields={{ asset_tag: 'assetsmanagetab-asset-tag-auto-if-blank', name: 'assetsmanagetab-asset-name', category: 'assetsmanagetab-category', location: 'assetsmanagetab-location', status: 'assetsmanagetab-status', condition: 'assetsmanagetab-condition', maintenance_interval_days: 'assetsmanagetab-pm-interval-days-0-none', last_maintained_at: 'assetsmanagetab-last-maintained', installed_date: 'assetsmanagetab-installed-date', manufacturer: 'assetsmanagetab-manufacturer', model_serial: 'assetsmanagetab-model-serial', notes: 'assetsmanagetab-notes' }} />
           <div className="actions">
-            <button type="submit" className="btn sm primary" disabled={saving}>
+            <BusyButton type="submit" className="btn sm primary" busy={saving}>
               {saving ? 'Saving…' : (editingId ? 'Save Asset' : 'Add Asset')}
-            </button>
+            </BusyButton>
             {editingId && (
-              <button type="button" className="btn sm" onClick={() => { setEditingId(null); setForm(EMPTY_ASSET); }}>
+              <button type="button" className="btn sm" onClick={() => { setEditingId(null); setForm(EMPTY_ASSET); setSaveErr(null); }}>
                 Cancel
               </button>
             )}
@@ -306,7 +318,7 @@ export default function AssetsManageTab() {
         </div>
 
         {loadError && <LoadError message={loadError} onRetry={loadAssets} />}
-        {loading ? (
+        {loading && !assets.length ? (
           <p className="muted" role="status">Loading assets…</p>
         ) : assets.length === 0 ? !loadError && (
           <div className="empty-state">No municipal assets match the current filter.</div>
@@ -357,11 +369,11 @@ export default function AssetsManageTab() {
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
-                        <button type="button" className="btn sm primary" aria-label={`Create work order for ${a.asset_tag}`} onClick={() => createWoForAsset(a)}>
+                        <button type="button" className="btn sm primary" aria-label={`+ Work Order: ${a.asset_tag}`} data-focus-key={`asset-wo-${a.id}`} onClick={() => createWoForAsset(a)}>
                           + Work Order
                         </button>
-                        <button type="button" className="btn sm" aria-label={`Edit asset ${a.asset_tag}`} onClick={() => startEdit(a)}>Edit</button>
-                        <button type="button" className="btn sm danger" aria-label={`Delete asset ${a.asset_tag}`} onClick={() => deleteAsset(a)}>Delete</button>
+                        <button type="button" className="btn sm" aria-label={`Edit asset ${a.asset_tag}`} data-focus-key={`asset-edit-${a.id}`} onClick={() => startEdit(a)}>Edit</button>
+                        <button type="button" className="btn sm danger" aria-label={`Delete asset ${a.asset_tag}`} data-focus-group="asset-delete" onClick={() => deleteAsset(a)}>Delete</button>
                       </div>
                     </td>
                   </tr>

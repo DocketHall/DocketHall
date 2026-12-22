@@ -16,6 +16,12 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { announce } from '../../core/announce.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import { usePageTitle } from '../../core/pageTitle.js';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { countFound, useResultAnnouncement } from '../../public/useResultAnnouncement.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { ApiError, formatApiError, formatDate } from '../../core/api.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
@@ -65,6 +71,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
+  const [settledSlug, setSettledSlug] = useState(null);
 
   const initialContact = loadKnownContact();
   const [cName, setCName] = useState(initialContact.name);
@@ -199,13 +206,35 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
       setDetail(null);
       setDetailError(err.status === 404 ? '' : err.message);
     } finally {
-      if (seq === detailSeqRef.current) setDetailLoading(false);
+      if (seq === detailSeqRef.current) {
+        setDetailLoading(false);
+        setSettledSlug(activePostSlug);
+      }
     }
   }, [activePostSlug, canManage]);
 
   useEffect(() => {
     loadPostDetail();
   }, [loadPostDetail]);
+
+  const openPost = detail?.post && detail.post.slug === activePostSlug ? detail.post : null;
+  // Until the request for this slug has finished, "not found" is not known yet.
+  const postPending = detailLoading || (!openPost && settledSlug !== activePostSlug);
+  const postHeadingRef = useViewFocus(activePostSlug, { ready: activePostSlug ? !postPending : !loading });
+  usePageTitle(activePostSlug ? openPost?.title : null);
+  useResultAnnouncement(`${q}|${selectedCat}|${selectedTag}`, loading ? null : countFound(posts.length, 'post'));
+  const [copyMsg, setCopyMsg] = useState('');
+  useEffect(() => { setCopyMsg(''); }, [activePostSlug]);
+  const copyPostLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`${location.origin}/#blog/${activePostSlug}`);
+      setCopyMsg('Link copied');
+      announce('Link copied');
+    } catch {
+      setCopyMsg('Copy failed. Copy the address from your browser’s address bar.');
+      announce('Copy failed. Copy the address from your browser’s address bar.');
+    }
+  };
 
   const activeCategoryObj = useMemo(
     () => categories.find((c) => c.slug === selectedCat) || null,
@@ -323,7 +352,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
 
   const handleCommentSubmit = async (e) => {
     e.preventDefault();
-    if (!detail?.post?.id) return;
+    if (!detail?.post?.id || cBusy) return;
     setCBusy(true);
     setCMsg({ text: '', isError: false });
     try {
@@ -340,9 +369,10 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
       setCBody('');
       setCWebsite('');
       setCMsg({ text: res.message || 'Comment submitted.', isError: false });
+      announce(res.message || 'Comment submitted.');
       await loadPostDetail({ quiet: true });
     } catch (err) {
-      setCMsg({ text: err.message, isError: true });
+      setCMsg({ text: err.message, isError: true, error: err });
     } finally {
       setCBusy(false);
     }
@@ -350,7 +380,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
 
   const handleSubscribe = async (e) => {
     e.preventDefault();
-    if (!subEmail.trim()) return;
+    if (subBusy || !subEmail.trim()) return;
     setSubBusy(true);
     setSubMsg({ text: '', isError: false });
     try {
@@ -455,9 +485,9 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                 onChange={(e) => setSubEmail(e.target.value)}
                 style={{ flex: 1, minWidth: 220 }}
               />
-              <button type="submit" className="btn sm primary" disabled={subBusy}>
+              <BusyButton type="submit" className="btn sm primary" busy={subBusy}>
                 {subBusy ? 'Subscribing…' : 'Subscribe'}
-              </button>
+              </BusyButton>
             </div>
             {subMsg.text && (
               <div className={subMsg.isError ? 'error-msg' : 'ok-msg'} role={subMsg.isError ? 'alert' : 'status'}>
@@ -523,7 +553,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
       {!activePostSlug && activeCategoryObj && (activeCategoryObj.header_text || activeCategoryObj.description || activeCategoryObj.has_image || (liveEdit && canManage)) && (
         <div className="card" style={{ marginBottom: 0, borderLeft: '4px solid var(--cd-primary)' }}>
           <div className="between" style={{ marginBottom: '.45rem' }}>
-            <h3 style={{ margin: 0, fontSize: '1.12rem' }}>{activeCategoryObj.name}</h3>
+            <h2 style={{ margin: 0, fontSize: '1.12rem' }}>{activeCategoryObj.name}</h2>
             {liveEdit && canManage && (
               <button
                 type="button"
@@ -547,7 +577,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
           {activeCategoryObj.has_image && (
             <img
               src={`${activeCategoryObj.image_url}?v=${activeCategoryObj.updated_at || ''}`}
-              alt={activeCategoryObj.name}
+              alt=""
               style={{ width: '100%', maxHeight: 240, objectFit: 'cover', borderRadius: 6, marginBottom: '.75rem' }}
             />
           )}
@@ -565,14 +595,8 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
               <span aria-hidden="true">←</span> Back to All Posts
             </button>
             <div className="actions">
-              <button
-                type="button"
-                className="btn sm"
-                onClick={() => {
-                  const url = `${location.origin}/#blog/${activePostSlug}`;
-                  navigator.clipboard?.writeText(url).catch(() => {});
-                }}
-              >
+              {copyMsg && <span className="muted" style={{ fontSize: '.85rem' }}>{copyMsg}</span>}
+              <button type="button" className="btn sm" onClick={copyPostLink}>
                 Copy Link
               </button>
               {liveEdit && canManage && detail?.post && (
@@ -583,15 +607,15 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
             </div>
           </div>
 
-          {detailLoading ? (
-            <p className="muted">Loading article…</p>
+          {postPending ? (
+            <p className="muted" role="status">Loading article…</p>
           ) : detailError ? (
             <div role="alert" className="error-msg">
               This article could not be loaded: {detailError}{' '}
               <button type="button" className="btn sm" onClick={() => loadPostDetail()}>Try Again</button>
             </div>
           ) : !detail?.post ? (
-            <p className="muted">This blog post could not be found.</p>
+            <h2 ref={postHeadingRef} tabIndex={-1} style={{ fontSize: '1.1rem' }}>This blog post could not be found.</h2>
           ) : (
             <article>
               <div style={{ display: 'flex', gap: '.45rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '.45rem' }}>
@@ -608,7 +632,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                 </span>
               </div>
 
-              <h2 style={{ margin: '0 0 .6rem', fontSize: '1.45rem' }}>{detail.post.title}</h2>
+              <h2 ref={postHeadingRef} tabIndex={-1} style={{ margin: '0 0 .6rem', fontSize: '1.45rem' }}>{detail.post.title}</h2>
 
               {detail.post.lead_in && (
                 <p style={{ fontSize: '1.03rem', color: '#475569', lineHeight: 1.5, margin: '0 0 .85rem' }}>
@@ -619,7 +643,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
               {detail.post.has_image && (
                 <img
                   src={`${detail.post.image_url}?v=${detail.post.updated_at || ''}`}
-                  alt={detail.post.title}
+                  alt={detail.post.image_alt || ''}
                   className="blog-cover-img"
                 />
               )}
@@ -743,14 +767,14 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                           onChange={(e) => setCBody(e.target.value)}
                         />
                       </div>
-                      <button type="submit" className="btn primary" disabled={cBusy}>
+                      <FormError
+                        error={cMsg.isError ? (cMsg.error || cMsg.text) : null}
+                        fields={{ author_name: 'blog-cm-name', author_email: 'blog-cm-email', body: 'blog-cm-body' }}
+                      />
+                      <BusyButton type="submit" className="btn primary" busy={cBusy}>
                         {cBusy ? 'Submitting…' : 'Submit Comment'}
-                      </button>
-                      {cMsg.text && (
-                        <div className={cMsg.isError ? 'error-msg' : 'ok-msg'} role={cMsg.isError ? 'alert' : 'status'}>
-                          {cMsg.text}
-                        </div>
-                      )}
+                      </BusyButton>
+                      {cMsg.text && !cMsg.isError && <div className="ok-msg">{cMsg.text}</div>}
                     </form>
                   </>
                 )}
@@ -793,7 +817,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                   )}
                   <span className="muted" style={{ fontSize: '.82rem' }}>{formatDate(p.publish_at)}</span>
                 </div>
-                <h3 style={{ margin: '0 0 .4rem', fontSize: '1.15rem' }}>{p.title}</h3>
+                <h2 style={{ margin: '0 0 .4rem', fontSize: '1.15rem' }}>{p.title}</h2>
                 {p.lead_in && (
                   <p className="muted" style={{ margin: '0 0 .65rem', fontSize: '.92rem', lineHeight: 1.5 }}>{p.lead_in}</p>
                 )}
@@ -844,9 +868,9 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
           {feedError && <div role="alert" className="error-msg">{feedError}</div>}
           {hasMore && (
             <div className="actions" style={{ marginTop: '.65rem' }}>
-              <button type="button" className="btn sm" disabled={moreBusy} onClick={loadMorePosts}>
+              <BusyButton className="btn sm" busy={moreBusy} onClick={loadMorePosts}>
                 {moreBusy ? 'Loading…' : 'Load Older Posts'}
-              </button>
+              </BusyButton>
               <span className="muted" style={{ fontSize: '.85rem' }}>Showing the first {posts.length} posts.</span>
             </div>
           )}
@@ -975,9 +999,9 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
               </div>
               {modalErr && <div className="error-msg" role="alert" style={{ marginBottom: '.65rem' }}>{modalErr}</div>}
               <div className="actions">
-                <button type="submit" className="btn primary" disabled={modalBusy}>
+                <BusyButton type="submit" className="btn primary" busy={modalBusy}>
                   {modalBusy ? 'Saving…' : 'Save Post'}
-                </button>
+                </BusyButton>
                 <button type="button" className="btn" onClick={() => setPostModal(null)}>Cancel</button>
               </div>
             </form>
@@ -1034,9 +1058,9 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
               </div>
               {modalErr && <div className="error-msg" role="alert" style={{ marginBottom: '.65rem' }}>{modalErr}</div>}
               <div className="actions">
-                <button type="submit" className="btn primary" disabled={modalBusy}>
+                <BusyButton type="submit" className="btn primary" busy={modalBusy}>
                   {modalBusy ? 'Saving…' : 'Save Category Text'}
-                </button>
+                </BusyButton>
                 <button type="button" className="btn" onClick={() => setCatModal(null)}>Cancel</button>
               </div>
             </form>

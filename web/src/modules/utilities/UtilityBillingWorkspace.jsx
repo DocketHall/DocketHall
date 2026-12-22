@@ -19,6 +19,9 @@ import BillingManagePage from '../../core/BillingManagePage.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import UtilityAccountsTab from './UtilityAccountsTab.jsx';
 import UtilityDelinquencyTab from './UtilityDelinquencyTab.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import RequiredMark from '../../core/RequiredMark.jsx';
 
 const UTILITY_TABS = ['accounts', 'batch', 'delinquency', 'rates', 'ledger'];
 
@@ -125,8 +128,10 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
     loadBatchesAndBills();
   }, [loadSettings, loadBatchesAndBills]);
 
+  const [settingsSaveError, setSettingsSaveError] = useState(null);
   const handleSaveSettings = async (e) => {
     e.preventDefault();
+    setSettingsSaveError(null);
     setSavingSettings(true);
     try {
       const saved = await api('/api/utilities/settings', {
@@ -138,14 +143,16 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
       setSavedSettings(loaded);
       showToast('Saved utility rates & statement settings', 'ok');
     } catch (err) {
-      showToast(err.message || 'Failed to save settings', 'error');
+      setSettingsSaveError(err);
     } finally {
       setSavingSettings(false);
     }
   };
 
+  const [uploadError, setUploadError] = useState(null);
   const handleCsvUpload = async (e) => {
     e.preventDefault();
+    setUploadError(null);
     const file = csvInputRef.current?.files?.[0];
     if (!file) {
       showToast('Please select a CSV file to upload', 'error');
@@ -168,7 +175,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
       if (csvInputRef.current) csvInputRef.current.value = '';
       await loadBatchesAndBills();
     } catch (err) {
-      showToast(err.message || 'CSV upload failed', 'error');
+      setUploadError(err);
     } finally {
       setUploadingCsv(false);
     }
@@ -224,8 +231,10 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
     }
   };
 
+  const [recordError, setRecordError] = useState(null);
   const handleRecordPayment = async (e) => {
     e.preventDefault();
+    setRecordError(null);
     if (!paymentBill) return;
     setRecordingPayment(true);
     try {
@@ -241,7 +250,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
       setPayRef('');
       await loadBatchesAndBills();
     } catch (err) {
-      showToast(err.message || 'Failed to record payment', 'error');
+      setRecordError(err);
     } finally {
       setRecordingPayment(false);
     }
@@ -263,7 +272,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
   };
 
   return (
-    <div style={{ display: 'grid', gap: '1rem' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
       {settingsError && (section === 'rates' || section === 'delinquency') && (
         <div className="error-msg" role="alert">
           {settingsError} <button type="button" className="btn sm" onClick={loadSettings}>Try again</button>
@@ -285,29 +294,30 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
 
       {section === 'rates' && (
         <form onSubmit={handleSaveSettings} style={{ display: 'grid', gap: '1rem', maxWidth: '860px' }}>
+          <FormError error={settingsSaveError} />
           <h1 style={{ margin: 0 }}>Utility Rates &amp; Statement Settings</h1>
           <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
             <h2 style={{ margin: 0 }}>Utility Header & Emergency Contacts</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.75rem' }}>
-              <label className="field"><span>Utility / City Name</span><input value={settings.utility_name} onChange={(e) => setSettings({ ...settings, utility_name: e.target.value })} placeholder="CITY OF OAKDALE" /></label>
-              <label className="field"><span>Address Line 1</span><input value={settings.utility_address_line1} onChange={(e) => setSettings({ ...settings, utility_address_line1: e.target.value })} placeholder="100 MAIN STREET" /></label>
-              <label className="field"><span>Address Line 2</span><input value={settings.utility_address_line2} onChange={(e) => setSettings({ ...settings, utility_address_line2: e.target.value })} placeholder="OAKDALE, MN 55000" /></label>
-              <label className="field"><span>Billing Questions Phone</span><input value={settings.billing_phone} onChange={(e) => setSettings({ ...settings, billing_phone: e.target.value })} placeholder="(555) 010-0100" /></label>
-              <label className="field"><span>Water Emergency Phone</span><input value={settings.water_emergency_phone} onChange={(e) => setSettings({ ...settings, water_emergency_phone: e.target.value })} placeholder="(555) 010-0101" /></label>
-              <label className="field"><span>Sewer Emergency Phone</span><input value={settings.sewer_emergency_phone} onChange={(e) => setSettings({ ...settings, sewer_emergency_phone: e.target.value })} placeholder="(555) 010-0102" /></label>
+              <label className="field"><span>Utility / City Name</span><input name="utility_name" value={settings.utility_name} onChange={(e) => setSettings({ ...settings, utility_name: e.target.value })} placeholder="CITY OF OAKDALE" /></label>
+              <label className="field"><span>Address Line 1</span><input name="utility_address_line1" value={settings.utility_address_line1} onChange={(e) => setSettings({ ...settings, utility_address_line1: e.target.value })} placeholder="100 MAIN STREET" /></label>
+              <label className="field"><span>Address Line 2</span><input name="utility_address_line2" value={settings.utility_address_line2} onChange={(e) => setSettings({ ...settings, utility_address_line2: e.target.value })} placeholder="OAKDALE, MN 55000" /></label>
+              <label className="field"><span>Billing Questions Phone</span><input name="billing_phone" value={settings.billing_phone} onChange={(e) => setSettings({ ...settings, billing_phone: e.target.value })} placeholder="(555) 010-0100" /></label>
+              <label className="field"><span>Water Emergency Phone</span><input name="water_emergency_phone" value={settings.water_emergency_phone} onChange={(e) => setSettings({ ...settings, water_emergency_phone: e.target.value })} placeholder="(555) 010-0101" /></label>
+              <label className="field"><span>Sewer Emergency Phone</span><input name="sewer_emergency_phone" value={settings.sewer_emergency_phone} onChange={(e) => setSettings({ ...settings, sewer_emergency_phone: e.target.value })} placeholder="(555) 010-0102" /></label>
             </div>
           </div>
 
           <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
             <h2 style={{ margin: 0 }}>Water & Sewer Rates</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.75rem' }}>
-              <label className="field"><span>Water Rate ($ per divisor)</span><input type="number" step="0.0001" value={settings.water_rate_per_unit} onChange={(e) => setSettings({ ...settings, water_rate_per_unit: e.target.value })} /></label>
-              <label className="field"><span>Water Unit Divisor</span><input type="number" step="1" value={settings.water_unit_divisor} onChange={(e) => setSettings({ ...settings, water_unit_divisor: e.target.value })} /></label>
-              <label className="field"><span>Water Minimum Charge ($)</span><input type="number" step="0.01" value={settings.water_min_charge} onChange={(e) => setSettings({ ...settings, water_min_charge: e.target.value })} /></label>
-              <label className="field"><span>Sewer Rate ($ per divisor)</span><input type="number" step="0.0001" value={settings.sewer_rate_per_unit} onChange={(e) => setSettings({ ...settings, sewer_rate_per_unit: e.target.value })} /></label>
-              <label className="field"><span>Sewer Unit Divisor</span><input type="number" step="1" value={settings.sewer_unit_divisor} onChange={(e) => setSettings({ ...settings, sewer_unit_divisor: e.target.value })} /></label>
-              <label className="field"><span>Sewer Min Charge ($)</span><input type="number" step="0.01" value={settings.sewer_min_charge} onChange={(e) => setSettings({ ...settings, sewer_min_charge: e.target.value })} /></label>
-              <label className="field"><span>Default GL Account</span><input value={settings.gl_account_code} onChange={(e) => setSettings({ ...settings, gl_account_code: e.target.value })} /></label>
+              <label className="field"><span>Water Rate ($ per divisor)</span><input name="water_rate_per_unit" type="number" step="0.0001" value={settings.water_rate_per_unit} onChange={(e) => setSettings({ ...settings, water_rate_per_unit: e.target.value })} /></label>
+              <label className="field"><span>Water Unit Divisor</span><input name="water_unit_divisor" type="number" step="1" value={settings.water_unit_divisor} onChange={(e) => setSettings({ ...settings, water_unit_divisor: e.target.value })} /></label>
+              <label className="field"><span>Water Minimum Charge ($)</span><input name="water_min_charge" type="number" step="0.01" value={settings.water_min_charge} onChange={(e) => setSettings({ ...settings, water_min_charge: e.target.value })} /></label>
+              <label className="field"><span>Sewer Rate ($ per divisor)</span><input name="sewer_rate_per_unit" type="number" step="0.0001" value={settings.sewer_rate_per_unit} onChange={(e) => setSettings({ ...settings, sewer_rate_per_unit: e.target.value })} /></label>
+              <label className="field"><span>Sewer Unit Divisor</span><input name="sewer_unit_divisor" type="number" step="1" value={settings.sewer_unit_divisor} onChange={(e) => setSettings({ ...settings, sewer_unit_divisor: e.target.value })} /></label>
+              <label className="field"><span>Sewer Min Charge ($)</span><input name="sewer_min_charge" type="number" step="0.01" value={settings.sewer_min_charge} onChange={(e) => setSettings({ ...settings, sewer_min_charge: e.target.value })} /></label>
+              <label className="field"><span>Default GL Account</span><input name="gl_account_code" value={settings.gl_account_code} onChange={(e) => setSettings({ ...settings, gl_account_code: e.target.value })} /></label>
             </div>
 
             <div>
@@ -443,29 +453,30 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
           <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
             <h2 style={{ margin: 0 }}>Remittance Stub & Statement Notice</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.75rem' }}>
-              <label className="field"><span>Checks Payable To</span><input value={settings.payable_to} onChange={(e) => setSettings({ ...settings, payable_to: e.target.value })} placeholder="CITY OF OAKDALE" /></label>
-              <label className="field"><span>Remit To Name</span><input value={settings.remit_to_name} onChange={(e) => setSettings({ ...settings, remit_to_name: e.target.value })} placeholder="CITY OF OAKDALE UTILITY BILLING" /></label>
-              <label className="field"><span>Remit Address Line 1</span><input value={settings.remit_to_address_line1} onChange={(e) => setSettings({ ...settings, remit_to_address_line1: e.target.value })} placeholder="P.O. BOX 100" /></label>
-              <label className="field"><span>Remit Address Line 2</span><input value={settings.remit_to_address_line2} onChange={(e) => setSettings({ ...settings, remit_to_address_line2: e.target.value })} placeholder="OAKDALE, MN 55000" /></label>
+              <label className="field"><span>Checks Payable To</span><input name="payable_to" value={settings.payable_to} onChange={(e) => setSettings({ ...settings, payable_to: e.target.value })} placeholder="CITY OF OAKDALE" /></label>
+              <label className="field"><span>Remit To Name</span><input name="remit_to_name" value={settings.remit_to_name} onChange={(e) => setSettings({ ...settings, remit_to_name: e.target.value })} placeholder="CITY OF OAKDALE UTILITY BILLING" /></label>
+              <label className="field"><span>Remit Address Line 1</span><input name="remit_to_address_line1" value={settings.remit_to_address_line1} onChange={(e) => setSettings({ ...settings, remit_to_address_line1: e.target.value })} placeholder="P.O. BOX 100" /></label>
+              <label className="field"><span>Remit Address Line 2</span><input name="remit_to_address_line2" value={settings.remit_to_address_line2} onChange={(e) => setSettings({ ...settings, remit_to_address_line2: e.target.value })} placeholder="OAKDALE, MN 55000" /></label>
             </div>
             <label className="field">
               <span>Statement Footer Banner</span>
-              <input value={settings.promo_notice} onChange={(e) => setSettings({ ...settings, promo_notice: e.target.value })} placeholder="Sign up for autopay or pay online through the City Portal." />
+              <input name="promo_notice" value={settings.promo_notice} onChange={(e) => setSettings({ ...settings, promo_notice: e.target.value })} placeholder="Sign up for autopay or pay online through the City Portal." />
             </label>
           </div>
 
           <div>
-            <button type="submit" className="btn primary" disabled={savingSettings || !savedSettings}>
+            <BusyButton type="submit" className="btn primary" busy={savingSettings || !savedSettings}>
               {savingSettings ? 'Saving…' : 'Save Rates & Statement Settings'}
-            </button>
+            </BusyButton>
           </div>
         </form>
       )}
 
       {section === 'batch' && (
-        <div style={{ display: 'grid', gap: '1.25rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1.25rem' }}>
           <h1 style={{ margin: 0 }}>Meter Reader &amp; Batch Billing</h1>
           <form onSubmit={handleCsvUpload} className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
+            <FormError error={uploadError} />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
               <div>
                 <h2 style={{ margin: 0 }}>Upload CSV to Generate Utility Bills</h2>
@@ -479,9 +490,9 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
             </div>
             <div style={{ display: 'flex', gap: '.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
               <input aria-label="Upload meter readings CSV file" ref={csvInputRef} type="file" accept=".csv,text/csv" />
-              <button type="submit" className="btn primary" disabled={uploadingCsv}>
+              <BusyButton type="submit" className="btn primary" busy={uploadingCsv}>
                 {uploadingCsv ? 'Generating Statements…' : 'Upload CSV & Generate Bills PDF'}
-              </button>
+              </BusyButton>
             </div>
             {batchResult && (
               <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', padding: '.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
@@ -492,14 +503,14 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                   <a className="btn sm primary" href={safeHttpUrl(batchResult.pdf_url) || '#'} target="_blank" rel="noreferrer">
                     Download Combined Statements PDF ({batchResult.created_count} pages)
                   <span className="sr-only"> (opens in new tab)</span></a>
-                  <button
+                  <BusyButton
                     type="button"
                     className="btn sm"
-                    disabled={mailingBatchId === batchResult.batch_id}
+                    busy={mailingBatchId === batchResult.batch_id}
                     onClick={() => handleMailBatch(batchResult.batch_id)}
                   >
                     {mailingBatchId === batchResult.batch_id ? 'Mailing…' : 'Send via Mail Service'}
-                  </button>
+                  </BusyButton>
                 </div>
               </div>
             )}
@@ -538,15 +549,15 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                           <a className="btn sm" aria-label={`Download All Statements PDF for batch ${b.batch_id} (opens in new tab)`} href={safeHttpUrl(b.pdf_url) || '#'} target="_blank" rel="noreferrer">
                             Download All Statements PDF
                           <span className="sr-only"> (opens in new tab)</span></a>
-                          <button
+                          <BusyButton
                             type="button"
                             className="btn sm primary"
                             aria-label={`Send via Mail Service for batch ${b.batch_id}`}
-                            disabled={mailingBatchId === b.batch_id}
+                            busy={mailingBatchId === b.batch_id}
                             onClick={() => handleMailBatch(b.batch_id)}
                           >
                             {mailingBatchId === b.batch_id ? 'Mailing…' : 'Send via Mail Service'}
-                          </button>
+                          </BusyButton>
                         </td>
                       </tr>
                     ))}
@@ -647,9 +658,10 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
 
           {paymentBill && (
             <form onSubmit={handleRecordPayment} className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem', border: '2px solid var(--cd-primary, #0f2942)' }}>
+              <FormError error={recordError} />
               <h2 style={{ margin: 0 }}>Record Payment — {paymentBill.reference_number} ({paymentBill.account_number})</h2>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.65rem' }}>
-                <label className="field"><span>Amount ($)</span><input required value={payAmount} onChange={(e) => setPayAmount(e.target.value)} /></label>
+                <label className="field"><span>Amount ($)<RequiredMark /></span><input name="payment_amount" required value={payAmount} onChange={(e) => setPayAmount(e.target.value)} /></label>
                 <label className="field">
                   <span>Method</span>
                   <select value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
@@ -659,12 +671,12 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                     <option value="card">Card (Counter)</option>
                   </select>
                 </label>
-                <label className="field"><span>Check / Reference #</span><input value={payRef} onChange={(e) => setPayRef(e.target.value)} /></label>
+                <label className="field"><span>Check / Reference #</span><input name="payment_ref" value={payRef} onChange={(e) => setPayRef(e.target.value)} /></label>
               </div>
               <div style={{ display: 'flex', gap: '.5rem' }}>
-                <button type="submit" className="btn primary" disabled={recordingPayment}>
+                <BusyButton type="submit" className="btn primary" busy={recordingPayment}>
                   {recordingPayment ? 'Saving…' : 'Confirm Payment'}
-                </button>
+                </BusyButton>
                 <button type="button" className="btn" onClick={() => setPaymentBill(null)}>
                   Cancel
                 </button>

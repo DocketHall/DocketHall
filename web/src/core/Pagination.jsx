@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
+import BusyButton from './BusyButton.jsx';
 
 /**
  * Client-side pagination state helper.
@@ -98,25 +99,23 @@ export default function Pagination({
         )}
         {totalPages > 1 && (
           <>
-            <button
-              type="button"
+            <BusyButton
               className="btn sm"
-              disabled={safePage <= 1}
+              unavailable={safePage <= 1}
               onClick={() => onPageChange(Math.max(1, safePage - 1))}
             >
               &laquo; Prev
-            </button>
+            </BusyButton>
             <span className="muted" style={{ minWidth: '5.5rem', textAlign: 'center' }}>
               Page {safePage} of {totalPages}
             </span>
-            <button
-              type="button"
+            <BusyButton
               className="btn sm"
-              disabled={safePage >= totalPages}
+              unavailable={safePage >= totalPages}
               onClick={() => onPageChange(Math.min(totalPages, safePage + 1))}
             >
               Next &raquo;
-            </button>
+            </BusyButton>
           </>
         )}
       </div>

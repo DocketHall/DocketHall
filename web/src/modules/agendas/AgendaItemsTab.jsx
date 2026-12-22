@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, formatSize } from '../../core/api.js';
 import { checkPdfFileBeforeUpload } from '../../core/a11y.js';
@@ -24,6 +24,10 @@ import PdfComplianceButton from '../../core/PdfComplianceButton.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { CreateTodoModal, isAgendaFinalized } from './BacklogPage.jsx';
 import { AdoptToCodeForm, ArchiveToRecordsForm, InlineTemplateDocForm, InlineTextDocForm } from './AgendaItemForms.jsx';
+import { announce } from '../../core/announce.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import { holdFocus } from './holdFocus.js';
 
 function TransferSelect({ otherAgendas, className, placeholder, ariaLabel, subjectLabel, onTransfer, onNavigate }) {
   const showToast = useToast();
@@ -33,12 +37,13 @@ function TransferSelect({ otherAgendas, className, placeholder, ariaLabel, subje
   return (
     <select
       className={`btn sm ${className}`}
-      style={{ width: 'auto' }}
+      style={{ width: 'auto', maxWidth: '100%' }}
       aria-label={ariaLabel}
-      disabled={busy}
+      aria-disabled={busy || undefined}
       defaultValue=""
       onChange={async (e) => {
         const raw = e.target.value;
+        if (busy) { e.target.value = ''; return; }
         if (!raw) return;
         const [mode, idStr] = raw.split(':');
         const targetId = Number(idStr);
@@ -79,6 +84,47 @@ function TransferSelect({ otherAgendas, className, placeholder, ariaLabel, subje
   );
 }
 
+const IMAGE_DOC_RE = /\.(png|jpe?g)$/i;
+
+/** The description a picture attachment needs before the agenda can be finalized or scheduled. */
+function ImageDescription({ doc, url, onSaved }) {
+  const [draft, setDraft] = useState(doc.alt_text || '');
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { setDraft(doc.alt_text || ''); }, [doc.alt_text]);
+  const id = `doc-alt-${doc.id}`;
+
+  return (
+    <form
+      className="row"
+      style={{ flexBasis: '100%', alignItems: 'flex-end', gap: '.4rem' }}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setError(null);
+        setSaving(true);
+        try {
+          onSaved(await api(url, { method: 'PATCH', body: JSON.stringify({ alt_text: draft.trim() }) }));
+          announce(`Image description saved for ${doc.title}`);
+        } catch (err) {
+          setError(err);
+        } finally {
+          setSaving(false);
+        }
+      }}
+    >
+      <FormError error={error} fields={{ alt_text: id }} />
+      <div className="field" style={{ flex: 1, minWidth: '180px' }}>
+        <label htmlFor={id}>Image description<span className="sr-only"> for {doc.title}</span></label>
+        <input id={id} value={draft} maxLength={2000} onChange={(e) => setDraft(e.target.value)} />
+        {!doc.alt_text && <span className="muted" style={{ fontSize: '.8rem' }}>Needed before this agenda can be published.</span>}
+      </div>
+      <BusyButton type="submit" className="btn sm" aria-label={`Save description: ${doc.title}`} busy={saving}>
+        Save description
+      </BusyButton>
+    </form>
+  );
+}
+
 function ItemCard({
   agenda,
   item,
@@ -97,12 +143,14 @@ function ItemCard({
   const [docOverId, setDocOverId] = useState(null); // { id, pos }
   const [docTitle, setDocTitle] = useState('');
   const [docErr, setDocErr] = useState('');
+  const [docAlt, setDocAlt] = useState('');
+  const [pickedImage, setPickedImage] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef(null);
   const cardRef = useRef(null);
   const showToast = useToast();
 
-  const handleUploadFiles = async (files, explicitTitle = '') => {
+  const handleUploadFiles = async (files, explicitTitle = '', altText = '') => {
     if (uploading) return;
     setDocErr('');
     setUploading(true);
@@ -113,6 +161,7 @@ function ItemCard({
       const fd = new FormData();
       fd.append('file', f);
       if (files.length === 1 && explicitTitle) fd.append('title', explicitTitle);
+      if (altText && IMAGE_DOC_RE.test(f.name)) fd.append('alt_text', altText);
       try {
         latest = await api(`/api/agendas/${agenda.id}/items/${item.id}/documents`, { method: 'POST', body: fd });
         uploaded.push(f);
@@ -125,6 +174,8 @@ function ItemCard({
       setDocErr(`${uploaded.length ? `Uploaded ${uploaded.length} of ${files.length} files. ` : ''}Not uploaded: ${failed.join('; ')}`);
     } else {
       setDocTitle('');
+      setDocAlt('');
+      setPickedImage(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
     setUploading(false);
@@ -242,36 +293,46 @@ function ItemCard({
           >
             &#8942;&#8942;
           </span>
-          <button
+          <BusyButton
             type="button"
             className="btn sm"
             style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', lineHeight: 1.1 }}
             title="Move item up"
             aria-label={`Move item "${item.title}" up`}
-            disabled={item.position <= 1}
-            onClick={async () => {
+            data-focus-key={`item-up-${item.id}`}
+            unavailable={item.position <= 1}
+            onClick={async (e) => {
+              const restore = holdFocus(e.currentTarget);
+              const next = Math.max(1, item.position - 1);
               onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
-                method: 'PATCH', body: JSON.stringify({ position: Math.max(1, item.position - 1) }),
+                method: 'PATCH', body: JSON.stringify({ position: next }),
               }));
+              announce(`${item.title} moved to position ${next} of ${(agenda.items || []).length}`);
+              restore();
             }}
           >
             &uarr;
-          </button>
-          <button
+          </BusyButton>
+          <BusyButton
             type="button"
             className="btn sm"
             style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', lineHeight: 1.1 }}
             title="Move item down"
             aria-label={`Move item "${item.title}" down`}
-            disabled={item.position >= (agenda.items || []).length}
-            onClick={async () => {
+            data-focus-key={`item-down-${item.id}`}
+            unavailable={item.position >= (agenda.items || []).length}
+            onClick={async (e) => {
+              const restore = holdFocus(e.currentTarget);
+              const next = item.position + 1;
               onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
-                method: 'PATCH', body: JSON.stringify({ position: item.position + 1 }),
+                method: 'PATCH', body: JSON.stringify({ position: next }),
               }));
+              announce(`${item.title} moved to position ${next} of ${(agenda.items || []).length}`);
+              restore();
             }}
           >
             &darr;
-          </button>
+          </BusyButton>
           <button
             type="button"
             className="btn sm"
@@ -291,7 +352,7 @@ function ItemCard({
                     value={item.section}
                     listId="agenda-sections-datalist"
                     className="badge draft"
-                    title="Click to edit section"
+                    title={`Click to edit section of ${item.title}`}
                     onSave={async (next) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
                       method: 'PATCH', body: JSON.stringify({ section: next }),
                     }))}
@@ -302,7 +363,7 @@ function ItemCard({
               <InlineEditable
                 value={item.title}
                 required
-                title="Click to edit item title"
+                title={`Click to edit item title ${item.position}`}
                 style={{ fontWeight: 700 }}
                 onSave={async (next) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
                   method: 'PATCH', body: JSON.stringify({ title: next }),
@@ -327,7 +388,7 @@ function ItemCard({
                   placeholder="Add summary or notes…"
                   className="muted"
                   style={{ marginTop: '.25rem' }}
-                  title="Click to edit summary or notes"
+                  title={`Click to edit summary or notes for ${item.title}`}
                   onSave={async (next) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
                     method: 'PATCH', body: JSON.stringify({ description: next }),
                   }))}
@@ -341,6 +402,7 @@ function ItemCard({
                   <span>Video timestamp:</span>
                   <InlineEditable
                     value={item.video_timestamp || ''}
+                    title={`Click to edit video timestamp for ${item.title}`}
                     placeholder="e.g. 12:30"
                     onSave={async (next) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
                       method: 'PATCH', body: JSON.stringify({ video_timestamp: next }),
@@ -353,6 +415,7 @@ function ItemCard({
                     value=""
                     listId="agenda-sections-datalist"
                     placeholder="+ Add section"
+                    title={`Add section for ${item.title}`}
                     className="muted"
                     style={{ fontSize: '.8rem', marginTop: '.25rem' }}
                     onSave={async (next) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
@@ -370,7 +433,8 @@ function ItemCard({
             <select
               className="btn sm"
               style={{ width: 'auto' }}
-              aria-label="Revision status"
+              aria-label={`Revision status: ${item.title}`}
+              title="Saves when changed"
               value={item.revision_status || ''}
               onChange={async (e) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
                 method: 'PATCH', body: JSON.stringify({ revision_status: e.target.value }),
@@ -385,7 +449,7 @@ function ItemCard({
               otherAgendas={otherAgendas}
               className="item-move-select"
               placeholder="Move/Copy…"
-              ariaLabel="Move or copy item to another agenda"
+              ariaLabel={`Move or copy item to another agenda: ${item.title}`}
               subjectLabel={`"${item.title}"`}
               onNavigate={onNavigate}
               onTransfer={async (targetId, copy) => {
@@ -399,6 +463,7 @@ function ItemCard({
             <button
               type="button"
               className="btn sm"
+              aria-label={`Create Todo: ${item.title}`}
               onClick={() => onOpenTodoModal({ agendaId: agenda.id, itemId: item.id, title: item.title, body: agenda.body })}
             >
               Create Todo
@@ -407,10 +472,15 @@ function ItemCard({
             <button
               type="button"
               className="btn sm"
-              onClick={async () => {
+              aria-label={`To Backlog: ${item.title}`}
+              data-focus-key={`item-backlog-${item.id}`}
+              data-focus-group="item-backlog"
+              onClick={async (e) => {
+                const restore = holdFocus(e.currentTarget);
                 if (!(await confirmAction(`Move "${item.title}" out of this agenda and into Todos & Backlog?`))) return;
                 onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/move-to-backlog`, { method: 'POST' }));
                 showToast(`Moved "${item.title}" to Todos & Backlog`, 'ok');
+                restore();
               }}
             >
               To Backlog
@@ -419,9 +489,15 @@ function ItemCard({
             <button
               type="button"
               className="btn sm danger"
-              onClick={async () => {
+              aria-label={`Remove Item: ${item.title}`}
+              data-focus-key={`item-remove-${item.id}`}
+              data-focus-group="item-remove"
+              onClick={async (e) => {
+                const restore = holdFocus(e.currentTarget);
                 if (!(await confirmAction(`Remove item "${item.title}" and its documents?`))) return;
                 onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, { method: 'DELETE' }));
+                announce(`Removed item ${item.title}`);
+                restore();
               }}
             >
               Remove Item
@@ -506,7 +582,7 @@ function ItemCard({
                     <InlineEditable
                       value={d.title}
                       required
-                      title="Click to edit document title"
+                      title={`Click to edit document title ${d.title}`}
                       style={{ fontWeight: 600 }}
                       onSave={async (next) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
                         method: 'PATCH', body: JSON.stringify({ title: next }),
@@ -515,38 +591,46 @@ function ItemCard({
                     <span className="muted">({d.filename}, {formatSize(d.size_bytes)})</span>
                   </div>
                   <div className="actions">
-                    <button
+                    <BusyButton
                       type="button"
                       className="btn sm"
                       aria-label={`Move document "${d.title}" up`}
-                      disabled={docs.findIndex(x => x.id === d.id) <= 0}
-                      onClick={async () => {
+                      data-focus-key={`doc-up-${d.id}`}
+                      unavailable={docs.findIndex(x => x.id === d.id) <= 0}
+                      onClick={async (e) => {
+                        const restore = holdFocus(e.currentTarget);
                         const idx = docs.findIndex(x => x.id === d.id);
                         onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
                           method: 'PATCH', body: JSON.stringify({ position: idx }),
                         }));
+                        announce(`Document ${d.title} moved to position ${idx} of ${docs.length}`);
+                        restore();
                       }}
                     >
                       &uarr;
-                    </button>
-                    <button
+                    </BusyButton>
+                    <BusyButton
                       type="button"
                       className="btn sm"
                       aria-label={`Move document "${d.title}" down`}
-                      disabled={docs.findIndex(x => x.id === d.id) >= docs.length - 1}
-                      onClick={async () => {
+                      data-focus-key={`doc-down-${d.id}`}
+                      unavailable={docs.findIndex(x => x.id === d.id) >= docs.length - 1}
+                      onClick={async (e) => {
+                        const restore = holdFocus(e.currentTarget);
                         const idx = docs.findIndex(x => x.id === d.id);
                         onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
                           method: 'PATCH', body: JSON.stringify({ position: idx + 2 }),
                         }));
+                        announce(`Document ${d.title} moved to position ${idx + 2} of ${docs.length}`);
+                        restore();
                       }}
                     >
                       &darr;
-                    </button>
+                    </BusyButton>
                     {(agenda.items || []).length > 1 && (
                       <select
                         className="btn sm"
-                        style={{ width: 'auto', maxWidth: 165 }}
+                        style={{ width: 'auto', maxWidth: 'min(165px, 100%)' }}
                         aria-label={`Move document "${d.title}" to another agenda item`}
                         defaultValue=""
                         onChange={async (e) => {
@@ -554,11 +638,19 @@ function ItemCard({
                           if (!targetItemId) return;
                           const targetItem = (agenda.items || []).find((x) => x.id === targetItemId);
                           const nextPos = (targetItem?.documents?.length || 0) + 1;
+                          const select = e.target;
+                          const restore = holdFocus(select);
+                          if (!(await confirmAction({
+                            message: `Move document "${d.title}" to item ${targetItem?.position}. ${targetItem?.title}?`,
+                            confirmLabel: 'Move Document',
+                          }))) { select.value = ''; return; }
                           onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
                             method: 'PATCH',
                             body: JSON.stringify({ target_item_id: targetItemId, position: nextPos }),
                           }));
-                          e.target.value = '';
+                          select.value = '';
+                          announce(`Moved document ${d.title} to ${targetItem?.title}`);
+                          restore();
                         }}
                       >
                         <option value="">Move to item…</option>
@@ -569,23 +661,34 @@ function ItemCard({
                         ))}
                       </select>
                     )}
-                    <a className="btn sm" href={`/api/agendas/${agenda.id}/documents/${d.id}/pdf`} target="_blank" rel="noreferrer">View PDF<span className="sr-only"> (opens in new tab)</span></a>
+                    <a className="btn sm" aria-label={`View PDF: ${d.title} (opens in new tab)`} href={`/api/agendas/${agenda.id}/documents/${d.id}/pdf`} target="_blank" rel="noreferrer">View PDF<span className="sr-only"> (opens in new tab)</span></a>
                     <PdfComplianceButton url={`/api/agendas/${agenda.id}/documents/${d.id}/compliance`} title={d.title || d.filename} label="Check PDF" />
                     {d.doc_type !== 'PDF' && (
-                      <a className="btn sm" href={`/api/agendas/${agenda.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">Original<span className="sr-only"> (opens in new tab)</span></a>
+                      <a className="btn sm" aria-label={`Original: ${d.title} (opens in new tab)`} href={`/api/agendas/${agenda.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">Original<span className="sr-only"> (opens in new tab)</span></a>
                     )}
                     <button
                       type="button"
                       className="btn sm danger"
                       aria-label={`Remove document ${d.title}`}
-                      onClick={async () => {
+                      data-focus-group={`doc-remove-${item.id}`}
+                      onClick={async (e) => {
+                        const restore = holdFocus(e.currentTarget);
                         if (!(await confirmAction(`Remove document "${d.title}"?`))) return;
                         onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, { method: 'DELETE' }));
+                        announce(`Removed document ${d.title}`);
+                        restore();
                       }}
                     >
                       Remove
                     </button>
                   </div>
+                  {IMAGE_DOC_RE.test(d.filename || '') && (
+                    <ImageDescription
+                      doc={d}
+                      url={`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`}
+                      onSaved={onAgendaUpdated}
+                    />
+                  )}
                 </li>
               );
             })}
@@ -598,18 +701,25 @@ function ItemCard({
               e.preventDefault();
               const f = fileInputRef.current?.files?.[0];
               if (!f) return;
-              await handleUploadFiles([f], docTitle.trim());
+              await handleUploadFiles([f], docTitle.trim(), pickedImage ? docAlt.trim() : '');
             }}
           >
             <div className="field" style={{ flex: 1, minWidth: '180px' }}>
-              <input aria-label="Document title (optional)" placeholder="Document title (optional — defaults to filename)" value={docTitle} onChange={(e) => setDocTitle(e.target.value)} />
+              <input aria-label={`Document title (optional) for ${item.title}`} placeholder="Document title (optional — defaults to filename)" value={docTitle} onChange={(e) => setDocTitle(e.target.value)} />
             </div>
             <div className="field">
-              <input ref={fileInputRef} type="file" aria-label="Upload attachment file" required />
+              <label htmlFor={`item-file-${item.id}`} style={{ fontSize: '.82rem' }}>Attachment file (required)</label>
+              <input id={`item-file-${item.id}`} ref={fileInputRef} type="file" aria-label={`Attachment file (required) for ${item.title}`} required onChange={(e) => setPickedImage(IMAGE_DOC_RE.test(e.target.files?.[0]?.name || ''))} />
             </div>
-            <button type="submit" className="btn sm" disabled={uploading}>
+            {pickedImage && (
+              <div className="field" style={{ flexBasis: '100%' }}>
+                <label htmlFor={`item-alt-${item.id}`}>Image description</label>
+                <input id={`item-alt-${item.id}`} value={docAlt} maxLength={2000} placeholder="What the picture shows; needed before publishing" onChange={(e) => setDocAlt(e.target.value)} />
+              </div>
+            )}
+            <BusyButton type="submit" className="btn sm" aria-label={`${uploading ? 'Uploading…' : 'Upload Document'}: ${item.title}`} busy={uploading}>
               {uploading ? 'Uploading…' : 'Upload Document'}
-            </button>
+            </BusyButton>
           </form>
 
           <div className="drop-zone">
@@ -620,6 +730,7 @@ function ItemCard({
           <details style={{ marginTop: '.55rem' }}>
             <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: '#486581' }}>
               Or add inline text / notes as a PDF document
+              <span className="sr-only">: {item.title}</span>
             </summary>
             <InlineTextDocForm agendaId={agenda.id} itemId={item.id} onUploaded={onAgendaUpdated} />
           </details>
@@ -627,6 +738,7 @@ function ItemCard({
           <details style={{ marginTop: '.4rem' }}>
             <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: '#1e3a5f', fontWeight: 600 }}>
               Draft Resolution / Ordinance from Template (PDF)
+              <span className="sr-only">: {item.title}</span>
             </summary>
             <InlineTemplateDocForm agenda={agenda} item={item} onGenerated={onAgendaUpdated} />
           </details>
@@ -634,6 +746,7 @@ function ItemCard({
           <details style={{ marginTop: '.4rem' }}>
             <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: '#166534', fontWeight: 600 }}>
               Adopt Ordinance &amp; Tag in City Code
+              <span className="sr-only">: {item.title}</span>
             </summary>
             <AdoptToCodeForm agenda={agenda} item={item} onCodified={onAgendaUpdated} />
           </details>
@@ -641,6 +754,7 @@ function ItemCard({
           <details style={{ marginTop: '.4rem' }}>
             <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: '#1e40af', fontWeight: 600 }}>
               Archive to Public Records &amp; Contracts
+              <span className="sr-only">: {item.title}</span>
             </summary>
             <ArchiveToRecordsForm agenda={agenda} item={item} onArchived={onAgendaUpdated} />
           </details>
@@ -668,7 +782,7 @@ export default function AgendaItemsTab({
   const [motion, setMotion] = useState('');
   const [fiscal, setFiscal] = useState('');
   const [revision, setRevision] = useState('');
-  const [formErr, setFormErr] = useState('');
+  const [formErr, setFormErr] = useState(null);
   const [adding, setAdding] = useState(false);
 
   const [collapsedItems, setCollapsedItems] = useState(() => new Set());
@@ -702,7 +816,7 @@ export default function AgendaItemsTab({
   const handleAddItem = async (e) => {
     e.preventDefault();
     if (adding) return;
-    setFormErr('');
+    setFormErr(null);
     setAdding(true);
     try {
       const updated = await api(`/api/agendas/${agenda.id}/items`, {
@@ -720,7 +834,7 @@ export default function AgendaItemsTab({
       setTitle(''); setDesc(''); setSection(''); setPresenter(''); setMotion(''); setFiscal(''); setRevision('');
       onAgendaUpdated(updated);
     } catch (err) {
-      setFormErr(err.message);
+      setFormErr(err);
     } finally {
       setAdding(false);
     }
@@ -746,14 +860,14 @@ export default function AgendaItemsTab({
               <input id="item-section" list="agenda-sections-datalist" placeholder="e.g. Consent" value={section} onChange={(e) => setSection(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 2, minWidth: '200px' }}>
-              <label htmlFor="item-title">Item Title</label>
+              <label htmlFor="item-title">Item Title (required)</label>
               <input id="item-title" required placeholder="e.g. Approval of Minutes" value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 2, minWidth: '220px' }}>
               <label htmlFor="item-desc">Summary / Notes (optional)</label>
               <input id="item-desc" placeholder="Brief summary or notes" value={desc} onChange={(e) => setDesc(e.target.value)} />
             </div>
-            <button type="submit" className="btn primary" disabled={adding}>Add Item</button>
+            <BusyButton type="submit" className="btn primary" busy={adding}>Add Item</BusyButton>
           </div>
           <div className="row" style={{ marginTop: '.55rem' }}>
             <div className="field" style={{ flex: 1, minWidth: '160px' }}>
@@ -777,13 +891,13 @@ export default function AgendaItemsTab({
               </select>
             </div>
           </div>
-          {formErr && <div className="error-msg" role="alert">{formErr}</div>}
+          <FormError error={formErr} fields={{ title: 'item-title', description: 'item-desc', section: 'item-section', presenter: 'item-presenter', recommended_motion: 'item-motion', fiscal_impact: 'item-fiscal', revision_status: 'item-revision' }} />
         </form>
       </div>
 
       <div className="between" style={{ marginBottom: '.6rem' }}>
         <span className="muted" style={{ fontSize: '.85rem' }}>
-          Collapse sections or items to focus while organizing.
+          Collapse sections or items to focus while organizing. Revision status saves as soon as you choose it.
         </span>
         <div className="actions">
           <button
@@ -925,14 +1039,16 @@ export default function AgendaItemsTab({
                   >
                     &#8942;&#8942;
                   </span>
-                  <button
+                  <BusyButton
                     type="button"
                     className="btn sm"
                     style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', lineHeight: 1.1 }}
                     title="Move section up"
                     aria-label={`Move section "${group.section}" up`}
-                    disabled={gIdx <= 0}
-                    onClick={async () => {
+                    data-focus-key={`section-up-${group.section}`}
+                    unavailable={gIdx <= 0}
+                    onClick={async (e) => {
+                      const restore = holdFocus(e.currentTarget);
                       const reordered = [...groups];
                       const [moved] = reordered.splice(gIdx, 1);
                       reordered.splice(gIdx - 1, 0, moved);
@@ -940,18 +1056,22 @@ export default function AgendaItemsTab({
                       onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/reorder`, {
                         method: 'POST', body: JSON.stringify({ item_ids: orderedIds }),
                       }));
+                      announce(`Section ${group.section} moved to position ${gIdx + 1 - 1} of ${groups.length}`);
+                      restore();
                     }}
                   >
                     &uarr;
-                  </button>
-                  <button
+                  </BusyButton>
+                  <BusyButton
                     type="button"
                     className="btn sm"
                     style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', lineHeight: 1.1 }}
                     title="Move section down"
                     aria-label={`Move section "${group.section}" down`}
-                    disabled={gIdx >= groups.length - 1}
-                    onClick={async () => {
+                    data-focus-key={`section-down-${group.section}`}
+                    unavailable={gIdx >= groups.length - 1}
+                    onClick={async (e) => {
+                      const restore = holdFocus(e.currentTarget);
                       const reordered = [...groups];
                       const [moved] = reordered.splice(gIdx, 1);
                       reordered.splice(gIdx + 1, 0, moved);
@@ -959,10 +1079,12 @@ export default function AgendaItemsTab({
                       onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/reorder`, {
                         method: 'POST', body: JSON.stringify({ item_ids: orderedIds }),
                       }));
+                      announce(`Section ${group.section} moved to position ${gIdx + 1 + 1} of ${groups.length}`);
+                      restore();
                     }}
                   >
                     &darr;
-                  </button>
+                  </BusyButton>
                   <button
                     type="button"
                     className="btn sm"
@@ -993,7 +1115,7 @@ export default function AgendaItemsTab({
                   otherAgendas={otherAgendas}
                   className="section-move-select"
                   placeholder="Move/Copy Section…"
-                  ariaLabel="Move or copy section to another agenda"
+                  ariaLabel={`Move or copy section to another agenda: ${group.section}`}
                   subjectLabel={`section "${group.section}" (${group.items.length} item(s))`}
                   onNavigate={onNavigate}
                   onTransfer={async (targetId, copy) => {

@@ -1,96 +1,63 @@
 #!/usr/bin/env python3
-"""Generate representative PDF/UA-1 samples for veraPDF validation.
+"""Generate PDF/UA-1 samples with the application's own PDF builders, for structure and veraPDF checks.
 
-Usage:
+Needs the API requirements installed (no database). Usage:
     python scripts/generate_pdf_ua_samples.py /tmp/pdf_ua_samples
 """
 from __future__ import annotations
 
+import os
 import pathlib
 import sys
 import tempfile
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "api"))
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from app.pdf_ua import data_table_html, kv_table_html, render_pdf_ua  # noqa: E402
+# The application loads pdf_check before the PDF modules that import it.
+from app import pdf_check  # noqa: E402,F401
+from app.agenda_pdf import build_agenda_packet_pdf, build_minutes_pdf, render_single_document_pdf  # noqa: E402
+from app.codification.routes import build_full_code_pdf  # noqa: E402
+from app.payments.pdf_and_reconciliation import _render_utility_batch_pdf  # noqa: E402
+from app.permits.compliance import _render_certificate_pdf  # noqa: E402
+
+import pdf_ua_fixtures as fixtures  # noqa: E402
+
+BASE_URL = "https://city.example.gov"
 
 
 def generate_samples(out_dir: pathlib.Path) -> list[pathlib.Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
-    samples: list[tuple[str, str, str]] = [
-        (
-            "agenda_packet.pdf",
-            "City Council Regular Meeting — Packet",
-            (
-                "<h1>City Council Regular Meeting</h1>"
-                + kv_table_html([("Meeting Date", "December 20, 2026"), ("Location", "City Hall Chambers")])
-                + "<h2>1. New Business</h2>"
-                + "<h3>1.1 Budget Amendment</h3>"
-                + "<p>Consideration of FY2027 street maintenance allocation.</p>"
-                + "<h4>Spreadsheet Summary</h4>"
-                + data_table_html(["Line Item", "Current", "Proposed"], [["Streets", "$120,000", "$145,000"]])
-            ),
-        ),
-        (
-            "agenda_minutes.pdf",
-            "City Council Regular Meeting — Minutes",
-            (
-                "<h1>Approved Meeting Minutes</h1>"
-                + kv_table_html([("Meeting Date", "December 20, 2026"), ("Status", "Approved")])
-                + "<h2>Roll Call</h2>"
-                + "<p>Present: Mayor Smith, Council Members Adams, Brooks, and Diaz.</p>"
-                + "<h2>Recorded Votes</h2>"
-                + data_table_html(["Motion", "Ayes", "Nays", "Result"], [["Approve Consent Agenda", "4", "0", "Passed"]])
-            ),
-        ),
-        (
-            "code_book.pdf",
-            "Municipal Code Book — Sample",
-            (
-                "<h1>Code of Ordinances</h1>"
-                + "<p class=\"meta\">Sample generated municipal code book.</p>"
-                + "<h2>Table of Contents</h2>"
-                + "<ul><li>Chapter 1 — General Provisions</li></ul>"
-                + "<h2>Chapter 1 — General Provisions</h2>"
-                + "<h3>Section 1.01 — Title and Citation</h3>"
-                + "<p>This compilation shall be known as the Municipal Code.</p>"
-            ),
-        ),
-        (
-            "permit_certificate.pdf",
-            "Building Permit Certificate — Sample",
-            (
-                "<h1>Building Permit Certificate</h1>"
-                + kv_table_html([("Permit #", "BP-2026-0042"), ("Address", "100 Main St"), ("Status", "Issued")])
-                + "<figure><img alt=\"Verification code placeholder for permit BP-2026-0042\" "
-                + "width=\"80\" height=\"80\" "
-                + "src=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Crect x='4' y='4' width='72' height='72' fill='none' stroke='%230f172a' stroke-width='4'/%3E%3C/svg%3E\" />"
-                + "<figcaption>Verification QR code for permit BP-2026-0042.</figcaption></figure>"
-            ),
-        ),
-        (
-            "utility_statement.pdf",
-            "Utility Billing Statement — Sample",
-            (
-                "<h1>Monthly Utility Statement</h1>"
-                + kv_table_html([("Account #", "UTIL-1001"), ("Service Period", "Nov 2026"), ("Amount Due", "$84.50")])
-                + "<h2>Charges</h2>"
-                + data_table_html(["Service", "Usage", "Amount"], [["Water", "3,200 gal", "$52.00"], ["Sewer", "3,200 gal", "$32.50"]])
-            ),
-        ),
-    ]
+    os.environ.setdefault("APP_BASE_URL", BASE_URL)
+    prefs = {"city_name": "Exampleville", "include_item_cover_sheets": True}
+    agenda, files = fixtures.sample_agenda()
+    chapters, sec_keys, code_files = fixtures.sample_code_chapters()
+
+    samples = {
+        "agenda_packet.pdf": build_agenda_packet_pdf(agenda, files.__getitem__, preferences=prefs),
+        "agenda_summary.pdf": build_agenda_packet_pdf(agenda, files.__getitem__, preferences=prefs, summary_only=True),
+        "agenda_minutes.pdf": build_minutes_pdf(agenda, files.__getitem__, preferences=prefs),
+        "code_book.pdf": build_full_code_pdf("Exampleville", chapters, sec_keys, BASE_URL, code_files.get),
+        "compliance_certificate.pdf": _render_certificate_pdf(fixtures.SAMPLE_COMPLIANCE_PROGRAM, BASE_URL),
+        "utility_statement.pdf": _render_utility_batch_pdf([fixtures.SAMPLE_UTILITY_BILL]),
+    }
+    item = agenda["items"][0]
+    for doc in item["documents"]:
+        if doc["doc_type"] != "PDF":
+            samples[f"attachment_{doc['doc_type'].lower()}.pdf"] = render_single_document_pdf(
+                item, doc, files[doc["object_key"]]
+            )
 
     written: list[pathlib.Path] = []
-    for filename, title, body in samples:
+    for filename, data in samples.items():
         target = out_dir / filename
-        target.write_bytes(render_pdf_ua(title, body))
+        target.write_bytes(data)
         written.append(target)
     return written
 
 
 if __name__ == "__main__":
     dest = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(tempfile.gettempdir()) / "pdf_ua_samples"
-    files = generate_samples(dest)
-    for f in files:
+    for f in generate_samples(dest):
         print(f"generated {f} ({f.stat().st_size} bytes)")

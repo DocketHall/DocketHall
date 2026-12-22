@@ -23,6 +23,11 @@ import { changedFields, formPayload } from '../../core/formFields.js';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import FormError from '../../core/FormError.jsx';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { usePageTitle } from '../../core/pageTitle.js';
 
 const DIRECTORY_TABS = ['contacts', 'resources', 'boards', 'locations', 'faqs'];
 
@@ -123,6 +128,7 @@ function locationPayload(values) {
 }
 
 export default function DirectoryManagePage({ initialTab = '' }) {
+  const keepRef = useKeepFocus();
   const [tab, setTab] = useUrlTab('directory-manage', DIRECTORY_TABS, 'contacts', initialTab);
   const [contacts, setContacts] = useState([]);
   const [faqs, setFaqs] = useState([]);
@@ -132,18 +138,33 @@ export default function DirectoryManagePage({ initialTab = '' }) {
 
   const [contactForm, setContactForm] = useState({ ...EMPTY_CONTACT });
   const [editContactId, setEditContactId] = useState(null);
+  const contactHeadingRef = useViewFocus(editContactId);
+  const [contactError, setContactError] = useState(null);
+  useEffect(() => { setContactError(null); }, [editContactId]);
 
   const [faqForm, setFaqForm] = useState({ ...EMPTY_FAQ });
   const [editFaqId, setEditFaqId] = useState(null);
+  const faqHeadingRef = useViewFocus(editFaqId);
+  const [faqError, setFaqError] = useState(null);
+  useEffect(() => { setFaqError(null); }, [editFaqId]);
 
   const [resourceForm, setResourceForm] = useState({ ...EMPTY_RESOURCE });
   const [editResourceId, setEditResourceId] = useState(null);
+  const resourceHeadingRef = useViewFocus(editResourceId);
+  const [resourceError, setResourceError] = useState(null);
+  useEffect(() => { setResourceError(null); }, [editResourceId]);
 
   const [boardForm, setBoardForm] = useState({ ...EMPTY_BOARD });
   const [editBoardId, setEditBoardId] = useState(null);
+  const boardHeadingRef = useViewFocus(editBoardId);
+  const [boardError, setBoardError] = useState(null);
+  useEffect(() => { setBoardError(null); }, [editBoardId]);
 
   const [locForm, setLocForm] = useState({ ...EMPTY_LOCATION });
   const [editLocId, setEditLocId] = useState(null);
+  const locHeadingRef = useViewFocus(editLocId);
+  const [locationError, setLocationError] = useState(null);
+  useEffect(() => { setLocationError(null); }, [editLocId]);
 
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -179,6 +200,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
 
   const saveContact = async (e) => {
     e.preventDefault();
+    setContactError(null);
     if (!contactForm.name.trim()) return;
     setBusy(true);
     try {
@@ -194,7 +216,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
       setEditContactId(null);
       await loadAll();
     } catch (err) {
-      showToast(err.message, 'error');
+      setContactError(err);
     } finally {
       setBusy(false);
     }
@@ -202,6 +224,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
 
   const saveFaq = async (e) => {
     e.preventDefault();
+    setFaqError(null);
     if (!faqForm.question.trim()) return;
     setBusy(true);
     try {
@@ -218,7 +241,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
       setEditFaqId(null);
       await loadAll();
     } catch (err) {
-      showToast(err.message, 'error');
+      setFaqError(err);
     } finally {
       setBusy(false);
     }
@@ -226,6 +249,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
 
   const saveResource = async (e) => {
     e.preventDefault();
+    setResourceError(null);
     if (!resourceForm.name.trim()) return;
     setBusy(true);
     try {
@@ -242,14 +266,16 @@ export default function DirectoryManagePage({ initialTab = '' }) {
       setEditResourceId(null);
       await loadAll();
     } catch (err) {
-      showToast(err.message, 'error');
+      setResourceError(err);
     } finally {
       setBusy(false);
     }
   };
 
+  usePageTitle({ contacts: 'Directory', resources: 'Local Resources', boards: 'Boards and Commissions', locations: 'Locations and Parks', faqs: 'FAQs' }[tab]);
+
   return (
-    <section id="section-directory-manage">
+    <section ref={keepRef} id="section-directory-manage">
       <div className="between" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>Directory, Local Resources &amp; FAQs</h1>
         <a href="/directory" target="_blank" rel="noreferrer" className="btn sm">View Public Directory<span className="sr-only"> (opens in new tab)</span></a>
@@ -283,11 +309,12 @@ export default function DirectoryManagePage({ initialTab = '' }) {
       {tab === 'contacts' && (
         <>
           <div className="card">
-            <h2>{editContactId ? 'Edit Directory Entry' : 'Add Staff Member or Council Official'}</h2>
+            <h2 ref={contactHeadingRef} tabIndex={-1}>{editContactId ? 'Edit Directory Entry' : 'Add Staff Member or Council Official'}</h2>
             <form onSubmit={saveContact}>
+              <FormError error={contactError} fields={{ name: 'dir-name', title_role: 'dir-role', department: 'dir-dept', email: 'dir-email', phone: 'dir-phone', office_hours: 'dir-hours', sort_order: 'dir-sort', notes: 'dir-notes' }} />
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
-                  <label htmlFor="dir-name">Name *</label>
+                  <label htmlFor="dir-name">Name (required)</label>
                   <input id="dir-name" required value={contactForm.name} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, name: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
@@ -332,9 +359,9 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                 </label>
               </div>
               <div className="actions">
-                <button type="submit" className="btn primary" disabled={busy}>
+                <BusyButton type="submit" className="btn primary" busy={busy}>
                   {busy ? 'Saving…' : (editContactId ? 'Save Contact' : 'Add Contact')}
-                </button>
+                </BusyButton>
                 {editContactId && (
                   <button type="button" className="btn" onClick={() => { setEditContactId(null); setContactForm({ ...EMPTY_CONTACT }); }}>
                     Cancel
@@ -398,11 +425,12 @@ export default function DirectoryManagePage({ initialTab = '' }) {
       {tab === 'resources' && (
         <>
           <div className="card">
-            <h2>{editResourceId ? 'Edit Local Business / Community Resource' : 'Add Local Business or Community Resource'}</h2>
+            <h2 ref={resourceHeadingRef} tabIndex={-1}>{editResourceId ? 'Edit Local Business / Community Resource' : 'Add Local Business or Community Resource'}</h2>
             <form onSubmit={saveResource}>
+              <FormError error={resourceError} fields={{ name: 'res-name', category: 'res-cat', sort_order: 'res-sort', description: 'res-desc', address: 'res-addr', phone: 'res-phone', email: 'res-email', website_url: 'res-url', hours: 'res-hours' }} />
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 2, minWidth: 200 }}>
-                  <label htmlFor="res-name">Business or Organization Name *</label>
+                  <label htmlFor="res-name">Business or Organization Name (required)</label>
                   <input id="res-name" required placeholder="e.g. Lakeview Hardware & Supply" value={resourceForm.name} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, name: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
@@ -457,9 +485,9 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                 </label>
               </div>
               <div className="actions">
-                <button type="submit" className="btn primary" disabled={busy}>
+                <BusyButton type="submit" className="btn primary" busy={busy}>
                   {busy ? 'Saving…' : (editResourceId ? 'Save Resource' : 'Add Resource')}
-                </button>
+                </BusyButton>
                 {editResourceId && (
                   <button type="button" className="btn" onClick={() => { setEditResourceId(null); setResourceForm({ ...EMPTY_RESOURCE }); }}>
                     Cancel
@@ -525,10 +553,11 @@ export default function DirectoryManagePage({ initialTab = '' }) {
       {tab === 'boards' && (
         <>
           <div className="card">
-            <h2>{editBoardId ? 'Edit Board / Commission Seat' : 'Add Board or Commission Member'}</h2>
+            <h2 ref={boardHeadingRef} tabIndex={-1}>{editBoardId ? 'Edit Board / Commission Seat' : 'Add Board or Commission Member'}</h2>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
+                setBoardError(null);
                 if (!boardForm.board_name.trim()) return;
                 setBusy(true);
                 try {
@@ -544,15 +573,16 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                   setEditBoardId(null);
                   await loadAll();
                 } catch (err) {
-                  showToast(err.message, 'error');
+                  setBoardError(err);
                 } finally {
                   setBusy(false);
                 }
               }}
             >
+              <FormError error={boardError} fields={{ board_name: 'directorymanagepage-board-commission', seat_name: 'directorymanagepage-seat-role', member_name: 'directorymanagepage-member-name', email: 'directorymanagepage-email', term_start: 'directorymanagepage-term-start', term_end: 'directorymanagepage-term-end', notes: 'directorymanagepage-notes', sort_order: 'directorymanagepage-order' }} />
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
-                  <label htmlFor="directorymanagepage-board-commission">Board / Commission *</label>
+                  <label htmlFor="directorymanagepage-board-commission">Board / Commission (required)</label>
                   <input id="directorymanagepage-board-commission" required placeholder="e.g. Planning Commission" value={boardForm.board_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, board_name: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
@@ -597,7 +627,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                 </label>
               </div>
               <div className="actions">
-                <button type="submit" className="btn primary" disabled={busy}>{editBoardId ? 'Save Seat' : 'Add Seat'}</button>
+                <BusyButton type="submit" className="btn primary" busy={busy}>{editBoardId ? 'Save Seat' : 'Add Seat'}</BusyButton>
                 {editBoardId && <button type="button" className="btn" onClick={() => { setEditBoardId(null); setBoardForm({ ...EMPTY_BOARD }); }}>Cancel</button>}
               </div>
             </form>
@@ -631,11 +661,12 @@ export default function DirectoryManagePage({ initialTab = '' }) {
       {tab === 'faqs' && (
         <>
           <div className="card">
-            <h2>{editFaqId ? 'Edit FAQ' : 'Add Frequently Asked Question'}</h2>
+            <h2 ref={faqHeadingRef} tabIndex={-1}>{editFaqId ? 'Edit FAQ' : 'Add Frequently Asked Question'}</h2>
             <form onSubmit={saveFaq}>
+              <FormError error={faqError} fields={{ question: 'faq-q', category: 'faq-cat', sort_order: 'faq-sort', answer: 'faq-a' }} />
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 2, minWidth: 220 }}>
-                  <label htmlFor="faq-q">Question *</label>
+                  <label htmlFor="faq-q">Question (required)</label>
                   <input id="faq-q" required placeholder="e.g. When is brush pickup or garbage day?" value={faqForm.question} onChange={(e) => { const { value } = e.target; setFaqForm((f) => ({ ...f, question: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
@@ -656,9 +687,9 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                 <span>Visible on Public Portal</span>
               </label>
               <div className="actions">
-                <button type="submit" className="btn primary" disabled={busy}>
+                <BusyButton type="submit" className="btn primary" busy={busy}>
                   {busy ? 'Saving…' : (editFaqId ? 'Save FAQ' : 'Add FAQ')}
-                </button>
+                </BusyButton>
                 {editFaqId && (
                   <button type="button" className="btn" onClick={() => { setEditFaqId(null); setFaqForm({ ...EMPTY_FAQ }); }}>
                     Cancel
@@ -717,10 +748,11 @@ export default function DirectoryManagePage({ initialTab = '' }) {
       {tab === 'locations' && (
         <>
           <div className="card">
-            <h2>{editLocId ? 'Edit Location / Park' : 'Add City Location, Park, or Trail'}</h2>
+            <h2 ref={locHeadingRef} tabIndex={-1}>{editLocId ? 'Edit Location / Park' : 'Add City Location, Park, or Trail'}</h2>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
+                setLocationError(null);
                 if (!locForm.name.trim()) return;
                 setBusy(true);
                 try {
@@ -736,15 +768,16 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                   setEditLocId(null);
                   await loadAll();
                 } catch (err) {
-                  showToast(err.message, 'error');
+                  setLocationError(err);
                 } finally {
                   setBusy(false);
                 }
               }}
             >
+              <FormError error={locationError} fields={{ name: 'loc-name', category: 'loc-cat', sort_order: 'loc-sort', address: 'loc-addr', hours: 'loc-hours', phone: 'loc-phone', email: 'loc-email', website_url: 'loc-url', latitude: 'loc-lat', longitude: 'loc-lng', amenities: 'loc-amenities', description: 'loc-desc' }} />
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 2, minWidth: 200 }}>
-                  <label htmlFor="loc-name">Location Name *</label>
+                  <label htmlFor="loc-name">Location Name (required)</label>
                   <input id="loc-name" required placeholder="e.g. Lakeside Park & Trailhead" value={locForm.name} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, name: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
@@ -809,9 +842,9 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                 </label>
               </div>
               <div className="actions">
-                <button type="submit" className="btn primary" disabled={busy}>
+                <BusyButton type="submit" className="btn primary" busy={busy}>
                   {busy ? 'Saving…' : (editLocId ? 'Save Location' : 'Add Location')}
-                </button>
+                </BusyButton>
                 {editLocId && (
                   <button type="button" className="btn" onClick={() => { setEditLocId(null); setLocForm({ ...EMPTY_LOCATION }); }}>
                     Cancel

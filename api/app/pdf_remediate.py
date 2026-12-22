@@ -21,6 +21,7 @@ import html
 import io
 import logging
 import os
+import re
 import threading
 import time
 from typing import Any
@@ -29,13 +30,14 @@ import uuid
 import pymupdf as fitz
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import Response
 from psycopg import sql
 from psycopg.errors import UndefinedTable
 from pydantic import BaseModel, Field
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStringObject
 
-from .agendas.schema import _bucket, _remove_storage_objects, _storage
+from .agendas.schema import _bucket, _storage
 from .audit import record_audit
 from .auth import require_not_demo_mode, require_permission
 from .codification_parser.ocr_and_clean import extract_pdf_document, format_page_list
@@ -67,14 +69,48 @@ def _insert_hidden_text(page, text: str) -> bool:
     return False
 
 
-def _apply_ocr_text_layer(pdf_bytes: bytes) -> tuple[bytes, list[int], list[int]]:
+def _insert_positioned_words(page, words: list[dict]) -> bool:
+    """Write each recognised word invisibly where it appears, in reading order."""
+    font = fitz.Font("helv")
+    written = False
+    for word in words:
+        width, height = word["x1"] - word["x0"], word["y1"] - word["y0"]
+        length = font.text_length(word["text"], fontsize=1)
+        if width <= 0 or height <= 0 or length <= 0:
+            continue
+        size = max(1.0, height * 0.9)
+        # OCR boxes are in the coordinates of the page as displayed; text is written unrotated
+        start = fitz.Point(word["x0"], word["y1"] - height * 0.18)
+        origin = start * page.derotation_matrix
+        scale = max(0.1, min(10.0, width / (length * size)))
+        rotation = page.rotation
+        stretch = fitz.Matrix(scale, 1) if rotation in (0, 180) else fitz.Matrix(1, scale)
+        page.insert_text(
+            origin, word["text"] + " ", fontsize=size, fontname="helv", render_mode=3,
+            rotate=rotation, morph=(origin, stretch),
+        )
+        written = True
+    return written
+
+
+def _apply_ocr_text_layer(
+    pdf_bytes: bytes, language: str = "", warnings: list[str] | None = None
+) -> tuple[bytes, list[int], list[int]]:
     """Overlay invisible selectable OCR text onto pages lacking extractable text.
 
     Returns the PDF, the 1-based pages that gained text, and the pages still without readable text.
     The caller must hold the OCR slot.
     """
-    extracted = extract_pdf_document(pdf_bytes, enable_ocr=True, ocr_slot_held=True)
+    extracted = extract_pdf_document(
+        pdf_bytes, enable_ocr=True, ocr_slot_held=True, language=language, with_words=True
+    )
     pages_data = extracted.get("pages_text") or []
+    words_by_page = extracted.get("ocr_words") or {}
+    if warnings is not None and extracted.get("low_confidence_pages"):
+        warnings.append(
+            f"OCR was not sure of the text on page(s) {format_page_list(extracted['low_confidence_pages'])}. "
+            "Compare them with the original."
+        )
     missing = set(extracted.get("unread_pages") or [])
     added: list[int] = []
 
@@ -84,7 +120,8 @@ def _apply_ocr_text_layer(pdf_bytes: bytes) -> tuple[bytes, list[int], list[int]
             page_txt = (pages_data[idx] or "").strip() if idx < len(pages_data) else ""
             if not page_txt or len((page.get_text("text") or "").strip()) >= _MIN_SEARCHABLE_CHARS:
                 continue
-            if _insert_hidden_text(page, page_txt):
+            words = words_by_page.get(idx)
+            if _insert_positioned_words(page, words) if words else _insert_hidden_text(page, page_txt):
                 added.append(idx + 1)
             else:
                 missing.add(idx + 1)
@@ -136,9 +173,17 @@ def remediate_pdf_bytes(
     text_check = next((c for c in before.get("checks", []) if c.get("id") == "text"), None)
     if run_ocr and text_check and text_check.get("status") in ("fail", "warn"):
         try:
-            working_bytes, ocr_pages, missing_pages = _apply_ocr_text_layer(working_bytes)
+            declared = (language or "").strip() or str(reader_check.root_object.get("/Lang") or "")
+            ocr_warnings: list[str] = []
+            working_bytes, ocr_pages, missing_pages = _apply_ocr_text_layer(
+                working_bytes, language=declared, warnings=ocr_warnings
+            )
+            actions.extend(ocr_warnings)
             if ocr_pages:
-                actions.append(f"Added searchable OCR text layer to page(s) {format_page_list(ocr_pages)}")
+                actions.append(
+                    f"Added searchable OCR text layer to page(s) {format_page_list(ocr_pages)}. "
+                    "This makes them searchable, not accessible."
+                )
             if missing_pages:
                 actions.append(f"Page(s) {format_page_list(missing_pages)} still have no readable text and need manual work")
         except Exception:
@@ -211,8 +256,251 @@ def remediate_pdf_bytes(
     return remediated_bytes, before, after, actions
 
 
+_MAX_EMBEDDED_IMAGE_BYTES = 600_000  # base64; leaves room for the text within the web version's size limit
+_MAX_WEB_VERSION_PAGES = 500
+_MAX_IMAGE_SIDE = 900
+_MAX_TABLE_SCAN_PAGES = 60
+
+
+def _meaningful_images(page) -> int:
+    """Raster pictures big enough to carry information (not rules, bullets or spacers)."""
+    area = abs(page.rect.width * page.rect.height) or 1
+    count = 0
+    for info in page.get_image_info():
+        box = fitz.Rect(info["bbox"])
+        if box.width >= 32 and box.height >= 32 and abs(box.get_area()) / area > 0.005:
+            count += 1
+    return count
+
+
+def _figures_by_page(figures: list[dict]) -> dict[int, list[dict]]:
+    """Grouped once, so a document with very many figures is not searched again for every page."""
+    grouped: dict[int, list[dict]] = {}
+    for figure in figures:
+        grouped.setdefault(figure["page"], []).append(figure)
+    return grouped
+
+
+def source_gaps(pdf_bytes: bytes) -> list[dict[str, str]]:
+    """What a web version cannot be trusted to carry over, for a person to handle one by one.
+
+    Computed from the file alone (no OCR), so conversion and approval always agree.
+    """
+    from .pdf_check import (
+        analyze_structure,
+        image_only_pages,
+        is_placeholder_alt,
+        table_needs_headers,
+    )
+
+    gaps: list[dict[str, str]] = []
+
+    def add(gap_id: str, message: str) -> None:
+        gaps.append({"id": gap_id, "message": message})
+
+    reader = PdfReader(io.BytesIO(pdf_bytes))
+    if reader.is_encrypted:
+        return gaps
+    if len(reader.pages) > _MAX_WEB_VERSION_PAGES:
+        add("too-long", f"The PDF has more than {_MAX_WEB_VERSION_PAGES} pages. Compare the whole web version with it by hand.")
+        return gaps
+    root = reader.root_object
+    tagged = "/StructTreeRoot" in root
+    structure = analyze_structure(reader) if tagged else {"content_refs": 0, "figures": [], "tables": []}
+    tagged = tagged and bool(structure["content_refs"])
+    pictures = set(image_only_pages(pdf_bytes)[0])
+    for number in sorted(pictures):
+        add(f"page-{number}", f"Page {number} is a picture. Check that all of its text and images are in the web version.")
+    by_page = _figures_by_page(structure["figures"]) if tagged else {}
+    with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
+        for number, page in enumerate(doc, 1):
+            if number in pictures:
+                continue
+            images = _meaningful_images(page)
+            if tagged:
+                figures = by_page.get(number, [])
+                described = [f for f in figures if f["alt"] and not is_placeholder_alt(f["alt"])]
+                if len(figures) > len(described):
+                    add(f"figures-{number}",
+                        f"Page {number}: {len(figures) - len(described)} image(s) have no usable description. Add them with a description.")
+                if len(described) > images:
+                    add(f"drawings-{number}",
+                        f"Page {number}: a chart or drawing was not copied. Check that its description says what it shows.")
+                if images > len(figures):
+                    add(f"images-{number}", f"Page {number}: an image outside the tags was not converted.")
+            else:
+                if images:
+                    add(f"images-{number}", f"Page {number}: {images} image(s) were not converted. Add them with a description, or confirm they are decoration.")
+                if number <= _MAX_TABLE_SCAN_PAGES and page.get_drawings():
+                    try:
+                        found = [t for t in page.find_tables(strategy="lines_strict").tables if t.row_count >= 2 and t.col_count >= 2]
+                    except Exception:
+                        found = []
+                    if found:
+                        add(f"tables-{number}", f"Page {number}: {len(found)} table(s) were not converted. Rebuild each with header cells.")
+    if tagged:
+        for index, table in enumerate(structure["tables"], 1):
+            if not table["headers"] and table_needs_headers(table):
+                add(f"table-{index}", f"Page {table['page'] or '?'}: a table has no header cells. Mark its header cells.")
+    return gaps
+
+
+def _data_image(block: dict, budget: list[int]) -> str:
+    """A downscaled JPEG data URI for an image block, or '' when it cannot be embedded."""
+    try:
+        pix = fitz.Pixmap(block["image"])
+        if pix.alpha or (pix.colorspace and pix.colorspace.n not in (1, 3)):
+            pix = fitz.Pixmap(fitz.csRGB, pix, 0) if pix.alpha else fitz.Pixmap(fitz.csRGB, pix)
+        while max(pix.width, pix.height) > _MAX_IMAGE_SIDE:
+            pix.shrink(1)
+        data = base64.b64encode(pix.tobytes("jpeg", jpg_quality=75)).decode("ascii")
+    except Exception:
+        logger.debug("Could not copy an image from the PDF", exc_info=True)
+        return ""
+    if len(data) > budget[0]:
+        return ""
+    budget[0] -= len(data)
+    return f"data:image/jpeg;base64,{data}"
+
+
+def _block_text(block: dict) -> str:
+    out = ""
+    for line in block.get("lines", []):
+        text = "".join(span.get("text", "") for span in line.get("spans", [])).strip()
+        if not text:
+            continue
+        if out.endswith("-") and text[:1].islower():
+            out = out[:-1] + text
+        else:
+            out = f"{out} {text}".strip()
+    return out
+
+
+def _plain_of(block: dict) -> str:
+    if block.get("type") == 0:
+        return _block_text(block)
+    return " ".join(t for t in (_plain_of(b) for b in block.get("blocks", [])) if t)
+
+
+def _std_role(block: dict) -> str:
+    return str(block.get("std") or block.get("raw") or "")
+
+
+def _tagged_block_html(block: dict, ctx: dict) -> str:
+    """HTML for one MuPDF structure or text block, keeping the roles the PDF's tags give."""
+    if block.get("type") == 0:
+        return html.escape(_block_text(block))
+    if block.get("type") == 1:
+        return ""
+    role = _std_role(block)
+    children = block.get("blocks", [])
+
+    def inner() -> str:
+        return " ".join(part for part in (_tagged_block_html(c, ctx) for c in children) if part).strip()
+
+    if role == "Figure":
+        alts = ctx["alts"]
+        alt = alts.pop(0) if alts else ""
+        image = next((c for c in children if c.get("type") == 1), None)
+        if image is None and ctx["images"]:
+            image = ctx["images"].pop(0)
+        elif image is not None and image in ctx["images"]:
+            ctx["images"].remove(image)
+        src = _data_image(image, ctx["budget"]) if image and alt else ""
+        if src:
+            return f'<figure><img src="{src}" alt="{html.escape(alt, quote=True)}"></figure>'
+        label = html.escape(alt) if alt else "no description"
+        return f"<figure><figcaption>Image not copied: {label}</figcaption></figure>"
+    if role == "L":
+        items = [c for c in children if c.get("type") == 2 and _std_role(c) == "LI"]
+        labels = [_plain_of(g) for i in items for g in i.get("blocks", []) if _std_role(g) == "Lbl"]
+        tag = "ol" if labels and all(re.match(r"^\(?[0-9A-Za-z]{1,4}[.)]", x.strip()) for x in labels) else "ul"
+        body = inner()
+        return f"<{tag}>{body}</{tag}>" if body else ""
+    if role == "LI":
+        parts = [_tagged_block_html(c, ctx) for c in children if _std_role(c) != "Lbl" or c.get("type") != 2]
+        body = " ".join(p for p in parts if p)
+        return f"<li>{body}</li>" if body else ""
+    if role == "TR":
+        cells = []
+        for child in children:
+            cell = _std_role(child)
+            if cell not in ("TH", "TD"):
+                continue
+            text = _tagged_block_html(child, ctx)
+            if cell == "TH":
+                cells.append(f'<th scope="{ctx["scope"]}">{text}</th>')
+            else:
+                cells.append(f"<td>{text}</td>")
+        return f"<tr>{''.join(cells)}</tr>" if cells else ""
+    if role == "Table":
+        previous = ctx["scope"]
+        rows = [c for c in children if _std_role(c) == "TR"]
+        parts = []
+        for child in children:
+            child_role = _std_role(child)
+            if child_role in ("THead", "TBody", "TFoot"):
+                ctx["scope"] = "col" if child_role == "THead" else "row"
+            elif child_role == "TR":
+                first = rows and child is rows[0]
+                all_headers = all(_std_role(c) == "TH" for c in child.get("blocks", []) if c.get("type") == 2)
+                ctx["scope"] = "col" if first and all_headers else "row"
+            parts.append(_tagged_block_html(child, ctx))
+        ctx["scope"] = previous
+        body = "".join(parts)
+        return f"<table>{body}</table>" if body else ""
+    body = inner()
+    if not body:
+        return ""
+    if role in ("H", "Title"):
+        return f"<h2>{body}</h2>"
+    if re.fullmatch(r"H[1-6]", role):
+        level = min(6, int(role[1]) + 1)  # the page title is the only h1
+        return f"<h{level}>{body}</h{level}>"
+    wrappers = {"P": "p", "THead": "thead", "TBody": "tbody", "TFoot": "tfoot", "Caption": "caption", "BlockQuote": "blockquote"}
+    tag = wrappers.get(role)
+    return f"<{tag}>{body}</{tag}>" if tag else body
+
+
+def _tagged_body_html(pdf_bytes: bytes) -> str:
+    """The document rebuilt from its tag tree, or '' when there is no usable tree."""
+    from .pdf_check import analyze_structure
+
+    reader = PdfReader(io.BytesIO(pdf_bytes))
+    if "/StructTreeRoot" not in reader.root_object:
+        return ""
+    structure = analyze_structure(reader)
+    if not structure["content_refs"]:
+        return ""
+    budget = [_MAX_EMBEDDED_IMAGE_BYTES]
+    by_page = _figures_by_page(structure["figures"])
+    parts: list[str] = []
+    flags = fitz.TEXTFLAGS_DICT | fitz.TEXT_COLLECT_STRUCTURE
+    with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
+        for number, page in enumerate(doc, 1):
+            blocks = page.get_text("dict", flags=flags).get("blocks", [])
+            ctx = {
+                "alts": [(f["alt"] or "").strip() for f in by_page.get(number, [])],
+                "images": [b for b in page.get_text("dict").get("blocks", []) if b.get("type") == 1],
+                "scope": "col",
+                "budget": budget,
+            }
+            # Text outside every tag is kept as a paragraph rather than lost
+            for block in blocks:
+                if re.fullmatch(r"Page \d+( of \d+)?", _plain_of(block).strip()):
+                    continue  # a running page number, not content
+                part = _tagged_block_html(block, ctx)
+                if not part:
+                    continue
+                parts.append(part if block.get("type") == 2 else f"<p>{part}</p>")
+            for alt in ctx["alts"]:  # figures with nothing for the page text to report (vector drawings)
+                label = html.escape(alt) if alt else "no description"
+                parts.append(f"<figure><figcaption>Image not copied: {label}</figcaption></figure>")
+    return re.sub(r"<p>\s*(<figure>(?:(?!</figure>).)*</figure>)\s*</p>", r"\1", "\n".join(parts), flags=re.S)
+
+
 def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "") -> dict[str, Any]:
-    """Convert a PDF (with OCR fallback for scanned pages) into semantic accessible HTML.
+    """Convert a PDF into a draft web version: from its tags when it has them, page text otherwise.
 
     The caller must hold the OCR slot.
     """
@@ -232,39 +520,43 @@ def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "") -> dict[str, Any]:
     if page_count > 500:
         raise HTTPException(status_code=413, detail="PDF exceeds maximum supported page count (500 pages)")
 
-    extracted = extract_pdf_document(pdf_bytes, enable_ocr=True, ocr_slot_held=True)
+    extracted = extract_pdf_document(pdf_bytes, enable_ocr=True, ocr_slot_held=True, language=doc_lang)
     unread_pages = extracted.get("unread_pages") or []
     pages = extracted.get("pages_text") or []
     doc_title = (title or "").strip() or "Accessible Document View"
 
-    sections: list[str] = []
     structured_pages: list[dict[str, Any]] = []
+    sections: list[str] = []
     for idx, page_txt in enumerate(pages):
         pnum = idx + 1
         raw_txt = (page_txt or "").strip()
         if raw_txt:
             raw_paras = [para.strip() for para in raw_txt.split("\n\n") if para.strip()] or [raw_txt]
-            paras = [
-                f"<p>{html.escape(para).replace(chr(10), '<br />')}</p>"
-                for para in raw_paras
-            ]
-            body_html = "\n".join(paras)
+            body_html = "\n".join(f"<p>{html.escape(para).replace(chr(10), '<br />')}</p>" for para in raw_paras)
         else:
             raw_paras = []
             note = "The text on this page could not be read." if pnum in unread_pages else "No extractable text on this page."
             body_html = f"<p><em>{note}</em></p>"
         structured_pages.append({"page": pnum, "paragraphs": raw_paras})
-        sections.append(
-            f'<section aria-label="Page {pnum}">\n'
-            f"  <h2>Page {pnum}</h2>\n"
-            f"  {body_html}\n"
-            f"</section>"
-        )
+        sections.append(f'<section aria-label="Page {pnum}">\n  <h2>Page {pnum}</h2>\n  {body_html}\n</section>')
+
+    warnings = list(extracted.get("warnings") or [])
+    tagged_body = ""
+    gaps: list[dict[str, str]] = []
+    try:
+        gaps = source_gaps(pdf_bytes)
+        if not extracted.get("used_ocr"):
+            tagged_body = _tagged_body_html(pdf_bytes)
+    except Exception:
+        logger.warning("Could not rebuild the document from its tags", exc_info=True)
+        warnings.append("The document's structure could not be read, so only page text was converted.")
+    if not tagged_body:
+        warnings.append("This PDF has no usable tags, so headings, lists and tables were not recognised. Add them by hand.")
 
     full_html = (
         '<article class="accessible-pdf-doc">\n'
-        f"  <h1>{html.escape(doc_title)}</h1>\n"
-        + "\n".join(sections)
+        f"<h1>{html.escape(doc_title)}</h1>\n"
+        + (tagged_body or "\n".join(sections))
         + "\n</article>"
     )
     return {
@@ -273,7 +565,9 @@ def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "") -> dict[str, Any]:
         "language": doc_lang,
         "source_sha256": hashlib.sha256(pdf_bytes).hexdigest(),
         "unread_pages": unread_pages,
-        "warnings": extracted.get("warnings") or [],
+        "warnings": warnings,
+        "gaps": gaps,
+        "from_tags": bool(tagged_body),
         "used_ocr": bool(extracted.get("used_ocr")),
         "html": full_html,
         "pages": structured_pages,
@@ -318,7 +612,8 @@ def _collect_audit_targets(conn, module_filter: str = "all", limit: int | None =
             "notice",
             "City Notices",
             "SELECT id, attachment_key, title, COALESCE(NULLIF(attachment_filename, ''), 'notice.pdf') "
-            "FROM city_notices WHERE attachment_key <> '' AND LOWER(attachment_key) LIKE '%.pdf' ORDER BY id DESC",
+            "FROM city_notices WHERE attachment_key <> '' "
+            "AND LOWER(attachment_key) ~ '[.](pdf|docx?|xlsx?|pptx?)$' ORDER BY id DESC",
         ),
         (
             "codification",
@@ -331,7 +626,8 @@ def _collect_audit_targets(conn, module_filter: str = "all", limit: int | None =
             "record",
             "Records",
             "SELECT id, object_key, COALESCE(NULLIF(title, ''), filename), filename "
-            "FROM repository_files WHERE object_key <> '' AND LOWER(filename) LIKE '%.pdf' ORDER BY id DESC",
+            "FROM repository_files WHERE object_key <> '' AND LOWER(filename) ~ '[.](pdf|docx?|xlsx?|pptx?)$' "
+            "ORDER BY id DESC",
         ),
     ]
 
@@ -436,6 +732,11 @@ def _resolve_single_target(conn, source_type: str, source_id: int) -> dict[str, 
     return {"object_key": row[0].lstrip("/"), "default_title": row[1], "size_table": spec[1], "agenda_id": row[2]}
 
 
+def _remaining(report: dict[str, Any]) -> list[str]:
+    """What the automatic checks still find. The tool only sets metadata and adds OCR text."""
+    return [f"{c['label']}: {c['detail']}" for c in report.get("checks", []) if c["status"] != "pass"]
+
+
 @router.post("/remediate")
 async def remediate_uploaded_pdf(
     file: UploadFile = File(...),
@@ -466,11 +767,11 @@ async def remediate_uploaded_pdf(
                 language=language,
                 run_ocr=run_ocr,
             )
-            is_tagged = bool(after.get("is_tagged"))
             return {
-                "filename": f"{base_name}_accessible.pdf",
-                "is_tagged": is_tagged,
-                "remediation_scope": "full" if is_tagged else "metadata_ocr_only",
+                "filename": f"{base_name}_updated.pdf",
+                "is_tagged": bool(after.get("is_tagged")),
+                "remediation_scope": "metadata_ocr_only",
+                "remaining_problems": _remaining(after),
                 "before": before,
                 "after": after,
                 "actions_taken": actions,
@@ -519,14 +820,20 @@ _RESIDENT_FACING_TYPES = frozenset({"notice", "agenda_packet", "codification", "
 @router.get("/audit")
 def audit_stored_pdfs(
     module: str = Query("all", max_length=64),
-    status: str = Query("all", pattern="^(all|non_compliant|needs_attention|compliant)$"),
+    status: str = Query("all", pattern="^(all|non_compliant|needs_attention|needs_review)$"),
     triage: str = Query("all", pattern="^(all|active|archive_candidate|archived_exempt|companion_approved|stale_companion)$"),
     limit: int = Query(50, ge=1, le=50),
     offset: int = Query(0, ge=0),
     _: dict = Depends(require_permission("settings.manage")),
 ):
     """Scan stored PDFs across modules and return WCAG 2.1 AA / PDF/UA compliance scores."""
-    from .pdf_check import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER, check_pdf_compliance
+    from .pdf_check import (
+        _PDF_CHECK_SEMAPHORE,
+        _TENANT_CHECK_LIMITER,
+        NEEDS_REVIEW,
+        check_office_compliance,
+        check_pdf_compliance,
+    )
 
     tenant_slug = get_current_tenant_slug() or "default"
     if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
@@ -551,6 +858,20 @@ def audit_stored_pdfs(
                     "SELECT COUNT(*) FROM pdf_remediation_requests WHERE status IN ('open', 'in_progress')"
                 ).fetchone()
                 open_requests = int(req_row[0]) if req_row else 0
+                review_map = {
+                    (str(r[0]), int(r[1])): (str(r[2]), str(r[3]), r[4].isoformat())
+                    for r in conn.execute(
+                        "SELECT source_type, source_id, source_sha256, reviewed_by, reviewed_at FROM pdf_human_reviews"
+                    ).fetchall()
+                }
+                from .pdf_companions import setup_warnings
+
+                original_keys = {
+                    (str(r[0]), int(r[1]))
+                    for r in conn.execute("SELECT source_type, source_id FROM pdf_original_versions").fetchall()
+                }
+
+                warnings = setup_warnings(conn)
 
                 def _matches_triage(t_row: dict[str, Any]) -> bool:
                     k = (str(t_row["source_type"]), int(t_row["source_id"]))
@@ -594,7 +915,7 @@ def audit_stored_pdfs(
             scanned_count = 0
             truncated = False
             status_map = {
-                "compliant": "Compliant",
+                "needs_review": NEEDS_REVIEW,
                 "needs_attention": "Needs Attention",
                 "non_compliant": "Non-Compliant",
             }
@@ -607,10 +928,20 @@ def audit_stored_pdfs(
                 if len(items) >= limit:
                     break
                 scanned_count += 1
+                digest = ""
                 try:
                     raw = _read_bounded_storage_pdf(client, bucket, t["object_key"])
                     bytes_read += len(raw)
-                    rep = check_pdf_compliance(raw, filename=t["filename"])
+                    ext = os.path.splitext(t["filename"].lower())[1]
+                    if ext in (".doc", ".xls", ".ppt"):
+                        rep = _unchecked_report(t["filename"], f"Old {ext} files cannot be checked. Republish as a web page or a current format.")
+                    elif ext in (".docx", ".xlsx", ".pptx"):
+                        rep = check_office_compliance(raw, t["filename"])
+                    else:
+                        # Agenda labels are composed by the app, so only record-style titles are compared
+                        expected = "" if t["source_type"].startswith("agenda") else t["title"]
+                        rep = check_pdf_compliance(raw, filename=t["filename"], expected_title=expected)
+                    digest = hashlib.sha256(raw).hexdigest()
                 except HTTPException as exc:
                     rep = {
                         "filename": t["filename"],
@@ -640,7 +971,7 @@ def audit_stored_pdfs(
                 priority_score = (
                     (0 if tr_status == "archived_exempt" else 40)
                     + (20 if is_resident_facing else 0)
-                    + (25 if comp_status == "stale" else (15 if comp_status != "approved" and rep.get("summary") != "Compliant" else 0))
+                    + (25 if comp_status == "stale" else (15 if comp_status != "approved" and rep.get("summary") != NEEDS_REVIEW else 0))
                     + max(0, 100 - score_val)
                 )
                 items.append({
@@ -654,6 +985,12 @@ def audit_stored_pdfs(
                     "companion_reviewed_at": comp_at,
                     "is_finalized": key in finalized_keys,
                     "priority_score": priority_score,
+                    "is_pdf": not t["filename"].lower().endswith((".docx", ".xlsx", ".pptx", ".doc", ".xls", ".ppt")),
+                    "human_review": (
+                        {"reviewed_by": review[1], "reviewed_at": review[2]}
+                        if (review := review_map.get(key)) and review[0] == digest else None
+                    ),
+                    "has_original": key in original_keys,
                 })
         finally:
             _PDF_CHECK_SEMAPHORE.release()
@@ -661,13 +998,13 @@ def audit_stored_pdfs(
         _TENANT_CHECK_LIMITER.release(tenant_slug)
 
     total = len(items)
-    compliant_cnt = sum(1 for it in items if it["summary"] == "Compliant")
+    review_cnt = sum(1 for it in items if it["summary"] == NEEDS_REVIEW)
     warn_cnt = sum(1 for it in items if it["summary"] == "Needs Attention")
     fail_cnt = sum(1 for it in items if it["summary"] == "Non-Compliant")
     active_needing_attention = sum(
         1 for it in items
         if it["triage_status"] == "active"
-        and it["summary"] != "Compliant"
+        and it["summary"] != NEEDS_REVIEW
         and it["companion_status"] != "approved"
     )
     companions_approved = sum(1 for it in items if it["companion_status"] == "approved")
@@ -675,8 +1012,8 @@ def audit_stored_pdfs(
     archived_exempt = sum(1 for it in items if it["triage_status"] == "archived_exempt")
     avg_score = int(round(sum(it["score"] for it in items) / total)) if total else 100
 
-    if status == "compliant":
-        items = [it for it in items if it["summary"] == "Compliant"]
+    if status == "needs_review":
+        items = [it for it in items if it["summary"] == NEEDS_REVIEW]
     elif status == "needs_attention":
         items = [it for it in items if it["summary"] == "Needs Attention"]
     elif status == "non_compliant":
@@ -703,7 +1040,8 @@ def audit_stored_pdfs(
             "total_available": total_available,
             "next_offset": next_offset_val,
             "has_more": has_more,
-            "compliant": compliant_cnt,
+            "needs_review": review_cnt,
+            "human_reviewed": sum(1 for it in items if it["human_review"]),
             "needs_attention": warn_cnt,
             "non_compliant": fail_cnt,
             "average_score": avg_score,
@@ -715,6 +1053,18 @@ def audit_stored_pdfs(
             "open_requests": open_requests,
         },
         "items": items,
+        "warnings": warnings,
+    }
+
+
+def _unchecked_report(filename: str, detail: str) -> dict[str, Any]:
+    return {
+        "filename": filename,
+        "page_count": 0,
+        "compliant": False,
+        "summary": "Non-Compliant",
+        "score": 0,
+        "checks": [{"id": "read", "label": "File Format", "status": "fail", "detail": detail}],
     }
 
 
@@ -747,11 +1097,13 @@ def remediate_stored_pdf(
 
     with pool.connection() as conn:
         target = _resolve_single_target(conn, body.source_type, body.source_id)
+        if not target["object_key"].lower().endswith(".pdf"):
+            raise HTTPException(status_code=400, detail="Only PDF files can be updated here")
         if target.get("agenda_id") is not None:
             _require_agenda_not_finalized(
                 conn,
                 int(target["agenda_id"]),
-                conflict_detail="This agenda is finalized, so its stored PDF cannot be modified in place. Use Accessible HTML to publish a compliant companion instead.",
+                conflict_detail="This agenda is finalized, so its stored PDF cannot be modified in place. Use Accessible HTML to publish a web version instead.",
             )
 
     tenant_slug = get_current_tenant_slug() or "default"
@@ -783,8 +1135,6 @@ def remediate_stored_pdf(
     base_name = os.path.basename(stripped_orig) or "document.pdf"
     new_key = tenant_object_key(f"{parent_dir}/{uuid.uuid4().hex[:12]}_{base_name}")
 
-    old_key = ""
-    should_delete_old = False
     with staged_object(
         client,
         bucket,
@@ -821,19 +1171,16 @@ def remediate_stored_pdf(
                     ),
                     (new_key, body.source_id),
                 )
-            if old_key and old_key != new_key:
-                remaining_ref = conn.execute(
-                    sql.SQL("SELECT 1 FROM {} WHERE ltrim({}, '/') = %s LIMIT 1").format(
-                        sql.Identifier(tbl), sql.Identifier(key_col)
-                    ),
-                    (old_key,),
-                ).fetchone()
-                should_delete_old = remaining_ref is None
+            # The file as it was received is kept: it may be the record copy
+            conn.execute(
+                "INSERT INTO pdf_original_versions (source_type, source_id, object_key, sha256, size_bytes, created_by) "
+                "VALUES (%s, %s, %s, %s, %s, %s)",
+                (body.source_type, body.source_id, old_key, hashlib.sha256(raw).hexdigest(), len(raw), user["username"]),
+            )
             from .pdf_companions import mark_companion_stale_if_changed
 
             mark_companion_stale_if_changed(conn, body.source_type, body.source_id, new_digest)
-            is_tagged = bool(after.get("is_tagged"))
-            scope_note = "tagged" if is_tagged else "metadata/OCR only, untagged"
+            scope_note = "metadata/OCR only, tagged" if after.get("is_tagged") else "metadata/OCR only, untagged"
             record_audit(
                 user["username"],
                 "pdf.remediate",
@@ -843,20 +1190,61 @@ def remediate_stored_pdf(
                 conn=conn,
             )
 
-    if should_delete_old:
-        _remove_storage_objects([old_key])
-
-    is_tagged = bool(after.get("is_tagged"))
     return {
         "source_type": body.source_type,
         "source_id": body.source_id,
         "object_key": new_key,
-        "is_tagged": is_tagged,
-        "remediation_scope": "full" if is_tagged else "metadata_ocr_only",
+        "is_tagged": bool(after.get("is_tagged")),
+        "remediation_scope": "metadata_ocr_only",
+        "remaining_problems": _remaining(after),
+        "original_kept": True,
         "before": before,
         "after": after,
         "actions_taken": actions,
     }
+
+
+def _staff_pdf_response(object_key: str, filename: str) -> Response:
+    data = _read_bounded_storage_pdf(_storage(), _bucket(), object_key)
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "_", filename).strip("._") or "document.pdf"
+    return Response(
+        content=data,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="{safe}"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.get("/audit/{source_type}/{source_id}/file")
+def stored_pdf_file(
+    source_type: str,
+    source_id: int,
+    _: dict = Depends(require_permission("settings.manage")),
+):
+    """The stored PDF, for staff to read beside its web version."""
+    with pool.connection() as conn:
+        target = _resolve_single_target(conn, source_type, source_id)
+    return _staff_pdf_response(target["object_key"], os.path.basename(target["object_key"]))
+
+
+@router.get("/audit/{source_type}/{source_id}/original")
+def original_pdf_file(
+    source_type: str,
+    source_id: int,
+    _: dict = Depends(require_permission("settings.manage")),
+):
+    """The file as first received, before any title, language or OCR update."""
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT object_key FROM pdf_original_versions WHERE source_type = %s AND source_id = %s ORDER BY id LIMIT 1",
+            (source_type, source_id),
+        ).fetchone()
+    if not row or not _is_key_in_current_tenant(row[0]):
+        raise HTTPException(status_code=404, detail="No earlier version is stored for this document")
+    return _staff_pdf_response(row[0].lstrip("/"), f"original_{os.path.basename(row[0])}")
 
 
 @router.get("/audit/{source_type}/{source_id}/html")

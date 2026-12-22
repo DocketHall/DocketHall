@@ -16,6 +16,8 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { attachDialogA11y } from './a11y.js';
+import BusyButton from './BusyButton.jsx';
 import AccountMenu from './AccountMenu.jsx';
 import CivicAppLauncher from './CivicAppLauncher.jsx';
 import { safeHttpUrl } from './safeUrl.js';
@@ -124,7 +126,7 @@ export function PublicFooter({ branding, onSelectTab, isTabAllowed }) {
     <footer className="doormat-footer">
       <div className="doormat-grid" role="navigation" aria-label="Footer sitemap">
         <div className="doormat-col">
-          <h3>Permits &amp; Services</h3>
+          <h2>Permits &amp; Services</h2>
           <ul>
             {showTab('permits') && <li>{navLink('Permits & Fees', 'permits', '/permits')}</li>}
             {showTab('calendar') && <li>{navLink('Facility Reservations', 'calendar', '/calendar')}</li>}
@@ -133,16 +135,17 @@ export function PublicFooter({ branding, onSelectTab, isTabAllowed }) {
           </ul>
         </div>
         <div className="doormat-col">
-          <h3>Meetings &amp; Records</h3>
+          <h2>Meetings &amp; Records</h2>
           <ul>
             {showTab('agendas') && <li>{navLink('Agendas & Minutes', 'agendas', '/agendas')}</li>}
             <li><a href="/code">City Code</a></li>
             {showTab('records') && <li>{navLink('Public Records & FOIA', 'records', '/records')}</li>}
+            <li><a href="/api/pdf/public/archive?format=html">Document Archive</a></li>
             {showTab('notices') && <li>{navLink('Notices & Bids', 'notices', '/notices')}</li>}
           </ul>
         </div>
         <div className="doormat-col">
-          <h3>Pay &amp; Report</h3>
+          <h2>Pay &amp; Report</h2>
           <ul>
             {showTab('pay') && <li>{navLink('Pay Utility Bill', 'pay', '/pay')}</li>}
             {showTab('pay') && <li>{navLink('Pay / Contest Citation', 'pay', '/pay')}</li>}
@@ -151,7 +154,7 @@ export function PublicFooter({ branding, onSelectTab, isTabAllowed }) {
           </ul>
         </div>
         <div className="doormat-col">
-          <h3>City Hall &amp; Support</h3>
+          <h2>City Hall &amp; Support</h2>
           <ul>
             {showTab('directory') && <li>{navLink('Directory & Contacts', 'directory', '/directory')}</li>}
             {showTab('transparency') && <li>{navLink('Performance Dashboard', 'transparency', '/transparency')}</li>}
@@ -261,6 +264,7 @@ export function PublicHeader({
             href="https://www.dockethall.com"
             target="_blank"
             rel="noreferrer"
+            className="brand-product"
             title="DocketHall — www.dockethall.com"
             style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', textDecoration: 'none', color: 'inherit' }}
           >
@@ -269,7 +273,7 @@ export function PublicHeader({
             <span className="sr-only"> (opens in new tab)</span>
           </a>
         ) : (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+          <span className="brand-product" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
             <DocketHallLogo size={24} />
             <span>{subtitle}</span>
           </span>
@@ -322,26 +326,31 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
   const [results, setResults] = useState(null);
   const [busy, setBusy] = useState(false);
   const [searchError, setSearchError] = useState('');
+  const [hint, setHint] = useState('');
+  const panelRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; });
 
+  // Keeps Tab inside the panel, closes on Escape and returns focus to the search button.
   useEffect(() => {
     if (!open) return undefined;
+    const detach = attachDialogA11y(panelRef.current, () => onCloseRef.current?.());
     inputRef.current?.focus();
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose?.();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+    return detach;
+  }, [open]);
 
   if (!open) return null;
 
   const runSearch = async (e) => {
     e.preventDefault();
     const term = q.trim();
-    if (term.length < 2) return;
+    if (busy) return;
+    if (term.length < 2) {
+      setHint('Enter at least 2 characters to search.');
+      inputRef.current?.focus();
+      return;
+    }
+    setHint('');
     setBusy(true);
     try {
       const r = await fetch(`/api/public/search?q=${encodeURIComponent(term)}`);
@@ -360,7 +369,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
   };
 
   return (
-    <div className="header-search-overlay" role="dialog" aria-label="Search city services">
+    <div ref={panelRef} className="header-search-overlay" role="dialog" aria-modal="true" aria-label="Search city services">
       <div className="header-search-inner">
         <form role="search" onSubmit={runSearch} style={{ display: 'flex', gap: '.5rem', alignItems: 'center' }}>
           <label htmlFor="header-omnibox-input" className="sr-only">Search permits, agendas, code, bills, and records</label>
@@ -370,15 +379,24 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
             type="search"
             placeholder="Search permits, agendas, city code, bills, or records…"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
-            style={{ flex: 1 }}
+            onChange={(e) => { setQ(e.target.value); if (hint) setHint(''); }}
+            aria-invalid={Boolean(hint) || undefined}
+            aria-describedby={hint ? 'header-omnibox-hint' : undefined}
+            style={{ flex: 1, minWidth: 0 }}
           />
-          <button type="submit" className="btn sm primary" disabled={busy}>{busy ? 'Searching…' : 'Search'}</button>
+          <BusyButton type="submit" className="btn sm primary" busy={busy}>{busy ? 'Searching…' : 'Search'}</BusyButton>
           <button type="button" className="btn sm" aria-label="Close search" onClick={onClose}>Close</button>
         </form>
+        {/* Mounted before any result so that screen readers pick up changes. */}
+        <div className="sr-only" role="status">
+          {Array.isArray(results)
+            ? (results.length === 0 ? `No results found for “${q.trim()}”.` : `${Math.min(results.length, 8)} result${results.length === 1 ? '' : 's'} shown`)
+            : ''}
+        </div>
+        {hint && <p id="header-omnibox-hint" role="alert" style={{ margin: '.65rem 0 0' }}>{hint}</p>}
         {searchError && <p role="alert" style={{ margin: '.65rem 0 0' }}>{searchError}</p>}
         {Array.isArray(results) && (
-          <div role="status" aria-live="polite" style={{ marginTop: '.65rem', maxHeight: 280, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
+          <div style={{ marginTop: '.65rem', maxHeight: 280, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
             {results.length === 0 ? (
               <p className="muted" style={{ margin: 0, fontSize: '.88rem' }}>No results found for “{q.trim()}”.</p>
             ) : results.slice(0, 8).map((item, idx) => (

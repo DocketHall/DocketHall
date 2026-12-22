@@ -122,8 +122,7 @@ class SecurityRound76Tests(unittest.TestCase):
                 with patch("app.tenancy.raw_connection", return_value=mock_conn):
                     self.assertEqual(_resolve_minutes_base_url(), "https://oak-ridge.example.com")
 
-    def test_remediate_stored_pdf_checks_remaining_references_before_deleting_old_key(self):
+    def test_remediate_stored_pdf_keeps_the_original_file(self):
         src = (ROOT / "api" / "app" / "pdf_remediate.py").read_text(encoding="utf-8")
-        self.assertIn("SELECT 1 FROM {} WHERE ltrim({}, '/') = %s LIMIT 1", src)
-        self.assertIn("should_delete_old = remaining_ref is None", src)
-        self.assertIn("if should_delete_old:", src)
+        self.assertIn("INSERT INTO pdf_original_versions", src)
+        self.assertNotIn("_remove_storage_objects([old_key])", src)

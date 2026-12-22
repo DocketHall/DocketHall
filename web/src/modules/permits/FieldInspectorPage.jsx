@@ -23,6 +23,12 @@ import { inspectorScope } from '../../core/fieldWork.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import { fieldPhotoStore } from './fieldPhotoStore.js';
+import { announce } from '../../core/announce.js';
+import FormError from '../../core/FormError.jsx';
+import { usePageTitle } from '../../core/pageTitle.js';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import BusyButton from '../../core/BusyButton.jsx';
 
 const FIELD_TABS = ['today', 'mine', 'scheduled', 'map', 'completed'];
 
@@ -163,10 +169,19 @@ function SignaturePad({ value, onChange }) {
   function handleUp() {
     if (!drawingRef.current) return;
     drawingRef.current = false;
-    onChange(canvasRef.current.toDataURL('image/png'));
+    const drawn = canvasRef.current.toDataURL('image/png');
+    setMade({ how: 'drawn', value: drawn });
+    onChange(drawn);
   }
 
   const [typedName, setTypedName] = useState('');
+  // What the current signature is, for people who cannot see the canvas.
+  const [made, setMade] = useState(null); // { how: 'typed' | 'drawn', name, value }
+  let state = 'empty';
+  if (value) {
+    if (made?.value !== value) state = 'saved';
+    else state = made.how === 'typed' ? `signed as ${made.name}` : 'drawn';
+  }
 
   function clearPad() {
     const canvas = canvasRef.current;
@@ -174,7 +189,9 @@ function SignaturePad({ value, onChange }) {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     setTypedName('');
+    setMade(null);
     onChange('');
+    announce('Signature cleared');
   }
 
   function applyTypedSignature() {
@@ -188,7 +205,10 @@ function SignaturePad({ value, onChange }) {
     ctx.font = 'italic 30px Georgia, serif';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, 20, canvas.height / 2);
-    onChange(canvas.toDataURL('image/png'));
+    const typed = canvas.toDataURL('image/png');
+    setMade({ how: 'typed', name: label, value: typed });
+    onChange(typed);
+    announce(`Signature applied: signed as ${label}`);
   }
 
   return (
@@ -200,7 +220,7 @@ function SignaturePad({ value, onChange }) {
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label="Signature drawing pad"
+        aria-label={`Signature: ${state}`}
         width={480}
         height={130}
         onPointerDown={handleDown}
@@ -218,11 +238,12 @@ function SignaturePad({ value, onChange }) {
           display: 'block',
         }}
       />
-      <div style={{ display: 'flex', gap: '.4rem', marginTop: '.4rem', maxWidth: 480 }}>
+      <label htmlFor="field-typed-signature" style={{ display: 'block', marginTop: '.4rem', fontSize: '.82rem' }}>Type full name to sign</label>
+      <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', maxWidth: 480 }}>
         <input
+          id="field-typed-signature"
           type="text"
-          aria-label="Type signature for keyboard accessibility"
-          placeholder="Or type full name to sign…"
+          style={{ flex: '1 1 12rem', minWidth: 0 }}
           value={typedName}
           onChange={(e) => setTypedName(e.target.value)}
           onKeyDown={(e) => {
@@ -232,9 +253,9 @@ function SignaturePad({ value, onChange }) {
             }
           }}
         />
-        <button type="button" className="btn sm" onClick={applyTypedSignature} disabled={!typedName.trim()}>
+        <BusyButton type="button" className="btn sm" onClick={applyTypedSignature} unavailable={!typedName.trim()}>
           Apply Typed Signature
-        </button>
+        </BusyButton>
       </div>
     </div>
   );
@@ -267,6 +288,15 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
   const draftsRef = useRef(drafts);
   const uploadingRef = useRef(new Set());
   const toast = useToast();
+
+  const headingRef = useViewFocus(selectedId);
+  const keepRef = useKeepFocus();
+  const wasOnline = useRef(online);
+  useEffect(() => {
+    if (wasOnline.current === online) return;
+    wasOnline.current = online;
+    announce(online ? 'Back online.' : 'Offline. Drafts are saved on this device.');
+  }, [online]);
 
   // Changes always start from the latest drafts, never from the copy a slow request began with.
   const updateDrafts = useCallback((change) => {
@@ -606,10 +636,14 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
     setBusy(false);
   }
 
+  usePageTitle(activeIns
+    ? `${activeIns.inspection_type}: ${activeIns.property_address || activeIns.permit_number}`
+    : { today: 'Today', mine: 'My Inspections', scheduled: 'Scheduled', map: 'Map', completed: 'Completed' }[tab]);
+
   const activePhotos = activeIns ? pendingPhotos.filter((p) => p.inspectionId === activeIns.id) : [];
 
   return (
-    <section id="section-field-inspector" style={{ maxWidth: 920, margin: '0 auto' }}>
+    <section ref={keepRef} id="section-field-inspector" style={{ maxWidth: 920, margin: '0 auto' }}>
       <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
         <div>
           <h1 style={{ margin: 0 }}>Field Inspector Mode</h1>
@@ -622,18 +656,18 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
             {online ? 'Online' : 'Offline Mode'}
           </span>
           {pendingIds.size > 0 && (
-            <button type="button" className="btn sm primary" onClick={syncAll} disabled={!online || syncing}>
+            <BusyButton type="button" className="btn sm primary" onClick={syncAll} unavailable={!online || syncing}>
               {syncing ? 'Syncing…' : `Sync ${pendingIds.size} Draft(s)`}
-            </button>
+            </BusyButton>
           )}
-          <button type="button" className="btn sm" onClick={loadQueue} disabled={loading}>Refresh</button>
+          <BusyButton type="button" className="btn sm" onClick={loadQueue} busy={loading}>Refresh</BusyButton>
         </div>
       </div>
 
       {loadError && (
         <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
           {loadError}{' '}
-          <button type="button" className="btn sm" onClick={loadQueue} disabled={loading}>Try Again</button>
+          <BusyButton type="button" className="btn sm" onClick={loadQueue} busy={loading}>Try Again</BusyButton>
         </div>
       )}
       {syncErrors.length > 0 && (
@@ -713,12 +747,13 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                   <p id="route-map-summary" className="sr-only">
                     Map showing {pts.length} scheduled inspection stop{pts.length === 1 ? '' : 's'}. Use the list below for keyboard selection.
                   </p>
-                  <svg role="img" aria-label="Scheduled inspections route map" aria-describedby="route-map-summary" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: '#f8fafc', border: '1px solid #64748b', borderRadius: 8 }}>
+                  <svg role="group" aria-label="Scheduled inspections route map" aria-describedby="route-map-summary" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: '#f8fafc', border: '1px solid #64748b', borderRadius: 8 }}>
                     <title>Scheduled inspections route map ({pts.length} stop{pts.length === 1 ? '' : 's'})</title>
-                    <line x1="20" y1="150" x2="580" y2="150" stroke="#e2e8f0" strokeDasharray="4 4" />
-                    <line x1="300" y1="20" x2="300" y2="280" stroke="#e2e8f0" strokeDasharray="4 4" />
+                    <line aria-hidden="true" x1="20" y1="150" x2="580" y2="150" stroke="#e2e8f0" strokeDasharray="4 4" />
+                    <line aria-hidden="true" x1="300" y1="20" x2="300" y2="280" stroke="#e2e8f0" strokeDasharray="4 4" />
                     {pts.length > 1 && (
                       <polyline
+                        aria-hidden="true"
                         fill="none"
                         stroke="#1d4ed8"
                         strokeWidth="2"
@@ -731,6 +766,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                         key={pt.ins.id}
                         role="button"
                         tabIndex={0}
+                        data-focus-key={`stop-${pt.ins.id}`}
                         aria-label={`Open stop ${pt.idx}: ${pt.ins.inspection_type} at ${pt.ins.property_address || pt.ins.permit_number}`}
                         style={{ cursor: 'pointer' }}
                         onClick={() => openInspection(pt.ins)}
@@ -741,8 +777,8 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                           }
                         }}
                       >
-                        <circle cx={pt.x} cy={pt.y} r="13" fill="#1d4ed8" stroke="#ffffff" strokeWidth="2" />
-                        <text x={pt.x} y={pt.y + 4} textAnchor="middle" fill="#ffffff" fontSize="11" fontWeight="700">
+                        <circle aria-hidden="true" cx={pt.x} cy={pt.y} r="13" fill="#1d4ed8" stroke="#ffffff" strokeWidth="2" />
+                        <text aria-hidden="true" x={pt.x} y={pt.y + 4} textAnchor="middle" fill="#ffffff" fontSize="11" fontWeight="700">
                           {pt.idx}
                         </text>
                       </g>
@@ -769,6 +805,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                         <button
                           type="button"
                           className="btn sm"
+                          data-focus-key={`open-${ins.id}`}
                           aria-label={`Open ${ins.inspection_type} for ${ins.property_address || ins.permit_number}`}
                           onClick={(e) => { e.stopPropagation(); openInspection(ins); }}
                         >
@@ -823,6 +860,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                       <button
                         type="button"
                         className="btn sm primary"
+                        data-focus-key={`inspect-${ins.id}`}
                         aria-label={`Inspect ${ins.inspection_type} for ${ins.property_address || ins.permit_number}`}
                         onClick={(e) => { e.stopPropagation(); openInspection(ins); }}
                       >
@@ -836,13 +874,13 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
           )}
         </div>
       ) : (
-        <div className="card" style={{ display: 'grid', gap: '1rem' }}>
+        <div className="card" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
           <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem' }}>
             <div>
               <button type="button" className="btn sm" onClick={() => setSelectedId(null)} style={{ marginBottom: '.4rem' }}>
                 ← Back to Queue
               </button>
-              <h2 style={{ margin: 0 }}>{activeIns.inspection_type}</h2>
+              <h2 ref={headingRef} tabIndex={-1} style={{ margin: 0 }}>{activeIns.inspection_type}</h2>
               <div className="muted" style={{ fontSize: '.88rem' }}>
                 {activeIns.property_address} · Permit {activeIns.permit_number} · {activeIns.scheduled_date || 'Unscheduled'}
               </div>
@@ -914,8 +952,8 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
               accept="image/*"
               capture="environment"
               multiple
-              disabled={busy}
-              onChange={handlePhotoCapture}
+              aria-disabled={busy || undefined}
+              onChange={(e) => { if (!busy) handlePhotoCapture(e); }}
             />
             {activePhotos.length > 0 && (
               <div className="muted" style={{ fontSize: '.85rem', marginTop: '.35rem' }}>
@@ -931,6 +969,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                         onClick={async () => {
                           if (await confirmAction({ message: `Remove ${p.name || 'this photo'}? It has not been uploaded.`, confirmLabel: 'Remove', danger: true })) {
                             await removePhoto(p.id);
+                            announce(`${p.name || 'Photo'} removed`);
                           }
                         }}
                       >
@@ -972,7 +1011,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
             <SignaturePad value={signatureData} onChange={setSignatureData} />
           </div>
 
-          {formError && <div className="error-msg" role="alert">{formError}</div>}
+          <FormError error={formError} />
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '.85rem' }}>
             <select
               aria-label="Inspection result"
@@ -988,12 +1027,12 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
             <button type="button" className="btn" onClick={() => saveOfflineDraft(result)}>
               Save Offline Draft
             </button>
-            <button type="button" className="btn primary" disabled={busy} onClick={() => submitInspection('passed')}>
+            <BusyButton type="button" className="btn primary" busy={busy} onClick={() => submitInspection('passed')}>
               Pass &amp; Complete
-            </button>
-            <button type="button" className="btn" disabled={busy} onClick={() => submitInspection(result)}>
+            </BusyButton>
+            <BusyButton type="button" className="btn" busy={busy} onClick={() => submitInspection(result)}>
               Submit Result
-            </button>
+            </BusyButton>
           </div>
         </div>
       )}

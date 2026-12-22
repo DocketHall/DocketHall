@@ -19,6 +19,9 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import { api } from './api.js';
 import { useToast } from './toast.jsx';
 import { CATEGORY_LABELS, formatRelativeTime, resolveActionItems } from './actionItemsUtils.js';
+import BusyButton from './BusyButton.jsx';
+import { announce } from './announce.js';
+import { focusNextAfterRemoval } from './focusNext.js';
 
 function GavelIcon({ active }) {
   return (
@@ -134,7 +137,8 @@ export default function ActionGavel({ me, onNavigate }) {
     }
   };
 
-  const handleResolveOne = async (key) => {
+  const handleResolveOne = async (key, title, button) => {
+    const restoreFocus = focusNextAfterRemoval(button, '[data-resolve]', () => popoverRef.current);
     setBusyKey(key);
     try {
       await api('/api/notifications/resolve', {
@@ -142,6 +146,8 @@ export default function ActionGavel({ me, onNavigate }) {
         body: JSON.stringify({ item_key: key }),
       });
       setItems((prev) => prev.filter((it) => it.key !== key));
+      announce(`Resolved: ${title}`);
+      restoreFocus();
     } catch (err) {
       showToast(err.message || 'Could not resolve this item', 'error');
     } finally {
@@ -157,6 +163,9 @@ export default function ActionGavel({ me, onNavigate }) {
       await resolveActionItems(keys);
       setItems((prev) => prev.filter((it) => !keys.includes(it.key)));
       setFilter('all');
+      announce(`${keys.length} action item(s) resolved.`);
+      // The Resolve All button is removed once nothing is left.
+      popoverRef.current?.focus?.();
     } catch (err) {
       showToast(err.message || 'Could not resolve these items', 'error');
       loadPending();
@@ -166,7 +175,14 @@ export default function ActionGavel({ me, onNavigate }) {
   };
 
   return (
-    <div ref={wrapRef} className="gavel-wrap">
+    <div
+      ref={wrapRef}
+      className="gavel-wrap"
+      onBlur={(e) => {
+        // Close when focus moves elsewhere. A null target (a click on plain text) keeps it open.
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
       <button
         ref={triggerRef}
         type="button"
@@ -216,24 +232,24 @@ export default function ActionGavel({ me, onNavigate }) {
               >
                 View All ↗
               </button>
-              <button
+              <BusyButton
                 type="button"
                 className="btn sm"
-                disabled={loading}
+                busy={loading}
                 onClick={loadPending}
                 title="Refresh action items"
               >
                 {loading ? '…' : 'Refresh'}
-              </button>
+              </BusyButton>
               {items.length > 0 && (
-                <button
+                <BusyButton
                   type="button"
                   className="btn sm"
-                  disabled={busyKey === '__all__'}
+                  busy={busyKey === '__all__'}
                   onClick={handleResolveAll}
                 >
                   {busyKey === '__all__' ? 'Clearing…' : '✓ Resolve All'}
-                </button>
+                </BusyButton>
               )}
             </div>
           </div>
@@ -243,7 +259,7 @@ export default function ActionGavel({ me, onNavigate }) {
               className="actions"
               style={{ padding: '.45rem .75rem', borderBottom: '1px solid #f1f5f9', gap: '.3rem', flexWrap: 'wrap' }}
             >
-              <button type="button" className={`btn sm${filter === 'all' ? ' primary' : ''}`} onClick={() => setFilter('all')}>
+              <button type="button" className={`btn sm${filter === 'all' ? ' primary' : ''}`} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
                 All ({items.length})
               </button>
               {categories.map((cat) => (
@@ -251,6 +267,7 @@ export default function ActionGavel({ me, onNavigate }) {
                   key={cat}
                   type="button"
                   className={`btn sm${filter === cat ? ' primary' : ''}`}
+                  aria-pressed={filter === cat}
                   onClick={() => setFilter(cat)}
                 >
                   {CATEGORY_LABELS[cat] || cat}
@@ -311,18 +328,19 @@ export default function ActionGavel({ me, onNavigate }) {
                     >
                       Open &rarr;
                     </button>
-                    <button
+                    <BusyButton
                       type="button"
                       className="btn sm"
                       aria-label={`Resolve ${it.title}`}
-                      disabled={busyKey === it.key}
+                      data-resolve=""
+                      busy={busyKey === it.key}
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleResolveOne(it.key);
+                        handleResolveOne(it.key, it.title, e.currentTarget);
                       }}
                     >
                       {busyKey === it.key ? 'Resolving…' : '✓ Resolve'}
-                    </button>
+                    </BusyButton>
                   </div>
                 </div>
               ))

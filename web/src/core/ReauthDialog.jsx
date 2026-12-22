@@ -5,7 +5,9 @@
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { formatApiError, setReauthHandler } from './api.js';
+import RequiredMark from './RequiredMark.jsx';
 import ModalDialog from './ModalDialog.jsx';
+import BusyButton from './BusyButton.jsx';
 
 /**
  * Mounted once at app root. Sensitive endpoints refuse sessions whose password was not
@@ -94,7 +96,7 @@ export default function ReauthDialogHost() {
         <p className="muted">For security, please confirm your password to continue with this change.</p>
         <form onSubmit={submit}>
           <div className="field">
-            <label htmlFor={passwordId}>Password</label>
+            <label htmlFor={passwordId}>Password<RequiredMark /></label>
             <input
               id={passwordId}
               type="password"
@@ -122,7 +124,7 @@ export default function ReauthDialogHost() {
           {error && <div className="msg error" role="alert">{error}</div>}
           <div className="actions" style={{ justifyContent: 'flex-end', marginTop: '.75rem' }}>
             <button type="button" className="btn" onClick={() => finish(false)}>Cancel</button>
-            <button type="submit" className="btn primary" disabled={busy}>{busy ? 'Confirming…' : 'Confirm'}</button>
+            <BusyButton type="submit" className="btn primary" busy={busy}>{busy ? 'Confirming…' : 'Confirm'}</BusyButton>
           </div>
         </form>
         {ssoEnabled && (
