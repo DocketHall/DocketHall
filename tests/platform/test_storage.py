@@ -17,7 +17,6 @@
 
 from __future__ import annotations
 
-import ast
 import io
 import os
 import tempfile
@@ -31,13 +30,6 @@ from app.auth import require_infra_admin
 from app.backup import storage_admin
 from app.storage import LocalStorageClient, staged_object
 from fastapi import HTTPException
-
-from tests.support.paths import REPO
-
-REPO_ROOT = REPO
-
-ROOT = REPO
-
 
 TenantStorage = storage_mod.TenantStorage
 
@@ -102,20 +94,7 @@ class StorageTests(unittest.TestCase):
                     client._resolve("records", bad_key)
 
     def test_bounded_storage_object_reader(self):
-        try:
-            from app.ai_assistant.tool_helpers import _read_storage_object_limited
-        except ImportError:
-            src = (REPO_ROOT / "api/app/ai_assistant/tool_helpers.py").read_text(encoding="utf-8")
-            tree = ast.parse(src)
-            ns: dict = {}
-            for node in tree.body:
-                if isinstance(node, ast.Assign) and any(
-                    isinstance(t, ast.Name) and t.id == "_MAX_AI_DOCUMENT_BYTES" for t in node.targets
-                ):
-                    exec(compile(ast.Module(body=[node], type_ignores=[]), "<tool_helpers>", "exec"), ns)
-                elif isinstance(node, ast.FunctionDef) and node.name == "_read_storage_object_limited":
-                    exec(compile(ast.Module(body=[node], type_ignores=[]), "<tool_helpers>", "exec"), ns)
-            _read_storage_object_limited = ns["_read_storage_object_limited"]
+        from app.ai_assistant.tool_helpers import _read_storage_object_limited
 
         class _FakeObj:
             def __init__(self, payload: bytes):

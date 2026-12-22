@@ -19,9 +19,7 @@ from __future__ import annotations
 
 import pytest
 
-import ast
 import os
-import re
 import unittest
 import uuid
 from contextlib import contextmanager
@@ -37,17 +35,6 @@ from app.integrations import get_app_base_url
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from starlette.requests import Request
-
-from tests.support.paths import REPO
-
-REPO_ROOT = REPO
-
-APP_ROOT = REPO_ROOT / "api" / "app"
-
-def _parse_file(rel_path: str) -> tuple[str, ast.Module]:
-    path = APP_ROOT / rel_path
-    src = path.read_text(encoding="utf-8")
-    return src, ast.parse(src, filename=str(path))
 
 class _FakeResult:
     def __init__(self, rows=None):
@@ -575,27 +562,8 @@ class TenancyTests(unittest.TestCase):
 
 
 class Tenancy2Tests(unittest.TestCase):
-    def _extract_validator(self):
-        src, tree = _parse_file("tenancy.py")
-
-        class _FakeHTTPException(Exception):
-            def __init__(self, status_code: int, detail: str = ""):
-                super().__init__(detail)
-                self.status_code = status_code
-                self.detail = detail
-
-        ns: dict = {"re": re, "HTTPException": _FakeHTTPException}
-        for node in tree.body:
-            if isinstance(node, ast.Assign):
-                for t in node.targets:
-                    if isinstance(t, ast.Name) and t.id == "_CUSTOM_DOMAIN_RE":
-                        exec(compile(ast.Module(body=[node], type_ignores=[]), "tenancy.py", "exec"), ns)
-            elif isinstance(node, ast.FunctionDef) and node.name == "_validate_custom_domain":
-                exec(compile(ast.Module(body=[node], type_ignores=[]), "tenancy.py", "exec"), ns)
-        return ns["_validate_custom_domain"], _FakeHTTPException
-
     def test_validate_custom_domain_accepts_valid_and_rejects_malformed(self):
-        validate, http_exc = self._extract_validator()
+        validate = tenancy._validate_custom_domain
         self.assertEqual(validate(""), "")
         self.assertEqual(validate("   "), "")
         self.assertEqual(validate("city.example.gov"), "city.example.gov")
@@ -616,6 +584,6 @@ class Tenancy2Tests(unittest.TestCase):
         ]
         for bad in invalid_inputs:
             with self.subTest(bad=bad):
-                with self.assertRaises(http_exc) as ctx:
+                with self.assertRaises(HTTPException) as ctx:
                     validate(bad)
                 self.assertEqual(ctx.exception.status_code, 400)
