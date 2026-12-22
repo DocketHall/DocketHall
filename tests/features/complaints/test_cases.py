@@ -506,3 +506,18 @@ class CasesTests(unittest.TestCase):
         )
         self.assertEqual(msgs[0]["sender_username"], "Resident")
         self.assertEqual(msgs[1]["sender_username"], "clerk_bob")
+
+
+def test_issuing_a_notice_of_violation_advances_the_enforcement_stage(admin_client):
+    filed = admin_client.post("/api/complaints", json={
+        "property_address": "12 Stage St", "specific_conduct": "Debris in the front yard",
+    })
+    assert filed.status_code == 201, filed.text
+    deadline = (date.today() + timedelta(days=14)).isoformat()
+
+    res = admin_client.post(f"/api/complaints/{filed.json()['id']}/nov", json={
+        "issuing_official": "Code Officer", "required_action": "Remove debris", "compliance_deadline": deadline,
+    })
+
+    assert res.status_code == 200, res.text
+    assert res.json()["enforcement_stage"] == "formal_nov"

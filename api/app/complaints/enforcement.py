@@ -82,6 +82,7 @@ def issue_notice_of_violation(
                     """
                     UPDATE complaints
                     SET status = 'notice_of_violation',
+                        enforcement_stage = 'formal_nov',
                         nov_issued_at = now(),
                         nov_issuing_official = %s,
                         nov_violation_datetime = %s,
