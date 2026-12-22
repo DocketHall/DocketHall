@@ -33,7 +33,7 @@ describe('StripePaymentsCard', () => {
     await waitFor(() => expect(save.getAttribute('aria-disabled')).toBeNull());
     fireEvent.click(save);
     expect((await screen.findByRole('alert')).textContent).toBe('Key is not valid');
-    expect(screen.getByLabelText(/Stripe Secret Key/).getAttribute('aria-invalid')).toBe('true');
+    await waitFor(() => expect(screen.getByLabelText(/Stripe Secret Key/).getAttribute('aria-invalid')).toBe('true'));
   });
 });
 

@@ -70,7 +70,7 @@ describe('item names, order and errors', () => {
     fireEvent.change(field, { target: { value: 'x' } });
     fireEvent.submit(field.closest('form'));
     expect((await screen.findByRole('alert')).textContent).toBe('Title is too long');
-    expect(field.getAttribute('aria-invalid')).toBe('true');
+    await waitFor(() => expect(field.getAttribute('aria-invalid')).toBe('true'));
     expect(document.activeElement).toBe(field);
   });
 });

@@ -131,7 +131,7 @@ describe('editor focus and save errors', () => {
     fireEvent.change(title, { target: { value: 'Other' } });
     fireEvent.submit(title.closest('form'));
     expect((await screen.findByRole('alert')).textContent).toBe('Title is taken');
-    expect(title.getAttribute('aria-invalid')).toBe('true');
+    await waitFor(() => expect(title.getAttribute('aria-invalid')).toBe('true'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit notice Street sweeping'));

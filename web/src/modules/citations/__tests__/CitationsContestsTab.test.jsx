@@ -153,7 +153,8 @@ describe('a refused decision', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Uphold Citation' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Fine must be positive');
     const amount = screen.getByLabelText('Adjusted Fine Amount ($)');
-    expect(amount).toHaveAttribute('aria-invalid', 'true');
+    // The field is marked just after the message appears.
+    await waitFor(() => expect(amount).toHaveAttribute('aria-invalid', 'true'));
     expect(amount).toHaveFocus();
   });
 });
