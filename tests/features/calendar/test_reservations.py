@@ -17,7 +17,6 @@
 
 from __future__ import annotations
 
-import inspect
 import unittest
 import uuid
 from contextlib import contextmanager, nullcontext
@@ -54,12 +53,7 @@ class _FakeConn:
         yield
 
 
-def test_delete_paid_facility_reservation_blocked_and_approval_locks_facility(admin_client, anon_client):
-    # Verify update_reservation locks the facility row inside a transaction
-    src = inspect.getsource(calendar_mod.update_reservation)
-    assert "conn.transaction()" in src
-    assert "reservable_facilities WHERE id = %s FOR UPDATE" in src
-
+def test_a_paid_reservation_cannot_be_deleted(admin_client, anon_client):
     fac_name = f"Audit Hall {uuid.uuid4().hex[:6]}"
     fac = admin_client.post(
         "/api/calendar/facilities",

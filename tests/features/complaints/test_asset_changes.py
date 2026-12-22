@@ -1,0 +1,69 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+"""City equipment: its history, tags that must differ, and maintenance orders made at the same moment."""
+
+import pytest
+
+from tests.support.complaints import audits, during
+from tests.support.payments import ok, sql
+
+URL = "/api/complaints/assets"
+
+
+def make_asset(admin, **fields):
+    return ok(admin.post(URL, json={"name": "Hydrant", **fields}), 201)
+
+
+def test_changes_are_recorded(admin_client):
+    number = make_asset(admin_client)["id"]
+    ok(admin_client.patch(f"{URL}/{number}", json={"name": "Old hydrant"}))
+    ok(admin_client.delete(f"{URL}/{number}"))
+    assert audits("complaints.asset") == [
+        ("admin", f"complaints.asset_{what}", "municipal_assets", str(number)) for what in ("create", "update", "delete")]
+
+
+def test_an_asset_is_not_deleted_without_a_record_of_it(admin_client, monkeypatch):
+    from app.complaints import assets
+
+    number = make_asset(admin_client)["id"]
+
+    def fail(*_args, **_kwargs):
+        raise RuntimeError("the audit log is unavailable")
+
+    monkeypatch.setattr(assets, "record_audit", fail)
+    with pytest.raises(RuntimeError):
+        admin_client.delete(f"{URL}/{number}")
+    assert sql("SELECT count(*) FROM municipal_assets WHERE id = %s", number) == (1,)
+
+
+def test_two_assets_cannot_share_a_tag(admin_client):
+    make_asset(admin_client, asset_tag="HYD-1")
+    other = make_asset(admin_client, asset_tag="HYD-2")["id"]
+    assert admin_client.post(URL, json={"name": "Copy", "asset_tag": "HYD-1"}).status_code == 409
+    assert admin_client.patch(f"{URL}/{other}", json={"asset_tag": "HYD-1"}).status_code == 409
+    assert sql("SELECT array_agg(asset_tag ORDER BY id) FROM municipal_assets") == (["HYD-1", "HYD-2"],)
+
+
+def test_an_asset_someone_is_working_on_is_left_for_the_next_run(admin_client):
+    busy, free = (make_asset(admin_client, maintenance_interval_days=1, last_maintained_at="2020-01-01")["id"] for _ in range(2))
+
+    def run():
+        return [o["asset_record_id"] for o in ok(admin_client.post(f"{URL}/generate-pm-orders"))["work_orders"]]
+
+    assert during("SELECT 1 FROM municipal_assets WHERE id = %s FOR UPDATE", (busy,), run) == [[free]]
+    assert run() == [busy]
+    assert audits("complaints.pm") == [("admin", "complaints.pm_generate", "municipal_assets", "pm_batch")] * 2

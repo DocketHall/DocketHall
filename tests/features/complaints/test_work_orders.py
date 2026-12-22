@@ -1,0 +1,77 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+"""Work orders: statuses typed in any form, links that must exist, numbers nobody can guess, and a history of changes."""
+
+import re
+
+import pytest
+
+from tests.support.complaints import audits, during
+from tests.support.payments import ok, sql
+
+URL = "/api/complaints/work-orders"
+
+
+def make_order(admin, **fields):
+    return ok(admin.post(URL, json={"description": "Hole", **fields}), 201)
+
+
+def test_a_status_counts_however_it_is_typed(admin_client, monkeypatch):
+    told = []
+    monkeypatch.setattr("app.webhooks.dispatch_webhook_event", lambda event, data: told.append(event))
+    monkeypatch.setattr("app.integrations.send_direct_email", lambda to, *a, **kw: told.append(to))
+    asset = ok(admin_client.post("/api/complaints/assets", json={"name": "Hydrant", "maintenance_interval_days": 30}), 201)["id"]
+    order = make_order(admin_client, asset_record_id=asset, reporter_email="pat@example.com")
+    told.clear()
+    done = ok(admin_client.patch(f"{URL}/{order['id']}", json={"status": " Completed ", "priority": " HIGH "}))
+    assert (done["status"], done["priority"]) == ("completed", "high")
+    assert done["completed_at"]
+    assert told == ["work_order.completed", ["pat@example.com"]]
+    assert sql("SELECT last_maintained_at = CURRENT_DATE FROM municipal_assets WHERE id = %s", asset) == (True,)
+
+
+@pytest.mark.parametrize("change", [{"status": "vanished"}, {"priority": "someday"}, {"asset_record_id": 999999}])
+def test_an_order_cannot_be_changed_to_something_unknown(admin_client, change):
+    order = make_order(admin_client)
+    assert admin_client.patch(f"{URL}/{order['id']}", json=change).status_code == 400
+    assert order in ok(admin_client.get(URL))
+
+
+@pytest.mark.parametrize("existing", [False, True], ids=["new order", "existing order"])
+def test_an_asset_deleted_at_the_same_moment_cannot_be_linked(admin_client, existing):
+    asset = ok(admin_client.post("/api/complaints/assets", json={"name": "Hydrant"}), 201)["id"]
+    if existing:
+        url, link = f"{URL}/{make_order(admin_client)['id']}", admin_client.patch
+    else:
+        url, link = URL, admin_client.post
+    body = {"description": "Leak", "asset_record_id": asset}
+    assert during("DELETE FROM municipal_assets WHERE id = %s", (asset,), lambda: link(url, json=body))[0].status_code == 400
+
+
+def test_changes_are_recorded(admin_client):
+    order = make_order(admin_client)["id"]
+    ok(admin_client.patch(f"{URL}/{order}", json={"assigned_crew": "Streets"}))
+    ok(admin_client.delete(f"{URL}/{order}"))
+    assert audits("complaints.wo") == [
+        ("admin", f"complaints.wo_{what}", "public_works_orders", str(order)) for what in ("create", "update", "delete")]
+
+
+def test_a_public_request_gets_a_number_that_cannot_be_guessed(anon_client):
+    made = [ok(anon_client.post(f"{URL}/public", json={"description": "Hole"}), 201) for _ in range(3)]
+    parts = [re.fullmatch(r"WO-\d{4}-(\d{4,})-([0-9A-F]{8})", m["work_order_number"]).groups() for m in made]
+    assert [int(number) for number, _ in parts] == [m["id"] for m in made]
+    assert len({random for _, random in parts}) == 3
