@@ -118,6 +118,21 @@ describe('City Code import studio', () => {
     expect(screen.getByRole('status')).toHaveTextContent('4 skipped');
   });
 
+  it('says which public sections an import left unchanged', async () => {
+    respond = () => jsonResponse({
+      files_processed: 1, sections_created: 1, published_skipped: 2, failed: [],
+      warnings: ['2 published section(s) were left unchanged because "Publish immediately" is off: 1, 2.'],
+    });
+    const { choose } = renderStudio();
+    const publish = screen.getByRole('checkbox', { name: 'Publish immediately' });
+    if (publish.checked) fireEvent.click(publish);
+    expect(screen.getByText(/already public are left unchanged/)).toBeInTheDocument();
+    choose(['good.pdf']);
+    fireEvent.click(screen.getByRole('button', { name: /Bulk Import & Codify Now/ }));
+    expect(await screen.findByText(/left unchanged because "Publish immediately" is off: 1, 2/)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('2 left unchanged (already public)');
+  });
+
   it('clears the file input, so the same file can be chosen again', () => {
     respond = () => jsonResponse({});
     const { container } = renderStudio();

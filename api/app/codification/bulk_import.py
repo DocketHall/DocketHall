@@ -40,8 +40,9 @@ from ..codification_parser import (
     split_section_body_into_children,
 )
 from ..db import pool
+from ..rate_limit import is_rate_limiting_enabled, rate_limiter
 from ..storage import staged_object
-from ..tenancy import tenant_object_key
+from ..tenancy import get_current_tenant_slug, tenant_object_key
 from .routes import _norm_node_type, _require_unchanged, _validate_optional_source_pdf_url
 from .schema import (
     MAX_CODE_PDF_BYTES,
@@ -123,6 +124,8 @@ def _upsert_section_tree(
         or [0]
     )[0]
 
+    from .routes import _section_publicly_visible
+
     for _idx, sec in enumerate(nodes):
         sec_num = str(sec.get("section_number") or "").strip()
         if not sec_num:
@@ -154,8 +157,16 @@ def _upsert_section_tree(
                 (chap_id, sec_num),
             ).fetchone()
 
+        kept_public = bool(
+            existing_sec and overwrite_existing and not is_published and _section_publicly_visible(conn, existing_sec[0])
+        )
         if existing_sec and not overwrite_existing:
             stats["sections_skipped"] += 1
+            sec_id = existing_sec[0]
+        elif kept_public:
+            # Importing without publishing must not change what the public already reads
+            stats.setdefault("_published_kept", []).append(sec_num)
+            stats["published_skipped"] = stats.get("published_skipped", 0) + 1
             sec_id = existing_sec[0]
         elif existing_sec:
             sec_id = existing_sec[0]
@@ -177,6 +188,9 @@ def _upsert_section_tree(
                 "ordinance_ref = %s, effective_date = %s, source_pdf_url = %s, updated_at = now() WHERE id = %s",
                 (parent_id, ntype, next_title, next_art, next_body, next_ord, next_eff, next_src, sec_id),
             )
+            if not is_published and _section_publicly_visible(conn, sec_id):
+                # It was hidden by the section above it; the import moved it somewhere public
+                conn.execute("UPDATE code_sections SET is_published = FALSE WHERE id = %s", (sec_id,))
             if next_body != (existing_sec[5] or "") or next_title != existing_sec[3]:
                 conn.execute(
                     "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
@@ -206,7 +220,7 @@ def _upsert_section_tree(
                 stats["children_created"] += 1
 
         source_ref = str(sec.get("source_ref") or "")
-        if source_ref and (overwrite_existing or not existing_sec):
+        if source_ref and not kept_public and (overwrite_existing or not existing_sec):
             _attach_source_pdf(conn, sec_id, sec_num, source_ref, existing_sec[8] if existing_sec else "", user, stats)
 
         if child_nodes:
@@ -313,6 +327,15 @@ def _commit_chapters_tree(
             ch_key,
             is_published=publish_immediately,
             node_counter=stats.setdefault("_node_counter", [0]),
+        )
+
+    stats.setdefault("published_skipped", 0)
+    kept = stats.get("_published_kept") or []
+    if kept:
+        names = ", ".join(kept[:20]) + (f" and {len(kept) - 20} more" if len(kept) > 20 else "")
+        stats["warnings"].append(
+            f"{len(kept)} published section(s) were left unchanged because \"Publish immediately\" is off: {names}. "
+            "Turn it on to replace public text, or unpublish those sections first."
         )
 
 
@@ -556,6 +579,20 @@ async def extract_section_pdf_text(
         raise HTTPException(status_code=400, detail="Could not extract PDF text")
 
 
+def _limit_text_parsing(user: dict) -> None:
+    """Hold each account to 30 reformat or split runs a minute; every run parses the whole section."""
+    if not is_rate_limiting_enabled():
+        return
+    key = f"{get_current_tenant_slug() or 'default'}:{user['username']}"
+    allowed, _, retry_after = rate_limiter.check("codification_text_parsing", key, 30, 60)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many reformat or split requests. Please wait a moment and try again.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
 class SectionBodyIn(BaseModel):
     body: str | None = Field(default=None, max_length=500000)
     expected_updated_at: str | None = Field(default=None, max_length=64)
@@ -568,8 +605,8 @@ def reformat_section_body(
     payload: SectionBodyIn | None = Body(default=None),
     user: dict = Depends(require_permission("codification.manage")),
 ):
-    if apply:
-        require_not_demo_mode("Reformatting code sections")
+    require_not_demo_mode("Reformatting code sections")
+    _limit_text_parsing(user)
     with pool.connection() as conn:
         q = (
             "SELECT body, ordinance_ref, effective_date, updated_at FROM code_sections WHERE id = %s FOR UPDATE"
@@ -624,8 +661,8 @@ def split_section_into_children_endpoint(
     payload: SectionBodyIn | None = Body(default=None),
     user: dict = Depends(require_permission("codification.manage")),
 ):
-    if apply:
-        require_not_demo_mode("Splitting code sections")
+    require_not_demo_mode("Splitting code sections")
+    _limit_text_parsing(user)
     with pool.connection() as conn:
         q = (
             "SELECT chapter_id, section_number, body, ordinance_ref, effective_date, updated_at FROM code_sections WHERE id = %s FOR UPDATE"

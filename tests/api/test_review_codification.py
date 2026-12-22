@@ -419,3 +419,51 @@ def test_discovered_links_fit_the_import_limits(monkeypatch):
     for it in out["items"]:
         bulk_import.ImportUrlItem(url=it["url"], title=it["title"], link_text=it["link_text"])
     assert any("over 2048 characters" in w for w in out["warnings"])
+
+
+# ------------------------------------------------------------------ importing without publishing
+def import_tree(client, chapter, sections, **fields):
+    res = client.post(
+        "/api/codification/import-tree",
+        json={
+            "chapters": [{"code_prefix": chapter["code_prefix"], "title": "Test chapter", "sections": sections}],
+            "target_chapter_id": chapter["id"],
+            "overwrite_existing": True,
+            **fields,
+        },
+    )
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+def test_import_without_publishing_leaves_public_text_alone(admin_client, anon_client, chapter):
+    public = add_section(admin_client, chapter, "1", body="Adopted text.", is_published=True)
+    draft = add_section(admin_client, chapter, "2", body="Old draft.")
+    sections = [
+        {"section_number": "1", "title": "New", "body": "Proposed text.", "children": [
+            {"section_number": "1.1", "title": "Child", "body": "Proposed child."},
+        ]},
+        {"section_number": "2", "title": "Draft", "body": "New draft."},
+    ]
+    out = import_tree(admin_client, chapter, sections, publish_immediately=False)
+    assert out["published_skipped"] == 1 and out["sections_updated"] == 1
+    assert any("left unchanged" in w and "1" in w for w in out["warnings"])
+    assert not any(k.startswith("_") for k in out)
+    assert db_section(public["id"])["body"] == "Adopted text."
+    assert db_section(draft["id"])["body"] == "New draft."
+    assert "Proposed" not in anon_client.get("/api/codification/public").text
+
+    out = import_tree(admin_client, chapter, sections, publish_immediately=True)
+    assert out["published_skipped"] == 0
+    assert db_section(public["id"])["body"] == "Proposed text."
+
+
+def test_clean_and_split_previews_follow_demo_mode_and_a_rate_limit(admin_client, chapter, monkeypatch):
+    sec = add_section(admin_client, chapter, "1-1", body="Text.")
+    urls = [f"/api/codification/sections/{sec['id']}/{action}" for action in ("reformat", "split")]
+    monkeypatch.setattr(bulk_import, "is_rate_limiting_enabled", lambda: True)
+    codes = [admin_client.post(urls[n % 2], json={"body": "Text."}).status_code for n in range(31)]
+    assert codes == [200] * 30 + [429]
+    monkeypatch.setattr(bulk_import, "is_rate_limiting_enabled", lambda: False)
+    monkeypatch.setattr("app.auth.is_demo_mode", lambda: True)
+    assert [admin_client.post(u, json={"body": "Text."}).status_code for u in urls] == [403, 403]
