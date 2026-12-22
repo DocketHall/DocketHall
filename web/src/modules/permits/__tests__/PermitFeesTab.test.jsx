@@ -1,0 +1,218 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useState } from 'react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { ToastProvider } from '../../../core/toast.jsx';
+import PermitFeesTab from '../tabs/PermitFeesTab.jsx';
+
+const mockApi = vi.fn();
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+
+const FEES = '/api/permits/42/fees';
+const plan = {
+  id: 1, entry_type: 'fee', category: 'engineer', description: 'Plan review', amount_cents: 12550, status: 'unpaid', payment_method: '', reference_number: '', created_at: '2026-04-02T12:00:00Z',
+};
+const check = { ...plan, id: 2, entry_type: 'payment', category: 'other', description: 'Counter payment', amount_cents: 5000, status: 'paid', payment_method: 'Check', reference_number: '1042' };
+const paidFee = { ...plan, id: 3, description: 'Base fee', status: 'paid' };
+const permit = {
+  id: 42,
+  fee_entries: [plan, check, paidFee],
+  fee_summary: { fees_assessed_cents: 25100, payments_cents: 5000, waivers_cents: 100, balance_due_cents: 20000, escrow_held_cents: 30000 },
+};
+
+/** Shows the tab as the permit page does: the saved permit replaces the one on screen. */
+function Tab({ initial, ...props }) {
+  const [current, setCurrent] = useState(initial);
+  return <PermitFeesTab permit={current} onUpdated={setCurrent} {...props} />;
+}
+const show = async (routes = {}, initial = permit, isManager = true) => {
+  serveApi(mockApi, routes);
+  render(<ToastProvider><Tab initial={initial} isManager={isManager} /></ToastProvider>);
+  await act(async () => {});
+};
+const message = (text) => waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(text));
+const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
+const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
+const cancelled = async () => { await answer('Cancel'); await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); };
+
+beforeEach(() => { mockApi.mockReset(); });
+
+describe('the fee ledger', () => {
+  it('shows each entry and the totals', async () => {
+    await show();
+    const [, first, second] = screen.getAllByRole('row');
+    expect(within(first).getAllByRole('cell').map((c) => c.textContent).slice(1, 6)).toEqual(['FeeEngineer', 'Plan review', 'unpaid', '—', '$125.50']);
+    expect(within(second).getAllByRole('cell').map((c) => c.textContent).slice(1, 6)).toEqual(['Payment', 'Counter payment', '—', 'Check · 1042', '$50.00']);
+    for (const [label, amount] of [['Fees Assessed', '$251.00'], ['Payments & Waivers', '$51.00'], ['Balance Due', '$200.00']]) {
+      expect(screen.getByText(label, { selector: 'div' }).parentElement).toHaveTextContent(`${label}${amount}`);
+    }
+    expect(screen.getByText('$300.00')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Download Receipt PDF/ })).toHaveAttribute('href', '/api/permits/42/receipt');
+  });
+
+  it('can only be read by applicants', async () => {
+    await show({}, permit, false);
+    expect(screen.getByText('Plan review')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Adjust|Waive|Remove|\+ Add Fee|Calculate)/ })).toBeNull();
+    expect(screen.queryByLabelText('Entry Type')).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Actions' })).toBeNull();
+  });
+
+  it('explains what happens to a quoted fee when entries are added', async () => {
+    await show({}, { id: 42, fee_entries: [], fee_summary: { fees_assessed_cents: 9000 } });
+    expect(screen.getByText('No itemized fee or escrow entries recorded yet.')).toBeInTheDocument();
+    expect(screen.getByText(/quoted fee of \$90\.00/)).toBeInTheDocument();
+  });
+
+  it('offers changes only for fees that are still unpaid', async () => {
+    await show();
+    expect(screen.getAllByRole('button', { name: /^(Adjust|Waive|Remove)/ }).map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Adjust fee Plan review', 'Waive fee Plan review', 'Remove ledger entry Plan review', 'Remove ledger entry Base fee',
+    ]);
+  });
+});
+
+describe('recording an entry', () => {
+  it('sends a fee with its category', async () => {
+    await show({ [`POST ${FEES}`]: { ...permit, fee_entries: [{ ...plan, description: 'Survey fee' }] } });
+    type('Category', 'planner');
+    type('Description (required)', ' Survey fee ');
+    type('Amount ($) (required)', '80.25');
+    click('+ Add Fee / Entry');
+    await message('Ledger entry recorded');
+    expect(sentBodies(mockApi, 'POST', FEES)).toEqual([{
+      entry_type: 'fee', category: 'planner', description: 'Survey fee', amount_dollars: 80.25, payment_method: '', reference_number: '',
+    }]);
+    expect(screen.getByLabelText('Description (required)')).toHaveValue('');
+    expect(screen.getByLabelText('Amount ($) (required)')).toHaveValue(null);
+  });
+
+  it('sends a payment with its method and check number', async () => {
+    await show({ [`POST ${FEES}`]: permit });
+    type('Entry Type', 'payment');
+    expect(screen.queryByLabelText('Category')).toBeNull();
+    type('Description (required)', 'Permit fee');
+    type('Amount ($) (required)', '200');
+    type('Method', 'Check');
+    type('Ref / Check #', '77');
+    click('+ Add Fee / Entry');
+    await message('Ledger entry recorded');
+    expect(sentBodies(mockApi, 'POST', FEES)).toEqual([{
+      entry_type: 'payment', category: 'other', description: 'Permit fee', amount_dollars: 200, payment_method: 'Check', reference_number: '77',
+    }]);
+  });
+
+  it('keeps what was typed when it is refused', async () => {
+    await show({ [`POST ${FEES}`]: new Error('Refund is more than the $50.00 received') });
+    type('Entry Type', 'refund');
+    type('Description (required)', 'Overpaid');
+    type('Amount ($) (required)', '60');
+    click('+ Add Fee / Entry');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Refund is more than the $50.00 received');
+    expect(screen.getByLabelText('Entry Type')).toHaveValue('refund');
+    expect(screen.getByLabelText('Description (required)')).toHaveValue('Overpaid');
+    expect(screen.getByLabelText('Amount ($) (required)')).toHaveValue(60);
+  });
+
+  it('sends nothing without an amount', async () => {
+    await show();
+    type('Description (required)', 'Survey fee');
+    fireEvent.submit(screen.getByLabelText('Description (required)').closest('form'));
+    await act(async () => {});
+    expect(mockApi).not.toHaveBeenCalled();
+  });
+});
+
+describe('the fee calculator', () => {
+  it('adds the calculated fees to the ledger', async () => {
+    await show({ [`POST ${FEES}/calculate`]: { ...permit, fee_entries: [{ ...plan, description: 'Calculated Permit Fee (Valuation $50,000)' }] } });
+    expect(screen.getByRole('button', { name: 'Calculate & Add to Ledger' })).toHaveAttribute('aria-disabled', 'true');
+    type('Valuation ($)', '50000');
+    type('Plan Review %', '50');
+    click('Calculate & Add to Ledger');
+    expect(await screen.findByText('Calculated Permit Fee (Valuation $50,000)')).toBeInTheDocument();
+    expect(sentBodies(mockApi, 'POST', `${FEES}/calculate`)).toEqual([{ valuation_dollars: 50000, square_feet: 0, plan_review_pct: 50, add_to_ledger: true }]);
+  });
+
+  it('can use the floor area, and says why it was refused', async () => {
+    await show({ [`POST ${FEES}/calculate`]: new Error('Fees on a closed permit cannot be changed') });
+    type('OR Sq. Ft.', '1200');
+    click('Calculate & Add to Ledger');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Fees on a closed permit cannot be changed');
+    expect(sentBodies(mockApi, 'POST', `${FEES}/calculate`)[0]).toMatchObject({ valuation_dollars: 0, square_feet: 1200 });
+    expect(screen.getByLabelText('OR Sq. Ft.')).toHaveValue(1200);
+  });
+});
+
+describe('changing a fee', () => {
+  it('adjusts the description and the amount', async () => {
+    await show({ [`PATCH ${FEES}/1`]: { ...permit, fee_entries: [{ ...plan, description: 'Second plan review', amount_cents: 9999 }] } });
+    click('Adjust fee Plan review');
+    expect(screen.getByLabelText('Edit fee amount')).toHaveValue(125.5);
+    type('Edit fee description', ' Second plan review ');
+    type('Edit fee amount', '99.99');
+    click('Save fee Plan review');
+    expect(await screen.findByText('Second plan review')).toBeInTheDocument();
+    expect(sentBodies(mockApi, 'PATCH', `${FEES}/1`)).toEqual([{ description: 'Second plan review', amount_dollars: 99.99 }]);
+    await message('Fee item updated');
+  });
+
+  it('keeps the adjustment when it is refused, and drops it on Cancel', async () => {
+    await show({ [`PATCH ${FEES}/1`]: new Error('Fee ledger entry not found') });
+    click('Adjust fee Plan review');
+    type('Edit fee amount', '0');
+    click('Save fee Plan review');
+    expect(mockApi).not.toHaveBeenCalled();
+    type('Edit fee amount', '99');
+    click('Save fee Plan review');
+    await message('Fee ledger entry not found');
+    expect(screen.getByLabelText('Edit fee amount')).toHaveValue(99);
+    click('Cancel editing fee Plan review');
+    expect(screen.getByText('Plan review')).toBeInTheDocument();
+    expect(screen.getAllByRole('row')[1]).toHaveTextContent('$125.50');
+    expect(screen.queryByLabelText('Edit fee amount')).toBeNull();
+  });
+
+  it('waives a fee only after confirmation', async () => {
+    await show({ [`PATCH ${FEES}/1`]: { ...permit, fee_entries: [{ ...plan, status: 'waived' }] } });
+    click('Waive fee Plan review');
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Waive "Plan review" ($125.50)?');
+    await cancelled();
+    expect(mockApi).not.toHaveBeenCalled();
+    click('Waive fee Plan review');
+    await answer('Waive Fee');
+    expect(await screen.findByText('waived')).toBeInTheDocument();
+    expect(sentBodies(mockApi, 'PATCH', `${FEES}/1`)).toEqual([{ status: 'waived' }]);
+    await message('Fee item waived');
+  });
+
+  it('removes an entry only after confirmation', async () => {
+    await show({ [`DELETE ${FEES}/1`]: { ...permit, fee_entries: [check] } });
+    click('Remove ledger entry Plan review');
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Remove "Plan review" ($125.50) from the ledger?');
+    await cancelled();
+    expect(mockApi).not.toHaveBeenCalled();
+    click('Remove ledger entry Plan review');
+    await answer('Remove');
+    await waitFor(() => expect(screen.queryByText('Plan review')).toBeNull());
+    expect(apiCalls(mockApi, 'DELETE', `${FEES}/1`)).toHaveLength(1);
+  });
+});
