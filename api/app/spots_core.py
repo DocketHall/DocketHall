@@ -26,6 +26,7 @@ from fastapi import HTTPException
 from psycopg.errors import ExclusionViolation
 
 from .civic_time import city_timezone, city_today
+from .reserve_links import spot_order_page
 
 SPOT_SCHEMA = """
 CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public;
@@ -118,6 +119,8 @@ CREATE TABLE IF NOT EXISTS spot_bookings (
 );
 ALTER TABLE spot_periods ADD COLUMN IF NOT EXISTS pay_later_days INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE spot_periods ADD COLUMN IF NOT EXISTS pay_later_instructions TEXT NOT NULL DEFAULT '';
+-- The public address, /reserve/<link_name>. Blank means it is made from the name.
+ALTER TABLE spot_periods ADD COLUMN IF NOT EXISTS link_name TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS spot_bookings_order_idx ON spot_bookings(order_id);
 CREATE INDEX IF NOT EXISTS spot_orders_hold_idx ON spot_orders(status, hold_expires_at);
 """
@@ -143,7 +146,7 @@ def spot_sold_permit_types(conn) -> set[int]:
 
 
 SOLD_BY_SPOT_MESSAGE = (
-    "This permit comes with a reserved spot. Choose your spot under Calendar & Rentals to get it."
+    "This permit comes with a reserved spot. Choose your spot under Reservations & Rentals to get it."
 )
 
 
@@ -305,6 +308,7 @@ def send_confirmation(order_id: int) -> None:
 
     with pool.connection() as conn:
         email, number, summary = order_email(conn, order_id)
+        page = spot_order_page(conn, order_id)
     if not number:
         return
     send_notification_email(
@@ -318,5 +322,5 @@ def send_confirmation(order_id: int) -> None:
             [email],
             f"[DocketHall] Your reservation is confirmed: {number}",
             f"{summary}\nReference number: {number}",
-            link_path="/calendar",
+            link_path=page,
         )

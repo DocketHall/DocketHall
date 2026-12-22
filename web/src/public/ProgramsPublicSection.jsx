@@ -49,7 +49,9 @@ function pendingConfirmation() {
   return token && Number.isInteger(programId) && programId > 0 ? { token, programId } : null;
 }
 
-export default function ProgramsPublicSection({ me = null, stripeEnabled = false }) {
+/** With a programId, the page of that one program: its form is open and no others are listed. */
+export default function ProgramsPublicSection({ me = null, stripeEnabled = false, programId = null }) {
+  const single = programId !== null;
   const initialContact = loadKnownContact(me);
   const [programs, setPrograms] = useState([]);
   const [loadError, setLoadError] = useState('');
@@ -94,7 +96,17 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
     loadPrograms();
   }, [loadPrograms]);
 
-  if (!programs.length && !lastReg && !loadError && !toConfirm && !regMsg) return null;
+  const openedRef = useRef(false);
+  useEffect(() => {
+    if (!single || openedRef.current || !programs.length) return;
+    openedRef.current = true;
+    const only = programs.find((p) => p.id === programId);
+    if (only?.status === 'open') setSelectedProg(only);
+  }, [single, programId, programs]);
+
+  const shown = single ? programs.filter((p) => p.id === programId) : programs;
+
+  if (!single && !programs.length && !lastReg && !loadError && !toConfirm && !regMsg) return null;
 
   async function confirmSpot() {
     setConfirming(true);
@@ -168,10 +180,12 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
 
   return (
     <div className="card" style={{ marginTop: '1rem' }}>
-      <h2 style={{ marginTop: 0 }}>Parks &amp; Recreation Programs</h2>
-      <p className="muted" style={{ marginTop: '-.25rem', fontSize: '.9rem' }}>
-        Register online for classes, youth sports, camps, and community activities.
-      </p>
+      <h2 style={{ marginTop: 0 }}>{single ? 'Registration' : <>Parks &amp; Recreation Programs</>}</h2>
+      {!single && (
+        <p className="muted" style={{ marginTop: '-.25rem', fontSize: '.9rem' }}>
+          Register online for classes, youth sports, camps, and community activities.
+        </p>
+      )}
 
       {toConfirm && (
         <div style={{ marginBottom: '.75rem' }}>
@@ -220,7 +234,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '.75rem' }}>
-        {programs.map((p) => {
+        {shown.map((p) => {
           const spotsText = p.capacity > 0
             ? (p.is_full ? 'Full (Waitlist open)' : `${p.spots_remaining} of ${p.capacity} spots left`)
             : 'Open enrollment';
@@ -239,7 +253,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
             >
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.4rem', alignItems: 'flex-start' }}>
-                  <strong>{p.title}</strong>
+                  <strong>{single ? 'Details' : p.title}</strong>
                   <span className="badge">{p.category}</span>
                 </div>
                 <div className="muted" style={{ fontSize: '.82rem', marginTop: '.25rem' }}>
@@ -251,13 +265,13 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
                     {[p.age_group, p.location, p.instructor ? `Instructor: ${p.instructor}` : ''].filter(Boolean).join(' · ')}
                   </div>
                 )}
-                {p.description && <p style={{ fontSize: '.85rem', margin: '.4rem 0 0' }}>{p.description}</p>}
+                {!single && p.description && <p style={{ fontSize: '.85rem', margin: '.4rem 0 0' }}>{p.description}</p>}
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '.4rem', borderTop: '1px solid #f1f5f9' }}>
                 <div style={{ fontSize: '.82rem' }}>
                   <strong>{p.fee_amount}</strong> · <span className="muted">{spotsText}</span>
                 </div>
-                {p.status === 'open' ? (
+                {p.status === 'open' ? (!(single && selectedProg) && (
                   <button
                     type="button"
                     className="btn sm primary"
@@ -270,7 +284,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
                     {p.is_full ? 'Join Waitlist' : 'Register'}
                     {' '}<span className="sr-only">for {p.title}</span>
                   </button>
-                ) : (
+                )) : (
                   <span className="badge neutral">Closed</span>
                 )}
               </div>
@@ -297,7 +311,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
             <h3 id="prog-reg-form-heading" tabIndex={-1} style={{ margin: 0, fontSize: '1rem' }}>
               {selectedProg.is_full ? 'Join Waitlist' : 'Register'}: {selectedProg.title} ({selectedProg.fee_amount})
             </h3>
-            <button type="button" className="btn sm" onClick={() => setSelectedProg(null)}>Cancel</button>
+            {!single && <button type="button" className="btn sm" onClick={() => setSelectedProg(null)}>Cancel</button>}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '.55rem' }}>
             <div>

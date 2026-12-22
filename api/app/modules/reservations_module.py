@@ -80,7 +80,7 @@ RESERVATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     ),
     (
         "spot_periods",
-        ["id", "name", "sales_open_at", "starts_at", "ends_at", "price_cents", "hold_minutes", "fields", "waiver_text", "address_required", "attachment_required", "attachment_label", "is_active", "created_at", "pay_later_days", "pay_later_instructions"],
+        ["id", "name", "sales_open_at", "starts_at", "ends_at", "price_cents", "hold_minutes", "fields", "waiver_text", "address_required", "attachment_required", "attachment_label", "is_active", "created_at", "pay_later_days", "pay_later_instructions", "link_name"],
         {"fields"},
         True,
     ),

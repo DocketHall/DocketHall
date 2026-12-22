@@ -25,6 +25,7 @@ const SERVICE_STYLES = {
   records: { color: '#b45309', bg: '#fffbeb', border: '#fde68a' },
   complaints: { color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
   calendar: { color: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
+  reserve: { color: '#0f766e', bg: '#f0fdfa', border: '#99f6e4' },
   communications: { color: '#0d9488', bg: '#f0fdfa', border: '#99f6e4' },
   notices: { color: '#0d9488', bg: '#f0fdfa', border: '#99f6e4' },
   blog: { color: '#c2410c', bg: '#fff7ed', border: '#fed7aa' },
@@ -178,6 +179,14 @@ function renderGlyph(id, size) {
           <rect x="3" y="4" width="18" height="18" rx="2" />
           <path d="M16 2v4M8 2v4M3 10h18" />
           <circle cx="12" cy="15" r="2" />
+        </svg>
+      );
+    case 'reserve':
+      // Ticket
+      return (
+        <svg {...props}>
+          <path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z" />
+          <path d="M15 7v10" strokeDasharray="2 2" />
         </svg>
       );
     case 'alerts':

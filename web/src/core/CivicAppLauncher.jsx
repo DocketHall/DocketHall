@@ -25,6 +25,7 @@ const DEFAULT_PUBLIC_APPS = [
   { id: 'codification', label: 'City Code', href: '/code' },
   { id: 'complaints', label: 'Report an Issue', href: '/complaints' },
   { id: 'calendar', label: 'Calendar', href: '/calendar' },
+  { id: 'reserve', label: 'Rentals', href: '/reserve' },
   { id: 'records', label: 'Records', href: '/records' },
   { id: 'directory', label: 'Directory', href: '/directory' },
   { id: 'blog', label: 'News', href: '/blog' },

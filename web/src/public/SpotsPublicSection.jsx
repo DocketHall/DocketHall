@@ -57,7 +57,7 @@ function wallDay(value) {
 
 const returningFromPayment = () => new URLSearchParams(window.location.search).get('payment') === 'success';
 
-export default function SpotsPublicSection({ me = null, stripeEnabled = false, paymentChecks = 0 }) {
+export default function SpotsPublicSection({ me = null, stripeEnabled = false, paymentChecks = 0, linkName = '' }) {
   // Back from checkout: show no payment form until the payment has been looked up.
   const [confirming] = useState(returningFromPayment);
   const [periods, setPeriods] = useState([]);
@@ -85,7 +85,7 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
   useEffect(() => {
     publicJson(BASE)
       .then((d) => {
-        const list = d?.periods || [];
+        const list = (d?.periods || []).filter((p) => !linkName || p.link_name === linkName);
         setPeriods(list);
         const first = list.find((p) => p.on_sale) || list[0];
         if (first) {
@@ -106,7 +106,7 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
         })
         .catch(() => store(''));
     }
-  }, [paymentChecks]);
+  }, [paymentChecks, linkName]);
 
   const loadLayout = useCallback(() => {
     if (!periodId || !mapId) return;

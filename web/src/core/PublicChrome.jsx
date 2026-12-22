@@ -129,7 +129,8 @@ export function PublicFooter({ branding, onSelectTab, isTabAllowed, features = {
           <h2>Permits &amp; Services</h2>
           <ul>
             {showTab('permits') && <li>{navLink('Permits & Fees', 'permits', '/permits')}</li>}
-            {showTab('calendar') && <li>{navLink(features.reservations?.reservations === false ? 'City Calendar' : 'Facility Reservations', 'calendar', '/calendar')}</li>}
+            {showTab('calendar') && <li>{navLink('City Calendar', 'calendar', '/calendar')}</li>}
+            {showTab('reserve') && <li>{navLink('Reservations & Rentals', 'reserve', '/reserve')}</li>}
             {showTab('forms') && <li>{navLink('Forms & Polls', 'forms', '/forms')}</li>}
             {showTab('blog') && <li>{navLink('News & Blog', 'blog', '/blog')}</li>}
           </ul>

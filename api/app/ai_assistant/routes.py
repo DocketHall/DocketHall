@@ -487,7 +487,7 @@ def _run_ai_command(
             "Always search using your tools and cite the exact Code Section number or document title returned. "
             "Whenever you mention a portal page, directory, calendar, blog post, notice, agenda, permit, complaint, or City Code section, "
             "format it as a clickable Markdown link using the `url` returned by your tools or the standard portal routes: "
-            "[City Directory](/directory), [Calendar](/calendar), [City Code](/code), [Agendas & Minutes](/agendas), "
+            "[City Directory](/directory), [Calendar](/calendar), [Reservations & Rentals](/reserve), [City Code](/code), [Agendas & Minutes](/agendas), "
             "[Permits](/permits), [Complaints](/complaints), [Notices & Bids](/notices), [Blog](/blog), [Photo Gallery](/gallery), "
             "and `[Page Title](/pages/<slug>)` for City Pages."
         )

@@ -27,11 +27,18 @@ import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import ProgramsPublicSection from './ProgramsPublicSection.jsx';
 import SpotsPublicSection from './SpotsPublicSection.jsx';
 import { hasFee, publicJson, startCheckout } from './publicJson.js';
+import { useCheckoutReturn } from './useCheckoutReturn.js';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const kindLabel = (it) => (it.kind === 'meeting' ? 'Mtg' : it.kind === 'reservation' ? 'Booked' : 'Event');
 
-export default function CalendarPublicTab({ me = null, features = {} }) {
+/**
+ * mode "all" is the calendar with everything that can be reserved; "calendar" is the calendar alone,
+ * with a link to the reservation pages; "facility" is the request form for one facility (none when
+ * facilityId is null, which leaves only the status lookup).
+ */
+export default function CalendarPublicTab({ me = null, features = {}, mode = 'all', facilityId = null, onBrowseRentals = null }) {
+  const single = mode === 'facility';
   const initialContact = loadKnownContact(me);
   const [month, setMonth] = useState(() => {
     const d = new Date();
@@ -40,7 +47,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
   const [data, setData] = useState({ facilities: [], items: [], booked_slots: [] });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [facId, setFacId] = useState('');
+  const [facId, setFacId] = useState(facilityId ? String(facilityId) : '');
   const [evDate, setEvDate] = useState('');
   const [rentalMode, setRentalMode] = useState('full_day');
   const [startTime, setStartTime] = useState('09:00');
@@ -56,47 +63,22 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
   const [reqNotes, setReqNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState({ text: '', isError: false });
-  const [paymentsEnabled, setPaymentsEnabled] = useState(false);
-  const [paymentChecks, setPaymentChecks] = useState(0);
-  const [payMsg, setPayMsg] = useState({ text: '', isError: false });
+  const { paymentsEnabled, paymentChecks, payMsg } = useCheckoutReturn(!single);
   const [resLookupNum, setResLookupNum] = useState('');
   const [resLookupRes, setResLookupRes] = useState(null);
   const [resLookupErr, setResLookupErr] = useState('');
   const [resLookupBusy, setResLookupBusy] = useState(false);
-
-  useEffect(() => {
-    fetch('/api/payments/config')
-      .then((r) => (r.ok ? r.json() : {}))
-      .then((d) => setPaymentsEnabled(Boolean(d?.enabled)))
-      .catch(() => {});
-    const params = new URLSearchParams(window.location.search);
-    const sid = params.get('session_id');
-    if (params.get('payment') === 'success' && sid) {
-      publicJson('/api/payments/verify-session', { method: 'POST', body: JSON.stringify({ session_id: sid }) })
-        .then((res) => {
-          setPayMsg(res?.paid
-            ? { text: 'Payment received! Thank you.', isError: false }
-            : { text: 'Your payment is still being processed. Check the status again in a few minutes.', isError: false });
-          window.history.replaceState({}, '', window.location.pathname + window.location.hash);
-        })
-        .catch(() => setPayMsg({
-          text: 'We could not confirm your payment yet. Reload this page to check again before paying a second time.',
-          isError: true,
-        }))
-        .finally(() => setPaymentChecks((n) => n + 1));
-    }
-  }, []);
 
   const loadSeqRef = useRef(0);
   const loadMonth = useCallback(() => {
     const seq = ++loadSeqRef.current;
     setLoading(true);
     setLoadError('');
-    publicJson(`/api/calendar/public?month=${encodeURIComponent(month)}`)
+    publicJson(single ? '/api/calendar/facilities/public' : `/api/calendar/public?month=${encodeURIComponent(month)}`)
       .then((d) => {
         if (seq !== loadSeqRef.current) return;
-        setData(d);
-        const facs = d.facilities || [];
+        const facs = (d.facilities || []).filter((f) => !single || f.id === facilityId);
+        setData(single ? { items: [], booked_slots: d.booked_slots || [], facilities: facs } : d);
         if (facs.length) {
           setFacId((prev) => (prev && facs.some((f) => String(f.id) === String(prev)) ? prev : String(facs[0].id)));
         }
@@ -108,7 +90,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
         setLoadError(err.message);
       })
       .finally(() => { if (seq === loadSeqRef.current) setLoading(false); });
-  }, [month]);
+  }, [month, single, facilityId]);
 
   useEffect(() => { loadMonth(); }, [loadMonth]);
 
@@ -125,7 +107,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
   const cells = [...Array(firstDow).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
   while (cells.length % 7) cells.push(null);
   const weeks = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
-  useResultAnnouncement(month, loading || loadError ? null : `Showing ${monthLabel}`);
+  useResultAnnouncement(month, single || loading || loadError ? null : `Showing ${monthLabel}`);
   const itemsByDay = useMemo(() => {
     const m = {};
     for (const it of data.items || []) {
@@ -197,6 +179,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
           {payMsg.text}
         </div>
       )}
+      {!single && (
       <div className="card">
         <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.75rem' }}>
           <p className="muted" style={{ margin: 0 }}>
@@ -330,10 +313,32 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
           </div>
         )}
       </div>
+      )}
 
-      {features.reservations !== false && (data.facilities || []).length > 0 && (
+      {mode === 'calendar' && onBrowseRentals && (
         <div className="card">
-          <h2 style={{ marginTop: 0 }}>Reserve a City Facility</h2>
+          <h2 style={{ marginTop: 0 }}>Reservations &amp; Rentals</h2>
+          <p className="muted">See what the city rents and book it online.</p>
+          <a className="btn primary" href="/reserve" onClick={(e) => { e.preventDefault(); onBrowseRentals(); }}>
+            Browse reservations &amp; rentals
+          </a>
+        </div>
+      )}
+
+      {single && loadError && (
+        <div role="alert" className="error-msg">
+          The request form could not be loaded: {loadError}{' '}
+          <button type="button" className="btn sm" onClick={loadMonth}>Try Again</button>
+        </div>
+      )}
+
+      {features.reservations !== false && (single || (mode === 'all' && (data.facilities || []).length > 0)) && (
+        <div className="card">
+          {single && !selectedFac ? null : (
+          <>
+          <h2 style={{ marginTop: 0 }}>{single ? 'Request this facility' : 'Reserve a City Facility'}</h2>
+          {!single && (
+          <>
           <div className="table-scroll" role="region" tabIndex={0} aria-label="Facility rental comparison" style={{ marginBottom: '1rem' }}>
             <table aria-label="Facility rental comparison">
               <thead>
@@ -369,6 +374,8 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
           <p className="muted" style={{ marginTop: 0 }}>
             Click a date on the calendar above or choose a date below to request a reservation.
           </p>
+          </>
+          )}
           <form onSubmit={handleReserve} style={{ display: 'grid', gap: '.75rem' }}>
             <div className="row">
               <div className="field" style={{ flex: 2, minWidth: 'min(100%, 220px)' }}>
@@ -415,7 +422,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
                   {selectedFac.deposit_amount ? ` + ${selectedFac.deposit_amount} deposit` : ''}
                   {selectedFac.capacity ? ` · Capacity: ${selectedFac.capacity}` : ''}
                 </div>
-                {selectedFac.description && <div className="muted">{selectedFac.description}</div>}
+                {!single && selectedFac.description && <div className="muted">{selectedFac.description}</div>}
                 {selectedFac.rules && <div className="muted" style={{ marginTop: 2 }}>Rules: {selectedFac.rules}</div>}
               </div>
             )}
@@ -469,6 +476,8 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
             />
             {msg.text && !msg.isError && <div className="ok-msg" role="status">{msg.text}</div>}
           </form>
+          </>
+          )}
 
           <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0', maxWidth: 680 }}>
             <h3 style={{ fontSize: '.92rem', margin: '0 0 .4rem' }}>Check Existing Reservation Status</h3>
@@ -539,8 +548,8 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
         </div>
       )}
 
-      {features.spot_reservations !== false && <SpotsPublicSection me={me} stripeEnabled={paymentsEnabled} paymentChecks={paymentChecks} />}
-      {features.programs !== false && <ProgramsPublicSection me={me} stripeEnabled={paymentsEnabled} />}
+      {mode === 'all' && features.spot_reservations !== false && <SpotsPublicSection me={me} stripeEnabled={paymentsEnabled} paymentChecks={paymentChecks} />}
+      {mode === 'all' && features.programs !== false && <ProgramsPublicSection me={me} stripeEnabled={paymentsEnabled} />}
     </div>
   );
 }

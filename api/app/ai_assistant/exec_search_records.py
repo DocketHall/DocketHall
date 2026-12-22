@@ -357,6 +357,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
                 "portal_links": {
                     "directory": "/directory",
                     "calendar": "/calendar",
+                    "reservations": "/reserve",
                     "agendas": "/agendas",
                     "code": "/code",
                     "permits": "/permits",
