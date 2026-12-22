@@ -73,11 +73,18 @@ def _baseline(api_client):
     return Baseline()
 
 
+_started = None
+
+
 @pytest.fixture(autouse=True)
 def _isolated_database(request):
-    """Every database test starts from a freshly installed city, whatever ran before it."""
+    """Every test starts from a freshly installed city, whatever ran before it."""
+    global _started
     if "api_app" in request.fixturenames:
-        request.getfixturevalue("_baseline").restore()
+        _started = request.getfixturevalue("_baseline")
+    # Also before tests that do not ask for the database: some code they call reads settings from it.
+    if _started:
+        _started.restore()
 
 
 @pytest.fixture()
@@ -105,6 +112,7 @@ def anon_client(api_client, api_app):
 def applicant_client(api_client, api_app):
     """Authenticated TestClient registered as a low-privilege applicant user."""
     import uuid
+
     from fastapi.testclient import TestClient  # noqa: WPS433
 
     uname = f"test_applicant_{uuid.uuid4().hex[:8]}"

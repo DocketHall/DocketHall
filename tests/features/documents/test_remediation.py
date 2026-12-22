@@ -1,0 +1,587 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Remediation."""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import builtins
+import io
+import shutil
+import sys
+import threading
+import types
+import unittest
+from contextlib import nullcontext
+from unittest import mock
+from unittest.mock import MagicMock, patch
+
+import pymupdf
+import pytest
+import app.agendas  # noqa: F401, I001 - first, because app.pdf_remediate and app.agendas import each other
+from app import pdf_companions, pdf_remediate
+from app.codification_parser import ocr_and_clean
+from app.db import pool
+from fastapi import HTTPException
+from PIL import Image, ImageDraw, ImageFont
+from pypdf import PdfWriter
+from reportlab.pdfgen import canvas
+
+from tests.support.paths import REPO
+
+
+def _make_bare_pdf(pages: list[str]) -> bytes:
+    """Generate a multi-page PDF with selectable text but no Title, Lang, DisplayDocTitle, or Outlines."""
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf)
+    for text in pages:
+        c.drawString(72, 720, text)
+        c.showPage()
+    c.save()
+    return buf.getvalue()
+
+def scanned_pdf(*pages: str) -> bytes:
+    font = ImageFont.load_default(size=30)
+    images = []
+    for text in pages:
+        img = Image.new("RGB", (1100, 600), "white")
+        ImageDraw.Draw(img).text((50, 80), text, fill="black", font=font)
+        images.append(img)
+    buf = io.BytesIO()
+    images[0].save(buf, format="PDF", save_all=True, append_images=images[1:], resolution=130)
+    return buf.getvalue()
+
+def pdf_text(raw: bytes) -> list[str]:
+    with pymupdf.open(stream=raw, filetype="pdf") as doc:
+        return [page.get_text() for page in doc]
+
+def fake_extract(text, unread=()):
+    return lambda *a, **kw: {"pages_text": [text], "unread_pages": list(unread), "warnings": []}
+
+def text_pdf(text: str, lang: str = "") -> bytes:
+    doc = pymupdf.open()
+    doc.new_page().insert_text((60, 80), text)
+    if lang:
+        doc.set_language(lang)
+    return doc.tobytes()
+
+REASON = "Test upload of an untagged file"
+
+CHECKLIST = {
+    "numbers_dates_checked": True, "headings_tables_order_checked": True, "alt_text_checked": True,
+    "keep_pdf_reason": "Signed original that cannot be re-created",
+}
+
+def attach(client, notice_id, pdf):
+    res = client.post(
+        f"/api/notices/{notice_id}/attachment",
+        files={"file": ("notice.pdf", pdf, "application/pdf")},
+        data={"override_reason": REASON},
+    )
+    assert res.status_code == 200, res.text
+
+@pytest.fixture
+def notice(admin_client):
+    res = admin_client.post(
+        "/api/notices",
+        json={"title": "Hearing", "category": "public_notice", "body": "Hearing.", "is_published": True},
+    )
+    assert res.status_code in (200, 201), res.text
+    nid = res.json()["id"]
+    attach(admin_client, nid, text_pdf("The hearing on water rates is on March 3."))
+    yield nid
+    with pool.connection() as conn:
+        conn.execute("DELETE FROM accessible_html_companions WHERE source_type = 'notice' AND source_id = %s", (nid,))
+    admin_client.delete(f"/api/notices/{nid}")
+
+def companion(nid):
+    with pool.connection() as conn:
+        return conn.execute(
+            "SELECT status, source_sha256, source_object_key FROM accessible_html_companions "
+            "WHERE source_type = 'notice' AND source_id = %s",
+            (nid,),
+        ).fetchone()
+
+def save(client, nid, **extra):
+    return client.put(f"/api/pdf/companions/notice/{nid}", json={"title": "Hearing", "html_content": "<p>March 3</p>", **extra})
+
+def approve(client, nid, **extra):
+    return client.post(f"/api/pdf/companions/notice/{nid}/approve", json={**CHECKLIST, **extra})
+
+REPO_ROOT = REPO
+
+API_ROOT = REPO_ROOT / "api"
+
+ROOT = REPO
+
+
+def test_pdf_remediate_and_accessible_html(admin_client):
+    raw_pdf = _make_bare_pdf([
+        "Page one municipal budget overview with sufficient selectable text.",
+        "Page two capital projects summary with sufficient selectable text.",
+    ])
+
+    res = admin_client.post(
+        "/api/pdf/remediate",
+        data={"title": "Annual Budget 2026", "language": "en-US", "run_ocr": "false"},
+        files={"file": ("budget.pdf", raw_pdf, "application/pdf")},
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["after"]["score"] > body["before"]["score"]
+    after_checks = {c["id"]: c["status"] for c in body["after"]["checks"]}
+    assert after_checks["title"] == "pass"
+    assert after_checks["language"] == "pass"
+    assert after_checks["bookmarks"] == "pass"
+    assert after_checks["text"] == "pass"
+    decoded = base64.b64decode(body["pdf_base64"])
+    assert decoded.startswith(b"%PDF-")
+
+    html_res = admin_client.post(
+        "/api/pdf/accessible-html",
+        data={"title": "Annual Budget 2026"},
+        files={"file": ("budget.pdf", raw_pdf, "application/pdf")},
+    )
+    assert html_res.status_code == 200, html_res.text
+    html_body = html_res.json()
+    assert html_body["page_count"] == 2
+    assert "Annual Budget 2026" in html_body["html"]
+    assert "municipal budget overview" in html_body["html"]
+
+
+def test_site_wide_pdf_audit_and_in_place_remediation(admin_client, applicant_client, anon_client):
+    assert anon_client.get("/api/pdf/audit").status_code == 401
+    assert applicant_client.get("/api/pdf/audit").status_code == 403
+
+    # Create a city notice and attach a bare PDF lacking accessibility metadata
+    notice = admin_client.post(
+        "/api/notices",
+        json={
+            "title": "Public Hearing Water Rates",
+            "category": "public_notice",
+            "body": "Notice of public hearing.",
+            "is_published": True,
+        },
+    )
+    assert notice.status_code in (200, 201), notice.text
+    nid = notice.json()["id"]
+
+    bare = _make_bare_pdf(["Public hearing notice regarding municipal water rates and schedule."])
+    blocked = admin_client.post(
+        f"/api/notices/{nid}/attachment",
+        files={"file": ("hearing_notice.pdf", bare, "application/pdf")},
+    )
+    assert blocked.status_code == 422, blocked.text
+
+    att = admin_client.post(
+        f"/api/notices/{nid}/attachment",
+        files={"file": ("hearing_notice.pdf", bare, "application/pdf")},
+        data={"override_reason": "Uploading bare PDF for remediation test"},
+    )
+    assert att.status_code == 200, att.text
+
+    audit = admin_client.get("/api/pdf/audit?module=City+Notices")
+    assert audit.status_code == 200, audit.text
+    items = [it for it in audit.json()["items"] if it["source_type"] == "notice" and it["source_id"] == nid]
+    assert len(items) == 1
+    before_score = items[0]["score"]
+
+    rem = admin_client.post(
+        "/api/pdf/audit/remediate",
+        json={"source_type": "notice", "source_id": nid, "title": "Public Hearing Water Rates", "run_ocr": False},
+    )
+    assert rem.status_code == 200, rem.text
+    assert rem.json()["after"]["score"] > before_score
+
+    html_view = admin_client.get(f"/api/pdf/audit/notice/{nid}/html")
+    assert html_view.status_code == 200, html_view.text
+    assert "municipal water rates" in html_view.json()["html"]
+
+
+# ------------------------------------------------------------------ remediation
+@pytest.mark.skipif(not shutil.which("tesseract"), reason="tesseract binary not installed")
+def test_remediation_makes_every_scanned_page_searchable(admin_client):
+    import base64
+
+    pdf = scanned_pdf("Budget hearing notice", "Sidewalk repair notice", "Library closing notice")
+    res = admin_client.post("/api/pdf/remediate", files={"file": ("scan.pdf", pdf, "application/pdf")})
+    assert res.status_code == 200, res.text
+    pages = pdf_text(base64.b64decode(res.json()["pdf_base64"]))
+    assert "Budget" in pages[0] and "Sidewalk" in pages[1] and "Library" in pages[2]
+    assert any("page(s) 1-3" in a for a in res.json()["actions_taken"])
+
+
+def test_long_ocr_text_is_shrunk_to_fit_and_never_dropped(monkeypatch):
+    text = " ".join(f"word{n}" for n in range(3000))
+    monkeypatch.setattr(pdf_remediate, "extract_pdf_document", fake_extract(text))
+    out, added, missing = pdf_remediate._apply_ocr_text_layer(scanned_pdf("x"))
+    assert (added, missing) == ([1], [])
+    assert "word0" in pdf_text(out)[0] and "word2999" in pdf_text(out)[0]
+
+
+def test_ocr_layer_is_not_claimed_when_text_cannot_be_added(monkeypatch):
+    monkeypatch.setattr(pdf_remediate, "extract_pdf_document", fake_extract("word " * 200_000))
+    _, _, _, actions = pdf_remediate.remediate_pdf_bytes(scanned_pdf("x"))
+    assert not any("Added searchable" in a for a in actions)
+    assert any("Page(s) 1 still have no readable text" in a for a in actions)
+
+
+def test_remediation_keeps_the_documents_own_language():
+    from pypdf import PdfReader
+
+    def lang(raw, **kw):
+        out = pdf_remediate.remediate_pdf_bytes(raw, run_ocr=False, **kw)[0]
+        return PdfReader(io.BytesIO(out)).root_object["/Lang"]
+
+    spanish = text_pdf("Aviso de audiencia", lang="es")
+    declared = PdfReader(io.BytesIO(spanish)).root_object["/Lang"]
+    assert declared.lower().startswith("es")
+    assert lang(spanish) == declared
+    assert lang(text_pdf("Hearing")) == "en-US"
+    assert lang(spanish, language="fr") == "fr"
+
+
+def test_remediation_does_not_strip_tags():
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import BooleanObject, DictionaryObject, NameObject
+
+    writer = PdfWriter(clone_from=PdfReader(io.BytesIO(text_pdf("Tagged document"))))
+    writer._root_object[NameObject("/MarkInfo")] = DictionaryObject({NameObject("/Marked"): BooleanObject(True)})
+    writer._root_object[NameObject("/StructTreeRoot")] = DictionaryObject({NameObject("/Type"): NameObject("/StructTreeRoot")})
+    buf = io.BytesIO()
+    writer.write(buf)
+    _, before, after, _ = pdf_remediate.remediate_pdf_bytes(buf.getvalue(), title="Tagged", run_ocr=False)
+    assert before["is_tagged"] and after["is_tagged"]
+
+
+# ------------------------------------------------------------------ accessible versions
+def test_replacing_a_pdf_retires_its_accessible_version(admin_client, anon_client, notice):
+    view = admin_client.get(f"/api/pdf/audit/notice/{notice}/html").json()
+    # A client-supplied object key is not trusted
+    saved = save(admin_client, notice, source_sha256=view["source_sha256"], source_object_key="made/up.pdf")
+    assert saved.status_code == 200, saved.text
+    assert companion(notice)[1] == view["source_sha256"]
+    assert companion(notice)[2] != "made/up.pdf"
+    assert approve(admin_client, notice, expected_updated_at=saved.json()["updated_at"]).status_code == 200
+    public = f"/api/pdf/public/companions/notice/{notice}?format=json"
+    assert anon_client.get(public).status_code == 200
+
+    attach(admin_client, notice, text_pdf("The hearing has moved to April 9."))
+    assert companion(notice)[0] == "stale"
+    assert anon_client.get(public).status_code == 404
+
+    # Neither saving the old conversion nor approving the old version brings it back
+    assert save(admin_client, notice, source_sha256=view["source_sha256"]).status_code == 409
+    assert approve(admin_client, notice).status_code == 409
+    assert companion(notice)[0] == "stale"
+
+
+def test_versions_without_a_hash_go_stale_when_the_pdf_changes(admin_client, notice):
+    save(admin_client, notice)
+    with pool.connection() as conn:
+        conn.execute("UPDATE accessible_html_companions SET source_sha256 = '', status = 'approved' WHERE source_id = %s", (notice,))
+        assert pdf_companions.mark_companion_stale_if_changed(conn, "notice", notice, "newhash") is True
+
+
+def test_approval_covers_only_the_version_that_was_read(admin_client, notice):
+    first = save(admin_client, notice).json()
+    save(admin_client, notice, html_content="<p>Different text</p>")
+    assert approve(admin_client, notice, expected_updated_at=first["updated_at"]).status_code == 409
+    assert companion(notice)[0] == "draft"
+
+
+def test_accessible_version_needs_a_stored_pdf(admin_client):
+    assert save(admin_client, 99999999).status_code == 404
+
+
+def test_startup_confirms_or_retires_versions_without_a_hash(admin_client, notice):
+    digest = save(admin_client, notice).json()["source_sha256"]
+    approve(admin_client, notice)
+
+    def reset(key_sql):
+        with pool.connection() as conn:
+            conn.execute(
+                f"UPDATE accessible_html_companions SET source_sha256 = '', status = 'approved', source_object_key = {key_sql} "
+                "WHERE source_type = 'notice' AND source_id = %s",
+                (notice,),
+            )
+
+    reset("source_object_key")
+    pdf_companions.bootstrap()
+    assert companion(notice)[:2] == ("approved", digest)
+
+    reset("'notices/older-file.pdf'")
+    pdf_companions.bootstrap()
+    assert companion(notice)[:2] == ("stale", "")
+    pdf_companions.bootstrap()
+    assert companion(notice)[:2] == ("stale", "")
+
+
+# ------------------------------------------------------------------ audit list and requests
+def test_audit_pages_reach_every_document(admin_client, notice):
+    extra = []
+    for _ in range(2):
+        nid = admin_client.post(
+            "/api/notices", json={"title": "Extra", "category": "public_notice", "body": "x", "is_published": True}
+        ).json()["id"]
+        attach(admin_client, nid, text_pdf("Another notice"))
+        extra.append(nid)
+    try:
+        for status in ("all", "non_compliant"):
+            seen, offset = set(), 0
+            while offset is not None:
+                out = admin_client.get(
+                    "/api/pdf/audit", params={"module": "City Notices", "status": status, "limit": 1, "offset": offset}
+                ).json()
+                seen |= {it["source_id"] for it in out["items"]}
+                assert out["summary"]["total_available"] >= 3
+                offset = out["summary"]["next_offset"]
+            assert {notice, *extra} <= seen
+    finally:
+        for nid in extra:
+            admin_client.delete(f"/api/notices/{nid}")
+
+
+def test_changing_a_request_status_keeps_its_note(admin_client, anon_client):
+    req = anon_client.post("/api/pdf/public/remediation-requests", json={"document_title": "Budget"}).json()
+    url = f"/api/pdf/remediation-requests/{req['id']}"
+    admin_client.patch(url, json={"status": "in_progress", "resolution_note": "Called the resident."})
+    assert admin_client.patch(url, json={"status": "fulfilled"}).json()["resolution_note"] == "Called the resident."
+    assert admin_client.patch(url, json={"status": "fulfilled", "resolution_note": ""}).json()["resolution_note"] == ""
+
+
+class RemediationTests(unittest.TestCase):
+    def test_pdf_ocr_endpoints_enforce_concurrency_cap(self):
+        from app import pdf_remediate
+        from fastapi import HTTPException
+
+        class _FakeUpload:
+            filename = "scan.pdf"
+
+            async def read(self, n=-1):
+                return b"%PDF-1.4\n%%EOF"
+
+        zero_sem = threading.Semaphore(0)
+        with mock.patch.object(pdf_remediate, "_PDF_OCR_SEMAPHORE", zero_sem):
+            with self.assertRaises(HTTPException) as ctx1:
+                asyncio.run(pdf_remediate.remediate_uploaded_pdf(file=_FakeUpload(), _={"username": "staff"}))
+            self.assertEqual(ctx1.exception.status_code, 429)
+
+            with self.assertRaises(HTTPException) as ctx2:
+                asyncio.run(pdf_remediate.convert_uploaded_pdf_to_html(file=_FakeUpload(), _={"username": "staff"}))
+            self.assertEqual(ctx2.exception.status_code, 429)
+
+    def test_pdf_remediate_tenant_key_guard(self):
+        from app.pdf_remediate import _is_key_in_current_tenant
+        from app.tenancy import tenant_context
+
+        with tenant_context("default", "public"):
+            self.assertTrue(_is_key_in_current_tenant("agendas/1/doc.pdf"))
+            self.assertFalse(_is_key_in_current_tenant("tenants/city_a/agendas/1/doc.pdf"))
+            self.assertFalse(_is_key_in_current_tenant(""))
+
+        with tenant_context("city_a", "tenant_city_a"):
+            self.assertTrue(_is_key_in_current_tenant("tenants/city_a/agendas/1/doc.pdf"))
+            self.assertFalse(_is_key_in_current_tenant("tenants/city_b/agendas/1/doc.pdf"))
+            self.assertFalse(_is_key_in_current_tenant("agendas/1/doc.pdf"))
+
+    def test_pdf_audit_skips_disabled_modules_and_resolve_returns_404(self):
+        if str(API_ROOT) not in sys.path:
+            pass
+        from app import pdf_remediate
+        from fastapi import HTTPException
+
+        executed_sql: list[str] = []
+
+        class _FakeConn:
+            def transaction(self):
+                from contextlib import nullcontext
+                return nullcontext()
+
+            def execute(self, q, params=()):
+                s = str(q)
+                executed_sql.append(s)
+                res = MagicMock()
+                if "FROM repository_files" in s:
+                    res.fetchall.return_value = [(7, "records/file.pdf", "Record PDF", "file.pdf")]
+                else:
+                    res.fetchall.return_value = [(1, "agendas/doc.pdf", "Agenda Doc", "doc.pdf")]
+                return res
+
+        def _only_records(mod_id: str) -> bool:
+            return mod_id == "records"
+
+        with (
+            patch.object(pdf_remediate, "is_module_enabled", side_effect=_only_records),
+            patch.object(pdf_remediate, "get_current_tenant_slug", return_value="default"),
+        ):
+            targets = pdf_remediate._collect_audit_targets(_FakeConn())
+        self.assertEqual(len(targets), 1)
+        self.assertEqual(targets[0]["source_type"], "record")
+        self.assertTrue(all("FROM agenda_documents" not in q and "FROM city_notices" not in q for q in executed_sql))
+
+        class _BoomConn:
+            def execute(self, *args, **kwargs):
+                raise AssertionError("DB must not be queried for disabled module")
+
+        with patch.object(pdf_remediate, "is_module_enabled", return_value=False):
+            with self.assertRaises(HTTPException) as ctx:
+                pdf_remediate._resolve_single_target(_BoomConn(), "agenda_document", 1)
+            self.assertEqual(ctx.exception.status_code, 404)
+            self.assertIn("disabled", ctx.exception.detail.lower())
+
+    def test_check_agenda_document_pdf_compliance_imports_view_document_as_pdf(self):
+        if str(API_ROOT) not in sys.path:
+            pass
+        from app.agendas import item_documents
+        from app.agendas import packets_and_comments as pac
+
+        fake_resp = MagicMock(body=b"%PDF-1.4 fake")
+        with (
+            patch.object(item_documents, "view_document_as_pdf", return_value=fake_resp) as view_mock,
+            patch.object(pac, "check_pdf_compliance", return_value={"compliant": True}) as chk_mock,
+        ):
+            res = pac.check_agenda_document_pdf_compliance(1, 2, {"username": "clerk"})
+        self.assertEqual(res, {"compliant": True})
+        view_mock.assert_called_once_with(1, 2, {"username": "clerk"})
+        chk_mock.assert_called_once_with(b"%PDF-1.4 fake", "document_2.pdf")
+
+    @pytest.mark.usefixtures("api_app")  # reads which modules are on
+    def test_collect_audit_targets_skips_undefined_table_and_fails_closed_on_other_errors(self):
+        from app import pdf_remediate
+        from psycopg.errors import UndefinedTable
+
+        class _FakeResult:
+            def __init__(self, rows):
+                self._rows = rows
+
+            def fetchall(self):
+                return self._rows
+
+        class _FakeConn:
+            def __init__(self, fail_unexpected: bool = False):
+                self.fail_unexpected = fail_unexpected
+
+            def transaction(self):
+                return nullcontext()
+
+            def execute(self, sql, params=None):
+                if "FROM agenda_documents" in sql:
+                    if self.fail_unexpected:
+                        raise RuntimeError("db error")
+                    raise UndefinedTable("missing table")
+                if "FROM agendas" in sql:
+                    return _FakeResult([(1, "agendas/pkt.pdf", "Meeting", "packet.pdf")])
+                return _FakeResult([])
+
+        targets = pdf_remediate._collect_audit_targets(_FakeConn(fail_unexpected=False))
+        self.assertTrue(any(t["object_key"] == "agendas/pkt.pdf" for t in targets))
+
+        with self.assertRaises(RuntimeError):
+            pdf_remediate._collect_audit_targets(_FakeConn(fail_unexpected=True))
+
+    def test_pdf_remediate_rejects_over_500_pages_before_ocr(self):
+        from app import pdf_remediate
+
+        writer = PdfWriter()
+        for _ in range(501):
+            writer.add_blank_page(width=72, height=72)
+        buf = io.BytesIO()
+        writer.write(buf)
+
+        with patch.object(pdf_remediate, "_apply_ocr_text_layer") as mock_ocr:
+            with self.assertRaises(HTTPException) as ctx:
+                pdf_remediate.remediate_pdf_bytes(buf.getvalue())
+            self.assertEqual(ctx.exception.status_code, 413)
+            mock_ocr.assert_not_called()
+
+    def test_pdf_endpoints_require_staff_permission_not_denylist(self):
+        from app import auth
+
+        dep = auth.require_permission("agendas.manage", "settings.manage")
+        for role in ("council_member", "non_admin_staff", "applicant", "read_only", "future_role"):
+            user = {"username": "u1", "role": role, "permissions": auth.effective_permissions(role)}
+            with patch("app.auth.current_user", return_value=user):
+                with self.assertRaises(HTTPException) as ctx:
+                    dep(MagicMock())
+                self.assertEqual(ctx.exception.status_code, 403, f"Role {role} should be rejected")
+
+        for role in ("admin", "admin_staff"):
+            user = {"username": "staff1", "role": role, "permissions": auth.effective_permissions(role)}
+            with patch("app.auth.current_user", return_value=user):
+                res = dep(MagicMock())
+                self.assertEqual(res["role"], role)
+
+        for rel in ("api/app/pdf_check.py", "api/app/pdf_remediate.py"):
+            src = (ROOT / rel).read_text(encoding="utf-8")
+            self.assertNotIn('user.get("role") in ("applicant", "read_only")', src)
+            self.assertIn('require_permission("agendas.manage", "settings.manage")', src)
+
+    def test_per_tenant_concurrency_limiter_isolates_tenants(self):
+        from app.pdf_check import _TenantConcurrencyLimiter
+
+        limiter = _TenantConcurrencyLimiter(1)
+        self.assertTrue(limiter.acquire("tenant_a"))
+        self.assertFalse(limiter.acquire("tenant_a"))
+        # Second tenant is unaffected by tenant_a's saturated slot
+        self.assertTrue(limiter.acquire("tenant_b"))
+        limiter.release("tenant_a")
+        limiter.release("tenant_b")
+        self.assertTrue(limiter.acquire("tenant_a"))
+        limiter.release("tenant_a")
+
+    def test_malformed_and_encrypted_pdfs_return_400(self):
+        from app import pdf_remediate
+
+        corrupt_pdf = b"%PDF-1.7\n%corrupt-body-not-valid"
+        with self.assertRaises(HTTPException) as ctx1:
+            pdf_remediate.remediate_pdf_bytes(corrupt_pdf)
+        self.assertEqual(ctx1.exception.status_code, 400)
+        self.assertIn("Unable to parse PDF", ctx1.exception.detail)
+
+        with self.assertRaises(HTTPException) as ctx2:
+            pdf_remediate.pdf_to_accessible_html(corrupt_pdf)
+        self.assertEqual(ctx2.exception.status_code, 400)
+        self.assertIn("Unable to parse PDF", ctx2.exception.detail)
+
+        writer = PdfWriter()
+        writer.add_blank_page(width=72, height=72)
+        writer.encrypt("secret")
+        enc_buf = io.BytesIO()
+        writer.write(enc_buf)
+        with self.assertRaises(HTTPException) as ctx3:
+            pdf_remediate.pdf_to_accessible_html(enc_buf.getvalue())
+        self.assertEqual(ctx3.exception.status_code, 400)
+        self.assertIn("Encrypted", ctx3.exception.detail)
+
+    def test_pypdf_fallback_enforces_1000_page_limit(self):
+        fake_reader = types.SimpleNamespace(pages=[object()] * 1001)
+        fake_pypdf = types.SimpleNamespace(PdfReader=lambda _bio: fake_reader)
+        real_import = builtins.__import__
+
+        def _no_fitz_import(name, *args, **kwargs):
+            if name == "pymupdf":
+                raise ImportError("no pymupdf")
+            return real_import(name, *args, **kwargs)
+
+        with (
+            patch.object(builtins, "__import__", side_effect=_no_fitz_import),
+            patch.dict(sys.modules, {"pypdf": fake_pypdf}),
+            self.assertRaises(ValueError) as ctx,
+        ):
+            ocr_and_clean.extract_pdf_document(b"%PDF-1.4", enable_ocr=False)
+        self.assertIn("1000", str(ctx.exception))

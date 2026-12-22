@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import psycopg
 from psycopg import sql
 
 # Triggers note which tables were written to, so a reset touches only those. The notes live in their
@@ -26,7 +27,7 @@ _TRACKING = """
 DROP SCHEMA IF EXISTS testkit CASCADE;
 CREATE SCHEMA testkit;
 CREATE TABLE testkit.touched (name text NOT NULL);
-CREATE FUNCTION testkit.note() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION testkit.note() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $$
 BEGIN
     INSERT INTO testkit.touched VALUES (TG_TABLE_NAME);
     RETURN NULL;
@@ -38,15 +39,18 @@ class Baseline:
     """Remembers every table once, then undoes only what a test changed."""
 
     def __init__(self) -> None:
-        from app.db import pool
+        from app.db import conninfo
 
-        self._pool = pool
+        # Its own login: the app gives up the superuser rights that skipping foreign keys needs.
+        self._conn = psycopg.connect(conninfo(), autocommit=True)
+        # By column name, because a test may rebuild a column and so change the order.
         self._rows: dict[str, list[str]] = {}
-        with pool.connection() as conn:
+        with self._conn.transaction():
+            conn = self._conn
             conn.execute(_TRACKING)
             for name in self._tables(conn):
                 table = sql.Identifier(name)
-                self._rows[name] = [r[0] for r in conn.execute(sql.SQL("SELECT t::text FROM {} t").format(table))]
+                self._rows[name] = [r[0] for r in conn.execute(sql.SQL("SELECT to_json(t)::text FROM {} t").format(table))]
                 conn.execute(
                     sql.SQL(
                         "CREATE TRIGGER testkit_note AFTER INSERT OR UPDATE OR DELETE OR TRUNCATE ON {} "
@@ -64,7 +68,8 @@ class Baseline:
         return {r[0] for r in conn.execute("SELECT nspname FROM pg_namespace WHERE nspname !~ '^pg_'")}
 
     def restore(self) -> None:
-        with self._pool.connection() as conn:
+        with self._conn.transaction():
+            conn = self._conn
             for schema in self._list_schemas(conn) - self._schemas:
                 conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
             touched = {r[0] for r in conn.execute("SELECT DISTINCT name FROM testkit.touched")}
@@ -76,5 +81,5 @@ class Baseline:
                 table = sql.Identifier(name)
                 conn.execute(sql.SQL("DELETE FROM {}").format(table))
                 for row in self._rows[name]:
-                    conn.execute(sql.SQL("INSERT INTO {t} SELECT (%s::{t}).*").format(t=table), (row,))
+                    conn.execute(sql.SQL("INSERT INTO {t} SELECT * FROM json_populate_record(NULL::{t}, %s::json)").format(t=table), (row,))
             conn.execute("DELETE FROM testkit.touched")
