@@ -1,0 +1,179 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Starting an online payment: who may pay for what, and what Stripe is asked to charge."""
+
+import pytest
+
+from tests.support.payments import make_bill, make_permit, make_registration, make_reservation, ok, sql
+
+
+@pytest.fixture()
+def stripe(monkeypatch):
+    """Online payments switched on. Returns the forms sent to Stripe."""
+    from app import payments
+
+    forms = []
+
+    def request(method, path, key, form_data=None, **_):
+        forms.append(form_data)
+        return {"id": "cs_test_1", "url": "https://checkout.stripe.com/c/1"}
+
+    monkeypatch.setenv("APP_BASE_URL", "https://city.example")
+    monkeypatch.setattr(payments, "_get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
+    monkeypatch.setattr(payments, "_stripe_request", request)
+    return forms
+
+
+def checkout(client, item_type, item_id, reference=""):
+    return client.post(
+        "/api/payments/checkout", json={"item_type": item_type, "item_id": item_id, "reference_number": reference}
+    )
+
+
+def refused(res, status, words):
+    assert res.status_code == status, res.text
+    assert words in res.json()["detail"]
+
+
+def disable(monkeypatch, *modules):
+    from app.payments import stripe_routes
+
+    monkeypatch.setattr(stripe_routes, "is_module_enabled", lambda m: m not in modules)
+
+
+def test_checkout_charges_only_what_is_still_owed(admin_client, anon_client, stripe):
+    bill = make_bill(admin_client)
+    ok(admin_client.post(f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": "30.00", "payment_method": "cash"}))
+    assert ok(checkout(anon_client, "bill", bill["id"], bill["reference_number"]))["session_id"] == "cs_test_1"
+    form = stripe[0]
+    assert form["line_items[0][price_data][unit_amount]"] == "7000"
+    assert form["line_items[0][price_data][currency]"] == "usd"
+    assert (form["metadata[item_type]"], form["metadata[item_id]"]) == ("bill", str(bill["id"]))
+    assert form["success_url"].startswith("https://city.example/")
+
+
+@pytest.mark.parametrize(("status", "words"), [
+    ("paid", "already paid"), ("waived", "waived"), ("rolled_over", "rolled over"),
+    ("certified_to_tax", "certified to county"), ("refunded", "refunded"),
+])
+def test_a_settled_bill_cannot_be_paid(admin_client, stripe, status, words):
+    bill = make_bill(admin_client)
+    sql("UPDATE municipal_bills SET payment_status = %s WHERE id = %s", status, bill["id"])
+    refused(checkout(admin_client, "bill", bill["id"]), 400, words)
+    assert not stripe
+
+
+@pytest.mark.parametrize("make", ["bill", "reservation", "program_registration"])
+def test_a_stranger_needs_the_reference_number(admin_client, anon_client, applicant_client, stripe, make):
+    if make == "bill":
+        item = make_bill(admin_client)
+        number = item["reference_number"]
+    else:
+        item = make_reservation() if make == "reservation" else make_registration(admin_client, anon_client)
+        number = item["number"]
+    for client in (anon_client, applicant_client):  # signing in alone proves nothing
+        refused(checkout(client, make, item["id"]), 404, "not found")
+        refused(checkout(client, make, item["id"], "WRONG-1"), 404, "not found")
+    assert not stripe
+    ok(checkout(anon_client, make, item["id"], number.lower()))
+
+
+def test_the_verified_owner_needs_no_reference_number(applicant_client, stripe):
+    me = ok(applicant_client.get("/api/me"))
+    item = make_reservation(email=me["email"])
+    refused(checkout(applicant_client, "reservation", item["id"]), 404, "not found")
+    sql("UPDATE users SET email_verified = TRUE WHERE username = %s RETURNING id", me["username"])
+    ok(checkout(applicant_client, "reservation", item["id"]))
+
+
+@pytest.mark.parametrize(("status", "payment_status", "words"), [
+    ("approved", "waived", "waived"), ("approved", "paid", "already paid"), ("cancelled", "unpaid", "cancelled"),
+    ("declined", "unpaid", "declined"), ("pending", "unpaid", "approved by staff"),
+])
+def test_a_reservation_must_be_approved_and_owed(admin_client, stripe, status, payment_status, words):
+    item = make_reservation(status=status, payment_status=payment_status)
+    refused(checkout(admin_client, "reservation", item["id"]), 400, words)
+    assert not stripe
+
+
+@pytest.mark.parametrize(("status", "payment_status", "words"), [
+    ("confirmed", "waived", "waived"), ("confirmed", "paid", "already paid"), ("cancelled", "unpaid", "cancelled"),
+    ("declined", "unpaid", "declined"), ("waitlisted", "unpaid", "Waitlisted"),
+])
+def test_a_registration_must_be_confirmed_and_owed(admin_client, anon_client, stripe, status, payment_status, words):
+    item = make_registration(admin_client, anon_client, status=status, payment_status=payment_status)
+    refused(checkout(admin_client, "program_registration", item["id"]), 400, words)
+    assert not stripe
+
+
+def test_only_the_applicant_or_permit_staff_can_pay_a_permit(admin_client, applicant_client, anon_client, stripe):
+    permit = make_permit(admin_client, applicant_client)
+    refused(checkout(anon_client, "permit", permit["id"]), 401, "Sign in")
+    other = make_permit(admin_client, admin_client)
+    refused(checkout(applicant_client, "permit", other["id"]), 403, "Access denied")
+    assert not stripe
+    ok(checkout(applicant_client, "permit", permit["id"]))
+    ok(checkout(admin_client, "permit", permit["id"]))
+    assert [f["line_items[0][price_data][unit_amount]"] for f in stripe] == ["10000", "10000"]
+
+
+def test_a_partly_paid_permit_is_charged_the_rest(admin_client, applicant_client, stripe):
+    permit = make_permit(admin_client, applicant_client)
+    for kind, cents in (("fee", 10000), ("payment", 3000)):
+        sql("INSERT INTO permit_fee_entries (permit_id, entry_type, description, amount_cents, status) "
+            "VALUES (%s, %s, 'x', %s, 'unpaid')", permit["id"], kind, cents)
+    ok(checkout(applicant_client, "permit", permit["id"]))
+    assert stripe[0]["line_items[0][price_data][unit_amount]"] == "7000"
+
+
+@pytest.mark.parametrize("status", ["denied", "withdrawn", "expired", "cancelled", "revoked", "closed"])
+def test_a_finished_permit_cannot_be_paid(admin_client, applicant_client, stripe, status):
+    permit = make_permit(admin_client, applicant_client)
+    sql("UPDATE permits SET status = %s WHERE id = %s", status, permit["id"])
+    refused(checkout(applicant_client, "permit", permit["id"]), 400, status)
+    assert not stripe
+
+
+@pytest.mark.parametrize("payment_status", ["paid", "waived", "refunded"])
+def test_a_permit_that_owes_nothing_cannot_be_paid(admin_client, applicant_client, stripe, payment_status):
+    permit = make_permit(admin_client, applicant_client)
+    sql("UPDATE permits SET payment_status = %s WHERE id = %s", payment_status, permit["id"])
+    refused(checkout(applicant_client, "permit", permit["id"]), 400, payment_status)
+    assert not stripe
+
+
+def test_nothing_can_be_paid_in_a_module_that_is_off(admin_client, applicant_client, anon_client, stripe, monkeypatch):
+    items = {
+        "permits": ("permit", make_permit(admin_client, applicant_client)["id"]),
+        "citations": ("bill", make_bill(admin_client)["id"]),
+        "utilities": ("bill", make_bill(admin_client, bill_type="utility")["id"]),
+        "licensing": ("bill", make_bill(admin_client, bill_type="license")["id"]),
+        "calendar": ("reservation", make_reservation()["id"]),
+    }
+    registration = make_registration(admin_client, anon_client)["id"]
+    for module, (kind, item_id) in items.items():
+        disable(monkeypatch, module)
+        refused(checkout(admin_client, kind, item_id), 404, "disabled")
+    refused(checkout(admin_client, "program_registration", registration), 404, "disabled")
+    assert not stripe
+
+
+def test_demo_sites_take_no_payments(admin_client, stripe, monkeypatch):
+    bill = make_bill(admin_client)
+    monkeypatch.setenv("DEMO_MODE", "true")
+    refused(checkout(admin_client, "bill", bill["id"]), 403, "demo")
+    refused(admin_client.post("/api/payments/verify-session", json={"session_id": "cs_test_1"}), 403, "demo")
+    assert not stripe

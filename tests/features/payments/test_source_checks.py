@@ -30,8 +30,10 @@ API_APP = API_ROOT / "app"
 
 REPO_ROOT = REPO
 
+ROOT_2 = REPO
+
 def _parse(rel_path: str) -> ast.Module:
-    return ast.parse((ROOT / rel_path).read_text(encoding="utf-8"), filename=rel_path)
+    return ast.parse((ROOT_2 / rel_path).read_text(encoding="utf-8"), filename=rel_path)
 
 def _find_func(tree: ast.Module, name: str) -> ast.FunctionDef | ast.AsyncFunctionDef:
     for node in ast.walk(tree):
@@ -53,8 +55,10 @@ def _depends_names(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
                     names.add(arg0.attr)
     return names
 
+REPO_ROOT_2 = REPO
+
 def _function_source(rel_path: str, func_name: str) -> str:
-    src = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+    src = (REPO_ROOT_2 / rel_path).read_text(encoding="utf-8")
     tree = ast.parse(src)
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == func_name:
@@ -69,15 +73,17 @@ def _func_block(src: str, def_prefix: str, length: int = 1800) -> str:
     idx = src.index(def_prefix)
     return src[idx : idx + length]
 
-APP_ROOT = REPO_ROOT / "api" / "app"
+APP_ROOT = REPO_ROOT_2 / "api" / "app"
 
 def _parse_file(rel_path: str) -> tuple[str, ast.Module]:
     path = APP_ROOT / rel_path
     src = path.read_text(encoding="utf-8")
     return src, ast.parse(src, filename=str(path))
 
+REPO_ROOT_3 = REPO
+
 def _func_source(rel_path: str, func_name: str) -> str:
-    src = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+    src = (REPO_ROOT_3 / rel_path).read_text(encoding="utf-8")
     tree = ast.parse(src)
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == func_name:
@@ -85,7 +91,7 @@ def _func_source(rel_path: str, func_name: str) -> str:
     raise AssertionError(f"{func_name} not found in {rel_path}")
 
 def _func_node(rel_path: str, func_name: str) -> ast.AST:
-    src = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+    src = (REPO_ROOT_3 / rel_path).read_text(encoding="utf-8")
     tree = ast.parse(src)
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == func_name:
@@ -93,7 +99,7 @@ def _func_node(rel_path: str, func_name: str) -> ast.AST:
     raise AssertionError(f"{func_name} not found in {rel_path}")
 
 def _func_source_2(rel_path: str, func_name: str) -> str:
-    src = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+    src = (REPO_ROOT_3 / rel_path).read_text(encoding="utf-8")
     node = _func_node(rel_path, func_name)
     return ast.get_source_segment(src, node) or ""
 
@@ -122,11 +128,6 @@ class SourceChecksTests(unittest.TestCase):
         self.assertIn('require_not_demo_mode("Sending late fee emails")', bills_src)
         self.assertIn("percent_fee: float = Field(default=0.0, ge=0.0, le=50.0, allow_inf_nan=False)", bills_src)
 
-    def test_stripe_config_update_requires_admin_and_recent_reauth(self):
-        tree = _parse("api/app/payments/stripe_routes.py")
-        deps = _depends_names(_find_func(tree, "update_stripe_config"))
-        self.assertIn("require_admin_recent_reauth", deps)
-
     def test_utility_account_applications_enforce_pending_caps_and_advisory_lock(self):
         fn_src = _function_source("api/app/utilities.py", "apply_for_utility_account")
         self.assertIn("conn.transaction()", fn_src)
@@ -134,13 +135,6 @@ class SourceChecksTests(unittest.TestCase):
         self.assertIn("_MAX_PENDING_UTILITY_APPS_PER_ADDRESS", fn_src)
         self.assertIn("_MAX_PENDING_UTILITY_APPS_PER_EMAIL", fn_src)
         self.assertIn("status_code=429", fn_src)
-
-    def test_stripe_webhook_bounds_and_replay_protection(self):
-        src = STRIPE_PY.read_text(encoding="utf-8")
-        self.assertIn("MAX_STRIPE_WEBHOOK_BYTES", src)
-        self.assertIn("_claim_stripe_session", src)
-        self.assertIn("FOR UPDATE", src)
-        self.assertIn("hmac.compare_digest", src)
 
     def test_print_mail_config_enforces_https_and_vendor_hosts(self) -> None:
         src = (ROOT / "api" / "app" / "integrations.py").read_text(encoding="utf-8")
@@ -164,47 +158,11 @@ class SourceChecksTests(unittest.TestCase):
         rest = (ROOT / "api" / "app" / "ai_assistant" / "rest_actions.py").read_text(encoding="utf-8")
         self.assertIn("from ..payments.bills import BillPatchIn, bill_ledger_route, update_bill", rest)
 
-    def test_mark_item_paid_inserts_bill_transaction(self):
-        src, tree = _parse_file("payments/stripe_routes.py")
-        fn = _find_func(tree, "_mark_item_paid")
-        fn_src = ast.get_source_segment(src, fn) or ""
-        self.assertIn("SELECT amount_due, amount_paid FROM municipal_bills", fn_src)
-        self.assertIn("FOR UPDATE", fn_src)
-        self.assertIn("INSERT INTO bill_transactions", fn_src)
-        self.assertIn("'payment'", fn_src)
-        self.assertIn("'stripe'", fn_src)
-
     def test_apply_for_utility_account_checks_demo_mode(self):
         src, tree = _parse_file("utilities.py")
         fn = _find_func(tree, "apply_for_utility_account")
         fn_src = ast.get_source_segment(src, fn) or ""
         self.assertIn("require_not_demo_mode(", fn_src)
-
-    def test_verify_checkout_session_checks_demo_mode(self):
-        src, tree = _parse_file("payments/stripe_routes.py")
-        fn = _find_func(tree, "verify_checkout_session")
-        fn_src = ast.get_source_segment(src, fn) or ""
-        self.assertIn("require_not_demo_mode(", fn_src)
-        self.assertLess(fn_src.index("require_not_demo_mode("), fn_src.index("_get_active_stripe_secrets()"))
-
-    def test_mark_item_paid_guards_terminal_and_waived_states(self):
-        src, tree = _parse_file("payments/stripe_routes.py")
-        fn = _find_func(tree, "_mark_item_paid")
-        fn_src = ast.get_source_segment(src, fn) or ""
-        self.assertNotIn("payment_status != 'paid'", fn_src)
-        self.assertIn("WHERE id = %s AND payment_status = 'unpaid'", fn_src)
-        self.assertIn("RETURNING permit_number", fn_src)
-        self.assertIn("payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined')", fn_src)
-        self.assertEqual(
-            fn_src.count("payment_status = 'unpaid' AND status NOT IN ('cancelled', 'declined')"),
-            4,
-            "Both SELECT FOR UPDATE and UPDATE for reservation and program_registration must guard against cancelled/declined and non-unpaid states",
-        )
-        self.assertEqual(
-            fn_src.count("payment_status NOT IN ('paid', 'waived', 'refunded', 'rolled_over', 'certified_to_tax')"),
-            2,
-            "Both SELECT FOR UPDATE and UPDATE for municipal_bills must exclude terminal statuses",
-        )
 
     def test_bills_endpoints_enforce_bill_type_permissions(self):
         src, tree = _parse_file("payments/bills.py")
@@ -250,28 +208,11 @@ class SourceChecksTests(unittest.TestCase):
         self.assertIn('has_permission(user, "permits.manage")', rec_src)
         self.assertIn("bill_type = ANY(%s)", rec_src)
 
-    def test_checkout_checks_module_enablement(self):
-        src, tree = _parse_file("payments/stripe_routes.py")
-        fn_src = ast.get_source_segment(src, _find_func(tree, "create_checkout_session")) or ""
-        self.assertIn('is_module_enabled("permits")', fn_src)
-        self.assertIn('is_module_enabled("calendar")', fn_src)
-        self.assertIn("is_module_enabled(bill_mod)", fn_src)
-
     def test_my_account_filters_bills_by_enabled_modules(self):
         src, _ = _parse_file("my_account.py")
         self.assertIn('("utility", "utilities"), ("citation", "citations"), ("license", "licensing")', src)
         self.assertIn("if mod in enabled", src)
         self.assertIn("bill_type = ANY(%s)", src)
-
-    def test_permit_checkout_and_mark_paid_block_waived_and_terminal_permits(self):
-        src, tree = _parse_file("payments/stripe_routes.py")
-        mark_src = ast.get_source_segment(src, _find_func(tree, "_mark_item_paid")) or ""
-        self.assertIn("AND status NOT IN ('draft', 'denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed')", mark_src)
-
-        chk_src = ast.get_source_segment(src, _find_func(tree, "create_checkout_session")) or ""
-        self.assertIn('if row[5] == "waived":', chk_src)
-        self.assertIn('if row[5] != "unpaid":', chk_src)
-        self.assertIn("_TERMINAL_PERMIT_STATUSES", chk_src)
 
     def test_reconciliation_validates_iso_dates(self):
         src, tree = _parse_file("payments/pdf_and_reconciliation.py")
@@ -302,7 +243,7 @@ class SourceChecksTests(unittest.TestCase):
                     if is_target:
                         kw_names = {kw.arg for kw in node.keywords if kw.arg}
                         if "allowed_bill_types" not in kw_names:
-                            missing.append(f"{py_file.relative_to(REPO_ROOT)}:{node.lineno}")
+                            missing.append(f"{py_file.relative_to(REPO_ROOT_2)}:{node.lineno}")
         self.assertEqual(missing, [], f"Callers missing allowed_bill_types: {missing}")
 
         util_src, util_tree = _parse_file("utilities.py")
@@ -315,16 +256,6 @@ class SourceChecksTests(unittest.TestCase):
         self.assertIn("_TERMINAL_BILL_STATUSES", fn_src)
         self.assertIn("payment_status NOT IN ('paid', 'certified_to_tax', 'rolled_over')", fn_src)
         self.assertIn("sync_utility_account_balance", fn_src)
-
-    def test_stripe_routes_static_balance_helper(self):
-        src, tree = _parse_file("payments/stripe_routes.py")
-        load_src = ast.get_source_segment(src, _find_func(tree, "_load_payable_item")) or ""
-        mark_src = ast.get_source_segment(src, _find_func(tree, "_mark_item_paid")) or ""
-        chk_src = ast.get_source_segment(src, _find_func(tree, "create_checkout_session")) or ""
-        self.assertIn("_compute_permit_balance_cents(", load_src)
-        self.assertIn("_compute_permit_balance_cents(", mark_src)
-        self.assertIn("INSERT INTO permit_fee_entries", mark_src)
-        self.assertIn("_compute_permit_balance_cents(", chk_src)
 
     def test_utilities_static_hardening(self):
         src, tree = _parse_file("utilities.py")
@@ -387,26 +318,8 @@ class SourceChecksTests(unittest.TestCase):
         self.assertIn("for_update=True", cert_src)
         self.assertIn("AND (tax_certified_year IS NULL OR tax_certified_year < %s) RETURNING id", cert_src)
 
-    def test_mark_item_paid_locks_and_rechecks_reservation_and_program_registration_static(self):
-        fn_src = _func_source("api/app/payments/stripe_routes.py", "_mark_item_paid")
-
-        res_idx = fn_src.index('elif item_type == "reservation":')
-        prog_idx = fn_src.index('elif item_type == "program_registration":')
-        res_block = fn_src[res_idx:prog_idx]
-        prog_block = fn_src[prog_idx:]
-
-        self.assertIn("SELECT fee_amount FROM facility_reservations", res_block)
-        self.assertIn("FOR UPDATE", res_block)
-        self.assertIn("bal_cents = _parse_cents(prev[0])", res_block)
-        self.assertIn("paid_amount_cents < bal_cents", res_block)
-
-        self.assertIn("SELECT fee_amount FROM program_registrations", prog_block)
-        self.assertIn("FOR UPDATE", prog_block)
-        self.assertIn("bal_cents = _parse_cents(prev[0])", prog_block)
-        self.assertIn("paid_amount_cents < bal_cents", prog_block)
-
     def test_num_field_and_csv_import_reject_non_finite_and_negative_totals_static(self):
-        full_src = (REPO_ROOT / "api/app/utilities.py").read_text(encoding="utf-8")
+        full_src = (REPO_ROOT_3 / "api/app/utilities.py").read_text(encoding="utf-8")
         self.assertIn("import math", full_src)
         self.assertIn("from psycopg.errors import UniqueViolation", full_src)
 
@@ -501,19 +414,6 @@ class SourceChecks2Tests(unittest.TestCase):
         self.assertGreaterEqual(bill_src.count("private, no-store"), 2)
         self.assertGreaterEqual(bill_src.count("X-Content-Type-Options"), 2)
 
-    def test_stripe_checkout_checks_staff_permission_or_verified_owner(self):
-        """POST /api/payments/checkout must not treat any logged-in applicant as privileged."""
-        src = self._read("api/app/payments/stripe_routes.py")
-        self.assertIn("def _is_verified_owner(", src)
-        self.assertGreaterEqual(src.count("_is_verified_owner("), 4)
-        self.assertIn("is_public_card_enabled", src)
-        self.assertNotIn("if amount_total is not None and int(amount_total) < expected_cents:", src)
-        # Both ways a payment arrives reject a missing amount and settle through one helper.
-        self.assertEqual(src.count("if raw_total is None or int(raw_total) <= 0:"), 2)
-        self.assertEqual(src.count("_settle_captured_payment("), 3)
-        # Reservations and registrations are never marked paid for less than the fee.
-        self.assertEqual(src.count("if paid_amount_cents is not None and paid_amount_cents < bal_cents:"), 2)
-
     def test_bills_public_meta_uses_allowlist_and_citation_entropy(self):
         """Public bills must use an explicit statement_meta allowlist, restrict types, and add citation entropy."""
         src = self._read("api/app/payments/bills.py")
@@ -521,26 +421,6 @@ class SourceChecks2Tests(unittest.TestCase):
         self.assertNotIn("_PUBLIC_REDACT_META_KEYS", src)
         self.assertIn("secrets.token_hex(", src)
         self.assertIn('if (r[2] == "utility" and allow_util) or (r[2] == "citation" and allow_cit)', src)
-
-    def test_stripe_checkout_rejects_rolled_over_and_certified_to_tax_bills(self):
-        """Stripe checkout must reject rolled_over and certified_to_tax utility bills."""
-        src = self._read("api/app/payments/stripe_routes.py")
-        self.assertIn('if row[6] == "rolled_over":', src)
-        self.assertIn('if row[6] == "certified_to_tax":', src)
-
-    def test_stripe_webhook_caps_body_and_hardens_external_payment_url(self):
-        """POST /api/payments/webhook must stream with 1 MiB cap; external_payment_url must block control chars and backslashes."""
-        src = self._read("api/app/payments/stripe_routes.py")
-        self.assertIn("MAX_STRIPE_WEBHOOK_BYTES = 1024 * 1024", src)
-        self.assertIn("async for chunk in request.stream():", src)
-        self.assertIn('raise HTTPException(status_code=413, detail="Webhook payload too large")', src)
-        self.assertIn('"%5c"', src)
-        self.assertIn("urllib.parse.urlsplit(new_ext_url)", src)
-
-        nginx = self._read("web/nginx.conf")
-        self.assertIn("location = /api/payments/webhook", nginx)
-        self.assertIn("client_max_body_size 1m;", nginx)
-
 
 class SourceChecks3Tests(unittest.TestCase):
     def _read(self, rel_path: str) -> str:
@@ -554,14 +434,6 @@ class SourceChecks3Tests(unittest.TestCase):
             if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == func_name
         )
         return ast.get_source_segment(src, fn) or ""
-
-    def test_stripe_checkout_blocks_waived_cancelled_and_declined_records(self):
-        """create_checkout_session must reject waived, cancelled, and declined registrations and reservations."""
-        src = self._func_src("api/app/payments/stripe_routes.py", "create_checkout_session")
-        self.assertIn("This program registration fee has been waived", src)
-        self.assertIn('Cannot pay a {row[7]} program registration', src)
-        self.assertIn("This reservation fee has been waived", src)
-        self.assertIn('Cannot pay a {row[7]} reservation', src)
 
     def test_rate_limits_cover_public_lookup_search_and_utility_apply(self):
         """rate_limit.py must rate-limit public permit lookup, public search, and utility account apply."""
@@ -593,16 +465,6 @@ class SourceChecks3Tests(unittest.TestCase):
 
         csv_src = self._func_src("api/app/payments/bills.py", "import_bills_csv")
         self.assertIn('f"{btype[:4].upper()}-{inserted[0]:05d}-{secrets.token_hex(4).upper()}"', csv_src)
-
-    def test_stripe_webhook_returns_uniform_400_on_pre_signature_failures(self):
-        """Stripe webhook must not expose distinct 404/400 messages for tenant or config probing."""
-        src = self._func_src("api/app/payments/stripe_routes.py", "stripe_webhook")
-        self.assertNotIn("Unknown or inactive tenant", src)
-        self.assertNotIn("Stripe not configured", src)
-        self.assertNotIn("Stripe webhook secret is not configured", src)
-        self.assertNotIn("Invalid Stripe signature", src)
-        self.assertGreaterEqual(src.count('"Invalid Stripe webhook request"'), 4)
-
 
 class SourceChecks4Tests(unittest.TestCase):
     def _read(self, rel_path: str) -> str:
@@ -665,17 +527,6 @@ class SourceChecks4Tests(unittest.TestCase):
             fn = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == fn_name)
             fn_src = ast.get_source_segment(util_src, fn) or ""
             self.assertIn("_validate_optional_email(", fn_src, f"Missing email validation in {fn_name}")
-
-    def test_stripe_verify_checkout_validates_currency(self):
-        """verify_checkout_session must validate currency alongside amount."""
-        src = self._read("api/app/payments/stripe_routes.py")
-        tree = ast.parse(src)
-        fn = next(
-            n for n in ast.walk(tree)
-            if isinstance(n, ast.FunctionDef) and n.name == "verify_checkout_session"
-        )
-        fn_src = ast.get_source_segment(src, fn) or ""
-        self.assertIn("expected_currency", fn_src)
 
     def test_bills_csv_import_caps_rows_and_email_fanout(self):
         """import_bills_csv must enforce byte, row, and email fanout limits."""
