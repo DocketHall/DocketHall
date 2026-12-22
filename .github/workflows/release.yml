@@ -67,10 +67,7 @@ jobs:
           # No fixed release yet and our code does not call ImageMath. Remove once Pillow ships a fix.
           pip-audit -r api/requirements.txt --require-hashes --disable-pip --ignore-vuln CVE-2026-137940
 
-      - name: Run Python unit & static tests
-        run: python -m unittest discover -s tests -v
-
-      - name: Run API + Postgres integration tests
+      - name: Run backend tests
         env:
           CIVICDESK_TEST_PG: "1"
           POSTGRES_HOST: localhost
@@ -78,7 +75,7 @@ jobs:
           POSTGRES_DB: civicdesk_test
           POSTGRES_USER: civicdesk
           POSTGRES_PASSWORD: testpassword
-        run: pytest tests/api -v
+        run: pytest
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

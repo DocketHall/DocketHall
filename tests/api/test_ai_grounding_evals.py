@@ -32,13 +32,9 @@ def _load_dataset() -> dict:
     return json.loads(DATASET_PATH.read_text(encoding="utf-8"))
 
 
-@pytest.fixture(scope="module")
-def oakridge_eval_seed():
+@pytest.fixture()
+def oakridge_eval_seed(api_client):
     data = _load_dataset()
-    created_sec_ids: list[int] = []
-    created_use_ids: list[int] = []
-    created_type_ids: list[int] = []
-    restored_fees: list[tuple[int, str]] = []
     with pool.connection() as conn:
         ch = conn.execute(
             "SELECT id FROM code_chapters WHERE code_prefix = '999' LIMIT 1"
@@ -56,12 +52,11 @@ def oakridge_eval_seed():
                 (sec["section_number"],),
             ).fetchone()
             if not exists:
-                row = conn.execute(
+                conn.execute(
                     "INSERT INTO code_sections (chapter_id, section_number, title, body, is_published, sort_order) "
                     "VALUES (%s, %s, %s, %s, TRUE, 1) RETURNING id",
                     (chap_id, sec["section_number"], sec["title"], sec["body"]),
-                ).fetchone()
-                created_sec_ids.append(row[0])
+                )
 
         for pf in data["seed_permit_fees"]:
             pt = conn.execute(
@@ -74,37 +69,21 @@ def oakridge_eval_seed():
                     "VALUES (%s, %s, TRUE, 99) RETURNING id",
                     (pf["type"], f"Eval type {pf['type']}"),
                 ).fetchone()
-                created_type_ids.append(pt[0])
             pt_id = pt[0]
             pu = conn.execute(
                 "SELECT id FROM permit_uses WHERE permit_type_id = %s AND name = %s LIMIT 1",
                 (pt_id, pf["use"]),
             ).fetchone()
             if not pu:
-                row = conn.execute(
+                conn.execute(
                     "INSERT INTO permit_uses (permit_type_id, name, fee_amount, is_active, sort_order) "
                     "VALUES (%s, %s, %s, TRUE, 99) RETURNING id",
                     (pt_id, pf["use"], pf["fee"]),
-                ).fetchone()
-                created_use_ids.append(row[0])
+                )
             else:
-                old_fee = conn.execute("SELECT fee_amount FROM permit_uses WHERE id = %s", (pu[0],)).fetchone()[0]
-                if old_fee != pf["fee"]:
-                    restored_fees.append((pu[0], old_fee))
-                    conn.execute("UPDATE permit_uses SET fee_amount = %s WHERE id = %s", (pf["fee"], pu[0]))
+                conn.execute("UPDATE permit_uses SET fee_amount = %s WHERE id = %s", (pf["fee"], pu[0]))
 
-    yield data
-
-    with pool.connection() as conn:
-        for uid, old_fee in restored_fees:
-            conn.execute("UPDATE permit_uses SET fee_amount = %s WHERE id = %s", (old_fee, uid))
-        for uid in created_use_ids:
-            conn.execute("DELETE FROM permit_uses WHERE id = %s", (uid,))
-        for tid in created_type_ids:
-            conn.execute("DELETE FROM permit_types WHERE id = %s", (tid,))
-        for sid in created_sec_ids:
-            conn.execute("DELETE FROM code_sections WHERE id = %s", (sid,))
-        conn.execute("DELETE FROM code_chapters WHERE id = %s AND NOT EXISTS (SELECT 1 FROM code_sections WHERE chapter_id = %s)", (chap_id, chap_id))
+    return data
 
 
 def test_ai_tool_schema_and_public_allowlist_invariants():

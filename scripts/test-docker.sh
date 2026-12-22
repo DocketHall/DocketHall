@@ -44,4 +44,4 @@ docker run --rm --user root --network "$NET_NAME" \
   -e POSTGRES_USER=civicdesk \
   -e POSTGRES_PASSWORD=testpassword \
   civicdesk-api-test:latest \
-  sh -c "python3 -m unittest discover -s tests -v && pytest tests/api -v --tb=short"
+  pytest --tb=short "$@"

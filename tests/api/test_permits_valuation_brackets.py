@@ -24,20 +24,16 @@ def test_configurable_valuation_brackets(admin_client):
     assert isinstance(settings.get("valuation_brackets"), list)
     assert len(settings["valuation_brackets"]) >= 1
 
-    # Ensure we have a permit id to calculate against
-    raw_permits = admin_client.get("/api/permits").json()
-    permits = raw_permits if isinstance(raw_permits, list) else raw_permits.get("items", [])
-    if not permits:
-        pt_id = catalog["types"][0]["id"]
-        created = admin_client.post("/api/permits", json={
-            "permit_type_id": pt_id,
-            "property_address": "100 Main St",
-            "project_description": "Bracket test",
-        })
-        assert created.status_code in (200, 201), created.text
-        permit_id = created.json()["id"]
-    else:
-        permit_id = permits[0]["id"]
+    use = catalog["uses"][0]
+    created = admin_client.post("/api/permits", json={
+        "permit_type_id": use["permit_type_id"],
+        "permit_use_id": use["id"],
+        "applicant_name": "Bracket Tester",
+        "property_address": "100 Main St",
+        "accepted_terms": True,
+    })
+    assert created.status_code == 201, created.text
+    permit_id = created.json()["id"]
 
     # Reject multiple open-ended brackets
     bad = admin_client.put("/api/permits/admin/settings", json={
