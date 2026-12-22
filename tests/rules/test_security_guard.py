@@ -1,0 +1,299 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Security guard."""
+
+from __future__ import annotations
+
+import ast
+import importlib.util
+import io
+import pathlib
+import tempfile
+import unittest
+from pathlib import Path
+
+import security_guard
+
+from tests.support.paths import REPO
+
+ROOT = REPO
+
+def _load_security_guard():
+    spec = importlib.util.spec_from_file_location("security_guard", ROOT / "scripts" / "security_guard.py")
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+    return mod
+
+API_APP = ROOT / "api" / "app"
+
+API_ROOT = ROOT / "api"
+
+API_APP_2 = API_ROOT / "app"
+
+
+class SecurityGuardTests(unittest.TestCase):
+    def test_security_guard_detects_unbounded_model_in_any_module(self) -> None:
+        sample = "from pydantic import BaseModel\n\nclass DemoIn(BaseModel):\n    name: str\n    tags: list[str] = []\n"
+        with tempfile.TemporaryDirectory(dir=ROOT / "api" / "app") as tmp:
+            p = pathlib.Path(tmp) / "unlisted_module.py"
+            p.write_text(sample, encoding="utf-8")
+            findings = security_guard.check_file(p)
+        self.assertTrue(any("DemoIn.name" in f for f in findings))
+        self.assertTrue(any("DemoIn.tags" in f for f in findings))
+
+    def test_security_guard_detects_unvalidated_location_href(self) -> None:
+        bad_jsx = "export function pay(res) {\n  window.location.href = res.checkout_url;\n}\n"
+        good_jsx = (
+            "import { safeHttpUrl } from './safeUrl.js';\n"
+            "export function pay(res) {\n"
+            "  const safeUrl = safeHttpUrl(res?.checkout_url);\n"
+            "  if (safeUrl) window.location.href = safeUrl;\n"
+            "}\n"
+        )
+        with tempfile.TemporaryDirectory(dir=ROOT / "web" / "src") as tmp:
+            bad_p = pathlib.Path(tmp) / "BadPay.jsx"
+            good_p = pathlib.Path(tmp) / "GoodPay.jsx"
+            bad_p.write_text(bad_jsx, encoding="utf-8")
+            good_p.write_text(good_jsx, encoding="utf-8")
+            bad_findings = security_guard.check_frontend_file(bad_p)
+            good_findings = security_guard.check_frontend_file(good_p)
+        self.assertTrue(any("unvalidated location.href assignment" in f for f in bad_findings))
+        self.assertEqual(good_findings, [])
+
+    def test_security_guard_passes_repo(self) -> None:
+        self.assertEqual(security_guard.main(), 0)
+
+    def test_ci_security_guard_passes_and_is_wired_in_workflow(self):
+        import security_guard
+
+        self.assertEqual(security_guard.main(), 0, "security_guard.main() reported findings")
+
+        ci_yml = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("python scripts/security_guard.py", ci_yml)
+
+    def test_security_guard_passes_on_repository(self):
+        sg = _load_security_guard()
+        self.assertEqual(sg.main(), 0)
+
+    def test_security_guard_catches_round24_regression_patterns(self):
+        sg = _load_security_guard()
+        with tempfile.TemporaryDirectory(dir=ROOT / "api" / "app") as tmpdir:
+            bad_py = Path(tmpdir) / "bad_sample.py"
+            bad_py.write_text(
+                "import urllib.request\n"
+                "from fastapi import Form\n"
+                "def upload(title: str = Form('')):\n"
+                "    with urllib.request.urlopen('https://example.com') as resp:\n"
+                "        for line in resp:\n"
+                "            pass\n",
+                encoding="utf-8",
+            )
+            findings = sg.check_file(bad_py)
+            joined = "\n".join(findings)
+            self.assertIn("unbounded Form(...) string", joined)
+            self.assertIn("unbounded `for ... in resp:`", joined)
+
+        with tempfile.TemporaryDirectory(dir=ROOT / "web" / "src") as tmpdir:
+            bad_jsx = Path(tmpdir) / "BadComponent.jsx"
+            bad_jsx.write_text(
+                "export function C({ url }) { return /^https?:\\/\\//i.test(url) ? <a href={url}>x</a> : null; }\n",
+                encoding="utf-8",
+            )
+            findings = sg.check_frontend_file(bad_jsx)
+            self.assertTrue(any("safeHttpUrl" in f for f in findings))
+
+    def test_invariant_no_duplicate_top_level_functions(self):
+        """Catch accidentally shadowed top-level function definitions across api/app."""
+        duplicates: list[str] = []
+        for path in sorted(API_APP.rglob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            seen: set[str] = set()
+            for node in tree.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    if node.name in seen:
+                        duplicates.append(f"{path.relative_to(ROOT)}:{node.lineno} duplicate def {node.name}")
+                    seen.add(node.name)
+        self.assertEqual(duplicates, [], f"Duplicate top-level functions found: {duplicates}")
+
+    def test_invariant_all_relative_imports_resolve_under_api_app(self):
+        """Every relative import in api/app must resolve to a real module or package."""
+        broken: list[str] = []
+        for path in sorted(API_APP_2.rglob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.ImportFrom) or not node.level:
+                    continue
+                base = path.parent
+                for _ in range(node.level - 1):
+                    base = base.parent
+                if node.module:
+                    target = base.joinpath(*node.module.split("."))
+                    exists = (
+                        target.with_suffix(".py").is_file()
+                        or (target / "__init__.py").is_file()
+                    )
+                    if not exists:
+                        broken.append(
+                            f"{path.relative_to(ROOT)}:{node.lineno}: "
+                            f"from {'.' * node.level}{node.module} import ..."
+                        )
+        self.assertEqual(broken, [], f"Broken relative imports in api/app: {broken}")
+
+    def test_security_guard_passes_repo_2(self):
+        self.assertEqual(security_guard.main(), 0)
+
+    def test_security_guard_recognizes_bounded_types_and_flags_raw_storage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app_dir = Path(tmp)
+            sample = app_dir / "sample_mod.py"
+            sample.write_text(
+                "from pydantic import BaseModel\n"
+                "from .bounded_types import ShortStr, BoundedStrList\n"
+                "class GoodIn(BaseModel):\n"
+                "    name: ShortStr\n"
+                "    tags: BoundedStrList\n"
+                "class BadIn(BaseModel):\n"
+                "    raw_note: str\n"
+                "def bad_fn():\n"
+                "    return get_raw_storage_client()\n",
+                encoding="utf-8",
+            )
+            orig_api_app = security_guard.API_APP
+            try:
+                security_guard.API_APP = app_dir
+                findings = security_guard.check_file(sample)
+            finally:
+                security_guard.API_APP = orig_api_app
+
+            joined = "\n".join(findings)
+            self.assertNotIn("GoodIn.name", joined)
+            self.assertNotIn("GoodIn.tags", joined)
+            self.assertIn("BadIn.raw_note", joined)
+            self.assertIn("get_raw_storage_client()", joined)
+
+    def test_route_allowlist_split_is_disjoint(self):
+        from tests.rules.test_routes import (
+            INLINE_AUTH_ROUTES,
+            PUBLIC_AND_INLINE_AUTH_ROUTES,
+            PUBLIC_ROUTES,
+        )
+
+        self.assertGreater(len(PUBLIC_ROUTES), 0)
+        self.assertGreater(len(INLINE_AUTH_ROUTES), 0)
+        self.assertEqual(PUBLIC_ROUTES & INLINE_AUTH_ROUTES, set())
+        self.assertEqual(PUBLIC_ROUTES | INLINE_AUTH_ROUTES, PUBLIC_AND_INLINE_AUTH_ROUTES)
+
+    def test_read_bounded_bytes(self):
+        from app.external_search import read_bounded_bytes
+
+        buf = io.BytesIO(b"hello world")
+        self.assertEqual(read_bounded_bytes(buf, max_bytes=32), b"hello world")
+
+        big = io.BytesIO(b"x" * 100)
+        with self.assertRaises(ValueError):
+            read_bounded_bytes(big, max_bytes=50)
+
+    def test_bounded_types_enforce_max_length(self):
+        try:
+            from pydantic import BaseModel, ValidationError
+        except ImportError:
+            self.skipTest("pydantic not installed in host Python")
+
+        from app.bounded_types import BoundedStrList, ShortStr
+
+        class M(BaseModel):
+            s: ShortStr
+            items: BoundedStrList
+
+        ok = M(s="ok", items=["a", "b"])
+        self.assertEqual(ok.s, "ok")
+
+        with self.assertRaises(ValidationError):
+            M(s="x" * 200, items=[])
+
+        with self.assertRaises(ValidationError):
+            M(s="ok", items=["a"] * 101)
+
+    def test_security_guard_frontend_catches_dom_sinks_and_location_calls(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            p = Path(tmpdir) / "BadComponent.jsx"
+            p.write_text(
+                "el.outerHTML = x;\n"
+                "el.insertAdjacentHTML('beforeend', x);\n"
+                "document.write(x);\n"
+                "location.replace(userNext);\n"
+                "location.assign(userNext);\n"
+                "location.replace('/app');\n"
+                "location.assign(safeHttpUrl(userNext));\n",
+                encoding="utf-8",
+            )
+            orig_root = security_guard.ROOT
+            try:
+                security_guard.ROOT = Path(tmpdir)
+                findings = security_guard.check_frontend_file(p)
+            finally:
+                security_guard.ROOT = orig_root
+
+            self.assertEqual(len(findings), 5, f"Unexpected findings: {findings}")
+
+    def test_security_guard_check26_includes_put(self) -> None:
+        src = (ROOT / "scripts" / "security_guard.py").read_text(encoding="utf-8")
+        self.assertIn('(".post(", ".patch(", ".put(")', src)
+
+    def test_security_guard_catches_round27_regressions(self) -> None:
+        # Check 16: unbounded dict/list on BaseModel and same-file subclass
+        bad_complex = (
+            "from pydantic import BaseModel\n\n"
+            "class BaseIn(BaseModel):\n"
+            "    payload: dict = {}\n\n"
+            "class ChildIn(BaseIn):\n"
+            "    items: list[dict] = []\n"
+        )
+        # Check 17: float without allow_inf_nan=False
+        bad_float = (
+            "from pydantic import BaseModel, Field\n\n"
+            "class CoordIn(BaseModel):\n"
+            "    lat: float = Field(0.0, ge=-90.0, le=90.0)\n"
+        )
+        # Check 18: unbounded /public str query param
+        bad_public_query = (
+            "from fastapi import APIRouter, Query\n"
+            "router = APIRouter()\n\n"
+            '@router.get("/api/demo/public")\n'
+            "def list_pub(category: str | None = Query(None)):\n"
+            "    return []\n"
+        )
+
+        with tempfile.TemporaryDirectory(dir=ROOT / "api" / "app") as tmp:
+            p1 = pathlib.Path(tmp) / "bad_complex.py"
+            p2 = pathlib.Path(tmp) / "bad_float.py"
+            p3 = pathlib.Path(tmp) / "bad_public_query.py"
+            p1.write_text(bad_complex, encoding="utf-8")
+            p2.write_text(bad_float, encoding="utf-8")
+            p3.write_text(bad_public_query, encoding="utf-8")
+
+            f1 = security_guard.check_file(p1)
+            f2 = security_guard.check_file(p2)
+            f3 = security_guard.check_file(p3)
+
+        self.assertTrue(any("BaseIn.payload" in f for f in f1), f"Expected BaseIn.payload finding, got {f1}")
+        self.assertTrue(any("ChildIn.items" in f for f in f1), f"Expected ChildIn.items finding, got {f1}")
+        self.assertTrue(any("CoordIn.lat" in f and "allow_inf_nan=False" in f for f in f2), f"Got {f2}")
+        self.assertTrue(any("list_pub" in f and "category" in f for f in f3), f"Got {f3}")
+
+    def test_security_guard_passes_repo_3(self) -> None:
+        self.assertEqual(security_guard.main(), 0)

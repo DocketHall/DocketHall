@@ -1,0 +1,42 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Making and changing agendas through the API."""
+
+import uuid
+
+
+def make_agenda(client, *item_titles, **fields):
+    body = {"title": f"Meeting {uuid.uuid4().hex[:6]}", "body": "City Council", "meeting_date": "2027-03-01", **fields}
+    res = client.post("/api/agendas", json=body)
+    assert res.status_code == 201, res.text
+    agenda = res.json()
+    for title in item_titles:
+        agenda = client.post(f"/api/agendas/{agenda['id']}/items", json={"title": title, "section": "New Business"}).json()
+    return agenda
+
+
+def patch_agenda(client, agenda_id, **fields):
+    res = client.patch(f"/api/agendas/{agenda_id}", json=fields)
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+def finalize(client, agenda_id):
+    return patch_agenda(client, agenda_id, status="Finalized Agendas")
+
+
+def get_agenda(client, agenda_id):
+    return client.get(f"/api/agendas/{agenda_id}").json()

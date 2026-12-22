@@ -13,18 +13,20 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Pytest fixtures for DocketHall backend API + Postgres integration tests."""
+"""Fixtures shared by every backend test. See tests/README.md."""
 
 import os
-import sys
 import tempfile
 from pathlib import Path
 
 import pytest
 
-API_ROOT = Path(__file__).resolve().parent.parent / "api"
-if str(API_ROOT) not in sys.path:
-    sys.path.insert(0, str(API_ROOT))
+
+def pytest_collection_modifyitems(items):
+    """Mark every test that reaches the running app, so `-m "not db"` is the quick, database-free run."""
+    for item in items:
+        if "api_app" in getattr(item, "fixturenames", ()):
+            item.add_marker(pytest.mark.db)
 
 
 def _postgres_configured() -> bool:
@@ -63,6 +65,28 @@ def api_client(api_app):
         yield client
 
 
+@pytest.fixture(scope="session")
+def _baseline(api_client):
+    """The database as the app leaves it after first start."""
+    from tests.support.database import Baseline
+
+    return Baseline()
+
+
+_started = None
+
+
+@pytest.fixture(autouse=True)
+def _isolated_database(request):
+    """Every test starts from a freshly installed city, whatever ran before it."""
+    global _started
+    if "api_app" in request.fixturenames:
+        _started = request.getfixturevalue("_baseline")
+    # Also before tests that do not ask for the database: some code they call reads settings from it.
+    if _started:
+        _started.restore()
+
+
 @pytest.fixture()
 def admin_client(api_client, api_app):
     """Authenticated TestClient logged in as the seeded admin user."""
@@ -88,6 +112,7 @@ def anon_client(api_client, api_app):
 def applicant_client(api_client, api_app):
     """Authenticated TestClient registered as a low-privilege applicant user."""
     import uuid
+
     from fastapi.testclient import TestClient  # noqa: WPS433
 
     uname = f"test_applicant_{uuid.uuid4().hex[:8]}"

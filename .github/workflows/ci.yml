@@ -51,9 +51,7 @@ jobs:
         # Temporary: CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), a crash in Pillow's ImageMath divide/modulo.
         # No fixed release yet and our code does not call ImageMath. Remove once Pillow ships a fix.
         run: pip-audit -r api/requirements.txt --require-hashes --disable-pip --ignore-vuln CVE-2026-137940
-      - name: Run Python unit & static tests
-        run: python -m unittest discover -s tests -v
-      - name: Run API + Postgres integration tests
+      - name: Run backend tests
         env:
           CIVICDESK_TEST_PG: "1"
           POSTGRES_HOST: localhost
@@ -61,7 +59,7 @@ jobs:
           POSTGRES_DB: civicdesk_test
           POSTGRES_USER: civicdesk
           POSTGRES_PASSWORD: testpassword
-        run: pytest tests/api -v
+        run: pytest
 
   frontend-tests-and-build:
     runs-on: ubuntu-latest

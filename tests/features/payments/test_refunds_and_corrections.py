@@ -1,0 +1,221 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Refunds and corrections."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import time
+import uuid
+from datetime import date, timedelta
+
+import pytest
+from app.db import pool
+from app.payments import stripe_routes
+
+
+def _create_bill(client, **over) -> dict:
+    body = {"bill_type": "citation", "payer_name": "Pat Payer", "amount_due": "$100.00", **over}
+    res = client.post("/api/payments/bills", json=body)
+    assert res.status_code == 201, res.text
+    return res.json()
+
+def _transactions(client, bill_id: int) -> list[tuple[str, int]]:
+    rows = client.get(f"/api/payments/bills/{bill_id}/transactions").json()
+    return [(t["kind"], t["amount_cents"]) for t in reversed(rows)]
+
+def _uid() -> str:
+    return uuid.uuid4().hex[:8].upper()
+
+def _create_account(client, number: str, **over) -> dict:
+    res = client.post(
+        "/api/utilities/accounts",
+        json={"account_number": number, "customer_name": "Water Customer", "service_address": f"{number} Main St", **over},
+    )
+    assert res.status_code == 201, res.text
+    return res.json()
+
+def _balance(number: str) -> float:
+    with pool.connection() as conn:
+        return float(
+            conn.execute("SELECT previous_balance FROM utility_accounts WHERE account_number = %s", (number,)).fetchone()[0]
+        )
+
+WEBHOOK_SECRET = "whsec_test_billing"
+
+def _get_bill(client, bill_id: int) -> dict:
+    with pool.connection() as conn:
+        ref = conn.execute("SELECT reference_number FROM municipal_bills WHERE id = %s", (bill_id,)).fetchone()[0]
+    return next(b for b in client.get("/api/payments/bills", params={"q": ref}).json() if b["id"] == bill_id)
+
+@pytest.fixture()
+def stripe_on(monkeypatch):
+    monkeypatch.setattr(stripe_routes, "_get_active_stripe_secrets", lambda: ("sk_test_1", WEBHOOK_SECRET, "usd"))
+
+def _send_webhook(client, item_type: str, item_id: int, cents: int, session_id: str = "", currency: str = "usd"):
+    session_id = session_id or f"cs_test_{uuid.uuid4().hex}"
+    raw = json.dumps({
+        "type": "checkout.session.completed",
+        "data": {"object": {
+            "id": session_id, "currency": currency, "amount_total": cents, "payment_status": "paid",
+            "metadata": {"item_type": item_type, "item_id": str(item_id), "tenant_slug": "default"},
+        }},
+    }).encode()
+    ts = str(int(time.time()))
+    sig = hmac.new(WEBHOOK_SECRET.encode(), f"{ts}.".encode() + raw, hashlib.sha256).hexdigest()
+    res = client.post("/api/payments/webhook", content=raw, headers={"stripe-signature": f"t={ts},v1={sig}"})
+    return session_id, res
+
+
+def test_partial_payments_refunds_transactions_and_auto_late_fees(admin_client):
+    """Test partial payment status, transaction ledger, refunds, and automated late-fee runner."""
+    from app import payments
+
+    past_due = (date.today() - timedelta(days=10)).isoformat()
+    bill = admin_client.post(
+        "/api/payments/bills",
+        json={
+            "bill_type": "utility",
+            "payer_name": "Pat Payer",
+            "payer_email": "pat@example.com",
+            "description": "Water Bill",
+            "amount_due": "$100.00",
+            "due_date": past_due,
+        },
+    )
+    assert bill.status_code == 201, bill.text
+    bid = bill.json()["id"]
+
+    # 1. Partial payment sets status to 'partial'
+    p1 = admin_client.post(
+        f"/api/payments/bills/{bid}/record-payment",
+        json={"payment_amount": "40.00", "payment_method": "check", "payment_ref": "CHK-101"},
+    )
+    assert p1.status_code == 200
+    assert p1.json()["payment_status"] == "partial"
+    assert p1.json()["amount_paid"] == "$40.00"
+
+    # 2. Automated late fees apply to overdue partial/unpaid bills
+    cfg = admin_client.put(
+        "/api/payments/automation-settings",
+        json={
+            "auto_late_fees_enabled": True,
+            "grace_days": 5,
+            "flat_fee": "$15.00",
+            "percent_fee": 0.0,
+            "delinquency_notice_days": 7,
+            "send_emails": False,
+        },
+    )
+    assert cfg.status_code == 200
+    run_res = payments.run_daily_late_fees_and_delinquency()
+    assert run_res["enabled"] is True
+    assert run_res["late_fees_applied"] >= 1
+
+    # 3. Over-refund is rejected (400); valid partial refund updates status and ledger
+    bad_ref = admin_client.post(
+        f"/api/payments/bills/{bid}/refund",
+        json={"refund_amount": "90.00", "refund_method": "check"},
+    )
+    assert bad_ref.status_code == 400
+
+    ok_ref = admin_client.post(
+        f"/api/payments/bills/{bid}/refund",
+        json={"refund_amount": "40.00", "refund_method": "check", "refund_ref": "CHK-202", "reason": "Returned check"},
+    )
+    assert ok_ref.status_code == 200
+    assert ok_ref.json()["payment_status"] == "unpaid"  # a returned check leaves the debt owed
+    assert ok_ref.json()["amount_paid"] == "$0.00"
+
+    txns = admin_client.get(f"/api/payments/bills/{bid}/transactions")
+    assert txns.status_code == 200
+    kinds = [t["kind"] for t in txns.json()]
+    assert "payment" in kinds and "refund" in kinds
+
+
+def test_overpayment_needs_confirmation(admin_client):
+    bill = _create_bill(admin_client)
+    url = f"/api/payments/bills/{bill['id']}/record-payment"
+    assert admin_client.post(url, json={"payment_amount": "40"}).json()["payment_status"] == "partial"
+    refused = admin_client.post(url, json={"payment_amount": "100"})
+    assert refused.status_code == 409
+    assert "$60.00" in refused.json()["detail"]
+    ok = admin_client.post(url, json={"payment_amount": "100", "allow_overpayment": True})
+    assert (ok.json()["payment_status"], ok.json()["amount_paid"]) == ("paid", "$140.00")
+
+
+def test_mark_paid_is_a_real_payment_that_can_be_refunded(admin_client):
+    bill = _create_bill(admin_client)
+    admin_client.post(f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": "40"})
+    paid = admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"payment_status": "paid"}).json()
+    assert paid["amount_paid"] == "$100.00"
+    assert _transactions(admin_client, bill["id"]) == [("payment", 4000), ("payment", 6000)]
+    assert admin_client.post(f"/api/payments/bills/{bill['id']}/refund", json={"refund_amount": "60"}).status_code == 200
+
+
+def test_reopen_undoes_mark_paid_and_waive(admin_client):
+    number = f"OPEN-{_uid()}"
+    _create_account(admin_client, number)
+    bill = _create_bill(admin_client, bill_type="utility", account_number=number)
+    url = f"/api/payments/bills/{bill['id']}"
+    assert admin_client.post(f"{url}/reopen", json={"reason": "x"}).status_code == 409  # not settled
+
+    admin_client.patch(url, json={"payment_status": "paid"})
+    assert _balance(number) == 0.0
+    assert admin_client.post(f"{url}/reopen", json={"reason": " "}).status_code == 422
+    reopened = admin_client.post(f"{url}/reopen", json={"reason": "Wrong bill"})
+    assert reopened.status_code == 200, reopened.text
+    assert (reopened.json()["payment_status"], reopened.json()["paid_at"]) == ("unpaid", None)
+    assert _transactions(admin_client, bill["id"]) == [("payment", 10000), ("void", 10000)]
+    assert _balance(number) == 100.0
+
+    admin_client.patch(url, json={"payment_status": "waived"})
+    assert admin_client.post(f"{url}/reopen", json={"reason": "Waived in error"}).json()["payment_status"] == "unpaid"
+
+
+def test_reopen_works_on_bills_marked_paid_without_a_ledger_entry_but_not_on_online_payments(
+    admin_client, anon_client, stripe_on
+):
+    legacy = _create_bill(admin_client)
+    with pool.connection() as conn:
+        conn.execute("UPDATE municipal_bills SET payment_status = 'paid', paid_at = now() WHERE id = %s", (legacy["id"],))
+    res = admin_client.post(f"/api/payments/bills/{legacy['id']}/reopen", json={"reason": "Mistake"})
+    assert res.json()["payment_status"] == "unpaid"
+
+    online = _create_bill(admin_client)
+    _send_webhook(anon_client, "bill", online["id"], 10000)
+    assert admin_client.post(f"/api/payments/bills/{online['id']}/reopen", json={"reason": "Mistake"}).status_code == 409
+    assert _get_bill(admin_client, online["id"])["payment_status"] == "paid"
+
+
+def test_full_refund_reopens_the_debt_unless_staff_cancel_it(admin_client):
+    number = f"RFND-{_uid()}"
+    _create_account(admin_client, number)
+    bill = _create_bill(admin_client, bill_type="utility", account_number=number)
+    url = f"/api/payments/bills/{bill['id']}"
+    admin_client.post(f"{url}/record-payment", json={"payment_amount": "100"})
+    bounced = admin_client.post(f"{url}/refund", json={"refund_amount": "100", "reason": "Returned check"})
+    assert bounced.json()["payment_status"] == "unpaid"
+    assert _balance(number) == 100.0
+
+    admin_client.post(f"{url}/record-payment", json={"payment_amount": "100"})
+    partial = admin_client.post(f"{url}/refund", json={"refund_amount": "10", "cancel_debt": True})
+    assert partial.status_code == 400
+    cancelled = admin_client.post(f"{url}/refund", json={"refund_amount": "100", "cancel_debt": True})
+    assert cancelled.json()["payment_status"] == "refunded"
+    assert _balance(number) == 0.0

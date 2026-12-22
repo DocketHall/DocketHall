@@ -1,0 +1,263 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Bills."""
+
+from __future__ import annotations
+
+import ast
+import unittest
+import uuid
+
+import pytest
+from app.db import pool
+from app.payments import bills as bills_mod
+from fastapi import HTTPException
+from pydantic import ValidationError
+
+from tests.support.paths import REPO
+
+
+def _uid() -> str:
+    return uuid.uuid4().hex[:8].upper()
+
+def _create_bill(client, **over) -> dict:
+    body = {"bill_type": "citation", "payer_name": "Pat Payer", "amount_due": "$100.00", **over}
+    res = client.post("/api/payments/bills", json=body)
+    assert res.status_code == 201, res.text
+    return res.json()
+
+REPO_ROOT = REPO
+
+REPO_ROOT_2 = REPO
+
+APP_ROOT = REPO_ROOT_2 / "api" / "app"
+
+def _parse_file(rel_path: str) -> tuple[str, ast.Module]:
+    path = APP_ROOT / rel_path
+    src = path.read_text(encoding="utf-8")
+    return src, ast.parse(src, filename=str(path))
+
+def _find_func(tree: ast.Module, name: str) -> ast.FunctionDef | ast.AsyncFunctionDef:
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name:
+            return node
+    raise AssertionError(f"Function {name!r} not found")
+
+
+@pytest.mark.parametrize(
+    ("name", "address", "proof", "accepted"),
+    [
+        ("Jane Doe", "412 Oak Ave, Millbrook, MN 55001", "412", True),
+        ("Jane Doe", "412 Oak Ave, Millbrook, MN 55001", "55001", False),
+        ("Jane Doe", "412 Oak Ave, Millbrook, MN 55001", "DOE", True),
+        ("Doe, Jane", "412 Oak Ave", "doe", True),
+        ("Jane Van Dyke Jr.", "412 Oak Ave", "van dyke", True),
+        ("Jane Doe", "412 Oak Ave, Millbrook, MN 55001", "ave", False),
+        ("Jane Doe", "412 Oak Ave, Millbrook, MN 55001", "oak", False),
+        ("Jane Doe", "412 Oak Ave, Millbrook, MN 55001", "mn", False),
+        ("Jane Doe", "412 Oak Ave", "jane", False),
+        ("Doe, Jane", "412 Oak Ave", "jane", False),
+        ("Jane Doe Jr.", "412 Oak Ave", "jr", False),
+        ("Oakdale Properties LLC", "412 Oak Ave", "llc", False),
+        ("Oakdale Properties LLC", "412 Oak Ave", "properties", False),
+        ("Oakdale Properties LLC", "412 Oak Ave", "oakdale properties", True),
+    ],
+)
+def test_account_lookup_proof(name, address, proof, accepted):
+    row = (1, "UTIL-1", "utility", "ACCT-1", name, "", address, "", "$84.17")
+    assert bills_mod._matches_bill_verify(row, proof) is accepted
+
+
+def test_my_account_shows_what_is_still_owed(anon_client, admin_client):
+    email = f"owner_{_uid().lower()}@example.com"
+    reg = anon_client.post("/api/register", json={"username": f"own_{_uid().lower()}", "email": email, "password": "TestPassword123!"})
+    assert reg.status_code == 201, reg.text
+    with pool.connection() as conn:
+        conn.execute("UPDATE users SET email_verified = TRUE WHERE email = %s", (email,))
+    partial = _create_bill(admin_client, bill_type="misc", payer_email=email)
+    waived = _create_bill(admin_client, bill_type="misc", payer_email=email)
+    admin_client.post(f"/api/payments/bills/{partial['id']}/record-payment", json={"payment_amount": "40"})
+    admin_client.patch(f"/api/payments/bills/{waived['id']}", json={"payment_status": "waived"})
+    summary = anon_client.get("/api/my-account/summary").json()
+    assert {b["id"]: b["balance_due"] for b in summary["bills"]} == {partial["id"]: "$60.00", waived["id"]: ""}
+    assert summary["counts"]["unpaid_items"] == 1
+
+
+def test_public_bill_lookup_redacts_statement_meta_pii_and_citation_contest_no_overwrite(admin_client, anon_client):
+    ref = f"CIT-SEC-{uuid.uuid4().hex[:6].upper()}"
+    created = admin_client.post(
+        "/api/payments/bills",
+        json={
+            "bill_type": "citation",
+            "reference_number": ref,
+            "account_number": "ACC-999",
+            "service_address": "100 Main St",
+            "amount_due": "$75.00",
+            "due_date": "2026-12-31",
+        },
+    )
+    assert created.status_code == 201, created.text
+    with pool.connection() as conn:
+        conn.execute(
+            """UPDATE municipal_bills
+               SET statement_meta = '{"customer_name": "Jane Confidential", "mailing_address": "99 Private Way", "cycle": "2026-Q4"}'::jsonb
+               WHERE reference_number = %s""",
+            (ref,),
+        )
+
+    lk = anon_client.get(f"/api/payments/bills/public-lookup?q={ref}&verify=100")
+    assert lk.status_code == 200, lk.text
+    bills = lk.json()
+    assert len(bills) == 1
+    meta = bills[0]["statement_meta"]
+    assert "customer_name" not in meta
+    assert "mailing_address" not in meta
+    assert meta.get("cycle") == "2026-Q4"
+
+    # First contest succeeds; second contest must not overwrite dispute_notes
+    c1 = anon_client.post(
+        "/api/payments/public/bills/contest",
+        json={"reference_number": ref, "verify": "100", "reason": "First legitimate dispute"},
+    )
+    assert c1.status_code == 200, c1.text
+    c2 = anon_client.post(
+        "/api/payments/public/bills/contest",
+        json={"reference_number": ref, "verify": "100", "reason": "Overwritten malicious text"},
+    )
+    assert c2.status_code == 409
+
+
+class BillsTests(unittest.TestCase):
+    def test_row_to_bill_public_uses_strict_meta_allowlist(self):
+        from app.payments.bills import _row_to_bill
+
+        fake_row = (
+            1, "UTL-2026-0001", "utility", "ACCT-99", "Resident", "res@example.com",
+            "100 Oak Ave", "Water Q1", 100.0, "2026-06-01", "unpaid", None,
+            "", "", "Private staff note", "clerk", None, None,
+            [], 0.0, 0.0, "none", "", "",
+            {
+                "billing_period": "2026-Q1",
+                "meter_number": "MTR-42",
+                "internal_audit_note": "staff-only",
+                "private_staff_flag": "hidden",
+            },
+            "", "", "", None,
+        )
+        pub = _row_to_bill(fake_row, include_private=False)
+        self.assertEqual(pub["statement_meta"].get("billing_period"), "2026-Q1")
+        self.assertEqual(pub["statement_meta"].get("meter_number"), "MTR-42")
+        self.assertNotIn("internal_audit_note", pub["statement_meta"])
+        self.assertNotIn("private_staff_flag", pub["statement_meta"])
+
+        priv = _row_to_bill(fake_row, include_private=True)
+        self.assertEqual(priv["statement_meta"].get("internal_audit_note"), "staff-only")
+
+    def test_bill_verify_token_matching(self) -> None:
+        fake_row = (1, "UTIL-2026-1234", "utility", "ACCT-1001", "Jane Doe", "", "412 Oak St, Millbrook, MN 55001", "", "$84.17")
+        self.assertTrue(bills_mod._matches_bill_verify(fake_row, "412"))
+        self.assertTrue(bills_mod._matches_bill_verify(fake_row, "ACCT-1001"))
+        self.assertTrue(bills_mod._matches_bill_verify(fake_row, "$84.17"))
+        # Most customers in a small city share a ZIP code, so it verifies nothing.
+        self.assertFalse(bills_mod._matches_bill_verify(fake_row, "55001"))
+        self.assertTrue(bills_mod._matches_bill_verify(fake_row, "Doe"))
+        self.assertFalse(bills_mod._matches_bill_verify(fake_row, "999"))
+
+    def test_bill_payment_refund_and_patch_guards(self):
+        src, tree = _parse_file("payments/bills.py")
+
+        pay_src = ast.get_source_segment(src, _find_func(tree, "apply_bill_payment")) or ""
+        self.assertIn('("paid", "waived", "refunded", "rolled_over", "certified_to_tax")', pay_src)
+
+        ref_src = ast.get_source_segment(src, _find_func(tree, "record_bill_refund")) or ""
+        self.assertIn('== "certified_to_tax"', ref_src)
+
+        upd_src = ast.get_source_segment(src, _find_func(tree, "update_bill")) or ""
+        self.assertIn("_TERMINAL_BILL_STATUSES", upd_src)
+        self.assertIn("_VALID_DISPUTE_STATUSES", upd_src)
+
+    def test_parse_cents_sums_composite_deposit_fees(self):
+        from app.payments.schema import _parse_cents
+
+        self.assertEqual(_parse_cents("$50.00"), 5000)
+        self.assertEqual(_parse_cents("$50.00 + $100.00 deposit"), 15000)
+        self.assertEqual(_parse_cents("$0.00 + $25.00 deposit"), 2500)
+        self.assertEqual(_parse_cents("$1,250.50 + $250.00 deposit"), 150050)
+        self.assertEqual(_parse_cents("Free"), 0)
+
+    def test_validate_bill_amount_rejects_negative_and_composite_and_canonicalizes(self):
+        from app.payments.bills import _validate_bill_amount
+
+        self.assertEqual(_validate_bill_amount("$45.5", field_name="amount_due"), "$45.50")
+        self.assertEqual(_validate_bill_amount("1,234.50", field_name="amount_due"), "$1234.50")
+        self.assertEqual(_validate_bill_amount("0.00", field_name="flat_fee", allow_zero=True), "$0.00")
+
+        for bad in ("-50.00", "$50.00 (2 units)", "abc", "$10 + $20"):
+            with self.assertRaises(HTTPException) as ctx:
+                _validate_bill_amount(bad, field_name="amount_due", allow_zero=True)
+            self.assertEqual(ctx.exception.status_code, 400)
+
+    def test_bill_line_items_typed_and_rejects_extra_or_bad_amounts(self):
+        from app.payments.bills import BillIn, BillPatchIn
+
+        ok = BillIn(line_items=[{"label": "Water", "amount": "$25.00"}])
+        self.assertEqual(ok.line_items[0].amount, "$25.00")
+
+        with self.assertRaises(ValidationError):
+            BillIn(line_items=[{"label": "Water", "amount": "10.00", "nested": {"deep": 1}}])
+
+        with self.assertRaises(ValidationError):
+            BillPatchIn(line_items=[{"label": "Water", "amount": "-10.00"}])
+
+    def test_parse_money_cents_handles_dirty_trailing_text_and_strict_amounts(self):
+        from app.utilities import _parse_money_cents
+
+        self.assertEqual(_parse_money_cents("$50.00"), 5000)
+        self.assertEqual(_parse_money_cents("1,234.56"), 123456)
+        self.assertEqual(_parse_money_cents("50.00 - water"), 5000)
+        self.assertEqual(_parse_money_cents("-50.00"), 0)
+        self.assertEqual(_parse_money_cents(""), 0)
+
+    def test_h2_parse_cents_prose_and_precision_safety(self) -> None:
+        from app.payments.schema import _parse_cents
+
+        self.assertEqual(_parse_cents("$50.00"), 5000)
+        self.assertEqual(_parse_cents("50.00"), 5000)
+        self.assertEqual(_parse_cents("$50.00 + $100.00 deposit"), 15000)
+        self.assertEqual(_parse_cents("50.00 + 25.00"), 7500)
+        self.assertEqual(_parse_cents("$50.00 for 4 hours"), 5000)
+        self.assertEqual(_parse_cents("$25.00 (ages 6-12)"), 2500)
+        self.assertEqual(_parse_cents("$75.00 (Ord. 12.04)"), 7500)
+        self.assertEqual(_parse_cents("Fee is $50."), 5000)
+        self.assertEqual(_parse_cents("12.345"), 0)
+        self.assertEqual(_parse_cents("$12.345"), 0)
+        self.assertEqual(_parse_cents("-$50.00"), 0)
+        self.assertEqual(_parse_cents("-50.00"), 0)
+        self.assertEqual(_parse_cents("Ages 6+ (12 sessions)"), 0)
+
+
+class Bills2Tests(unittest.TestCase):
+    def _read(self, rel_path: str) -> str:
+        return (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+
+    def test_bills_validate_amounts_sync_utility_balances_and_guard_paid_deletes(self):
+        """bills.py must validate patched amounts, sync utility balances on update/refund/delete, and protect paid bills."""
+        src = self._read("api/app/payments/bills.py")
+        self.assertIn("def _validate_bill_amount(", src)
+        self.assertIn('_validate_bill_amount(body.amount_due, field_name="amount_due"', src)
+        self.assertIn('_validate_bill_amount(body.amount_paid, field_name="amount_paid"', src)
+        self.assertIn("Cannot delete a paid, rolled-over, or tax-certified bill", src)
+        self.assertGreaterEqual(src.count("sync_utility_account_balance("), 5)
