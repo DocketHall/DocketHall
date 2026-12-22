@@ -1,0 +1,54 @@
+import React from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiCalls, serveApi } from '../../../test/api.js';
+import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
+import MyPermitsPage from '../MyPermitsPage.jsx';
+
+const mockApi = vi.fn();
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+
+const fail = (status, message) => Object.assign(new Error(message), { status });
+const callsTo = (path, method) => apiCalls(mockApi, method, path);
+const serve = (routes) => serveApi(mockApi, routes);
+const permit = {
+  id: 42,
+  permit_number: 'PRM-2026-0042',
+  permit_type_name: 'Fence Permit',
+  permit_use_name: 'Fence',
+  status: 'submitted',
+  payment_status: 'unpaid',
+  fee_amount: '$120.00',
+  applicant_name: 'Jane Resident',
+  property_address: '10 Oak St',
+  contractor_id: 7,
+  contractor_name: 'North Builders',
+  contractor_license: 'GC-1',
+  fee_summary: { fees_assessed_cents: 12000, payments_cents: 8000, balance_due_cents: 4000 },
+  created_at: '2026-12-01T12:00:00Z',
+};
+
+beforeEach(() => {
+  mockApi.mockReset();
+  localStorage.clear();
+  sessionStorage.clear();
+  serve({});
+});
+
+describe('MyPermitsPage', () => {
+  it('asks before deleting a draft', async () => {
+    serve({ 'GET /api/permits/mine': [{ ...permit, status: 'draft' }] });
+    render(<><ConfirmDialogHost /><MyPermitsPage onNavigate={vi.fn()} /></>);
+    fireEvent.click(await screen.findByRole('button', { name: /Delete draft permit/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await act(async () => {});
+    expect(callsTo('/api/permits/42', 'DELETE')).toHaveLength(0);
+  });
+
+  it('shows a load failure instead of an empty list', async () => {
+    serve({ 'GET /api/permits/mine': () => { throw fail(500, 'Server error'); } });
+    render(<MyPermitsPage onNavigate={vi.fn()} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server error');
+    expect(screen.queryByText(/not submitted any permit/)).toBeNull();
+  });
+});

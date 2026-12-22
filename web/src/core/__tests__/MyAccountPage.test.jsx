@@ -1,27 +1,32 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MyAccountPage from '../MyAccountPage.jsx';
 
 const mockApi = vi.fn();
-
-vi.mock('../api.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  api: (...args) => mockApi(...args),
-  formatDate: (d) => d || '—',
-  formatDateOnly: (d) => d || '',
-  ROLE_LABELS: { applicant: 'Resident / Applicant', admin: 'Administrator' },
-}));
-
-vi.mock('../toast.jsx', () => ({
-  useToast: () => vi.fn(),
-}));
-
+vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
 vi.mock('../../modules/permits/ContractorProfileCard.jsx', () => ({
   default: ({ userEmail }) => <div data-testid="contractor-profile-card">{userEmail}</div>,
 }));
 
-describe('MyAccountPage workflows', () => {
+describe('payment links and contractor view', () => {
   beforeEach(() => {
     mockApi.mockReset();
     window.history.replaceState(null, '', '/app/my-account');
@@ -78,5 +83,64 @@ describe('MyAccountPage workflows', () => {
 
     expect(await screen.findByText('Contractor Registration')).toBeInTheDocument();
     expect(screen.getByTestId('contractor-profile-card')).toHaveTextContent('res@example.com');
+  });
+});
+
+describe('fees, profile and forms', () => {
+  const BILL = {
+    id: 1, bill_type: 'utility', reference_number: 'UTIL-1', amount_due: '$1,100.00', amount_paid: '$40.00',
+    payment_status: 'partial', due_date: '2026-12-01', payer_name: 'Pat', dispute_status: '',
+  };
+  const calls = (path) => mockApi.mock.calls.filter(([p]) => p === path).map(([, o]) => JSON.parse(o.body));
+
+  beforeEach(() => {
+    mockApi.mockReset();
+    window.history.replaceState(null, '', '/app/license-fees');
+  });
+
+  const account = {
+    user: { id: 1, username: 'pat', role: 'applicant', email: 'pat@example.com', first_name: 'Pat', last_name: 'Lee' },
+    enabled_modules: ['permits', 'calendar', 'communications'],
+    counts: {},
+    permits: [{ id: 1, permit_number: 'P-1', status: 'closed', payment_status: 'unpaid', fee_amount: '$10' }],
+    reservations: [
+      { id: 1, reservation_number: 'R-1', status: 'pending', payment_status: 'unpaid', fee_amount: '$20', event_date: '2026-12-24' },
+      { id: 2, reservation_number: 'R-2', status: 'approved', payment_status: 'waived', fee_amount: '$20', event_date: '2026-12-24' },
+    ],
+    bills: [BILL, { ...BILL, id: 2, reference_number: 'UTIL-2', payment_status: 'waived' }],
+    form_submissions: [{ id: 1, form_title: 'Block Party Form', form_kind: 'form', status: 'new', created_at: '2026-12-01T12:00:00Z' }],
+  };
+
+  it('lists only what can be paid, at the amount still owed, and shows submitted forms', async () => {
+    mockApi.mockResolvedValue(account);
+    render(<MyAccountPage onNavigate={vi.fn()} />);
+    expect(await screen.findByText('Action Required: Unpaid Fees (1)')).toBeInTheDocument();
+    expect(screen.getByText('$1060.00')).toBeInTheDocument();
+    expect(screen.getByText('Block Party Form')).toBeInTheDocument();
+  });
+
+  it('sends only the profile fields that changed', async () => {
+    mockApi.mockResolvedValue(account);
+    render(<MyAccountPage onNavigate={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText('Last Name'), { target: { value: 'Li' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Profile' }));
+    await waitFor(() => expect(calls('/api/my-account/profile')).toEqual([{ last_name: 'Li' }]));
+  });
+
+  it('refreshes after a payment is confirmed', async () => {
+    mockApi.mockResolvedValue(account);
+    render(<MyAccountPage onNavigate={vi.fn()} />);
+    await screen.findByText('Action Required: Unpaid Fees (1)');
+    mockApi.mockResolvedValue({ ...account, bills: [] });
+    fireEvent(window, new CustomEvent('dockethall:payment-verified'));
+    await waitFor(() => expect(screen.queryByText(/Action Required/)).toBeNull());
+  });
+
+  it('shows a load failure with a retry', async () => {
+    mockApi.mockRejectedValueOnce(new Error('Server unavailable')).mockResolvedValue(account);
+    render(<MyAccountPage onNavigate={vi.fn()} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server unavailable');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Action Required: Unpaid Fees (1)')).toBeInTheDocument();
   });
 });

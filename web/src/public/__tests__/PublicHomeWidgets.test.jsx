@@ -1,0 +1,70 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { reply } from '../../test/fetch.js';
+import { GlobalSearchBar, NotifyMeCard } from '../PublicHomeWidgets.jsx';
+
+describe('NotifyMeCard and search failures', () => {
+  let routes;
+  const facility = { id: 1, name: 'Hall', daily_fee: '$50.00', hourly_fee: '' };
+
+  beforeEach(() => {
+    history.replaceState(null, '', '/');
+    routes = {
+      '/api/payments/config': reply({ enabled: true }),
+      '/api/calendar/public': reply({ facilities: [facility], items: [], booked_slots: [] }),
+      '/api/calendar/programs/public': reply([]),
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url) => routes[url.split('?')[0]] || reply({ detail: 'Not found' }, 404)));
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('offers email alerts only and reports an email that was not sent', async () => {
+    routes['/api/subscriptions/topics'] = reply({ topics: [{ id: 'agendas', label: 'Agendas' }] });
+    routes['/api/subscriptions/subscribe'] = reply({ email_sent: false, message: 'The confirmation email could not be sent.' });
+    render(<NotifyMeCard />);
+    const email = await screen.findByRole('textbox');
+    expect(screen.queryByText(/SMS|text message/i)).toBeNull();
+    fireEvent.change(email, { target: { value: 'resident@example.com' } });
+    fireEvent.submit(email.closest('form'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be sent');
+    expect(email).toHaveValue('resident@example.com');
+  });
+
+  it('says when search is not available', async () => {
+    routes['/api/public/search'] = reply({ detail: 'Busy' }, 503);
+    render(<GlobalSearchBar />);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'trash' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByText(/Search is not available right now: Busy/)).toBeInTheDocument();
+  });
+});
+
+describe('GlobalSearchBar', () => {
+  it('GlobalSearchBar keeps Search button enabled and announces short-query hint', () => {
+    render(<GlobalSearchBar heroMode onSelectTab={() => {}} />);
+    const searchBtn = screen.getByRole('button', { name: /Search/i });
+    expect(searchBtn).not.toBeDisabled();
+
+    fireEvent.click(searchBtn);
+    expect(screen.getByRole('status')).toHaveTextContent(/at least 2 characters/i);
+  });
+});

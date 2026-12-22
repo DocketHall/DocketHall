@@ -1,0 +1,70 @@
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { serveApi } from '../../../test/api.js';
+import ContractorProfileCard from '../ContractorProfileCard.jsx';
+
+const mockApi = vi.fn();
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/TermTip.jsx', () => ({
+  default: ({ term }) => <span>{term}</span>,
+}));
+
+describe('blocked registration', () => {
+  const serve = (routes) => serveApi(mockApi, routes);
+
+  beforeEach(() => {
+    mockApi.mockReset();
+    localStorage.clear();
+    sessionStorage.clear();
+    serve({});
+  });
+
+  it('tells the contractor why the registration is blocked', async () => {
+    serve({ 'GET /api/permits/contractors/mine': { contractor: { id: 7, status: 'active', compliance_issues: ['Insurance expired'] } } });
+    render(<ContractorProfileCard />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Insurance expired');
+  });
+});
+
+describe('registration profile', () => {
+  beforeEach(() => {
+    mockApi.mockReset();
+  });
+
+  it('loads and saves contractor registration self-service profile', async () => {
+    mockApi.mockImplementation(async (url, opts) => {
+      if (url === '/api/permits/contractors/mine' && !opts) {
+        return {
+          contractor: {
+            id: 7,
+            license_number: 'GC-900',
+            business_name: 'Oakridge Builders',
+            license_type: 'General Contractor',
+            contact_name: 'Sam Builder',
+            email: 'sam@oakridge.example',
+          },
+        };
+      }
+      if (url === '/api/permits/contractors/mine' && opts?.method === 'PATCH') {
+        return { contractor: JSON.parse(opts.body) };
+      }
+      return {};
+    });
+
+    render(<ContractorProfileCard userEmail="sam@oakridge.example" />);
+
+    expect(await screen.findByDisplayValue('Oakridge Builders')).toBeInTheDocument();
+    fireEvent.change(screen.getByDisplayValue('Oakridge Builders'), {
+      target: { value: 'Oakridge Builders LLC' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Registration Updates' }));
+
+    await waitFor(() => {
+      expect(mockApi).toHaveBeenCalledWith(
+        '/api/permits/contractors/mine',
+        expect.objectContaining({ method: 'PATCH' }),
+      );
+    });
+  });
+});

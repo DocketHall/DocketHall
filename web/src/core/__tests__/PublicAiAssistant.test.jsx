@@ -1,0 +1,83 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { stubFetch } from '../../test/fetch.js';
+import PublicAiAssistant from '../PublicAiAssistant.jsx';
+
+describe('PublicAiAssistant drawer', () => {
+  it('PublicAiAssistant drawer exposes dialog role, labeled input, and Escape dismissal', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ enabled: true, configured: true }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<PublicAiAssistant activeTab="home" />);
+    const launcher = await screen.findByTestId('public-ai-launcher');
+    expect(launcher).toHaveAttribute('aria-haspopup', 'dialog');
+
+    launcher.focus();
+    fireEvent.click(launcher);
+
+    const panel = await screen.findByTestId('public-ai-panel');
+    expect(panel).toHaveAttribute('role', 'dialog');
+    expect(panel).toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByLabelText('Ask a question about city services')).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByTestId('public-ai-panel')).not.toBeInTheDocument();
+    });
+
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('PublicAiAssistant answers', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+    document.title = '';
+  });
+
+  it('keeps focus on the assistant input and reads the finished answer once', async () => {
+    const chunks = [
+      'event: delta\ndata: {"text":"City Hall is "}\n\n',
+      'event: delta\ndata: {"text":"**open** today."}\n\n',
+      'event: done\ndata: {}\n\n',
+    ].map((c) => new TextEncoder().encode(c));
+    stubFetch({
+      '/api/ai/public/status': { enabled: true, configured: true },
+      '/api/ai/public/command/stream': () => ({
+        ok: true,
+        body: { getReader: () => ({ read: async () => (chunks.length ? { value: chunks.shift(), done: false } : { done: true }) }) },
+      }),
+    });
+    render(<PublicAiAssistant embedded />);
+    const input = await screen.findByLabelText('Ask a question about city services');
+    fireEvent.change(input, { target: { value: 'Is City Hall open?' } });
+    input.focus();
+    fireEvent.submit(input.closest('form'));
+    expect(input).not.toBeDisabled();
+    await waitFor(() => expect(screen.getByTestId('public-ai-status')).toHaveTextContent('City Hall is open today.'));
+    expect(input).toHaveFocus();
+    expect(screen.getByTestId('public-ai-panel').querySelector('[aria-live]')).toBeNull();
+  });
+});

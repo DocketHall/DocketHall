@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPermitPaymentUrl, hasPayableFee } from '../paymentUrl.js';
+import { buildItemPaymentUrl, buildPermitPaymentUrl, hasPayableFee, payableAmount } from '../paymentUrl.js';
 
 describe('buildPermitPaymentUrl', () => {
   it('pre-fills CP Teller portal query parameters for flat fees', () => {
@@ -54,5 +54,38 @@ describe('hasPayableFee', () => {
     expect(hasPayableFee('$125.00')).toBe(true);
     expect(hasPayableFee('153.25')).toBe(true);
     expect(hasPayableFee('$120 + $3,500 refundable escrow')).toBe(true);
+  });
+});
+
+describe('amount due', () => {
+  const permit = {
+    id: 42,
+    permit_number: 'PRM-2026-0042',
+    permit_type_name: 'Fence Permit',
+    permit_use_name: 'Fence',
+    status: 'submitted',
+    payment_status: 'unpaid',
+    fee_amount: '$120.00',
+    applicant_name: 'Jane Resident',
+    property_address: '10 Oak St',
+    contractor_id: 7,
+    contractor_name: 'North Builders',
+    contractor_license: 'GC-1',
+    fee_summary: { fees_assessed_cents: 12000, payments_cents: 8000, balance_due_cents: 4000 },
+    created_at: '2026-12-01T12:00:00Z',
+  };
+
+  it('is the balance, not the full fee', () => {
+    expect(payableAmount(permit)).toBe('$40.00');
+    expect(payableAmount({ ...permit, fee_summary: { fees_assessed_cents: 12000, balance_due_cents: 0 } })).toBe('');
+    expect(payableAmount({ fee_amount: '$75', payment_status: 'unpaid' })).toBe('$75');
+    expect(payableAmount({ fee_amount: '$75', payment_status: 'paid' })).toBe('');
+  });
+
+  it('is what remains on a part-paid bill', () => {
+    const url = buildItemPaymentUrl('https://secure.cpteller.com/terminal/portal/?op=X', {
+      reference_number: 'UB-1', amount_due: '$1,100.00', amount_paid: '100.00',
+    });
+    expect(new URL(url).searchParams.get('Amount')).toBe('1000.00');
   });
 });

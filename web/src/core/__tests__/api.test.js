@@ -1,5 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { api, todayIso } from '../api.js';
+/*
+ * Copyright 2026 Ryan Hankins
+ * Licensed under the GNU Affero General Public License v3.0+
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { jsonResponse } from '../../test/fetch.js';
+import { api, formatApiError, formatDate, formatDateOnly, formatMoney, todayIso } from '../api.js';
 
 describe('core/api helpers', () => {
   beforeEach(() => {
@@ -28,5 +34,49 @@ describe('core/api helpers', () => {
       json: async () => ({ detail: 'Invalid slug' }),
     });
     await expect(api('/api/test')).rejects.toThrow(/Invalid slug/i);
+  });
+});
+
+describe('request bodies', () => {
+  let fetchSpy;
+
+  beforeEach(() => { window.confirm = vi.fn(() => true); });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('api() automatically serializes plain object bodies as valid JSON', async () => {
+    fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(jsonResponse({ ok: true }));
+    await api('/api/test', { method: 'POST', body: { a: 1, b: 'two' } });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [, opts] = fetchSpy.mock.calls[0];
+    expect(typeof opts.body).toBe('string');
+    expect(JSON.parse(opts.body)).toEqual({ a: 1, b: 'two' });
+  });
+});
+
+describe('formatApiError', () => {
+  it('turns validation error lists into text', () => {
+    expect(formatApiError({ detail: [{ msg: 'Value error, Please enter a valid email address' }, { msg: 'Field required' }] }))
+      .toBe('Please enter a valid email address; Field required');
+    expect(formatApiError({ detail: 'Nope' })).toBe('Nope');
+    expect(formatApiError({ detail: [{ odd: 1 }] }, 'Failed')).toBe('Failed');
+    expect(formatApiError({}, 'Failed')).toBe('Failed');
+    expect(formatApiError(null, 'Failed')).toBe('Failed');
+  });
+});
+
+describe('formatDateOnly', () => {
+  it('shows the same calendar day in every time zone', () => {
+    const expected = 'Dec 21, 2026';
+    expect(formatDateOnly('2026-12-21')).toBe(expected);
+    expect(formatDate('2026-12-21')).toBe(expected);
+    expect(formatDateOnly('')).toBe('');
+    expect(formatDateOnly('TBD')).toBe('TBD');
+  });
+});
+
+describe('formatMoney', () => {
+  it('always shows a thousands separator and two decimals', () => {
+    expect([1234.5, '65', 0, -3, null].map(formatMoney)).toEqual(['$1,234.50', '$65.00', '$0.00', '-$3.00', '$0.00']);
   });
 });

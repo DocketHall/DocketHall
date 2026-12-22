@@ -1,0 +1,153 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { reply, stubFetch } from '../../test/fetch.js';
+import CalendarPublicTab from '../CalendarPublicTab.jsx';
+
+describe('reservations and programs', () => {
+  let routes;
+  const validation = reply({ detail: [{ loc: ['body', 'requester_name'], msg: 'Field required' }] }, 422);
+  const facility = { id: 1, name: 'Hall', daily_fee: '$50.00', hourly_fee: '' };
+  const requests = (path) => fetch.mock.calls.filter(([url]) => url.split('?')[0] === path);
+
+  beforeEach(() => {
+    history.replaceState(null, '', '/');
+    routes = {
+      '/api/payments/config': reply({ enabled: true }),
+      '/api/calendar/public': reply({ facilities: [facility], items: [], booked_slots: [] }),
+      '/api/calendar/programs/public': reply([]),
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url) => routes[url.split('?')[0]] || reply({ detail: 'Not found' }, 404)));
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  const reservationLookup = async (over) => {
+    routes['/api/calendar/reservations/public-lookup'] = reply({ id: 9, reservation_number: 'RES-9', facility_name: 'Hall', event_date: '2099-02-03', status: 'approved', payment_status: 'unpaid', fee_amount: '$50.00', ...over });
+    render(<CalendarPublicTab />);
+    fireEvent.change(await screen.findByLabelText('Reservation number (required)'), { target: { value: 'RES-9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Check Status' }));
+    await screen.findByText('RES-9');
+  };
+
+  it('offers payment for an approved reservation', async () => {
+    await reservationLookup({});
+    routes['/api/payments/checkout'] = reply({ detail: 'Payments are paused' }, 503);
+    fireEvent.click(await screen.findByRole('button', { name: 'Pay Rental Fee Online ($50.00)' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Payments are paused');
+    expect(JSON.parse(requests('/api/payments/checkout')[0][1].body)).toEqual({ item_type: 'reservation', item_id: 9, reference_number: 'RES-9' });
+  });
+
+  it('does not offer payment before approval or without a fee', async () => {
+    await reservationLookup({ status: 'pending' });
+    expect(screen.queryByRole('button', { name: /Pay Rental Fee/ })).toBeNull();
+    routes['/api/calendar/reservations/public-lookup'] = reply({ id: 9, reservation_number: 'RES-9', facility_name: 'Hall', event_date: '2099-02-03', status: 'approved', payment_status: 'unpaid', fee_amount: '$0.00' });
+    fireEvent.click(screen.getByRole('button', { name: 'Check Status' }));
+    await screen.findByText('Approved');
+    expect(screen.queryByRole('button', { name: /Pay Rental Fee/ })).toBeNull();
+  });
+
+  it('confirms a held program spot only when asked', async () => {
+    history.replaceState(null, '', '/?program=4&confirm_registration=tok');
+    routes['/api/calendar/programs/4/register'] = reply({ registration_number: 'REG-1', program_title: 'Camp', status: 'confirmed' }, 201);
+    render(<CalendarPublicTab />);
+    const button = await screen.findByRole('button', { name: 'Confirm My Spot' });
+    expect(requests('/api/calendar/programs/4/register')).toEqual([]);
+    fireEvent.click(button);
+    expect(await screen.findByText('REG-1: your spot in Camp is confirmed.')).toBeInTheDocument();
+    expect(JSON.parse(requests('/api/calendar/programs/4/register')[0][1].body)).toEqual({ confirm_token: 'tok' });
+    expect(location.search).toBe('');
+  });
+
+  it('explains a rejected request in words', async () => {
+    routes['/api/calendar/reservations/public'] = validation;
+    render(<CalendarPublicTab />);
+    const submit = await screen.findByRole('button', { name: 'Submit Reservation Request' });
+    fireEvent.submit(submit.closest('form'));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Field required');
+    expect(alert).not.toHaveTextContent('[object Object]');
+  });
+
+  it('tells the resident to open the emailed link before the request counts', async () => {
+    routes['/api/calendar/reservations/public'] = reply({ reservation_number: 'RES-1', facility_name: 'Hall', event_date: '2099-02-03', needs_email_confirmation: true }, 201);
+    render(<CalendarPublicTab />);
+    const email = await screen.findByLabelText('Email');
+    fireEvent.change(email, { target: { value: 'resident@example.com' } });
+    fireEvent.submit(email.closest('form'));
+    expect(await screen.findByText(/We sent an email to resident@example.com/)).toHaveTextContent('The date is not held for you until then.');
+  });
+
+  it('says when the calendar cannot be loaded', async () => {
+    const working = routes['/api/calendar/public'];
+    routes['/api/calendar/public'] = reply({ detail: 'Busy' }, 503);
+    render(<CalendarPublicTab />);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The calendar could not be loaded: Busy');
+    routes['/api/calendar/public'] = working;
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try Again' }));
+    expect(await screen.findByText('Reserve a City Facility')).toBeInTheDocument();
+  });
+
+  it('offers payment for a confirmed program registration', async () => {
+    routes['/api/calendar/programs/public'] = reply([{ id: 4, title: 'Camp', category: 'Camp', start_date: '2099-01-01', capacity: 5, is_full: true, status: 'open', fee_amount: '$20.00' }]);
+    routes['/api/calendar/programs/registrations/public-lookup'] = reply({ id: 6, registration_number: 'REG-6', program_title: 'Camp', status: 'confirmed', payment_status: 'unpaid', fee_amount: '$20.00' });
+    render(<CalendarPublicTab />);
+    expect(await screen.findByText('Full (Waitlist open)')).toBeInTheDocument();
+    const input = screen.getByLabelText('Registration number (required)');
+    fireEvent.change(input, { target: { value: 'REG-6' } });
+    fireEvent.submit(input.closest('form'));
+    expect(await screen.findByRole('button', { name: 'Pay Registration Fee Online ($20.00)' })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('undefined');
+  });
+});
+
+describe('month table and facilities', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+    document.title = '';
+  });
+
+  it('is a table of the month, and a chosen day lists everything on it', async () => {
+    const now = new Date();
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-15`;
+    const weekday = new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' });
+    stubFetch({
+      '/api/calendar/public': {
+        facilities: [],
+        items: [{ uid: 'r1', event_date: day, kind: 'reservation', category: 'Pavilion', title: 'Private rental of the pavilion' }],
+      },
+    });
+    render(<CalendarPublicTab />);
+    const table = await screen.findByRole('table', { name: /^Events in / });
+    expect(table.querySelectorAll('th[scope="col"]')).toHaveLength(7);
+    fireEvent.click(screen.getByRole('button', { name: `15 ${weekday} — ${day}, 1 event(s)` }));
+    expect(screen.getByRole('region', { name: /15/ })).toHaveTextContent('Booked: Private rental of the pavilion — Pavilion');
+  });
+
+  it('names the facility on each Select button', async () => {
+    stubFetch({ '/api/calendar/public': { facilities: [{ id: 1, name: 'Village Hall', daily_fee: '$50' }], items: [] } });
+    render(<CalendarPublicTab />);
+    const select = await screen.findByRole('button', { name: /^Select(ed)? Village Hall$/ });
+    fireEvent.click(select);
+    expect(select).toHaveAttribute('aria-pressed', 'true');
+  });
+});

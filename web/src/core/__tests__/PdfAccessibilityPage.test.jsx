@@ -16,17 +16,13 @@
  */
 
 import React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { jsonResponse } from '../../test/fetch.js';
 import PdfAccessibilityPage from '../PdfAccessibilityPage.jsx';
-import PdfComplianceButton from '../PdfComplianceButton.jsx';
 
-const mockShowToast = vi.fn();
-vi.mock('../toast.jsx', () => ({ useToast: () => mockShowToast }));
-
-function jsonResponse(data, status = 200) {
-  return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
-}
+const mockToast = vi.fn();
+vi.mock('../toast.jsx', () => ({ useToast: () => mockToast }));
 
 const doc = (id) => ({ source_type: 'record', source_id: id, module: 'Records', title: `Doc ${id}`, filename: `${id}.pdf`, summary: 'Non-Compliant', score: 40, checks: [] });
 const summary = (extra) => ({ total: 1, scanned: 1, total_available: 1, average_score: 40, non_compliant: 1, has_more: false, next_offset: null, ...extra });
@@ -38,12 +34,11 @@ const CONVERSION = {
   title: 'Doc 1', page_count: 2, used_ocr: true, language: 'es', source_sha256: 'abc', html: '<article><p>raw</p></article>',
   pages: [{ page: 1, paragraphs: ['Raw conversion text'] }], warnings: ['Page 2 could not be read.'], unread_pages: [2],
 };
-
 let calls;
 let routes;
 
 beforeEach(() => {
-  mockShowToast.mockReset();
+  mockToast.mockReset();
   window.history.replaceState(null, '', '/app/pdf-accessibility');
   calls = [];
   routes = [['GET', '/api/pdf/audit?', () => jsonResponse({ summary: summary(), items: [doc(1)] })]];
@@ -54,6 +49,7 @@ beforeEach(() => {
     return hit ? hit[2](call) : jsonResponse({ detail: 'Not found' }, 404);
   });
 });
+
 afterEach(() => {
   vi.restoreAllMocks();
   window.history.replaceState(null, '', '/');
@@ -76,7 +72,7 @@ describe('PDF accessibility companions', () => {
 
     for (const name of [/Numbers, dates/, /Headings, lists/, /Meaningful images/]) fireEvent.click(screen.getByLabelText(name));
     fireEvent.click(screen.getByRole('button', { name: /Approve & Publish/ }));
-    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith(expect.stringContaining('Approved'), 'ok'));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.stringContaining('Approved'), 'ok'));
     expect(bodyOf('POST', '/approve')).toMatchObject({ expected_updated_at: 'v1', numbers_dates_checked: true });
   });
 
@@ -105,7 +101,7 @@ describe('PDF accessibility companions', () => {
     routes.push(['GET', '/api/pdf/companions/record/1', () => jsonResponse({ detail: 'Database busy' }, 500)]);
     render(<PdfAccessibilityPage />);
     await openDoc();
-    await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Database busy', 'error'));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Database busy', 'error'));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
@@ -161,23 +157,6 @@ describe('PDF accessibility audit, requests and settings', () => {
   });
 });
 
-describe('PDF check dialog', () => {
-  it.each([
-    ['/api/records/files/3/compliance', '/api/records/files/3/download'],
-    ['/api/agendas/4/documents/9/compliance', '/api/agendas/4/documents/9/download'],
-    ['/api/agendas/4/packet.pdf/compliance?summary=1', '/api/agendas/4/packet.pdf?summary=1'],
-  ])('a request made from %s names the document itself', async (checkUrl, documentUrl) => {
-    routes.push(['GET', '/compliance', () => jsonResponse({ summary: 'Needs human review', score: 100, page_count: 1, checks: [] })]);
-    routes.push(['POST', '/remediation-requests', () => jsonResponse({ message: 'Sent' })]);
-    render(<PdfComplianceButton url={checkUrl} title="Budget" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Check PDF: Budget' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Request an accessible version/i }));
-    fireEvent.submit(document.querySelector('form'));
-    await screen.findByText('Sent');
-    expect(bodyOf('POST', '/remediation-requests').document_url).toBe(documentUrl);
-  });
-});
-
 describe('PDF accessibility honesty and publishing', () => {
   it('never calls a result compliant and offers no conversion for Word files', async () => {
     routes.unshift(['GET', '/api/pdf/audit?', () => jsonResponse({
@@ -207,5 +186,52 @@ describe('PDF accessibility honesty and publishing', () => {
     fireEvent.click(approve);
     await waitFor(() => expect(calls.some((c) => c.url.endsWith('/approve'))).toBe(true));
     expect(bodyOf('POST', '/approve')).toMatchObject({ publication: 'web_only', resolved_gaps: ['images-1'] });
+  });
+});
+
+describe('fixing a stored PDF', () => {
+  let fetchSpy;
+
+  beforeEach(() => { window.confirm = vi.fn(() => true); });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('PdfAccessibilityPage sends valid JSON when clicking Remediate', async () => {
+    fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      if (String(url).startsWith('/api/pdf/audit?')) {
+        return jsonResponse({
+          summary: { total: 1, average_score: 50, compliant: 0, needs_attention: 0, non_compliant: 1 },
+          items: [{
+            source_type: 'agenda_packet',
+            source_id: 7,
+            module: 'Agendas',
+            title: 'Oakridge Connections Committee — 2026-11-09 — Packet',
+            filename: 'packet.pdf',
+            page_count: 4,
+            summary: 'Non-Compliant',
+            score: 50,
+            checks: [{ id: 'title', label: 'Document Title', status: 'fail', detail: 'Missing' }],
+          }],
+        });
+      }
+      if (url === '/api/pdf/audit/remediate') {
+        return jsonResponse({ before: { score: 50 }, after: { score: 92 }, actions_taken: ['Set /Title'] });
+      }
+      return jsonResponse({});
+    });
+
+    render(<PdfAccessibilityPage />);
+    const remBtn = await screen.findByRole('button', { name: /Fix metadata and OCR/i });
+    fireEvent.click(remBtn);
+
+    await waitFor(() => {
+      const postCall = fetchSpy.mock.calls.find(([u]) => u === '/api/pdf/audit/remediate');
+      expect(postCall).toBeTruthy();
+      expect(typeof postCall[1].body).toBe('string');
+      expect(JSON.parse(postCall[1].body)).toMatchObject({
+        source_type: 'agenda_packet',
+        source_id: 7,
+      });
+    });
   });
 });

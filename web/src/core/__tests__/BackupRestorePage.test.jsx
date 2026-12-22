@@ -1,27 +1,101 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiCalls, sentBodies, serveApi } from '../../test/api.js';
 import BackupRestorePage from '../BackupRestorePage.jsx';
 
 const mockApi = vi.fn();
-const mockShowToast = vi.fn();
+const mockConfirm = vi.fn();
+const mockToast = vi.fn();
 const mockDownloadOffsiteSnapshot = vi.fn();
-
 vi.mock('../api.js', async (importOriginal) => ({
   ...(await importOriginal()),
   api: (...args) => mockApi(...args),
   downloadBackupArchive: vi.fn(),
   downloadOffsiteSnapshot: (...args) => mockDownloadOffsiteSnapshot(...args),
 }));
+vi.mock('../ConfirmDialog.jsx', async (original) => ({ ...(await original()), confirmAction: (...args) => mockConfirm(...args) }));
+vi.mock('../toast.jsx', () => ({ useToast: () => mockToast }));
 
-vi.mock('../toast.jsx', () => ({
-  useToast: () => mockShowToast,
-}));
+const serve = (routes) => serveApi(mockApi, routes);
+const calls = (method, path) => apiCalls(mockApi, method, path);
+const sentBody = (method, path) => sentBodies(mockApi, method, path).at(-1);
 
-describe('BackupRestorePage', () => {
+beforeEach(() => {
+  mockApi.mockReset();
+  mockConfirm.mockReset().mockResolvedValue(true);
+  mockToast.mockReset();
+  window.history.replaceState(null, '', '/app');
+});
+
+describe('policies and restore', () => {
+  const policy = {
+    enabled: false, target_type: 'local_s3', schedule_frequency: 'daily', retain_backups_count: 14, s3_secure: true,
+    retention_enabled: false, retention_complaints_years: 7, retention_foia_years: 5, retention_audit_years: 3,
+    last_backup_warning: 'The archive is over the limit for a restore.',
+  };
+
+  it('each policy form sends only its own changes', async () => {
+    serve({ '/api/backup/policy': { policy, snapshots: [] } });
+    render(<BackupRestorePage reminderDays={0} />);
+    expect(await screen.findByText(/over the limit for a restore/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Retention/ }));
+    const box = (await screen.findAllByRole('checkbox'))[0];
+    fireEvent.click(box);
+    fireEvent.submit(box.closest('form'));
+    await waitFor(() => expect(calls('PUT', '/api/backup/policy')).toHaveLength(1));
+    expect(sentBody('PUT', '/api/backup/policy')).toEqual({ retention_enabled: true });
+  });
+
+  it('blocks saving a policy that could not be loaded', async () => {
+    serve({ '/api/backup/policy': new Error('Timed out') });
+    render(<BackupRestorePage reminderDays={0} />);
+    expect(await screen.findByText(/Timed out/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Retention/ }));
+    expect(screen.getByRole('button', { name: /Save/ })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('shows only what an administrator without infrastructure access can use', async () => {
+    serve({});
+    render(<BackupRestorePage reminderDays={0} user={{ role: 'admin', can_manage_infra: false }} />);
+    expect(screen.getAllByRole('tab')).toHaveLength(2);
+    expect(document.querySelector('#backup-restore-form')).toBeNull();
+    expect(calls('GET', '/api/backup/policy')).toHaveLength(0);
+  });
+
+  it('says that a restore replaces everything', async () => {
+    serve({ '/api/backup/policy': { policy, snapshots: [] } });
+    mockConfirm.mockResolvedValue(false);
+    const { container } = render(<BackupRestorePage reminderDays={0} />);
+    const form = container.querySelector('#backup-restore-form');
+    fireEvent.change(form.querySelector('input[type=file]'), { target: { files: [new File(['x'], 'b.zip')] } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(mockConfirm).toHaveBeenCalled());
+    expect(mockConfirm.mock.calls[0][0].message).toMatch(/every module.*user accounts.*uploaded files/s);
+  });
+});
+
+describe('launch checklist and offsite snapshots', () => {
   beforeEach(() => {
     mockApi.mockReset();
-    mockShowToast.mockReset();
+    mockToast.mockReset();
     mockDownloadOffsiteSnapshot.mockReset();
   });
 
@@ -98,7 +172,7 @@ describe('BackupRestorePage', () => {
     await waitFor(() => {
       expect(mockDownloadOffsiteSnapshot).toHaveBeenCalledWith(
         'backups/default/dockethall_backup_20261120_215018.zip',
-        mockShowToast,
+        mockToast,
       );
     });
   });

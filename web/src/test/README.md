@@ -1,0 +1,41 @@
+# Frontend tests
+
+A test sits beside the code it covers:
+
+| Folder | What goes in it |
+|---|---|
+| `src/modules/<feature>/__tests__/` | One feature's pages, tabs and helpers |
+| `src/public/__tests__/` | Pages residents see without signing in |
+| `src/core/__tests__/` | Shared components and helpers, and the staff pages in `src/core/` |
+| `src/test/rules/` | Checks that read source files, for rules no rendered page could show |
+| `src/test/` | Shared helpers and Vitest setup |
+
+`src/core/__tests__/axeAudit.test.jsx` runs axe-core over a sample of pages across the app.
+Tests that need a running site are in `e2e/`.
+
+## Running them
+
+From `web/`:
+
+```bash
+npm test                              # everything
+npx vitest run src/modules/permits    # one folder
+npx vitest run --sequence.shuffle     # random order, to find tests that depend on each other
+```
+
+## Writing one
+
+- Name the file for the component (`BusyButton.test.jsx`) or the behavior (`publicLoadFailures.test.jsx`), never for a review, audit or ticket.
+- Put an accessibility test with the component it checks.
+- Render the component, act as a user would, and check what they see or what is sent. Add to `rules/` only when no rendered page could show the problem.
+- Do not depend on today's date, or on another test having run first.
+
+## Shared helpers
+
+| File | Use it to |
+|---|---|
+| `fetch.js` | Build responses (`jsonResponse`, `reply`) and replace `fetch()` (`stubFetch`, `serveFetch`) |
+| `api.js` | Answer calls to a mocked `api()` (`serveApi`) and read what was sent (`apiCalls`, `sentBodies`) |
+| `sourceFiles.js` | Read source files for the checks in `rules/` |
+
+`setup.js` removes rendered components after each test. `useToast()` does nothing without a `ToastProvider`, so mock it only to check a message.

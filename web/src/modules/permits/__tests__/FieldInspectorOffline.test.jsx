@@ -4,14 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import FieldInspectorPage from '../FieldInspectorPage.jsx';
 
 const mockApi = vi.fn();
-const toast = vi.fn();
 const stored = vi.hoisted(() => new Map());
-
-vi.mock('../../../core/api.js', async (original) => ({
-  ...(await original()),
-  api: (...args) => mockApi(...args),
-}));
-vi.mock('../../../core/toast.jsx', () => ({ useToast: () => toast }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
 vi.mock('../fieldPhotoStore.js', () => ({
   fieldPhotoStore: {
     put: async (p) => { stored.set(p.id, p); },
@@ -32,12 +26,11 @@ const offline = new TypeError('Failed to fetch');
 const PATCH = '/api/permits/55/inspections/101';
 const DOCS = '/api/permits/55/documents';
 const sentTo = (path) => mockApi.mock.calls.filter(([p, o]) => p === path && o?.method);
-
 let answers;
+
 beforeEach(() => {
   localStorage.clear();
   stored.clear();
-  toast.mockReset();
   answers = {};
   mockApi.mockReset();
   mockApi.mockImplementation(async (path, opts) => {
@@ -45,12 +38,14 @@ beforeEach(() => {
     return answers[path] ? answers[path](opts) : {};
   });
 });
+
 afterEach(() => vi.restoreAllMocks());
 
 async function open() {
   render(<FieldInspectorPage me={me} initialTab="scheduled" />);
   fireEvent.click(await screen.findByRole('button', { name: 'Inspect Framing for 1 Elm' }));
 }
+
 const addPhotos = (...names) => fireEvent.change(
   screen.getByLabelText('Upload field inspection photos'),
   { target: { files: names.map((n) => new File(['x'], n, { type: 'image/jpeg' })) } },
@@ -61,9 +56,10 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ clearRect() {}, fillRect() {}, drawImage() {} });
   vi.stubGlobal('Image', class { set src(_v) { queueMicrotask(() => this.onerror?.()); } });
 });
+
 afterEach(() => vi.unstubAllGlobals());
 
-describe('Field Inspector', () => {
+describe('Field Inspector drafts and photos', () => {
   it('names each checklist item and sends only what changed', async () => {
     await open();
     fireEvent.click(screen.getByRole('button', { name: 'Pass: Hurricane ties' }));

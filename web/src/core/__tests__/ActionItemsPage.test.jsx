@@ -16,17 +16,13 @@
  */
 
 import React from 'react';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ActionItemsPage from '../ActionItemsPage.jsx';
 import { ToastProvider } from '../toast.jsx';
 
-vi.mock('../api.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  api: vi.fn(),
-}));
-
-import { api } from '../api.js';
+const mockApi = vi.fn();
+vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
 
 describe('ActionItemsPage', () => {
   beforeEach(() => {
@@ -34,7 +30,7 @@ describe('ActionItemsPage', () => {
   });
 
   it('loads, filters, navigates, and resolves action items', async () => {
-    api.mockImplementation(async (path) => {
+    mockApi.mockImplementation(async (path) => {
       if (path === '/api/notifications/pending') {
         return {
           items: [
@@ -94,5 +90,22 @@ describe('ActionItemsPage', () => {
       expect(screen.queryByText('Building Permit #101')).not.toBeInTheDocument();
     });
     expect(screen.getByText('Park Trail Grant Resolution')).toBeInTheDocument();
+  });
+});
+
+describe('ActionItemsPage focus', () => {
+  afterEach(() => {
+    mockApi.mockReset();
+    history.replaceState(null, '', '/');
+  });
+
+  it('moves focus to the next row when the pressed row is removed', async () => {
+    const items = [1, 2].map((n) => ({ key: `k${n}`, title: `Item ${n}`, category: 'a', badge: 'B', route: '#x' }));
+    mockApi.mockImplementation((path) => Promise.resolve(path === '/api/notifications/pending' ? { items } : {}));
+    render(<ToastProvider><ActionItemsPage me={{ id: 1 }} /></ToastProvider>);
+    const first = await screen.findByRole('button', { name: 'Resolve Item 1' });
+    first.focus();
+    fireEvent.click(first);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Resolve Item 2' })));
   });
 });

@@ -1,0 +1,198 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { jsonResponse, reply } from '../../../test/fetch.js';
+import { SectionEditor } from '../SectionEditor.jsx';
+
+const mockToast = vi.fn();
+vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
+
+describe('City Code section editor', () => {
+  const SECTION = {
+    id: 7,
+    section_number: '101',
+    title: 'Purpose',
+    article: '',
+    body: 'Existing legal text.',
+    ordinance_ref: '',
+    effective_date: '',
+    summary: '',
+    source_pdf_url: '',
+    is_published: true,
+    updated_at: '2026-01-02T03:04:05.000001+00:00',
+    children: [],
+  };
+  let calls;
+  let routes;
+  let confirmSpy;
+
+  /** `routes` maps "METHOD path-prefix" to a function returning a Response. */
+  function callsTo(method, part) {
+    return calls.filter((c) => c.method === method && c.url.includes(part));
+  }
+
+  beforeEach(() => {
+    mockToast.mockReset();
+    calls = [];
+    routes = [];
+    confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    Element.prototype.scrollIntoView = vi.fn();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts = {}) => {
+      const call = { url: String(url), method: (opts.method || 'GET').toUpperCase(), body: opts.body };
+      calls.push(call);
+      const hit = routes.find(([method, part]) => method === call.method && call.url.includes(part));
+      return hit ? hit[2](call) : jsonResponse(call.url.includes('/revisions') ? [] : {});
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.history.replaceState(null, '', '/');
+  });
+
+  function renderEditor(props = {}) {
+    const onSaved = vi.fn(async () => {});
+    const onReload = vi.fn(async () => {});
+    const view = render(
+      <SectionEditor section={SECTION} me={{ role: 'admin' }} allSectionsMap={new Map()} onBack={() => {}} onSaved={onSaved} onReload={onReload} {...props} />,
+    );
+    return { ...view, onSaved, onReload };
+  }
+
+  const pdf = () => new File(['%PDF-1.4'], 'ordinance.pdf', { type: 'application/pdf' });
+
+  it('saves only the fields that changed, with the version they were based on', async () => {
+    routes.push(['PATCH', '/sections/7', () => jsonResponse({ ...SECTION, title: 'New title', updated_at: 'second' })]);
+    renderEditor();
+    fireEvent.change(screen.getByLabelText('Section Title (required)'), { target: { value: 'New title' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Section' }));
+    await waitFor(() => expect(callsTo('PATCH', '/sections/7')).toHaveLength(1));
+    expect(JSON.parse(callsTo('PATCH', '/sections/7')[0].body)).toEqual({
+      title: 'New title', expected_updated_at: SECTION.updated_at,
+    });
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Section' })).toBeEnabled());
+    fireEvent.change(screen.getByLabelText('Codified Text'), { target: { value: 'Amended text.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Section' }));
+    await waitFor(() => expect(callsTo('PATCH', '/sections/7')).toHaveLength(2));
+    expect(JSON.parse(callsTo('PATCH', '/sections/7')[1].body)).toEqual({
+      body: 'Amended text.', expected_updated_at: 'second',
+    });
+  });
+
+  it('keeps the typed text and offers a reload when someone else saved first', async () => {
+    routes.push(['PATCH', '/sections/7', () => jsonResponse({ detail: 'Someone else changed this section after you opened it. Reload it.' }, 409)]);
+    const { onReload } = renderEditor();
+    fireEvent.change(screen.getByLabelText('Codified Text'), { target: { value: 'My edit' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Section' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Someone else changed this section');
+    expect(screen.getByLabelText('Codified Text')).toHaveValue('My edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Reload Section' }));
+    await waitFor(() => expect(onReload).toHaveBeenCalled());
+  });
+
+  it('attaches a PDF without touching existing text unless replacing is confirmed', async () => {
+    routes.push(['POST', '/sections/7/pdf', () => jsonResponse({ extracted: false, text_kept: true, body: SECTION.body, warnings: [], updated_at: 'x' })]);
+    confirmSpy.mockReturnValue(false);
+    const { container } = renderEditor();
+    const input = container.querySelector('#sec-pdf-up-7');
+    fireEvent.change(input, { target: { files: [pdf()] } });
+    await waitFor(() => expect(callsTo('POST', '/sections/7/pdf')).toHaveLength(1));
+    const form = callsTo('POST', '/sections/7/pdf')[0].body;
+    expect(form.get('replace_text')).toBe('false');
+    expect(form.get('auto_extract')).toBe('false');
+    expect(form.get('expected_updated_at')).toBe(SECTION.updated_at);
+    await waitFor(() => expect(mockToast).toHaveBeenCalled());
+    expect(screen.getByLabelText('Codified Text')).toHaveValue(SECTION.body);
+  });
+
+  it('shows which pages could not be read after an upload', async () => {
+    routes.push(['POST', '/sections/7/pdf', () => jsonResponse({
+      extracted: true, body: 'Read text', pages: 2, warnings: ['Page 2 could not be read.'], updated_at: 'x',
+    })]);
+    const { container } = renderEditor();
+    fireEvent.change(container.querySelector('#sec-pdf-up-7'), { target: { files: [pdf()] } });
+    expect(await screen.findByText('Page 2 could not be read.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Codified Text')).toHaveValue('Read text');
+  });
+
+  it('does not replace typed text with PDF text when that is declined', async () => {
+    confirmSpy.mockReturnValue(false);
+    renderEditor();
+    fireEvent.click(screen.getByRole('button', { name: /Import Text from PDF/ }));
+    await waitFor(() => expect(confirmSpy).toHaveBeenCalled());
+    expect(callsTo('POST', '/extract-pdf')).toHaveLength(0);
+  });
+
+  it('takes the ordinance and effective date found while splitting', async () => {
+    routes.push(['POST', '/sections/7/split', () => jsonResponse({
+      applied: true, preamble: 'Intro.', children_count: 2, scheme: 'x', ordinance_ref: 'Ord. 9', effective_date: '2026-01-01', updated_at: 'after-split',
+    })]);
+    routes.push(['PATCH', '/sections/7', () => jsonResponse({ updated_at: 'y' })]);
+    renderEditor();
+    fireEvent.click(screen.getByRole('button', { name: /Auto-Split/ }));
+    await waitFor(() => expect(screen.getByLabelText('Ordinance Ref')).toHaveValue('Ord. 9'));
+    expect(screen.getByLabelText('Effective Date')).toHaveValue('2026-01-01');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Section' })).toBeEnabled());
+    fireEvent.change(screen.getByLabelText('Section Title (required)'), { target: { value: 'T2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Section' }));
+    await waitFor(() => expect(callsTo('PATCH', '/sections/7')).toHaveLength(1));
+    expect(JSON.parse(callsTo('PATCH', '/sections/7')[0].body)).toEqual({ title: 'T2', expected_updated_at: 'after-split' });
+  });
+
+  it('keeps the image dialog out of the section form and accepts only images on this site', async () => {
+    const { container } = renderEditor();
+    fireEvent.click(screen.getByRole('button', { name: 'Insert Image' }));
+    const dialog = screen.getByRole('dialog', { name: /Insert Image/ });
+    expect(container.querySelector('form').contains(dialog)).toBe(false);
+
+    fireEvent.change(within(dialog).getByLabelText(/Alternative/), { target: { value: 'Setback diagram' } });
+    fireEvent.change(within(dialog).getByLabelText('Image URL'), { target: { value: 'https://elsewhere.example/a.png' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Insert URL' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('stored on this site');
+
+    fireEvent.change(within(dialog).getByLabelText('Image URL'), { target: { value: '/api/gallery/images/3' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Insert URL' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByLabelText('Codified Text').value).toContain('![Setback diagram](/api/gallery/images/3)');
+    expect(callsTo('PATCH', '/sections/7')).toHaveLength(0);
+  });
+
+  it('says so when the revision history cannot be loaded', async () => {
+    routes.push(['GET', '/revisions', () => jsonResponse({ detail: 'History is unavailable' }, 500)]);
+    renderEditor();
+    expect(await screen.findByRole('alert')).toHaveTextContent('History is unavailable');
+    expect(screen.queryByText('No revisions recorded yet.')).toBeNull();
+  });
+});
+
+describe('section image warnings', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('keeps the warnings from a save on the page', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url, opts = {}) => (opts.method === 'PATCH'
+      ? reply({ warnings: ['1 image(s) need a real description of what they show.'] })
+      : reply([]))));
+    render(<SectionEditor section={{ id: 4, section_number: '1.1', title: 'Fences', body: '' }} allSectionsMap={new Map()} onSaved={async () => {}} />);
+    fireEvent.change(screen.getByLabelText('Section Title (required)'), { target: { value: 'Fences and walls' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Section' }));
+    expect(await screen.findByText(/need a real description/)).toBeTruthy();
+  });
+});

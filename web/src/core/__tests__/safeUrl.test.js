@@ -40,4 +40,10 @@ describe('safeHttpUrl', () => {
     expect(safeAppRedirectPath('/app\n/evil')).toBe('/app');
     expect(safeAppRedirectPath('https://evil.example/app', '')).toBe('');
   });
+
+  it('allows returning to the portal and code pages after sign-in', () => {
+    expect(safeAppRedirectPath('/app/permits-apply?type=3&use=7')).toBe('/app/permits-apply?type=3&use=7');
+    expect(safeAppRedirectPath('/permits')).toBe('/permits');
+    expect(safeAppRedirectPath('//evil.example')).toBe('/app');
+  });
 });
