@@ -148,6 +148,7 @@ async function openTab(tab, routes = {}, props = {}) {
 const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
+const openSection = (name) => fireEvent.click(screen.getByRole('tab', { name: new RegExp(name) }));
 const writes = () => mockApi.mock.calls.filter(([, opts]) => opts?.method && opts.method !== 'GET');
 
 describe('saved secrets', () => {
@@ -377,6 +378,15 @@ describe('AI assistant settings', () => {
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
+  it('asks for a spending limit instead of choosing one', async () => {
+    await openTab('gemini');
+    type(/^Daily Spend Cap/, '');
+    press('Verify & Save');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a daily spend cap, or 0 for unlimited.');
+    await waitFor(() => expect(screen.getByLabelText(/^Daily Spend Cap/)).toHaveAttribute('aria-invalid', 'true'));
+    expect(writes()).toEqual([]);
+  });
+
   it('removes the keys only after confirming', async () => {
     const routes = await openTab('gemini', { 'DELETE /api/ai/config': new Error('Try later') });
     mockConfirm.mockResolvedValueOnce(false);
@@ -418,12 +428,17 @@ describe('Microsoft 365 sign-in', () => {
       routes[paths.o365] = { enabled: false, tenant_id: '', client_id: '', has_client_secret: false, allowed_domains: '', auto_provision: false, default_role: 'non_admin_staff', redirect_uri: '' };
       return { deleted: true };
     };
+    openSection('Google Cloud');
+    type(/^Google Cloud Project/, 'typed-elsewhere');
+    openSection('Microsoft 365');
     press('Remove');
     expect(await screen.findByText('Microsoft 365 SSO configuration removed.')).toBeInTheDocument();
     expect(mockConfirm.mock.calls[0][0].message).toMatch(/no longer be able to sign in with Microsoft/);
     expect(screen.getByLabelText('Entra Tenant ID')).toHaveValue('');
     expect(screen.getByText('Optional / Off')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+    openSection('Google Cloud');
+    expect(screen.getByLabelText(/^Google Cloud Project/)).toHaveValue('typed-elsewhere');
   });
 });
 
@@ -469,6 +484,7 @@ describe('subscribers and bulletins', () => {
     await waitFor(() => expect(screen.queryByText('r1@home.example')).not.toBeInTheDocument());
     expect(screen.getByText('r2@home.example')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Subscribers & Bulletins (1)' })).toBeInTheDocument();
+    expect(screen.getByText('Agendas: 1')).toBeInTheDocument();
   });
 
   it('sends a bulletin only after confirming, and keeps it when the server refuses', async () => {

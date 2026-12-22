@@ -640,6 +640,16 @@ describe('staff work on complaints', () => {
       await settle();
     });
 
+    it('makes one from the longest complaint a resident can send', async () => {
+      await openCase({ conduct_description: 'x'.repeat(5000) }, { [`POST ${WO}`]: order, [WO]: [order] });
+      press('Create Work Order');
+      await screen.findByText('WO-2026-0008');
+      const { description } = sent('POST', WO);
+      expect(description).toHaveLength(5000);
+      expect(description).toMatch(/^From COM-2026-0041: xxx/);
+      await settle();
+    });
+
     it('edits only the details that changed, and keeps them when refused', async () => {
       const table = await openPage([], { [WO]: [order], [`PATCH ${WO}/8`]: new Error('Invalid work order priority') }, { initialTab: 'work_orders' });
       fireEvent.click(await screen.findByRole('button', { name: 'Edit work order WO-2026-0008' }));

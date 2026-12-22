@@ -446,7 +446,7 @@ class RateLimitsTests(unittest.TestCase):
         from app import rate_limit
 
         audit_rule = rate_limit.match_rate_limit_rule("GET", "/api/pdf/audit")
-        self.assertEqual(audit_rule, ("/api/pdf/audit", 5, 60))
+        self.assertEqual(audit_rule, ("/api/pdf/audit", 30, 60))
 
         form_rule = rate_limit.match_rate_limit_rule("POST", "/api/forms/public/1/submit")
         self.assertEqual(form_rule, ("/api/forms/public/submit", 10, 60))

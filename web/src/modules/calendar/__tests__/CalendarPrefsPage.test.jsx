@@ -173,6 +173,26 @@ describe('adding a facility', () => {
     expect(screen.getByLabelText('Rental Rules / Notes')).toHaveValue('');
   });
 
+  it('starts the next facility with the same fee as the first', async () => {
+    const routes = await openPage([]);
+    routes[`POST ${FACILITIES}`] = pavilion;
+    const usual = screen.getByLabelText('Daily Fee').value;
+    fireEvent.change(screen.getByLabelText(/^Facility Name/), { target: { value: 'Fire Hall' } });
+    fireEvent.change(screen.getByLabelText('Daily Fee'), { target: { value: '$60.00' } });
+    press('Add Reservable Facility');
+    await waitFor(() => expect(screen.getByLabelText(/^Facility Name/)).toHaveValue(''));
+    expect(usual).toBe('$75.00');
+    expect(screen.getByLabelText('Daily Fee')).toHaveValue(usual);
+    await settle();
+  });
+
+  it('puts the saved fee back when a change is refused', async () => {
+    await openPage([pavilion], { [`PATCH ${FACILITIES}/4`]: new Error('Enter an amount like $25.00') });
+    const box = editFee('Hourly fee for Oakridge Pavilion', 'lots');
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Oakridge Pavilion hourly fee was not changed: Enter an amount like $25.00', 'error'));
+    expect(box).toHaveValue('$20.00');
+  });
+
   it('keeps everything typed when the server refuses', async () => {
     await openPage([pavilion], { [`POST ${FACILITIES}`]: new Error("Facility 'Fire Hall' already exists") });
     fill();

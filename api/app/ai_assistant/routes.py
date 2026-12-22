@@ -289,14 +289,21 @@ def delete_ai_config(
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AI_CONFIG_WRITE,))
         conn.execute("SELECT 1 FROM core_integrations WHERE provider IN ('gemini_ai', 'meta_ai') FOR UPDATE")
-        if provider == "meta":
+        # The gemini_ai row also holds the model, spend cap and external websites, which stay.
+        if provider != "gemini":
             conn.execute("DELETE FROM core_integrations WHERE provider = 'meta_ai'")
-        elif provider == "gemini":
+        if provider != "meta":
             conn.execute("UPDATE core_integrations SET api_key = '' WHERE provider = 'gemini_ai'")
-        else:
-            conn.execute("DELETE FROM core_integrations WHERE provider IN ('gemini_ai', 'meta_ai')")
     record_audit(user["username"], "ai.clear_config", "ai_config", provider or "all", f"Removed AI Assistant key ({provider or 'all'})")
-    return {"configured": False, "gemini_configured": False, "meta_configured": False, "model": DEFAULT_GEMINI_MODEL, "source": "none"}
+    g_key, g_src, m_key, m_src, model, _ = _load_provider_keys()
+    muse = _is_muse_model(model)
+    return {
+        "configured": bool(m_key if muse else g_key),
+        "gemini_configured": bool(g_key),
+        "meta_configured": bool(m_key),
+        "model": model,
+        "source": m_src if muse else g_src,
+    }
 
 
 _READ_ONLY_TOOLS = {

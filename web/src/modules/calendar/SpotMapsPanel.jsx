@@ -40,7 +40,7 @@ export default function SpotMapsPanel({ maps, permitTypes, onChange }) {
       await onChange();
       return result;
     } catch (err) {
-      showToast(err.message, true);
+      showToast(err.message, 'error');
       return null;
     } finally {
       setBusy(false);

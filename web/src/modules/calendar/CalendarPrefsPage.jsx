@@ -39,10 +39,12 @@ const CALENDAR_NOTIFICATION_EVENTS = [
   },
 ];
 
+const EMPTY_FACILITY = { name: '', daily_fee: '$75.00', hourly_fee: '', deposit_amount: '', capacity: '', description: '', rules: '' };
+
 export default function CalendarPrefsPage() {
   const showToast = useToast();
   const [facilities, setFacilities] = useState([]);
-  const [form, setForm] = useState({ name: '', daily_fee: '$75.00', hourly_fee: '', deposit_amount: '', capacity: '', description: '', rules: '' });
+  const [form, setForm] = useState(EMPTY_FACILITY);
 
   const [loadError, setLoadError] = useState('');
   const [adding, setAdding] = useState(false);
@@ -66,6 +68,21 @@ export default function CalendarPrefsPage() {
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [load]);
 
+  const saveFee = async (input, fac, key, label) => {
+    const before = fac[key] || '';
+    const next = input.value.trim();
+    if (next === before) return;
+    try {
+      await api(`/api/calendar/facilities/${fac.id}`, { method: 'PATCH', body: JSON.stringify({ [key]: next }) });
+      showToast(`Updated ${fac.name} ${label}`, 'ok');
+    } catch (err) {
+      input.value = before;
+      showToast(`${fac.name} ${label} was not changed: ${err.message}`, 'error');
+      return;
+    }
+    await load();
+  };
+
   return (
     <section id="section-preferences-calendar">
       <h1>Calendar &amp; Rental Settings</h1>
@@ -87,7 +104,7 @@ export default function CalendarPrefsPage() {
                 method: 'POST',
                 body: JSON.stringify({ ...form, sort_order: facilities.length + 1 }),
               });
-              setForm({ name: '', daily_fee: '$0.00', hourly_fee: '', deposit_amount: '', capacity: '', description: '', rules: '' });
+              setForm(EMPTY_FACILITY);
               showToast('Facility added', 'ok');
               await load();
             } catch (err) {
@@ -159,17 +176,9 @@ export default function CalendarPrefsPage() {
                     aria-label={`Daily fee for ${fac.name}`}
                     style={{ width: 90, padding: '2px 6px', fontSize: '.85rem' }}
                     defaultValue={fac.daily_fee}
-                    onBlur={async (e) => {
-                      const next = e.target.value.trim();
-                      if (!next) e.target.value = fac.daily_fee;
-                      if (next && next !== fac.daily_fee) {
-                        await api(`/api/calendar/facilities/${fac.id}`, {
-                          method: 'PATCH',
-                          body: JSON.stringify({ daily_fee: next }),
-                        });
-                        showToast(`Updated ${fac.name} daily fee`, 'ok');
-                        await load();
-                      }
+                    onBlur={(e) => {
+                      if (!e.target.value.trim()) e.target.value = fac.daily_fee;
+                      saveFee(e.target, fac, 'daily_fee', 'daily fee');
                     }}
                   />
                 </td>
@@ -179,17 +188,7 @@ export default function CalendarPrefsPage() {
                     style={{ width: 85, padding: '2px 6px', fontSize: '.85rem' }}
                     placeholder="None"
                     defaultValue={fac.hourly_fee || ''}
-                    onBlur={async (e) => {
-                      const next = e.target.value.trim();
-                      if (next !== (fac.hourly_fee || '')) {
-                        await api(`/api/calendar/facilities/${fac.id}`, {
-                          method: 'PATCH',
-                          body: JSON.stringify({ hourly_fee: next }),
-                        });
-                        showToast(`Updated ${fac.name} hourly fee`, 'ok');
-                        await load();
-                      }
-                    }}
+                    onBlur={(e) => saveFee(e.target, fac, 'hourly_fee', 'hourly fee')}
                   />
                 </td>
                 <td>
@@ -198,17 +197,7 @@ export default function CalendarPrefsPage() {
                     style={{ width: 85, padding: '2px 6px', fontSize: '.85rem' }}
                     placeholder="None"
                     defaultValue={fac.deposit_amount || ''}
-                    onBlur={async (e) => {
-                      const next = e.target.value.trim();
-                      if (next !== (fac.deposit_amount || '')) {
-                        await api(`/api/calendar/facilities/${fac.id}`, {
-                          method: 'PATCH',
-                          body: JSON.stringify({ deposit_amount: next }),
-                        });
-                        showToast(`Updated ${fac.name} deposit`, 'ok');
-                        await load();
-                      }
-                    }}
+                    onBlur={(e) => saveFee(e.target, fac, 'deposit_amount', 'deposit')}
                   />
                 </td>
                 <td>{fac.capacity || '—'}</td>

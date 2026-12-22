@@ -29,7 +29,7 @@ export default function SpotOrdersPanel({ maps, periods }) {
   const showToast = useToast();
   const [periodId, setPeriodId] = useState(() => String((periods.find((p) => p.on_sale) || periods[0])?.id || ''));
   const [mapId, setMapId] = useState('');
-  const [orders, setOrders] = useState([]);
+  const [loaded, setLoaded] = useState(null); // null until read, so a spot is never shown as open by mistake
   const [loadError, setLoadError] = useState('');
   const [picked, setPicked] = useState(() => new Set());
   const [sale, setSale] = useState(EMPTY_SALE);
@@ -47,20 +47,22 @@ export default function SpotOrdersPanel({ maps, periods }) {
     if (!periodId) return Promise.resolve();
     const mine = ++seq.current;
     return api(`${BASE}/orders?period_id=${periodId}&limit=2000`)
-      .then((d) => { if (mine === seq.current) { setOrders(d); setLoadError(''); } })
-      .catch((err) => { if (mine === seq.current) { setOrders([]); setLoadError(err.message); } });
+      .then((d) => { if (mine === seq.current) { setLoaded(d); setLoadError(''); } })
+      .catch((err) => { if (mine === seq.current) { setLoadError(err.message); } });
   }, [periodId]);
 
-  useEffect(() => { setOrders([]); setPicked(new Set()); load(); }, [load]);
+  useEffect(() => { setLoaded(null); setLoadError(''); setPicked(new Set()); load(); }, [load]);
 
   if (!period) return <div className="card"><p className="muted" style={{ margin: 0 }}>Add a map, then a season or show, to start taking reservations.</p></div>;
 
+  const orders = loaded || [];
   const holders = new Map();
   for (const o of orders) {
     for (const b of o.bookings) {
       if (b.status === 'confirmed' || b.status === 'held') holders.set(b.spot_id, { order: o, booking: b });
     }
   }
+  const chosen = [...picked].filter((id) => !holders.has(id)); // someone else may have taken one since
   const spotLabels = new Map(maps.flatMap((m) => m.groups.flatMap((g) => g.spots.map((s) => [s.id, `${m.name} ${s.label}`]))));
   const rows = orders.flatMap((o) => o.bookings.map((b) => ({ o, b })));
 
@@ -72,7 +74,8 @@ export default function SpotOrdersPanel({ maps, periods }) {
       await load();
       return true;
     } catch (err) {
-      showToast(err.message, true);
+      showToast(err.message, 'error');
+      await load();
       return false;
     } finally {
       setBusy(false);
@@ -83,7 +86,7 @@ export default function SpotOrdersPanel({ maps, periods }) {
     e.preventDefault();
     const ok = await run(() => api(`${BASE}/orders`, {
       method: 'POST',
-      body: { ...sale, period_id: period.id, spot_ids: [...picked], answers },
+      body: { ...sale, period_id: period.id, spot_ids: chosen, answers: Object.fromEntries(chosen.filter((id) => answers[id]).map((id) => [id, answers[id]])) },
     }), 'Reservation recorded');
     if (ok) {
       setSale(EMPTY_SALE);
@@ -130,13 +133,19 @@ export default function SpotOrdersPanel({ maps, periods }) {
             </div>
           )}
         </div>
-        {loadError && <div role="alert" className="error-msg">{loadError}</div>}
-        {current && (
+        {loadError && (
+          <div role="alert" className="error-msg">
+            Reservations could not be loaded: {loadError}{' '}
+            <button type="button" className="btn sm" onClick={load}>Try Again</button>
+          </div>
+        )}
+        {!loaded && !loadError && <p role="status" className="muted">Loading…</p>}
+        {current && loaded && (
           <>
             <p className="muted">Select open spots to record a paper application.</p>
             <SpotDiagram
               groups={current.groups}
-              selected={picked}
+              selected={new Set(chosen)}
               describe={(s) => {
                 const held = holders.get(s.id);
                 if (held) return { text: held.order.buyer_name, kind: 'taken', disabled: true };
@@ -153,7 +162,7 @@ export default function SpotOrdersPanel({ maps, periods }) {
         )}
       </div>
 
-      {picked.size > 0 && (
+      {chosen.length > 0 && (
         <div className="card">
           <h2>Record a paper application</h2>
           <form onSubmit={sell}>
@@ -171,7 +180,7 @@ export default function SpotOrdersPanel({ maps, periods }) {
               </div>
               {text('payment_ref', sale.payment_method === 'check' ? 'Check number' : 'Receipt number', { required: sale.payment_method === 'check', maxLength: 128 })}
             </div>
-            {[...picked].map((id) => period.fields.length > 0 && (
+            {chosen.map((id) => period.fields.length > 0 && (
               <fieldset key={id}>
                 <legend>{spotLabels.get(id)}</legend>
                 <div className="row">
@@ -188,7 +197,7 @@ export default function SpotOrdersPanel({ maps, periods }) {
             <label>
               <input type="checkbox" required checked={sale.application_received} onChange={(e) => setSale({ ...sale, application_received: e.target.checked })} /> The signed application and the payment are both in hand
             </label>
-            <div><button type="submit" className="btn primary" disabled={busy}>Record {picked.size} {picked.size === 1 ? 'spot' : 'spots'}</button></div>
+            <div><button type="submit" className="btn primary" disabled={busy}>Record {chosen.length} {chosen.length === 1 ? 'spot' : 'spots'}</button></div>
           </form>
         </div>
       )}
@@ -231,7 +240,7 @@ export default function SpotOrdersPanel({ maps, periods }) {
           <label htmlFor="spot-refund-ref">Refund check number (needed to refund a check or cash payment)</label>
           <input id="spot-refund-ref" maxLength={128} value={refundRef} onChange={(e) => setRefundRef(e.target.value)} />
         </div>
-        {!rows.length ? <p className="muted">No reservations yet.</p> : (
+        {!rows.length ? <p className="muted">{loaded ? 'No reservations yet.' : 'Reservations are not loaded.'}</p> : (
           <div role="region" aria-label="Spot reservations" tabIndex={0} style={{ overflowX: 'auto' }}>
             <DataTable aria-label="Spot reservations">
               <thead><tr><th scope="col">Spot</th><th scope="col">Holder</th><th scope="col">Details</th><th scope="col">Payment</th><th scope="col">Sticker / ticket #</th><th scope="col">Actions</th></tr></thead>

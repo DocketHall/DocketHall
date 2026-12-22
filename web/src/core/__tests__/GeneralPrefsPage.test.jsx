@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../test/api.js';
 import GeneralPrefsPage from '../GeneralPrefsPage.jsx';
@@ -207,6 +207,15 @@ describe('the colour theme', () => {
     save();
     await screen.findByText('General preferences saved.');
     expect(sentBody('PUT', '/api/branding')).toEqual({ theme_primary: '#2d4a2d', theme_secondary: '#3a6647', theme_tint: '#e8f0e8', theme_bg: '#f4f7f4' });
+  });
+
+  it('ends a preview that was not saved when leaving the page', async () => {
+    await openPage();
+    openTab('Color Theme');
+    press('Woodland Forest');
+    expect(siteColour('--cd-bg')).toBe('#f4f7f4');
+    cleanup();
+    expect(siteColour('--cd-bg')).toBe(branding.theme_bg);
   });
 
   it('takes a colour from the picker or as text, previewing text only when complete', async () => {

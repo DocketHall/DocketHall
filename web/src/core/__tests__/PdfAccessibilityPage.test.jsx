@@ -540,6 +540,7 @@ describe('PDF accessibility staff actions', () => {
       answers[`POST ${CONVERT}`] = CONVERSION;
       fireEvent.submit(form);
       expect(await screen.findByText('Raw conversion text')).toBeInTheDocument();
+      expect(screen.queryByText('PDF exceeds 50 MB limit')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Save Companion Draft' })).not.toBeInTheDocument();
       press('Single View');
       expect(screen.queryByTitle('Original source PDF')).not.toBeInTheDocument();
@@ -662,9 +663,12 @@ describe('PDF accessibility staff actions', () => {
       press('Use the current accessibility statement template');
       await waitFor(() => expect(mockToast).toHaveBeenCalledWith('There is no accessibility statement page yet', 'error'));
       answers[STATEMENT] = { updated: true, id: 3 };
+      answers[`GET ${SETTINGS}`] = { ...stored, warnings: [] };
+      type('Accessibility contact name', 'Sam Fox');
       press('Use the current accessibility statement template');
       await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Accessibility statement replaced with the current template', 'ok'));
-      await settle();
+      await waitFor(() => expect(screen.queryByText('Add the accessibility contact.')).not.toBeInTheDocument());
+      expect(screen.getByLabelText('Accessibility contact name')).toHaveValue('Sam Fox');
     });
   });
 });

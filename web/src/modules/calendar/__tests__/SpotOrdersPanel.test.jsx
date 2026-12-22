@@ -130,8 +130,15 @@ describe('seeing who has a spot', () => {
   });
 
   it('reports reservations that could not be loaded', async () => {
-    await openPanel(new Error('Lookup failed'));
+    const routes = await openPanel(new Error('Lookup failed'));
     expect(screen.getByRole('alert')).toHaveTextContent('Lookup failed');
+    // Nobody may think a taken spot is open.
+    expect(screen.queryByRole('button', { name: /^Spot / })).not.toBeInTheDocument();
+    expect(screen.queryByText('No reservations yet.')).not.toBeInTheDocument();
+    routes[ORDERS] = [order()];
+    press('Try Again');
+    expect(await screen.findByRole('button', { name: 'Spot A1, Dock A, Pat Reed' })).toBeDisabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('says what to set up first when there is no season', async () => {
@@ -203,6 +210,24 @@ describe('recording a paper application', () => {
     expect(screen.getByLabelText('Check number')).toHaveValue('3344');
     expect(screen.getByLabelText('Boat name')).toHaveValue('Heron');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Record 1 spot' })).toBeEnabled());
+  });
+
+  it('shows who took a spot meanwhile and goes on with the others', async () => {
+    const routes = await openPanel([]);
+    routes['POST /api/calendar/spots/orders'] = () => { routes[ORDERS] = [order()]; throw new Error('Spot A1 was just taken'); };
+    press('Spot A1, Dock A, open');
+    fill();
+    fireEvent.change(within(screen.getByRole('group', { name: 'Marina A1' })).getByLabelText('Boat name'), { target: { value: 'Heron' } });
+    inHand();
+    press('Record 2 spots');
+    expect(await screen.findByRole('button', { name: 'Spot A1, Dock A, Pat Reed' })).toBeDisabled();
+    expect(mockToast).toHaveBeenCalledWith('Spot A1 was just taken', 'error');
+    routes['POST /api/calendar/spots/orders'] = order();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Record 1 spot' })).toBeEnabled());
+    press('Record 1 spot');
+    await waitFor(() => expect(calls('POST', '/api/calendar/spots/orders')).toHaveLength(2));
+    expect(calls('POST', '/api/calendar/spots/orders')[1][1].body).toMatchObject({ name: 'Lee Fox', spot_ids: [103], answers: { 103: { boat: 'Heron' } } });
+    await settle();
   });
 
   it('leaves out a spot that was picked and then dropped', async () => {

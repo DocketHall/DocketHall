@@ -414,7 +414,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
           source_complaint_id: selected.id,
           category: 'Other',
           location: selected.subject_property_address || '',
-          description: `From ${selected.complaint_number}: ${selected.conduct_description}`,
+          description: `From ${selected.complaint_number}: ${selected.conduct_description}`.slice(0, 5000), // the most a work order takes
           assigned_crew: 'Public Works',
         }),
       });
