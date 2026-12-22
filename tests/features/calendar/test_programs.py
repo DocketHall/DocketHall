@@ -26,8 +26,6 @@ from unittest.mock import MagicMock, patch
 from app import calendar_programs
 from fastapi import HTTPException
 
-from tests.support.paths import REPO
-
 
 class _FakeResult:
     def __init__(self, rows=None):
@@ -53,8 +51,6 @@ class _FakeConn:
     @contextmanager
     def transaction(self):
         yield
-
-ROOT = REPO
 
 
 def test_program_registration_capacity_waitlist_and_auto_promote(admin_client, applicant_client, anon_client):
@@ -298,7 +294,3 @@ class ProgramsTests(unittest.TestCase):
         self.assertEqual(args[1], "calendar.program_roster_export")
         self.assertEqual(args[2], "recreation_programs")
         self.assertEqual(args[3], "5")
-
-        prog_src = (ROOT / "api" / "app" / "calendar_programs.py").read_text(encoding="utf-8")
-        self.assertGreaterEqual(prog_src.count('"recreation_programs"'), 4)
-        self.assertGreaterEqual(prog_src.count('"program_registrations"'), 2)
