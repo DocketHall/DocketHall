@@ -100,7 +100,7 @@ class StructuralInfraAndScriptTests(unittest.TestCase):
 
         upgrade = (ROOT / "scripts" / "upgrade.sh").read_text(encoding="utf-8")
         self.assertNotIn("FETCH_HEAD", upgrade)
-        self.assertIn('git verify-commit "$REMOTE_REF"', upgrade)
+        self.assertIn('REMOTE_REF="$(verified_release_ref "$UPGRADE_BRANCH" HEAD)"', upgrade)
         self.assertIn('git merge --ff-only "$REMOTE_REF"', upgrade)
         self.assertIn("update_persisted_tag", upgrade)
 

@@ -42,7 +42,7 @@ The checklist below tracks **56 concrete, verified issues** (`C1`–`C8` Critica
 
 - [x] **C6. In-App VPS Upgrade (`install-vps.sh` + `upgrade.sh` + `deploy.sh`) Silently No-Ops Container Updates, Lacks `release-signing-key.asc`, & Misuses Multi-Entry `FETCH_HEAD`**
   - **Files:** `scripts/release-signing-key.asc`, `scripts/install-vps.sh`, `scripts/upgrade.sh`, `scripts/deploy.sh`
-  - **Resolved:** Prioritized `CIVICDESK_UPGRADE_COMMIT` unconditionally in `deploy.sh`, persisted `sha-${FULL_COMMIT}` to `upgrade.env` (and any secondary `/etc/civicdesk/stacks/*.env` stacks) after successful deployment in `upgrade.sh`, committed `scripts/release-signing-key.asc` (`968479A1AFF927E37D1A566BB5690EEEBB952194`), and updated `upgrade.sh` to fetch, GPG-verify, and fast-forward merge an explicit `origin/${UPGRADE_BRANCH}` ref instead of `FETCH_HEAD`.
+  - **Resolved:** Prioritized `CIVICDESK_UPGRADE_COMMIT` unconditionally in `deploy.sh`, persisted `sha-${FULL_COMMIT}` to `upgrade.env` (and any secondary `/etc/civicdesk/stacks/*.env` stacks) after successful deployment in `upgrade.sh`, committed `scripts/release-signing-key.asc` (`968479A1AFF927E37D1A566BB5690EEEBB952194`), and updated `upgrade.sh` to fetch, GPG-verify, and fast-forward merge an explicit `origin/${UPGRADE_BRANCH}` ref instead of `FETCH_HEAD`. *Superseded:* that key was GitHub's web-merge key; it has been replaced by the maintainer release key `F920545F4D322CD95D01A0E766BE10D892319828`.
 
 - [x] **C7. `deploy.sh` Unconditionally Sources `/etc/civicdesk/upgrade.env`, Clobbering `provision-city.sh` Multi-City Variables & Causing `403` CSRF Lockout**
   - **Files:** `scripts/deploy.sh`, `scripts/provision-city.sh`, `scripts/install-vps.sh`

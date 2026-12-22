@@ -103,9 +103,6 @@ cd "$INSTALL_DIR"
 if [ -n "$(git status --porcelain)" ]; then
   fail "Working tree is dirty; refusing automated upgrade."
 fi
-if [ -d /etc/civicdesk/gnupg ]; then
-  export GNUPGHOME=/etc/civicdesk/gnupg
-fi
 UPGRADE_BRANCH="${CIVICDESK_UPGRADE_BRANCH:-main}"
 if ! [[ "$UPGRADE_BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]]; then
   fail "Invalid CIVICDESK_UPGRADE_BRANCH '${UPGRADE_BRANCH}'."
@@ -113,19 +110,13 @@ fi
 # shellcheck source=scripts/release-tag.sh
 . "${SCRIPT_DIR}/release-tag.sh"
 fetch_branch_and_release_tags "$UPGRADE_BRANCH"
-REMOTE_REF="origin/${UPGRADE_BRANCH}"
-# Verify git commit signatures by default; set CIVICDESK_VERIFY_GIT_SIG=false in $ENV_FILE only for unsigned dev branches.
+REMOTE_REF="refs/remotes/origin/${UPGRADE_BRANCH}"
+# Accept only code signed with the pinned release key; set CIVICDESK_VERIFY_GIT_SIG=false in $ENV_FILE only for unsigned dev branches.
 if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
-  if ! gpg --batch --list-keys --with-colons 2>/dev/null | grep -q '^pub:'; then
-    fail "CIVICDESK_VERIFY_GIT_SIG=true but no GPG release signing keys are imported in ${GNUPGHOME:-~/.gnupg}."
-  fi
-  if ! git verify-commit "$REMOTE_REF"; then
-    echo "==> ${REMOTE_REF} is not signed with a release key; looking for a signed release tag"
-    RELEASE_TAG="$(newest_signed_release_tag)" \
-      || fail "${REMOTE_REF} is not signed with a release key, and there is no signed release tag newer than the installed version."
-    REMOTE_REF="refs/tags/${RELEASE_TAG}"
-    echo "==> Using signed release ${RELEASE_TAG}"
-  fi
+  use_installed_release_key \
+    || fail "The release signing key ${RELEASE_KEY_FINGERPRINT} could not be loaded from the installed version."
+  REMOTE_REF="$(verified_release_ref "$UPGRADE_BRANCH" HEAD)" \
+    || fail "origin/${UPGRADE_BRANCH} is not signed with the release key, and there is no signed release tag newer than the installed version."
 fi
 git merge --ff-only "$REMOTE_REF"
 FULL_COMMIT="$(git rev-parse HEAD 2>/dev/null || echo unknown)"

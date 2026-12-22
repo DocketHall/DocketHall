@@ -17,9 +17,11 @@
 # Turnkey Ubuntu/Debian VPS installer for CivicDesk (Lightsail, DigitalOcean,
 # Hetzner, Linode, Google Compute Engine).
 #
-# Example:
-#   DOMAIN=portal.examplecity.gov \
-#   curl -fsSL https://raw.githubusercontent.com/DocketHall/DocketHall/main/scripts/install-vps.sh | sudo -E bash
+# Run it from a release whose signature you have checked; docs/SELF_HOSTING.md has
+# the commands. Example:
+#   sudo DOMAIN=portal.examplecity.gov ./scripts/install-vps.sh
+#
+# It installs the newest signed release (or the tip of main when that is signed).
 #
 # Optional env:
 #   DOMAIN                 Public domain for automatic Caddy HTTPS (recommended)
@@ -27,6 +29,8 @@
 #   REPO_URL               Git repo URL (default: https://github.com/DocketHall/DocketHall.git)
 #   CIVICDESK_REGISTRY     Container registry prefix (default: ghcr.io/dockethall/)
 #   CIVICDESK_PULL_ONLY    Pull prebuilt images without Node/Docker build (default: true)
+#   CIVICDESK_VERIFY_GIT_SIG    true (default); false installs unsigned code from main
+#   CIVICDESK_VERIFY_IMAGE_SIG  on by default for ghcr.io/dockethall/; false skips the check
 #   STORAGE_BACKEND        local (default on VPS) or s3
 #   S3_REPLICAS            0 (default when STORAGE_BACKEND=local) or 1
 #   MULTI_TENANT           false (default) or true
@@ -103,6 +107,97 @@ if ! [[ "$CIVICDESK_PORT" =~ ^[0-9]+$ ]] || [ "$CIVICDESK_PORT" -lt 1024 ] || [ 
   exit 1
 fi
 
+# >>> release verification: install-vps.sh carries an identical copy (it runs before any checkout can be trusted)
+# The one key that signs DocketHall releases: scripts/release-signing-key.asc.
+RELEASE_KEY_FINGERPRINT=F920545F4D322CD95D01A0E766BE10D892319828
+# GitHub's web-merge key, which earlier versions installed as the release key.
+RETIRED_KEY_FINGERPRINT=968479A1AFF927E37D1A566BB5690EEEBB952194
+
+# True only for a good signature whose primary key is the release key. Any other
+# key in the keyring is ignored, so the keyring's contents never decide what is trusted.
+release_signature_ok() {  # commit|tag ref
+  local status
+  status="$(git verify-"$1" --raw "$2" 2>&1)" || return 1
+  printf '%s\n' "$status" | awk -v key="$RELEASE_KEY_FINGERPRINT" '
+    $1 == "[GNUPG:]" && $2 == "VALIDSIG" { total++; if ($NF == key) good++ }
+    END { exit !(total == 1 && good == 1) }'
+}
+
+# A signed tag object must name this same tag; a ref can point anywhere.
+release_tag_ok() {  # tag
+  [ "$(git for-each-ref --format='%(tag)' "refs/tags/$1")" = "$1" ] && release_signature_ok tag "refs/tags/$1"
+}
+
+# Print the newest signed vX.Y.Z tag. With an installed commit, only a tag that
+# contains it counts, so an upgrade can never move backwards. Returns 1 if none.
+newest_signed_release_tag() {  # [installed-commit]
+  local tag
+  while read -r tag; do
+    [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+    release_tag_ok "$tag" || continue
+    [ -z "${1:-}" ] || git merge-base --is-ancestor "$1" "refs/tags/${tag}^{commit}" || continue
+    printf '%s\n' "$tag"
+    return 0
+  done < <(git tag --list 'v*' --sort=-v:refname)
+  return 1
+}
+
+# Print the ref to run: the branch tip if the release key signed it, otherwise the
+# newest signed release tag. Returns 1 if neither exists.
+verified_release_ref() {  # branch [installed-commit]
+  local tag
+  if release_signature_ok commit "refs/remotes/origin/$1"; then
+    printf '%s\n' "refs/remotes/origin/$1"
+    return 0
+  fi
+  echo "==> origin/$1 is not signed with the release key; looking for a signed release tag" >&2
+  tag="$(newest_signed_release_tag "${2:-}")" || return 1
+  echo "==> Using signed release ${tag}" >&2
+  printf '%s\n' "refs/tags/${tag}"
+}
+
+# Fetch the branch, the release tags and enough history to compare them.
+fetch_branch_and_release_tags() {  # branch
+  local depth=()
+  if [ "$(git rev-parse --is-shallow-repository 2>/dev/null || echo false)" = "true" ]; then
+    depth=(--unshallow)
+  fi
+  git fetch --prune ${depth[@]+"${depth[@]}"} origin \
+    "+refs/heads/$1:refs/remotes/origin/$1" "+refs/tags/v*:refs/tags/v*"
+}
+
+# Select the server's release keyring, drop the retired key from it and import the
+# release key read from stdin. Returns 1 if the release key is not available after that.
+use_release_keyring() {
+  local dir="${RELEASE_GNUPGHOME:-/etc/civicdesk/gnupg}"
+  if [ -d "$dir" ]; then
+    export GNUPGHOME="$dir"
+    if gpg --batch --list-keys "$RETIRED_KEY_FINGERPRINT" >/dev/null 2>&1; then
+      gpg --batch --yes --delete-keys "$RETIRED_KEY_FINGERPRINT" >&2 \
+        && echo "==> Removed the retired signing key ${RETIRED_KEY_FINGERPRINT}" >&2 \
+        || echo "WARNING: could not remove the retired signing key ${RETIRED_KEY_FINGERPRINT}; it is no longer trusted" >&2
+    fi
+  fi
+  gpg --batch --quiet --import >&2 || true
+  gpg --batch --list-keys "$RELEASE_KEY_FINGERPRINT" >/dev/null 2>&1
+}
+# <<< release verification
+
+release_public_key() {
+  cat <<'KEY'
+-----BEGIN PGP PUBLIC KEY BLOCK-----
+
+mDMEayhnFhYJKwYBBAHaRw8BAQdAT71EbMaCyF6lSYF4tX8jaQKg5MzUA+NS4smL
+7GzS1H20JlJ5YW4gSGFua2lucyA8cmhhbmtpbnNAZG9ja2V0aGFsbC5jb20+iK8E
+ExYKAFcWIQT5IFRfTTIs2V0BoOdmvhDYkjGYKAUCayhnFhsUgAAAAAAEAA5tYW51
+MiwyLjUrMS4xMiwwLDMCGwMFCwkIBwICIgIGFQoJCAsCBBYCAwECHgcCF4AACgkQ
+Zr4Q2JIxmCiJZQEAuGS3U5DKz0LMDfI49V7fyjEAJ0du/lLRY+Sa9YnCHtYBAL2S
+WO5JrAzYcBUhTzpk8NAj1f8sIhuPBLs1QyZoc/kO
+=ZFS0
+-----END PGP PUBLIC KEY BLOCK-----
+KEY
+}
+
 echo "==> Installing system packages (Docker, Caddy, restic, unattended-upgrades, fail2ban, git)"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
@@ -143,7 +238,7 @@ if ! command -v docker >/dev/null 2>&1; then
   install -m 0755 -d /etc/apt/keyrings
   . /etc/os-release
   DOCKER_DISTRO="${ID:-ubuntu}"
-  curl -fsSL "https://download.docker.com/linux/${DOCKER_DISTRO}/gpg" -o /etc/apt/keyrings/docker.asc
+  curl --proto '=https' --tlsv1.2 -fsSL "https://download.docker.com/linux/${DOCKER_DISTRO}/gpg" -o /etc/apt/keyrings/docker.asc
   chmod a+r /etc/apt/keyrings/docker.asc
   echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/${DOCKER_DISTRO} ${VERSION_CODENAME} stable" > /etc/apt/sources.list.d/docker.list
   apt-get update -qq
@@ -153,8 +248,8 @@ systemctl enable --now docker
 
 if ! command -v caddy >/dev/null 2>&1; then
   apt-get install -y -qq debian-keyring debian-archive-keyring apt-transport-https >/dev/null
-  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-  curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
+  curl --proto '=https' --tlsv1.2 -fsSL 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+  curl --proto '=https' --tlsv1.2 -fsSL 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
   apt-get update -qq
   apt-get install -y -qq caddy >/dev/null
 fi
@@ -197,12 +292,23 @@ if [ -d /etc/civicdesk/stacks ]; then
     fi
   done
 fi
-for PORT in "\${PORTS[@]}"; do
-  for ipt in iptables ip6tables; do
-    command -v "\$ipt" >/dev/null 2>&1 || continue
-    if "\$ipt" -L DOCKER-USER -n >/dev/null 2>&1; then
-      "\$ipt" -C DOCKER-USER ! -i lo -p tcp --dport "\$PORT" -j DROP 2>/dev/null || \
-        "\$ipt" -I DOCKER-USER 1 ! -i lo -p tcp --dport "\$PORT" -j DROP
+for ipt in iptables ip6tables; do
+  command -v "\$ipt" >/dev/null 2>&1 || continue
+  has_docker_user=false
+  if "\$ipt" -L DOCKER-USER -n >/dev/null 2>&1; then
+    has_docker_user=true
+    # Earlier versions matched --dport here, which is the container's port by this point.
+    "\$ipt" -S DOCKER-USER | { grep -E '^-A DOCKER-USER ! -i lo -p tcp -m tcp --dport [0-9]+ -j DROP\$' || true; } \
+      | while read -r _ rule; do
+          # shellcheck disable=SC2086
+          "\$ipt" -D \$rule || true
+        done
+  fi
+  for PORT in "\${PORTS[@]}"; do
+    if [ "\$has_docker_user" = "true" ]; then
+      # Docker has already rewritten the destination: match the port the client connected to.
+      rule=(DOCKER-USER ! -i lo -p tcp -m conntrack --ctorigdstport "\$PORT" -j DROP)
+      "\$ipt" -C "\${rule[@]}" 2>/dev/null || "\$ipt" -I "\${rule[@]}"
     fi
     "\$ipt" -C INPUT ! -i lo -p tcp --dport "\$PORT" -j DROP 2>/dev/null || \
       "\$ipt" -I INPUT 1 ! -i lo -p tcp --dport "\$PORT" -j DROP
@@ -231,11 +337,57 @@ systemctl daemon-reload
 systemctl enable dockethall-firewall.service >/dev/null 2>&1 || true
 
 echo "==> Syncing CivicDesk repository to ${INSTALL_DIR}"
-if [ -d "${INSTALL_DIR}/.git" ]; then
-  git -C "$INSTALL_DIR" pull --ff-only
-else
-  git clone --depth 1 "$REPO_URL" "$INSTALL_DIR"
+INSTALL_BRANCH="${CIVICDESK_UPGRADE_BRANCH:-main}"
+if ! [[ "$INSTALL_BRANCH" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+  echo "ERROR: Invalid CIVICDESK_UPGRADE_BRANCH '${INSTALL_BRANCH}'." >&2
+  exit 1
 fi
+mkdir -p /etc/civicdesk/gnupg
+chmod 700 /etc/civicdesk /etc/civicdesk/gnupg
+# The key comes from this script, never from the repository being checked.
+if ! use_release_keyring < <(release_public_key); then
+  echo "ERROR: The release signing key could not be loaded into /etc/civicdesk/gnupg." >&2
+  exit 1
+fi
+
+# Print the ref to install from the current repository, or explain why there is none.
+select_install_ref() {  # [installed-commit]
+  fetch_branch_and_release_tags "$INSTALL_BRANCH" >&2 || return 1
+  if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
+    verified_release_ref "$INSTALL_BRANCH" "${1:-}"
+  else
+    echo "refs/remotes/origin/${INSTALL_BRANCH}"
+  fi
+}
+
+# Check out the newest verified version. A new checkout only appears in INSTALL_DIR once
+# it has been verified; an existing one only moves forward.
+sync_repository() {
+  local ref
+  if [ -d "${INSTALL_DIR}/.git" ]; then
+    cd "$INSTALL_DIR"
+    if ref="$(select_install_ref HEAD)"; then
+      git merge --ff-only "$ref"
+    else
+      echo "WARNING: No newer signed release could be fetched; keeping the installed version." >&2
+    fi
+    return
+  fi
+  staging="$(mktemp -d "${INSTALL_DIR}.XXXXXX")" # not local: the trap runs after the function has returned
+  trap 'rm -rf "$staging"' EXIT
+  git clone --no-checkout "$REPO_URL" "$staging"
+  cd "$staging"
+  if ! ref="$(select_install_ref)"; then
+    echo "ERROR: ${REPO_URL} has no release signed with key ${RELEASE_KEY_FINGERPRINT}. Nothing was installed." >&2
+    echo "       Set CIVICDESK_VERIFY_GIT_SIG=false only to install unsigned code from ${INSTALL_BRANCH} that you trust." >&2
+    exit 1
+  fi
+  git checkout -q -B "$INSTALL_BRANCH" "$ref"
+  chmod 755 "$staging"
+  if [ -d "$INSTALL_DIR" ]; then rmdir "$INSTALL_DIR"; fi
+  mv "$staging" "$INSTALL_DIR"
+}
+( sync_repository )
 
 if [ -n "$DOMAIN" ]; then
   export COOKIE_SECURE="${COOKIE_SECURE:-true}"
@@ -272,14 +424,6 @@ export CIVICDESK_UPGRADE_SOURCE="$UPGRADE_DIR"
 
 mkdir -p /etc/civicdesk /etc/civicdesk/gnupg /var/log/civicdesk
 chmod 700 /etc/civicdesk /etc/civicdesk/gnupg /var/log/civicdesk
-if [ -f "${INSTALL_DIR}/scripts/release-signing-key.asc" ]; then
-  GNUPGHOME=/etc/civicdesk/gnupg gpg --batch --import "${INSTALL_DIR}/scripts/release-signing-key.asc" >/dev/null 2>&1
-elif [ -n "${CIVICDESK_RELEASE_GPG_KEY_URL:-}" ]; then
-  curl --proto '=https' --tlsv1.2 -fsSL "$CIVICDESK_RELEASE_GPG_KEY_URL" | GNUPGHOME=/etc/civicdesk/gnupg gpg --batch --import >/dev/null 2>&1
-elif [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
-  echo "WARNING: No release-signing-key.asc or CIVICDESK_RELEASE_GPG_KEY_URL found; import a signing key into /etc/civicdesk/gnupg before running automated upgrades." >&2
-fi
-
 write_env_file /etc/civicdesk/upgrade.env \
   INSTALL_DIR "${INSTALL_DIR}" \
   CIVICDESK_PORT "${CIVICDESK_PORT}" \

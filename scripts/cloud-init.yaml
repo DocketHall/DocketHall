@@ -17,8 +17,11 @@ runcmd:
       # Optional: export TENANT_BASE_DOMAIN="civicdesk.org"
       # Optional: export RESTIC_REPOSITORY="s3:s3.us-west-004.backblazeb2.com/my-bucket/civicdesk"
       # Optional: export RESTIC_PASSWORD="change-me-strong-password"
-      # Pin INSTALL_REF to a verified 40-char commit SHA and require INSTALL_SHA256 before execution.
-      INSTALL_REF="${INSTALL_REF:-9e50324f380d6bb7012745b73b1fb25d0e98f59b}"
+      # Fill in both from a release tag whose signature you have checked (docs/SELF_HOSTING.md):
+      #   INSTALL_REF:    git rev-parse 'vX.Y.Z^{commit}'
+      #   INSTALL_SHA256: git show vX.Y.Z:scripts/install-vps.sh | sha256sum
+      INSTALL_REF=""
+      INSTALL_SHA256=""
       if ! [[ "$INSTALL_REF" =~ ^[0-9a-f]{40}$ ]]; then
         echo "ERROR: INSTALL_REF must be a full 40-character commit SHA." >&2
         exit 1

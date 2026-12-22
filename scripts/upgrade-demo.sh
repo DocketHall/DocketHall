@@ -11,23 +11,16 @@ if [ -d .git ]; then
   # shellcheck source=scripts/release-tag.sh
   . "${ROOT_DIR}/scripts/release-tag.sh"
   fetch_branch_and_release_tags main
-  TARGET_REF="origin/main"
-  if [ -d /etc/civicdesk/gnupg ]; then
-    export GNUPGHOME=/etc/civicdesk/gnupg
-  fi
-  # Verify git commit signatures by default; set CIVICDESK_VERIFY_GIT_SIG=false only for unsigned dev branches.
+  TARGET_REF="refs/remotes/origin/main"
+  # Accept only code signed with the pinned release key; set CIVICDESK_VERIFY_GIT_SIG=false only for unsigned dev branches.
   if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
-    if ! gpg --batch --list-keys --with-colons 2>/dev/null | grep -q '^pub:'; then
-      echo "ERROR: CIVICDESK_VERIFY_GIT_SIG=true but no GPG release signing keys are imported in ${GNUPGHOME:-~/.gnupg}." >&2
+    if ! use_installed_release_key; then
+      echo "ERROR: The release signing key ${RELEASE_KEY_FINGERPRINT} could not be loaded from the installed version." >&2
       exit 1
     fi
-    if ! git verify-commit "$TARGET_REF"; then
-      if ! RELEASE_TAG="$(newest_signed_release_tag)"; then
-        echo "ERROR: ${TARGET_REF} is not signed with a release key, and there is no signed release tag newer than the installed version." >&2
-        exit 1
-      fi
-      TARGET_REF="refs/tags/${RELEASE_TAG}"
-      echo "==> Using signed release ${RELEASE_TAG}"
+    if ! TARGET_REF="$(verified_release_ref main HEAD)"; then
+      echo "ERROR: origin/main is not signed with the release key, and there is no signed release tag newer than the installed version." >&2
+      exit 1
     fi
   fi
   git merge --ff-only "$TARGET_REF"

@@ -66,7 +66,7 @@ class SecurityRound62Tests(unittest.TestCase):
 
         for rel in ("scripts/demo-reset.sh", "scripts/upgrade-demo.sh"):
             src = (ROOT / rel).read_text(encoding="utf-8")
-            self.assertIn("git verify-commit", src, f"{rel} must verify git commit signatures")
+            self.assertIn("verified_release_ref main HEAD", src, f"{rel} must verify git signatures")
 
         install_vps = (ROOT / "scripts" / "install-vps.sh").read_text(encoding="utf-8")
         self.assertIn("^/[A-Za-z0-9._/-]+$", install_vps)

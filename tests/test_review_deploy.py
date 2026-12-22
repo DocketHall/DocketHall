@@ -32,6 +32,8 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
 HAS_GIT = shutil.which("git") is not None
+RELEASE_KEY = "F920545F4D322CD95D01A0E766BE10D892319828"
+GITHUB_KEY = "968479A1AFF927E37D1A566BB5690EEEBB952194"
 HAS_GPG = HAS_GIT and shutil.which("gpg") is not None
 
 # Read by deploy.sh or docker-stack.yml but not a setting to carry over: secrets
@@ -97,7 +99,7 @@ class HostCheckoutTestCase(unittest.TestCase):
             self.bin / "docker",
             DOCKER_STUB.replace("@STATE@", str(self.state)).replace("@INSTALL@", str(self.install)),
         )
-        for name in ("upgrade.sh", "release-tag.sh", "demo-reset.sh"):
+        for name in ("upgrade.sh", "release-tag.sh", "demo-reset.sh", "upgrade-demo.sh"):
             shutil.copy(SCRIPTS / name, self.origin / "scripts" / name)
         # The real settings loader of deploy.sh, then a record of what it would deploy.
         loader = (SCRIPTS / "deploy.sh").read_text(encoding="utf-8").split("# 1. Swarm mode", 1)[0]
@@ -222,15 +224,86 @@ class UpgradeStatusTests(HostCheckoutTestCase):
 
 @unittest.skipUnless(HAS_GPG, "Requires git and gpg")
 class SignedReleaseTests(HostCheckoutTestCase):
+    """The scripts trust a throwaway release key; a second key stands in for GitHub's."""
+
     def setUp(self) -> None:
         super().setUp()
+        self.addCleanup(run, ["gpgconf", "--kill", "gpg-agent"], env=dict(self.env))
+        self.release_key, self.github_key = self.new_key("release"), self.new_key("github")
+        self.git("config", "user.signingkey", self.release_key)
+
+        lib = self.origin / "scripts" / "release-tag.sh"
+        text = lib.read_text(encoding="utf-8")
+        text = text.replace(RELEASE_KEY, self.release_key).replace(GITHUB_KEY, self.github_key)
+        lib.write_text(text, encoding="utf-8")
+        (self.origin / "scripts" / "release-signing-key.asc").write_text(self.export(self.release_key), encoding="utf-8")
+        self.commit("keys")
+        run(["git", "pull", "-q"], cwd=self.install, env=self.env)
+
+        # A server set up by an earlier version: only GitHub's key in its keyring.
+        self.keyring = self.tmp / "server-gnupg"
+        self.keyring.mkdir(mode=0o700)
+        self.env["RELEASE_GNUPGHOME"] = str(self.keyring)
+        self.server_gpg("--import", input=self.export(self.github_key))
+
+    def new_key(self, name: str) -> str:
         proc = run(
-            ["gpg", "--batch", "--pinentry-mode", "loopback", "--passphrase", "", "--quick-generate-key",
-             "Test <test@example.org>", "ed25519", "sign", "never"],
+            ["gpg", "--batch", "--pinentry-mode", "loopback", "--passphrase", "", "--status-fd", "1",
+             "--quick-generate-key", f"{name} <{name}@example.org>", "ed25519", "sign", "never"],
             env=self.env,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.addCleanup(run, ["gpgconf", "--kill", "gpg-agent"], env=dict(self.env))
+        return re.search(r"KEY_CREATED \w ([0-9A-F]{40})", proc.stdout)[1]
+
+    def export(self, key: str) -> str:
+        return run(["gpg", "--batch", "--armor", "--export", key], env=self.env).stdout
+
+    def server_gpg(self, *args: str, **kw) -> str:
+        proc = run(["gpg", "--batch", *args], env={**self.env, "GNUPGHOME": str(self.keyring)}, **kw)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return proc.stdout
+
+    def server_keys(self) -> set[str]:
+        return set(re.findall(r"^fpr:+([0-9A-F]{40}):", self.server_gpg("--list-keys", "--with-colons"), re.M))
+
+    def test_old_keyring_is_migrated(self) -> None:
+        self.assertEqual(self.server_keys(), {self.github_key})
+        tip = self.commit("two", "-S")
+        self.assertEqual(self.upgrade()[0], 0, self.log)
+        self.assertEqual(self.installed(), tip)
+        self.assertEqual(self.server_keys(), {self.release_key})
+
+    def test_code_signed_by_another_known_key_is_refused(self) -> None:
+        before = self.installed()
+        self.commit("two", f"-S{self.github_key}")
+        self.git("tag", "-u", self.github_key, "-m", "1.1.0", "v1.1.0")
+        # Even a key that is still in the server's keyring is not the release key.
+        other = self.new_key("other")
+        self.server_gpg("--import", input=self.export(other))
+        self.git("tag", "-u", other, "-m", "1.2.0", "v1.2.0")
+        for script in ("upgrade.sh", "upgrade-demo.sh"):
+            proc = run(["bash", self.install / "scripts" / script], env=self.env)
+            self.assertNotEqual(proc.returncode, 0, script)
+            self.assertEqual(self.installed(), before, script)
+        self.assertIn(other, self.server_keys())
+
+    def test_key_from_the_incoming_version_is_not_trusted(self) -> None:
+        before = self.installed()
+        (self.origin / "scripts" / "release-signing-key.asc").write_text(self.export(self.github_key), encoding="utf-8")
+        lib = self.origin / "scripts" / "release-tag.sh"
+        lib.write_text(lib.read_text(encoding="utf-8").replace(self.release_key, self.github_key), encoding="utf-8")
+        self.commit("two", f"-S{self.github_key}")
+        self.assertNotEqual(self.upgrade()[0], 0)
+        self.assertEqual(self.installed(), before)
+        self.assertEqual(self.server_keys(), {self.release_key})
+
+    def test_demo_upgrade_uses_the_signed_release(self) -> None:
+        release = self.commit("two")
+        self.git("tag", "-s", "v1.1.0", "-m", "1.1.0")
+        self.commit("three")
+        proc = run(["bash", self.install / "scripts" / "upgrade-demo.sh"], env=self.env)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(self.installed(), release)
 
     def test_unsigned_main_upgrades_to_newest_signed_release(self) -> None:
         self.commit("two")

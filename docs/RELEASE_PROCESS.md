@@ -6,7 +6,7 @@ DocketHall uses **release branches (`release/<major>.<minor>`)** alongside a mov
 - **`main`** *(protected)* — Active integration branch for the next release (`1.1+`). New features and bug fixes enter `main` via Pull Request only.
 - **`feat/*`, `fix/*`, `docs/*`** — Short-lived working branches created from `main` and merged back via PR once CI passes.
 - **`release/<major>.<minor>`** *(protected, e.g., `release/1.0`)* — Long-lived maintenance branch for a shipped minor release. Receives **bug fixes and security patches only** (no new features).
-- **`v<major>.<minor>.<patch>`** *(signed, annotated Git tags, e.g., `v1.0.0`, `v1.0.1`)* — Immutable release points on `release/*` branches. Sign them (`git tag -s`) with the key published in `scripts/release-signing-key.asc`: self-hosted servers upgrade to a release tag only if its signature verifies.
+- **`v<major>.<minor>.<patch>`** *(signed, annotated Git tags, e.g., `v1.0.0`, `v1.0.1`)* — Immutable release points on `release/*` branches. Sign them (`git tag -s`) with the release key (see [Release signing key](#release-signing-key)): the release workflow publishes nothing for an unsigned `v*` tag, and self-hosted servers do not install it.
 
 ---
 
@@ -49,10 +49,66 @@ DocketHall uses **release branches (`release/<major>.<minor>`)** alongside a mov
 
 ---
 
+## Release signing key
+
+| | |
+| --- | --- |
+| Public key | `scripts/release-signing-key.asc` |
+| Fingerprint | `F920545F4D322CD95D01A0E766BE10D892319828` |
+
+Servers accept a commit or tag only when `git verify-commit --raw` / `git verify-tag --raw` reports a valid signature by exactly this key. Commits merged on GitHub are signed by GitHub, not by this key, so **a merge into `main` does not reach servers until a signed `vX.Y.Z` tag that contains it is pushed**:
+
+```bash
+git checkout main && git pull
+git tag -s v1.1.0 -m "DocketHall 1.1.0"
+git verify-tag --raw v1.1.0 2>&1 | grep 'VALIDSIG.*F920545F4D322CD95D01A0E766BE10D892319828$'
+git push origin v1.1.0
+```
+
+A server only moves forward: it installs a tag only if the tag contains the version it is running. A tag made on a `release/*` branch is therefore skipped by servers already running a later commit of `main`, and after a server has installed `v1.1.1` from `release/1.1`, the next tag it can install must contain `v1.1.1` (merge the release branch back into `main` before tagging there).
+
+Any commit signed with this key counts as approved if it becomes the tip of `main`. Do not push such a commit to `main` unless servers should install it.
+
+### Servers that still trust GitHub's key
+
+Versions before this change shipped GitHub's web-merge key (`968479A1AFF927E37D1A566BB5690EEEBB952194`) as the release key. Such a server moves over in two upgrades:
+
+1. Its old updater accepts the tip of `main` only while GitHub signed that commit, so land the change with **Create a merge commit** or **Squash and merge** on GitHub (not *Rebase and merge*, and not a local push), wait for the release workflow to publish the images, and upgrade the server.
+2. The next upgrade runs the new updater. Before checking anything it imports the release key from the version already installed and removes GitHub's key from `/etc/civicdesk/gnupg`. From then on only signed releases are installed.
+
+A server that missed step 1 can be moved by hand, after comparing the fingerprint with the one above:
+
+```bash
+cd /opt/civicdesk && sudo git fetch origin main
+sudo git show origin/main:scripts/release-signing-key.asc | gpg --show-keys --with-fingerprint
+sudo git show origin/main:scripts/release-signing-key.asc | sudo GNUPGHOME=/etc/civicdesk/gnupg gpg --import
+```
+
+### Replacing the key
+
+Change the key file, `RELEASE_KEY_FINGERPRINT` in `scripts/release-tag.sh` and the copies in `scripts/install-vps.sh`, and publish that version **signed with the old key**. Sign later releases with the new key. Servers that skip the changeover version install it first and the later release on their next upgrade.
+
+---
+
+## Python dependencies
+
+`api/requirements.in` and `api/requirements-dev.in` hold the allowed ranges. The image and CI install the exact, hash-checked versions in `api/requirements.txt` and `api/requirements-dev.txt`. After editing a `.in` file, regenerate both locks (needs Docker) and commit them:
+
+```bash
+./scripts/lock-requirements.sh                            # keep locked versions where possible
+./scripts/lock-requirements.sh --upgrade-package fastapi  # move one package
+./scripts/lock-requirements.sh --upgrade                  # move everything
+```
+
+Dependabot updates the ranges and locks together.
+
+---
+
 ## GitHub Branch Protection (Recommended Settings)
 In **GitHub → Settings → Rules → Rulesets**, create a ruleset targeting `main` and `release/*`:
 - **Require a pull request before merging** (enforce for admins/bypass list empty so direct pushes are blocked).
 - **Require status checks to pass** (`playwright-e2e` and backend/frontend CI).
+- Add a second ruleset for tags matching `v*` that restricts who can create, move and delete them.
 - **Restrict deletions** and **Block force pushes**.
 
 ---
