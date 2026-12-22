@@ -28,6 +28,7 @@ from ..blog_utils import validate_optional_email
 from ..civic_time import CITY_TODAY_SQL, city_today
 from ..money import require_fee, require_plain_amount
 from ..registry import is_public_card_enabled
+from ..slugs import slugify
 from .declarations import *  # noqa: F401,F403
 from .tool_helpers import *  # noqa: F401,F403
 from .tool_helpers import _extract_document_text, _read_storage_object_limited, _wrap_untrusted
@@ -414,7 +415,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         summary = str(args.get("summary") or "").strip()
         body_txt = str(args.get("body") or "").strip()
         is_pub = bool(args.get("is_public"))
-        slug = _slugify(title, "page")
+        slug = slugify(title, "page", 80)
         existing = conn.execute(
             "SELECT id, is_public, slug FROM city_pages WHERE slug = %s OR LOWER(trim(title)) = LOWER(%s) ORDER BY id DESC LIMIT 1",
             (slug, title),

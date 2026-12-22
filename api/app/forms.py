@@ -39,6 +39,7 @@ from .csv_utils import safe_csv_writer
 from .db import pool
 from .field_errors import field_error
 from .registry import require_public_card_enabled
+from .slugs import slugify
 from .integrations import send_notification_email
 from .tenancy import get_current_tenant_slug
 
@@ -249,13 +250,6 @@ def bootstrap() -> None:
 router = APIRouter(prefix="/api/forms", tags=["forms"])
 
 _VALID_FIELD_TYPES = {"text", "textarea", "number", "date", "select", "radio", "yes_no_explain", "impervious_table"}
-
-
-def _slugify(raw: str) -> str:
-    s = "".join(c if c.isalnum() else "-" for c in (raw or "").strip().lower()).strip("-")
-    while "--" in s:
-        s = s.replace("--", "-")
-    return s[:60] or "form"
 
 
 _MAX_FORM_FIELDS_BYTES = 64 * 1024
@@ -706,7 +700,7 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
     title = body.title.strip()
     if not title:
         raise HTTPException(status_code=400, detail="Title is required")
-    base_slug = _slugify(body.slug or title)
+    base_slug = slugify(body.slug or title, "form", 60)
     fields = _clean_fields(body.fields)
     closes = _parse_optional_date(body.closes_at)
     with pool.connection() as conn:

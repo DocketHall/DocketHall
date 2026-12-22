@@ -20,7 +20,6 @@ from contextlib import contextmanager
 import json
 import logging
 import os
-import re
 import sys
 import threading
 from typing import Any
@@ -65,14 +64,6 @@ _MODEL_RATES_PER_M: dict[str, tuple[float, float]] = {
 
 def _is_muse_model(model: str) -> bool:
     return (model or "").strip().startswith("muse-")
-_SLUG_RE = re.compile(r"[^a-z0-9]+")
-
-
-def _slugify(text: str, fallback: str = "item") -> str:
-    s = _SLUG_RE.sub("-", (text or "").strip().lower()).strip("-")
-    return s[:80] or fallback
-
-
 def _default_daily_limit_usd() -> float:
     raw = (os.environ.get("AI_DAILY_SPEND_LIMIT_USD") or "").strip()
     if raw:
@@ -677,7 +668,6 @@ __all__ = [
     "META_AI_API_URL",
     "_ALLOWED_MODELS",
     "_MODEL_RATES_PER_M",
-    "_SLUG_RE",
     "_call_gemini",
     "_call_meta",
     "_stream_gemini_or_meta",
@@ -698,6 +688,5 @@ __all__ = [
     "_parse_daily_limit",
     "_record_gemini_usage",
     "_record_token_usage",
-    "_slugify",
 ]
 

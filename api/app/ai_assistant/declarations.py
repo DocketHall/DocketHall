@@ -892,7 +892,6 @@ __all__ = [
     "_MODEL_RATES_PER_M",
     "_PUBLIC_TOOL_NAMES",
     "_PUBLIC_USER",
-    "_SLUG_RE",
     "_TOOL_ACCESS",
     "_TOOL_DECLARATIONS",
     "_call_gemini",
@@ -913,7 +912,6 @@ __all__ = [
     "_parse_daily_limit",
     "_record_gemini_usage",
     "_record_token_usage",
-    "_slugify",
 ]
 
 
