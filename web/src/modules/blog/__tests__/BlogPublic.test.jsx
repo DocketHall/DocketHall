@@ -45,13 +45,15 @@ describe('BlogPublicTab', () => {
       return json({ categories: [category], posts: [post(1)], tags: [] });
     };
     render(<BlogPublicTab initialPostSlug="post-1" />);
+    // announce() copies the message into a screen reader region 50ms later; look only at the page.
+    const onPage = { ignore: 'script, style, [id^="cd-announcer-"]' };
     fireEvent.change(await screen.findByLabelText('Your Name *'), { target: { value: 'Pat' } });
     fireEvent.change(screen.getByLabelText('Comment *'), { target: { value: 'Hello' } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit Comment' }));
-    expect(await screen.findByText('Thank you. Staff will review your comment.')).toBeInTheDocument();
+    expect(await screen.findByText('Thank you. Staff will review your comment.', onPage)).toBeInTheDocument();
     await waitFor(() => expect(calls().filter((c) => c.url.includes('/public/posts/post-1') && c.method === 'GET')).toHaveLength(2));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Submit Comment' })).toBeEnabled());
-    expect(screen.getByText('Thank you. Staff will review your comment.')).toBeInTheDocument();
+    expect(screen.getByText('Thank you. Staff will review your comment.', onPage)).toBeInTheDocument();
   });
 
   it('shows validation errors as text', async () => {

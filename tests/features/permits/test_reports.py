@@ -25,11 +25,14 @@ from app.db import pool
 
 def _issued_permit(client, address: str, fee: str, value: str = "1000.00") -> int:
     catalog = client.get("/api/permits/public/catalog").json()
-    use = catalog["uses"][0]
+    # A type with a set price writes its own fee entry, which would replace the fee set below. Other tests
+    # add such types to the shared catalog, so the first use is not always a quoted one.
+    quoted = {t["id"] for t in catalog["types"] if t.get("pricing_mode") in (None, "", "quote_required")}
+    use = next(u for u in catalog["uses"] if u["permit_type_id"] in quoted)
     res = client.post(
         "/api/permits",
         json={
-            "permit_type_id": use.get("permit_type_id") or catalog["types"][0]["id"],
+            "permit_type_id": use["permit_type_id"],
             "permit_use_id": use["id"],
             "applicant_name": "Report Tester",
             "applicant_email": "report@example.com",
