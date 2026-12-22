@@ -257,7 +257,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
         <div>
           <h1 style={{ margin: 0 }}>Contractors &amp; Licenses</h1>
           <p className="muted" style={{ margin: '.2rem 0 0' }}>
-            Track contractor licenses, liability insurance, and surety bonds. Non-compliant licenses are automatically blocked at permit submission and issuance.
+            Track contractor licenses, liability insurance, and surety bonds. A permit naming a non-compliant license is flagged when submitted and cannot be issued unless staff override the check.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>

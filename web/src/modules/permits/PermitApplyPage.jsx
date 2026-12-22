@@ -773,10 +773,26 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                             required={isReq('contractor_license')}
                             placeholder="e.g. MN-GC-40821"
                             value={contractorLicense}
-                            onChange={(e) => setContractorLicense(e.target.value)}
+                            onChange={(e) => {
+                              contractorSeqRef.current += 1;
+                              setContractorCheck(null);
+                              setContractorLicense(e.target.value);
+                            }}
+                            onBlur={async (e) => {
+                              const typed = e.target.value.trim();
+                              if (!typed) return;
+                              const seq = ++contractorSeqRef.current;
+                              const res = await api(`/api/permits/contractors/check?license=${encodeURIComponent(typed)}`).catch(() => null);
+                              if (seq === contractorSeqRef.current) setContractorCheck(res);
+                            }}
                           />
                         </div>
                       </div>
+                      {contractorCheck?.matched && !contractorCheck.compliant && (
+                        <div role="status" style={{ fontSize: '.8rem', color: '#92400e', marginTop: 3, fontWeight: 600 }}>
+                          Compliance Warning (must be resolved before permit issuance): {contractorCheck.issues.join('; ')}
+                        </div>
+                      )}
                     </div>
                   )}
                 </>

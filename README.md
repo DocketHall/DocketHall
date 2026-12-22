@@ -29,7 +29,7 @@ Explore the full **[Feature Tour with Screenshots](docs/FEATURES.md)**, or jump 
 | **Public Portal** (`/`, `/permits`, `/code`) | Global search, urgent alert banner, city blog, email alert subscriptions, transparency snapshot, permit catalog with status lookup, and city code reader |
 | **Agendas & Live Meetings** | Governing bodies, posting-notice audit badges, multi-format packet builder, single-PDF upload, live meeting speaker timer & roll-call voting, attested minutes |
 | **Permits & Inspections** | Custom permit catalog & fee schedules, online intake, multi-department review, Field Inspector mode, parcel/property profiles, PDF receipts |
-| **Licensing & Compliance** | Contractor license/insurance/bond tracking (blocks non-compliant submissions), recurring Rental/STR/Fire/Backflow compliance programs |
+| **Licensing & Compliance** | Contractor license/insurance/bond tracking (flags non-compliant applications and blocks issuance), recurring Rental/STR/Fire/Backflow compliance programs |
 | **City Code** | Chapter/section tree editor, bulk PDF/URL codification studio, clickable `§` cross-references, revision history, compiled Full-Code PDF |
 | **Public Records & FOIA** | Contracts, resolutions & ordinances repository, expiration alerts, agenda-to-archive promotion, online FOIA / Data Practices request workflow |
 | **Complaints, 311 & Work Orders** | Confidential/anonymous complaint intake, investigation workbench, reinspection & NOV queue, 311 Public Works work orders |
