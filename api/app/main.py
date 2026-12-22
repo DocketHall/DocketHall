@@ -26,6 +26,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from psycopg import DataError
 
 from . import ai_assistant, audit, auth, backup, blog, body_guard, branding, docs, integrations, job_runs, migrations, my_account, notices, notifications, observability, payments, pdf_check, pdf_companions, permits, rate_limit, registry, search, sla, sso, storage, subscriptions, tenancy, updates, users
 from . import agendas as agendas_mod
@@ -222,6 +223,14 @@ async def refuse_invalid_request(request: Request, exc: RequestValidationError):
         # The answer repeats what was sent, and JSON cannot hold NaN or Infinity.
         detail = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
         return JSONResponse(status_code=422, content={"detail": detail})
+
+
+@app.exception_handler(DataError)
+async def refuse_unstorable_text(request: Request, exc: DataError):
+    # PostgreSQL holds every character except NUL, in text and in JSON. Any other DataError is a bug, so let it show.
+    if "NUL" not in str(exc) and "\\u0000" not in str(exc):
+        raise exc
+    return JSONResponse(status_code=400, content={"detail": "The text contains a character that cannot be used."})
 
 
 @app.middleware("http")
