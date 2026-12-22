@@ -461,6 +461,7 @@ DEFAULT_THEME_COLORS = {
     "theme_bg": "#f3f5f8",
     "theme_surface": "#ffffff",
     "theme_header_bg": "#ffffff",
+    "theme_footer_bg": "",
 }
 _HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -485,7 +486,7 @@ def _load_preferences(conn) -> dict:
         "       theme_primary, theme_secondary, theme_tint, theme_bg, theme_surface, theme_header_bg, "
         "       directory_url, directory_label, home_heading, home_intro_body, "
         "       home_blog_enabled, home_blog_count, home_blog_style, home_blog_position, home_blog_heading, "
-        "       home_hidden_cards, hero_image_key "
+        "       home_hidden_cards, hero_image_key, theme_footer_bg, footer_important_numbers "
         "FROM agenda_preferences WHERE id = 1"
     ).fetchone()
     if not row:
@@ -509,6 +510,7 @@ def _load_preferences(conn) -> dict:
             "alert_link_url": "",
             "alert_link_label": "",
             "footer_text": "",
+            "footer_important_numbers": "",
             "city_website_url": "",
             "city_website_label": "",
             "directory_url": "",
@@ -560,6 +562,7 @@ def _load_preferences(conn) -> dict:
         "alert_link_url": row[17] or "",
         "alert_link_label": row[18] or "",
         "footer_text": row[19] or "",
+        "footer_important_numbers": row[40] or "",
         "city_website_url": row[20] or "",
         "city_website_label": row[21] or "",
         "theme_primary": row[22] or DEFAULT_THEME_COLORS["theme_primary"],
@@ -568,6 +571,7 @@ def _load_preferences(conn) -> dict:
         "theme_bg": row[25] or DEFAULT_THEME_COLORS["theme_bg"],
         "theme_surface": row[26] or DEFAULT_THEME_COLORS["theme_surface"],
         "theme_header_bg": row[27] or DEFAULT_THEME_COLORS["theme_header_bg"],
+        "theme_footer_bg": row[39] or "",
         "directory_url": row[28] or "",
         "directory_label": row[29] or "",
         "home_heading": row[30] or "",

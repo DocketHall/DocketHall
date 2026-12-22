@@ -108,86 +108,110 @@ export function PoweredByDocketHall() {
   );
 }
 
+/** One "Label | number" per line, as typed in General & Branding. */
+export function parseImportantNumbers(text) {
+  return String(text || '')
+    .split('\n')
+    .map((line) => {
+      const [label, ...rest] = line.split('|');
+      const number = rest.join('|').trim();
+      // Letters (as in an extension) would be dialled as part of the number, so those are not linked.
+      const dial = /^[+\d\s().-]+$/.test(number) ? number.replace(/[^+\d]/g, '') : '';
+      return { label: label.trim(), number, dial: dial.length >= 3 ? dial : '' };
+    })
+    .filter((item) => item.label || item.number);
+}
+
 export function PublicFooter({ branding, onSelectTab, isTabAllowed, features = {} }) {
   const footerText = (branding?.footer_text || '').trim();
+  const cityTitle = (branding?.city_title || '').trim();
   const websiteUrl = safeHttpUrl(branding?.city_website_url);
-  const hasSite = Boolean(websiteUrl);
   const websiteLabel = (branding?.city_website_label || '').trim() || 'Visit Main City Website';
   const showTab = (tab) => !isTabAllowed || isTabAllowed(tab);
-  const navLink = (label, tab, href) => (
-    <a
-      href={href}
-      onClick={onSelectTab ? (e) => { e.preventDefault(); onSelectTab(tab); } : undefined}
-    >
-      {label}
-    </a>
-  );
+  const navLink = (label, tab, href = `/${tab}`) => showTab(tab) && {
+    label,
+    href,
+    onClick: onSelectTab ? (e) => { e.preventDefault(); onSelectTab(tab); } : undefined,
+  };
+  const columns = [
+    ['City Hall', [
+      navLink('Directory & Contacts', 'directory'),
+      navLink('City Info & Quick Links', 'pages'),
+      navLink('Performance Dashboard', 'transparency'),
+      websiteUrl && { label: websiteLabel, href: websiteUrl, external: true },
+    ]],
+    ['City Government', [
+      navLink('Agendas & Minutes', 'agendas'),
+      { label: 'City Code', href: '/code' },
+      navLink(features.records?.foia_requests === false ? 'Public Records' : 'Public Records & FOIA', 'records'),
+      { label: 'Document Archive', href: '/api/pdf/public/archive?format=html' },
+    ]],
+    ['City Services', [
+      navLink('Permits & Fees', 'permits'),
+      showTab('permits') && { label: 'Track Permit Status', href: '/permits#permit-status' },
+      navLink('Reservations & Rentals', 'reserve'),
+      navLink('Forms & Polls', 'forms'),
+      navLink('Report an Issue', 'complaints'),
+    ]],
+    ['Payments', [
+      navLink('Pay Utility Bill', 'pay'),
+      navLink(features.citations?.online_contest === false ? 'Pay Citation' : 'Pay / Contest Citation', 'pay'),
+    ]],
+    ['News & Community', [
+      navLink('News & Blog', 'blog'),
+      navLink(features.communications?.bids === false ? 'Notices' : 'Notices & Bids', 'notices'),
+      navLink('Photo Gallery', 'gallery'),
+      navLink('City Calendar', 'calendar'),
+    ]],
+  ];
   return (
     <footer className="doormat-footer">
       <div className="doormat-grid" role="navigation" aria-label="Footer sitemap">
+        {columns.map(([heading, links]) => links.some(Boolean) && (
+          <div key={heading} className="doormat-col">
+            <h2>{heading}</h2>
+            <ul>
+              {links.filter(Boolean).map((link) => (
+                <li key={link.label}>
+                  {link.external ? (
+                    <a href={link.href} target="_blank" rel="noreferrer">
+                      {link.label} <span aria-hidden="true">&rarr;</span>
+                      <span className="sr-only"> (opens in new tab)</span>
+                    </a>
+                  ) : (
+                    <a href={link.href} onClick={link.onClick}>{link.label}</a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
         <div className="doormat-col">
-          <h2>Permits &amp; Services</h2>
-          <ul>
-            {showTab('permits') && <li>{navLink('Permits & Fees', 'permits', '/permits')}</li>}
-            {showTab('calendar') && <li>{navLink('City Calendar', 'calendar', '/calendar')}</li>}
-            {showTab('reserve') && <li>{navLink('Reservations & Rentals', 'reserve', '/reserve')}</li>}
-            {showTab('forms') && <li>{navLink('Forms & Polls', 'forms', '/forms')}</li>}
-            {showTab('blog') && <li>{navLink('News & Blog', 'blog', '/blog')}</li>}
-          </ul>
-        </div>
-        <div className="doormat-col">
-          <h2>Meetings &amp; Records</h2>
-          <ul>
-            {showTab('agendas') && <li>{navLink('Agendas & Minutes', 'agendas', '/agendas')}</li>}
-            <li><a href="/code">City Code</a></li>
-            {showTab('records') && <li>{navLink(features.records?.foia_requests === false ? 'Public Records' : 'Public Records & FOIA', 'records', '/records')}</li>}
-            <li><a href="/api/pdf/public/archive?format=html">Document Archive</a></li>
-            {showTab('notices') && <li>{navLink(features.communications?.bids === false ? 'Notices' : 'Notices & Bids', 'notices', '/notices')}</li>}
-          </ul>
-        </div>
-        <div className="doormat-col">
-          <h2>Pay &amp; Report</h2>
-          <ul>
-            {showTab('pay') && <li>{navLink('Pay Utility Bill', 'pay', '/pay')}</li>}
-            {showTab('pay') && <li>{navLink(features.citations?.online_contest === false ? 'Pay Citation' : 'Pay / Contest Citation', 'pay', '/pay')}</li>}
-            {showTab('complaints') && <li>{navLink('Report an Issue', 'complaints', '/complaints')}</li>}
-            {showTab('permits') && <li><a href="/permits#permit-status">Track Permit Status</a></li>}
-          </ul>
-        </div>
-        <div className="doormat-col">
-          <h2>City Hall &amp; Support</h2>
-          <ul>
-            {showTab('directory') && <li>{navLink('Directory & Contacts', 'directory', '/directory')}</li>}
-            {showTab('transparency') && <li>{navLink('Performance Dashboard', 'transparency', '/transparency')}</li>}
-            <li><a href="/pages/accessibility-statement">Accessibility Statement</a></li>
-            {hasSite && (
-              <li>
-                <a href={websiteUrl} target="_blank" rel="noreferrer">
-                  {websiteLabel} <span aria-hidden="true">&rarr;</span>
-                  <span className="sr-only"> (opens in new tab)</span>
-                </a>
+          <h2>Important Numbers</h2>
+          <ul className="doormat-numbers">
+            <li>
+              <a href="tel:911"><strong>911</strong></a>
+              <span>Police / Fire / Emergency</span>
+            </li>
+            {parseImportantNumbers(branding?.footer_important_numbers).map((item) => (
+              <li key={`${item.label}|${item.number}`}>
+                <span>{item.label}</span>
+                {item.dial ? <a href={`tel:${item.dial}`}>{item.number}</a> : <span>{item.number}</span>}
               </li>
-            )}
+            ))}
           </ul>
         </div>
       </div>
-      <div
-        style={{
-          maxWidth: 'var(--cd-container-max, 1200px)',
-          margin: '0 auto',
-          paddingTop: '1rem',
-          borderTop: '1px solid #e2e8f0',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '.75rem',
-          flexWrap: 'wrap',
-        }}
-      >
+      <div className="doormat-legal">
         <div style={{ whiteSpace: 'pre-wrap' }}>
-          {footerText || (branding?.city_title ? `${branding.city_title} Public Portal` : 'DocketHall Public Portal')}
+          <div>&copy; {new Date().getFullYear()} {cityTitle || 'DocketHall Public Portal'}</div>
+          {footerText && <div>{footerText}</div>}
         </div>
-        <PoweredByDocketHall />
+        <ul>
+          <li><a href="/pages/accessibility-statement">Accessibility Statement</a></li>
+          <li><a href="/app">Portal Sign In</a></li>
+          <li><PoweredByDocketHall /></li>
+        </ul>
       </div>
     </footer>
   );
@@ -222,7 +246,7 @@ export function PublicHeader({
   branding,
   brandHref = '/',
   onBrandClick,
-  subtitle = 'DocketHall',
+  subtitle = '',
   logoHeight = 44,
   activeId = '',
   me = null,
@@ -260,21 +284,7 @@ export function PublicHeader({
             !branding?.has_city_logo && <span className="sr-only">City Portal Home</span>
           )}
         </a>
-        {subtitle === 'DocketHall' ? (
-          <a
-            href="https://www.dockethall.com"
-            target="_blank"
-            rel="noreferrer"
-            className="brand-product"
-            title="DocketHall — www.dockethall.com"
-            className="brand-product"
-            style={{ textDecoration: 'none', color: 'inherit' }}
-          >
-            <DocketHallLogo size={24} />
-            <span>{subtitle}</span>
-            <span className="sr-only"> (opens in new tab)</span>
-          </a>
-        ) : (
+        {subtitle && (
           <span className="brand-product">
             <DocketHallLogo size={24} />
             <span>{subtitle}</span>

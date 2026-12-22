@@ -101,6 +101,22 @@ describe('public entry page', () => {
     expect(calls.some(([p]) => p === '/api/email-verification/confirm')).toBe(false);
   });
 
+  it('opens on City Info, listed first, and on everything when a city has none', async () => {
+    modules = () => jsonResponse({ enabled: ['communications', 'permits'], features: {} });
+    await openHome('/');
+    const group = await screen.findByRole('group', { name: 'Filter city services by category' });
+    const chips = [...group.querySelectorAll('button')].map((b) => b.textContent);
+    expect(chips[0]).toBe('City Info');
+    expect(chips.at(-1)).toBe('All Services');
+    expect(screen.getByRole('button', { name: 'City Info' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: 'Permits & Fees' })).toBeNull();
+    act(() => roots.splice(0).forEach((root) => root.unmount()));
+
+    modules = () => jsonResponse({ enabled: ['permits'], features: {} });
+    await openHome('/');
+    expect(await screen.findByRole('button', { name: 'All Services' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('does not offer services that are turned off', async () => {
     await openHome('/');
     await waitFor(() => expect(document.querySelector('footer a[href="/agendas"]')).not.toBeNull());

@@ -216,6 +216,7 @@ class GeneralPreferencesIn(BaseModel):
     alert_link_url: str = Field(default="", max_length=2000)
     alert_link_label: str = Field(default="", max_length=2000)
     footer_text: str = Field(default="", max_length=20000)
+    footer_important_numbers: str = Field(default="", max_length=2000)
     city_website_url: str = Field(default="", max_length=2000)
     city_website_label: str = Field(default="", max_length=500)
     directory_url: str = Field(default="", max_length=2000)
@@ -226,6 +227,7 @@ class GeneralPreferencesIn(BaseModel):
     theme_bg: str = Field(default="#f3f5f8", max_length=32)
     theme_surface: str = Field(default="#ffffff", max_length=32)
     theme_header_bg: str = Field(default="#ffffff", max_length=32)
+    theme_footer_bg: str = Field(default="", max_length=32)
     home_heading: str = Field(default="", max_length=500)
     home_intro_body: str = Field(default="", max_length=200000)
     home_blog_enabled: bool | None = None
