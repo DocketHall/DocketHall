@@ -1179,7 +1179,7 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
     if is_demo_mode():
         return {"enabled": False, "late_fees_applied": 0, "delinquency_notices": 0}
     enabled_bill_types: set[str] = set()
-    if is_feature_enabled("utilities", "late_fees"):
+    if is_module_enabled("utilities") and is_feature_enabled("utilities", "late_fees"):
         enabled_bill_types.add("utility")
     if is_module_enabled("citations"):
         enabled_bill_types.add("citation")
