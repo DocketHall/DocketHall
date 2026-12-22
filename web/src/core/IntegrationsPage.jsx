@@ -391,7 +391,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
               <input id="o365-sec" type="password" autoComplete="off" value={o365Secret} onChange={(e) => setO365Secret(e.target.value)} />
             </div>
             <div className="field">
-              <label htmlFor="o365-dom">Allowed Email Domains (comma-separated, optional)</label>
+              <label htmlFor="o365-dom">Allowed Email Domains (comma-separated; required to create accounts automatically)</label>
               <input id="o365-dom" placeholder="e.g. cityofmillbrook.gov" value={o365Domains} onChange={(e) => setO365Domains(e.target.value)} />
             </div>
             <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', cursor: 'pointer' }}>
