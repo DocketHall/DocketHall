@@ -430,6 +430,9 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                   </td>
                   <td>
                     <StatusBadge status={p.status} />
+                    {(p.missing_documents || []).length > 0 && ['submitted', 'under_review', 'needs_info'].includes(p.status) && (
+                      <div style={{ marginTop: 4 }}><span className="badge draft">Missing: {p.missing_documents.join(', ')}</span></div>
+                    )}
                     {outstandingReviewTags(p).map((t) => (
                       <div key={t.id} style={{ marginTop: 4 }}>
                         <span className="badge" style={{ background: '#dbeafe', color: '#1e40af', fontWeight: 600 }} title={t.stepName}>

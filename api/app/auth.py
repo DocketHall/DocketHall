@@ -1438,6 +1438,9 @@ def confirm_email_verification(body: EmailVerificationConfirmIn, user: dict = De
             "DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL",
             (uid,),
         )
+        from .permits.helpers import link_counter_applications
+
+        link_counter_applications(conn, user_id=uid)
         from .audit import record_audit
 
         record_audit(uname, "user.email_verified", "users", str(uid), f"Verified email address ({cur_email})", conn=conn)

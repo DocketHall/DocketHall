@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, serveApi } from '../../../test/api.js';
 import PermitApplyPage from '../PermitApplyPage.jsx';
+import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -194,5 +195,33 @@ describe('applying as a resident', () => {
       expect(screen.getByLabelText(/Applicant Full Name/i)).toHaveValue('Pat Resident');
       expect(screen.getByLabelText(/Phone/i)).toHaveValue('651-555-0199');
     });
+  });
+
+  it('warns about a missing document and keeps staff details out of a counter application', async () => {
+    sessionStorage.clear();
+    const onNavigate = vi.fn();
+    mockApi.mockImplementation(async (path, opts) => {
+      if (path === '/api/permits/catalog') {
+        return { settings: {}, types: [{ id: 1, name: 'Building' }], uses: [{ id: 11, permit_type_id: 1, name: 'Deck', requires_plans: true }] };
+      }
+      if (path === '/api/permits' && opts?.method === 'POST') return { id: 90, permit_number: 'PRM-2026-0090', status: 'submitted' };
+      return [];
+    });
+    render(
+      <>
+        <ConfirmDialogHost />
+        <PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={onNavigate} me={{ id: 2, email: 'clerk@example.com', permissions: ['permits.manage'] }} />
+      </>,
+    );
+    await screen.findByText('Entering an application for someone else.');
+    expect(screen.getByLabelText(/Email/i)).toHaveValue('');
+    expect(mockApi).not.toHaveBeenCalledWith('/api/permits/mine');
+
+    await waitFor(() => expect(screen.getByLabelText(/Permit Application \/ Use/)).toHaveValue('11'));
+    fireEvent.submit(document.querySelector('form'));
+    expect(await screen.findByText(/This application is missing: Design Plans/)).toBeInTheDocument();
+    expect(mockApi).not.toHaveBeenCalledWith('/api/permits', expect.anything());
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Without Documents' }));
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('#permits-review/90'));
   });
 });

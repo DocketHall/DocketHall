@@ -16,15 +16,26 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { api, formatSize, PERMIT_PREFILL_STORAGE_KEY, formatDateOnly } from '../../core/api.js';
+import { api, formatSize, hasPermission, PERMIT_PREFILL_STORAGE_KEY, formatDateOnly } from '../../core/api.js';
 import { formatStatusLabel } from '../../core/StatusBadge.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import CustomFieldsRenderer from './CustomFieldsRenderer.jsx';
 import { applicationFeeText, upfrontFeeCents } from './permitFees.js';
 import ParcelAutocompleteInput from './ParcelAutocompleteInput.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+
+/** Documents an item asks for that are neither attached nor on file for the contractor. */
+function missingDocuments(use, categories, contractorInsured) {
+  const have = categories.join(' ').toLowerCase();
+  return [
+    use?.requires_plans && !have.includes('plan') && 'Design Plans',
+    use?.requires_coi && !have.includes('insurance') && !contractorInsured && 'Certificate of Insurance',
+    use?.requires_survey && !have.includes('survey') && 'Land Survey / Photos',
+  ].filter(Boolean);
+}
 
 const PROJECT_CATEGORIES = [
   {
@@ -49,7 +60,12 @@ const PROJECT_CATEGORIES = [
 
 export default function PermitApplyPage({ initialTypeId = null, initialUseId = null, onNavigate, me = null }) {
   const keepRef = useKeepFocus();
-  const initialContact = useMemo(() => loadKnownContact(me), [me]);
+  // Staff enter applications for other people, so nothing of their own is filled in.
+  const forSomeoneElse = hasPermission(me, 'permits.manage');
+  const initialContact = useMemo(
+    () => (forSomeoneElse ? { name: '', email: '', phone: '' } : loadKnownContact(me)),
+    [me, forSomeoneElse],
+  );
   const [catalog, setCatalog] = useState({ settings: {}, types: [], uses: [] });
   const [typeId, setTypeId] = useState('');
   const [useId, setUseId] = useState('');
@@ -78,6 +94,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
 
   const [docCategory, setDocCategory] = useState('Certificate of Insurance');
   const [queuedDocs, setQueuedDocs] = useState([]); // { file, category }
+  const [draftDocs, setDraftDocs] = useState([]); // categories already uploaded to the draft
   const [dropActive, setDropActive] = useState(false);
   const [parcelSearch, setParcelSearch] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -115,7 +132,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
     api('/api/permits/contractors/registered')
       .then((rows) => setRegisteredContractors(Array.isArray(rows) ? rows : []))
       .catch(() => {});
-    api('/api/permits/contractors/mine')
+    if (!forSomeoneElse) api('/api/permits/contractors/mine')
       .then((res) => {
         const c = res?.contractor;
         if (!c) return;
@@ -130,7 +147,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
         }
       })
       .catch(() => {});
-    api('/api/permits/mine')
+    if (!forSomeoneElse) api('/api/permits/mine')
       .then((rows) => {
         const latest = Array.isArray(rows) ? rows[0] : null;
         if (!latest) return;
@@ -174,6 +191,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
               setProjectName(d.project_name || '');
               setCustomData(d.custom_data || {});
               setAcceptedTerms(Boolean(d.accepted_terms));
+              setDraftDocs((d.documents || []).filter((doc) => !doc.is_superseded).map((doc) => doc.doc_category || ''));
             }
           })
           .catch((e) => showToast(e.message, 'error'));
@@ -192,13 +210,13 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
         if (pf.prerequisite_permit_id) setPrerequisitePermitId(String(pf.prerequisite_permit_id));
       }
     } catch {}
-  }, [initialTypeId, initialUseId, showToast]);
+  }, [initialTypeId, initialUseId, showToast, forSomeoneElse]);
 
   useEffect(() => {
-    if (me?.email) {
+    if (me?.email && !forSomeoneElse) {
       setApplicantEmail(prev => prev || me.email.trim());
     }
-  }, [me?.email]);
+  }, [me?.email, forSomeoneElse]);
 
   const [surveyNotice, setSurveyNotice] = useState(null);
   useEffect(() => {
@@ -265,9 +283,18 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
       setErr('Choose a permit type and what the permit is for first.');
       return;
     }
+    const missing = missingDocuments(
+      selectedUse,
+      [...draftDocs, ...queuedDocs.map((q) => q.category)],
+      performedBy === 'contractor' && contractorCheck?.contractor?.coi_on_file,
+    );
+    if (!asDraft && !submittedPermit && missing.length > 0 && !(await confirmAction({
+      message: `This application is missing: ${missing.join(', ')}. The city cannot finish its review without ${missing.length === 1 ? 'it' : 'them'}. You can submit now and add documents later.`,
+      confirmLabel: 'Submit Without Documents',
+    }))) return;
     setErr('');
     setSubmitting(true);
-    saveKnownContact({ name: applicantName, email: applicantEmail, phone: applicantPhone });
+    if (!forSomeoneElse) saveKnownContact({ name: applicantName, email: applicantEmail, phone: applicantPhone });
     try {
       const payload = {
         permit_type_id: Number(typeId),
@@ -326,6 +353,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
           throw new Error(`"${item.file.name}" could not be uploaded: ${error.message} Your ${correcting ? 'changes to' : 'application is saved as draft'} ${saved.permit_number}${correcting ? ' are saved' : ''}. Remove the file or try again.`, { cause: error });
         }
         setQueuedDocs((prev) => prev.filter((q) => q !== item));
+        setDraftDocs((prev) => [...prev, item.category]);
       }
       if (!asDraft && (draftId || queuedDocs.length > 0)) {
         saved = await api(`/api/permits/${saved.id}/${correcting ? 'resubmit' : 'submit'}`, { method: 'POST' });
@@ -337,7 +365,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
           : `Permit ${saved.permit_number} ${correcting ? 'sent back to the city' : 'submitted'}`,
         'ok',
       );
-      onNavigate('#my-permits');
+      onNavigate(forSomeoneElse && !asDraft ? `#permits-review/${saved.id}` : '#my-permits');
     } catch (error) {
       setErr(error.message);
     } finally {
@@ -358,6 +386,14 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
         </h1>
         <a href="/permits" target="_blank" rel="noreferrer" className="btn sm">View Public Permits Page<span className="sr-only"> (opens in new tab)</span></a>
       </div>
+
+      {forSomeoneElse && (
+        <div className="card" style={{ background: '#eff6ff', border: '1px solid #bfdbfe' }}>
+          <strong>Entering an application for someone else.</strong>{' '}
+          Use the applicant&rsquo;s own name, email and phone. If they have an account with that verified email, the permit
+          appears under their My Permits. If not, it appears once they create an account and verify the address.
+        </div>
+      )}
 
       {catalog.settings?.required_documents_note && (
         <div className="card" style={{ background: '#f8fafc' }}>
@@ -566,7 +602,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
               <label htmlFor="perm-app-email">Email{isReq('applicant_email') ? ' (required)' : ''}</label>
               <input id="perm-app-email" type="email" autoComplete="email" required={isReq('applicant_email')} value={applicantEmail} onChange={(e) => setApplicantEmail(e.target.value)} aria-describedby="perm-app-email-help" />
               <span id="perm-app-email-help" className="muted" style={{ fontSize: '.78rem' }}>
-                Email updates go to your account&rsquo;s verified address.
+                {forSomeoneElse ? 'Updates about this permit are sent to this address.' : <>Email updates go to your account&rsquo;s verified address.</>}
               </span>
             </div>
             <div className="field" style={{ flex: 1, minWidth: '160px' }}>
@@ -908,7 +944,11 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
 
           <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: '1rem', cursor: 'pointer' }}>
             <input type="checkbox" style={{ width: 'auto' }} checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} />
-            <span>I certify that the information and documents provided are accurate and that all contractors hold valid licenses.</span>
+            <span>
+              {forSomeoneElse
+                ? 'The applicant has certified that the information and documents provided are accurate and that all contractors hold valid licenses.'
+                : 'I certify that the information and documents provided are accurate and that all contractors hold valid licenses.'}
+            </span>
           </label>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.6rem' }}>

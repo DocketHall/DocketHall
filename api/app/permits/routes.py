@@ -65,6 +65,7 @@ from .helpers import (
     _carry_draft_payment,
     _check_contractor_compliance,
     apply_permit_status_change,
+    link_counter_applications,
     notify_permit_status_change,
     payment_request_text,
     _check_permit_access,
@@ -206,6 +207,7 @@ def _finalize_permit_submission(
     """Seed workflow steps, create upfront fee entries, log submission, and return reviewer emails."""
     permit_kind = t_row[2] or "construction"
     _seed_permit_workflow_steps(conn, permit_id, t_row[5], permit_kind)
+    link_counter_applications(conn, permit_id=permit_id)
     pricing_mode = t_row[6] or "quote_required"
     use_fee_cents = u_row[3]
     base_fee_cents = t_row[7] if use_fee_cents is None else use_fee_cents
@@ -306,6 +308,10 @@ def _send_submission_emails(
             if pay_ctx["pay_url"] and not pay_ctx["stripe_enabled"]:
                 email_body += f"\nPay online: {pay_ctx['pay_url']}"
         email_body += escrow_notice(result)
+        if result.get("missing_documents"):
+            email_body += f"\n\nStill needed: {', '.join(result['missing_documents'])}. Your application cannot be fully reviewed without them."
+        if has_permission(user, "permits.manage") and result.get("applicant_user_id") == user["id"]:
+            email_body += "\n\nTo follow this permit online, create a DocketHall account with this email address and verify it."
         send_direct_email(
             [applicant_email],
             f"[DocketHall] Permit Application Received: {final_num}",
@@ -906,6 +912,8 @@ def update_permit(
                 permit_id,
             ),
         )
+        if body.applicant_email is not None and body.applicant_email.strip() != (cur.get("applicant_email") or ""):
+            link_counter_applications(conn, permit_id=permit_id)
         status_change = None
         if next_status != cur["status"]:
             status_change = apply_permit_status_change(

@@ -280,6 +280,26 @@ def _hydrate_links(conn, ids: list[int]) -> dict[int, list[dict]]:
     return links_by_permit
 
 
+def _required_documents_by_use(conn, use_ids: list[int]) -> dict[int, list[tuple[str, str]]]:
+    """For each catalog item, the (category, matching word) of every document it asks for."""
+    if not use_ids:
+        return {}
+    rows = conn.execute(
+        "SELECT id, requires_plans, requires_coi, requires_survey FROM permit_uses WHERE id = ANY(%s)", (use_ids,)
+    ).fetchall()
+    wanted = (("Design Plans", "plan"), ("Certificate of Insurance", "insurance"), ("Land Survey / Photos", "survey"))
+    return {r[0]: [doc for doc, needed in zip(wanted, r[1:4], strict=True) if needed] for r in rows}
+
+
+def _contractors_with_insurance(conn, contractor_ids: list[int]) -> set[int]:
+    if not contractor_ids:
+        return set()
+    rows = conn.execute(
+        "SELECT id FROM contractor_licenses WHERE id = ANY(%s) AND coi_object_key <> ''", (contractor_ids,)
+    ).fetchall()
+    return {r[0] for r in rows}
+
+
 def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> list[dict]:
     if not rows:
         return []
@@ -443,9 +463,17 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
                 "as_built_approver_role": tm[3] or "city_engineer",
             }
 
+    required_docs = _required_documents_by_use(conn, sorted({r[5] for r in rows if r[5]}))
+    insured = _contractors_with_insurance(conn, sorted({r[37] for r in rows if len(r) > 37 and r[37]}))
+
     out = []
     for r in rows:
         t_info = type_meta.get(r[4], {})
+        on_file = " ".join(d["doc_category"].lower() for d in docs_by_permit.get(r[0], []) if not d["is_superseded"])
+        # A registered contractor's certificate covers the permit.
+        if len(r) > 37 and r[37] in insured:
+            on_file += " insurance"
+        missing_docs = [category for category, word in required_docs.get(r[5], []) if word not in on_file]
         permit_links = links_by_permit.get(r[0], [])
         unmet_prereqs = [
             lp for lp in permit_links
@@ -510,6 +538,7 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "linked_permits": permit_links,
             "unmet_prerequisites": unmet_prereqs,
             "documents": docs_by_permit.get(r[0], []),
+            "missing_documents": missing_docs,
             "workflow_steps": wf_by_permit.get(r[0], []),
             "inspections": insp_by_permit.get(r[0], []),
             "messages": msgs_by_permit.get(r[0], []),
@@ -899,6 +928,27 @@ def _resolve_applicant_email(conn, permit: dict) -> str:
     account = (account_email or "").strip() if verified or is_staff else ""
     email = (typed if entered_by_staff else "") or account
     return email if "@" in email else ""
+
+
+def link_counter_applications(conn, *, permit_id: int | None = None, user_id: int | None = None) -> None:
+    """Give a resident the permits staff entered for them at the counter.
+
+    Only an address the resident has verified counts, and only when staff typed it on a permit that a staff
+    account owns, so nobody can reach a permit by claiming an address or by editing one.
+    Pass a permit after staff save it, or a user after they verify their address.
+    """
+    conn.execute(
+        "UPDATE permits p SET applicant_user_id = u.id, applicant_username = u.username "
+        "FROM users u, users owner "
+        "WHERE owner.id = p.applicant_user_id AND owner.role NOT IN ('applicant', 'read_only') "
+        "AND p.applicant_email_set_by <> '' AND TRIM(p.applicant_email) <> '' AND p.status <> 'draft' "
+        "AND LOWER(TRIM(u.email)) = LOWER(TRIM(p.applicant_email)) "
+        "AND u.role = 'applicant' AND u.is_active = TRUE AND u.email_verified = TRUE "
+        "AND (SELECT COUNT(*) FROM users o WHERE LOWER(TRIM(o.email)) = LOWER(TRIM(u.email)) "
+        "     AND o.is_active = TRUE AND o.email_verified = TRUE) = 1 "
+        "AND (%s::bigint IS NULL OR p.id = %s) AND (%s::bigint IS NULL OR u.id = %s)",
+        (permit_id, permit_id, user_id, user_id),
+    )
 
 
 def _applicant_notice_allowed(email: str) -> bool:
