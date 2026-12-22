@@ -1,16 +1,29 @@
-import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useState } from 'react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AgendaMinutesTab from '../AgendaMinutesTab.jsx';
 
 const mockApi = vi.fn();
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
 
-vi.mock('../../../core/api.js', async (importOriginal) => ({
-  ...(await importOriginal()),
-  api: (...args) => mockApi(...args),
-}));
-
-describe('AgendaMinutesTab workflow', () => {
+describe('drafting, uploading and approving', () => {
   const baseAgenda = {
     id: 10,
     title: 'City Council Regular Meeting',
@@ -190,5 +203,118 @@ describe('AgendaMinutesTab workflow', () => {
     const openLink = await screen.findByRole('button', { name: /Open Target Agenda/i });
     fireEvent.click(openLink);
     expect(onNavigate).toHaveBeenCalledWith('#agendas/11');
+  });
+});
+
+describe('votes and unsaved notes', () => {
+  const sent = (method) => mockApi.mock.calls
+    .filter(([, opts]) => opts?.method === method)
+    .map(([path, opts]) => [path, typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body]);
+  const item = (id, fields = {}) => ({
+    id, position: id, title: `Item ${id}`, section: '', documents: [], minutes_action: '', minutes_motion_by: '',
+    minutes_second_by: '', minutes_vote: '', minutes_notes: '', minutes_roll_call: [], ordinance_number: '', ...fields,
+  });
+  let agenda;
+  let routes;
+
+  /** Minimal server: PATCH merges into the agenda and returns a new copy of it. */
+  function handle(path, opts = {}) {
+    const key = `${opts.method || 'GET'} ${path}`;
+    if (key in routes) return routes[key](opts);
+    if (key === 'GET /api/agendas/council-members') return { members: ['Lee', 'Patel', 'Ruiz'] };
+    if (key === 'GET /api/agendas/preferences') {
+      return {
+        bodies: ['City Council'], sections: [], posting_notice_hours: 72, meeting_time: '18:00',
+        categories: [{ name: 'In-Progress Agendas', warn_on_leave: false }, { name: 'Finalized Agendas', warn_on_leave: true }],
+      };
+    }
+    if (key === 'GET /api/agendas/10') return agenda;
+    if (opts.method === 'PATCH') {
+      const body = JSON.parse(opts.body);
+      const itemId = path.match(/items\/(\d+)$/)?.[1];
+      agenda = itemId
+        ? { ...agenda, items: agenda.items.map((i) => (i.id === Number(itemId) ? { ...i, ...body } : { ...i })) }
+        : { ...agenda, ...body, items: agenda.items.map((i) => ({ ...i })) };
+      return path.endsWith('/live-board') ? body : agenda;
+    }
+    return [];
+  }
+
+  function Harness({ children }) {
+    const [current, setCurrent] = useState(agenda);
+    const [shown, setShown] = useState(true);
+    return (
+      <>
+        <button type="button" onClick={() => setShown(!shown)}>switch tab</button>
+        {shown && children({ agenda: current, onAgendaUpdated: setCurrent, onSwitchTab: vi.fn() })}
+      </>
+    );
+  }
+
+  beforeEach(() => {
+    mockApi.mockReset();
+    mockApi.mockImplementation(async (path, opts) => handle(path, opts));
+    routes = {};
+    window.confirm = vi.fn(() => true);
+    agenda = {
+      id: 10, title: 'Regular Meeting', body: 'City Council', meeting_date: '2099-01-05', meeting_time: '18:00',
+      status: 'In-Progress Agendas', minutes_attendance: '', minutes_notes: '', minutes_status: 'draft',
+      activity_log: [], items: [item(1), item(2)],
+    };
+  });
+
+  const card = (title) => screen.getByRole('heading', { name: title }).closest('.card');
+  const fill = (label, value, scope = screen) => fireEvent.change(scope.getByLabelText(label), { target: { value } });
+
+  const press = (title, name, index) => fireEvent.click(within(card(title)).getAllByRole('button', { name })[index]);
+
+  it('recalculates the outcome with every vote until the clerk types one', async () => {
+    render(<Harness>{(props) => <AgendaMinutesTab {...props} />}</Harness>);
+    await screen.findAllByText('Ruiz');
+    const first = within(card('1. Item 1'));
+    press('1. Item 1', /^Aye:/, 0);
+    expect(first.getByLabelText('Action Taken')).toHaveValue('Passed');
+    press('1. Item 1', /^Nay:/, 1);
+    press('1. Item 1', /^Nay:/, 2);
+    expect(first.getByLabelText('Action Taken')).toHaveValue('Failed');
+    expect(first.getByLabelText('Vote Tally')).toHaveValue('1-2');
+    fill('Action Taken', 'Tabled', first);
+    press('1. Item 1', /^Aye:/, 1);
+    expect(first.getByLabelText('Action Taken')).toHaveValue('Tabled');
+  });
+
+  it('clears the tally and outcome when every vote is removed', async () => {
+    agenda.items[0] = item(1, {
+      minutes_roll_call: [{ member: 'Lee', vote: 'aye' }], minutes_vote: '1-0', minutes_action: 'Passed',
+    });
+    render(<Harness>{(props) => <AgendaMinutesTab {...props} />}</Harness>);
+    await screen.findAllByText('Ruiz');
+    press('1. Item 1', /^Aye:/, 0);
+    fireEvent.click(within(card('1. Item 1')).getByRole('button', { name: /^Save Item Minutes:/ }));
+    await waitFor(() => expect(sent('PATCH')).toEqual([
+      ['/api/agendas/10/items/1', { minutes_roll_call: [], minutes_vote: '', minutes_action: '' }],
+    ]));
+  });
+
+  it('saving one item keeps unsaved text in the others and confirms the save', async () => {
+    render(<Harness>{(props) => <AgendaMinutesTab {...props} />}</Harness>);
+    fill('Motion By', 'Lee', within(card('1. Item 1')));
+    fill('Motion By', 'Patel', within(card('2. Item 2')));
+    fill(/Attendance/, 'Present: all');
+    fireEvent.click(within(card('1. Item 1')).getByRole('button', { name: /^Save Item Minutes:/ }));
+    expect(await within(card('1. Item 1')).findByText('Saved.')).toBeInTheDocument();
+    expect(within(card('2. Item 2')).getByLabelText('Motion By')).toHaveValue('Patel');
+    expect(screen.getByLabelText(/Attendance/)).toHaveValue('Present: all');
+    fireEvent.click(screen.getByRole('button', { name: /Save Attendance/ }));
+    await waitFor(() => expect(screen.getAllByText('Saved.')).toHaveLength(2));
+    expect(sent('PATCH')[1]).toEqual(['/api/agendas/10', { minutes_attendance: 'Present: all' }]);
+  });
+
+  it('saves typed notes before generating a draft', async () => {
+    routes['POST /api/agendas/10/generate-minutes-draft'] = () => ({ ...agenda, minutes_notes: `${agenda.minutes_notes}\nDRAFT` });
+    render(<Harness>{(props) => <AgendaMinutesTab {...props} />}</Harness>);
+    fill(/General Meeting Notes/, 'Called to order at 6:30 PM');
+    fireEvent.click(screen.getByRole('button', { name: /Auto-Generate/ }));
+    await waitFor(() => expect(screen.getByLabelText(/General Meeting Notes/)).toHaveValue('Called to order at 6:30 PM\nDRAFT'));
   });
 });

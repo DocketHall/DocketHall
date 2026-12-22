@@ -13,13 +13,17 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Bills, permits and reservations to pay for, and a stand-in for Stripe."""
+"""Bills, accounts, permits and reservations to pay for, staff to handle them, and a stand-in for Stripe."""
 
 import hashlib
 import hmac
+import io
 import json
 import time
+import urllib.error
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
 
 WEBHOOK_SECRET = "whsec_test"
 
@@ -97,3 +101,87 @@ def deliver(client, body, *, secret=WEBHOOK_SECRET, age=0):
 
 def held(admin, session_id) -> list[dict]:
     return [p for p in ok(admin.get("/api/payments/unapplied")) if p["session_id"] == session_id]
+
+
+def clerk(*permissions):
+    """A signed-in staff member who holds only `permissions`."""
+    from app.main import app
+    from fastapi.testclient import TestClient
+
+    name = f"clerk_{uid().lower()}"
+    client = TestClient(app, headers={"X-Requested-With": "test"})
+    ok(client.post("/api/register", json={"username": name, "email": f"{name}@example.com", "password": "TestPassword123!"}), 201)
+    sql("UPDATE users SET role = 'non_admin_staff', permissions = %s::jsonb WHERE username = %s", json.dumps(permissions), name)
+    return client
+
+
+def turn_off(module):
+    sql("UPDATE core_modules SET enabled = FALSE WHERE module_id = %s", module)
+
+
+def make_account(admin, number="", **over) -> dict:
+    number = number or f"ACCT-{uid()}"
+    return ok(admin.post("/api/utilities/accounts", json={
+        "account_number": number, "customer_name": "Water Customer", "service_address": f"{number} Main St", **over}), 201)
+
+
+def account(account_id) -> dict:
+    """What is stored for a utility account."""
+    row = sql("SELECT row_to_json(a) FROM utility_accounts a WHERE id = %s", account_id)
+    return row and row[0]
+
+
+def days_ago(days) -> str:
+    return (date.today() - timedelta(days=days)).isoformat()
+
+
+def upload(client, url, text, **form):
+    return client.post(url, files={"file": ("rows.csv", text, "text/csv")}, data=form)
+
+
+def import_batch(admin, rows=1, **fields) -> dict:
+    """Import `rows` utility statements that can be mailed."""
+    columns = {"customer_name": "Pat Payer", "mailing_address_line1": "1 Main St", "mailing_address_line2": "Oakridge, MN 55000",
+               "previous_balance": "10", **fields}
+    lines = [",".join(["account_number", *(k for k in columns)])]
+    lines += [",".join([f"B-{uid()}", *(f'"{v}"' for v in columns.values())]) for _ in range(rows)]
+    return ok(upload(admin, "/api/utilities/import-csv", "\n".join(lines)), 201)
+
+
+def meanwhile(change, params, request):
+    """Run `request` while another session has made `change` but not saved it yet, then save it.
+
+    The request is only let go once it waits for that session (or has finished without waiting),
+    so the result does not depend on timing.
+    """
+    from app.db import pool
+
+    with ThreadPoolExecutor(1) as thread:
+        with pool.connection() as conn, conn.transaction():
+            conn.execute(change, params)
+            job = thread.submit(request)
+            for _ in range(200):
+                blocked = sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()")
+                if blocked[0] or job.done():
+                    break
+                time.sleep(0.05)
+            else:
+                raise AssertionError("the request neither waited nor finished")
+        return job.result()
+
+
+class Endless(io.BytesIO):
+    """An answer from another service that never ends. `limited` tells whether it was only read in bounded pieces."""
+
+    status = 200
+    limited = None
+
+    def read(self, size=-1):
+        self.limited = self.limited is not False and 0 <= size <= 8 * 1024 * 1024
+        return b"{}".ljust(size) if self.limited else b"{}"
+
+    readline = read
+
+
+def http_error(body, status=400):
+    return urllib.error.HTTPError("https://service.example", status, "refused", {}, body)

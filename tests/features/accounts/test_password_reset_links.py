@@ -1,0 +1,134 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+"""Forgotten passwords: who is sent a link, and what a link can do."""
+
+import re
+
+import pytest
+
+from tests.support.accounts import browser, make_user, request_to, sign_in, while_changing
+from tests.support.payments import ok, sql
+
+NEW = "Another-Long-Secret-7"
+
+
+@pytest.fixture(autouse=True)
+def fresh_limits():
+    from app.rate_limit import rate_limiter
+
+    rate_limiter.reset()
+    yield
+    rate_limiter.reset()
+
+
+def ask(name):
+    return ok(browser().post("/api/password-reset/request", json={"identifier": name}))
+
+
+def link_in(message):
+    return re.search(r"[?]reset=([\w-]+)", message[2]).group(1)
+
+
+def use(token, password=NEW):
+    return browser().post("/api/password-reset/confirm", json={"token": token, "new_password": password})
+
+
+@pytest.fixture()
+def link(api_client, sent_emails):
+    """Makes an account and returns it with a link sent to it."""
+    def make(role="applicant", **fields):
+        user = make_user(role, **fields)
+        ask(user["username"])
+        assert sent_emails[-1][0] == [user["email"]]
+        return user, link_in(sent_emails[-1])
+    return make
+
+
+def test_a_link_sets_the_password_once_and_ends_every_session(link):
+    user, token = link()
+    signed_in = sign_in(user["username"])
+    ok(use(token))
+    assert signed_in.get("/api/me").status_code == 401
+    sign_in(user["username"], NEW)
+    assert use(token, "Yet-Another-Secret-8").status_code == 400
+
+
+def test_two_people_using_a_link_at_once_cannot_both_succeed(link):
+    from app.auth import _token_hash
+
+    _, token = link()
+    answers = while_changing(
+        "SELECT 1 FROM password_reset_tokens WHERE token_hash = %s FOR UPDATE", (_token_hash(token),),
+        lambda: use(token, "First-Persons-Secret-1"), lambda: use(token, "Second-Persons-Secret-2"),
+    )
+    assert sorted(a.status_code for a in answers) == [200, 400]
+
+
+@pytest.mark.parametrize(("role", "password", "words"), [
+    ("applicant", "password123", "too common"),
+    ("applicant", "Oakridge-Clerk", "username"),
+    ("applicant", " oakridge-clerk ", "username"),
+    ("admin_staff", "Short-pw-9", "at least 12"),
+    ("admin", "Short-pw-9", "at least 12"),
+])
+def test_a_refused_password_leaves_the_link_usable(link, role, password, words):
+    user, token = link(role, username="oakridge-clerk")
+    refused = use(token, password)
+    assert refused.status_code == 400 and words in refused.json()["detail"]
+    ok(use(token))
+
+
+def test_a_resident_may_choose_a_shorter_password_than_staff(link):
+    _, token = link("applicant")
+    ok(use(token, "Short-pw-9"))
+
+
+def test_a_fourth_request_in_an_hour_sends_nothing_and_keeps_the_last_link(link, sent_emails):
+    user, _ = link()
+    for _ in range(3):
+        assert ask(user["email"])["ok"] is True  # the answer never says that a limit was reached
+    assert len(sent_emails) == 3
+    ok(use(link_in(sent_emails[-1])))
+
+
+def test_requests_in_one_city_do_not_use_up_anothers(link, sent_emails):
+    from app import auth
+    from app.tenancy import tenant_context
+
+    user, _ = link()
+    for _ in range(3):
+        ask(user["username"])
+    sql("CREATE SCHEMA tenant_elmwood")
+    for table in ("users", "password_reset_tokens"):
+        sql(f"CREATE TABLE tenant_elmwood.{table} (LIKE public.{table} INCLUDING ALL)")
+    sql("INSERT INTO tenant_elmwood.users SELECT * FROM public.users WHERE id = %s", user["id"])
+    sent_emails.clear()
+    with tenant_context("elmwood", "tenant_elmwood"):
+        auth.request_password_reset(auth.PasswordResetRequestIn(identifier=user["username"]), request_to())
+    assert len(sent_emails) == 1
+
+
+@pytest.mark.parametrize("headers", [{"host": "evil.example"}, {"host": "evil.example", "origin": "http://evil.example"}])
+def test_no_link_is_sent_for_a_site_address_the_visitor_made_up(api_client, sent_emails, monkeypatch, headers):
+    from app import auth
+    from fastapi import Response
+
+    monkeypatch.delenv("APP_BASE_URL", raising=False)
+    user = make_user()
+    auth.request_password_reset(auth.PasswordResetRequestIn(identifier=user["username"]), request_to(**headers))
+    auth.register(auth.RegisterIn(email="new@example.com", password=NEW), Response(), request_to(**headers))
+    assert not sent_emails

@@ -1,0 +1,66 @@
+import React from 'react';
+import { act, render, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import CoreShell from '../CoreShell.jsx';
+import { resolveNavMeta } from '../routeMeta.js';
+import { ToastProvider } from '../toast.jsx';
+
+const mockApi = vi.fn();
+const mockApiFetch = vi.fn();
+vi.mock('../api.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  api: (...args) => mockApi(...args),
+  apiFetch: (...args) => mockApiFetch(...args),
+}));
+
+afterEach(() => {
+  mockApi.mockReset();
+  mockApiFetch.mockReset();
+  history.replaceState(null, '', '/');
+});
+
+const menu = (section_title, sections) => ({
+  section_title,
+  items: sections.map(([section, label]) => ({ section, label })),
+});
+const STAFF = [['agendas', 'Manage Agendas'], ['agendas/queue', 'Submission Backlog'], ['permits-review', 'Permit Review Queue']];
+const MEMBER = [['finalized-agendas', 'Finalized Agendas'], ['council', 'Propose Agenda Item'], ['permits-apply', 'Apply for Permit'],
+  ['my-permits', 'My Permits'], ['complaints-file', 'File a Complaint'], ['my-complaints', 'My Complaints'],
+  ['complaints-log', 'Complaint Log Book'], ['my-account/contractor', 'Contractor Registration']];
+
+describe('route titles', () => {
+  const toMenu = (rows) => [{ id: 'm', name: 'M', items: rows.map(([section, label]) => ({ section, label })) }];
+  const menus = [...toMenu(STAFF), ...toMenu(MEMBER)];
+
+  it('gives every route a title of its own, whichever menu view is showing', () => {
+    const routes = [...STAFF, ...MEMBER].map(([section]) => section)
+      .concat(['users', 'modules', 'integrations', 'audit', 'sla-rules', 'pdf-accessibility', 'preferences-general',
+        'preferences-backup', 'billing', 'action-items', 'my-account', 'help', 'something-new']);
+    const titles = routes.map((routePath) => resolveNavMeta({
+      routePath, activeSection: routePath === 'agendas/queue' ? 'agendas' : routePath.replace('/contractor', ''), menus,
+    })?.itemLabel);
+    expect(titles.every(Boolean)).toBe(true);
+    expect(new Set(titles).size).toBe(routes.length);
+  });
+
+  it('titles a member route opened from the staff view and announces the change', async () => {
+    mockApi.mockImplementation((path) => {
+      if (path === '/api/me') return Promise.resolve({ id: 1, username: 'clerk', role: 'admin', permissions: ['*'] });
+      if (path === '/api/modules') {
+        return Promise.resolve({ modules: [{ id: 'agendas', name: 'Agendas', nav_groups: [menu('Staff', STAFF), menu('Member', MEMBER)] }] });
+      }
+      if (path === '/api/branding') return Promise.resolve({ city_title: 'Springfield' });
+      return Promise.resolve([]);
+    });
+    history.replaceState(null, '', '/app/action-items');
+    render(<ToastProvider><CoreShell /></ToastProvider>);
+    await waitFor(() => expect(document.title).toBe('Action Items — Springfield - DocketHall'));
+    act(() => {
+      history.pushState(null, '', '/app/my-account/contractor');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await waitFor(() => expect(document.title).toContain('Contractor Registration — Springfield - DocketHall'));
+    await waitFor(() => expect(document.getElementById('cd-announcer-polite')).toHaveTextContent('Navigated to Contractor Registration'));
+    expect(document.activeElement).toBe(document.getElementById('main-content'));
+  });
+});

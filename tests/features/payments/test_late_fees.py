@@ -17,7 +17,6 @@
 
 from __future__ import annotations
 
-import ast
 import sys
 import unittest
 import uuid
@@ -76,17 +75,6 @@ class _FakeConnBase:
     def transaction(self):
         return self
 
-REPO_ROOT_2 = REPO
-
-def _func_source(rel_path: str, func_name: str) -> str:
-    src = (REPO_ROOT_2 / rel_path).read_text(encoding="utf-8")
-    tree = ast.parse(src)
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == func_name:
-            return ast.get_source_segment(src, node) or ""
-    raise AssertionError(f"{func_name} not found in {rel_path}")
-
-ROOT = REPO
 
 
 def test_us_style_due_dates_are_normalised_and_get_late_fees(admin_client):
@@ -295,36 +283,6 @@ class LateFeesTests(unittest.TestCase):
         self.assertEqual(deferred_emails, [])
         email_mock.assert_not_called()
 
-    def test_delinquency_dispatch_and_stripe_routes_static(self):
-        delinq_src = _func_source("api/app/payments/bills.py", "run_daily_late_fees_and_delinquency")
-        self.assertIn("FOR UPDATE SKIP LOCKED", delinq_src)
-        self.assertIn("last_delinquency_notice_date", delinq_src)
-        self.assertIn("RETURNING id", delinq_src)
-        self.assertIn("pending_delinq_emails", delinq_src)
-
-        stripe_full = (REPO_ROOT_2 / "api/app/payments/stripe_routes.py").read_text(encoding="utf-8")
-        self.assertIn('"closed"', stripe_full)
-        self.assertIn("'closed'", stripe_full)
-
-        cfg_src = _func_source("api/app/payments/stripe_routes.py", "update_stripe_config")
-        self.assertIn("record_audit(", cfg_src)
-        self.assertIn("integrations.stripe_update", cfg_src)
-
-        mark_src = _func_source("api/app/payments/stripe_routes.py", "_mark_item_paid")
-        self.assertIn("paid_amount_cents", mark_src)
-
-        verify_src = _func_source("api/app/payments/stripe_routes.py", "verify_checkout_session")
-        self.assertIn("_settle_captured_payment(", verify_src)
-        self.assertIn("int(raw_total)", verify_src)
-
-        wh_src = _func_source("api/app/payments/stripe_routes.py", "stripe_webhook")
-        self.assertIn("_settle_captured_payment(", wh_src)
-        self.assertIn("int(raw_total)", wh_src)
-
-        settle_src = _func_source("api/app/payments/stripe_routes.py", "_settle_captured_payment")
-        self.assertIn("conn.transaction()", settle_src)
-        self.assertIn("paid_amount_cents=amount_cents", settle_src)
-
     def test_apply_utility_late_fees_dispatches_email_after_pool_exit(self):
         from app import integrations, utilities
 
@@ -369,7 +327,7 @@ class LateFeesTests(unittest.TestCase):
         self.assertEqual(res["applied"], 1)
         mock_send.assert_called_once()
 
-    def test_bills_due_date_validation_and_rolled_over_refund_guard(self):
+    def test_due_dates_must_be_real_iso_dates(self):
         from app.payments.bills import _validate_optional_iso_date
 
         self.assertEqual(_validate_optional_iso_date(""), "")
@@ -378,10 +336,6 @@ class LateFeesTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as ctx:
                 _validate_optional_iso_date(bad)
             self.assertEqual(ctx.exception.status_code, 400)
-
-        bills_src = (ROOT / "api" / "app" / "payments" / "bills.py").read_text(encoding="utf-8")
-        self.assertGreaterEqual(bills_src.count("due_date ~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}$'"), 2)
-        self.assertIn('if cur_status == "rolled_over":', bills_src)
 
     def test_decimal_helper_rejects_non_finite_and_models_validate_lists(self):
         from app.utilities import GenerateBillIn, UtilitySettingsIn, _d

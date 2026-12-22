@@ -205,9 +205,10 @@ def _finalize_permit_submission(
     permit_kind = t_row[2] or "construction"
     _seed_permit_workflow_steps(conn, permit_id, t_row[5], permit_kind)
     pricing_mode = t_row[6] or "quote_required"
-    base_fee_cents = t_row[7]
+    use_fee_cents = u_row[3]
+    base_fee_cents = t_row[7] if use_fee_cents is None else use_fee_cents
     surcharge_cents = int(t_row[8] or 0)
-    has_base_fee = pricing_mode in ("fixed_instant", "base_plus_review") and bool(base_fee_cents) and base_fee_cents > 0
+    has_base_fee = (use_fee_cents is not None or pricing_mode in ("fixed_instant", "base_plus_review")) and (base_fee_cents or 0) > 0
     _carry_draft_payment(conn, permit_id, user["username"], replaces_quote=has_base_fee)
     if has_base_fee:
         conn.execute(
@@ -224,6 +225,13 @@ def _finalize_permit_submission(
                 (permit_id, surcharge_cents, user["username"]),
             )
         _sync_permit_fee_totals(conn, permit_id)
+    else:
+        conn.execute(
+            "UPDATE permits SET fee_amount = %s WHERE id = %s AND payment_status = 'unpaid' "
+            "AND NOT EXISTS (SELECT 1 FROM permit_fee_entries e WHERE e.permit_id = permits.id)",
+            ("$0.00" if use_fee_cents == 0 else quoted_fee_for_submission(u_row[2]), permit_id),
+        )
+    conn.execute("UPDATE permits SET escrow_required_cents = %s WHERE id = %s", (int(u_row[4] or 0), permit_id))
     conn.execute(
         "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
         "VALUES (%s, 'Submitted', %s, %s)",
@@ -294,6 +302,7 @@ def _send_submission_emails(
             email_body += f"\n\nFee Amount: {result['fee_amount']}"
             if pay_ctx["pay_url"] and not pay_ctx["stripe_enabled"]:
                 email_body += f"\nPay online: {pay_ctx['pay_url']}"
+        email_body += escrow_notice(result)
         send_direct_email(
             [applicant_email],
             f"[DocketHall] Permit Application Received: {final_num}",
@@ -362,7 +371,7 @@ def create_permit(
         refuse_if_sold_by_spot(conn, t_row[0])
 
         u_row = conn.execute(
-            "SELECT id, name, fee_amount FROM permit_uses "
+            "SELECT id, name, fee_amount, upfront_fee_cents, escrow_cents FROM permit_uses "
             "WHERE id = %s AND permit_type_id = %s AND is_active = TRUE",
             (body.permit_use_id, body.permit_type_id),
         ).fetchone()
@@ -667,7 +676,7 @@ def submit_draft_permit(
         if not t_row:
             raise HTTPException(status_code=400, detail="Selected permit type not found")
         u_row = conn.execute(
-            "SELECT id, name, fee_amount FROM permit_uses "
+            "SELECT id, name, fee_amount, upfront_fee_cents, escrow_cents FROM permit_uses "
             "WHERE id = %s AND permit_type_id = %s AND is_active = TRUE",
             (cur.get("permit_use_id"), cur.get("permit_type_id")),
         ).fetchone()
@@ -986,9 +995,8 @@ def update_permit(
         approved = bool(status_change) and next_status == "approved"
         pay_ctx = _build_payment_context(conn, result) if fee_changed or approved else {"payable": False}
     if status_change:
-        notify_permit_status_change(
-            status_change, request=request, payment_text=payment_request_text(result, pay_ctx) if approved else ""
-        )
+        owed = f"{payment_request_text(result, pay_ctx)}{escrow_notice(result)}".strip() if approved else ""
+        notify_permit_status_change(status_change, request=request, payment_text=owed)
     if fee_changed and not approved and pay_ctx["payable"] and applicant_email:
         _send_permit_payment_request(applicant_email, result, pay_ctx, request=request)
     if email_changes:
@@ -1456,9 +1464,9 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
     with pool.connection() as conn:
         row = conn.execute(
             "INSERT INTO permit_uses "
-            "(permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-            "RETURNING id, permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code",
+            "(permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+            "RETURNING id, permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents",
             (
                 body.permit_type_id,
                 name,
@@ -1470,6 +1478,8 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
                 body.sort_order,
                 body.is_active,
                 body.gl_account_code.strip(),
+                body.upfront_fee_cents,
+                body.escrow_cents,
             ),
         ).fetchone()
         record_audit(user["username"], "permits.use_created", "permit_uses", row[0], f"Created permit use '{row[2]}'", conn=conn)
@@ -1478,6 +1488,8 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
         "fee_amount": row[4], "requires_plans": bool(row[5]), "requires_coi": bool(row[6]),
         "requires_survey": bool(row[7]), "sort_order": row[8], "is_active": bool(row[9]),
         "gl_account_code": row[10],
+        "upfront_fee_cents": row[11],
+        "escrow_cents": int(row[12] or 0),
     }
 
 
@@ -1495,9 +1507,11 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
             "requires_survey = COALESCE(%s, requires_survey), "
             "sort_order = COALESCE(%s, sort_order), "
             "is_active = COALESCE(%s, is_active), "
-            "gl_account_code = COALESCE(%s, gl_account_code) "
+            "gl_account_code = COALESCE(%s, gl_account_code), "
+            "upfront_fee_cents = CASE WHEN %s THEN %s ELSE upfront_fee_cents END, "
+            "escrow_cents = COALESCE(%s, escrow_cents) "
             "WHERE id = %s "
-            "RETURNING id, permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code",
+            "RETURNING id, permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents",
             (
                 body.permit_type_id,
                 body.name.strip() if body.name is not None else None,
@@ -1509,6 +1523,9 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
                 body.sort_order,
                 body.is_active,
                 body.gl_account_code.strip() if body.gl_account_code is not None else None,
+                "upfront_fee_cents" in body.model_fields_set,
+                body.upfront_fee_cents,
+                body.escrow_cents,
                 use_id,
             ),
         ).fetchone()
@@ -1520,6 +1537,8 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
         "fee_amount": row[4], "requires_plans": bool(row[5]), "requires_coi": bool(row[6]),
         "requires_survey": bool(row[7]), "sort_order": row[8], "is_active": bool(row[9]),
         "gl_account_code": row[10],
+        "upfront_fee_cents": row[11],
+        "escrow_cents": int(row[12] or 0),
     }
 
 

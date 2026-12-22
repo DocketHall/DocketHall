@@ -863,7 +863,7 @@ def renew_permit(
         if not t_row:
             raise HTTPException(status_code=400, detail="Selected permit type is no longer active")
         u_row = conn.execute(
-            "SELECT id, name, fee_amount FROM permit_uses "
+            "SELECT id, name, fee_amount, upfront_fee_cents, escrow_cents FROM permit_uses "
             "WHERE id = %s AND permit_type_id = %s AND is_active = TRUE",
             (src.get("permit_use_id"), src.get("permit_type_id")),
         ).fetchone()
@@ -963,6 +963,7 @@ def renew_permit(
             email_body += f"\n\nFee Amount: {result['fee_amount']}"
             if pay_ctx["pay_url"] and not pay_ctx["stripe_enabled"]:
                 email_body += f"\nPay online: {pay_ctx['pay_url']}"
+        email_body += escrow_notice(result)
         send_direct_email(
             [applicant_email],
             f"[DocketHall] Renewal Application Received: {final_num}",

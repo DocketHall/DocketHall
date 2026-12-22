@@ -5,8 +5,8 @@
 
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { useUrlItemId, useUrlTab } from '../useUrlTab.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { APP_NAVIGATED_EVENT, pushAppUrl, useUrlItemId, useUrlTab } from '../useUrlTab.js';
 
 const TABS = ['repository', 'foia', 'add', 'notifications'];
 
@@ -118,5 +118,16 @@ describe('useUrlItemId', () => {
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
     expect(screen.getByTestId('selected-id').textContent).toBe('none');
+  });
+});
+
+describe('pushAppUrl', () => {
+  it('pushAppUrl announces the change', () => {
+    const seen = vi.fn();
+    window.addEventListener(APP_NAVIGATED_EVENT, seen);
+    pushAppUrl('/app/citations-manage/ledger');
+    expect(location.pathname).toBe('/app/citations-manage/ledger');
+    expect(seen).toHaveBeenCalledTimes(1);
+    window.removeEventListener(APP_NAVIGATED_EVENT, seen);
   });
 });

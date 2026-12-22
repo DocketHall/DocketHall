@@ -1,0 +1,127 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+"""What an administrator can do to other people's accounts."""
+
+import pytest
+from psycopg.types.json import Jsonb
+
+from tests.support.accounts import make_user, sign_in, user_field, while_changing
+from tests.support.payments import ok, sql
+
+
+def new_account(admin, **fields):
+    return admin.post("/api/users", json={"username": "new.clerk", "role": "admin_staff", "email": "new.clerk@example.com", **fields})
+
+
+def edit(admin, user, **fields):
+    return admin.patch(f"/api/users/{user['id']}", json=fields)
+
+
+def test_a_new_account_has_not_confirmed_its_email(admin_client):
+    assert ok(new_account(admin_client), 201)["email_verified"] is False
+
+
+def test_changing_an_email_means_confirming_it_again(admin_client):
+    user = make_user(email_verified=True)
+    assert ok(edit(admin_client, user, title="Clerk", email=user["email"].upper()))["email_verified"] is True
+    assert ok(edit(admin_client, user, email="other@example.com"))["email_verified"] is False
+
+
+def test_an_email_belongs_to_one_account_whatever_its_case(admin_client):
+    taken, user = make_user(), make_user()
+    for res in (
+        new_account(admin_client, email=taken["email"].upper()),
+        edit(admin_client, user, email=taken["email"].upper()),
+        sign_in(user["username"]).put("/api/my-account/profile", json={"email": taken["email"].upper()}),
+    ):
+        assert res.status_code == 409 and "mail address is already" in res.json()["detail"]
+
+
+@pytest.mark.parametrize("how", ["create", "edit", "profile"])
+def test_an_email_taken_a_moment_earlier_is_refused(admin_client, how):
+    user = make_user()
+    resident = sign_in(user["username"])
+    email = "new.clerk@example.com"
+    call = {
+        "create": lambda: new_account(admin_client, email=email.upper()),
+        "edit": lambda: edit(admin_client, user, email=email.upper()),
+        "profile": lambda: resident.put("/api/my-account/profile", json={"email": email.upper()}),
+    }[how]
+    [res] = while_changing("INSERT INTO users (username, email, password_hash) VALUES ('first', %s, 'x')", (email,), call)
+    assert res.status_code == 409 and "mail address is already" in res.json()["detail"]
+
+
+def test_a_username_taken_a_moment_earlier_is_refused_whatever_its_case(admin_client):
+    [res] = while_changing(
+        "INSERT INTO users (username, password_hash) VALUES ('New.Clerk', 'x')", (), lambda: new_account(admin_client)
+    )
+    assert res.status_code == 409 and res.json()["detail"] == "Username already exists"
+
+
+def test_a_new_role_drops_permissions_granted_for_the_old_one(admin_client):
+    user = make_user("admin_staff", permissions=Jsonb(["permits.manage"]))
+    assert ok(edit(admin_client, user, role="admin_staff"))["permissions"] == ["permits.manage"]
+    assert ok(edit(admin_client, user, role="read_only"))["permissions"] == []
+    assert ok(edit(admin_client, user, role="applicant", permissions=["blog.manage"]))["permissions"] == ["blog.manage"]
+
+
+def test_an_administrator_cannot_be_deleted_or_demoted(admin_client):
+    other = make_user("admin")
+    assert admin_client.delete(f"/api/users/{other['id']}").status_code == 400
+    assert edit(admin_client, other, role="read_only").status_code == 400
+    assert user_field(other["id"], "role") == "admin"
+
+
+@pytest.mark.parametrize("how", ["delete", "demote"])
+def test_someone_made_an_administrator_a_moment_earlier_is_protected(admin_client, how):
+    user = make_user("admin_staff")
+    call = {
+        "delete": lambda: admin_client.delete(f"/api/users/{user['id']}"),
+        "demote": lambda: edit(admin_client, user, role="read_only"),
+    }[how]
+    [res] = while_changing("UPDATE users SET role = 'admin' WHERE id = %s", (user["id"],), call)
+    assert res.status_code == 400
+    assert user_field(user["id"], "role") == "admin"
+
+
+def test_the_last_active_administrator_cannot_be_disabled(api_client, support_account):
+    support = sign_in(**support_account)
+    last = {"id": sql("SELECT id FROM users WHERE role = 'admin'")[0]}
+    res = edit(support, last, is_active=False)
+    assert res.status_code == 400 and "last active administrator" in res.json()["detail"]
+    make_user("admin")
+    ok(edit(support, last, is_active=False))
+
+
+def test_two_administrators_cannot_both_be_disabled_at_once(api_client, support_account):
+    support = sign_in(**support_account)
+    first = {"id": sql("SELECT id FROM users WHERE role = 'admin'")[0]}
+    second = make_user("admin")
+    [res] = while_changing("UPDATE users SET is_active = FALSE WHERE id = %s", (first["id"],), lambda: edit(support, second, is_active=False))
+    assert res.status_code == 400
+    assert sql("SELECT count(*) FROM users WHERE role = 'admin' AND is_active")[0] == 1
+
+
+@pytest.mark.parametrize("role", ["admin", "admin_staff", "non_admin_staff", "applicant"])
+def test_nobody_sees_bills_for_an_email_they_have_not_confirmed(admin_client, role):
+    user = make_user(role)
+    ok(admin_client.post("/api/payments/bills", json={
+        "bill_type": "citation", "payer_name": "Pat Payer", "payer_email": user["email"], "amount_due": "$45.00"}), 201)
+    client = sign_in(user["username"])
+    assert ok(client.get("/api/my-account/summary"))["bills"] == []
+    sql("UPDATE users SET email_verified = TRUE WHERE id = %s", user["id"])
+    assert len(ok(client.get("/api/my-account/summary"))["bills"]) == 1

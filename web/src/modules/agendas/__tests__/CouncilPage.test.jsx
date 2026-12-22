@@ -1,0 +1,90 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import CouncilPage from '../CouncilPage.jsx';
+
+const mockApi = vi.fn();
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+
+const sent = (method) => mockApi.mock.calls
+  .filter(([, opts]) => opts?.method === method)
+  .map(([path, opts]) => [path, typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body]);
+const CATEGORIES = [{ name: 'In-Progress Agendas', warn_on_leave: false }, { name: 'Finalized Agendas', warn_on_leave: true }];
+const agendas = [
+  { id: 1, title: 'March Meeting', body: 'City Council', meeting_date: '2020-03-01', meeting_time: '18:00', status: 'In-Progress Agendas', item_count: 1 },
+  { id: 2, title: 'April Meeting', body: 'City Council', meeting_date: '2099-04-01', meeting_time: '18:00', status: 'In-Progress Agendas', item_count: 1 },
+];
+let routes;
+
+beforeEach(() => {
+  mockApi.mockReset();
+  window.confirm = vi.fn(() => true);
+  routes = {
+    'GET /api/agendas': () => agendas,
+    'GET /api/agendas/preferences': () => ({
+      bodies: ['City Council'], sections: ['Consent'], categories: CATEGORIES, posting_notice_hours: 72,
+      meeting_time: 'half past six', city_name: 'Testville', include_page_numbers: true,
+    }),
+  };
+  mockApi.mockImplementation(async (path, opts = {}) => {
+    const route = routes[`${opts.method || 'GET'} ${path}`];
+    return route ? route(opts) : [];
+  });
+});
+
+afterEach(() => { vi.useRealTimers(); });
+
+describe('council submissions', () => {
+  it('keeps a saved item open for retrying failed attachments, without submitting it again', async () => {
+    let fail = true;
+    routes['POST /api/agendas/council/submissions'] = () => ({ id: 7, status: 'pending' });
+    routes['POST /api/agendas/council/submissions/7/documents'] = ({ body }) => {
+      if (fail && body.get('file').name === 'b.pdf') throw new Error('Too large');
+      return {};
+    };
+    render(<CouncilPage />);
+    await screen.findByText('No submissions yet.');
+    fireEvent.change(screen.getByLabelText('Item Title (required)'), { target: { value: 'Trail grant' } });
+    fireEvent.change(document.getElementById('cs-files'), { target: { files: [new File(['a'], 'a.pdf'), new File(['b'], 'b.pdf')] } });
+    const form = document.getElementById('council-submit-form');
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(await screen.findByText(/item was saved.*"b\.pdf" \(Too large\)/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove a.pdf' })).not.toBeInTheDocument();
+    fail = false;
+    mockApi.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await screen.findByText('Proposed agenda item updated.');
+    expect(sent('POST').map(([path]) => path)).toEqual(['/api/agendas/council/submissions/7/documents']);
+    expect(sent('PATCH')).toEqual([]);
+  });
+
+  it('sends only the edited fields and keeps a target that is no longer open', async () => {
+    routes['GET /api/agendas/council/submissions'] = () => [{
+      id: 7, title: 'Trail grant', status: 'pending', target_agenda_id: 99, target_agenda_title: 'Old meeting', documents: [],
+    }];
+    render(<CouncilPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit submission Trail grant' }));
+    expect(screen.getByLabelText(/Requested Agenda/)).toHaveValue('99');
+    fireEvent.change(screen.getByLabelText('Item Title (required)'), { target: { value: 'Trail grant 2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(sent('PATCH')).toEqual([['/api/agendas/council/submissions/7', { title: 'Trail grant 2' }]]));
+  });
+});

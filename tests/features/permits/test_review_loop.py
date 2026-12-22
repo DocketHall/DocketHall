@@ -115,6 +115,20 @@ def test_approval_email_asks_for_payment_once(admin_client, applicant_client, se
     assert "Amount due: $75.00" in mail["body"]
 
 
+def test_approval_email_names_the_escrow_still_owed(admin_client, applicant_client, sent):
+    permit = _apply(applicant_client, admin_client)
+    use = {"escrow_cents": 50000}
+    _ok(admin_client.patch(f"/api/permits/admin/uses/{permit['permit_use_id']}", json=use))
+    again = _ok(applicant_client.post("/api/permits", json={
+        "permit_type_id": permit["permit_type_id"], "permit_use_id": permit["permit_use_id"], "applicant_name": "Pat Builder",
+        "applicant_email": "pat@example.com", "property_address": "2 Escrow Ct", "accepted_terms": True,
+    }))
+    sent.clear()
+    _ok(admin_client.patch(f"/api/permits/{again['id']}", json={"status": "approved"}))
+    [mail] = [m for m in sent if m["to"] == ["pat@example.com"]]
+    assert "escrow deposit of $500.00" in mail["body"]
+
+
 AUTO = {"pricing_mode": "fixed_instant", "base_fee_cents": 4000, "auto_issue_on_payment": True}
 
 

@@ -177,7 +177,8 @@ def _load_catalog(conn, active_only: bool) -> dict:
     u_rows = conn.execute(
         sql.SQL(
             "SELECT id, permit_type_id, name, description, fee_amount, "
-            "       requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code "
+            "       requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code, "
+            "       upfront_fee_cents, escrow_cents "
             "FROM permit_uses {}ORDER BY sort_order ASC, name ASC"
         ).format(where)
     ).fetchall()
@@ -221,6 +222,8 @@ def _load_catalog(conn, active_only: bool) -> dict:
             "sort_order": r[8],
             "is_active": bool(r[9]),
             "gl_account_code": r[10] or "",
+            "upfront_fee_cents": r[11],
+            "escrow_cents": int(r[12] or 0),
         }
         for r in u_rows
     ]
@@ -452,6 +455,10 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
         fee_summary = compute_permit_ledger_cents(
             f_entries if r[21] == "draft" else _with_quoted_fee(f_entries, r[22], r[23])
         )
+        escrow_required = int(r[43] or 0) if len(r) > 43 else 0
+        fee_summary["escrow_required_cents"] = escrow_required
+        # Counts deposits, not the balance held, so releasing escrow does not ask for it again.
+        fee_summary["escrow_due_cents"] = max(0, escrow_required - fee_summary["escrow_deposited_cents"])
         out.append({
             "id": r[0],
             "permit_number": r[1],
@@ -602,7 +609,7 @@ _PERMIT_COLS = (
     "assigned_to, created_at, updated_at, issued_at, closed_at, expires_at, "
     "permit_kind, renewed_from_id, project_name, custom_data, planning_data, contractor_id, "
     "as_built_status, as_built_approved_by, as_built_approved_at, parcel_verified_by, "
-    "assessment_final_date"
+    "assessment_final_date, escrow_required_cents"
 )
 
 
@@ -1119,6 +1126,14 @@ def payment_request_text(permit: dict, pay_ctx: dict) -> str:
     return "\n\n".join([f"Amount due: {_payment_amount_text(permit)}", *_payment_instruction_lines(pay_ctx)])
 
 
+def escrow_notice(permit: dict) -> str:
+    """A paragraph for applicant emails about an escrow deposit still owed, or ""."""
+    due = int((permit.get("fee_summary") or {}).get("escrow_due_cents") or 0)
+    if due <= 0:
+        return ""
+    return f"\n\nA refundable escrow deposit of ${due / 100:,.2f} is also required before the permit can be issued. Contact the city to pay it."
+
+
 def _send_permit_payment_request(
     applicant_email: str,
     permit: dict,
@@ -1214,6 +1229,19 @@ def _with_quoted_fee(entries: list[dict], fee_amount: str, payment_status: str) 
         return entries
     status = payment_status if payment_status in ("paid", "waived") else "unpaid"
     return [*entries, {"entry_type": "fee", "amount_cents": cents, "status": status}]
+
+
+_PLAIN_FEE_RE = re.compile(r"\s*\$?\s*\d[\d,]*(\.\d{1,2})?\s*(/\s*(yr|year)|per year|annually)?\s*", re.IGNORECASE)
+
+
+def quoted_fee_for_submission(listed_fee: str) -> str:
+    """The listed fee when it is one plain amount, or "" when staff must work the fee out.
+
+    Listings such as "$150 + $100/hr" or "Valuation-based: $29.50 to $5,608.75" describe a fee; they are
+    not an amount an applicant can be asked to pay.
+    """
+    text = (listed_fee or "").strip()
+    return text if _PLAIN_FEE_RE.fullmatch(text) else ""
 
 
 QUOTED_FEE_DESCRIPTION = "Assessed permit fee"
@@ -1361,6 +1389,12 @@ def _enforce_status_gates(
             raise HTTPException(
                 status_code=400,
                 detail=f"Prerequisite permit(s) must be approved before issuance: {prereq_list}",
+            )
+        escrow_due = int((permit.get("fee_summary") or {}).get("escrow_due_cents") or 0)
+        if escrow_due > 0 and not override_gates:
+            raise HTTPException(
+                status_code=400,
+                detail=f"An escrow deposit of ${escrow_due / 100:,.2f} is required before issuance. Record it under Fees & Escrow.",
             )
         cid = permit.get("contractor_id")
         lic = permit.get("contractor_license") or ""

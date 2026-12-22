@@ -1,6 +1,23 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
 import React from 'react';
-import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 import MarkdownMessage, { normalizeSafeHref } from '../MarkdownMessage.jsx';
 
 describe('MarkdownMessage', () => {
@@ -123,5 +140,13 @@ describe('MarkdownMessage', () => {
     expect(container.querySelectorAll('a')).toHaveLength(0);
     const imgs = Array.from(container.querySelectorAll('img')).map((i) => i.getAttribute('src'));
     expect(imgs).toEqual(['/logo.png']);
+  });
+});
+
+describe('MarkdownMessage', () => {
+  it('does not add links inside a link that is already in the message', () => {
+    const { container } = render(<MarkdownMessage text={'See [City Code § 12.04.010](https://example.com/code) and § 12.04.020.'} />);
+    expect(container.querySelector('a a')).toBeNull();
+    expect(container.querySelectorAll('a')).toHaveLength(2);
   });
 });

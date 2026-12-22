@@ -1,5 +1,7 @@
 # Backend tests
 
+Frontend tests live beside the code in `web/src/`; see [their README](../web/src/test/README.md).
+
 | Folder | What goes in it |
 |---|---|
 | `features/<feature>/` | What a feature does, including who may use it and how it resists misuse |

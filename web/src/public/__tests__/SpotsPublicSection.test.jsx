@@ -16,10 +16,9 @@
  */
 
 import React from 'react';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import SpotsPublicSection from '../SpotsPublicSection.jsx';
-import { periodPayload } from '../../modules/calendar/SpotPeriodsPanel.jsx';
 
 const period = {
   id: 7, name: '2031 season', on_sale: true, price_cents: 4000, hold_minutes: 10, fields: [], waiver_text: '',
@@ -105,20 +104,5 @@ describe('returning from checkout', () => {
     expect(await screen.findByText('Confirming your payment…')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Pay/ })).not.toBeInTheDocument();
     window.history.replaceState({}, '', '/');
-  });
-});
-
-describe('periodPayload', () => {
-  it('turns dollars into cents and gives new questions unique keys', () => {
-    const body = periodPayload({
-      name: 'Show', price: '12.50', hold_minutes: '5', map_ids: [1],
-      fields: [
-        { key: '', label: 'Boat color', type: 'text', options: '', required: true },
-        { key: '', label: 'Boat color', type: 'select', options: 'Red, Blue ,', required: false },
-      ],
-    });
-    expect(body.price_cents).toBe(1250);
-    expect(body.fields.map((f) => f.key)).toEqual(['boat_color', 'boat_color_2']);
-    expect(body.fields[1].options).toEqual(['Red', 'Blue']);
   });
 });

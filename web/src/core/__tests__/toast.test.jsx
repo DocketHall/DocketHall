@@ -1,0 +1,63 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { ApiError } from '../api.js';
+import { ToastProvider, useToast } from '../toast.jsx';
+
+describe('ToastProvider', () => {
+  function ToastHarness() {
+    const showToast = useToast();
+    return (
+      <div>
+        <button type="button" onClick={() => showToast('Saved cleanly', 'ok')}>Trigger Ok</button>
+        <button type="button" onClick={() => showToast('Request failed', 'error')}>Trigger Error</button>
+      </div>
+    );
+  }
+
+  it('ToastProvider exposes assertive alert for errors, polite status for ok, and explicit dismiss', () => {
+    render(
+      <ToastProvider>
+        <ToastHarness />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Trigger Ok' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Saved cleanly');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trigger Error' }));
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Request failed');
+
+    const dismissButtons = screen.getAllByRole('button', { name: 'Dismiss notification' });
+    fireEvent.click(dismissButtons[0]);
+    expect(screen.queryByText('Saved cleanly')).not.toBeInTheDocument();
+  });
+});
+
+describe('unhandled API failures', () => {
+  it('are shown to the user', async () => {
+    render(<ToastProvider><p>page</p></ToastProvider>);
+    const event = new Event('unhandledrejection', { cancelable: true });
+    event.reason = new ApiError('Section number already exists', 409);
+    act(() => { window.dispatchEvent(event); });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Section number already exists');
+    expect(event.defaultPrevented).toBe(true);
+  });
+});

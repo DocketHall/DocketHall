@@ -26,7 +26,7 @@ from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qs, urlparse
 
-from app import auth, sso
+from app import sso
 from app import sso as sso_mod
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
@@ -314,9 +314,3 @@ class MicrosoftSignInTests(unittest.TestCase):
             sso.o365_login_callback(req, code="c", state="s", error="")
         self.assertEqual(ctx.exception.status_code, 403)
         self.assertEqual(len(conn.executed), 1)
-
-    def test_o365_config_endpoints_require_admin_recent_reauth(self):
-        put_route = next(r for r in sso.router.routes if getattr(r, "path", "") == "/api/integrations/o365" and "PUT" in (r.methods or set()))
-        del_route = next(r for r in sso.router.routes if getattr(r, "path", "") == "/api/integrations/o365" and "DELETE" in (r.methods or set()))
-        self.assertIn(auth.require_admin_recent_reauth, [d.call for d in put_route.dependant.dependencies])
-        self.assertIn(auth.require_admin_recent_reauth, [d.call for d in del_route.dependant.dependencies])

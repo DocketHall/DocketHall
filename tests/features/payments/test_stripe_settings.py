@@ -98,3 +98,8 @@ def test_an_endless_answer_from_stripe_is_cut_off(admin_client, monkeypatch):
     monkeypatch.setattr(schema.urllib.request, "urlopen", lambda *_a, **_k: Endless())
     assert admin_client.put(URL, json={"secret_key": "sk_test_1"}).status_code == 502
     assert asked
+
+
+def test_a_change_of_settings_is_in_the_audit_log(admin_client):
+    ok(admin_client.put(URL, json={"external_payment_url": "https://pay.example"}))
+    assert sql("SELECT count(*) FROM core_audit_log WHERE action = 'integrations.stripe_update'")[0] == 1

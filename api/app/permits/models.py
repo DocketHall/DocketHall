@@ -517,6 +517,9 @@ class PermitUseIn(BaseModel):
     sort_order: int = 0
     is_active: bool = True
     gl_account_code: str = Field(default="", max_length=1000)
+    # None charges what the permit type charges; 0 charges nothing when the application is submitted.
+    upfront_fee_cents: int | None = Field(default=None, ge=0, le=100_000_000)
+    escrow_cents: int = Field(default=0, ge=0, le=100_000_000)
 
 
 class PermitUsePatch(BaseModel):
@@ -530,6 +533,8 @@ class PermitUsePatch(BaseModel):
     sort_order: int | None = None
     is_active: bool | None = None
     gl_account_code: str | None = Field(default=None, max_length=1000)
+    upfront_fee_cents: int | None = Field(default=None, ge=0, le=100_000_000)
+    escrow_cents: int | None = Field(default=None, ge=0, le=100_000_000)
 
 
 class PermitCreateIn(BaseModel):

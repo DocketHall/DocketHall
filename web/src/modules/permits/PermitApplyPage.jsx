@@ -16,27 +16,15 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { api, formatSize, PERMIT_PREFILL_STORAGE_KEY, formatDateOnly, formatMoney } from '../../core/api.js';
+import { api, formatSize, PERMIT_PREFILL_STORAGE_KEY, formatDateOnly } from '../../core/api.js';
 import { formatStatusLabel } from '../../core/StatusBadge.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { useToast } from '../../core/toast.jsx';
 import CustomFieldsRenderer from './CustomFieldsRenderer.jsx';
+import { applicationFeeText, upfrontFeeCents } from './permitFees.js';
 import ParcelAutocompleteInput from './ParcelAutocompleteInput.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
-
-/** Types with upfront pricing charge the category's base fee, whatever the item lists. */
-const chargesBaseFee = (type) => (
-  ['fixed_instant', 'base_plus_review'].includes(type?.pricing_mode) && Number(type?.base_fee_cents) > 0
-);
-
-function applicationFeeText(type, use) {
-  if (!chargesBaseFee(type)) return use?.fee_amount || 'Assessed upon review';
-  const usd = (cents) => `${formatMoney((Number(cents) / 100))}`;
-  const surcharge = Number(type.state_surcharge_cents) > 0 ? ` + ${usd(type.state_surcharge_cents)} surcharge` : '';
-  const later = type.pricing_mode === 'base_plus_review' ? ' (review fees may be added)' : '';
-  return `${usd(type.base_fee_cents)}${surcharge}${later}`;
-}
 
 const PROJECT_CATEGORIES = [
   {
@@ -521,7 +509,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
               <select id="permit-use-sel" required value={useId} disabled={!typeId} onChange={(e) => setUseId(e.target.value)}>
                 <option value="">{typeId ? 'Choose what the permit is for…' : 'Choose a permit type first'}</option>
                 {availableUses.map(u => (
-                  <option key={u.id} value={u.id}>{u.name}{!chargesBaseFee(selectedType) && u.fee_amount ? ` (${u.fee_amount})` : ''}</option>
+                  <option key={u.id} value={u.id}>{u.name}{upfrontFeeCents(selectedType, u) == null && u.fee_amount ? ` (${u.fee_amount})` : ''}</option>
                 ))}
               </select>
             </div>

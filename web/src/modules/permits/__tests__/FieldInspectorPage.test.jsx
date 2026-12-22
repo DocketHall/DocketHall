@@ -1,21 +1,17 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import FieldInspectorPage from '../FieldInspectorPage.jsx';
 
 const mockApi = vi.fn();
-
 vi.mock('../../../core/api.js', async (importOriginal) => ({
   ...(await importOriginal()),
   api: (...args) => mockApi(...args),
   todayIso: () => '2026-11-21',
 }));
+vi.mock('../../../core/ModuleNotificationsCard.jsx', () => ({ default: () => null }));
 
-vi.mock('../../../core/toast.jsx', () => ({
-  useToast: () => vi.fn(),
-}));
-
-describe('FieldInspectorPage', () => {
+describe('inspection queue', () => {
   beforeEach(() => {
     localStorage.clear();
     mockApi.mockReset();
@@ -51,5 +47,39 @@ describe('FieldInspectorPage', () => {
     const cacheKey = Object.keys(localStorage).find((k) => k.startsWith('dockethall_inspector_queue_cache_v2_'));
     expect(cacheKey).toBeTruthy();
     expect(localStorage.getItem(cacheKey)).toBeTruthy();
+  });
+});
+
+describe('inspection focus and signature', () => {
+  const inspection = {
+    id: 101, permit_id: 55, permit_number: 'PRM-55', property_address: '123 Maple St',
+    inspection_type: 'Framing', scheduled_date: '2026-11-21', result: 'scheduled',
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    mockApi.mockReset();
+    // jsdom has no canvas.
+    HTMLCanvasElement.prototype.getContext = () => new Proxy({}, { get: () => () => {}, set: () => true });
+    HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,AA==';
+  });
+
+  it('focuses the inspection heading, names the signature state, and returns focus', async () => {
+    mockApi.mockImplementation(async (path) => (path.includes('inspections/queue') ? [inspection] : []));
+    render(<FieldInspectorPage />);
+
+    const open = await screen.findByRole('button', { name: 'Inspect Framing for 123 Maple St' });
+    open.focus();
+    fireEvent.click(open);
+    expect(screen.getByRole('heading', { name: 'Framing' })).toHaveFocus();
+
+    expect(screen.getByRole('img', { name: 'Signature: empty' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Type full name to sign'), { target: { value: 'Sam Lee' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply Typed Signature' }));
+    expect(screen.getByRole('img', { name: 'Signature: signed as Sam Lee' })).toBeInTheDocument();
+    await waitFor(() => expect(document.getElementById('cd-announcer-polite')).toHaveTextContent('signed as Sam Lee'));
+
+    fireEvent.click(screen.getByRole('button', { name: /Back to Queue/ }));
+    expect(screen.getByRole('button', { name: 'Inspect Framing for 123 Maple St' })).toHaveFocus();
   });
 });
