@@ -15,6 +15,7 @@
 
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Core permit catalog, application, review, workflow, inspection, and message routes."""
+from contextlib import contextmanager
 from datetime import date, datetime, timezone
 import io
 import json
@@ -28,6 +29,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from psycopg import sql
+from psycopg.errors import ForeignKeyViolation, UniqueViolation
 
 from ..agendas import _remove_storage_objects
 from ..audit import record_audit
@@ -1233,6 +1235,16 @@ def review_as_built(
     return updated
 
 
+@contextmanager
+def _saving_catalog_entry(kind: str):
+    try:
+        yield
+    except UniqueViolation as exc:
+        raise HTTPException(status_code=409, detail=f"A permit {kind} with this name already exists") from exc
+    except ForeignKeyViolation as exc:
+        raise HTTPException(status_code=404, detail="Permit type not found") from exc
+
+
 @router.post("/admin/types", status_code=201)
 def create_permit_type(body: PermitTypeIn, user: dict = Depends(require_permission("permits.manage"))):
     name = body.name.strip()
@@ -1241,7 +1253,7 @@ def create_permit_type(body: PermitTypeIn, user: dict = Depends(require_permissi
     req_fields = _clean_required_fields(body.required_fields) or []
     c_fields = _clean_custom_fields(body.custom_fields) or []
     wf_steps = _clean_workflow_template(body.workflow_template) or []
-    with pool.connection() as conn:
+    with _saving_catalog_entry("type"), pool.connection() as conn:
         row = conn.execute(
             "INSERT INTO permit_types "
             "(name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template, "
@@ -1298,7 +1310,7 @@ def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends
     clean_custom = _clean_custom_fields(body.custom_fields)
     clean_wf = _clean_workflow_template(body.workflow_template)
     base_fee_set = "base_fee_cents" in body.model_fields_set
-    with pool.connection() as conn:
+    with _saving_catalog_entry("type"), pool.connection() as conn:
         row = conn.execute(
             "UPDATE permit_types SET "
             "name = COALESCE(%s, name), "
@@ -1381,7 +1393,7 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="Permit use name is required")
-    with pool.connection() as conn:
+    with _saving_catalog_entry("use"), pool.connection() as conn:
         row = conn.execute(
             "INSERT INTO permit_uses "
             "(permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code) "
@@ -1411,7 +1423,7 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
 
 @router.patch("/admin/uses/{use_id}")
 def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(require_permission("permits.manage"))):
-    with pool.connection() as conn:
+    with _saving_catalog_entry("use"), pool.connection() as conn:
         row = conn.execute(
             "UPDATE permit_uses SET "
             "permit_type_id = COALESCE(%s, permit_type_id), "
