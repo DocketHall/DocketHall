@@ -85,6 +85,10 @@ def _isolated_database(request):
     # Also before tests that do not ask for the database: some code they call reads settings from it.
     if _started:
         _started.restore()
+        # Stored files too: a record that gets a used number again must not find the earlier test's files.
+        for path in request.getfixturevalue("test_storage_dir").rglob("*"):
+            if path.is_file():
+                path.unlink()
 
 
 @pytest.fixture()
