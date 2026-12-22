@@ -17,11 +17,13 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { handleTabListKeyDown } from '../../core/a11y.js';
-import { api, formatDate } from '../../core/api.js';
+import DataTable from '../../core/DataTable.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
+import StatusBadge, { formatStatusLabel } from '../../core/StatusBadge.jsx';
+import { api, formatDate, formatDateOnly } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
-import { permitStatusBadge } from './MyPermitsPage.jsx';
 import ParcelAutocompleteInput from './ParcelAutocompleteInput.jsx';
 import { changedFields } from './useRecordForm.js';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -729,7 +731,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                       </div>
                     ) : (
                       <div role="region" tabIndex={0} aria-label="Saved parcels" style={{ overflowX: 'auto' }}>
-                      <table aria-label="Saved parcels" style={{ margin: 0 }}>
+                      <DataTable aria-label="Saved parcels" style={{ margin: 0 }}>
                         <thead>
                           <tr><th scope="col">Address</th><th scope="col">Parcel ID</th><th scope="col">Owner</th></tr>
                         </thead>
@@ -750,7 +752,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                             </tr>
                           ))}
                         </tbody>
-                      </table>
+                      </DataTable>
                       </div>
                     )}
                   </div>
@@ -876,9 +878,9 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                 >
                   Edit Property
                 </button>
-                <span className="badge draft">Permits: {profile.permits.length}</span>
-                <span className="badge draft">Inspections: {profile.inspections.length}</span>
-                <span className="badge draft">Compliance: {profile.compliance_programs.length}</span>
+                <span className="badge neutral">Permits: {profile.permits.length}</span>
+                <span className="badge neutral">Inspections: {profile.inspections.length}</span>
+                <span className="badge neutral">Compliance: {profile.compliance_programs.length}</span>
                 <span className={`badge ${profile.code_enforcement.length > 0 ? 'disabled' : 'active'}`}>
                   Code Cases: {profile.code_enforcement.length}
                 </span>
@@ -889,10 +891,10 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
           <div className="card" style={{ overflow: 'visible' }}>
             <h2 style={{ marginTop: 0 }}>Permits ({profile.permits.length})</h2>
             {!profile.permits.length ? (
-              <p className="muted">No permits linked to this property.</p>
+              <EmptyState>No permits linked to this property.</EmptyState>
             ) : (
               <div role="region" tabIndex={0} aria-label="Permits" style={{ overflowX: 'auto' }}>
-              <table aria-label="Permits">
+              <DataTable aria-label="Permits">
                 <thead>
                   <tr><th scope="col">Permit #</th><th scope="col">Type / Use</th><th scope="col">Contractor</th><th scope="col">Status</th><th scope="col">Submitted</th><th scope="col">Open</th></tr>
                 </thead>
@@ -902,7 +904,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                       <td><strong>{p.permit_number}</strong></td>
                       <td>{p.permit_type_name} — {p.permit_use_name}</td>
                       <td>{p.contractor_name || '—'} {p.contractor_license ? `(${p.contractor_license})` : ''}</td>
-                      <td><span className={permitStatusBadge(p.status)}>{p.status.replace('_', ' ')}</span></td>
+                      <td><StatusBadge status={p.status} /></td>
                       <td>{formatDate(p.created_at)}</td>
                       <td>
                         <button type="button" className="btn sm" aria-label={`Open permit ${p.permit_number || p.id}`} onClick={() => onNavigate(`#permits-review/${p.id}`)}>Open</button>
@@ -910,7 +912,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </DataTable>
               </div>
             )}
           </div>
@@ -996,10 +998,10 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
               </form>
             )}
             {!(profile.surveys || []).length ? (
-              <p className="muted">No surveys on file for this property yet.</p>
+              <EmptyState>No surveys on file for this property yet.</EmptyState>
             ) : (
               <div role="region" tabIndex={0} aria-label="Surveys on file" style={{ overflowX: 'auto' }}>
-              <table aria-label="Surveys on file">
+              <DataTable aria-label="Surveys on file">
                 <thead>
                   <tr><th scope="col">Survey Date</th><th scope="col">Type</th><th scope="col">Surveyor</th><th scope="col">Source Permit #</th><th scope="col">Download</th></tr>
                 </thead>
@@ -1007,7 +1009,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                   {profile.surveys.map((s) => (
                     <tr key={s.id}>
                       <td>{s.survey_date || formatDate(s.created_at) || '—'}</td>
-                      <td><span className="badge draft">{(s.survey_type || 'other').replace('_', ' ')}</span></td>
+                      <td><span className="badge neutral">{formatStatusLabel(s.survey_type || 'other')}</span></td>
                       <td>{s.surveyor_name || '—'}</td>
                       <td>{s.permit_number || 'Historical Upload'}</td>
                       <td>
@@ -1018,7 +1020,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </DataTable>
               </div>
             )}
           </div>
@@ -1026,10 +1028,10 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
           <div className="card" style={{ overflow: 'visible' }}>
             <h2 style={{ marginTop: 0 }}>Field Inspections ({profile.inspections.length})</h2>
             {!profile.inspections.length ? (
-              <p className="muted">No permit inspections recorded for this property.</p>
+              <EmptyState>No permit inspections recorded for this property.</EmptyState>
             ) : (
               <div role="region" tabIndex={0} aria-label="Field Inspections" style={{ overflowX: 'auto' }}>
-              <table aria-label="Field Inspections">
+              <DataTable aria-label="Field Inspections">
                 <thead>
                   <tr><th scope="col">Permit #</th><th scope="col">Inspection Type</th><th scope="col">Date</th><th scope="col">Inspector</th><th scope="col">Result</th><th scope="col">Notes</th></tr>
                 </thead>
@@ -1038,14 +1040,14 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                     <tr key={ins.id}>
                       <td><strong>{ins.permit_number}</strong></td>
                       <td>{ins.inspection_type}</td>
-                      <td>{ins.scheduled_date || '—'}</td>
+                      <td>{formatDateOnly(ins.scheduled_date, '—')}</td>
                       <td>{ins.inspector || '—'}</td>
                       <td><span className={`badge ${ins.result === 'passed' ? 'active' : (ins.result === 'failed' ? 'disabled' : 'draft')}`}>{ins.result}</span></td>
                       <td className="muted">{ins.notes || '—'}</td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </DataTable>
               </div>
             )}
           </div>
@@ -1053,10 +1055,10 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
           <div className="card" style={{ overflow: 'visible' }}>
             <h2 style={{ marginTop: 0 }}>Recurring Compliance Programs ({profile.compliance_programs.length})</h2>
             {!profile.compliance_programs.length ? (
-              <p className="muted">No Rental / STR / Fire recurring compliance programs on this property.</p>
+              <EmptyState>No Rental / STR / Fire recurring compliance programs on this property.</EmptyState>
             ) : (
               <div role="region" tabIndex={0} aria-label="Recurring Compliance Programs" style={{ overflowX: 'auto' }}>
-              <table aria-label="Recurring Compliance Programs">
+              <DataTable aria-label="Recurring Compliance Programs">
                 <thead>
                   <tr><th scope="col">Program</th><th scope="col">Owner / Agent</th><th scope="col">Next Due</th><th scope="col">Last Result</th><th scope="col">Status</th></tr>
                 </thead>
@@ -1065,13 +1067,13 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                     <tr key={cp.id}>
                       <td><strong>{cp.program_type}</strong> ({cp.unit_count} unit{cp.unit_count === 1 ? '' : 's'})</td>
                       <td>{cp.owner_name || '—'} {cp.local_agent_name ? `· Agent: ${cp.local_agent_name}` : ''}</td>
-                      <td>{cp.next_inspection_date || '—'}</td>
+                      <td>{formatDateOnly(cp.next_inspection_date, '—')}</td>
                       <td>{cp.last_result}</td>
-                      <td><span className="badge draft">{cp.due_status.replace('_', ' ')}</span></td>
+                      <td><StatusBadge status={cp.due_status} /></td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </DataTable>
               </div>
             )}
           </div>
@@ -1079,10 +1081,10 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
           <div className="card" style={{ overflow: 'visible' }}>
             <h2 style={{ marginTop: 0 }}>Code Enforcement Cases ({profile.code_enforcement.length})</h2>
             {!profile.code_enforcement.length ? (
-              <p className="muted">No code enforcement cases on record for this address.</p>
+              <EmptyState>No code enforcement cases on record for this address.</EmptyState>
             ) : (
               <div role="region" tabIndex={0} aria-label="Code Enforcement Cases" style={{ overflowX: 'auto' }}>
-              <table aria-label="Code Enforcement Cases">
+              <DataTable aria-label="Code Enforcement Cases">
                 <thead>
                   <tr><th scope="col">Case #</th><th scope="col">Ordinance</th><th scope="col">Stage</th><th scope="col">Status</th><th scope="col">Reinspection / NOV</th><th scope="col">Open</th></tr>
                 </thead>
@@ -1091,8 +1093,8 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                     <tr key={ce.id}>
                       <td><strong>{ce.complaint_number}</strong></td>
                       <td>{ce.ordinance_section || '—'}</td>
-                      <td><span className="badge draft">{ce.enforcement_stage.replace('_', ' ')}</span></td>
-                      <td>{ce.status.replace('_', ' ')}</td>
+                      <td><span className="badge neutral">{formatStatusLabel(ce.enforcement_stage)}</span></td>
+                      <td><StatusBadge status={ce.status} /></td>
                       <td className="muted">{ce.reinspection_date || ce.nov_compliance_deadline || '—'}</td>
                       <td>
                         <button type="button" className="btn sm" aria-label={`Open code enforcement case ${ce.complaint_number || ce.id}`} onClick={() => onNavigate(`#complaints-manage/${ce.id}`)}>Open</button>
@@ -1100,7 +1102,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </DataTable>
               </div>
             )}
           </div>

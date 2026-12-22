@@ -97,14 +97,14 @@ COMPLAINTS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="complaints",
-    name="311, Code & Public Works",
+    name="311 & Code Enforcement",
     description="Zero-fee complaint intake, 311 work orders, municipal asset inventory & PM, investigations, and Notices of Violation.",
     routers=[complaints.router],
     bootstrap=complaints.bootstrap,
     permissions=[
         {"key": "complaints.manage", "label": "Investigate Complaints, Work Orders, Assets & Issue Notices"},
         {"key": "complaints.view_private", "label": "View Confidential Complainant Identity & Private Data"},
-        {"key": "complaints.submit", "label": "File Complaints & Track My Complaints"},
+        {"key": "complaints.submit", "label": "Report Issues & Track My Reports"},
         {"key": "complaints.log", "label": "View Public Complaint Log Book"},
     ],
     features=[
@@ -114,24 +114,24 @@ MODULE = CivicModule(
     nav_groups=[
         {
             "id": "complaints-staff",
-            "label": "311, Code & Assets",
+            "label": "311 & Code Enforcement",
             "section_title": "Staff",
             "permission": "complaints.manage",
             "items": [
                 {"section": "complaints-manage", "label": "Complaint Queue & Investigations", "permission": "complaints.manage"},
-                {"section": "complaints-manage/work_orders", "label": "Work Orders & Assets", "permission": "complaints.manage", "icon": "work_orders_plus"},
+                {"section": "complaints-manage/work_orders", "label": "Work Orders", "permission": "complaints.manage", "icon": "work_orders_plus"},
                 {"section": "complaints-manage/assets", "label": "Assets & Preventive Maintenance", "permission": "complaints.manage", "icon": "assets"},
                 {"section": "preferences-complaints", "label": "311 & Code Preferences", "permission": "complaints.manage"},
             ],
         },
         {
             "id": "complaints-resident",
-            "label": "Complaints",
-            "section_title": "Complaints",
+            "label": "Report an Issue",
+            "section_title": "Report an Issue",
             "permission": "complaints.log",
             "items": [
-                {"section": "complaints-file", "label": "File a Complaint", "permission": "complaints.submit"},
-                {"section": "my-complaints", "label": "My Complaints", "permission": "complaints.submit"},
+                {"section": "complaints-file", "label": "File a Code Complaint", "permission": "complaints.submit"},
+                {"section": "my-complaints", "label": "My Reports", "permission": "complaints.submit"},
                 {"section": "complaints-log", "label": "Complaint Log Book", "permission": "complaints.log"},
             ],
         },

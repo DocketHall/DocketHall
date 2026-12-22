@@ -161,7 +161,7 @@ describe('application form', () => {
       'POST /api/permits/88/documents': () => { uploads += 1; if (uploads === 1) throw fail(400, 'Too large'); return {}; },
       'POST /api/permits/88/submit': { id: 88, permit_number: 'PRM-1', status: 'submitted' },
     });
-    const { container } = render(<PermitApplyPage onNavigate={onNavigate} />);
+    const { container } = render(<PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={onNavigate} />);
     await screen.findByRole('option', { name: 'Building' });
     fireEvent.change(container.querySelector('input[type=file]'), { target: { files: [new File(['x'], 'plan.pdf')] } });
     fireEvent.submit(container.querySelector('form'));
@@ -174,9 +174,24 @@ describe('application form', () => {
     expect(callsTo('/api/permits/88/submit', 'POST')).toHaveLength(1);
   });
 
+  it('waits for the applicant to choose a permit', async () => {
+    serve({ 'GET /api/permits/catalog': { ...catalog, uses: [...catalog.uses, { id: 12, permit_type_id: 1, name: 'Shed' }] } });
+    render(<PermitApplyPage onNavigate={vi.fn()} />);
+    await screen.findByRole('option', { name: 'Building' });
+    expect(screen.getByLabelText('Permit Type (required)')).toHaveValue('');
+    expect(screen.getByLabelText('Permit Application / Use (required)')).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Save.*Draft/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Choose a permit type');
+    expect(callsTo('/api/permits', 'POST')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: /Build or remodel/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Shed' }));
+    expect(screen.getByLabelText('Permit Type (required)')).toHaveValue('1');
+    expect(screen.getByLabelText('Permit Application / Use (required)')).toHaveValue('12');
+  });
+
   it('shows the fee that will be charged', async () => {
     serve({ 'GET /api/permits/catalog': catalog });
-    render(<PermitApplyPage onNavigate={vi.fn()} />);
+    render(<PermitApplyPage initialTypeId={1} onNavigate={vi.fn()} />);
     expect(await screen.findByText('$150.00 + $1.00 surcharge')).toBeInTheDocument();
     expect(screen.queryByText(/\$75\.00/)).toBeNull();
   });
@@ -254,10 +269,10 @@ describe('staff pages', () => {
     });
     render(<><ConfirmDialogHost /><PermitsReviewPage onNavigate={vi.fn()} /></>);
     fireEvent.click(screen.getByRole('button', { name: 'Parcel Directory' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove parcel P-4' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete parcel P-4' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     expect(await screen.findByText(/2 survey record/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Parcel and Surveys' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Parcel and Surveys' }));
     await waitFor(() => expect(callsTo('/api/permits/parcels/4?delete_surveys=true', 'DELETE')).toHaveLength(1));
   });
 

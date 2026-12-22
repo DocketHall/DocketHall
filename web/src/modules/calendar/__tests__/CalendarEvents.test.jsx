@@ -63,7 +63,7 @@ describe('CalendarManagePage', () => {
 
   it('asks before an event is removed', async () => {
     show('events');
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove event Event 1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete event Event 1' }));
     const dialog = await screen.findByRole('dialog');
     expect(calls('DELETE')).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole('button', { name: /remove|delete/i }));

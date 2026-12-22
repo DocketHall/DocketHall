@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import BusyButton from '../core/BusyButton.jsx';
 import FormError from '../core/FormError.jsx';
 import { formatDateOnly, formatDate } from '../core/api.js';
+import StatusBadge from '../core/StatusBadge.jsx';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import { hasFee, publicJson, startCheckout } from './publicJson.js';
 
@@ -270,7 +271,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
                     {' '}<span className="sr-only">for {p.title}</span>
                   </button>
                 ) : (
-                  <span className="badge draft">Closed</span>
+                  <span className="badge neutral">Closed</span>
                 )}
               </div>
             </div>
@@ -377,7 +378,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         {lookupRes && (
           <div role="status" aria-live="polite" style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid #cbd5e1', borderRadius: 6, background: '#f8fafc', fontSize: '.88rem' }}>
             <strong>{lookupRes.registration_number}</strong> — {lookupRes.program_title}{' '}
-            <span className="badge draft">{lookupRes.status}</span>{' '}
+            <StatusBadge status={lookupRes.status} />{' '}
             <span className="badge">{lookupRes.payment_status} ({lookupRes.fee_amount || '$0'})</span>
             {lookupRes.hold_expires_at && <div style={{ marginTop: '.35rem' }}>{holdText(lookupRes)}</div>}
             {canPay(lookupRes) && (

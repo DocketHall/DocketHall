@@ -9,7 +9,7 @@
 
 ## 1. Conformance Status
 
-DocketHall's core application UI (Public Portal `/`, `/portal`, `/code`, and Authenticated Resident & Staff Workspace `/app`) **partially conforms to WCAG 2.1 Level AA**: it is designed for WCAG 2.1/2.2 AA and ADA Title II, and some content does not yet meet the standard. Known limitations:
+DocketHall's core application UI (Public Portal `/`, `/permits`, `/code`, and Authenticated Resident & Staff Workspace `/app`) **partially conforms to WCAG 2.1 Level AA**: it is designed for WCAG 2.1/2.2 AA and ADA Title II, and some content does not yet meet the standard. Known limitations:
 
 - Older uploaded PDFs, scanned documents and Word files may have no text, structure or image descriptions.
 - Captions for externally hosted video depend on the city's review; audio description is not provided by the application.

@@ -4,6 +4,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { guardNavigation, rememberUrl } from './unsavedChanges.js';
 
 export const APP_NAVIGATED_EVENT = 'dockethall:navigated';
 
@@ -14,6 +15,7 @@ export const APP_NAVIGATED_EVENT = 'dockethall:navigated';
 export function pushAppUrl(url, { replace = false } = {}) {
   if (typeof history === 'undefined') return;
   history[replace ? 'replaceState' : 'pushState'](null, '', url);
+  rememberUrl();
   window.dispatchEvent(new CustomEvent(APP_NAVIGATED_EVENT));
 }
 
@@ -48,19 +50,22 @@ export function useUrlTab(baseSection, validTabs, defaultTab, initialTab = '') {
   const setTab = useCallback(
     (next, { skipUrl = false } = {}) => {
       if (!validTabs.includes(next)) return;
-      setTabState(next);
-      if (
-        !skipUrl
-        && typeof history !== 'undefined'
-        && typeof location !== 'undefined'
-        && (location.pathname === `/app/${baseSection}` || location.pathname.startsWith(`/app/${baseSection}/`))
-      ) {
-        const search = location.search || '';
-        const target = (next === defaultTab ? `/app/${baseSection}` : `/app/${baseSection}/${next}`) + search;
-        if ((location.pathname + search) !== target) {
-          pushAppUrl(target);
+      const go = () => {
+        setTabState(next);
+        if (
+          !skipUrl
+          && typeof history !== 'undefined'
+          && typeof location !== 'undefined'
+          && (location.pathname === `/app/${baseSection}` || location.pathname.startsWith(`/app/${baseSection}/`))
+        ) {
+          const search = location.search || '';
+          const target = (next === defaultTab ? `/app/${baseSection}` : `/app/${baseSection}/${next}`) + search;
+          if ((location.pathname + search) !== target) {
+            pushAppUrl(target);
+          }
         }
-      }
+      };
+      guardNavigation(go);
     },
     [baseSection, defaultTab, validTabs],
   );
@@ -101,19 +106,21 @@ export function useUrlItemId(baseSection, initialId = null) {
   const setSelectedId = useCallback(
     (nextId, { skipUrl = false } = {}) => {
       const clean = nextId ? Number(nextId) : null;
-      setSelectedIdState(clean);
-      if (
-        !skipUrl
-        && typeof history !== 'undefined'
-        && typeof location !== 'undefined'
-        && (location.pathname === `/app/${baseSection}` || location.pathname.startsWith(`/app/${baseSection}/`))
-      ) {
-        const search = location.search || '';
-        const target = (clean ? `/app/${baseSection}/${clean}` : `/app/${baseSection}`) + search;
-        if ((location.pathname + search) !== target) {
-          pushAppUrl(target);
+      guardNavigation(() => {
+        setSelectedIdState(clean);
+        if (
+          !skipUrl
+          && typeof history !== 'undefined'
+          && typeof location !== 'undefined'
+          && (location.pathname === `/app/${baseSection}` || location.pathname.startsWith(`/app/${baseSection}/`))
+        ) {
+          const search = location.search || '';
+          const target = (clean ? `/app/${baseSection}/${clean}` : `/app/${baseSection}`) + search;
+          if ((location.pathname + search) !== target) {
+            pushAppUrl(target);
+          }
         }
-      }
+      });
     },
     [baseSection],
   );

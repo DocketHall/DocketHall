@@ -9,6 +9,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
 import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, centsToAmount, postPayment, remainingCents } from '../../core/billPayments.js';
 import { changedFields } from '../../core/formFields.js';
@@ -285,7 +287,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
       {section === 'ledger' && (
         <BillingManagePage
           fixedBillType="utility"
-          pageTitle="Utility Statements & Ledger"
+          pageTitle="Statements & Ledger"
           pageSubtitle="Manage water, sewer, and trash utility statements, late fees, and GL reconciliation."
           sectionKey="utilities-manage"
           hideTabs
@@ -293,15 +295,15 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
       )}
 
       {section === 'rates' && (
-        <form onSubmit={handleSaveSettings} style={{ display: 'grid', gap: '1rem', maxWidth: '860px' }}>
+        <form onSubmit={handleSaveSettings} className="page-narrow" style={{ display: 'grid', gap: '1rem' }}>
           <FormError error={settingsSaveError} />
-          <h1 style={{ margin: 0 }}>Utility Rates &amp; Statement Settings</h1>
+          <h1 style={{ margin: 0 }}>Rates &amp; City Rules</h1>
           <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
             <h2 style={{ margin: 0 }}>Utility Header & Emergency Contacts</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.75rem' }}>
-              <label className="field"><span>Utility / City Name</span><input name="utility_name" value={settings.utility_name} onChange={(e) => setSettings({ ...settings, utility_name: e.target.value })} placeholder="CITY OF OAKDALE" /></label>
+              <label className="field"><span>Utility / City Name</span><input name="utility_name" value={settings.utility_name} onChange={(e) => setSettings({ ...settings, utility_name: e.target.value })} placeholder="e.g. City of Example" /></label>
               <label className="field"><span>Address Line 1</span><input name="utility_address_line1" value={settings.utility_address_line1} onChange={(e) => setSettings({ ...settings, utility_address_line1: e.target.value })} placeholder="100 MAIN STREET" /></label>
-              <label className="field"><span>Address Line 2</span><input name="utility_address_line2" value={settings.utility_address_line2} onChange={(e) => setSettings({ ...settings, utility_address_line2: e.target.value })} placeholder="OAKDALE, MN 55000" /></label>
+              <label className="field"><span>Address Line 2</span><input name="utility_address_line2" value={settings.utility_address_line2} onChange={(e) => setSettings({ ...settings, utility_address_line2: e.target.value })} placeholder="e.g. Example, ST 00000" /></label>
               <label className="field"><span>Billing Questions Phone</span><input name="billing_phone" value={settings.billing_phone} onChange={(e) => setSettings({ ...settings, billing_phone: e.target.value })} placeholder="(555) 010-0100" /></label>
               <label className="field"><span>Water Emergency Phone</span><input name="water_emergency_phone" value={settings.water_emergency_phone} onChange={(e) => setSettings({ ...settings, water_emergency_phone: e.target.value })} placeholder="(555) 010-0101" /></label>
               <label className="field"><span>Sewer Emergency Phone</span><input name="sewer_emergency_phone" value={settings.sewer_emergency_phone} onChange={(e) => setSettings({ ...settings, sewer_emergency_phone: e.target.value })} placeholder="(555) 010-0102" /></label>
@@ -444,7 +446,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                 <input
                   value={settings.tax_cert_county_name || ''}
                   onChange={(e) => setSettings({ ...settings, tax_cert_county_name: e.target.value })}
-                  placeholder="e.g. Boone County Auditor"
+                  placeholder="e.g. Example County Auditor"
                 />
               </label>
             </div>
@@ -453,10 +455,10 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
           <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
             <h2 style={{ margin: 0 }}>Remittance Stub & Statement Notice</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.75rem' }}>
-              <label className="field"><span>Checks Payable To</span><input name="payable_to" value={settings.payable_to} onChange={(e) => setSettings({ ...settings, payable_to: e.target.value })} placeholder="CITY OF OAKDALE" /></label>
-              <label className="field"><span>Remit To Name</span><input name="remit_to_name" value={settings.remit_to_name} onChange={(e) => setSettings({ ...settings, remit_to_name: e.target.value })} placeholder="CITY OF OAKDALE UTILITY BILLING" /></label>
+              <label className="field"><span>Checks Payable To</span><input name="payable_to" value={settings.payable_to} onChange={(e) => setSettings({ ...settings, payable_to: e.target.value })} placeholder="e.g. City of Example" /></label>
+              <label className="field"><span>Remit To Name</span><input name="remit_to_name" value={settings.remit_to_name} onChange={(e) => setSettings({ ...settings, remit_to_name: e.target.value })} placeholder="e.g. City of Example Utility Billing" /></label>
               <label className="field"><span>Remit Address Line 1</span><input name="remit_to_address_line1" value={settings.remit_to_address_line1} onChange={(e) => setSettings({ ...settings, remit_to_address_line1: e.target.value })} placeholder="P.O. BOX 100" /></label>
-              <label className="field"><span>Remit Address Line 2</span><input name="remit_to_address_line2" value={settings.remit_to_address_line2} onChange={(e) => setSettings({ ...settings, remit_to_address_line2: e.target.value })} placeholder="OAKDALE, MN 55000" /></label>
+              <label className="field"><span>Remit Address Line 2</span><input name="remit_to_address_line2" value={settings.remit_to_address_line2} onChange={(e) => setSettings({ ...settings, remit_to_address_line2: e.target.value })} placeholder="e.g. Example, ST 00000" /></label>
             </div>
             <label className="field">
               <span>Statement Footer Banner</span>
@@ -474,7 +476,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
 
       {section === 'batch' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1.25rem' }}>
-          <h1 style={{ margin: 0 }}>Meter Reader &amp; Batch Billing</h1>
+          <h1 style={{ margin: 0 }}>Meter Reader &amp; Billing</h1>
           <form onSubmit={handleCsvUpload} className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
             <FormError error={uploadError} />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
@@ -528,7 +530,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
             <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.5rem' }}>
               <h2 style={{ margin: 0 }}>Recent Statement Batches</h2>
               <div role="region" aria-label="Recent Statement Batches" tabIndex={0} style={{ overflowX: 'auto' }}>
-                <table aria-label="Recent Statement Batches" className="data-table">
+                <DataTable aria-label="Recent Statement Batches" className="data-table">
                   <thead>
                     <tr>
                       <th scope="col">Batch ID</th>
@@ -562,7 +564,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </DataTable>
               </div>
             </div>
           )}
@@ -573,12 +575,12 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
               <p style={{ margin: 0 }}>Showing the newest {BILLS_LIMIT} bills. Older ones are in the Statements &amp; Ledger view.</p>
             )}
             {!listsLoaded ? (
-              !listsError && <p className="muted" style={{ margin: 0 }}>Loading bills…</p>
+              !listsError && <LoadingSkeleton variant="table" label="Loading bills…" />
             ) : bills.length === 0 ? (
               <p style={{ margin: 0, color: '#475569' }}>No utility bills generated yet. Upload a CSV above to get started.</p>
             ) : (
               <div role="region" aria-label="Utility Bills" tabIndex={0} style={{ overflowX: 'auto' }}>
-                <table aria-label="Utility Bills" className="data-table">
+                <DataTable aria-label="Utility Bills" className="data-table">
                   <thead>
                     <tr>
                       <th scope="col">Ref #</th>
@@ -651,7 +653,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </DataTable>
               </div>
             )}
           </div>

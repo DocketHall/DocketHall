@@ -17,6 +17,10 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import ModalHeader from '../../core/ModalHeader.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import StatusBadge from '../../core/StatusBadge.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { api } from '../../core/api.js';
@@ -356,7 +360,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
   return (
     <section ref={keepRef} id="section-codification-admin">
       <div className="between" style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>City Code &amp; Rules</h1>
+        <h1 style={{ margin: 0 }}>City Code Editor</h1>
         <a href="/code" target="_blank" rel="noreferrer" className="btn sm">Open Public Code Reader<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
@@ -532,7 +536,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
 
       {bulkProblems && <ImportProblems failed={bulkProblems.failed} warnings={bulkProblems.warnings} />}
 
-      {loading && <p className="muted" role="status">Loading City Code…</p>}
+      {loading && <LoadingSkeleton variant="table" label="Loading City Code…" />}
       {!loading && !loadErr && !chapters.length && (
         <p className="muted">{search.trim() ? 'No sections match your search.' : 'No chapters yet. Add one above or use the import studio.'}</p>
       )}
@@ -576,9 +580,9 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
                   }}
                 >
                   <span aria-hidden="true" style={{ width: '1rem', display: 'inline-block' }}>{isChapOpen ? '▾' : '▸'}</span>
-                  <span className="badge active">{c.code_prefix}</span>
+                  <span className="badge neutral">{c.code_prefix}</span>
                   <span>{c.title}</span>
-                  <span className="badge draft">{c.is_published !== false ? 'Published' : 'Hidden'}</span>
+                  <StatusBadge status={c.is_published !== false ? 'published' : 'hidden'} />
                   <span className="muted" style={{ fontWeight: 400 }}>({(c.sections || []).length} top-level)</span>
                 </button>
               </div>
@@ -664,14 +668,14 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
                 tabIndex={0}
                 style={{ marginTop: '.85rem', overflowX: 'auto' }}
               >
-                <table aria-label={`Sections in ${c.code_prefix} ${c.title}`}>
+                <DataTable aria-label={`Sections in ${c.code_prefix} ${c.title}`}>
                   <thead>
                     <tr><th scope="col" style={{ width: 32 }}><span className="sr-only">Select</span></th><th scope="col">Section</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">PDF / Text</th><th scope="col">Actions</th></tr>
                   </thead>
                   <tbody>
                     {renderAdminSectionRows(c.sections || [], 0)}
                   </tbody>
-                </table>
+                </DataTable>
               </div>
             )}
           </div>
@@ -684,13 +688,10 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
         <ModalDialog
           ariaLabelledBy="edit-chapter-title"
           onClose={() => { if (!savingChapter) setEditingChapter(null); }}
-          style={{
-            position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.45)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 1000,
-          }}
+          className="modal-backdrop"
         >
-          <div className="card" style={{ width: '100%', maxWidth: '440px', margin: 0 }}>
-            <h2 id="edit-chapter-title" style={{ marginTop: 0 }}>Edit Code Chapter</h2>
+          <div className="modal-card sm">
+            <ModalHeader id="edit-chapter-title" onClose={() => { if (!savingChapter) setEditingChapter(null); }}>Edit Code Chapter</ModalHeader>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();

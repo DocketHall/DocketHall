@@ -149,8 +149,8 @@ export function PublicFooter({ branding, onSelectTab, isTabAllowed }) {
           <ul>
             {showTab('pay') && <li>{navLink('Pay Utility Bill', 'pay', '/pay')}</li>}
             {showTab('pay') && <li>{navLink('Pay / Contest Citation', 'pay', '/pay')}</li>}
-            {showTab('complaints') && <li>{navLink('Report 311 / Complaint', 'complaints', '/complaints')}</li>}
-            <li><a href="/portal">Track Permit Status</a></li>
+            {showTab('complaints') && <li>{navLink('Report an Issue', 'complaints', '/complaints')}</li>}
+            {showTab('permits') && <li><a href="/permits#permit-status">Track Permit Status</a></li>}
           </ul>
         </div>
         <div className="doormat-col">
@@ -197,7 +197,7 @@ export function DirectoryHeaderLink({ branding }) {
   if (!url) return null;
   const label = (branding?.directory_label || '').trim() || 'Contact / Directory';
   return (
-    <a className="btn sm" href={url} target="_blank" rel="noreferrer">
+    <a className="btn sm header-contact" href={url} target="_blank" rel="noreferrer">
       {label}
       <span className="sr-only"> (opens in new tab)</span>
     </a>
@@ -266,14 +266,15 @@ export function PublicHeader({
             rel="noreferrer"
             className="brand-product"
             title="DocketHall — www.dockethall.com"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', textDecoration: 'none', color: 'inherit' }}
+            className="brand-product"
+            style={{ textDecoration: 'none', color: 'inherit' }}
           >
             <DocketHallLogo size={24} />
             <span>{subtitle}</span>
             <span className="sr-only"> (opens in new tab)</span>
           </a>
         ) : (
-          <span className="brand-product" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+          <span className="brand-product">
             <DocketHallLogo size={24} />
             <span>{subtitle}</span>
           </span>

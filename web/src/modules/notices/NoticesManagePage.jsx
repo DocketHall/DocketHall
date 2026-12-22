@@ -17,7 +17,10 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import { api, formatDate } from '../../core/api.js';
+import DataTable from '../../core/DataTable.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
+import { api, formatDate, formatDateOnly } from '../../core/api.js';
 import { checkPdfFileBeforeUpload, getLinkTextWarnings, scrollBehavior, handleTabListKeyDown } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
@@ -285,7 +288,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
   return (
     <section id="section-notices-manage">
       <div className="between" style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>News, Public Notices, Bids &amp; Jobs</h1>
+        <h1 style={{ margin: 0 }}>News, Notices, Bids &amp; Jobs</h1>
         <a href="/notices" target="_blank" rel="noreferrer" className="btn sm">View Public Notices<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
@@ -498,13 +501,13 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
 
         {list.error && <LoadError message={list.error} onRetry={loadItems} />}
         {list.loading && !items.length ? (
-          <p className="muted" role="status">Loading posts…</p>
+          <LoadingSkeleton variant="table" label="Loading posts…" />
         ) : items.length === 0 ? !list.error && (
-          <p className="muted">No posts yet. Create your first news item, public notice, bid/RFP, or job posting above.</p>
+          <EmptyState>No posts yet. Create your first news item, public notice, bid/RFP, or job posting above.</EmptyState>
         ) : (
           <>
           <div role="region" tabIndex={0} aria-label="All Posts" style={{ overflowX: 'auto' }}>
-          <table aria-label="All Posts">
+          <DataTable aria-label="All Posts">
             <thead>
               <tr>
                 <th scope="col">Title</th>
@@ -522,10 +525,10 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                     {n.is_pinned && <span className="badge" style={{ marginLeft: '.4rem', background: '#fef3c7', color: '#92400e' }}>Pinned</span>}
                     {n.summary && <div className="muted" style={{ fontSize: '.82rem' }}>{n.summary}</div>}
                   </td>
-                  <td><span className="badge draft">{CATEGORY_LABELS[n.category] || n.category}</span></td>
+                  <td><span className="badge neutral">{CATEGORY_LABELS[n.category] || n.category}</span></td>
                   <td className="muted" style={{ fontSize: '.82rem' }}>
-                    {n.deadline_at ? `Due: ${n.deadline_at}` : '—'}
-                    {n.expires_at ? ` · Hides: ${n.expires_at}` : ''}
+                    {n.deadline_at ? `Due: ${formatDateOnly(n.deadline_at)}` : '—'}
+                    {n.expires_at ? ` · Hides: ${formatDateOnly(n.expires_at)}` : ''}
                     <div>Posted {formatDate(n.publish_at)}</div>
                   </td>
                   <td>
@@ -586,7 +589,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
           </div>
           <Pagination
             page={pg.page}
@@ -624,10 +627,10 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
             </div>
           </div>
           {!respPanel.items.length ? (
-            <p className="muted" style={{ margin: 0 }}>No responses submitted yet.</p>
+            <EmptyState>No responses submitted yet.</EmptyState>
           ) : (
             <div role="region" tabIndex={0} aria-label={respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'} style={{ overflowX: 'auto' }}>
-            <table aria-label={respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'}>
+            <DataTable aria-label={respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'}>
               <thead>
                 <tr><th scope="col">Name</th><th scope="col">Contact</th><th scope="col">Organization</th><th scope="col">Note</th><th scope="col">Submitted</th></tr>
               </thead>
@@ -642,7 +645,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
             </div>
           )}
         </div>

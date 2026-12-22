@@ -8,7 +8,8 @@ import UtilityBillingWorkspace from '../UtilityBillingWorkspace.jsx';
 const mockApi = vi.fn();
 const mockToast = vi.fn();
 
-vi.mock('../../../core/api.js', () => ({
+vi.mock('../../../core/api.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   api: (...args) => mockApi(...args),
   formatDate: (d) => d || '—',
   formatDateOnly: (d) => d || '—',

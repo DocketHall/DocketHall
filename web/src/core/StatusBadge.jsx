@@ -32,7 +32,15 @@ const STATUS_VARIANT_MAP = {
   online: 'ok',
   closed_paid: 'ok',
   compliant: 'ok',
+  accepted: 'ok',
+  confirmed: 'ok',
+  operational: 'ok',
+  signed: 'ok',
   // Info / Blue
+  new: 'info',
+  received: 'info',
+  council_review: 'info',
+  hearing: 'info',
   under_review: 'info',
   review: 'info',
   scheduled: 'info',
@@ -52,7 +60,14 @@ const STATUS_VARIANT_MAP = {
   needs_info: 'warn',
   reinspection: 'warn',
   hearing_requested: 'warn',
+  contested: 'warn',
+  conditional: 'warn',
+  due_soon: 'warn',
+  expiring: 'warn',
+  waitlisted: 'warn',
   // Danger / Red
+  declined: 'danger',
+  delinquent: 'danger',
   denied: 'danger',
   failed: 'danger',
   overdue: 'danger',
@@ -83,7 +98,7 @@ export function formatStatusLabel(status) {
  * Semantic status pill mapping domain statuses to accessible CSS badge variants.
  */
 export default function StatusBadge({ status, variant, label, className = '', style }) {
-  const key = String(status || '').trim().toLowerCase();
+  const key = String(status || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
   const resolvedVariant = variant || STATUS_VARIANT_MAP[key] || 'neutral';
   const text = label ?? formatStatusLabel(status);
   return (

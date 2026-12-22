@@ -127,11 +127,11 @@ test.describe('Phase 1 & 2: Keyboard Navigation, Focus Visibility, AX-Tree Oracl
   });
 
   test('roving tabindex works on public portal tablist', async ({ page }) => {
-    await page.goto('/portal', { waitUntil: 'networkidle' });
+    await page.goto('/calendar', { waitUntil: 'networkidle' });
     const tabs = page.locator('[role="tablist"] [role="tab"]');
     const count = await tabs.count();
     if (count < 2) {
-      test.skip(true, 'No multi-tab tablist found on /portal');
+      test.skip(true, 'No multi-tab tablist found on /calendar');
       return;
     }
     await tabs.first().focus();

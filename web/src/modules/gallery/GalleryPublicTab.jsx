@@ -21,6 +21,8 @@ import BusyButton from '../../core/BusyButton.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { ApiError, formatApiError } from '../../core/api.js';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 
@@ -224,7 +226,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
           )}
 
           {photos.length === 0 ? (
-            <p className="muted">No published photos in this album yet.</p>
+            <EmptyState>No published photos in this album yet.</EmptyState>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))', gap: '.75rem' }}>
               {photos.map((p, idx) => (
@@ -277,9 +279,9 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
           </div>
         </div>
       ) : loading ? (
-        <div className="card"><p className="muted" role="status">Loading photo albums…</p></div>
+        <div className="card"><LoadingSkeleton variant="table" label="Loading photo albums…" /></div>
       ) : albums.length === 0 ? (
-        <div className="card"><p className="muted">No public photo albums available yet.</p></div>
+        <div className="card"><EmptyState>No public photo albums available yet.</EmptyState></div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '.85rem' }}>
           {albums.map((alb) => (

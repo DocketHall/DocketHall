@@ -636,16 +636,16 @@ def list_pending_notifications(request: Request):
 
             # 12. Online payments that were captured but could not be credited
             if not is_resident and _table_exists(cur, "unapplied_payments"):
-                from .payments.bills import _allowed_bill_types
+                from .payments.bills import _allowed_bill_types, bill_ledger_route
 
                 bill_types = sorted(_allowed_bill_types(user))
                 cur.execute(
-                    "SELECT id, reference_number, item_type, amount_cents, reason, created_at "
+                    "SELECT id, reference_number, item_type, bill_type, amount_cents, reason, created_at "
                     "FROM unapplied_payments WHERE status = 'open' "
                     "AND (%s OR (item_type = 'bill' AND bill_type = ANY(%s))) ORDER BY id LIMIT 20",
                     (auth.has_permission(user, "settings.manage"), bill_types),
                 )
-                for pid, ref_num, itype, cents, reason, created_at in cur.fetchall():
+                for pid, ref_num, itype, btype, cents, reason, created_at in cur.fetchall():
                     items.append({
                         "key": f"payment-unapplied-{pid}",
                         "category": "billing",
@@ -653,7 +653,7 @@ def list_pending_notifications(request: Request):
                         "severity": "urgent",
                         "title": f"${cents / 100:,.2f} · {ref_num or itype.replace('_', ' ')}",
                         "detail": _snippet(reason) or "Apply this payment to a bill or refund it in Stripe.",
-                        "route": "#billing-manage",
+                        "route": f"#{bill_ledger_route(btype)}",
                         "created_at": created_at.isoformat() if created_at else "",
                     })
 

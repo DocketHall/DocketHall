@@ -1,5 +1,7 @@
 # DocketHall UI Modernization, Consistency & WCAG 2.1 AA Implementation Checklist
 
+> **Archived 2026-12-21. Do not work from this list.** Several unchecked items are already done, and it describes `/portal`, which no longer exists. See [`UI_REVIEW.md`](../UI_REVIEW.md) for the current state. Items here that `UI_REVIEW.md` does not mention have not been rechecked.
+
 **Target Standard:** Full WCAG 2.1 Level A & AA Compliance (plus existing WCAG 2.2 AA & ADA Title II guards)  
 **Scope:** Public Storefront (`/`), Standalone Portals (`/portal`, `/code`), and Authenticated Resident & Staff Workspace (`/app`)
 

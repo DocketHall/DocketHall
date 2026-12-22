@@ -121,7 +121,7 @@ export default function ReauthDialogHost() {
               />
             </div>
           )}
-          {error && <div className="msg error" role="alert">{error}</div>}
+          {error && <div className="error-msg" role="alert">{error}</div>}
           <div className="actions" style={{ justifyContent: 'flex-end', marginTop: '.75rem' }}>
             <button type="button" className="btn" onClick={() => finish(false)}>Cancel</button>
             <BusyButton type="submit" className="btn primary" busy={busy}>{busy ? 'Confirming…' : 'Confirm'}</BusyButton>

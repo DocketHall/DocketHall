@@ -77,6 +77,7 @@ MODULE = CivicModule(
                 {"section": "contractors", "label": "Contractors & Licenses", "permission": "licensing.manage", "feature": "contractors"},
                 {"section": "compliance-programs", "label": "Rental & Fire Compliance", "permission": "licensing.manage", "feature": "compliance_programs"},
                 {"section": "renewals", "label": "Recurring Renewals", "permission": "licensing.manage"},
+                {"section": "license-fees", "label": "License & Other Fees", "permission": "licensing.manage", "icon": "pay"},
             ],
         },
         {

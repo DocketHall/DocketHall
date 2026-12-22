@@ -232,7 +232,7 @@ describe('City Code admin page', () => {
     expect(screen.getByRole('heading', { level: 1, name: /Section 101/ })).toHaveFocus();
     window.history.replaceState(null, '', '/app/codification-admin');
     fireEvent.popState(window);
-    expect(await screen.findByRole('heading', { level: 1, name: /City Code & Rules/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /City Code Editor/ })).toBeInTheDocument();
   });
 
   it('follows a chapter sync to its last page and lists what failed', async () => {

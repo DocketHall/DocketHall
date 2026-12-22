@@ -17,8 +17,10 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
-import { api, formatDate, formatTime12h, todayIso, toTimeInputValue } from '../../core/api.js';
+import { api, formatDate, formatTime12h, todayIso, toTimeInputValue, formatDateOnly } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
 import BacklogPage, { isAgendaFinalized } from './BacklogPage.jsx';
@@ -57,7 +59,7 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
       ) : (
         <>
           <div role="region" tabIndex={0} aria-label={sec.name} style={{ overflowX: 'auto' }}>
-          <table aria-label={sec.name}>
+          <DataTable aria-label={sec.name}>
             <thead>
               <tr><th scope="col">Title</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Updated</th><th scope="col">Actions</th></tr>
             </thead>
@@ -73,7 +75,7 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
                       </button>
                     </td>
                     <td>{a.body || '—'}</td>
-                    <td>{a.meeting_date || '—'}</td>
+                    <td>{formatDateOnly(a.meeting_date, '—')}</td>
                     <td>{a.meeting_time ? formatTime12h(a.meeting_time) : '—'}</td>
                     <td>{a.item_count}</td>
                     <td className="muted">{formatDate(a.updated_at)}</td>
@@ -107,12 +109,12 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
                         <BusyButton
                           type="button"
                           className="btn sm danger"
-                          aria-label={`Remove agenda ${a.title}`}
+                          aria-label={`Delete agenda ${a.title}`}
                           data-focus-group="agenda-remove"
                           busy={busy}
                           onClick={() => runOnce(async () => {
                             const restore = holdFocus();
-                            if (!(await confirmAction(`Remove agenda "${a.title}"? Unique items will be moved to the Backlog; duplicate/template items will be deleted.`))) return;
+                            if (!(await confirmAction(`Delete agenda "${a.title}"? Unique items will be moved to the Backlog; duplicate/template items will be deleted.`))) return;
                             const res = await api(`/api/agendas/${a.id}`, { method: 'DELETE' });
                             if (res?.moved_to_backlog > 0) {
                               showToast(`Removed agenda; moved ${res.moved_to_backlog} unique item(s) to Backlog folder "${res.folder}"`, 'ok');
@@ -123,7 +125,7 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
                             restore();
                           })}
                         >
-                          Remove
+                          Delete
                         </BusyButton>
                       </div>
                     </td>
@@ -131,7 +133,7 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
                 );
               })}
             </tbody>
-          </table>
+          </DataTable>
           </div>
           <Pagination
             page={pg.page}
@@ -188,7 +190,7 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
   ].filter(Boolean);
 
   const targetText = sub.target_agenda_title
-    ? (sub.target_agenda_date ? `${sub.target_agenda_title} (${sub.target_agenda_date})` : sub.target_agenda_title)
+    ? (sub.target_agenda_date ? `${sub.target_agenda_title} (${formatDateOnly(sub.target_agenda_date)})` : sub.target_agenda_title)
     : ([sub.target_date, sub.target_note].filter(Boolean).length
         ? `Some future agenda · ${[sub.target_date, sub.target_note].filter(Boolean).join(' · ')}`
         : 'Some future agenda');
@@ -210,7 +212,7 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
         {sub.status === 'accepted' ? (
           <span className="muted">
             {sub.accepted_agenda_title
-              ? `On ${sub.accepted_agenda_title}${sub.accepted_agenda_date ? ` (${sub.accepted_agenda_date})` : ''}`
+              ? `On ${sub.accepted_agenda_title}${sub.accepted_agenda_date ? ` (${formatDateOnly(sub.accepted_agenda_date)})` : ''}`
               : 'Already on agenda'}
           </span>
         ) : (
@@ -509,7 +511,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
   return (
     <section id="section-agendas">
       <div className="between" style={{ marginBottom: '.75rem' }}>
-        <h1 style={{ margin: 0 }}>Manage Agendas</h1>
+        <h1 style={{ margin: 0 }}>{tab === 'queue' ? 'Submission Backlog' : 'Manage Agendas'}</h1>
         <div className="actions">
           <button type="button" className="btn sm" onClick={() => onNavigate('#preferences-agenda')}>
             Boards &amp; Templates
@@ -612,10 +614,10 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
             {subsErr ? (
               <LoadError message={subsErr} onRetry={loadSubs} />
             ) : submissions.length === 0 ? (
-              <p className="muted" style={{ margin: 0 }}>No pending council or staff proposals.</p>
+              <EmptyState>No pending council or staff proposals.</EmptyState>
             ) : (
               <div role="region" tabIndex={0} aria-label="Council & Staff Proposals" style={{ overflowX: 'auto' }}>
-              <table aria-label="Council & Staff Proposals">
+              <DataTable aria-label="Council & Staff Proposals">
                 <thead>
                   <tr><th scope="col">Submitted Item</th><th scope="col">From</th><th scope="col">Requested</th><th scope="col">Assign to Agenda</th><th scope="col">Actions</th></tr>
                 </thead>
@@ -624,7 +626,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
                     <SubmissionRow key={s.id} sub={s} agendas={agendas} categories={categories} onReloadAll={loadAll} onReloadSubs={loadSubs} />
                   ))}
                 </tbody>
-              </table>
+              </DataTable>
               </div>
             )}
           </div>
@@ -692,13 +694,13 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
       <div className="card">
         <p className="muted" style={{ marginTop: 0, fontSize: '.84rem' }}>Changing an agenda&rsquo;s category saves at once.</p>
         <div className="actions" role="group" aria-label="Agenda status filter" style={{ marginBottom: '.85rem', flexWrap: 'wrap' }}>
-          <button type="button" aria-pressed={stageFilter === 'all'} className={`btn sm${stageFilter === 'all' ? ' primary' : ''}`} onClick={() => setStageFilter('all')}>
+          <button type="button" aria-pressed={stageFilter === 'all'} className={`category-chip${stageFilter === 'all' ? ' active' : ''}`} onClick={() => setStageFilter('all')}>
             All ({agendas.length})
           </button>
           <button
             type="button"
             aria-pressed={stageFilter === 'in_progress'}
-            className={`btn sm${stageFilter === 'in_progress' ? ' primary' : ''}`}
+            className={`category-chip${stageFilter === 'in_progress' ? ' active' : ''}`}
             onClick={() => setStageFilter('in_progress')}
           >
             In Progress ({agendas.filter(a => !isAgendaFinalized(a, categories)).length})
@@ -706,7 +708,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
           <button
             type="button"
             aria-pressed={stageFilter === 'finalized'}
-            className={`btn sm${stageFilter === 'finalized' ? ' primary' : ''}`}
+            className={`category-chip${stageFilter === 'finalized' ? ' active' : ''}`}
             onClick={() => setStageFilter('finalized')}
           >
             Finalized ({agendas.filter(a => isAgendaFinalized(a, categories)).length})

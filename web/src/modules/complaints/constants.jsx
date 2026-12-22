@@ -15,15 +15,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import SharedStatusBadge from '../../core/StatusBadge.jsx';
+
 export const COMPLAINT_STATUSES = [
-  { value: 'submitted', label: 'Submitted', bg: '#e0f2fe', color: '#0369a1' },
-  { value: 'investigating', label: 'Investigating', bg: '#fef3c7', color: '#92400e' },
-  { value: 'informal_resolution', label: 'Informal Resolution', bg: '#ede9fe', color: '#5b21b6' },
-  { value: 'notice_of_violation', label: 'Notice of Violation', bg: '#fee2e2', color: '#991b1b' },
-  { value: 'hearing_requested', label: 'Hearing Requested', bg: '#ffedd5', color: '#9a3412' },
-  { value: 'council_review', label: 'Council / Board Review', bg: '#fce7f3', color: '#9d174d' },
-  { value: 'resolved', label: 'Resolved', bg: '#dcfce7', color: '#166534' },
-  { value: 'dismissed', label: 'Dismissed / No Violation', bg: '#f3f4f6', color: '#374151' },
+  { value: 'submitted', label: 'Submitted' },
+  { value: 'investigating', label: 'Investigating' },
+  { value: 'informal_resolution', label: 'Informal Resolution' },
+  { value: 'notice_of_violation', label: 'Notice of Violation' },
+  { value: 'hearing_requested', label: 'Hearing Requested' },
+  { value: 'council_review', label: 'Council / Board Review' },
+  { value: 'resolved', label: 'Resolved' },
+  { value: 'dismissed', label: 'Dismissed / No Violation' },
 ];
 
 export const ORDINANCE_PRESETS = [
@@ -53,17 +55,5 @@ export const ENFORCEMENT_STAGES = [
 ];
 
 export function StatusBadge({ status }) {
-  const meta = COMPLAINT_STATUSES.find((s) => s.value === status) || {
-    label: status || 'unknown',
-    bg: '#f3f4f6',
-    color: '#374151',
-  };
-  return (
-    <span
-      className="badge"
-      style={{ background: meta.bg, color: meta.color, whiteSpace: 'nowrap' }}
-    >
-      {meta.label}
-    </span>
-  );
+  return <SharedStatusBadge status={status} label={COMPLAINT_STATUSES.find((s) => s.value === status)?.label} />;
 }

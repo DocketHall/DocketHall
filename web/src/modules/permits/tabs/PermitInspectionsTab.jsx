@@ -16,7 +16,9 @@
  */
 
 import React, { useState } from 'react';
-import { api, formatSize } from '../../../core/api.js';
+import { api, formatSize, formatDateOnly } from '../../../core/api.js';
+import DataTable from '../../../core/DataTable.jsx';
+import EmptyState from '../../../core/EmptyState.jsx';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -130,10 +132,10 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
       )}
 
       {!inspections.length ? (
-        <p className="muted">No inspections scheduled yet.</p>
+        <EmptyState>No inspections scheduled yet.</EmptyState>
       ) : (
         <div role="region" tabIndex={0} aria-label="Permit inspections" style={{ overflowX: 'auto' }}>
-        <table aria-label="Permit inspections">
+        <DataTable aria-label="Permit inspections">
           <thead>
             <tr><th scope="col">Inspection</th><th scope="col">Date &amp; Window</th><th scope="col">Inspector</th><th scope="col">Checklist</th><th scope="col">Result</th><th scope="col">Notes</th>{isManager && <th scope="col">Actions</th>}</tr>
           </thead>
@@ -148,7 +150,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                   <tr>
                     <td><strong>{ins.inspection_type}</strong></td>
                     <td>
-                      <div>{ins.scheduled_date || 'TBD'}</div>
+                      <div>{formatDateOnly(ins.scheduled_date, 'TBD')}</div>
                       {ins.requested_window && <div className="muted" style={{ fontSize: '.78rem' }}>{ins.requested_window}</div>}
                     </td>
                     <td>{ins.inspector || '—'}</td>
@@ -323,7 +325,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
               );
             })}
           </tbody>
-        </table>
+        </DataTable>
         </div>
       )}
     </div>

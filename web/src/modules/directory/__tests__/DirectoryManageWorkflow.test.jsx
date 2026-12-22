@@ -5,7 +5,8 @@ import DirectoryManagePage from '../DirectoryManagePage.jsx';
 
 const mockApi = vi.fn();
 
-vi.mock('../../../core/api.js', () => ({
+vi.mock('../../../core/api.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   api: (...args) => mockApi(...args),
   formatDate: (d) => d || '—',
   hasPermission: () => true,
@@ -44,6 +45,7 @@ describe('DirectoryManagePage workflows', () => {
     rerender(<DirectoryManagePage initialTab="faqs" />);
     expect(await screen.findByText('When are meetings?')).toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole('button', { name: '+ Add FAQ' }));
     fireEvent.change(screen.getByPlaceholderText(/When is brush pickup/i), {
       target: { value: 'Where do I pay water bills?' },
     });

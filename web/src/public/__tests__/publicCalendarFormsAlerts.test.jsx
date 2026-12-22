@@ -60,7 +60,7 @@ describe('CalendarPublicTab', () => {
     expect(screen.queryByRole('button', { name: /Pay Rental Fee/ })).toBeNull();
     routes['/api/calendar/reservations/public-lookup'] = reply({ id: 9, reservation_number: 'RES-9', facility_name: 'Hall', event_date: '2099-02-03', status: 'approved', payment_status: 'unpaid', fee_amount: '$0.00' });
     fireEvent.click(screen.getByRole('button', { name: 'Check Status' }));
-    await screen.findByText('approved');
+    await screen.findByText('Approved');
     expect(screen.queryByRole('button', { name: /Pay Rental Fee/ })).toBeNull();
   });
 

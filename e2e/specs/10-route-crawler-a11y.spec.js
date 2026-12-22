@@ -4,7 +4,6 @@ import { loginAsAdmin, getActiveModules } from '../fixtures/auth.js';
 
 const PUBLIC_ROUTES = [
   '/',
-  '/portal',
   '/code',
   '/blog',
   '/calendar',
@@ -38,7 +37,7 @@ const CORE_ADMIN_ROUTES = [
   '/app/action-items',
   '/app/help',
   '/app/my-account',
-  '/app/billing',
+  '/app/license-fees',
 ];
 
 const MODULE_ROUTE_MAP = {
@@ -119,7 +118,7 @@ test.describe('Public & Authenticated Route Crawler + A11y Sanity', () => {
       allowedConsolePatterns: [/status of 401 \(Unauthorized\)/],
     });
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const route of ['/', '/portal', '/code', '/blog', '/calendar', '/agendas', '/permits', '/complaints', '/pay', '/pages/accessibility-statement']) {
+    for (const route of ['/', '/code', '/blog', '/calendar', '/agendas', '/permits', '/complaints', '/pay', '/pages/accessibility-statement']) {
       errors.reset();
       await page.goto(route, { waitUntil: 'networkidle' });
       await assertA11yClean(page, `mobile:${route}`);
@@ -194,7 +193,7 @@ test.describe('Public & Authenticated Route Crawler + A11y Sanity', () => {
       allowedConsolePatterns: [/status of 401 \(Unauthorized\)/],
     });
     await page.setViewportSize({ width: 320, height: 640 });
-    for (const route of ['/', '/portal', '/code', '/agendas', '/calendar', '/complaints', '/pay', '/pages/accessibility-statement']) {
+    for (const route of ['/', '/permits', '/code', '/agendas', '/calendar', '/complaints', '/pay', '/pages/accessibility-statement']) {
       errors.reset();
       await page.goto(route, { waitUntil: 'networkidle' });
       const overflow = await page.evaluate(
@@ -231,7 +230,7 @@ test.describe('Public & Authenticated Route Crawler + A11y Sanity', () => {
     // Staff AI assistant dialog + single-pointer Dock Left/Right toggle (WCAG 2.5.7)
     await loginAsAdmin(page);
     await page.goto('/app/agendas', { waitUntil: 'networkidle' });
-    const staffAiLauncher = page.getByRole('button', { name: /AI Assistant/i }).first();
+    const staffAiLauncher = page.getByRole('button', { name: /Staff Assistant/i }).first();
     if (await staffAiLauncher.isVisible()) {
       await staffAiLauncher.click();
       await expect(page.getByRole('dialog')).toBeVisible();

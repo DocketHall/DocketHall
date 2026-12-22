@@ -4,7 +4,6 @@ import { resolve } from 'path';
 
 const PUBLIC_ENTRIES = new Set([
   resolve(__dirname, 'src/home.jsx'),
-  resolve(__dirname, 'src/portal.jsx'),
   resolve(__dirname, 'src/code.jsx'),
 ]);
 
@@ -35,7 +34,7 @@ function trackPublicChunksPlugin() {
       }
     },
     generateBundle(_, bundle) {
-      for (const htmlName of ['index.html', 'portal.html', 'code.html']) {
+      for (const htmlName of ['index.html', 'code.html']) {
         const asset = bundle[htmlName];
         if (asset && typeof asset.source === 'string' && asset.source.includes('/assets/app/')) {
           this.error(`Public entrypoint ${htmlName} must not reference auth-gated /assets/app/ chunks`);
@@ -61,7 +60,6 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         app: resolve(__dirname, 'app.html'),
-        portal: resolve(__dirname, 'portal.html'),
         code: resolve(__dirname, 'code.html'),
       },
       output: {
@@ -95,7 +93,6 @@ export default defineConfig({
               publicReachable.has(id) ||
               id.includes('preload-helper') ||
               id.includes('/src/home.jsx') ||
-              id.includes('/src/portal.jsx') ||
               id.includes('/src/code.jsx') ||
               id.includes('/src/public/') ||
               id.includes('node_modules')

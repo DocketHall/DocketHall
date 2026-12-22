@@ -17,7 +17,10 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
 import { api, formatDate } from '../../core/api.js';
+import CreatePanel from '../../core/CreatePanel.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { changedFields, toDatetimeLocalValue } from '../../core/formFields.js';
 import { scrollBehavior, handleTabListKeyDown } from '../../core/a11y.js';
@@ -531,7 +534,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
   return (
     <section ref={keepRef} id="section-blog-manage">
       <div className="between" style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>Blog &amp; Community Articles</h1>
+        <h1 style={{ margin: 0 }}>Blog &amp; Articles</h1>
         <div className="actions">
           <a href="/api/blog/rss.xml" target="_blank" rel="noreferrer" className="btn sm">RSS Feed XML<span className="sr-only"> (opens in new tab)</span></a>
           <a href="/blog" target="_blank" rel="noreferrer" className="btn sm">View Public Blog<span className="sr-only"> (opens in new tab)</span></a>
@@ -575,252 +578,254 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
 
       {tab === 'posts' && (
         <>
-          <div className="card">
-            <h2 ref={postHeadingRef} tabIndex={-1}>{editPostId ? 'Edit Blog Post' : 'Create Blog Post'}</h2>
-            {categories.length === 0 ? (
-              <p className="muted" style={{ margin: 0 }}>
-                Create a blog category first under the <strong>Categories &amp; Custom Headers</strong> tab before adding posts.
-              </p>
-            ) : (
-              <form onSubmit={handleSavePost}>
-                <FormError error={postError} fields={{ title: 'blog-post-title', category_id: 'blog-post-cat', author_name: 'blog-post-author', lead_in: 'blog-post-lead', body: 'blog-post-body', tags_text: 'blog-post-tags', publish_at: 'blog-post-start', expires_at: 'blog-post-stop', comment_policy_override: 'blog-post-comments' }} />
-                <div className="row" style={{ marginBottom: '.75rem' }}>
-                  <div className="field" style={{ flex: 2, minWidth: 230 }}>
-                    <label htmlFor="blog-post-title">Post Title (required)</label>
-                    <input
-                      id="blog-post-title"
-                      required
-                      placeholder="e.g. Spring Parks Improvement Schedule & Trail Updates"
-                      value={postForm.title}
-                      onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, title: value })); }}
-                    />
-                  </div>
-                  <div className="field" style={{ flex: 1, minWidth: 180 }}>
-                    <label htmlFor="blog-post-cat">Blog Category *</label>
-                    <select aria-required="true"
-                      id="blog-post-cat"
-                      value={postForm.category_id}
-                      onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, category_id: value })); }}
-                    >
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.id}>{c.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="field" style={{ flex: 1, minWidth: 160 }}>
-                    <label htmlFor="blog-post-author">Author / Department Byline</label>
-                    <input
-                      id="blog-post-author"
-                      placeholder="e.g. City Administrator"
-                      value={postForm.author_name}
-                      onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, author_name: value })); }}
-                    />
-                  </div>
-                </div>
-
-                <div className="field" style={{ marginBottom: '.75rem' }}>
-                  <label htmlFor="blog-post-lead">Lead-In Summary (displayed on Blog overview &amp; RSS preview)</label>
-                  <textarea
-                    id="blog-post-lead"
-                    rows={2}
-                    placeholder="Concise 1–2 sentence introduction shown in feed cards..."
-                    value={postForm.lead_in}
-                    onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, lead_in: value })); }}
-                  />
-                </div>
-
-                <div style={{ marginBottom: '.75rem' }}>
-                  <RichTextEditor
-                    id="blog-post-body"
-                    label="Full Post Content (Rich Custom Formatting)"
-                    rows={10}
-                    placeholder="Write your article using headings, bullet lists, callouts, links, or dividers..."
-                    value={postForm.body}
-                    onChange={(next) => setPostForm((f) => ({ ...f, body: next }))}
-                    helpText="Supports headings (H2/H3), bold, italic, text colors, bullet/numbered lists, quote callouts, links, and horizontal dividers."
-                  />
-                </div>
-
-                <div className="row" style={{ marginBottom: '.75rem' }}>
-                  <div className="field" style={{ flex: 2, minWidth: 220 }}>
-                    <label htmlFor="blog-post-tags">Tags (comma-separated keywords)</label>
-                    <input
-                      id="blog-post-tags"
-                      placeholder="e.g. Public Works, Parks, Budget"
-                      value={postForm.tags_text}
-                      onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, tags_text: value })); }}
-                    />
-                    {parsedTagsPreview.length > 0 && (
-                      <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap', marginTop: '.25rem' }}>
-                        {parsedTagsPreview.map((t, idx) => (
-                          <span key={`${t}-${idx}`} className="badge draft">{t}</span>
+          <CreatePanel label="+ New Post" editing={Boolean(editPostId)} savedCount={posts.length}>
+            <div className="card">
+              <h2 ref={postHeadingRef} tabIndex={-1}>{editPostId ? 'Edit Blog Post' : 'Create Blog Post'}</h2>
+              {categories.length === 0 ? (
+                <p className="muted" style={{ margin: 0 }}>
+                  Create a blog category first under the <strong>Categories &amp; Custom Headers</strong> tab before adding posts.
+                </p>
+              ) : (
+                <form onSubmit={handleSavePost}>
+                  <FormError error={postError} fields={{ title: 'blog-post-title', category_id: 'blog-post-cat', author_name: 'blog-post-author', lead_in: 'blog-post-lead', body: 'blog-post-body', tags_text: 'blog-post-tags', publish_at: 'blog-post-start', expires_at: 'blog-post-stop', comment_policy_override: 'blog-post-comments' }} />
+                  <div className="row" style={{ marginBottom: '.75rem' }}>
+                    <div className="field" style={{ flex: 2, minWidth: 230 }}>
+                      <label htmlFor="blog-post-title">Post Title (required)</label>
+                      <input
+                        id="blog-post-title"
+                        required
+                        placeholder="e.g. Spring Parks Improvement Schedule & Trail Updates"
+                        value={postForm.title}
+                        onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, title: value })); }}
+                      />
+                    </div>
+                    <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                      <label htmlFor="blog-post-cat">Blog Category *</label>
+                      <select aria-required="true"
+                        id="blog-post-cat"
+                        value={postForm.category_id}
+                        onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, category_id: value })); }}
+                      >
+                        {categories.map((c) => (
+                          <option key={c.id} value={c.id}>{c.name}</option>
                         ))}
-                      </div>
-                    )}
-                  </div>
-                  <div className="field" style={{ minWidth: 190 }}>
-                    <label htmlFor="blog-post-start">Start Display Date / Time</label>
-                    <input
-                      id="blog-post-start"
-                      type="datetime-local"
-                      value={postForm.publish_at}
-                      onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, publish_at: value })); }}
-                    />
-                  </div>
-                  <div className="field" style={{ minWidth: 160 }}>
-                    <label htmlFor="blog-post-stop">Stop Display Date (optional)</label>
-                    <input
-                      id="blog-post-stop"
-                      type="date"
-                      value={postForm.expires_at}
-                      onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, expires_at: value })); }}
-                    />
-                  </div>
-                </div>
-
-                <div className="row" style={{ marginBottom: '.75rem', alignItems: 'flex-start' }}>
-                  <div className="field" style={{ flex: 1, minWidth: 230 }}>
-                    <label htmlFor="blog-post-img">Featured Cover Image (PNG, JPEG, GIF, WEBP)</label>
-                    <input
-                      key={postImageInputKey}
-                      id="blog-post-img"
-                      type="file"
-                      accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
-                      onChange={(e) => setPostImageFile(e.target.files?.[0] || null)}
-                    />
-                    {editingPostObj?.has_image && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginTop: '.35rem' }}>
-                        <img
-                          src={`${editingPostObj.image_url}?v=${editingPostObj.updated_at || ''}`}
-                          alt={editingPostObj.image_alt || ''}
-                          style={{ height: 48, width: 72, objectFit: 'cover', borderRadius: 4, border: '1px solid #cbd5e1' }}
-                        />
-                        <button
-                          type="button"
-                          className="btn sm danger"
-                          onClick={async () => {
-                            if (!(await confirmAction('Remove the cover image from this post?'))) return;
-                            const updated = await api(`/api/blog/posts/${editingPostObj.id}/image`, { method: 'DELETE' });
-                            setEditingPostObj(updated);
-                            setPostForm((f) => ({ ...f, image_mode: '', image_alt: '' }));
-                            await loadPosts();
-                            showToast('Cover image removed', 'ok');
-                          }}
-                        >
-                          Remove Image
-                        </button>
-                      </div>
-                    )}
-                    {(postImageFile || editingPostObj?.has_image) && (
-                      <fieldset style={{ border: 'none', padding: 0, margin: '.5rem 0 0' }}>
-                        <legend style={{ fontSize: '.85rem', fontWeight: 600 }}>Cover image for screen reader users (required)</legend>
-                        <label className="checkbox-row">
-                          <input type="radio" name="blog-img-mode" required style={{ width: 'auto' }} checked={postForm.image_mode === 'describe'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'describe' }))} />
-                          <span>Describe this image</span>
-                        </label>
-                        <label className="checkbox-row">
-                          <input type="radio" name="blog-img-mode" required style={{ width: 'auto' }} checked={postForm.image_mode === 'decorative'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'decorative' }))} />
-                          <span>Decorative (adds no information)</span>
-                        </label>
-                        {postForm.image_mode === 'describe' && (
-                          <div className="field" style={{ marginTop: '.25rem' }}>
-                            <label htmlFor="blog-post-img-alt">Image description (required)</label>
-                            <input
-                              id="blog-post-img-alt"
-                              data-field="image_alt"
-                              required
-                              maxLength={500}
-                              placeholder="What the picture shows, including any text in it"
-                              value={postForm.image_alt}
-                              onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, image_alt: value })); }}
-                            />
-                          </div>
-                        )}
-                      </fieldset>
-                    )}
+                      </select>
+                    </div>
+                    <div className="field" style={{ flex: 1, minWidth: 160 }}>
+                      <label htmlFor="blog-post-author">Author / Department Byline</label>
+                      <input
+                        id="blog-post-author"
+                        placeholder="e.g. City Administrator"
+                        value={postForm.author_name}
+                        onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, author_name: value })); }}
+                      />
+                    </div>
                   </div>
 
-                  <div className="field" style={{ flex: 1, minWidth: 200 }}>
-                    <label htmlFor="blog-post-comments">Comment Setting Override</label>
-                    <select
-                      id="blog-post-comments"
-                      value={postForm.comment_policy_override}
-                      onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, comment_policy_override: value })); }}
-                    >
-                      <option value="inherit">
-                        Inherit Category ({POLICY_LABELS[selectedCategory?.comment_policy || 'moderated']})
-                      </option>
-                      {COMMENT_POLICY_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>{opt.label}</option>
-                      ))}
-                    </select>
+                  <div className="field" style={{ marginBottom: '.75rem' }}>
+                    <label htmlFor="blog-post-lead">Lead-In Summary (displayed on Blog overview &amp; RSS preview)</label>
+                    <textarea
+                      id="blog-post-lead"
+                      rows={2}
+                      placeholder="Concise 1–2 sentence introduction shown in feed cards..."
+                      value={postForm.lead_in}
+                      onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, lead_in: value })); }}
+                    />
                   </div>
-                </div>
 
-                <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-                    <input
-                      type="checkbox"
-                      style={{ width: 'auto', flexShrink: 0 }}
-                      checked={postForm.is_published}
-                      onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, is_published: checked })); }}
+                  <div style={{ marginBottom: '.75rem' }}>
+                    <RichTextEditor
+                      id="blog-post-body"
+                      label="Full Post Content (Rich Custom Formatting)"
+                      rows={10}
+                      placeholder="Write your article using headings, bullet lists, callouts, links, or dividers..."
+                      value={postForm.body}
+                      onChange={(next) => setPostForm((f) => ({ ...f, body: next }))}
+                      helpText="Supports headings (H2/H3), bold, italic, text colors, bullet/numbered lists, quote callouts, links, and horizontal dividers."
                     />
-                    <span>Published on Public Portal</span>
-                  </label>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-                    <input
-                      type="checkbox"
-                      style={{ width: 'auto', flexShrink: 0 }}
-                      checked={postForm.is_featured}
-                      onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, is_featured: checked })); }}
-                    />
-                    <span>Pin / Feature Post</span>
-                  </label>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-                    <input
-                      type="checkbox"
-                      style={{ width: 'auto', flexShrink: 0 }}
-                      disabled={selectedCategory?.rss_policy === 'include' || selectedCategory?.rss_policy === 'exclude'}
-                      checked={
-                        selectedCategory?.rss_policy === 'include'
-                          ? true
-                          : (selectedCategory?.rss_policy === 'exclude' ? false : postForm.include_in_rss)
-                      }
-                      onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, include_in_rss: checked })); }}
-                    />
-                    <span>
-                      Include in RSS Feed
-                      {selectedCategory?.rss_policy === 'include' && ' (Forced by Category)'}
-                      {selectedCategory?.rss_policy === 'exclude' && ' (Excluded by Category)'}
-                    </span>
-                  </label>
-                  {selectedCategory?.allow_subscriptions !== false && (
+                  </div>
+
+                  <div className="row" style={{ marginBottom: '.75rem' }}>
+                    <div className="field" style={{ flex: 2, minWidth: 220 }}>
+                      <label htmlFor="blog-post-tags">Tags (comma-separated keywords)</label>
+                      <input
+                        id="blog-post-tags"
+                        placeholder="e.g. Public Works, Parks, Budget"
+                        value={postForm.tags_text}
+                        onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, tags_text: value })); }}
+                      />
+                      {parsedTagsPreview.length > 0 && (
+                        <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap', marginTop: '.25rem' }}>
+                          {parsedTagsPreview.map((t, idx) => (
+                            <span key={`${t}-${idx}`} className="badge neutral">{t}</span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="field" style={{ minWidth: 190 }}>
+                      <label htmlFor="blog-post-start">Start Display Date / Time</label>
+                      <input
+                        id="blog-post-start"
+                        type="datetime-local"
+                        value={postForm.publish_at}
+                        onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, publish_at: value })); }}
+                      />
+                    </div>
+                    <div className="field" style={{ minWidth: 160 }}>
+                      <label htmlFor="blog-post-stop">Stop Display Date (optional)</label>
+                      <input
+                        id="blog-post-stop"
+                        type="date"
+                        value={postForm.expires_at}
+                        onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, expires_at: value })); }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="row" style={{ marginBottom: '.75rem', alignItems: 'flex-start' }}>
+                    <div className="field" style={{ flex: 1, minWidth: 230 }}>
+                      <label htmlFor="blog-post-img">Featured Cover Image (PNG, JPEG, GIF, WEBP)</label>
+                      <input
+                        key={postImageInputKey}
+                        id="blog-post-img"
+                        type="file"
+                        accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
+                        onChange={(e) => setPostImageFile(e.target.files?.[0] || null)}
+                      />
+                      {editingPostObj?.has_image && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginTop: '.35rem' }}>
+                          <img
+                            src={`${editingPostObj.image_url}?v=${editingPostObj.updated_at || ''}`}
+                            alt={editingPostObj.image_alt || ''}
+                            style={{ height: 48, width: 72, objectFit: 'cover', borderRadius: 4, border: '1px solid #cbd5e1' }}
+                          />
+                          <button
+                            type="button"
+                            className="btn sm danger"
+                            onClick={async () => {
+                              if (!(await confirmAction('Remove the cover image from this post?'))) return;
+                              const updated = await api(`/api/blog/posts/${editingPostObj.id}/image`, { method: 'DELETE' });
+                              setEditingPostObj(updated);
+                              setPostForm((f) => ({ ...f, image_mode: '', image_alt: '' }));
+                              await loadPosts();
+                              showToast('Cover image removed', 'ok');
+                            }}
+                          >
+                            Remove Image
+                          </button>
+                        </div>
+                      )}
+                      {(postImageFile || editingPostObj?.has_image) && (
+                        <fieldset style={{ border: 'none', padding: 0, margin: '.5rem 0 0' }}>
+                          <legend style={{ fontSize: '.85rem', fontWeight: 600 }}>Cover image for screen reader users (required)</legend>
+                          <label className="checkbox-row">
+                            <input type="radio" name="blog-img-mode" required style={{ width: 'auto' }} checked={postForm.image_mode === 'describe'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'describe' }))} />
+                            <span>Describe this image</span>
+                          </label>
+                          <label className="checkbox-row">
+                            <input type="radio" name="blog-img-mode" required style={{ width: 'auto' }} checked={postForm.image_mode === 'decorative'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'decorative' }))} />
+                            <span>Decorative (adds no information)</span>
+                          </label>
+                          {postForm.image_mode === 'describe' && (
+                            <div className="field" style={{ marginTop: '.25rem' }}>
+                              <label htmlFor="blog-post-img-alt">Image description (required)</label>
+                              <input
+                                id="blog-post-img-alt"
+                                data-field="image_alt"
+                                required
+                                maxLength={500}
+                                placeholder="What the picture shows, including any text in it"
+                                value={postForm.image_alt}
+                                onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, image_alt: value })); }}
+                              />
+                            </div>
+                          )}
+                        </fieldset>
+                      )}
+                    </div>
+
+                    <div className="field" style={{ flex: 1, minWidth: 200 }}>
+                      <label htmlFor="blog-post-comments">Comment Setting Override</label>
+                      <select
+                        id="blog-post-comments"
+                        value={postForm.comment_policy_override}
+                        onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, comment_policy_override: value })); }}
+                      >
+                        <option value="inherit">
+                          Inherit Category ({POLICY_LABELS[selectedCategory?.comment_policy || 'moderated']})
+                        </option>
+                        {COMMENT_POLICY_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
                     <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
                       <input
                         type="checkbox"
                         style={{ width: 'auto', flexShrink: 0 }}
-                        disabled={!postForm.is_published}
-                        checked={postForm.notify_subscribers && postForm.is_published}
-                        onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, notify_subscribers: checked })); }}
+                        checked={postForm.is_published}
+                        onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, is_published: checked })); }}
                       />
-                      <span>Notify Blog Subscribers When Published</span>
+                      <span>Published on Public Portal</span>
                     </label>
-                  )}
-                </div>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+                      <input
+                        type="checkbox"
+                        style={{ width: 'auto', flexShrink: 0 }}
+                        checked={postForm.is_featured}
+                        onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, is_featured: checked })); }}
+                      />
+                      <span>Pin / Feature Post</span>
+                    </label>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+                      <input
+                        type="checkbox"
+                        style={{ width: 'auto', flexShrink: 0 }}
+                        disabled={selectedCategory?.rss_policy === 'include' || selectedCategory?.rss_policy === 'exclude'}
+                        checked={
+                          selectedCategory?.rss_policy === 'include'
+                            ? true
+                            : (selectedCategory?.rss_policy === 'exclude' ? false : postForm.include_in_rss)
+                        }
+                        onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, include_in_rss: checked })); }}
+                      />
+                      <span>
+                        Include in RSS Feed
+                        {selectedCategory?.rss_policy === 'include' && ' (Forced by Category)'}
+                        {selectedCategory?.rss_policy === 'exclude' && ' (Excluded by Category)'}
+                      </span>
+                    </label>
+                    {selectedCategory?.allow_subscriptions !== false && (
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+                        <input
+                          type="checkbox"
+                          style={{ width: 'auto', flexShrink: 0 }}
+                          disabled={!postForm.is_published}
+                          checked={postForm.notify_subscribers && postForm.is_published}
+                          onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, notify_subscribers: checked })); }}
+                        />
+                        <span>Notify Blog Subscribers When Published</span>
+                      </label>
+                    )}
+                  </div>
 
-                <div className="actions">
-                  <BusyButton type="submit" className="btn primary" busy={saving}>
-                    {saving ? 'Saving…' : (editPostId ? 'Save Changes' : (postForm.is_published ? 'Save & Publish Post' : 'Save Draft'))}
-                  </BusyButton>
-                  {editPostId && (
-                    <button type="button" className="btn" onClick={resetPostForm}>
-                      Cancel
-                    </button>
-                  )}
-                </div>
-              </form>
-            )}
-          </div>
+                  <div className="actions">
+                    <BusyButton type="submit" className="btn primary" busy={saving}>
+                      {saving ? 'Saving…' : (editPostId ? 'Save Changes' : (postForm.is_published ? 'Save & Publish Post' : 'Save Draft'))}
+                    </BusyButton>
+                    {editPostId && (
+                      <button type="button" className="btn" onClick={resetPostForm}>
+                        Cancel
+                      </button>
+                    )}
+                  </div>
+                </form>
+              )}
+            </div>
+          </CreatePanel>
 
           <div className="card">
             <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
@@ -854,11 +859,11 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                 <button type="button" className="btn sm" onClick={loadPosts}>Try Again</button>
               </div>
             ) : posts.length === 0 ? (
-              <p className="muted">No matching blog posts yet.</p>
+              <EmptyState>No matching blog posts yet.</EmptyState>
             ) : (
               <>
               <div role="region" tabIndex={0} aria-label="All Blog Posts" style={{ overflowX: 'auto' }}>
-              <table aria-label="All Blog Posts">
+              <DataTable aria-label="All Blog Posts">
                 <thead>
                   <tr>
                     <th scope="col">Post</th>
@@ -886,7 +891,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                             <div>
                               <strong>{p.title}</strong>
                               {p.is_featured && (
-                                <span className="badge" style={{ marginLeft: '.35rem', background: '#fef3c7', color: '#92400e' }}>
+                                <span className="badge neutral" style={{ marginLeft: '.35rem' }}>
                                   Featured
                                 </span>
                               )}
@@ -894,14 +899,14 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                               {Array.isArray(p.tags) && p.tags.length > 0 && (
                                 <div style={{ display: 'flex', gap: '.25rem', flexWrap: 'wrap', marginTop: '.2rem' }}>
                                   {p.tags.map((t) => (
-                                    <span key={t} className="badge draft" style={{ fontSize: '.72rem' }}>{t}</span>
+                                    <span key={t} className="badge neutral" style={{ fontSize: '.72rem' }}>{t}</span>
                                   ))}
                                 </div>
                               )}
                             </div>
                           </div>
                         </td>
-                        <td><span className="badge draft">{p.category_name}</span></td>
+                        <td><span className="badge neutral">{p.category_name}</span></td>
                         <td className="muted" style={{ fontSize: '.82rem' }}>
                           <div>Start: {formatDate(p.publish_at)}</div>
                           {p.expires_at && <div>Stop: {formatDate(p.expires_at)}</div>}
@@ -954,7 +959,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                     );
                   })}
                 </tbody>
-              </table>
+              </DataTable>
               </div>
               <Pagination
                 page={postsPg.page}

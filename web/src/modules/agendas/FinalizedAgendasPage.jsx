@@ -16,7 +16,8 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, formatTime12h } from '../../core/api.js';
+import { api, formatTime12h, formatDateOnly, formatDate } from '../../core/api.js';
+import DataTable from '../../core/DataTable.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import LoadError from './LoadError.jsx';
 
@@ -95,7 +96,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
           )}
         </div>
         <div role="region" tabIndex={0} aria-label="Finalized Agendas" style={{ overflowX: 'auto' }}>
-        <table aria-label="Finalized Agendas">
+        <DataTable aria-label="Finalized Agendas">
           <thead>
             <tr><th scope="col">Meeting</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Packet &amp; Minutes</th></tr>
           </thead>
@@ -109,11 +110,11 @@ export default function FinalizedAgendasPage({ onNavigate }) {
                 <td>
                   {a.title}
                   {a.amended_at && (
-                    <> <span className="badge draft" title={`Amended ${new Date(a.amended_at).toLocaleString()}`}>Amended</span></>
+                    <> <span className="badge draft" title={`Amended ${formatDate(a.amended_at)}`}>Amended</span></>
                   )}
                 </td>
                 <td>{a.body || '—'}</td>
-                <td>{a.meeting_date || '—'}</td>
+                <td>{formatDateOnly(a.meeting_date, '—')}</td>
                 <td>{a.meeting_time ? formatTime12h(a.meeting_time) : '—'}</td>
                 <td>{a.item_count}</td>
                 <td>
@@ -134,7 +135,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
         </div>
       </div>
     </section>

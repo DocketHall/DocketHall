@@ -100,10 +100,10 @@ describe('STAFF-13 assistant', () => {
     let finish;
     mockApiFetch.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
     render(<ToastProvider><AiAssistantBar /></ToastProvider>);
-    fireEvent.click(await screen.findByRole('button', { name: /Ask City Hall/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Staff Assistant' }));
     const input = screen.getByRole('textbox', { name: 'AI Admin Command' });
     // Opening moves focus to the window controls on the next frame.
-    await waitFor(() => expect(document.activeElement).toHaveAccessibleName('Minimize AI Assistant window'));
+    await waitFor(() => expect(document.activeElement).toHaveAccessibleName('Minimize Staff Assistant window'));
     input.focus();
     fireEvent.change(input, { target: { value: 'hello' } });
     fireEvent.submit(input.closest('form'));

@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import DataTable from '../../core/DataTable.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, formatTime12h, toTimeInputValue } from '../../core/api.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
@@ -270,7 +271,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.45rem', marginBottom: '.65rem' }}>
             {bodies.map((b, idx) => (
-              <span key={b} className="badge draft" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', padding: '.25rem .55rem', fontSize: '.85rem' }}>
+              <span key={b} className="badge neutral" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', padding: '.25rem .55rem', fontSize: '.85rem' }}>
                 {b}
                 {bodies.length > 1 && (
                   <button
@@ -321,7 +322,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.45rem', marginBottom: '.65rem' }}>
             {sections.map((s, idx) => (
-              <span key={s} className="badge draft" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', padding: '.25rem .55rem', fontSize: '.85rem' }}>
+              <span key={s} className="badge neutral" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', padding: '.25rem .55rem', fontSize: '.85rem' }}>
                 {s}
                 <button
                   type="button"
@@ -464,7 +465,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
           <div className="muted">No saved meeting templates.</div>
         ) : (
           <div role="region" tabIndex={0} aria-label="Meeting Templates" style={{ overflowX: 'auto' }}>
-          <table aria-label="Meeting Templates">
+          <DataTable aria-label="Meeting Templates">
             <thead>
               <tr><th scope="col">Template Name</th><th scope="col">Body</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Actions</th></tr>
             </thead>
@@ -496,7 +497,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
           </div>
         )}
       </div>

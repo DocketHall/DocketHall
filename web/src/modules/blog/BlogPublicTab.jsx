@@ -23,6 +23,9 @@ import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { countFound, useResultAnnouncement } from '../../public/useResultAnnouncement.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
+import ModalHeader from '../../core/ModalHeader.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
 import { ApiError, formatApiError, formatDate } from '../../core/api.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { changedFields } from '../../core/formFields.js';
@@ -501,7 +504,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
           <button
             type="button"
             aria-pressed={selectedCat === ''}
-            className={`btn sm${selectedCat === '' ? ' primary' : ''}`}
+            className={`category-chip${selectedCat === '' ? ' active' : ''}`}
             onClick={() => { setSelectedCat(''); selectPostSlug(''); }}
           >
             All Categories
@@ -511,7 +514,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
               key={c.id}
               type="button"
               aria-pressed={selectedCat === c.slug}
-              className={`btn sm${selectedCat === c.slug ? ' primary' : ''}`}
+              className={`category-chip${selectedCat === c.slug ? ' active' : ''}`}
               onClick={() => { setSelectedCat(c.slug); selectPostSlug(''); }}
             >
               {c.name} ({liveEdit ? c.post_count : c.published_count})
@@ -536,7 +539,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                 key={t}
                 type="button"
                 aria-pressed={selectedTag.toLowerCase() === t.toLowerCase()}
-                className={`btn sm${selectedTag.toLowerCase() === t.toLowerCase() ? ' primary' : ''}`}
+                className={`category-chip${selectedTag.toLowerCase() === t.toLowerCase() ? ' active' : ''}`}
                 style={{ fontSize: '.78rem', padding: '.2rem .5rem' }}
                 onClick={() => {
                   setSelectedTag((prev) => (prev.toLowerCase() === t.toLowerCase() ? '' : t));
@@ -608,7 +611,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
           </div>
 
           {postPending ? (
-            <p className="muted" role="status">Loading article…</p>
+            <LoadingSkeleton variant="table" label="Loading article…" />
           ) : detailError ? (
             <div role="alert" className="error-msg">
               This article could not be loaded: {detailError}{' '}
@@ -619,9 +622,9 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
           ) : (
             <article>
               <div style={{ display: 'flex', gap: '.45rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '.45rem' }}>
-                <span className="badge draft">{detail.post.category_name}</span>
+                <span className="badge neutral">{detail.post.category_name}</span>
                 {detail.post.is_featured && (
-                  <span className="badge" style={{ background: '#fef3c7', color: '#92400e' }}>Featured</span>
+                  <span className="badge neutral">Featured</span>
                 )}
                 {detail.post.computed_status !== 'published' && (
                   <span className="badge disabled">{detail.post.computed_status}</span>
@@ -783,7 +786,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
           )}
         </div>
       ) : loading ? (
-        <div className="card"><p role="status" aria-live="polite" className="muted" style={{ margin: 0 }}>Loading blog articles…</p></div>
+        <div className="card"><LoadingSkeleton variant="table" label="Loading blog articles…" /></div>
       ) : feedError && posts.length === 0 ? (
         <div className="card">
           <div role="alert" className="error-msg" style={{ margin: 0 }}>
@@ -792,7 +795,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
           </div>
         </div>
       ) : posts.length === 0 ? (
-        <div className="card"><p className="muted" style={{ margin: 0 }}>No published blog posts match your filters yet.</p></div>
+        <div className="card"><EmptyState>No published blog posts match your filters yet.</EmptyState></div>
       ) : (
         <>
         <div className="blog-card-grid">
@@ -810,7 +813,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                 <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '.4rem' }}>
                   <span className="badge neutral">{p.category_name}</span>
                   {p.is_featured && (
-                    <span className="badge" style={{ background: '#fef3c7', color: '#92400e' }}>Featured</span>
+                    <span className="badge neutral">Featured</span>
                   )}
                   {p.computed_status !== 'published' && (
                     <span className="badge disabled">{p.computed_status}</span>
@@ -824,7 +827,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
                 {Array.isArray(p.tags) && p.tags.length > 0 && (
                   <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap', marginBottom: '.65rem' }}>
                     {p.tags.map((t) => (
-                      <span key={t} className="badge draft" style={{ fontSize: '.74rem' }}>#{t}</span>
+                      <span key={t} className="badge neutral" style={{ fontSize: '.74rem' }}>#{t}</span>
                     ))}
                   </div>
                 )}
@@ -855,26 +858,28 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
             </div>
           ))}
         </div>
-        <div className="card" style={{ marginBottom: 0 }}>
-          <Pagination
-            page={postsPg.page}
-            totalPages={postsPg.totalPages}
-            totalItems={postsPg.totalItems}
-            pageSize={postsPg.pageSize}
-            onPageChange={postsPg.setPage}
-            onPageSizeChange={postsPg.setPageSize}
-            pageSizeOptions={[12, 24, 48]}
-          />
-          {feedError && <div role="alert" className="error-msg">{feedError}</div>}
-          {hasMore && (
-            <div className="actions" style={{ marginTop: '.65rem' }}>
-              <BusyButton className="btn sm" busy={moreBusy} onClick={loadMorePosts}>
-                {moreBusy ? 'Loading…' : 'Load Older Posts'}
-              </BusyButton>
-              <span className="muted" style={{ fontSize: '.85rem' }}>Showing the first {posts.length} posts.</span>
-            </div>
-          )}
-        </div>
+        {(postsPg.totalPages > 1 || feedError || hasMore) && (
+          <div className="card" style={{ marginBottom: 0 }}>
+            <Pagination
+              page={postsPg.page}
+              totalPages={postsPg.totalPages}
+              totalItems={postsPg.totalItems}
+              pageSize={postsPg.pageSize}
+              onPageChange={postsPg.setPage}
+              onPageSizeChange={postsPg.setPageSize}
+              pageSizeOptions={[12, 24, 48]}
+            />
+            {feedError && <div role="alert" className="error-msg">{feedError}</div>}
+            {hasMore && (
+              <div className="actions" style={{ marginTop: '.65rem' }}>
+                <BusyButton className="btn sm" busy={moreBusy} onClick={loadMorePosts}>
+                  {moreBusy ? 'Loading…' : 'Load Older Posts'}
+                </BusyButton>
+                <span className="muted" style={{ fontSize: '.85rem' }}>Showing the first {posts.length} posts.</span>
+              </div>
+            )}
+          </div>
+        )}
         </>
       )}
 
@@ -882,22 +887,10 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
         <ModalDialog
           ariaLabelledBy="blog-post-modal-title"
           onClose={() => setPostModal(null)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 120,
-            background: 'rgba(15, 23, 42, .45)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem',
-          }}
+          className="modal-backdrop"
         >
-          <div className="card" style={{ width: '100%', maxWidth: 740, maxHeight: '90vh', overflowY: 'auto', marginBottom: 0 }}>
-            <div className="between" style={{ marginBottom: '.75rem' }}>
-              <h2 id="blog-post-modal-title" style={{ margin: 0 }}>{postModal.id ? 'Live Edit: Blog Post' : 'Live Edit: New Blog Post'}</h2>
-              <button type="button" className="btn sm" onClick={() => setPostModal(null)}>Close</button>
-            </div>
+          <div className="modal-card lg">
+            <ModalHeader id="blog-post-modal-title" onClose={() => setPostModal(null)}>{postModal.id ? 'Live Edit: Blog Post' : 'Live Edit: New Blog Post'}</ModalHeader>
             <form onSubmit={savePostModal}>
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 2, minWidth: 220 }}>
@@ -1013,22 +1006,10 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
         <ModalDialog
           ariaLabelledBy="blog-cat-modal-title"
           onClose={() => setCatModal(null)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 120,
-            background: 'rgba(15, 23, 42, .45)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem',
-          }}
+          className="modal-backdrop"
         >
-          <div className="card" style={{ width: '100%', maxWidth: 680, maxHeight: '90vh', overflowY: 'auto', marginBottom: 0 }}>
-            <div className="between" style={{ marginBottom: '.75rem' }}>
-              <h2 id="blog-cat-modal-title" style={{ margin: 0 }}>Live Edit: Category &amp; Custom Text</h2>
-              <button type="button" className="btn sm" onClick={() => setCatModal(null)}>Close</button>
-            </div>
+          <div className="modal-card md">
+            <ModalHeader id="blog-cat-modal-title" onClose={() => setCatModal(null)}>Live Edit: Category &amp; Custom Text</ModalHeader>
             <form onSubmit={saveCatModal}>
               <div className="field" style={{ marginBottom: '.75rem' }}>
                 <label htmlFor="live-cat-name">Category Name *</label>

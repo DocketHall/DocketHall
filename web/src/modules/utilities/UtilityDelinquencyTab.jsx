@@ -9,13 +9,17 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import { api } from '../../core/api.js';
+import DataTable from '../../core/DataTable.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
+import StatusBadge from '../../core/StatusBadge.jsx';
+import { api, formatMoney } from '../../core/api.js';
 import { centsToAmount } from '../../core/billPayments.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 
 function lateFeeRule(settings) {
-  const flat = `$${Number(settings.late_fee_flat || 0).toFixed(2)}`;
+  const flat = `${formatMoney(Number(settings.late_fee_flat || 0))}`;
   const pct = `${Number(settings.late_penalty_pct || 0).toFixed(2)}% of unpaid balance`;
   if (settings.late_fee_mode === 'flat') return `${flat} flat fee`;
   return settings.late_fee_mode === 'both' ? `${flat} + ${pct}` : pct;
@@ -76,7 +80,7 @@ export default function UtilityDelinquencyTab({ settings }) {
   const handleCertify = async () => {
     const ok = await confirmAction({
       title: 'Certify to property taxes?',
-      message: `Certify ${roll.count} delinquent account(s) totaling $${Number(roll.total_certified || 0).toFixed(2)} to ${year} property taxes and clear their utility ledger balances? `
+      message: `Certify ${roll.count} delinquent account(s) totaling ${formatMoney(Number(roll.total_certified || 0))} to ${year} property taxes and clear their utility ledger balances? `
         + 'This cannot be undone here. The certified roll stays available to export afterwards.',
       confirmLabel: 'Certify accounts',
       danger: true,
@@ -96,7 +100,7 @@ export default function UtilityDelinquencyTab({ settings }) {
 
   return (
     <div style={{ display: 'grid', gap: '1rem' }}>
-      <h1 style={{ margin: 0 }}>Delinquency &amp; Tax Certification</h1>
+      <h1 style={{ margin: 0 }}>Late Fees &amp; Tax Roll</h1>
       <div className="card" style={{ padding: '1rem' }}>
         <div className="between" style={{ flexWrap: 'wrap', gap: '.75rem' }}>
           <div>
@@ -117,9 +121,9 @@ export default function UtilityDelinquencyTab({ settings }) {
           <div>
             <h2 style={{ margin: 0 }}>Year-End Delinquent Utility Roll (Certify to Property Taxes)</h2>
             <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.85rem' }}>
-              Unpaid utility balances over {settings ? `$${Number(settings.tax_cert_min_balance || 0).toFixed(2)}` : 'the minimum set by the city'}
+              Unpaid utility balances over {settings ? `${formatMoney(Number(settings.tax_cert_min_balance || 0))}` : 'the minimum set by the city'}
               {settings?.tax_cert_county_name ? ` for ${settings.tax_cert_county_name}` : ''}.
-              {Number(settings?.tax_cert_admin_fee || 0) > 0 ? ` Includes $${Number(settings.tax_cert_admin_fee).toFixed(2)} admin fee per account.` : ''}
+              {Number(settings?.tax_cert_admin_fee || 0) > 0 ? ` Includes ${formatMoney(Number(settings.tax_cert_admin_fee))} admin fee per account.` : ''}
             </p>
           </div>
           <div className="actions" style={{ alignItems: 'center' }}>
@@ -141,7 +145,7 @@ export default function UtilityDelinquencyTab({ settings }) {
 
         {!loading && roll.certified_count > 0 && (
           <p style={{ margin: '0 0 .75rem' }}>
-            {roll.certified_count} account(s) totaling ${Number(roll.certified_total || 0).toFixed(2)} already certified for {year}:{' '}
+            {roll.certified_count} account(s) totaling {formatMoney(Number(roll.certified_total || 0))} already certified for {year}:{' '}
             <a href={`/api/utilities/tax-certification.csv?year=${encodeURIComponent(year)}&roll=certified`} download>Certified roll CSV</a>
             {' · '}
             <a href={`/api/utilities/tax-certification.pdf?year=${encodeURIComponent(year)}&roll=certified`} target="_blank" rel="noreferrer">
@@ -151,16 +155,16 @@ export default function UtilityDelinquencyTab({ settings }) {
         )}
 
         {loading ? (
-          <p className="muted">Loading delinquent roll…</p>
+          <LoadingSkeleton variant="table" label="Loading delinquent roll…" />
         ) : loadError ? (
           <div className="error-msg" role="alert">
             {loadError} <button type="button" className="btn sm" onClick={loadRoll}>Try again</button>
           </div>
         ) : !roll.items?.length ? (
-          <p className="muted">No unpaid utility accounts currently qualify for {year} property tax certification.</p>
+          <EmptyState>No unpaid utility accounts currently qualify for {year} property tax certification.</EmptyState>
         ) : (
           <div role="region" aria-label="Delinquent utility accounts" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="Delinquent utility accounts">
+            <DataTable aria-label="Delinquent utility accounts">
               <thead>
                 <tr>
                   <th scope="col">Parcel ID</th>
@@ -180,14 +184,14 @@ export default function UtilityDelinquencyTab({ settings }) {
                     <td>{it.service_address || '—'}</td>
                     <td><code>{it.account_number}</code></td>
                     <td>{it.customer_name}</td>
-                    <td><span className="badge draft">{it.status}</span></td>
-                    <td>${Number(it.utility_balance || 0).toFixed(2)}</td>
-                    <td>${Number(it.admin_fee || 0).toFixed(2)}</td>
-                    <td><strong>${Number(it.total_certified || 0).toFixed(2)}</strong></td>
+                    <td><StatusBadge status={it.status} /></td>
+                    <td>{formatMoney(Number(it.utility_balance || 0))}</td>
+                    <td>{formatMoney(Number(it.admin_fee || 0))}</td>
+                    <td><strong>{formatMoney(Number(it.total_certified || 0))}</strong></td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
       </div>

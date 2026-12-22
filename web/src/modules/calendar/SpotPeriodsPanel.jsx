@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import DataTable from '../../core/DataTable.jsx';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { formatCents } from '../../core/SpotDiagram.jsx';
 import { api } from '../../core/api.js';
@@ -114,7 +115,7 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }) {
         <h2>Seasons &amp; Sales</h2>
         {!periods.length ? <p className="muted">Nothing is on sale yet.</p> : (
           <div role="region" aria-label="Seasons and sales" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="Seasons and sales">
+            <DataTable aria-label="Seasons and sales">
               <thead><tr><th scope="col">Name</th><th scope="col">Sales open</th><th scope="col">Runs</th><th scope="col">Price</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
               <tbody>
                 {periods.map((p) => (
@@ -132,7 +133,7 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
       </div>

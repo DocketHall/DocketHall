@@ -19,7 +19,7 @@ This checklist covers **every page, route, tab, modal, drawer, and React-constru
 
 ---
 
-## Part 1: Public Portal Workflows (`/`, `/portal`, `/code`)
+## Part 1: Public Portal Workflows (`/`, `/code`)
 
 ### 1.1 Public Home & Overview (`/`)
 - [x] **Header & Banner:** Urgent Alert Banner (if active), Demo Banner (if demo mode), city logo/title, and Sign In / Register (or signed-in user menu + `ActionGavel` + "My Account" / "Go to Staff Portal") are all keyboard-reachable.
@@ -39,9 +39,9 @@ This checklist covers **every page, route, tab, modal, drawer, and React-constru
 - [ ] **Register View:** Switch to Register tab/mode; tab through all registration fields and submit.
 - [ ] **Forgot Password & Reset Token View (`/?reset=<token>`):** Verify form fields, validation errors, and keyboard submission.
 
-### 1.3 Floating & Embedded AI Assistant (`PublicAiAssistant`)
+### 1.3 Floating & Embedded Ask City Hall (`PublicAiAssistant`)
 - [ ] **Floating Drawer ("Ask City Hall"):** Open with keyboard, verify `role="dialog"` / focus moves into drawer, submit a question, verify streaming/markdown response and table scroll regions, press `Escape` to close and restore focus. *(Unchecked 2026-12-21: review found failures; code fixed, needs re-verification.)*
-- [x] **Embedded Tab (`/assistant`):** Navigate to AI Assistant tab and verify all controls work without a modal trap.
+- [x] **Embedded Tab (`/assistant`):** Navigate to Ask City Hall and verify all controls work without a modal trap.
 
 ### 1.4 Public Tabs & React-Constructed Nested Views (on `/`)
 Each of these is rendered dynamically in React via tab selection or direct URL (`/agendas`, `/permits`, etc.):
@@ -54,8 +54,8 @@ Each of these is rendered dynamically in React via tab selection or direct URL (
 - [x] **City Code (`/codification` — `CodePublicTab` / `CodeLibraryViewer`):**
   - [x] Navigate Table of Contents tree with keyboard, search sections, open a section in the reader, test print/history actions.
 - [x] **Public Records & FOIA (`/records` — `RecordsPublicTab`):** Search public records table; open/submit FOIA request form.
-- [x] **Complaints & 311 (`/complaints` — `ComplaintsPublicTab`):**
-  - [x] Switch between **Log Book** (searchable table), **File a Complaint** form, and **Track / 311** lookup.
+- [x] **Report an Issue (`/complaints` — `ComplaintsPublicTab`):**
+  - [x] Switch between **Log Book** (searchable table), **File a Code Complaint** form, and **Track / 311** lookup.
 - [ ] **Calendar & Programs (`/calendar` — `CalendarPublicTab` & `ProgramsPublicSection`):**
   - [ ] Switch between **Calendar Events**, **Reserve Facility** form, and **Programs** (select a program → React-constructed registration form heading receives focus).
 - [x] **Notices (`/notices` — `NoticesPublicTab`):** Browse notices list → click a notice to open **React-constructed Notice Detail view** and navigate back.
@@ -68,7 +68,7 @@ Each of these is rendered dynamically in React via tab selection or direct URL (
 - [x] **Transparency (`/transparency` — `TransparencyPublicTab`):** Verify all 3 data tables (311 & Code Response Time, Permit Turnaround Times, FOIA Fulfillment Compliance) have keyboard-scrollable regions and readable headers.
 
 ### 1.5 Standalone Public HTML Entry Points
-- [x] **Permits Portal (`/portal` — `portal.html`):**
+- [x] **Permits Portal (`/permits`):**
   - [x] Skip link → Search Permit Type or Use, Filter By Permit Type, Rows Per Page, Pagination (`Prev`/`Next`), Apply Online links.
   - [x] **Check Permit Status (`PermitLookupCard`):** Enter Permit # or address, submit, verify results table.
 - [x] **Standalone City Code (`/code` — `code.html`):**
@@ -88,8 +88,8 @@ Each of these is rendered dynamically in React via tab selection or direct URL (
 - [x] **My Permits (`/app/my-permits` & `/app/my-permits/<id>` — `MyPermitsPage` + `PermitDetailWorkspace`):**
   - [x] Select a permit from list → opens **React-constructed Permit Detail Workspace**.
   - [x] Navigate all 5 workspace tabs: **Workflow**, **Inspections**, **Fees** (pay/receipt), **Documents** (upload/download), **Planning**.
-- [x] **File a Complaint (`/app/complaints-file` — `ComplaintsFilePage`):** Fill category, location, description, attachments, and submit.
-- [x] **My Complaints (`/app/my-complaints` — `MyComplaintsPage`):** View submitted complaints and inspect status/details.
+- [x] **File a Code Complaint (`/app/complaints-file` — `ComplaintsFilePage`):** Fill category, location, description, attachments, and submit.
+- [x] **My Reports (`/app/my-complaints` — `MyComplaintsPage`):** View submitted complaints and inspect status/details.
 - [x] **Action Items (`/app/action-items` — `ActionItemsPage`):** Review assigned items, filter, navigate to linked agenda/permit/complaint.
 - [x] **Help & Docs (`/app/help` or `/app/docs` — `HelpDocsPage`):** Navigate help sections, search/expand topics.
 - [x] **Header Controls (`CoreShell`):**
@@ -131,7 +131,7 @@ Each of these is rendered dynamically in React via tab selection or direct URL (
   - [x] **Compliance Programs (`/app/compliance-programs` — `ComplianceProgramsPage`):** Tabs `Directory`, `Add` + enrollments.
   - [x] **Renewals (`/app/renewals` — `RenewalsPage`):** Filter upcoming/overdue renewals and trigger notices.
 
-### 3.3 Complaints & 311
+### 3.3 311 & Code Enforcement
 - [x] **Complaints Manage (`/app/complaints-manage` & `/app/complaints-manage/<id>` — `ComplaintsManagePage`):**
   - [x] Arrow-key navigate tabs: `Queue`, `Reinspection`, `Work Orders`, `Assets` (`AssetsManageTab`), `Intake`.
   - [x] Open a complaint detail view (`/app/complaints-manage/<id>`), assign staff, add notes/photos, update status.
@@ -172,7 +172,7 @@ Each of these is rendered dynamically in React via tab selection or direct URL (
 ### 3.8 Utilities, Citations & Billing
 - [x] **Utility Billing (`/app/utilities-manage` — `UtilityBillingWorkspace`):**
   - [x] Arrow-key navigate tabs: `Accounts` (`UtilityAccountsTab`), `Batch`, `Delinquency` (`UtilityDelinquencyTab`), `Rates`, `Ledger`.
-- [x] **Billing & Citations (`/app/billing` & `/app/citations-manage` — `BillingManagePage` + `CitationsContestsTab`):**
+- [x] **Billing & Citations (`/app/license-fees` & `/app/citations-manage` — `BillingManagePage` + `CitationsContestsTab`):**
   - [x] Arrow-key navigate tabs: `Ledger`, `Create`, `Tools`, `Reconciliation` (and `Contests` on citations).
 
 ---
@@ -196,7 +196,7 @@ Each of these is rendered dynamically in React via tab selection or direct URL (
 - [x] **PDF Accessibility (`/app/pdf-accessibility` — `PdfAccessibilityPage` + `PdfComplianceButton`):**
   - [x] Arrow-key navigate tabs: `Audit`, `Upload`; inspect audit results table and run PDF compliance check.
 - [x] **Audit Log (`/app/audit` — `AuditLogPage`):** Filter by user/action/date, paginate results table.
-- [x] **Staff AI Assistant (`AiAssistantBar`):** Open/expand assistant bar, submit prompt, navigate markdown/table output, collapse with `Escape`.
+- [x] **Staff Assistant (`AiAssistantBar`):** Open/expand assistant bar, submit prompt, navigate markdown/table output, collapse with `Escape`.
 - [x] **Sidebar Controls (`CoreShell`):**
   - [x] Sidebar search/filter input (`menuFilter`).
   - [x] Expand/collapse module submenus and "Expand All / Collapse All" control.
@@ -221,7 +221,7 @@ Automated tools (`axe-core`, Vitest, static checks) catch roughly 30–40% of is
 
 #### Adaptable Structure & Input Purpose
 - [ ] **1.3.1 Info & Relationships (A):**
-  - [ ] Verify logical heading hierarchy (`h1` → `h2` → `h3` without skipped levels) on `/`, `/portal`, `/code`, and `/app/*` workspaces (`PermitDetailWorkspace`, `AgendaDetailPage`).
+  - [ ] Verify logical heading hierarchy (`h1` → `h2` → `h3` without skipped levels) on `/`, `/code`, and `/app/*` workspaces (`PermitDetailWorkspace`, `AgendaDetailPage`).
   - [x] Data tables (`TransparencyPublicTab`, `UtilityAccountsTab`, `AuditLogPage`, `RecordsPublicTab`) use `<th scope="col">` / `<th scope="row">` and `<caption>` or `aria-label`.
   - [ ] Radio/checkbox groups (e.g., `CustomFieldsRenderer`, `PermitCatalogAdminPage`, `GeneralPrefsPage` homepage toggles) are grouped with `<fieldset>`/`<legend>` or `role="group"`.
 - [ ] **1.3.2 Meaningful Sequence (A):**
@@ -239,7 +239,7 @@ Automated tools (`axe-core`, Vitest, static checks) catch roughly 30–40% of is
 - [x] **1.4.3 Contrast (Minimum) (AA):**
   - [ ] Text and placeholders achieve **≥ 4.5:1** (normal text) and **≥ 3:1** (large text ≥ 18pt / 14pt bold), including text over **Hero Images** on `/` and custom **Theme** colors configured in `GeneralPrefsPage`. *(Unchecked 2026-12-21: review found failures; code fixed, needs re-verification.)*
 - [ ] **1.4.4 Resize Text (AA) & 1.4.10 Reflow (AA — *WCAG 2.1*):**
-  - [x] At **320px CSS width** (or 1280px at **400% zoom**) and **200% text zoom**, verify **zero horizontal page-level scroll** across `/`, `/portal`, `/code`, and `/app` forms.
+  - [x] At **320px CSS width** (or 1280px at **400% zoom**) and **200% text zoom**, verify **zero horizontal page-level scroll** across `/`, `/code`, and `/app` forms.
   - [ ] Grid form inputs (`.input`, `ParcelAutocompleteInput`, and **Linked Permits → Relationship `<select>`** in `PermitDetailWorkspace`) are not clipped and placeholders/selected values remain readable. *(Unchecked 2026-12-21: review found failures; code fixed, needs re-verification.)*
 - [ ] **1.4.5 Images of Text (AA):**
   - [ ] No rasterized images of text are used where real styled text can be rendered (city logos exempt).
@@ -268,7 +268,7 @@ Automated tools (`axe-core`, Vitest, static checks) catch roughly 30–40% of is
 
 #### Navigation, Focus & Page Structure
 - [x] **2.4.1 Bypass Blocks (A):**
-  - [x] Skip link works on `/`, `/portal`, `/code`, and `/app`.
+  - [x] Skip link works on `/`, `/code`, and `/app`.
   - [x] Landmark regions (`<header>`, `<nav>`, `<main>`, `<footer>`, `<aside>`) are uniquely labeled when multiple exist (e.g., sidebar nav vs. breadcrumb nav vs. pagination nav).
 - [x] **2.4.2 Page Titled (A):**
   - [ ] `document.title` updates uniquely and descriptively on every route and tab change (`/agendas`, `/app/permits-review/<id>`, `/code`, etc.). *(Unchecked 2026-12-21: review found failures; code fixed, needs re-verification.)*

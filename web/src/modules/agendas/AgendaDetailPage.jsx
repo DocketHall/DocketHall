@@ -17,7 +17,9 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { handleTabListKeyDown } from '../../core/a11y.js';
-import { api, categoryBadgeClass, toTimeInputValue } from '../../core/api.js';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
+import { api, categoryBadgeClass, toTimeInputValue, formatDateOnly, formatDate } from '../../core/api.js';
 import { InlineEditable } from '../../core/InlineEditable.jsx';
 import PdfComplianceButton from '../../core/PdfComplianceButton.jsx';
 import { useConfirmDialog, confirmAction } from '../../core/ConfirmDialog.jsx';
@@ -102,11 +104,11 @@ function AgendaCommentsPanel({ agendaId }) {
         <button type="button" className="btn sm" onClick={loadComments}>Refresh</button>
       </div>
       {loading && !comments.length ? (
-        <p className="muted">Loading comments…</p>
+        <LoadingSkeleton variant="table" label="Loading comments…" />
       ) : loadErr ? (
         <LoadError message={loadErr} onRetry={loadComments} />
       ) : !comments.length ? (
-        <p className="muted" style={{ margin: 0 }}>No online public comments have been submitted for this meeting.</p>
+        <EmptyState>No online public comments have been submitted for this meeting.</EmptyState>
       ) : (
         <div style={{ display: 'grid', gap: '.5rem' }}>
           {comments.map((c) => (
@@ -269,7 +271,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
       <section id="section-agendas">
         {loadErr ? (
           <>
-            <button type="button" className="btn sm" style={{ marginBottom: '.75rem' }} onClick={() => onNavigate('#agendas')}>&larr; All Agendas</button>
+            <button type="button" className="btn sm" style={{ marginBottom: '.75rem' }} onClick={() => onNavigate('#agendas')}><span aria-hidden="true">←</span> Back to Agendas</button>
             <LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} />
           </>
         ) : <div className="muted">Loading agenda…</div>}
@@ -339,7 +341,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
     <section id="section-agendas">
       <div className="between" style={{ marginBottom: '.75rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
-          <button type="button" className="btn sm" onClick={() => onNavigate('#agendas')}>&larr; All Agendas</button>
+          <button type="button" className="btn sm" onClick={() => onNavigate('#agendas')}><span aria-hidden="true">←</span> Back to Agendas</button>
           <h1 ref={headingRef} tabIndex={-1} style={{ margin: 0 }}>
             <InlineEditable
               value={agenda.title}
@@ -354,7 +356,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
             <span className={categoryBadgeClass(agenda.status, configuredCategories)}>{agenda.status}</span>
           )}
           {agenda.amended_at && (
-            <span className="badge draft" title={`Amended ${new Date(agenda.amended_at).toLocaleString()}`}>Amended</span>
+            <span className="badge draft" title={`Amended ${formatDate(agenda.amended_at)}`}>Amended</span>
           )}
         </div>
         <div className="actions">
@@ -548,7 +550,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
         }
         return (
           <div className="muted" style={{ fontSize: '.85rem', marginBottom: '.65rem', display: 'flex', flexWrap: 'wrap', gap: '.45rem', alignItems: 'center' }}>
-            {showFinalized && <span>Posted / Finalized: {new Date(agenda.finalized_at).toLocaleString()}</span>}
+            {showFinalized && <span>Posted / Finalized: {formatDate(agenda.finalized_at)}</span>}
             {noticeAudit && (
               <span className={`badge ${noticeAudit.meets ? 'active' : 'draft'}`}>
                 {noticeAudit.hrs >= 0
@@ -556,14 +558,14 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                   : 'Posted after meeting start'}
               </span>
             )}
-            {agenda.amended_at && <span>· Amended: {new Date(agenda.amended_at).toLocaleString()}</span>}
+            {agenda.amended_at && <span>· Amended: {formatDate(agenda.amended_at)}</span>}
             {logs.length > 0 && (
               <details style={{ display: 'inline-block', marginLeft: showFinalized ? '.4rem' : 0 }}>
                 <summary style={{ cursor: 'pointer', color: '#1d4ed8' }}>Status Log ({logs.length})</summary>
                 <ul style={{ margin: '.35rem 0 0', paddingLeft: '1.1rem' }}>
                   {logs.map((ev, i) => (
                     <li key={i}>
-                      {ev.created_at ? new Date(ev.created_at).toLocaleString() : ''} — {ev.action}
+                      {ev.created_at ? formatDate(ev.created_at) : ''} — {ev.action}
                       {ev.actor ? ` by ${ev.actor}` : ''}
                       {ev.note ? ` (${ev.note})` : ''}
                     </li>
@@ -715,7 +717,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
               const docCnt = (it.documents || []).length;
               const parts = [];
               if (isRec) parts.push(recurrenceLabel(it));
-              if (it.target_date) parts.push(`Due: ${it.target_date}`);
+              if (it.target_date) parts.push(`Due: ${formatDateOnly(it.target_date)}`);
               if (it.assigned_to) parts.push(`Assigned: ${it.assigned_to}`);
               if (it.section) parts.push(it.section);
               if (docCnt) parts.push(`${docCnt} doc(s)`);

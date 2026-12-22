@@ -190,6 +190,7 @@ describe('New admin panels & api() JSON serialization', () => {
     });
 
     render(<AssetsManageTab />);
+    fireEvent.click(screen.getByRole('button', { name: '+ Add Asset' }));
     fireEvent.change(screen.getByPlaceholderText('e.g. Oak & Main Fire Hydrant'), { target: { value: 'Culvert #4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add Asset' }));
 

@@ -16,15 +16,19 @@
  */
 
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { formatSize, formatDateOnly } from '../core/api.js';
+import DataTable from '../core/DataTable.jsx';
+import LoadingSkeleton from '../core/LoadingSkeleton.jsx';
+import EmptyState from '../core/EmptyState.jsx';
 import BusyButton from '../core/BusyButton.jsx';
 import FormError from '../core/FormError.jsx';
 import RequestAccessibleVersionButton from '../core/RequestAccessibleVersionButton.jsx';
 import { countFound, useResultAnnouncement } from './useResultAnnouncement.js';
-import { formatSize } from '../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import { isExternalHttpUrl, safeHttpUrl } from '../core/safeUrl.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
+import StatusBadge, { formatStatusLabel } from '../core/StatusBadge.jsx';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
 import CodeLibraryViewer from '../modules/codification/CodeLibraryViewer.jsx';
 import { LoadError, LoadMore } from '../modules/records/shared/ListStatus.jsx';
@@ -32,9 +36,113 @@ import { publicFetch } from '../modules/records/shared/publicFetch.js';
 import { usePagedList } from '../modules/records/shared/usePagedList.js';
 import { usePublicResource } from '../modules/records/shared/usePublicResource.js';
 
+const REQUIRED_DOCS = [
+  ['requires_plans', 'Plans'],
+  ['requires_survey', 'Site survey'],
+  ['requires_coi', 'Certificate of insurance'],
+];
+
 const EMPTY_CATALOG = { settings: {}, types: [], uses: [] };
 const RECORDS_PAGE_SIZE = 200;
 const FILE_LINK_STYLE = { display: 'inline-block', padding: '2px 0', fontSize: '.88rem', overflowWrap: 'anywhere', wordBreak: 'break-word' };
+
+function PermitLookupCard() {
+  const [q, setQ] = useState('');
+  const [rows, setRows] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [hint, setHint] = useState('');
+
+  // The footer's "Track Permit Status" link opens this page at the lookup.
+  const inputRef = useRef(null);
+  useEffect(() => {
+    const focusLookup = () => {
+      if (location.hash === '#permit-status') inputRef.current?.focus();
+    };
+    focusLookup();
+    window.addEventListener('hashchange', focusLookup);
+    return () => window.removeEventListener('hashchange', focusLookup);
+  }, []);
+
+  const searchPermits = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    if (q.trim().length < 2) {
+      setHint('Enter at least 2 characters to search.');
+      return;
+    }
+    setHint('');
+    setBusy(true);
+    try {
+      const r = await fetch(`/api/permits/public/lookup?q=${encodeURIComponent(q.trim())}`);
+      const d = await r.json().catch(() => null);
+      if (!r.ok || !Array.isArray(d)) {
+        setRows(null);
+        setHint(r.status === 429 ? 'Too many searches. Please wait a minute and try again.' : 'Permit search is unavailable right now. Please try again.');
+        return;
+      }
+      setRows(d);
+    } catch {
+      setRows(null);
+      setHint('Unable to reach the server. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card" id="permit-status">
+      <h2 style={{ marginTop: 0 }}>Check Permit Status</h2>
+      <p className="muted" style={{ marginTop: 0, fontSize: '.88rem' }}>
+        Look up public permit status by Permit # (e.g. <code>PRM-2026-0001</code>) or street address.
+      </p>
+      <form onSubmit={searchPermits} className="row" style={{ alignItems: 'flex-end', marginBottom: '.75rem' }}>
+        <div className="field" style={{ flex: 2, minWidth: 'min(100%, 220px)' }}>
+          <label htmlFor="permit-lookup-q">Permit # or Property Address</label>
+          <input
+            id="permit-lookup-q"
+            ref={inputRef}
+            aria-describedby={hint ? 'permit-lookup-hint' : undefined}
+            aria-invalid={hint.startsWith('Enter at least') || undefined}
+            placeholder="e.g. PRM-2026- or 123 Lake Ave"
+            value={q}
+            onChange={(e) => { setQ(e.target.value); if (hint) setHint(''); }}
+          />
+        </div>
+        <BusyButton type="submit" className="btn primary" busy={busy}>
+          {busy ? 'Searching…' : 'Check Status'}
+        </BusyButton>
+      </form>
+      <div role="status">
+        {hint && <div id="permit-lookup-hint" className="error-msg" style={{ marginBottom: '.65rem' }}>{hint}</div>}
+      </div>
+      <div role="status" aria-live="polite">
+      {Array.isArray(rows) && (
+        rows.length === 0 ? (
+          <EmptyState>No matching permits found.</EmptyState>
+        ) : (
+          <div role="region" tabIndex={0} aria-label="Check Permit Status" style={{ overflowX: 'auto' }}>
+          <DataTable aria-label="Check Permit Status">
+            <thead>
+              <tr><th scope="col">Permit #</th><th scope="col">Type / Use</th><th scope="col">Property Address</th><th scope="col">Status</th></tr>
+            </thead>
+            <tbody>
+              {rows.map((p) => (
+                <tr key={p.permit_number}>
+                  <td><strong>{p.permit_number}</strong></td>
+                  <td>{p.permit_type_name} — {p.permit_use_name}</td>
+                  <td>{p.property_address || '—'}</td>
+                  <td><StatusBadge status={p.status} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+          </div>
+        )
+      )}
+      </div>
+    </div>
+  );
+}
 
 export function PermitsPublicTab({ me, onRequireAuth }) {
   const catalogRes = usePublicResource('/api/permits/public/catalog', { fallback: 'The permit catalog could not be loaded.' });
@@ -58,6 +166,7 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
     });
   }, [catalog.uses, typeFilter, search, typesById]);
 
+  const pg = usePagination(filteredUses, 24);
   const s = catalog.settings || {};
 
   function handleApply(typeId, useId) {
@@ -103,6 +212,8 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
         </div>
       )}
 
+      <PermitLookupCard />
+
       <div className="card">
         <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', marginBottom: '1rem' }}>
           <ServiceIcon id="permits" size={20} badge />
@@ -128,14 +239,14 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
         </p>
         )}
         {catalogRes.loading ? (
-          <p className="muted" role="status">Loading permit types…</p>
+          <LoadingSkeleton variant="table" label="Loading permit types…" />
         ) : !filteredUses.length ? !catalogRes.error && (
-          <p className="muted" role="status">No matching permit types found.</p>
+          <EmptyState role="status">No matching permit types found.</EmptyState>
         ) : (
           <div className="card-grid-auto" role="region" aria-label="Public permit types and fees">
-            {filteredUses.map((u) => {
+            {pg.pageItems.map((u) => {
               const t = typesById[u.permit_type_id];
-              const reqDocs = Array.isArray(u.required_documents) ? u.required_documents : (Array.isArray(t?.required_documents) ? t.required_documents : []);
+              const reqDocs = REQUIRED_DOCS.filter(([key]) => u[key]).map(([, label]) => label);
               return (
                 <article
                   key={u.id}
@@ -162,15 +273,9 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
                         {u.description}
                       </p>
                     )}
-                    <div className="service-spec-row">
-                      <span className="service-spec-pill">{u.fee_amount || 'Fee on review'}</span>
-                      <span className="service-spec-pill">{u.requires_login === false ? 'No login needed' : 'Account required'}</span>
-                      {reqDocs.slice(0, 3).map((doc) => (
-                        <span key={typeof doc === 'string' ? doc : doc.name} className="service-spec-pill">
-                          {typeof doc === 'string' ? doc : doc.name}
-                        </span>
-                      ))}
-                    </div>
+                    <p style={{ margin: 0, fontSize: '.88rem' }}>
+                      <strong>Bring:</strong> {reqDocs.length ? reqDocs.join(', ') : 'Application form only'}
+                    </p>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.5rem', flexWrap: 'wrap', paddingTop: '.55rem', borderTop: '1px solid #f1f5f9' }}>
                     <span style={{ fontSize: '.86rem', fontWeight: 600, color: '#1e293b' }}>
@@ -190,6 +295,15 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
             })}
           </div>
         )}
+        <Pagination
+          page={pg.page}
+          totalPages={pg.totalPages}
+          totalItems={pg.totalItems}
+          pageSize={pg.pageSize}
+          onPageChange={pg.setPage}
+          onPageSizeChange={pg.setPageSize}
+          pageSizeOptions={[24, 48, 96]}
+        />
       </div>
     </div>
   );
@@ -341,7 +455,7 @@ export function RecordsPublicTab({ me = null, features = {} }) {
           </form>
           {foiaResult && (
             <div role="status" style={{ padding: '.5rem .75rem', background: '#dcfce7', borderRadius: 6, marginBottom: '.65rem', fontSize: '.9rem' }}>
-              Submitted <strong>{foiaResult.request_number}</strong> — Target Response Date: <strong>{foiaResult.due_date}</strong>
+              Submitted <strong>{foiaResult.request_number}</strong> — Target Response Date: <strong>{formatDateOnly(foiaResult.due_date)}</strong>
             </div>
           )}
           <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -368,7 +482,7 @@ export function RecordsPublicTab({ me = null, features = {} }) {
                 <>
                 {foiaLookupRes.error ? foiaLookupRes.error : (
                   <>
-                    {foiaLookupRes.request_number}: {foiaLookupRes.status.replace('_', ' ')} (Due {foiaLookupRes.due_date || '—'})
+                    {foiaLookupRes.request_number}: {formatStatusLabel(foiaLookupRes.status)} (Due {formatDateOnly(foiaLookupRes.due_date, '—')})
                     {foiaLookupRes.fulfillment_filename && (foiaLookupRes.status === 'ready' || foiaLookupRes.status === 'fulfilled') && (
                       <> · <a href={`/api/records/requests/public-download/${encodeURIComponent(foiaLookupRes.request_number)}`} target="_blank" rel="noreferrer">Download {foiaLookupRes.fulfillment_filename}<span className="sr-only"> (opens in new tab)</span></a></>
                     )}
@@ -383,9 +497,9 @@ export function RecordsPublicTab({ me = null, features = {} }) {
 
       {list.error && <LoadError message={list.error} onRetry={list.reload} />}
       {list.loading && !items.length ? (
-        <p className="muted" role="status">Loading public records…</p>
+        <LoadingSkeleton variant="table" label="Loading public records…" />
       ) : !visibleItems.length ? !list.error && (
-        <p className="muted" role="status">No public repository documents match your search.</p>
+        <EmptyState role="status">No public repository documents match your search.</EmptyState>
       ) : (
         <>
         <div className="card-grid-auto" role="region" aria-label="Public contracts, resolutions, and records">
@@ -408,7 +522,7 @@ export function RecordsPublicTab({ me = null, features = {} }) {
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.35rem', alignItems: 'center', marginBottom: '.4rem' }}>
                   <span className="badge info">{r.category}</span>
                   {r.doc_number && <span className="muted" style={{ fontSize: '.82rem', fontWeight: 600 }}>{r.doc_number}</span>}
-                  {r.effective_date && <span className="muted" style={{ fontSize: '.8rem' }}>· {r.effective_date}</span>}
+                  {r.effective_date && <span className="muted" style={{ fontSize: '.8rem' }}>· {formatDateOnly(r.effective_date)}</span>}
                 </div>
                 <h2 style={{ margin: '0 0 .3rem', fontSize: '1.02rem', overflowWrap: 'anywhere' }}>{r.title}</h2>
                 {r.counterparty && (
@@ -478,7 +592,7 @@ export function TransparencyPublicTab() {
   const { data, error, loading, reload } = usePublicResource('/api/public/performance', { fallback: 'Performance metrics are currently unavailable.' });
 
   if (loading) {
-    return <div className="card"><p className="muted" role="status">Loading public performance dashboard…</p></div>;
+    return <div className="card"><LoadingSkeleton variant="table" label="Loading public performance dashboard…" /></div>;
   }
   if (!data) {
     return <div className="card"><LoadError message={error} onRetry={reload} /></div>;
@@ -543,10 +657,10 @@ export function TransparencyPublicTab() {
       <div className="card" style={{ marginBottom: 0 }}>
         <h2 style={{ marginTop: 0 }}>311 &amp; Code Response Time by Category</h2>
         {!compList.length ? (
-          <p className="muted" style={{ margin: 0 }}>No resolved 311/code cases recorded yet.</p>
+          <EmptyState>No resolved 311/code cases recorded yet.</EmptyState>
         ) : (
           <div role="region" tabIndex={0} aria-label="311 & Code Response Time by Category" style={{ overflowX: 'auto' }}>
-          <table aria-label="311 & Code Response Time by Category">
+          <DataTable aria-label="311 & Code Response Time by Category">
             <thead>
               <tr><th scope="col">Category</th><th scope="col">Total Cases</th><th scope="col">Resolved</th><th scope="col">Avg Resolution Time</th></tr>
             </thead>
@@ -569,7 +683,7 @@ export function TransparencyPublicTab() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
           </div>
         )}
       </div>
@@ -577,10 +691,10 @@ export function TransparencyPublicTab() {
       <div className="card" style={{ marginBottom: 0 }}>
         <h2 style={{ marginTop: 0 }}>Permit Turnaround Times by Type</h2>
         {!permList.length ? (
-          <p className="muted" style={{ margin: 0 }}>No permit applications recorded yet.</p>
+          <EmptyState>No permit applications recorded yet.</EmptyState>
         ) : (
           <div role="region" tabIndex={0} aria-label="Permit Turnaround Times by Type" style={{ overflowX: 'auto' }}>
-          <table aria-label="Permit Turnaround Times by Type">
+          <DataTable aria-label="Permit Turnaround Times by Type">
             <thead>
               <tr><th scope="col">Permit Type</th><th scope="col">Applications</th><th scope="col">Approved / Issued</th><th scope="col">Avg Turnaround</th></tr>
             </thead>
@@ -603,7 +717,7 @@ export function TransparencyPublicTab() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
           </div>
         )}
       </div>
@@ -611,10 +725,10 @@ export function TransparencyPublicTab() {
       <div className="card" style={{ marginBottom: 0 }}>
         <h2 style={{ marginTop: 0 }}>FOIA Fulfillment Compliance by Department</h2>
         {!foiaList.length ? (
-          <p className="muted" style={{ margin: 0 }}>No FOIA requests recorded yet.</p>
+          <EmptyState>No FOIA requests recorded yet.</EmptyState>
         ) : (
           <div role="region" tabIndex={0} aria-label="FOIA Fulfillment Compliance by Department" style={{ overflowX: 'auto' }}>
-          <table aria-label="FOIA Fulfillment Compliance by Department">
+          <DataTable aria-label="FOIA Fulfillment Compliance by Department">
             <thead>
               <tr><th scope="col">Department</th><th scope="col">Total Requests</th><th scope="col">Fulfilled</th><th scope="col">On-Time Rate</th><th scope="col">Avg Days</th></tr>
             </thead>
@@ -629,7 +743,7 @@ export function TransparencyPublicTab() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
           </div>
         )}
       </div>

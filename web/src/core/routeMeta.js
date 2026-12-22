@@ -25,7 +25,7 @@ const FALLBACK = {
   'sla-rules': ['Administration', 'SLA & Escalations'],
   'pdf-accessibility': ['Administration', 'PDF Accessibility'],
   'preferences-backup': ['Administration', 'Backup & Restore'],
-  billing: ['Administration', 'Utility Bills, Citations & Fees'],
+  'license-fees': ['Licensing & Compliance', 'License & Other Fees'],
   'action-items': ['Workspace', 'Action Items'],
   'my-account': ['Account', 'My Account'],
   help: ['Support', 'Help & Docs'],

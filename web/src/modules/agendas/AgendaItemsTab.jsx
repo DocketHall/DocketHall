@@ -17,7 +17,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import { api, formatSize } from '../../core/api.js';
+import { api, formatSize, formatDateOnly } from '../../core/api.js';
 import { checkPdfFileBeforeUpload } from '../../core/a11y.js';
 import { InlineEditable } from '../../core/InlineEditable.jsx';
 import PdfComplianceButton from '../../core/PdfComplianceButton.jsx';
@@ -75,7 +75,7 @@ function TransferSelect({ otherAgendas, className, placeholder, ariaLabel, subje
         <optgroup key={mode} label={grpLbl}>
           {otherAgendas.map(oa => (
             <option key={`${mode}-${oa.id}`} value={`${mode}:${oa.id}`}>
-              {oa.meeting_date ? `${oa.title} (${oa.meeting_date})` : oa.title}
+              {oa.meeting_date ? `${oa.title} (${formatDateOnly(oa.meeting_date)})` : oa.title}
             </option>
           ))}
         </optgroup>
@@ -351,7 +351,7 @@ function ItemCard({
                   <InlineEditable
                     value={item.section}
                     listId="agenda-sections-datalist"
-                    className="badge draft"
+                    className="badge neutral"
                     title={`Click to edit section of ${item.title}`}
                     onSave={async (next) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
                       method: 'PATCH', body: JSON.stringify({ section: next }),

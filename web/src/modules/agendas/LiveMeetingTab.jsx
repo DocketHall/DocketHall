@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import LiveVotingBoardModal from '../../public/LiveVotingBoardModal.jsx';
@@ -279,11 +280,11 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div className="card" style={{ marginBottom: 0 }}>
             {!item ? (
-              <p className="muted" style={{ margin: 0 }}>No agenda items yet. Add items in Edit Items &amp; Documents.</p>
+              <EmptyState>No agenda items yet. Add items in Edit Items &amp; Documents.</EmptyState>
             ) : (
               <>
                 <div className="between" style={{ marginBottom: '.4rem', flexWrap: 'wrap', gap: '.4rem' }}>
-                  <span className="badge draft">{item.section || 'Agenda Item'}</span>
+                  <span className="badge neutral">{item.section || 'Agenda Item'}</span>
                   <span className="muted" style={{ fontSize: '.84rem' }}>Item {idx + 1} of {items.length}</span>
                 </div>
                 <h2 style={{ margin: '0 0 .5rem' }}>{item.position}. {item.title}</h2>

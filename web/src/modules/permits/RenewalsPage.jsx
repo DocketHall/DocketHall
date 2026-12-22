@@ -16,7 +16,10 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { api } from '../../core/api.js';
+import { api, formatDateOnly } from '../../core/api.js';
+import DataTable from '../../core/DataTable.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -87,7 +90,7 @@ export default function RenewalsPage() {
     <section ref={keepRef} id="section-renewals">
       <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
         <div>
-          <h1 style={{ margin: 0 }}>Automated Recurring Renewals</h1>
+          <h1 style={{ margin: 0 }}>Recurring Renewals</h1>
           <p className="muted" style={{ margin: '.2rem 0 0' }}>
             Generate renewal notices &amp; bills 30/60 days before expiration across Annual Licenses, Rental/Fire Inspections, and Contractor Registrations.
           </p>
@@ -152,16 +155,16 @@ export default function RenewalsPage() {
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Upcoming &amp; Expired Renewals</h2>
         {loading ? (
-          <p className="muted">Loading upcoming renewals…</p>
+          <LoadingSkeleton variant="table" label="Loading upcoming renewals…" />
         ) : loadError ? (
           <div className="error-msg" role="alert">
             {loadError} <button type="button" className="btn sm" onClick={load}>Try Again</button>
           </div>
         ) : !(data.items || []).length ? (
-          <p className="muted" style={{ margin: 0 }}>No licenses, inspections, or contractor registrations expiring within {days} days.</p>
+          <EmptyState>No licenses, inspections, or contractor registrations expiring within {days} days.</EmptyState>
         ) : (
           <div role="region" tabIndex={0} aria-label="Upcoming & Expired Renewals" style={{ overflowX: 'auto' }}>
-          <table aria-label="Upcoming & Expired Renewals">
+          <DataTable aria-label="Upcoming & Expired Renewals">
             <thead>
               <tr>
                 <th scope="col">Category</th>
@@ -181,7 +184,7 @@ export default function RenewalsPage() {
                     <div>{it.entity_name}</div>
                     <div className="muted" style={{ fontSize: '.8rem' }}>{it.address || it.email || '—'}</div>
                   </td>
-                  <td>{it.expires_at || '—'}</td>
+                  <td>{formatDateOnly(it.expires_at, '—')}</td>
                   <td>
                     {it.days_remaining < 0 ? (
                       <span className="badge disabled">Expired ({Math.abs(it.days_remaining)}d)</span>
@@ -201,7 +204,7 @@ export default function RenewalsPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
           </div>
         )}
       </div>

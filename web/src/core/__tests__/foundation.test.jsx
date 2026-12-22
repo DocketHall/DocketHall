@@ -37,7 +37,7 @@ describe('formatApiError', () => {
 
 describe('formatDateOnly', () => {
   it('shows the same calendar day in every time zone', () => {
-    const expected = new Date(2026, 11, 21).toLocaleDateString();
+    const expected = 'Dec 21, 2026';
     expect(formatDateOnly('2026-12-21')).toBe(expected);
     expect(formatDate('2026-12-21')).toBe(expected);
     expect(formatDateOnly('')).toBe('');
@@ -198,7 +198,7 @@ describe('navigation helpers', () => {
 
   it('allows returning to the portal and code pages after sign-in', () => {
     expect(safeAppRedirectPath('/app/permits-apply?type=3&use=7')).toBe('/app/permits-apply?type=3&use=7');
-    expect(safeAppRedirectPath('/portal')).toBe('/portal');
+    expect(safeAppRedirectPath('/permits')).toBe('/permits');
     expect(safeAppRedirectPath('//evil.example')).toBe('/app');
   });
 });

@@ -29,6 +29,7 @@ from ..registry import is_module_enabled, is_public_card_enabled
 from .bills import (
     _BILL_COLS,
     _allowed_bill_types,
+    _parse_bill_types,
     _require_bill_type_permission,
     _require_billing_staff,
     _row_to_bill,
@@ -277,24 +278,24 @@ def _query_reconciliation_rows(
     """Every matching bill and permit, or with `totals` one row per GL code, status and amount with its `count`."""
     clean_from = _parse_iso_date_param(date_from, "date_from")
     clean_to = _parse_iso_date_param(date_to, "date_to")
-    req_type = bill_type.strip().lower()
+    req_types = _parse_bill_types(bill_type)
     allowed_bills = _allowed_bill_types(user)
     can_permits = is_module_enabled("permits") and (
         has_permission(user, "settings.manage") or has_permission(user, "permits.manage")
     )
-    if req_type == "permit":
-        if not can_permits:
-            raise HTTPException(status_code=403, detail="Insufficient permissions for permit reconciliation")
-    elif req_type:
+    if "permit" in req_types and not can_permits:
+        raise HTTPException(status_code=403, detail="Insufficient permissions for permit reconciliation")
+    req_bills = [t for t in req_types if t != "permit"]
+    for req_type in req_bills:
         _require_bill_type_permission(user, req_type)
 
     items: list[dict] = []
-    if req_type != "permit" and allowed_bills:
+    if (req_bills or not req_types) and allowed_bills:
         clauses = [sql.SQL("bill_type = ANY(%s)")]
         params: list = [sorted(allowed_bills)]
-        if req_type:
-            clauses.append(sql.SQL("bill_type = %s"))
-            params.append(req_type)
+        if req_bills:
+            clauses.append(sql.SQL("bill_type = ANY(%s)"))
+            params.append(req_bills)
         if payment_status.strip():
             clauses.append(sql.SQL("payment_status = %s"))
             params.append(payment_status.strip())
@@ -320,7 +321,7 @@ def _query_reconciliation_rows(
                 item["paid_at"] = item["paid_at"].isoformat()
             items.append(item)
 
-    if can_permits and (not req_type or req_type == "permit"):
+    if can_permits and (not req_types or "permit" in req_types):
         p_clauses = [sql.SQL("p.fee_amount != ''")]
         p_params: list = []
         if payment_status.strip():

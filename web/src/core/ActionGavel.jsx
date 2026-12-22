@@ -16,7 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { api } from './api.js';
+import { api, readableDates } from './api.js';
 import { useToast } from './toast.jsx';
 import { CATEGORY_LABELS, formatRelativeTime, resolveActionItems } from './actionItemsUtils.js';
 import BusyButton from './BusyButton.jsx';
@@ -259,15 +259,14 @@ export default function ActionGavel({ me, onNavigate }) {
               className="actions"
               style={{ padding: '.45rem .75rem', borderBottom: '1px solid #f1f5f9', gap: '.3rem', flexWrap: 'wrap' }}
             >
-              <button type="button" className={`btn sm${filter === 'all' ? ' primary' : ''}`} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
+              <button type="button" className={`category-chip${filter === 'all' ? ' active' : ''}`} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
                 All ({items.length})
               </button>
               {categories.map((cat) => (
                 <button
                   key={cat}
                   type="button"
-                  className={`btn sm${filter === cat ? ' primary' : ''}`}
-                  aria-pressed={filter === cat}
+                  className={`category-chip${filter === cat ? ' active' : ''}`} aria-pressed={filter === cat}
                   onClick={() => setFilter(cat)}
                 >
                   {CATEGORY_LABELS[cat] || cat}
@@ -312,15 +311,15 @@ export default function ActionGavel({ me, onNavigate }) {
                       onClick={() => handleOpenRoute(it.route)}
                       style={{ color: 'inherit', fontWeight: 'inherit', fontSize: 'inherit', textDecoration: 'none' }}
                     >
-                      {it.title}
+                      {readableDates(it.title)}
                     </button>
                   </div>
-                  <div className="muted" style={{ fontSize: '.8rem', margin: '.15rem 0 .45rem' }}>{it.detail}</div>
+                  <div className="muted" style={{ fontSize: '.8rem', margin: '.15rem 0 .45rem' }}>{readableDates(it.detail)}</div>
                   <div className="actions" style={{ gap: '.35rem', position: 'relative', zIndex: 1 }}>
                     <button
                       type="button"
                       className="btn sm primary"
-                      aria-label={`Open ${it.title}`}
+                      aria-label={`Open ${readableDates(it.title)}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         handleOpenRoute(it.route);
@@ -331,7 +330,7 @@ export default function ActionGavel({ me, onNavigate }) {
                     <BusyButton
                       type="button"
                       className="btn sm"
-                      aria-label={`Resolve ${it.title}`}
+                      aria-label={`Resolve ${readableDates(it.title)}`}
                       data-resolve=""
                       busy={busyKey === it.key}
                       onClick={(e) => {

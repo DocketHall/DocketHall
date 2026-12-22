@@ -16,7 +16,8 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { api, formatSize, PERMIT_PREFILL_STORAGE_KEY } from '../../core/api.js';
+import { api, formatSize, PERMIT_PREFILL_STORAGE_KEY, formatDateOnly, formatMoney } from '../../core/api.js';
+import { formatStatusLabel } from '../../core/StatusBadge.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { useToast } from '../../core/toast.jsx';
 import CustomFieldsRenderer from './CustomFieldsRenderer.jsx';
@@ -31,11 +32,32 @@ const chargesBaseFee = (type) => (
 
 function applicationFeeText(type, use) {
   if (!chargesBaseFee(type)) return use?.fee_amount || 'Assessed upon review';
-  const usd = (cents) => `$${(Number(cents) / 100).toFixed(2)}`;
+  const usd = (cents) => `${formatMoney((Number(cents) / 100))}`;
   const surcharge = Number(type.state_surcharge_cents) > 0 ? ` + ${usd(type.state_surcharge_cents)} surcharge` : '';
   const later = type.pricing_mode === 'base_plus_review' ? ' (review fees may be added)' : '';
   return `${usd(type.base_fee_cents)}${surcharge}${later}`;
 }
+
+const PROJECT_CATEGORIES = [
+  {
+    id: 'build',
+    title: 'Build or remodel on my property',
+    examples: 'Decks, fences, sheds, roofing, additions, pools',
+    match: /\b(build|zoning|shed|fence|deck|roof|remodel|addition|garage|porch|window|demolition|pool|solar|retaining|patio|driveway)\b/i,
+  },
+  {
+    id: 'business',
+    title: 'Run a business, animal, or special event',
+    examples: 'Home occupation, chickens, dog license, canoe rack',
+    match: /\b(home occupation|chicken|dog|pig|animal|canoe|kayak|small craft|recreation|business|event|conditional)\b/i,
+  },
+  {
+    id: 'street',
+    title: 'Work near the street, lake, or trees',
+    examples: 'Excavation, sewer/water, lake stairs, shoreland grading',
+    match: /\b(right of way|excavation|sewer|water|stairs|lifts|beach|land disturbance|landscaping|tree|grading|variance)\b/i,
+  },
+];
 
 export default function PermitApplyPage({ initialTypeId = null, initialUseId = null, onNavigate, me = null }) {
   const keepRef = useKeepFocus();
@@ -88,11 +110,11 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
         setCatalog(data);
         const types = data.types || [];
         const uses = data.uses || [];
-        const chosenType = (initialTypeId && types.find(t => t.id === initialTypeId)) || types[0];
+        const chosenType = initialTypeId && types.find(t => t.id === initialTypeId);
         if (chosenType) {
           setTypeId(String(chosenType.id));
           const typeUses = uses.filter(u => u.permit_type_id === chosenType.id);
-          const chosenUse = (initialUseId && typeUses.find(u => u.id === initialUseId)) || typeUses[0];
+          const chosenUse = (initialUseId && typeUses.find(u => u.id === initialUseId)) || (typeUses.length === 1 && typeUses[0]);
           if (chosenUse) setUseId(String(chosenUse.id));
         }
       })
@@ -225,6 +247,15 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
     [catalog.uses, typeId],
   );
 
+  const bucketUses = useMemo(() => {
+    const bucket = PROJECT_CATEGORIES.find((b) => b.id === activeBucket);
+    if (!bucket) return [];
+    const typeNames = new Map((catalog.types || []).map((t) => [t.id, t.name]));
+    const uses = catalog.uses || [];
+    const byName = uses.filter((u) => bucket.match.test(u.name));
+    return byName.length ? byName : uses.filter((u) => bucket.match.test(typeNames.get(u.permit_type_id) || ''));
+  }, [activeBucket, catalog.types, catalog.uses]);
+
   const selectedUse = useMemo(
     () => availableUses.find(u => String(u.id) === String(useId)) || null,
     [availableUses, useId],
@@ -238,6 +269,10 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
 
   const saveOrSubmit = async (asDraft) => {
     if (submitting) return;
+    if (!typeId || !useId) {
+      setErr('Choose a permit type and what the permit is for first.');
+      return;
+    }
     setErr('');
     setSubmitting(true);
     saveKnownContact({ name: applicantName, email: applicantEmail, phone: applicantPhone });
@@ -329,7 +364,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
         <h1 style={{ margin: 0 }}>
           {draftId ? `Resume Draft ${draftNumber}` : 'Apply for a Permit'}
         </h1>
-        <a href="/portal" target="_blank" rel="noreferrer" className="btn sm">View Public Permits Portal<span className="sr-only"> (opens in new tab)</span></a>
+        <a href="/permits" target="_blank" rel="noreferrer" className="btn sm">View Public Permits Page<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
       {catalog.settings?.required_documents_note && (
@@ -352,43 +387,16 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
         <div style={{ marginBottom: '1rem', paddingBottom: '.9rem', borderBottom: '1px solid var(--cd-border)' }}>
           <h2 style={{ margin: '0 0 .35rem', fontSize: '1.05rem' }}>What Are You Trying to Do?</h2>
           <p className="muted" style={{ margin: '0 0 .65rem', fontSize: '.86rem' }}>
-            Pick a project category or describe what you are building — we will select the right permit form for you.
+            Pick a project category or describe what you are building — we will show the permits that fit.
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '.55rem', marginBottom: '.65rem' }}>
-            {[
-              {
-                id: 'build',
-                title: 'Build or remodel on my property',
-                examples: 'Decks, fences, sheds, roofing, additions, pools',
-                match: /\b(build|zoning|shed|fence|deck|roof|remodel|addition|garage|porch|window|demolition|pool|solar|retaining|patio|driveway)\b/i,
-              },
-              {
-                id: 'business',
-                title: 'Run a business, animal, or special event',
-                examples: 'Home occupation, chickens, dog license, canoe rack',
-                match: /\b(home occupation|chicken|dog|pig|animal|canoe|kayak|small craft|recreation|business|event|conditional)\b/i,
-              },
-              {
-                id: 'street',
-                title: 'Work near the street, lake, or trees',
-                examples: 'Excavation, sewer/water, lake stairs, shoreland grading',
-                match: /\b(right of way|excavation|sewer|water|stairs|lifts|beach|land disturbance|landscaping|tree|grading|variance)\b/i,
-              },
-            ].map((b) => (
+            {PROJECT_CATEGORIES.map((b) => (
               <button
                 key={b.id}
                 type="button"
                 onClick={() => {
                   setActiveBucket(b.id);
-                  const firstMatch = (catalog.uses || []).find((u) => {
-                    const tName = (catalog.types || []).find((t) => t.id === u.permit_type_id)?.name || '';
-                    return b.match.test(`${tName} ${u.name}`);
-                  });
-                  if (firstMatch) {
-                    setTypeId(String(firstMatch.permit_type_id));
-                    setUseId(String(firstMatch.id));
-                    setGoalHint(`Selected: ${firstMatch.name}`);
-                  }
+                  setGoalHint('');
                 }}
                 style={{
                   textAlign: 'left',
@@ -452,6 +460,25 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
               Find Right Permit
             </button>
           </div>
+          {bucketUses.length > 0 && (
+            <div role="group" aria-label="Matching permits" className="actions" style={{ marginTop: '.65rem' }}>
+              {bucketUses.map((u) => (
+                <button
+                  key={u.id}
+                  type="button"
+                  className={`btn sm${String(u.id) === useId ? ' primary' : ''}`}
+                  aria-pressed={String(u.id) === useId}
+                  onClick={() => {
+                    setTypeId(String(u.permit_type_id));
+                    setUseId(String(u.id));
+                    setGoalHint(`Selected: ${u.name}`);
+                  }}
+                >
+                  {u.name}
+                </button>
+              ))}
+            </div>
+          )}
           {goalHint && (
             <div className="muted" style={{ fontSize: '.82rem', marginTop: '.35rem' }} role="status">
               {goalHint}
@@ -469,10 +496,11 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                 onChange={(e) => {
                   const nextType = e.target.value;
                   setTypeId(nextType);
-                  const firstUse = (catalog.uses || []).find(u => String(u.permit_type_id) === nextType);
-                  setUseId(firstUse ? String(firstUse.id) : '');
+                  const typeUses = (catalog.uses || []).filter(u => String(u.permit_type_id) === nextType);
+                  setUseId(typeUses.length === 1 ? String(typeUses[0].id) : '');
                 }}
               >
+                <option value="">Choose a permit type…</option>
                 {(catalog.types || []).map(t => (
                   <option key={t.id} value={t.id}>{t.name}</option>
                 ))}
@@ -480,7 +508,8 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
             </div>
             <div className="field" style={{ flex: 2, minWidth: '260px' }}>
               <label htmlFor="permit-use-sel">Permit Application / Use (required)</label>
-              <select id="permit-use-sel" required value={useId} onChange={(e) => setUseId(e.target.value)}>
+              <select id="permit-use-sel" required value={useId} disabled={!typeId} onChange={(e) => setUseId(e.target.value)}>
+                <option value="">{typeId ? 'Choose what the permit is for…' : 'Choose a permit type first'}</option>
                 {availableUses.map(u => (
                   <option key={u.id} value={u.id}>{u.name}{!chargesBaseFee(selectedType) && u.fee_amount ? ` (${u.fee_amount})` : ''}</option>
                 ))}
@@ -712,7 +741,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                           </div>
                           {contractorCheck?.matched && contractorCheck.compliant && (
                             <div style={{ fontSize: '.8rem', color: '#15803d', marginTop: 3 }}>
-                              Verified Active (COI Exp: {contractorCheck.contractor?.insurance_expires_at || 'On file'}
+                              Verified Active (COI Exp: {formatDateOnly(contractorCheck.contractor?.insurance_expires_at, 'On file')}
                               {contractorCheck.contractor?.coi_on_file ? ' · COI Document Linked' : ''})
                             </div>
                           )}
@@ -787,7 +816,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                 <option value="">None (standalone permit)</option>
                 {linkCandidates.map((c) => (
                   <option key={c.id} value={String(c.id)}>
-                    {c.permit_number} — {c.permit_type_name} ({c.status}){c.project_name ? ` [${c.project_name}]` : ''}
+                    {c.permit_number} — {c.permit_type_name} ({formatStatusLabel(c.status)}){c.project_name ? ` [${c.project_name}]` : ''}
                   </option>
                 ))}
               </select>
@@ -847,7 +876,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
             {queuedDocs.length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.4rem', marginTop: '.45rem' }}>
                 {queuedDocs.map((q, idx) => (
-                  <span key={`${q.file.name}-${idx}`} className="badge draft" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+                  <span key={`${q.file.name}-${idx}`} className="badge neutral" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
                     <span>[{q.category}] {q.file.name} ({formatSize(q.file.size)})</span>
                     <button
                       type="button"

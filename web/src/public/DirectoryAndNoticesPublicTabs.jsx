@@ -24,6 +24,9 @@ import { usePageTitle } from '../core/pageTitle.js';
 import RequestAccessibleVersionButton from '../core/RequestAccessibleVersionButton.jsx';
 import { countFound, useResultAnnouncement } from './useResultAnnouncement.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
+import LoadingSkeleton from '../core/LoadingSkeleton.jsx';
+import EmptyState from '../core/EmptyState.jsx';
+import { formatDateOnly } from '../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import { LoadError, LoadMore } from '../modules/records/shared/ListStatus.jsx';
 import { publicFetch } from '../modules/records/shared/publicFetch.js';
@@ -99,7 +102,7 @@ export function DirectoryPublicTab({ features = {} }) {
               key={t.id}
               type="button"
               aria-pressed={subTab === t.id}
-              className={`btn sm${subTab === t.id ? ' primary' : ''}`}
+              className={`category-chip${subTab === t.id ? ' active' : ''}`}
               onClick={() => setSubTab(t.id)}
             >
               {t.label}
@@ -110,7 +113,7 @@ export function DirectoryPublicTab({ features = {} }) {
         {directory.error ? (
           <LoadError message={directory.error} onRetry={directory.reload} />
         ) : directory.loading ? (
-          <p role="status" aria-live="polite" className="muted">Loading directory, resources &amp; FAQs…</p>
+          <LoadingSkeleton variant="table" label="Loading directory, resources & FAQs…" />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             {showContacts && elected.length > 0 && (
@@ -159,7 +162,7 @@ export function DirectoryPublicTab({ features = {} }) {
                       <button
                         type="button"
                         aria-pressed={resourceCat === ''}
-                        className={`btn sm${resourceCat === '' ? ' primary' : ''}`}
+                        className={`category-chip${resourceCat === '' ? ' active' : ''}`}
                         onClick={() => setResourceCat('')}
                       >
                         All Categories
@@ -169,7 +172,7 @@ export function DirectoryPublicTab({ features = {} }) {
                           key={cat}
                           type="button"
                           aria-pressed={resourceCat === cat}
-                          className={`btn sm${resourceCat === cat ? ' primary' : ''}`}
+                          className={`category-chip${resourceCat === cat ? ' active' : ''}`}
                           onClick={() => setResourceCat(cat)}
                         >
                           {cat}
@@ -179,7 +182,7 @@ export function DirectoryPublicTab({ features = {} }) {
                   )}
                 </div>
                 {data.resources.length === 0 ? (
-                  <p className="muted">No matching resources in this category.</p>
+                  <EmptyState>No matching resources in this category.</EmptyState>
                 ) : (
                   <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '.65rem' }}>
                     {data.resources.map((r) => (
@@ -194,7 +197,7 @@ export function DirectoryPublicTab({ features = {} }) {
                       >
                         <div className="between" style={{ gap: '.4rem', alignItems: 'flex-start' }}>
                           <h3 style={{ margin: 0, fontSize: '1rem', display: 'inline' }}>{r.name}</h3>
-                          <span className="badge draft" style={{ fontSize: '.72rem' }}>{r.category}</span>
+                          <span className="badge neutral" style={{ fontSize: '.72rem' }}>{r.category}</span>
                         </div>
                         {r.description && (
                           <p style={{ margin: '.35rem 0 .4rem', fontSize: '.86rem', color: '#334e68' }}>{r.description}</p>
@@ -221,7 +224,7 @@ export function DirectoryPublicTab({ features = {} }) {
                     <li key={loc.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.8rem', background: '#fff' }}>
                       <div className="between" style={{ gap: '.4rem', alignItems: 'flex-start' }}>
                         <h3 style={{ margin: 0, fontSize: '1rem', display: 'inline' }}>{loc.name}</h3>
-                        <span className="badge draft" style={{ fontSize: '.72rem' }}>{loc.category}</span>
+                        <span className="badge neutral" style={{ fontSize: '.72rem' }}>{loc.category}</span>
                       </div>
                       {loc.description && <p style={{ margin: '.35rem 0 .4rem', fontSize: '.86rem', color: '#334e68' }}>{loc.description}</p>}
                       {loc.address && <div className="muted" style={{ fontSize: '.82rem' }}>{loc.address}</div>}
@@ -255,7 +258,7 @@ export function DirectoryPublicTab({ features = {} }) {
                       {b.seat_name && <div className="muted" style={{ fontSize: '.84rem' }}>{b.seat_name}</div>}
                       {!b.is_vacant && b.member_name && <div style={{ fontSize: '.88rem', marginTop: 4 }}>{b.member_name}</div>}
                       {(b.term_start || b.term_end) && (
-                        <div className="muted" style={{ fontSize: '.78rem', marginTop: 2 }}>Term: {b.term_start || '—'} – {b.term_end || '—'}</div>
+                        <div className="muted" style={{ fontSize: '.78rem', marginTop: 2 }}>Term: {formatDateOnly(b.term_start, '—')} – {formatDateOnly(b.term_end, '—')}</div>
                       )}
                     </li>
                   ))}
@@ -285,7 +288,7 @@ export function DirectoryPublicTab({ features = {} }) {
             )}
 
             {data.contacts.length === 0 && data.faqs.length === 0 && data.resources.length === 0 && (
-              <p className="muted">No directory entries, community resources, or FAQs published yet.</p>
+              <EmptyState>No directory entries, community resources, or FAQs published yet.</EmptyState>
             )}
           </div>
         )}
@@ -380,9 +383,9 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
 
         {list.error && <LoadError message={list.error} onRetry={list.reload} />}
         {list.loading && !items.length ? (
-          <p className="muted" role="status">Loading notices…</p>
+          <LoadingSkeleton variant="table" label="Loading notices…" />
         ) : items.length === 0 ? !list.error && (
-          <p className="muted">No active notices, news, bids, or job postings right now.</p>
+          <EmptyState>No active notices, news, bids, or job postings right now.</EmptyState>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '.75rem' }}>
             {items.map((n) => {
@@ -399,13 +402,13 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
                 >
                   <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap', marginBottom: '.35rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '.45rem', flexWrap: 'wrap' }}>
-                      <span className="badge draft">{catLabels[n.category] || n.category}</span>
+                      <span className="badge neutral">{catLabels[n.category] || n.category}</span>
                       {n.is_pinned && <span className="badge" style={{ background: '#fef3c7', color: '#92400e' }}>Pinned</span>}
                       {n.department && <span className="muted" style={{ fontSize: '.82rem' }}>{n.department}</span>}
                     </div>
                     <span className="muted" style={{ fontSize: '.82rem' }}>
-                      Posted {new Date(n.publish_at).toLocaleDateString()}
-                      {n.deadline_at ? ` · Deadline: ${n.deadline_at}` : ''}
+                      Posted {formatDateOnly(n.publish_at)}
+                      {n.deadline_at ? ` · Deadline: ${formatDateOnly(n.deadline_at)}` : ''}
                     </span>
                   </div>
                   <h2 style={{ margin: '0 0 .3rem', fontSize: '1.05rem' }}>{n.title}</h2>
