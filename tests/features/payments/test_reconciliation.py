@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import uuid
 
+import pytest
 from app.db import pool
 
 
@@ -85,3 +86,11 @@ def test_reconciliation_does_not_count_rolled_over_balances_twice(admin_client):
     assert second["amount_due"] == "$80.00"
     row = _reconciliation_row(admin_client, gl)
     assert (row["billed"], row["collected"], row["outstanding"]) == ("$100.00", "$20.00", "$80.00")
+
+
+@pytest.mark.parametrize("path", ["reconciliation", "reconciliation.csv"])
+@pytest.mark.parametrize("field", ["date_from", "date_to"])
+@pytest.mark.parametrize("value", ["01/05/2027", "2027-02-30", "yesterday"])
+def test_reconciliation_needs_real_dates(admin_client, path, field, value):
+    res = admin_client.get(f"/api/payments/{path}", params={field: value})
+    assert res.status_code == 400 and field in res.json()["detail"]
