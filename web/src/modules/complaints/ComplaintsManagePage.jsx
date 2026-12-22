@@ -23,7 +23,7 @@ import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
-import { api, formatDate, formatSize, hasPermission, formatDateOnly, formatLocalDate } from '../../core/api.js';
+import { api, formatDate, formatSize, hasPermission, formatDateOnly, formatLocalDate, todayIso } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
@@ -66,7 +66,8 @@ const EMPTY_INTAKE = {
 
 const emptyNov = (me) => ({
   issuing_official: me?.username || '',
-  violation_datetime: '',
+  violation_date: '',
+  violation_time: '',
   required_action: '',
   compliance_deadline: '',
 });
@@ -337,7 +338,12 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
     try {
       const updated = await api(`/api/complaints/${selected.id}/nov`, {
         method: 'POST',
-        body: JSON.stringify(novForm),
+        body: JSON.stringify({
+          issuing_official: novForm.issuing_official,
+          violation_datetime: [novForm.violation_date, novForm.violation_time].filter(Boolean).join('T'),
+          required_action: novForm.required_action,
+          compliance_deadline: novForm.compliance_deadline,
+        }),
       });
       if (selectedIdRef.current === updated.id) {
         applyCase(updated);
@@ -845,6 +851,27 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                       data-field="issuing_official"
                     value={novForm.issuing_official}
                       onChange={(e) => setNovForm({ ...novForm, issuing_official: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    <div className="muted" style={{ fontSize: 12 }}>Date of Violation (required)</div>
+                    <input
+                      type="date"
+                      className="input"
+                      required
+                      max={todayIso()}
+                      data-field="violation_datetime"
+                      value={novForm.violation_date}
+                      onChange={(e) => setNovForm({ ...novForm, violation_date: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    <div className="muted" style={{ fontSize: 12 }}>Time of Violation (if known)</div>
+                    <input
+                      type="time"
+                      className="input"
+                      value={novForm.violation_time}
+                      onChange={(e) => setNovForm({ ...novForm, violation_time: e.target.value })}
                     />
                   </label>
                   <label>

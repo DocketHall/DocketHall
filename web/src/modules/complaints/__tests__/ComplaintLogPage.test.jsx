@@ -43,4 +43,18 @@ describe('ComplaintLogPage', () => {
     expect(screen.queryByRole('link', { name: /report\.pdf/ })).not.toBeInTheDocument();
     expect(window.location.pathname).toBe('/app/complaints-log');
   });
+
+  it.each([
+    ['2026-01-05T14:30', /^Date of Violation: Jan 5, 2026 at 2:30 PM$/],
+    ['2026-01-05', /^Date of Violation: Jan 5, 2026$/],
+    ['', null],
+  ])('shows when the violation happened: "%s"', async (happened, shown) => {
+    routes['GET /api/complaints/public-log'] = () => reply({
+      items: [{ id: 3, complaint_number: 'COM-2026-0003', status: 'notice_of_violation', conduct_description: 'x', documents: [], created_at: '2026-01-06T09:00:00Z', nov_issued_at: '2026-01-07T18:00:00Z', nov_issuing_official: 'Officer', nov_compliance_deadline: '2026-02-05', nov_violation_datetime: happened }],
+    });
+    render(<ComplaintLogPage initialId={3} />);
+    expect(await screen.findByText(/^Compliance Deadline: /)).toBeInTheDocument();
+    if (shown) expect(screen.getByText(shown)).toBeInTheDocument();
+    else expect(screen.queryByText(/Date of Violation/)).not.toBeInTheDocument();
+  });
 });

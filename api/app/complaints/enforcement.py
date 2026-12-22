@@ -21,8 +21,9 @@ import hashlib
 import hmac
 import io
 import os
+import re
 import secrets
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -33,7 +34,7 @@ from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
 from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
 from ..blog_utils import strip_image_metadata
-from ..civic_time import city_today
+from ..civic_time import city_now, city_today
 from ..storage import staged_object, validate_document_upload
 from ..db import pool
 from ..tenancy import tenant_object_key
@@ -46,6 +47,8 @@ from .helpers import *
 from .helpers import _SELECT_COLS, _hash_upload_token, _fetch_activity, _fetch_docs, _fetch_messages, _load_staff_case, _serialize_private, _serialize_public
 
 router = APIRouter()
+
+VIOLATION_TIME_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2})?")
 
 @router.post("/{complaint_id}/nov")
 def issue_notice_of_violation(
@@ -64,9 +67,18 @@ def issue_notice_of_violation(
         dl = date.fromisoformat(deadline_str)
     except ValueError:
         raise HTTPException(status_code=400, detail="Deadline must be YYYY-MM-DD")
+    happened = body.violation_datetime.strip()
+    if not VIOLATION_TIME_RE.fullmatch(happened):
+        raise HTTPException(status_code=400, detail="Enter the date of the violation, and the time if it is known")
+    try:
+        happened_at = datetime.fromisoformat(happened)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="The violation date or time is not a real one")
 
     with pool.connection() as conn:
         today = city_today(conn)
+        if happened_at > city_now(conn).replace(tzinfo=None):
+            raise HTTPException(status_code=400, detail="The violation cannot be in the future")
         if dl < today:
             raise HTTPException(status_code=400, detail="Compliance deadline cannot be in the past")
         settings = _load_complaint_settings(conn)
@@ -93,7 +105,7 @@ def issue_notice_of_violation(
                     RETURNING {}
                     """
                 ).format(sql.SQL(_SELECT_COLS)),
-                (official, body.violation_datetime.strip(), action, deadline_str, complaint_id),
+                (official, happened, action, deadline_str, complaint_id),
             ).fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="Complaint not found")

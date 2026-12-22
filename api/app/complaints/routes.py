@@ -26,7 +26,7 @@ from psycopg import sql
 
 from ..audit import record_audit
 from ..auth import has_permission, require_not_demo_mode, require_permission
-from ..civic_time import city_today
+from ..civic_time import city_timezone, city_today
 from ..db import pool
 
 logger = logging.getLogger(__name__)
@@ -345,6 +345,8 @@ def get_nov_pdf(
         if not row:
             raise HTTPException(status_code=404, detail="Complaint not found")
         code_sec = _fetch_linked_code_section(conn, row[32] if len(row) > 32 else None)
+        # The day the notice was issued, however often it is printed: the time to ask for a hearing runs from it.
+        issued = row[21].astimezone(city_timezone(conn)).date().isoformat() if row[21] else "Not issued"
 
     c = _serialize_public(row, linked_code_section=code_sec)
     title_txt = "Administrative Citation & Notice of Violation" if c["citation_amount"] else "Notice of Municipal Code Violation"
@@ -352,6 +354,7 @@ def get_nov_pdf(
         ("Property / Location", c["subject_property_address"] or "—"),
         ("Subject / Owner", c["subject_person_name"] or "—"),
         ("Ordinance Cited", c["ordinance_section"] or "—"),
+        ("Date of Violation", c["nov_violation_datetime"].replace("T", " at ") or "Not recorded"),
         ("Enforcement Stage", c["enforcement_stage"].replace("_", " ").title()),
         ("Compliance Deadline", c["nov_compliance_deadline"] or "—"),
         ("Next Reinspection", c["reinspection_date"] or "—"),
@@ -366,7 +369,7 @@ def get_nov_pdf(
         )
     body = (
         f"<h1>{esc(title_txt)}</h1>"
-        f'<p class="meta">Case Number: <strong>{esc(c["complaint_number"])}</strong> · Date Issued: {date.today().isoformat()}</p>'
+        f'<p class="meta">Case Number: <strong>{esc(c["complaint_number"])}</strong> · Date Issued: {issued}</p>'
         f"{kv_table_html(rows, caption='Case Summary')}"
         f"{code_html}"
         "<h2>Observed Violation / Conduct</h2>"
