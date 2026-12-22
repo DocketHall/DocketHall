@@ -105,6 +105,13 @@ export function formatApiError(data, fallback = 'Request failed') {
 }
 
 const REAUTH_DETAIL = /^Recent password confirmation required/i;
+let _afterWrite = null;
+
+/** Call `fn` after every write the server accepts (see unsavedChanges.js). */
+export function setAfterWrite(fn) {
+  _afterWrite = fn;
+}
+
 let _reauthHandler = null;
 let _reauthInFlight = null;
 
@@ -156,6 +163,8 @@ export async function apiFetch(path, opts = {}) {
     location.replace(`/?next=${encodeURIComponent(dest)}`);
     throw new Error('Session expired');
   }
+  const method = String(restOpts.method || 'GET').toUpperCase();
+  if (r.ok && method !== 'GET' && method !== 'HEAD') _afterWrite?.();
   return r;
 }
 
@@ -196,7 +205,9 @@ export function hasPermission(user, perm) {
 export function formatDate(iso) {
   if (!iso) return 'Never';
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(iso))) return formatDateOnly(iso);
-  return new Date(iso).toLocaleString();
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return d.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
 /**
@@ -212,7 +223,8 @@ export function formatDateOnly(value, empty = '') {
   if (!s) return empty;
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/);
   if (!m) return s;
-  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString();
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+    .toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 /**
@@ -277,7 +289,7 @@ export function categoryBadgeClass(catName, configuredCategories = []) {
   const cfg = configuredCategories.find(c => c.name === catName);
   return (cfg?.warn_on_leave || String(catName || '').toLowerCase().startsWith('finalized'))
     ? 'badge active'
-    : 'badge draft';
+    : 'badge neutral';
 }
 
 async function _downloadZipResponse(res, fallbackFilename, errorPrefix) {
@@ -321,4 +333,15 @@ export async function downloadOffsiteSnapshot(objectKey, showToast) {
   const downloaded = await _downloadZipResponse(res, fallback, 'Snapshot download failed');
   if (!downloaded) return;
   if (showToast) showToast('Snapshot downloaded', 'ok');
+}
+
+/** "$1,234.50" from a dollar amount. */
+export function formatMoney(amount) {
+  const n = Number(amount) || 0;
+  return `${n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/** Rewrites 2027-01-10 inside a sentence from the server as "Jan 10, 2027". */
+export function readableDates(text) {
+  return String(text ?? '').replace(/(?<![\w-])\d{4}-\d{2}-\d{2}(?![\w-])/g, (d) => formatDateOnly(d));
 }

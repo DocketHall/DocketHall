@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useId, useEffect, useState } from 'react';
 import SetupWizardModal from './SetupWizardModal.jsx';
 import { focusElement } from './useViewFocus.js';
 
@@ -87,16 +87,16 @@ const SECTION_GUIDES = {
     ],
   },
   'complaints-manage': {
-    title: 'Getting Started with Complaints & Code Enforcement',
+    title: 'Getting Started with 311 & Code Enforcement',
     subtitle: 'Triage resident reports, assign work orders, and track resolution.',
     steps: [
-      { bold: 'Configure Categories & Workflows:', text: 'Set complaint types and default routing under ', link: { label: 'Complaint Preferences', route: '#preferences-complaints' }, after: '.' },
+      { bold: 'Configure Categories & Workflows:', text: 'Set complaint types and default routing under ', link: { label: '311 & Code Preferences', route: '#preferences-complaints' }, after: '.' },
       { bold: 'Triage & Assign:', text: 'Open any incoming complaint to update its status, link a city code section, or create a work order.' },
-      { bold: 'Close the Loop:', text: 'Post resolution notes so residents see updates in ', link: { label: 'My Complaints', route: '#my-complaints' }, after: '.' },
+      { bold: 'Close the Loop:', text: 'Post resolution notes so residents see updates in ', link: { label: 'My Reports', route: '#my-complaints' }, after: '.' },
     ],
   },
   'preferences-complaints': {
-    title: 'Getting Started with Complaint Preferences',
+    title: 'Getting Started with 311 & Code Preferences',
     subtitle: 'Customize complaint categories, priorities, and resident intake options.',
     steps: [
       { bold: 'Define Categories:', text: 'Add or edit issue types (e.g. Code Violation, Pothole, Noise) shown on the public intake form.' },
@@ -158,7 +158,7 @@ const SECTION_GUIDES = {
     subtitle: 'Keep city contacts, departments, boards, locations, and FAQs up to date.',
     steps: [
       { bold: 'Add Key Contacts & Departments:', text: 'Populate phone numbers, emails, and office hours for public lookup.' },
-      { bold: 'Publish Common FAQs:', text: 'Add answers to frequent resident questions so both visitors and the AI Assistant can cite them.' },
+      { bold: 'Publish Common FAQs:', text: 'Add answers to frequent resident questions so both visitors and Ask City Hall can cite them.' },
     ],
   },
   'pages-manage': {
@@ -259,11 +259,11 @@ const SECTION_GUIDES = {
     title: 'Getting Started with Agenda Proposals',
     subtitle: 'Submit agenda items and supporting documents for clerk review.',
     steps: [
-      { bold: 'Submit a Proposal:', text: 'Fill out the item title, target meeting, and optional motion or fiscal impact (or ask the AI Assistant).' },
+      { bold: 'Submit a Proposal:', text: 'Fill out the item title, target meeting, and optional motion or fiscal impact (or ask the Staff Assistant).' },
       { bold: 'Track Clerk Review:', text: 'Watch your proposal status move from Pending to Accepted onto an upcoming agenda.' },
     ],
   },
-  'permit-apply': {
+  'permits-apply': {
     title: 'Getting Started with Permit Applications',
     subtitle: 'Apply online for building, zoning, electrical, or sign permits.',
     steps: [
@@ -279,15 +279,15 @@ const SECTION_GUIDES = {
     ],
   },
   'complaints-file': {
-    title: 'Getting Started with Filing a Complaint',
+    title: 'Getting Started with Filing a Code Complaint',
     subtitle: 'Report code violations, street issues, or municipal service requests.',
     steps: [
       { bold: 'Describe the Issue:', text: 'Select a category, enter the location, and attach photos if helpful.' },
-      { bold: 'Track Progress:', text: 'Follow staff updates anytime in ', link: { label: 'My Complaints', route: '#my-complaints' }, after: '.' },
+      { bold: 'Track Progress:', text: 'Follow staff updates anytime in ', link: { label: 'My Reports', route: '#my-complaints' }, after: '.' },
     ],
   },
   'my-complaints': {
-    title: 'Getting Started with My Complaints',
+    title: 'Getting Started with My Reports',
     subtitle: 'View the status and staff resolution notes for your submitted complaints.',
     steps: [
       { bold: 'Review Updates:', text: 'Check current status and any follow-up notes from city staff.' },
@@ -303,8 +303,10 @@ const SECTION_GUIDES = {
   },
 };
 
-export default function GettingStartedCard({ section, onNavigate, userRole = '' }) {
-  const canUseSetupWizard = userRole === 'admin';
+export default function GettingStartedCard({ section, onNavigate, userRole = '', setupDone = false }) {
+  const canUseSetupWizard = userRole === 'admin' && section !== 'my-account' && (!setupDone || section === 'preferences-general');
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
   const guide = SECTION_GUIDES[section];
   const storageKey = `dockethall.quickStartDismissed.${section}`;
 
@@ -314,6 +316,7 @@ export default function GettingStartedCard({ section, onNavigate, userRole = '' 
   const [wizardOpen, setWizardOpen] = useState(false);
 
   useEffect(() => {
+    setOpen(false);
     try {
       setDismissed(localStorage.getItem(storageKey) === '1');
     } catch {
@@ -321,28 +324,36 @@ export default function GettingStartedCard({ section, onNavigate, userRole = '' 
     }
   }, [storageKey]);
 
-  if (!guide || dismissed) return null;
+  // General & Branding is where admins come back to run the wizard again.
+  const canDismiss = !(canUseSetupWizard && section === 'preferences-general');
+  if (!guide || (dismissed && canDismiss)) return null;
 
   return (
-    <div className="card" style={{ background: '#f8fafc', borderColor: '#bfdbfe', marginBottom: '1rem' }}>
-      <div className="between" style={{ marginBottom: '.5rem' }}>
-        <div>
-          <strong style={{ fontSize: '1rem', color: '#1e3a8a' }}>{guide.title}</strong>
-          <div className="muted" style={{ fontSize: '.85rem' }}>{guide.subtitle}</div>
-        </div>
+    <div className={`quick-start${open ? ' open' : ''}`}>
+      <div className="quick-start-bar">
+        <button
+          type="button"
+          className="link-btn"
+          aria-expanded={open}
+          aria-controls={open ? bodyId : undefined}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <span aria-hidden="true">{open ? '▾' : '▸'}</span> {guide.title}
+        </button>
         <div className="actions">
           {canUseSetupWizard && (
             <button
               type="button"
-              className="btn sm primary"
+              className="btn sm"
               onClick={() => setWizardOpen(true)}
             >
               Setup Wizard
             </button>
           )}
-          <button
+          {canDismiss && <button
             type="button"
             className="btn sm"
+            aria-label={`Dismiss ${guide.title}`}
             onClick={() => {
               setDismissed(true);
               // The card, and this button with it, are about to go.
@@ -351,10 +362,13 @@ export default function GettingStartedCard({ section, onNavigate, userRole = '' 
             }}
           >
             Dismiss
-          </button>
+          </button>}
         </div>
       </div>
-      <ol style={{ margin: '.25rem 0 0', paddingLeft: '1.25rem', display: 'grid', gap: '.35rem', fontSize: '.9rem' }}>
+      {open && (
+      <div id={bodyId} className="quick-start-body">
+      <p className="muted" style={{ margin: '0 0 .5rem', fontSize: '.85rem' }}>{guide.subtitle}</p>
+      <ol style={{ margin: 0, paddingLeft: '1.25rem', display: 'grid', gap: '.35rem', fontSize: '.9rem' }}>
         {guide.steps.map((s, idx) => (
           <li key={idx}>
             <strong>{s.bold}</strong> {s.text}
@@ -373,6 +387,8 @@ export default function GettingStartedCard({ section, onNavigate, userRole = '' 
           </li>
         ))}
       </ol>
+      </div>
+      )}
       {canUseSetupWizard && (
         <SetupWizardModal open={wizardOpen} onClose={() => setWizardOpen(false)} onNavigate={onNavigate} />
       )}

@@ -25,15 +25,15 @@ const CITATION_VIEW_META = {
     subtitle: 'Search municipal and parking citations, record payments, and print PDF notices.',
   },
   create: {
-    title: 'Issue Municipal Citation',
+    title: 'Issue Citation',
     subtitle: 'Create a new parking or municipal code citation payable online.',
   },
   tools: {
-    title: 'Citation CSV Import & Late Fees',
+    title: 'CSV Import & Late Fees',
     subtitle: 'Bulk-import citations from CSV and apply overdue late-fee aging.',
   },
   reconciliation: {
-    title: 'Citation GL & Reconciliation',
+    title: 'GL Reconciliation',
     subtitle: 'Review collected vs. outstanding citation revenue by GL account.',
   },
 };

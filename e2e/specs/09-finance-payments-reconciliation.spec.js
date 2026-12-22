@@ -7,8 +7,8 @@ test.describe('Finance, Payments & GL Reconciliation', () => {
     await loginAsAdmin(page);
     const errors = attachErrorListeners(page);
 
-    await page.goto('/app/billing', { waitUntil: 'networkidle' });
+    await page.goto('/app/license-fees', { waitUntil: 'networkidle' });
     await expect(page.locator('h1, h2').first()).toBeVisible();
-    errors.assertClean('/app/billing');
+    errors.assertClean('/app/license-fees');
   });
 });

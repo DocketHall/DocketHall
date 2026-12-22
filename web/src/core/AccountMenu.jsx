@@ -20,7 +20,7 @@ import { ROLE_LABELS } from './api.js';
 import ServiceIcon from './ServiceIcon.jsx';
 
 function getInitials(user) {
-  const name = String(user?.full_name || user?.username || user?.email || 'U').trim();
+  const name = String(user?.full_name || [user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.username || user?.email || 'U').trim();
   const parts = name.split(/[\s.@_-]+/).filter(Boolean);
   if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
   return name.slice(0, 2).toUpperCase();
@@ -35,6 +35,7 @@ export default function AccountMenu({
   onRegister,
   onSignOut,
   onChangePassword,
+  onNavigate,
   inWorkspace = false,
 }) {
   const [open, setOpen] = useState(false);
@@ -73,15 +74,23 @@ export default function AccountMenu({
           <a className="btn sm pill" href="/">Sign In</a>
         )}
         {onRegister && (
-          <button type="button" className="btn sm pill primary" onClick={onRegister}>Create Account</button>
+          <button type="button" className="btn sm pill primary header-register" onClick={onRegister}>Create Account</button>
         )}
       </div>
     );
   }
 
-  const displayName = me.full_name || me.username || 'Account';
+  const displayName = me.full_name || [me.first_name, me.last_name].filter(Boolean).join(' ') || me.username || 'Account';
   const roleLabel = ROLE_LABELS[me.role] || me.role || '';
   const isStaff = Boolean(me.role && me.role !== 'applicant' && me.role !== 'read_only');
+
+  // Inside the workspace, change section in place instead of reloading the app.
+  const go = (section) => (e) => {
+    setOpen(false);
+    if (!onNavigate || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    onNavigate(section);
+  };
 
   return (
     <div
@@ -102,7 +111,7 @@ export default function AccountMenu({
         onClick={() => setOpen((v) => !v)}
       >
         <span className="account-avatar" aria-hidden="true">{getInitials(me)}</span>
-        <span>{me.username}</span>{' '}
+        <span className="account-menu-name">{inWorkspace ? displayName : me.username}</span>{' '}
         <span className="sr-only">(Account menu)</span>
       </button>
 
@@ -114,22 +123,29 @@ export default function AccountMenu({
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '.15rem' }}>
-            <a className="account-menu-item" href="/app#my-account" onClick={() => setOpen(false)}>
+            <a className="account-menu-item" href="/app/my-account" onClick={go('my-account')}>
               <ServiceIcon id="account" size={16} />
               <span>My Account</span>
             </a>
-            <a className="account-menu-item" href="/app#my-permits" onClick={() => setOpen(false)}>
+            <a className="account-menu-item" href="/app/my-permits" onClick={go('my-permits')}>
               <ServiceIcon id="permits" size={16} />
               <span>My Permits</span>
             </a>
             {inWorkspace ? (
-              <a className="account-menu-item" href="/" onClick={() => setOpen(false)}>
-                View Public Storefront
-              </a>
+              <>
+                <a className="account-menu-item" href="/app/help" onClick={go('help')}>
+                  <ServiceIcon id="help" size={16} />
+                  <span>Help &amp; Docs</span>
+                </a>
+                <a className="account-menu-item" href="/" onClick={() => setOpen(false)}>
+                  <ServiceIcon id="pages" size={16} />
+                  <span>View Public Website</span>
+                </a>
+              </>
             ) : (
               <a className="account-menu-item" href="/app" onClick={() => setOpen(false)}>
                 <ServiceIcon id="workspace" size={16} />
-                <span>{isStaff ? 'Go to Staff Workspace' : 'Go to Workspace'}</span>
+                <span>{isStaff ? 'Staff Workspace' : 'My Workspace'}</span>
               </a>
             )}
             {onChangePassword && (

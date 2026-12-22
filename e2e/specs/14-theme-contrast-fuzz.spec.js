@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 import { auditCompositedContrast } from '../fixtures/axOracle.js';
 
 const EVIDENCE_DIR = process.env.A11Y_EVIDENCE_DIR || path.resolve(process.cwd(), 'test-results/a11y');
-const CONTRAST_ROUTES = ['/', '/portal', '/agendas', '/permits', '/records', '/notices', '/pages/accessibility-statement'];
+const CONTRAST_ROUTES = ['/', '/agendas', '/permits', '/records', '/notices', '/pages/accessibility-statement'];
 
 function recordEvidence(name, payload) {
   try {

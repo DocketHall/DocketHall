@@ -32,7 +32,7 @@ export async function resolveActionItems(keys) {
 export const CATEGORY_LABELS = {
   permits: 'Permits',
   agendas: 'Agendas',
-  complaints: '311 & Complaints',
+  complaints: '311 & Code Enforcement',
   calendar: 'Calendar',
   records: 'Records / FOIA',
   forms: 'Forms',

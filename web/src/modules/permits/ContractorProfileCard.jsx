@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useRecordForm } from './useRecordForm.js';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -128,7 +129,7 @@ export default function ContractorProfileCard({ userEmail = '' }) {
     return (
       <div className="card">
         <h2 style={{ marginTop: 0 }}>My Contractor Registration</h2>
-        <p className="muted">Loading contractor profile…</p>
+        <LoadingSkeleton variant="table" label="Loading contractor profile…" />
       </div>
     );
   }

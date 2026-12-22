@@ -203,7 +203,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         import math
         from fastapi import HTTPException
         from ..auth import has_permission
-        from ..payments.bills import apply_bill_payment
+        from ..payments.bills import apply_bill_payment, bill_ledger_route
         from ..registry import is_module_enabled
         ref = str(args["reference_number"]).strip()
         existing = conn.execute(
@@ -242,7 +242,7 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
             return {"ok": False, "error": str(exc.detail)}, None
         if not row:
             return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
-        route = "/app/utilities-manage" if row[2] == "utility" else "/app/billing-manage"
+        route = f"/app/{bill_ledger_route(row[2])}"
         return (
             {"ok": True, "bill_id": row[0], "reference_number": row[1], "payment_status": row[10], "amount_paid": row[19]},
             {"tool": name, "summary": f"Recorded ${amt} payment on {row[1]} ({row[4]})", "route": route},

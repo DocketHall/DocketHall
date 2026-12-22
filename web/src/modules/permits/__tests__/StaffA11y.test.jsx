@@ -12,6 +12,7 @@ vi.mock('../../../core/api.js', async (importOriginal) => ({
   api: (...args) => mockApi(...args),
   todayIso: () => '2026-11-21',
   formatDate: (v) => v,
+  formatDateOnly: (v) => v,
 }));
 
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => vi.fn() }));

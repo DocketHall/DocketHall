@@ -5,7 +5,8 @@ import PermitsReviewPage from '../PermitsReviewPage.jsx';
 
 const mockApi = vi.fn();
 
-vi.mock('../../../core/api.js', () => ({
+vi.mock('../../../core/api.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   api: (...args) => mockApi(...args),
   formatDate: (d) => d || '—',
   formatSize: (n) => `${n} B`,

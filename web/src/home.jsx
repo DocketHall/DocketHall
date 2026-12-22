@@ -19,6 +19,8 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import BusyButton from './core/BusyButton.jsx';
 import { setSectionTitle } from './core/pageTitle.js';
 import { createRoot } from 'react-dom/client';
+import ModalHeader from './core/ModalHeader.jsx';
+import LoadingSkeleton from './core/LoadingSkeleton.jsx';
 import '../app.css';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
 import { formatApiError } from './core/api.js';
@@ -79,9 +81,9 @@ const TAB_DEFS = [
   },
   {
     id: 'complaints',
-    label: 'Complaints',
-    description: 'View the public Complaint Log Book or file a complaint at no cost (no account required).',
-    actionLabel: 'Open Complaints →',
+    label: 'Report an Issue',
+    description: 'Request a city service, such as a pothole or streetlight repair, or file a code complaint. No account required.',
+    actionLabel: 'Report an Issue →',
   },
   {
     id: 'calendar',
@@ -269,6 +271,7 @@ function PublicHomePage() {
   const [signOutError, setSignOutError] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
   const [activeItemSlug, setActiveItemSlug] = useState('');
+  const [notFound, setNotFound] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [routeAnnouncement, setRouteAnnouncement] = useState('');
   const mainRef = useRef(null);
@@ -395,6 +398,8 @@ function PublicHomePage() {
         } else {
           setActiveTab('overview');
           setActiveItemSlug('');
+          // An old #hash link falls back to the home page; an unknown address says so.
+          setNotFound(!parsed.fromHash && parsed.tab !== 'overview');
         }
       })
       .catch(() => { setEnabledModules([]); setPublicFeatures({}); setCatalogState('error'); });
@@ -403,6 +408,7 @@ function PublicHomePage() {
 
   useEffect(() => {
     const onRoute = () => {
+      setNotFound(false);
       const parsed = parsePublicLocation(location.pathname, location.hash);
       if (!parsed.tab || parsed.tab === 'overview') {
         setActiveTab('overview');
@@ -479,6 +485,7 @@ function PublicHomePage() {
   }
 
   const activeTabHeading = useMemo(() => {
+    if (notFound) return 'Page not found';
     if (activeTab === 'overview') return '';
     const activeTabMeta = visibleTabs.find((vt) => vt.id === activeTab);
     if (activeTabMeta?.label) return activeTabMeta.label;
@@ -490,7 +497,7 @@ function PublicHomePage() {
       citations: 'Pay or Contest Citation',
     };
     return fallbackMap[activeTab] || '';
-  }, [activeTab, visibleTabs]);
+  }, [activeTab, visibleTabs, notFound]);
 
   useEffect(() => {
     const cityTitle = (branding?.city_title || '').trim();
@@ -510,6 +517,7 @@ function PublicHomePage() {
 
   function selectTab(tabId, slug = '') {
     if (tabId !== 'overview' && !isPublicTabAllowed(tabId, enabledModules, publicFeatures)) return;
+    setNotFound(false);
     setActiveTab(tabId);
     setActiveItemSlug(slug || '');
     const targetPath = tabId === 'overview'
@@ -584,7 +592,7 @@ function PublicHomePage() {
       >
         {me && <ActionGavel me={me} />}
       </PublicHeader>
-      {signOutError && <div className="msg error" role="alert" style={{ margin: '.75rem 1rem' }}>{signOutError}</div>}
+      {signOutError && <div className="error-msg" role="alert" style={{ margin: '.75rem 1rem' }}>{signOutError}</div>}
       <HeaderSearchOverlay
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
@@ -649,7 +657,7 @@ function PublicHomePage() {
           <div
             role={verifyBanner.ok ? 'status' : 'alert'}
             style={{
-              maxWidth: 1180,
+              maxWidth: 'var(--cd-container-max, 1200px)',
               margin: '1rem auto 0',
               padding: '.75rem 1rem',
               borderRadius: 8,
@@ -668,7 +676,7 @@ function PublicHomePage() {
             </button>
           </div>
         )}
-        {enabledModules !== null && visibleTabs.length > 0 && activeTab === 'overview' && branding.has_hero_image && (
+        {enabledModules !== null && visibleTabs.length > 0 && activeTab === 'overview' && !notFound && branding.has_hero_image && (
           <section
             className="hero-banner"
             aria-label="City welcome banner"
@@ -714,7 +722,7 @@ function PublicHomePage() {
           </section>
         )}
 
-        <div style={{ maxWidth: 1180, margin: '0 auto', padding: '1.25rem 1.25rem 5rem' }}>
+        <div style={{ maxWidth: 'var(--cd-container-max, 1200px)', margin: '0 auto', padding: '1.25rem 1.25rem 5rem' }}>
         {me?.is_default_password && (
           <div
             className="banner show"
@@ -744,6 +752,15 @@ function PublicHomePage() {
                 ? 'City services could not be loaded. Please refresh the page to try again.'
                 : 'No public modules are currently enabled. Please sign in to access administration.'}
             </p>
+          </div>
+        ) : notFound ? (
+          <div className="card">
+            <h1 style={{ marginTop: 0 }}>Page not found</h1>
+            <p>The page you asked for does not exist, or this service is not offered here. Check the address, or start from the list of city services.</p>
+            <div className="actions">
+              <button type="button" className="btn primary" onClick={() => selectTab('overview')}>All Public Services</button>
+              <button type="button" className="btn" onClick={() => setSearchOpen(true)}>Search</button>
+            </div>
           </div>
         ) : activeTab === 'overview' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -793,7 +810,7 @@ function PublicHomePage() {
                     { id: 'agendas', label: 'View Agendas' },
                     { id: 'codification', label: 'City Code' },
                   ]
-                    .filter((item) => visibleTabs.some((t) => t.id === item.id))
+                    .filter((item) => visibleTabs.some((t) => t.id === item.id || (item.id === 'pay' && ['utilities', 'citations'].includes(t.id))))
                     .map((item) => (
                       <button
                         key={item.id}
@@ -876,7 +893,6 @@ function PublicHomePage() {
                     aria-pressed={serviceCategory === cat.id}
                     onClick={() => setServiceCategory(cat.id)}
                   >
-                    {serviceCategory === cat.id && <span aria-hidden="true">&#10003;</span>}
                     <span>{cat.label}</span>
                   </button>
                 ))}
@@ -965,7 +981,7 @@ function PublicHomePage() {
                   e.preventDefault();
                   selectTab('overview');
                 }}
-                style={{ fontSize: '.92rem', fontWeight: 500, color: 'var(--cd-primary)', textDecoration: 'none' }}
+                className="page-back-link"
               >
                 <span aria-hidden="true">← </span>{t('← All Public Services').replace(/^←\s*/, '')}
               </a>
@@ -973,7 +989,7 @@ function PublicHomePage() {
             {activeTabHeading && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem' }}>
                 <ServiceIcon id={activeTab} size={22} badge />
-                <h1 style={{ margin: 0, fontSize: '1.5rem' }}>{activeTabHeading}</h1>
+                <h1 style={{ margin: 0, fontSize: '1.75rem' }}>{activeTabHeading}</h1>
               </div>
             )}
             {activeTab === 'agendas' && (
@@ -1057,22 +1073,10 @@ function PublicHomePage() {
         <ModalDialog
           ariaLabelledBy="home-edit-modal-title"
           onClose={() => setHomeEditOpen(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 120,
-            background: 'rgba(15, 23, 42, .45)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem',
-          }}
+          className="modal-backdrop"
         >
-          <div className="card" style={{ width: '100%', maxWidth: 680, maxHeight: '90vh', overflowY: 'auto', marginBottom: 0 }}>
-            <div className="between" style={{ marginBottom: '.75rem' }}>
-              <h2 id="home-edit-modal-title" style={{ margin: 0 }}>Edit Public Portal Custom Page Text</h2>
-              <button type="button" className="btn sm" onClick={() => setHomeEditOpen(false)}>Close</button>
-            </div>
+          <div className="modal-card md">
+            <ModalHeader id="home-edit-modal-title" onClose={() => setHomeEditOpen(false)}>Edit Public Portal Custom Page Text</ModalHeader>
             <form onSubmit={saveHomeText}>
               <div className="field" style={{ marginBottom: '.75rem' }}>
                 <label htmlFor="home-edit-heading">Portal Welcome Heading (blank uses default)</label>
@@ -1084,7 +1088,7 @@ function PublicHomePage() {
                 />
               </div>
               <div style={{ marginBottom: '.75rem' }}>
-                <Suspense fallback={<p className="muted">Loading editor…</p>}>
+                <Suspense fallback={<LoadingSkeleton variant="table" label="Loading editor…" />}>
                   <RichTextEditor
                     id="home-edit-intro"
                     label="Custom Page Text (supports headings, bold, text colors, lists, callouts, and links)"

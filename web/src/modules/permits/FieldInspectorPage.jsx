@@ -17,7 +17,8 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { handleTabListKeyDown } from '../../core/a11y.js';
-import { INSPECTOR_DRAFTS_KEY_PREFIX, api, todayIso } from '../../core/api.js';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import { INSPECTOR_DRAFTS_KEY_PREFIX, api, todayIso, formatDateOnly } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { inspectorScope } from '../../core/fieldWork.js';
 import { useToast } from '../../core/toast.jsx';
@@ -643,7 +644,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
   const activePhotos = activeIns ? pendingPhotos.filter((p) => p.inspectionId === activeIns.id) : [];
 
   return (
-    <section ref={keepRef} id="section-field-inspector" style={{ maxWidth: 920, margin: '0 auto' }}>
+    <section ref={keepRef} id="section-field-inspector" className="page-narrow">
       <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
         <div>
           <h1 style={{ margin: 0 }}>Field Inspector Mode</h1>
@@ -799,7 +800,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                         <div>
                           <strong>{m ? `#${m.idx} ` : ''}{ins.inspection_type}</strong> — {ins.property_address || ins.permit_number}
                           <div className="muted" style={{ fontSize: '.8rem' }}>
-                            {ins.scheduled_date || 'Unscheduled'}{m ? ` · GPS: ${m.lat.toFixed(5)}, ${m.lng.toFixed(5)}` : ' · No parcel GPS coordinates'}
+                            {formatDateOnly(ins.scheduled_date, 'Unscheduled')}{m ? ` · GPS: ${m.lat.toFixed(5)}, ${m.lng.toFixed(5)}` : ' · No parcel GPS coordinates'}
                           </div>
                         </div>
                         <button
@@ -818,7 +819,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
               </div>
             );
           })() : loading && !queue.length ? (
-            <p role="status" aria-live="polite" className="muted">Loading inspections…</p>
+            <LoadingSkeleton variant="table" label="Loading inspections…" />
           ) : !filteredQueue.length ? (
             <p className="muted" style={{ margin: 0 }}>No inspections match this queue view.</p>
           ) : (
@@ -847,7 +848,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                         {ins.inspection_type} — {ins.property_address || ins.permit_number}
                       </div>
                       <div className="muted" style={{ fontSize: '.85rem', marginTop: '.15rem' }}>
-                        Permit {ins.permit_number} · {ins.scheduled_date || 'Unscheduled'}
+                        Permit {ins.permit_number} · {formatDateOnly(ins.scheduled_date, 'Unscheduled')}
                         {ins.requested_window ? ` (${ins.requested_window})` : ''}
                         {ins.inspector ? ` · Inspector: ${ins.inspector}` : ''}
                       </div>
@@ -878,11 +879,11 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
           <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem' }}>
             <div>
               <button type="button" className="btn sm" onClick={() => setSelectedId(null)} style={{ marginBottom: '.4rem' }}>
-                ← Back to Queue
+                <span aria-hidden="true">←</span> Back to Queue
               </button>
               <h2 ref={headingRef} tabIndex={-1} style={{ margin: 0 }}>{activeIns.inspection_type}</h2>
               <div className="muted" style={{ fontSize: '.88rem' }}>
-                {activeIns.property_address} · Permit {activeIns.permit_number} · {activeIns.scheduled_date || 'Unscheduled'}
+                {activeIns.property_address} · Permit {activeIns.permit_number} · {formatDateOnly(activeIns.scheduled_date, 'Unscheduled')}
               </div>
             </div>
             <span className="badge">{activeIns.result}</span>

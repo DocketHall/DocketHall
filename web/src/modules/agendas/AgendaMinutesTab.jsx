@@ -17,8 +17,10 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
-import { api } from '../../core/api.js';
+import { api, formatDateOnly } from '../../core/api.js';
 import LoadError from './LoadError.jsx';
 import { itemMinutes, rollCallRows, trimmed, voteChange } from './rollCall.js';
 import { useRecordEdits } from './useRecordEdits.js';
@@ -223,7 +225,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
   async function openSendForApprovalModal() {
     setSendModalOpen(true);
     setSendErr(null);
-    const datePart = agenda.meeting_date ? ` (${agenda.meeting_date})` : '';
+    const datePart = agenda.meeting_date ? ` (${formatDateOnly(agenda.meeting_date)})` : '';
     setSendTitle(`Approve Minutes — ${agenda.title}${datePart}`);
     setSendMotion(`Approve the minutes of ${agenda.title}${datePart} as presented.`);
     setMsg({ text: '', isError: false });
@@ -507,7 +509,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
                   >
                     {targetAgendas.map((a) => (
                       <option key={a.id} value={String(a.id)}>
-                        {a.title}{a.meeting_date ? ` (${a.meeting_date})` : ''}{a.status ? ` — ${a.status}` : ''}
+                        {a.title}{a.meeting_date ? ` (${formatDateOnly(a.meeting_date)})` : ''}{a.status ? ` — ${a.status}` : ''}
                       </option>
                     ))}
                   </select>
@@ -562,10 +564,10 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
           {ordinancesErr ? (
             <LoadError message={ordinancesErr} onRetry={loadOrdinances} />
           ) : !ordinances.length ? (
-            <p className="muted" style={{ margin: 0 }}>No ordinances or resolutions recorded yet.</p>
+            <EmptyState>No ordinances or resolutions recorded yet.</EmptyState>
           ) : (
             <div role="region" tabIndex={0} aria-label="Ordinance & Resolution Passage History" style={{ overflowX: 'auto' }}>
-            <table aria-label="Ordinance & Resolution Passage History">
+            <DataTable aria-label="Ordinance & Resolution Passage History">
               <thead>
                 <tr><th scope="col">Ord / Res #</th><th scope="col">Title</th><th scope="col">Meeting</th><th scope="col">Motion / Second</th><th scope="col">Vote</th><th scope="col">Action</th></tr>
               </thead>
@@ -574,14 +576,14 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
                   <tr key={o.item_id}>
                     <td><strong>{o.ordinance_number || '—'}</strong></td>
                     <td>{o.title}</td>
-                    <td>{o.meeting_date || '—'} · {o.body}</td>
+                    <td>{formatDateOnly(o.meeting_date, '—')} · {o.body}</td>
                     <td>{[o.minutes_motion_by, o.minutes_second_by].filter(Boolean).join(' / ') || '—'}</td>
                     <td>{o.minutes_vote || '—'}</td>
                     <td><span className="badge">{o.minutes_action || 'Pending'}</span></td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
             </div>
           )}
         </div>

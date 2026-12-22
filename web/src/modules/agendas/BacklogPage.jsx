@@ -17,8 +17,10 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
-import { api, formatSize, todayIso } from '../../core/api.js';
+import { api, formatSize, todayIso, formatDateOnly } from '../../core/api.js';
 import { InlineEditable } from '../../core/InlineEditable.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
@@ -449,9 +451,9 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
 
         {!loaded ? (loadErr
           ? <LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} />
-          : <p className="muted" role="status">Loading…</p>
+          : <LoadingSkeleton variant="table" label="Loading…" />
         ) : !filteredItems.length ? (
-          <p className="muted">No matching todos or backlog items.</p>
+          <EmptyState>No matching todos or backlog items.</EmptyState>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '.75rem' }}>
             {filteredItems.map(it => {
@@ -496,7 +498,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                         <span className={`badge ${isDone ? 'active' : (isDue ? 'disabled' : 'draft')}`}>
                           {isDone ? 'Done' : (isDue ? 'Due' : 'Open')}
                         </span>
-                        <span className="badge draft">{recurrenceLabel(it)}</span>
+                        <span className="badge neutral">{recurrenceLabel(it)}</span>
                         {it.target_body && <span className="badge text">{it.target_body}</span>}
                         <span className="badge" style={{ background: '#f1f5f9', color: '#334155', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                           <span>Folder:</span>
@@ -511,7 +513,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                             }}
                           />
                         </span>
-                        {it.target_date && <span className="muted" style={{ fontSize: '.84rem' }}>Due: {it.target_date}</span>}
+                        {it.target_date && <span className="muted" style={{ fontSize: '.84rem' }}>Due: {formatDateOnly(it.target_date)}</span>}
                         {it.assigned_to && <span className="muted" style={{ fontSize: '.84rem' }}>Assigned: {it.assigned_to}</span>}
                         {it.section && <span className="muted" style={{ fontSize: '.84rem' }}>Section: {it.section}</span>}
                       </div>
@@ -561,7 +563,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                             <optgroup label={it.recurrence && it.recurrence !== 'none' ? 'Add Instance to…' : 'Move to…'}>
                               {agendas.map(a => (
                                 <option key={`m-${a.id}`} value={`move:${a.id}`}>
-                                  {a.meeting_date ? `${a.title} (${a.meeting_date})` : a.title}
+                                  {a.meeting_date ? `${a.title} (${formatDateOnly(a.meeting_date)})` : a.title}
                                 </option>
                               ))}
                             </optgroup>
@@ -569,7 +571,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                               <optgroup label="Copy to (keep in backlog)…">
                                 {agendas.map(a => (
                                   <option key={`c-${a.id}`} value={`copy:${a.id}`}>
-                                    {a.meeting_date ? `${a.title} (${a.meeting_date})` : a.title}
+                                    {a.meeting_date ? `${a.title} (${formatDateOnly(a.meeting_date)})` : a.title}
                                   </option>
                                 ))}
                               </optgroup>

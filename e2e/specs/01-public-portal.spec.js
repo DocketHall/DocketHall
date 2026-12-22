@@ -7,7 +7,7 @@ test.describe('Public Portal, Search & Multilingual UI', () => {
       allowedConsolePatterns: [/status of 401 \(Unauthorized\)/],
     });
 
-    for (const route of ['/', '/portal', '/code', '/blog', '/calendar', '/directory']) {
+    for (const route of ['/', '/permits', '/code', '/blog', '/calendar', '/directory']) {
       errors.reset();
       const res = await page.goto(route, { waitUntil: 'networkidle' });
       expect(res?.status()).toBeLessThan(500);

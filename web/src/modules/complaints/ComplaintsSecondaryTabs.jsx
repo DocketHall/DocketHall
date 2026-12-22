@@ -18,7 +18,11 @@
 
 import React from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import { api } from '../../core/api.js';
+import DataTable from '../../core/DataTable.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
+import { formatStatusLabel } from '../../core/StatusBadge.jsx';
+import { api, formatDateOnly } from '../../core/api.js';
 import { LoadError } from '../records/shared/ListStatus.jsx';
 import { useOrdinancePresets } from './useOrdinancePresets.js';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -28,16 +32,16 @@ import { holdFocus } from '../agendas/holdFocus.js';
 export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast }) {
   return (
         <div className="card">
-          <h2 style={{ marginTop: 0, fontSize: '1.1rem' }}>Public Works &amp; 311 Work Orders ({woList.length})</h2>
+          <h2 style={{ marginTop: 0 }}>Public Works &amp; 311 Work Orders ({woList.length})</h2>
           <p className="muted" style={{ marginTop: 0, fontSize: '.84rem' }}>Changing a work order&rsquo;s status saves at once.</p>
           {list.error && <LoadError message={list.error} onRetry={list.reload} />}
           {list.loading && !woList.length ? (
-            <p className="muted" role="status" style={{ margin: 0 }}>Loading work orders…</p>
+            <LoadingSkeleton variant="table" label="Loading work orders…" />
           ) : !woList.length ? !list.error && (
-            <p className="muted" style={{ margin: 0 }}>No Public Works work orders yet.</p>
+            <EmptyState>No Public Works work orders yet.</EmptyState>
           ) : (
             <div role="region" tabIndex={0} aria-label="Public Works & 311 Work Orders" style={{ overflowX: 'auto' }}>
-            <table aria-label="Public Works & 311 Work Orders" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <DataTable aria-label="Public Works & 311 Work Orders" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
                   <th scope="col" style={{ padding: 6 }}>WO #</th>
@@ -114,7 +118,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
             </div>
           )}
         </div>
@@ -125,15 +129,15 @@ export function ReinspectionQueueTab({ list, onOpen }) {
   const reinspQueue = list.items;
   return (
         <div className="card">
-          <h2 style={{ marginTop: 0, fontSize: '1.1rem' }}>Reinspection &amp; NOV Compliance Queue</h2>
+          <h2 style={{ marginTop: 0 }}>Reinspection &amp; NOV Compliance Queue</h2>
           {list.error && <LoadError message={list.error} onRetry={list.reload} />}
           {list.loading && !reinspQueue.length ? (
-            <p className="muted" role="status" style={{ margin: 0 }}>Loading the reinspection queue…</p>
+            <LoadingSkeleton variant="table" label="Loading the reinspection queue…" />
           ) : reinspQueue.length === 0 ? !list.error && (
-            <p className="muted" style={{ margin: 0 }}>No open cases with scheduled reinspections or NOV deadlines.</p>
+            <EmptyState>No open cases with scheduled reinspections or NOV deadlines.</EmptyState>
           ) : (
             <div role="region" tabIndex={0} aria-label="Reinspection & NOV Compliance Queue" style={{ overflowX: 'auto' }}>
-            <table aria-label="Reinspection & NOV Compliance Queue" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <DataTable aria-label="Reinspection & NOV Compliance Queue" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
                   <th scope="col" style={{ padding: '6px' }}>Case #</th>
@@ -152,9 +156,9 @@ export function ReinspectionQueueTab({ list, onOpen }) {
                       {rq.is_overdue && <span className="badge disabled" style={{ marginLeft: 6 }}>Overdue</span>}
                     </td>
                     <td style={{ padding: '6px' }}>{rq.subject_property_address || '—'}</td>
-                    <td style={{ padding: '6px' }}><span className="badge draft">{rq.enforcement_stage.replace('_', ' ')}</span></td>
-                    <td style={{ padding: '6px' }}>{rq.reinspection_date || '—'}</td>
-                    <td style={{ padding: '6px' }}>{rq.nov_compliance_deadline || '—'}</td>
+                    <td style={{ padding: '6px' }}><span className="badge neutral">{formatStatusLabel(rq.enforcement_stage)}</span></td>
+                    <td style={{ padding: '6px' }}>{formatDateOnly(rq.reinspection_date, '—')}</td>
+                    <td style={{ padding: '6px' }}>{formatDateOnly(rq.nov_compliance_deadline, '—')}</td>
                     <td style={{ padding: '6px' }}>
                       <button
                         type="button"
@@ -168,7 +172,7 @@ export function ReinspectionQueueTab({ list, onOpen }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
             </div>
           )}
         </div>
@@ -179,7 +183,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
   const presets = useOrdinancePresets();
   return (
         <form className="card" onSubmit={handleLogOral} style={{ display: 'grid', gap: 10 }}>
-          <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Log Oral, Anonymous, or Written Complaint</h2>
+          <h2 style={{ margin: 0 }}>Log Oral, Anonymous, or Written Complaint</h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 10 }}>
             <label>
               <div className="muted" style={{ fontSize: 12 }}>Intake Channel</div>

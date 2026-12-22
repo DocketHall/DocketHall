@@ -17,8 +17,11 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import ModalHeader from '../../core/ModalHeader.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
-import { api, todayIso } from '../../core/api.js';
+import { api, todayIso, formatDateOnly } from '../../core/api.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -94,10 +97,10 @@ function RecordInspectionDialog({ program, onClose, onSaved }) {
     <ModalDialog
       onClose={onClose}
       ariaLabelledBy="record-inspection-title"
-      style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(15, 23, 42, 0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
+      className="modal-backdrop"
     >
-      <form className="card" style={{ width: '100%', maxWidth: 480, margin: 0 }} onSubmit={submit}>
-        <h2 id="record-inspection-title" style={{ marginTop: 0 }}>Record Inspection</h2>
+      <form className="modal-card md" onSubmit={submit}>
+        <ModalHeader id="record-inspection-title" onClose={onClose}>Record Inspection</ModalHeader>
         <p className="muted" style={{ marginTop: 0 }}>{program.program_type} — {program.property_address}</p>
         <div className="field" style={{ marginBottom: '.65rem' }}>
           <label htmlFor="record-inspection-result">Result (required)</label>
@@ -224,7 +227,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
     <section ref={keepRef} id="section-compliance-programs">
       <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
         <div>
-          <h1 style={{ margin: 0 }}>Rental &amp; Fire Recurring Compliance Programs</h1>
+          <h1 style={{ margin: 0 }}>Rental &amp; Fire Compliance</h1>
           <p className="muted" style={{ margin: '.2rem 0 0' }}>
             Track recurring Rental Housing, Short-Term Rental (STR), Commercial Fire, and Backflow/FOG inspection cycles with automatic next-due dates and Compliance Certificates.
           </p>
@@ -388,10 +391,10 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
             <button type="button" className="btn sm" onClick={() => load().then(() => setLoadError('')).catch((e) => setLoadError(e.message))}>Try Again</button>
           </div>
         ) : items.length === 0 ? (
-          <p className="muted">No compliance programs match your filter.</p>
+          <EmptyState>No compliance programs match your filter.</EmptyState>
         ) : (
           <div role="region" tabIndex={0} aria-label="Registered Compliance Properties" style={{ overflowX: 'auto' }}>
-          <table aria-label="Registered Compliance Properties">
+          <DataTable aria-label="Registered Compliance Properties">
             <thead>
               <tr>
                 <th scope="col">Property &amp; Program</th>
@@ -406,7 +409,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                 <tr key={p.id}>
                   <td>
                     <div><strong>{p.property_address}</strong> ({p.unit_count} unit{p.unit_count === 1 ? '' : 's'})</div>
-                    <span className="badge draft">{p.program_type}</span>
+                    <span className="badge neutral">{p.program_type}</span>
                     {p.parcel_id && <span className="muted" style={{ fontSize: '.8rem', marginLeft: '.4rem' }}>Parcel {p.parcel_id}</span>}
                   </td>
                   <td style={{ fontSize: '.83rem' }}>
@@ -414,7 +417,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                     {p.local_agent_name && <div className="muted">Agent: {p.local_agent_name} {p.local_agent_phone}</div>}
                   </td>
                   <td style={{ fontSize: '.83rem' }}>
-                    <div>Next Due: <strong>{p.next_inspection_date || '—'}</strong> ({p.cycle_months}m)</div>
+                    <div>Next Due: <strong>{formatDateOnly(p.next_inspection_date, '—')}</strong> ({p.cycle_months}m)</div>
                     <div>
                       {p.due_status === 'overdue' && <span className="badge disabled">Overdue ({Math.abs(p.days_until_due)}d)</span>}
                       {p.due_status === 'due_soon' && <span className="badge draft">Due in {p.days_until_due}d</span>}
@@ -425,7 +428,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                     </div>
                   </td>
                   <td style={{ fontSize: '.83rem' }}>
-                    <div>{p.last_result} {p.last_inspected_date ? `(${p.last_inspected_date})` : ''}</div>
+                    <div>{p.last_result} {p.last_inspected_date ? `(${formatDateOnly(p.last_inspected_date)})` : ''}</div>
                     {p.certificate_number && (
                       <a href={`/api/permits/compliance-programs/${p.id}/certificate`} target="_blank" rel="noreferrer">
                         Cert {p.certificate_number} PDF
@@ -472,7 +475,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
           </div>
         )}
       </div>

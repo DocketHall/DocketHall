@@ -18,6 +18,9 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, formatApiError, formatDate, formatDateOnly, formatTime12h } from '../core/api.js';
+import DataTable from '../core/DataTable.jsx';
+import LoadingSkeleton from '../core/LoadingSkeleton.jsx';
+import EmptyState from '../core/EmptyState.jsx';
 import { safeHttpUrl } from '../core/safeUrl.js';
 import { loadKnownContact } from '../core/contactPrefill.js';
 import { scrollBehavior } from '../core/a11y.js';
@@ -267,18 +270,18 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
             </div>
           </div>
           {loading ? (
-            <p className="muted" role="status">Loading agendas…</p>
+            <LoadingSkeleton variant="table" label="Loading agendas…" />
           ) : loadErr ? (
             <div role="alert">
               <p style={{ color: '#b91c1c', margin: '0 0 .5rem' }}>{loadErr}</p>
               <button type="button" className="btn sm" onClick={loadAgendas}>Try Again</button>
             </div>
           ) : !filtered.length ? (
-            <p className="muted" role="status">No finalized agendas are currently published.</p>
+            <EmptyState role="status">No finalized agendas are currently published.</EmptyState>
           ) : (
             <>
             <div role="region" tabIndex={0} aria-label="Published meeting agendas and minutes" style={{ overflowX: 'auto' }}>
-            <table>
+            <DataTable>
               <caption className="sr-only">Published meeting agendas and minutes</caption>
               <thead>
                 <tr><th scope="col">Meeting</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Documents</th></tr>
@@ -293,7 +296,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                   )}
                 </td>
                 <td>{a.body || '—'}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{a.meeting_date || '—'}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{formatDateOnly(a.meeting_date, '—')}</td>
                 <td>{a.meeting_time ? formatTime12h(a.meeting_time) : '—'}</td>
                 <td>{a.item_count}</td>
                 <td>
@@ -354,7 +357,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
             </div>
         <Pagination
           page={pg.page}
@@ -466,7 +469,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
             </div>
           </div>
           {detailLoading ? (
-            <p className="muted" role="status">Loading agenda items…</p>
+            <LoadingSkeleton variant="table" label="Loading agenda items…" />
           ) : !agendaDetail ? (
             <div role="alert">
               <p style={{ color: '#b91c1c', margin: '0 0 .5rem' }}>{detailErr || 'Unable to load agenda.'}</p>
@@ -477,7 +480,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
               <div>
                 <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Agenda Items</h3>
                 {!(agendaDetail.items || []).length ? (
-                  <p className="muted" style={{ margin: 0 }}>No agenda items listed.</p>
+                  <EmptyState>No agenda items listed.</EmptyState>
                 ) : (
                   <ul style={{ margin: 0, paddingLeft: '1.25rem', display: 'grid', gap: '.45rem' }}>
                     {(agendaDetail.items || []).map((it) => (

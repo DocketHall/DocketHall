@@ -17,7 +17,9 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import DataTable from '../../core/DataTable.jsx';
 import { api } from '../../core/api.js';
+import CreatePanel from '../../core/CreatePanel.jsx';
 import { changedFields, formPayload } from '../../core/formFields.js';
 import { getLinkTextWarnings, scrollBehavior, handleTabListKeyDown } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
@@ -148,7 +150,7 @@ export default function PagesManagePage({ initialTab = '' }) {
   return (
     <section ref={keepRef} id="section-pages-manage">
       <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
-        <h1 style={{ margin: 0 }}>City Info Pages &amp; Quick Links</h1>
+        <h1 style={{ margin: 0 }}>City Pages &amp; Quick Links</h1>
         <div className="actions">
           <BusyButton
             type="button"
@@ -196,59 +198,61 @@ export default function PagesManagePage({ initialTab = '' }) {
 
       {tab === 'pages' && (
         <>
-          <div className="card">
-            <h2 ref={pageHeadingRef} tabIndex={-1}>{editPageId ? 'Edit Info Page' : 'Create City Info Page'}</h2>
-            <form onSubmit={savePage}>
-              <FormError error={pageError} fields={{ title: 'pg-title', category: 'pg-cat', sort_order: 'pg-sort', summary: 'pg-sum', body: 'pg-body' }} />
-              <div className="row" style={{ marginBottom: '.75rem' }}>
-                <div className="field" style={{ flex: 2, minWidth: 220 }}>
-                  <label htmlFor="pg-title">Page Title (required)</label>
-                  <input id="pg-title" required placeholder="e.g. Trash & Recycling, Water Billing" value={pageForm.title} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, title: value })); }} />
+          <CreatePanel label="+ Add Page" editing={Boolean(editPageId)} savedCount={pages.length}>
+            <div className="card">
+              <h2 ref={pageHeadingRef} tabIndex={-1}>{editPageId ? 'Edit Info Page' : 'Create City Info Page'}</h2>
+              <form onSubmit={savePage}>
+                <FormError error={pageError} fields={{ title: 'pg-title', category: 'pg-cat', sort_order: 'pg-sort', summary: 'pg-sum', body: 'pg-body' }} />
+                <div className="row" style={{ marginBottom: '.75rem' }}>
+                  <div className="field" style={{ flex: 2, minWidth: 220 }}>
+                    <label htmlFor="pg-title">Page Title (required)</label>
+                    <input id="pg-title" required placeholder="e.g. Trash & Recycling, Water Billing" value={pageForm.title} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, title: value })); }} />
+                  </div>
+                  <div className="field" style={{ flex: 1, minWidth: 160 }}>
+                    <label htmlFor="pg-cat">Category</label>
+                    <input id="pg-cat" placeholder="e.g. City Services, Utilities" value={pageForm.category} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, category: value })); }} />
+                  </div>
+                  <div className="field" style={{ width: 90 }}>
+                    <label htmlFor="pg-sort">Order</label>
+                    <input id="pg-sort" type="number" value={pageForm.sort_order} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, sort_order: value })); }} />
+                  </div>
                 </div>
-                <div className="field" style={{ flex: 1, minWidth: 160 }}>
-                  <label htmlFor="pg-cat">Category</label>
-                  <input id="pg-cat" placeholder="e.g. City Services, Utilities" value={pageForm.category} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, category: value })); }} />
+                <div className="field" style={{ marginBottom: '.75rem' }}>
+                  <label htmlFor="pg-sum">Short Summary</label>
+                  <input id="pg-sum" value={pageForm.summary} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, summary: value })); }} />
                 </div>
-                <div className="field" style={{ width: 90 }}>
-                  <label htmlFor="pg-sort">Order</label>
-                  <input id="pg-sort" type="number" value={pageForm.sort_order} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, sort_order: value })); }} />
+                <div style={{ marginBottom: '.75rem' }}>
+                  <RichTextEditor
+                    id="pg-body"
+                    label="Page Content (Rich Custom Formatting)"
+                    rows={8}
+                    value={pageForm.body}
+                    onChange={(next) => setPageForm((f) => ({ ...f, body: next }))}
+                    helpText="Supports headings, bold/italic, bullet/numbered lists, callout quotes, links, and dividers."
+                  />
                 </div>
-              </div>
-              <div className="field" style={{ marginBottom: '.75rem' }}>
-                <label htmlFor="pg-sum">Short Summary</label>
-                <input id="pg-sum" value={pageForm.summary} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, summary: value })); }} />
-              </div>
-              <div style={{ marginBottom: '.75rem' }}>
-                <RichTextEditor
-                  id="pg-body"
-                  label="Page Content (Rich Custom Formatting)"
-                  rows={8}
-                  value={pageForm.body}
-                  onChange={(next) => setPageForm((f) => ({ ...f, body: next }))}
-                  helpText="Supports headings, bold/italic, bullet/numbered lists, callout quotes, links, and dividers."
-                />
-              </div>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem', marginBottom: '.85rem' }}>
-                <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={pageForm.is_public} onChange={(e) => { const { checked } = e.target; setPageForm((f) => ({ ...f, is_public: checked })); }} />
-                <span>Published on Public Portal</span>
-              </label>
-              <div className="actions">
-                <BusyButton type="submit" className="btn primary" busy={busy}>
-                  {busy ? 'Saving…' : (editPageId ? 'Save Page' : 'Publish Page')}
-                </BusyButton>
-                {editPageId && (
-                  <button type="button" className="btn" onClick={() => { setEditPageId(null); setPageForm({ ...EMPTY_PAGE }); }}>
-                    Cancel
-                  </button>
-                )}
-              </div>
-            </form>
-          </div>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem', marginBottom: '.85rem' }}>
+                  <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={pageForm.is_public} onChange={(e) => { const { checked } = e.target; setPageForm((f) => ({ ...f, is_public: checked })); }} />
+                  <span>Published on Public Portal</span>
+                </label>
+                <div className="actions">
+                  <BusyButton type="submit" className="btn primary" busy={busy}>
+                    {busy ? 'Saving…' : (editPageId ? 'Save Page' : 'Publish Page')}
+                  </BusyButton>
+                  {editPageId && (
+                    <button type="button" className="btn" onClick={() => { setEditPageId(null); setPageForm({ ...EMPTY_PAGE }); }}>
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </form>
+            </div>
+          </CreatePanel>
 
           <div className="card">
             <h2>Published &amp; Draft Pages ({pages.length})</h2>
             <div role="region" tabIndex={0} aria-label="Published & Draft Pages" style={{ overflowX: 'auto' }}>
-            <table aria-label="Published & Draft Pages">
+            <DataTable aria-label="Published & Draft Pages">
               <thead>
                 <tr><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
               </thead>
@@ -259,7 +263,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                       <strong>{p.title}</strong>
                       {p.summary && <div className="muted" style={{ fontSize: '.82rem' }}>{p.summary}</div>}
                     </td>
-                    <td><span className="badge draft">{p.category}</span></td>
+                    <td><span className="badge neutral">{p.category}</span></td>
                     <td><span className={`badge ${p.is_public ? 'active' : 'disabled'}`}>{p.is_public ? 'Public' : 'Hidden'}</span></td>
                     <td>
                       <div className="actions">
@@ -281,7 +285,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
             </div>
           </div>
         </>
@@ -289,52 +293,54 @@ export default function PagesManagePage({ initialTab = '' }) {
 
       {tab === 'links' && (
         <>
-          <div className="card">
-            <h2 ref={linkHeadingRef} tabIndex={-1}>{editLinkId ? 'Edit Quick Link' : 'Add Quick Link'}</h2>
-            <form onSubmit={saveLink}>
-              <FormError error={linkError} fields={{ label: 'ql-lbl', url: 'ql-url', sort_order: 'ql-sort', description: 'ql-desc' }} />
-              <div className="row" style={{ marginBottom: '.75rem' }}>
-                <div className="field" style={{ flex: 1, minWidth: 180 }}>
-                  <label htmlFor="ql-lbl">Button Label (required)</label>
-                  <input id="ql-lbl" required placeholder="e.g. Pay Water Bill, Report Streetlight Outage" value={linkForm.label} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, label: value })); }} />
-                  {getLinkTextWarnings(linkForm.label, { isStandaloneLabel: true }).map((w) => (
-                    <div key={w} className="muted" role="status" style={{ color: '#92400e', fontSize: '.82rem', marginTop: '.25rem' }}>{w}</div>
-                  ))}
+          <CreatePanel label="+ Add Quick Link" editing={Boolean(editLinkId)} savedCount={links.length}>
+            <div className="card">
+              <h2 ref={linkHeadingRef} tabIndex={-1}>{editLinkId ? 'Edit Quick Link' : 'Add Quick Link'}</h2>
+              <form onSubmit={saveLink}>
+                <FormError error={linkError} fields={{ label: 'ql-lbl', url: 'ql-url', sort_order: 'ql-sort', description: 'ql-desc' }} />
+                <div className="row" style={{ marginBottom: '.75rem' }}>
+                  <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                    <label htmlFor="ql-lbl">Button Label (required)</label>
+                    <input id="ql-lbl" required placeholder="e.g. Pay Water Bill, Report Streetlight Outage" value={linkForm.label} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, label: value })); }} />
+                    {getLinkTextWarnings(linkForm.label, { isStandaloneLabel: true }).map((w) => (
+                      <div key={w} className="muted" role="status" style={{ color: '#92400e', fontSize: '.82rem', marginTop: '.25rem' }}>{w}</div>
+                    ))}
+                  </div>
+                  <div className="field" style={{ flex: 2, minWidth: 220 }}>
+                    <label htmlFor="ql-url">Target URL or Portal Path (required)</label>
+                    <input id="ql-url" required placeholder="e.g. /permits or https://..." value={linkForm.url} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, url: value })); }} />
+                  </div>
+                  <div className="field" style={{ width: 90 }}>
+                    <label htmlFor="ql-sort">Order</label>
+                    <input id="ql-sort" type="number" value={linkForm.sort_order} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, sort_order: value })); }} />
+                  </div>
                 </div>
-                <div className="field" style={{ flex: 2, minWidth: 220 }}>
-                  <label htmlFor="ql-url">Target URL or Portal Path (required)</label>
-                  <input id="ql-url" required placeholder="e.g. /portal, /#permits, or https://..." value={linkForm.url} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, url: value })); }} />
+                <div className="field" style={{ marginBottom: '.75rem' }}>
+                  <label htmlFor="ql-desc">Short Description (optional)</label>
+                  <input id="ql-desc" value={linkForm.description} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, description: value })); }} />
                 </div>
-                <div className="field" style={{ width: 90 }}>
-                  <label htmlFor="ql-sort">Order</label>
-                  <input id="ql-sort" type="number" value={linkForm.sort_order} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, sort_order: value })); }} />
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem', marginBottom: '.85rem' }}>
+                  <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={linkForm.is_public} onChange={(e) => { const { checked } = e.target; setLinkForm((f) => ({ ...f, is_public: checked })); }} />
+                  <span>Visible on Public Portal</span>
+                </label>
+                <div className="actions">
+                  <BusyButton type="submit" className="btn primary" busy={busy}>
+                    {busy ? 'Saving…' : (editLinkId ? 'Save Link' : 'Add Quick Link')}
+                  </BusyButton>
+                  {editLinkId && (
+                    <button type="button" className="btn" onClick={() => { setEditLinkId(null); setLinkForm({ ...EMPTY_LINK }); }}>
+                      Cancel
+                    </button>
+                  )}
                 </div>
-              </div>
-              <div className="field" style={{ marginBottom: '.75rem' }}>
-                <label htmlFor="ql-desc">Short Description (optional)</label>
-                <input id="ql-desc" value={linkForm.description} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, description: value })); }} />
-              </div>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem', marginBottom: '.85rem' }}>
-                <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={linkForm.is_public} onChange={(e) => { const { checked } = e.target; setLinkForm((f) => ({ ...f, is_public: checked })); }} />
-                <span>Visible on Public Portal</span>
-              </label>
-              <div className="actions">
-                <BusyButton type="submit" className="btn primary" busy={busy}>
-                  {busy ? 'Saving…' : (editLinkId ? 'Save Link' : 'Add Quick Link')}
-                </BusyButton>
-                {editLinkId && (
-                  <button type="button" className="btn" onClick={() => { setEditLinkId(null); setLinkForm({ ...EMPTY_LINK }); }}>
-                    Cancel
-                  </button>
-                )}
-              </div>
-            </form>
-          </div>
+              </form>
+            </div>
+          </CreatePanel>
 
           <div className="card">
             <h2>Quick Links ({links.length})</h2>
             <div role="region" tabIndex={0} aria-label="Quick Links" style={{ overflowX: 'auto' }}>
-            <table aria-label="Quick Links">
+            <DataTable aria-label="Quick Links">
               <thead>
                 <tr><th scope="col">Label</th><th scope="col">URL</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
               </thead>
@@ -353,21 +359,21 @@ export default function PagesManagePage({ initialTab = '' }) {
                         <button
                           type="button"
                           className="btn sm danger"
-                          aria-label={`Remove quick link ${l.label}`}
+                          aria-label={`Delete quick link ${l.label}`}
                           onClick={async () => {
-                            if (!(await confirmAction(`Remove quick link "${l.label}"?`))) return;
+                            if (!(await confirmAction(`Delete quick link "${l.label}"?`))) return;
                             await api(`/api/pages/quick-links/${l.id}`, { method: 'DELETE' });
                             await loadAll();
                           }}
                         >
-                          Remove
+                          Delete
                         </button>
                       </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
             </div>
           </div>
         </>

@@ -98,6 +98,17 @@ describe('public entry page', () => {
     expect(await screen.findByText(/City services could not be loaded/)).toBeInTheDocument();
   });
 
+  it('explains an address that does not exist', async () => {
+    await openHome('/no-such-page');
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+  });
+
+  it('offers permit status lookup on the permits page', async () => {
+    modules = () => json({ enabled: ['permits'], features: {} });
+    await openHome('/permits#permit-status');
+    await waitFor(() => expect(document.querySelector('#permit-status input')).not.toBeNull());
+  });
+
   it('leaves focus in the sign-in dialog when page details finish loading', async () => {
     await openHome('/?next=%2Fapp%2Fpermits-apply%3Ftype%3D3%26use%3D7');
     const dialog = await screen.findByRole('dialog');

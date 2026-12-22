@@ -16,7 +16,10 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { api, formatDate, formatSize } from '../../core/api.js';
+import { api, formatDate, formatSize, formatDateOnly } from '../../core/api.js';
+import DataTable from '../../core/DataTable.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
 import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { pushAppUrl } from '../../core/useUrlTab.js';
@@ -107,13 +110,13 @@ export default function ComplaintLogPage({ initialId = null }) {
         <div className="card" role="region" aria-label="Complaint log" tabIndex={0} style={{ overflowX: 'auto' }}>
           {log.error && <LoadError message={log.error} onRetry={log.reload} />}
           {log.loading && !items.length ? (
-            <p role="status" aria-live="polite" className="muted">Loading complaint log...</p>
+            <LoadingSkeleton variant="table" label="Loading complaint log…" />
           ) : items.length === 0 ? !log.error && (
-            <p className="muted">No complaints in the log book match the current filters.</p>
+            <EmptyState>No complaints in the log book match the current filters.</EmptyState>
           ) : (
             <>
             <div role="region" aria-label="Complaint Log Book (scrollable)" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="Complaint Log Book" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <DataTable aria-label="Complaint Log Book" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
                   <th scope="col" style={{ padding: '8px 6px' }}>Complaint #</th>
@@ -164,7 +167,7 @@ export default function ComplaintLogPage({ initialId = null }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
             </div>
             <Pagination
               page={pg.page}
@@ -223,7 +226,7 @@ export default function ComplaintLogPage({ initialId = null }) {
               >
                 <strong>Notice of Violation</strong>
                 <div>Issued: {formatDate(selected.nov_issued_at)} by {selected.nov_issuing_official}</div>
-                <div>Compliance Deadline: {selected.nov_compliance_deadline}</div>
+                <div>Compliance Deadline: {formatDateOnly(selected.nov_compliance_deadline)}</div>
                 {selected.nov_required_action && (
                   <div style={{ marginTop: 4 }}>{selected.nov_required_action}</div>
                 )}

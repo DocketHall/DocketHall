@@ -23,6 +23,9 @@ import { usePageTitle } from '../core/pageTitle.js';
 import { useViewFocus } from '../core/useViewFocus.js';
 import { countFound, useResultAnnouncement } from './useResultAnnouncement.js';
 import { formatDate } from '../core/api.js';
+import LoadingSkeleton from '../core/LoadingSkeleton.jsx';
+import EmptyState from '../core/EmptyState.jsx';
+import { formatStatusLabel } from '../core/StatusBadge.jsx';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
 import { COMPLAINT_STATUSES, StatusBadge } from '../modules/complaints/constants.jsx';
@@ -209,20 +212,20 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
         <p className="muted" style={{ margin: 0 }}>
-          View the public Complaint Log Book or file a complaint at no cost without an account.
+          Ask the city to fix something, or report a possible code violation. Both are free and need no account.
         </p>
         <div className="actions">
-          <button type="button" aria-pressed={subView === 'log'} className={`btn sm${subView === 'log' ? ' primary' : ''}`} onClick={() => setSubView('log')}>
-            Complaint Log Book
-          </button>
-          <button type="button" aria-pressed={subView === 'file'} className={`btn sm${subView === 'file' ? ' primary' : ''}`} onClick={() => setSubView('file')}>
-            + File a Complaint (No Account Required)
-          </button>
           {features.work_orders !== false && (
-            <button type="button" aria-pressed={subView === '311'} className={`btn sm${subView === '311' ? ' primary' : ''}`} onClick={() => setSubView('311')}>
-              + 311 Service Request
+            <button type="button" aria-pressed={subView === '311'} className={`category-chip${subView === '311' ? ' active' : ''}`} onClick={() => setSubView('311')}>
+              Request a City Service (311)
             </button>
           )}
+          <button type="button" aria-pressed={subView === 'file'} className={`category-chip${subView === 'file' ? ' active' : ''}`} onClick={() => setSubView('file')}>
+            File a Code Complaint
+          </button>
+          <button type="button" aria-pressed={subView === 'log'} className={`category-chip${subView === 'log' ? ' active' : ''}`} onClick={() => setSubView('log')}>
+            Complaint Log Book
+          </button>
         </div>
       </div>
 
@@ -253,13 +256,13 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             }
           }}
         >
-          <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Report a Public Works / 311 Issue</h2>
+          <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Request a City Service (311)</h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '.6rem' }}>
             <div style={{ padding: '.55rem .75rem', borderRadius: 10, background: '#f8fafc', border: '1px solid #cbd5e1', fontSize: '.82rem' }}>
-              <strong>311 Service Request:</strong> Potholes, streetlights, park or trail maintenance, and city infrastructure.
+              <strong>City Service (311):</strong> Potholes, streetlights, park or trail maintenance, and city infrastructure.
             </div>
             <div style={{ padding: '.55rem .75rem', borderRadius: 10, background: '#f8fafc', border: '1px solid #cbd5e1', fontSize: '.82rem' }}>
-              <strong>Formal Code Complaint:</strong> Zoning, property maintenance, nuisance, noise, or ordinance violations.
+              <strong>Code Complaint:</strong> Zoning, property maintenance, nuisance, noise, or ordinance violations.
             </div>
           </div>
           <FormError
@@ -358,7 +361,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               Check 311 Status
             </button>
             <span role="status" style={{ fontSize: '.88rem' }}>
-              {woLookupRes && (woLookupRes.error ? woLookupRes.error : `${woLookupRes.work_order_number}: ${woLookupRes.status.replace('_', ' ')} (${woLookupRes.category}${woLookupRes.assigned_crew ? ` · ${woLookupRes.assigned_crew}` : ''})`)}
+              {woLookupRes && (woLookupRes.error ? woLookupRes.error : `${woLookupRes.work_order_number}: ${formatStatusLabel(woLookupRes.status)} (${woLookupRes.category}${woLookupRes.assigned_crew ? ` · ${woLookupRes.assigned_crew}` : ''})`)}
             </span>
           </div>
         </form>
@@ -374,11 +377,11 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
       ) : subView === 'file' ? (
         <form className="card" onSubmit={handleFileComplaint} style={{ display: 'grid', gap: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>File a Complaint (No Fee)</h2>
+            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>File a Code Complaint</h2>
             {!me && (
               <span className="muted" style={{ fontSize: 13 }}>
-                Want to track your non-anonymous complaints later?{' '}
-                <button type="button" className="link-btn" onClick={() => onRequireAuth('/app#my-complaints', false, 'Sign in or create an account to track your complaints.')}>
+                Want to follow this later in My Reports?{' '}
+                <button type="button" className="link-btn" onClick={() => onRequireAuth('/app#my-complaints', false, 'Sign in or create an account to track your reports.')}>
                   Sign in / Register
                 </button>
               </span>
@@ -514,7 +517,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: '.85rem', paddingBottom: '.75rem', borderBottom: '1px solid #e5e7eb' }}
           >
             <label htmlFor="pub-track-num" style={{ fontSize: '.9rem', fontWeight: 700, margin: 0 }}>Track complaint by number</label>
-            <input id="pub-track-num" name="trackNum" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. COM-2026-0001" style={{ maxWidth: 200 }} />
+            <input id="pub-track-num" name="trackNum" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. CMP-2026-0001" style={{ maxWidth: 200 }} />
             <button type="submit" className="btn sm">Look Up</button>
           </form>
           {trackErr && <div id="pub-track-err" className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>{trackErr}</div>}
@@ -529,9 +532,9 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             <div role="region" aria-label="Public complaint log" style={{ minWidth: 0 }}>
               {log.error && <LoadError message={log.error} onRetry={log.reload} />}
               {log.loading && !items.length ? (
-                <p className="muted" role="status">Loading complaint log…</p>
+                <LoadingSkeleton variant="table" label="Loading complaint log…" />
               ) : !items.length ? !log.error && (
-                <p className="muted" role="status">No complaints in the public log match your filters.</p>
+                <EmptyState role="status">No complaints in the public log match your filters.</EmptyState>
               ) : (
                 <>
                 <div className="card-grid-auto">

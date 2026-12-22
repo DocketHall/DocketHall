@@ -40,6 +40,8 @@ export default function Breadcrumb({ items = [], className = '', style }) {
                 <span className="page-breadcrumb-current" aria-current="page">
                   {item.label}
                 </span>
+              ) : item.text ? (
+                <span>{item.label}</span>
               ) : item.onClick ? (
                 <button
                   type="button"

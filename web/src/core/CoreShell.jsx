@@ -16,7 +16,7 @@
  */
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ROLE_LABELS, api, downloadBackupArchive, hasPermission, todayIso } from './api.js';
+import { api, downloadBackupArchive, hasPermission, setAfterWrite, todayIso } from './api.js';
 import { expireFieldWork, signOutWithFieldWork } from './fieldWork.js';
 import { APP_NAVIGATED_EVENT } from './useUrlTab.js';
 import { saveKnownContact } from './contactPrefill.js';
@@ -27,9 +27,12 @@ import ModalDialog from './ModalDialog.jsx';
 import ServiceIcon from './ServiceIcon.jsx';
 import RequiredMark from './RequiredMark.jsx';
 import { DemoBanner, DocketHallLogo, PoweredByDocketHall } from './PublicChrome.jsx';
+import AccountMenu from './AccountMenu.jsx';
 import ActionGavel from './ActionGavel.jsx';
 import AiAssistantBar from './AiAssistantBar.jsx';
 import GettingStartedCard from './GettingStartedCard.jsx';
+import Breadcrumb from './Breadcrumb.jsx';
+import { guardNavigation, markSaved, rememberUrl, watchUnsavedChanges } from './unsavedChanges.js';
 import { applyTheme } from './theme.js';
 import { useToast } from './toast.jsx';
 import { announce } from './announce.js';
@@ -61,6 +64,7 @@ const ADVANCED_SECTIONS = new Set([
   'complaints-manage/assets',
   'preferences-complaints',
   'preferences-calendar',
+  'license-fees',
   'compliance-programs',
   'renewals',
   'utilities-manage/delinquency',
@@ -77,21 +81,23 @@ const ADVANCED_SECTIONS = new Set([
 // Matches validate_password_strength() in the API, which asks more of staff accounts.
 const PRIVILEGED_ROLES = new Set(['admin', 'admin_staff', 'non_admin_staff', 'council_member']);
 
-/** Shown in place of a button's text on phones; see `.header-icon` in app.css. */
-function HeaderIcon({ path }) {
-  return (
-    <svg className="header-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={path} />
-    </svg>
-  );
-}
-
 function getWorkspaceRoute() {
   const p = location.pathname || '';
   if (p.startsWith('/app/')) {
     return p.slice('/app/'.length).replace(/^\/+/, '') + (location.search || '');
   }
   return (location.hash || '').replace(/^#/, '');
+}
+
+/** The menu item a route belongs to: its own entry first, then its section's. */
+function findNavItem(menus, route, section) {
+  for (const target of [route, section]) {
+    for (const mod of menus) {
+      const item = mod.items.find((it) => it.section === target);
+      if (item) return { mod, item };
+    }
+  }
+  return null;
 }
 
 export default function CoreShell() {
@@ -121,7 +127,10 @@ export default function CoreShell() {
     return 'simple';
   });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [mobileNavTop, setMobileNavTop] = useState(0);
   const mobileMenuToggleRef = useRef(null);
+  const navRef = useRef(null);
+  const headerRef = useRef(null);
   const [openSubmenus, setOpenSubmenus] = useState(() => {
     try {
       const saved = localStorage.getItem('dockethall.openSubmenus');
@@ -152,16 +161,20 @@ export default function CoreShell() {
   }, [uiMode]);
 
   const { staffModuleMenus, memberModuleMenus } = useMemo(() => {
-    const buildMenus = (predicate) => modulesMeta
-      .map(mod => ({
-        id: mod.id,
-        name: mod.name,
-        items: (mod.nav_groups || []).filter(predicate).flatMap(grp => grp.items || []),
-      }))
+    // Residents see what a menu is for ("Report an Issue"); staff see the department's name.
+    const buildMenus = (predicate, useGroupLabel = false) => modulesMeta
+      .map(mod => {
+        const groups = (mod.nav_groups || []).filter(predicate);
+        return {
+          id: mod.id,
+          name: (useGroupLabel && groups[0]?.label) || mod.name,
+          items: groups.flatMap(grp => grp.items || []),
+        };
+      })
       .filter(mod => mod.items.length > 0);
     return {
       staffModuleMenus: buildMenus(grp => grp.section_title === 'Staff'),
-      memberModuleMenus: buildMenus(grp => grp.section_title !== 'Staff'),
+      memberModuleMenus: buildMenus(grp => grp.section_title !== 'Staff', true),
     };
   }, [modulesMeta]);
 
@@ -224,6 +237,16 @@ export default function CoreShell() {
       it => it.todo_status !== 'done' && ((it.target_date && it.target_date <= today) || it.recurrence === 'every_agenda'),
     ).length;
     setBacklogDueCount(cnt);
+  }, []);
+
+  // Registered first so an unsaved form can stop Back before any page reacts to it.
+  useEffect(() => {
+    const stop = watchUnsavedChanges();
+    setAfterWrite(markSaved);
+    return () => {
+      setAfterWrite(null);
+      stop();
+    };
   }, []);
 
   useEffect(() => {
@@ -381,18 +404,41 @@ export default function CoreShell() {
         mobileMenuToggleRef.current?.focus();
       }
     };
+    // Leaving the phone layout (rotation, resize) must not leave the page locked.
+    const onResize = () => { if (window.innerWidth > 820) setMobileNavOpen(false); };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', onResize);
+    document.body.classList.add('nav-drawer-open');
+    navRef.current?.querySelector('[aria-current="page"], button')?.focus();
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', onResize);
+      document.body.classList.remove('nav-drawer-open');
+    };
   }, [mobileNavOpen]);
 
   const navigate = useCallback((targetHash) => {
     const clean = String(targetHash || '').replace(/^\/app\/?/, '').replace(/^#/, '');
     const nextUrl = clean ? `/app/${clean}` : '/app';
     const curUrl = `${location.pathname}${location.search}`;
-    if (curUrl !== nextUrl) history.pushState(null, '', nextUrl);
-    setHash(clean);
-    setMobileNavOpen(false);
+    const go = () => {
+      if (curUrl !== nextUrl) {
+        history.pushState(null, '', nextUrl);
+        window.scrollTo?.(0, 0);
+      }
+      rememberUrl();
+      setHash(clean);
+      setMobileNavOpen(false);
+    };
+    if (curUrl === nextUrl) go();
+    else guardNavigation(go);
   }, []);
+
+  const toggleMobileNav = () => {
+    // Under the header wherever the page is scrolled to.
+    setMobileNavTop(Math.max(0, Math.round(headerRef.current?.getBoundingClientRect().bottom || 0)));
+    setMobileNavOpen((v) => !v);
+  };
 
   // Auto-open submenu when active route belongs to it
   useEffect(() => {
@@ -503,11 +549,17 @@ export default function CoreShell() {
         activeSection: 'my-account',
       };
     }
-    if (basePath === 'billing' && canManageSettings) {
+    if (basePath === 'license-fees' && (hasPermission(me, 'licensing.manage') || hasPermission(me, 'settings.manage'))) {
       return {
         component: BillingManagePage,
-        props: { initialTab: subSeg },
-        activeSection: 'billing',
+        props: {
+          fixedBillType: 'license',
+          pageTitle: 'License & Other Fees',
+          pageSubtitle: 'License renewal bills and miscellaneous city fees: record payments, issue bills, apply late fees, and reconcile revenue.',
+          initialTab: subSeg,
+          sectionKey: 'license-fees',
+        },
+        activeSection: 'license-fees',
       };
     }
     for (const mod of Object.values(frontendMods)) {
@@ -537,44 +589,64 @@ export default function CoreShell() {
     return null;
   }, [me, modulesMeta, hash, isAdmin, canManageSettings, canManageBlog, permissionsCatalog, applyBranding, backupStatus.reminder_days, refreshBackupBanner, reloadModules, frontendMods, navigate, updateBacklogCount]);
 
-  // Fallback redirect if hash doesn't match any accessible route
+  const homeSection = !me
+    ? ''
+    : me.role === 'applicant'
+      ? 'my-account'
+      : me.role === 'read_only'
+        ? (staffModuleMenus[0]?.items[0]?.section || 'my-account')
+        : 'action-items';
+  const routeMissing = Boolean(me && !resolved && startup === 'ready' && hash.split('?')[0]);
+
+  // /app opens the first page this person works from. An address that does not exist
+  // is reported below instead, so a bad link never looks like a different page.
   useEffect(() => {
-    if (!me || resolved || Object.keys(frontendMods).length === 0) return;
-    let fallback = '';
-    if (me.role === 'applicant' || me.role === 'read_only') {
-      fallback = 'my-account';
-    } else {
-      fallback = 'action-items';
-    }
-    if (fallback && hash !== fallback) {
-      history.replaceState(null, '', `/app/${fallback}`);
-      setHash(fallback);
-    }
-  }, [me, resolved, frontendMods, isAdmin, modulesMeta, hash]);
+    if (!me || resolved || startup !== 'ready' || hash.split('?')[0] || !homeSection) return;
+    const target = `${homeSection}${location.search || ''}`;
+    history.replaceState(null, '', `/app/${target}`);
+    rememberUrl();
+    setHash(target);
+  }, [me, resolved, startup, hash, homeSection]);
 
   const ActiveComponent = resolved?.component;
   const activeSection = resolved?.activeSection || '';
 
-  const activeNavMeta = useMemo(() => resolveNavMeta({
-    routePath: hash.split('?')[0],
-    activeSection,
-    // Both menus: a staff route can be opened in the member view and the reverse.
-    menus: effectiveNavView === 'staff'
-      ? [...staffModuleMenus, ...memberModuleMenus]
-      : [...memberModuleMenus, ...staffModuleMenus],
-  }), [hash, activeSection, effectiveNavView, staffModuleMenus, memberModuleMenus]);
+  const activeNavMeta = useMemo(() => {
+    if (routeMissing) return { groupLabel: 'Workspace', itemLabel: 'Page not found' };
+    // Look in both views: a member page can be opened while the Staff menu is showing.
+    const cleanHash = hash.split('?')[0];
+    const found = findNavItem([...moduleMenus, ...staffModuleMenus, ...memberModuleMenus], cleanHash, activeSection);
+    if (found) {
+      return {
+        groupLabel: found.mod.name,
+        itemLabel: found.item.label,
+        section: found.item.section,
+        recordId: cleanHash.match(/\/(\d+)(?:\/|$)/)?.[1] || '',
+      };
+    }
+    return resolveNavMeta({ routePath: cleanHash, activeSection, menus: [] });
+  }, [hash, moduleMenus, staffModuleMenus, memberModuleMenus, activeSection, routeMissing]);
 
+  // Opening a page that only the other menu lists switches to that menu, so it is highlighted.
+  useEffect(() => {
+    const route = hash.split('?')[0];
+    if (!activeSection || findNavItem(moduleMenus, route, activeSection)) return;
+    if (findNavItem(memberModuleMenus, route, activeSection)) setNavView('member');
+    else if (findNavItem(staffModuleMenus, route, activeSection)) setNavView('staff');
+  }, [hash, activeSection, moduleMenus, memberModuleMenus, staffModuleMenus]);
+
+  const sectionTitle = activeNavMeta ? `${activeNavMeta.itemLabel}${activeNavMeta.recordId ? ` #${activeNavMeta.recordId}` : ''}` : '';
   useEffect(() => {
     const baseTitle = branding.cityTitle ? `${branding.cityTitle} - DocketHall` : 'DocketHall';
-    setSectionTitle(activeNavMeta?.itemLabel || '', baseTitle);
-  }, [activeNavMeta, branding.cityTitle]);
+    setSectionTitle(sectionTitle, baseTitle);
+  }, [sectionTitle, branding.cityTitle]);
 
   // Only a change of section moves focus: a tab switch, a module toggle or a new city
   // title must not take keyboard users away from the control they are using. The member
   // contractor route shares a section with My Account but is its own menu entry.
   const sectionKey = hash.split('?')[0] === 'my-account/contractor' ? 'my-account/contractor' : activeSection;
   const sectionLabelRef = useRef('');
-  useEffect(() => { sectionLabelRef.current = activeNavMeta?.itemLabel || ''; });
+  useEffect(() => { sectionLabelRef.current = sectionTitle; });
   useEffect(() => {
     if (!sectionKey) return;
     if (hasNavigatedRef.current && lastSectionRef.current !== sectionKey) {
@@ -590,7 +662,6 @@ export default function CoreShell() {
   }, [sectionKey]);
 
   // The session banners stay in view below the sticky header (WCAG 2.2.1).
-  const headerRef = useRef(null);
   const [headerHeight, setHeaderHeight] = useState(0);
   const phone = useMediaQuery('(max-width: 820px)');
   useEffect(() => {
@@ -600,11 +671,17 @@ export default function CoreShell() {
     setHeaderHeight(sticky ? el.offsetHeight : 0);
   }, [sessionWarnMinutes, sessionExpired, phone]);
 
+  const openPasswordDialog = () => {
+    setCurPw(''); setNewPw(''); setConfirmPw(''); setPwMsg({ text: '', isError: false });
+    setPwOpen(true);
+  };
+  const showAssistant = Boolean(me && me.role !== 'read_only' && me.role !== 'applicant' && modulesMeta.some(m => m.id === 'ai_assistant'));
+
   return (
     <>
       <a className="skip-link" href="#main-content" onClick={(e) => { const el = document.getElementById('main-content'); if (el) { e.preventDefault(); el.focus(); el.scrollIntoView?.(); } }}>Skip to main content</a>
       <DemoBanner demoMode={branding.demoMode} />
-      <header className="global-header" ref={headerRef}>
+      <header className="global-header workspace-header" ref={headerRef}>
         <a
           href="/"
           className="brand"
@@ -621,7 +698,7 @@ export default function CoreShell() {
             />
           )}
           {branding.cityTitle && <span id="brand-city-title">{branding.cityTitle}</span>}
-          <span className="brand-product" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+          <span className="brand-product">
             <DocketHallLogo size={24} />
             <span>DocketHall</span>
           </span>
@@ -634,86 +711,40 @@ export default function CoreShell() {
               className="btn sm mobile-menu-toggle"
               aria-expanded={mobileNavOpen}
               aria-controls="menu"
-              onClick={() => setMobileNavOpen(v => !v)}
+              onClick={toggleMobileNav}
             >
               <span aria-hidden="true">{mobileNavOpen ? '✕' : '☰'}</span>
-              <span className="hdr-label">{mobileNavOpen ? 'Close' : 'Menu'}</span>
+              <span>{mobileNavOpen ? 'Close' : 'Menu'}</span>
             </button>
           )}
-          <span id="whoami">
-            {me ? `${[me.first_name, me.last_name].filter(Boolean).join(' ') || me.username} (${ROLE_LABELS[me.role] || me.role})` : ''}
-          </span>
+          {showAssistant && <AiAssistantBar onNavigate={navigate} currentRoute={hash} />}
           <ActionGavel me={me} onNavigate={navigate} />
           <CivicAppLauncher me={me} />
           {me && (
-            <button
-              type="button"
-              aria-current={activeSection === 'help' ? 'page' : undefined}
-              className={`btn sm${activeSection === 'help' ? ' primary' : ''}`}
-              onClick={() => navigate('help')}
-              title="Open DocketHall User Guide & Documentation"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}
-            >
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="10" />
-                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                <path d="M12 17h.01" />
-              </svg>
-              <span className="hdr-label">Help</span>
-            </button>
+            <AccountMenu
+              me={me}
+              inWorkspace
+              onNavigate={navigate}
+              onChangePassword={openPasswordDialog}
+              onSignOut={() => guardNavigation(async () => {
+                const outcome = await signOutWithFieldWork(me);
+                if (outcome === 'signed-out') location.replace('/');
+                else if (outcome === 'failed') showToast('Sign-out failed. You are still signed in. Please try again.', 'error');
+              })}
+            />
           )}
-          {me && (
-            <button
-              type="button"
-              className="btn sm primary"
-              aria-current={activeSection === 'my-account' ? 'page' : undefined}
-              onClick={() => navigate('my-account')}
-              title="Open My Account & Profile"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}
-            >
-              <ServiceIcon id="account" size={15} inheritColor />
-              <span className="hdr-label">My Account</span>
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn sm"
-            onClick={() => {
-              setCurPw(''); setNewPw(''); setConfirmPw(''); setPwMsg({ text: '', isError: false });
-              setPwOpen(true);
-            }}
-          >
-            <HeaderIcon path="M15 7a4 4 0 1 1-3.9 4.9L3 20v1h4v-3h3v-3l1.1-1.1" />
-            <span className="hdr-label">Change Password</span>
-          </button>
-          <button
-            type="button"
-            className="btn sm"
-            onClick={async () => {
-              const outcome = await signOutWithFieldWork(me);
-              if (outcome === 'signed-out') location.replace('/');
-              else if (outcome === 'failed') showToast('Sign-out failed. You are still signed in. Please try again.', 'error');
-            }}
-          >
-            <HeaderIcon path="M9 21H5V3h4M16 17l5-5-5-5M21 12H9" />
-            <span className="hdr-label">Sign out</span>
-          </button>
         </div>
       </header>
 
       <div className="shell">
         {me && (
-          <nav id="menu" aria-label="Workspace navigation" className={mobileNavOpen ? 'mobile-open' : ''}>
+          <nav
+            id="menu"
+            ref={navRef}
+            aria-label="Workspace navigation"
+            className={mobileNavOpen ? 'mobile-open' : ''}
+            style={{ '--nav-top': `${mobileNavTop}px` }}
+          >
             {hasStaffView && hasMemberView && (
               <div
                 role="tablist"
@@ -920,7 +951,7 @@ export default function CoreShell() {
             {moduleMenus.map(mod => {
               const q = menuFilter.trim().toLowerCase();
               const modeItems = (effectiveNavView === 'staff' && uiMode === 'simple' && !q)
-                ? mod.items.filter(it => !ADVANCED_SECTIONS.has(it.section) || it.section === activeSection)
+                ? mod.items.filter(it => !ADVANCED_SECTIONS.has(it.section) || it.section === activeNavMeta?.section)
                 : mod.items;
               if (modeItems.length === 0) return null;
               const modMatches = !q || mod.name.toLowerCase().includes(q);
@@ -1117,10 +1148,7 @@ export default function CoreShell() {
               <button
                 type="button"
                 className="btn sm danger"
-                onClick={() => {
-                  setCurPw(''); setNewPw(''); setConfirmPw(''); setPwMsg({ text: '', isError: false });
-                  setPwOpen(true);
-                }}
+                onClick={openPasswordDialog}
               >
                 Change Password Now
               </button>
@@ -1144,16 +1172,37 @@ export default function CoreShell() {
             </div>
           )}
 
-          {me && me.role !== 'read_only' && me.role !== 'applicant' && modulesMeta.some(m => m.id === 'ai_assistant') && <AiAssistantBar onNavigate={navigate} currentRoute={hash} />}
-
-          {ActiveComponent && activeSection !== 'agendas' && (
-            <GettingStartedCard section={activeSection} onNavigate={navigate} userRole={me?.role} />
+          {ActiveComponent && (
+            <div className="page-topline">
+              <Breadcrumb
+                items={[
+                  { label: activeNavMeta?.groupLabel || 'Workspace', text: true },
+                  ...(activeNavMeta?.recordId
+                    ? [
+                        { label: activeNavMeta.itemLabel, onClick: () => navigate(activeNavMeta.section) },
+                        { label: `#${activeNavMeta.recordId}` },
+                      ]
+                    : [{ label: activeNavMeta?.itemLabel || '' }]),
+                ].filter((it) => it.label)}
+              />
+              {!activeNavMeta?.recordId && (
+                <GettingStartedCard section={activeSection} onNavigate={navigate} userRole={me?.role} setupDone={Boolean(branding.cityTitle)} />
+              )}
+            </div>
           )}
 
           {ActiveComponent ? (
             <Suspense fallback={<LoadingSkeleton variant="detail" label="Loading workspace section…" />}>
               <ActiveComponent {...resolved.props} />
             </Suspense>
+          ) : routeMissing ? (
+            <div className="card">
+              <h1 style={{ marginTop: 0 }}>Page not found</h1>
+              <p>This page does not exist, the feature is turned off, or your account does not have access to it. If you need it, ask an administrator.</p>
+              <button type="button" className="btn primary" onClick={() => navigate(homeSection)}>
+                Go to {homeSection === 'my-account' ? 'My Account' : homeSection === 'action-items' ? 'Action Items' : 'my first page'}
+              </button>
+            </div>
           ) : startup === 'error' ? (
             <div className="card" role="alert">
               <h1>The workspace could not be loaded</h1>
@@ -1181,7 +1230,7 @@ export default function CoreShell() {
       >
         <div
           style={{
-            maxWidth: 1180,
+            maxWidth: 'var(--cd-container-max, 1200px)',
             margin: '0 auto',
             display: 'flex',
             alignItems: 'center',
@@ -1234,7 +1283,7 @@ export default function CoreShell() {
             </div>
             {pwMsg.text && <div id="pw-dialog-msg" className={pwMsg.isError ? 'error-msg' : 'ok-msg'} role={pwMsg.isError ? 'alert' : 'status'}>{pwMsg.text}</div>}
             <div className="modal-footer">
-              <button type="button" className="btn" onClick={() => setPwOpen(false)}>Close</button>
+              <button type="button" className="btn" onClick={() => setPwOpen(false)}>Cancel</button>
               <button type="submit" className="btn primary">Update Password</button>
             </div>
           </form>

@@ -44,7 +44,7 @@ describe('public forms', () => {
   it('311 form shows a readable validation message', async () => {
     routes['POST /api/complaints/work-orders/public'] = () => reply(422, EMAIL_ERROR);
     render(<ComplaintsPublicTab onRequireAuth={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: '+ 311 Service Request' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Request a City Service (311)' }));
     fireEvent.submit(screen.getByLabelText(/Maintenance Issue/).closest('form'));
     expect(await screen.findByRole('alert')).toHaveTextContent(/valid email address/);
   });
@@ -67,7 +67,7 @@ describe('public forms', () => {
     routes['POST /api/complaints/public'] = () => reply(200, { id: 5, complaint_number: 'COM-2026-0005', upload_token: 't' });
     routes['POST /api/complaints/5/documents'] = () => (ok ? reply(200, {}) : reply(413, null));
     render(<ComplaintsPublicTab onRequireAuth={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: /File a Complaint/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'File a Code Complaint' }));
     expect(screen.getByText(/City staff review attachments before anyone else/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Specific Conduct/), { target: { value: 'Noise' } });
     fireEvent.change(screen.getByLabelText('Latitude (optional)'), { target: { value: '45.1' } });

@@ -17,13 +17,15 @@
 
 import React, { Suspense, useEffect, useState } from 'react';
 import ActionMenu from '../../core/ActionMenu.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import StatusBadge, { formatStatusLabel } from '../../core/StatusBadge.jsx';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
-import { api, formatDate, PERMIT_PREFILL_STORAGE_KEY } from '../../core/api.js';
+import { api, formatDate, PERMIT_PREFILL_STORAGE_KEY, formatMoney } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import { pushAppUrl } from '../../core/useUrlTab.js';
-import { permitExpiryInfo, permitStatusBadge } from './MyPermitsPage.jsx';
+import { permitExpiryInfo } from './MyPermitsPage.jsx';
 import { buildPermitPaymentUrl, hasPayableFee, payableAmount } from './paymentUrl.js';
 import { useRecordForm } from './useRecordForm.js';
 import CustomFieldsRenderer from './CustomFieldsRenderer.jsx';
@@ -305,9 +307,9 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
     <div ref={keepRef}>
       <div className="between" style={{ marginBottom: '.75rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', flexWrap: 'wrap' }}>
-          <button type="button" className="btn sm" onClick={onBack}>&larr; Back to List</button>
+          <button type="button" className="btn sm" onClick={onBack}><span aria-hidden="true">←</span> Back to Permits</button>
           <h1 ref={headingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.5em' }}>{permit.permit_number} — {permit.permit_type_name}: {permit.permit_use_name}{permit.property_address ? ` at ${permit.property_address}` : ''}</h1>
-          <span className={permitStatusBadge(permit.status)}>{permit.status.replace('_', ' ')}</span>
+          <StatusBadge status={permit.status} />
           {outstandingTags.map((t) => (
             <span
               key={t.id}
@@ -612,7 +614,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
             <strong>All Inspections Passed — Ready for Closeout:</strong>{' '}
             Download the Certificate of Occupancy PDF or close this permit.
             {escrowBalance > 0 && (
-              <span> (Note: ${escrowBalance.toFixed(2)} remaining in escrow.)</span>
+              <span> (Note: {formatMoney(escrowBalance)} remaining in escrow.)</span>
             )}
           </div>
           <BusyButton
@@ -1156,7 +1158,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                       }}
                     >
                       <strong>Unpaid Balance Warning:</strong>{' '}
-                      Balance due of ${(Number((permit.fee_summary || {}).balance_due_cents || 0) / 100).toFixed(2)} remains unpaid.
+                      Balance due of {formatMoney(Number((permit.fee_summary || {}).balance_due_cents || 0) / 100)} remains unpaid.
                       <div style={{ marginTop: '.35rem' }}>
                         <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontWeight: 600 }}>
                           <input
@@ -1242,8 +1244,8 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                 </>
               ) : (
                 <div style={{ fontSize: '.9rem', lineHeight: 1.6 }}>
-                  <div><strong>Status:</strong> {permit.status.replace('_', ' ')}</div>
-                  <div><strong>Fee:</strong> {permit.fee_amount || 'TBD'} ({permit.payment_status})</div>
+                  <div><strong>Status:</strong> {formatStatusLabel(permit.status)}</div>
+                  <div><strong>Fee:</strong> {permit.fee_amount || 'TBD'} ({formatStatusLabel(permit.payment_status)})</div>
                   {paymentsEnabled && amountDue && (
                     <div style={{ margin: '.45rem 0' }}>
                       <BusyButton
@@ -1307,7 +1309,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                     onClick={() => runAiEvaluation('completeness')}
                     title={
                       !aiState.configured
-                        ? 'Configure an AI API key in AI Assistant first'
+                        ? 'Add an AI key under Email & Integrations first'
                         : aiState.up_to_date?.completeness
                           ? 'Permit has not changed since the last completeness check'
                           : 'Run AI completeness check and save to this permit'
@@ -1328,7 +1330,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                     onClick={() => runAiEvaluation('code_check')}
                     title={
                       !aiState.configured
-                        ? 'Configure an AI API key in AI Assistant first'
+                        ? 'Add an AI key under Email & Integrations first'
                         : aiState.up_to_date?.code_check
                           ? 'Permit has not changed since the last City Code check'
                           : 'Evaluate substantive City Code compliance and save to this permit'
@@ -1384,7 +1386,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                           {formatDate(rev.created_at)} · by {rev.created_by || 'staff'}{rev.model ? ` · ${rev.model}` : ''}
                         </span>
                       </div>
-                      <Suspense fallback={<p className="muted">Loading report…</p>}>
+                      <Suspense fallback={<LoadingSkeleton variant="table" label="Loading report…" />}>
                         <MarkdownMessage text={rev.report} />
                       </Suspense>
                     </div>
@@ -1473,9 +1475,9 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                       }}
                     >
                       <div>
-                        <span className="badge draft" style={{ marginRight: '.4rem' }}>{dirLabel}</span>
+                        <span className="badge neutral" style={{ marginRight: '.4rem' }}>{dirLabel}</span>
                         <strong>{lp.permit_number}</strong> — {lp.permit_type_name} ({lp.permit_use_name}){' '}
-                        <span className={permitStatusBadge(lp.status)}>{lp.status.replace('_', ' ')}</span>
+                        <StatusBadge status={lp.status} />
                         {lp.project_name && <span className="muted"> · {lp.project_name}</span>}
                       </div>
                       <BusyButton
@@ -1546,7 +1548,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   <option value="">Choose a permit...</option>
                   {linkCandidates.map((c) => (
                     <option key={c.id} value={String(c.id)}>
-                      {c.permit_number} — {c.permit_type_name} ({c.status}){c.property_address ? ` @ ${c.property_address}` : ''}
+                      {c.permit_number} — {c.permit_type_name} ({formatStatusLabel(c.status)}){c.property_address ? ` @ ${c.property_address}` : ''}
                     </option>
                   ))}
                 </select>
@@ -1582,7 +1584,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
         <dl style={{ margin: 0, display: 'grid', gap: '.6rem', fontSize: '.9rem' }}>
           <div>
             <dt className="muted" style={{ fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Status</dt>
-            <dd style={{ margin: '.15rem 0 0' }}><span className={permitStatusBadge(permit.status)}>{permit.status.replace('_', ' ')}</span></dd>
+            <dd style={{ margin: '.15rem 0 0' }}><StatusBadge status={permit.status} /></dd>
           </div>
           <div>
             <dt className="muted" style={{ fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>Applicant</dt>

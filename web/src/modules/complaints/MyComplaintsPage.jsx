@@ -17,6 +17,8 @@
 
 import { useCallback, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { LoadError } from '../records/shared/ListStatus.jsx';
 import { usePagedList } from '../records/shared/usePagedList.js';
@@ -37,22 +39,22 @@ export default function MyComplaintsPage({ onNavigate }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <h1 style={{ margin: 0 }}>My Complaints</h1>
+          <h1 style={{ margin: 0 }}>My Reports</h1>
           <p className="muted" style={{ margin: '4px 0 0' }}>
-            Track non-anonymous complaints you have submitted. Anonymous filings are tracked in the public Complaint Log Book.
+            Code complaints you filed with your name. Anonymous complaints can be followed in the public Complaint Log Book.
           </p>
         </div>
         <button type="button" className="btn primary" onClick={() => onNavigate('complaints-file')}>
-          + File a Complaint
+          + File a Code Complaint
         </button>
       </div>
 
       <div className="card">
         {mine.error && <LoadError message={mine.error} onRetry={mine.reload} />}
         {loading ? (
-          <p className="muted" role="status">Loading your complaints...</p>
+          <LoadingSkeleton variant="table" label="Loading your reports…" />
         ) : items.length === 0 ? !mine.error && (
-          <p className="muted">You have not filed any tracked complaints yet.</p>
+          <EmptyState>You have not filed any code complaints yet.</EmptyState>
         ) : (
           <div style={{ display: 'grid', gap: 12 }}>
             {items.map((c) => (

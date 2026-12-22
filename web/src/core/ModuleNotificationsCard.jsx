@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
+import LoadingSkeleton from './LoadingSkeleton.jsx';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
 import FormError from './FormError.jsx';
@@ -125,13 +126,13 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
           <p className="muted" style={{ margin: '4px 0 0', fontSize: '.88rem' }}>
             Choose whether each event triggers an in-app Gavel notification, an Email, both, or neither,
             and select which DocketHall users (or leave unchecked for all staff with module permission in Gavel)
-            and additional email addresses receive it. Outgoing SMTP is configured under Admin → Integrations.
+            and additional email addresses receive it. Outgoing email is set up under Site &amp; Access → Email &amp; Integrations.
           </p>
         </div>
       </div>
 
       {loading ? (
-        <p className="muted">Loading notification settings…</p>
+        <LoadingSkeleton variant="table" label="Loading notification settings…" />
       ) : loadError ? (
         <div className="error-msg" role="alert">
           {loadError} <button type="button" className="btn sm" onClick={load}>Try again</button>

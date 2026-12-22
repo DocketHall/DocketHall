@@ -16,7 +16,7 @@
  */
 
 import React, { useState } from 'react';
-import { api } from '../../../core/api.js';
+import { api, formatDateOnly } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useRecordForm } from '../useRecordForm.js';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -88,7 +88,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
           </span>
         ) : (
           <span>
-            <strong>{sc.statutory_days}-Day Rule</strong> · Due <strong>{sc.deadline_date}</strong> ·{' '}
+            <strong>{sc.statutory_days}-Day Rule</strong> · Due <strong>{formatDateOnly(sc.deadline_date)}</strong> ·{' '}
             {sc.urgency === 'completed'
               ? 'Decision Completed'
               : sc.days_remaining < 0
@@ -241,10 +241,10 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
       ) : (
         <div style={{ fontSize: '.9rem', lineHeight: 1.6 }}>
           <div><strong>Zoning District:</strong> {planForm.zoning_district || '—'}</div>
-          <div><strong>Application Complete Date:</strong> {planForm.complete_date || '—'}</div>
-          <div><strong>Planning Commission Date:</strong> {planForm.planning_commission_date || '—'}</div>
-          <div><strong>Public Hearing Date:</strong> {planForm.public_hearing_date || '—'}</div>
-          <div><strong>City Council Date:</strong> {planForm.council_hearing_date || '—'}</div>
+          <div><strong>Application Complete Date:</strong> {formatDateOnly(planForm.complete_date, '—')}</div>
+          <div><strong>Planning Commission Date:</strong> {formatDateOnly(planForm.planning_commission_date, '—')}</div>
+          <div><strong>Public Hearing Date:</strong> {formatDateOnly(planForm.public_hearing_date, '—')}</div>
+          <div><strong>City Council Date:</strong> {formatDateOnly(planForm.council_hearing_date, '—')}</div>
           {planForm.conditions_of_approval && (
             <div style={{ marginTop: '.5rem' }}>
               <strong>Conditions of Approval:</strong>

@@ -79,7 +79,7 @@ describe('public agendas', () => {
     finishFirst();
     await new Promise((r) => { setTimeout(r, 0); });
     expect(screen.getByRole('heading', { name: 'April Meeting' })).toBeInTheDocument();
-    expect(screen.getByText(`City Council · ${new Date(2026, 3, 1).toLocaleDateString()}`)).toBeInTheDocument();
+    expect(screen.getByText(`City Council · Apr 1, 2026`)).toBeInTheDocument();
   });
 });
 

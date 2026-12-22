@@ -17,6 +17,9 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from './a11y.js';
+import DataTable from './DataTable.jsx';
+import LoadingSkeleton from './LoadingSkeleton.jsx';
+import StatusBadge from './StatusBadge.jsx';
 import { ROLE_LABELS, api, formatDate, formatDateOnly, formatTime12h } from './api.js';
 import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, centsToAmount, remainingCents } from './billPayments.js';
 import { changedFields } from './formFields.js';
@@ -43,16 +46,7 @@ const TOPIC_LABELS = {
 };
 
 function statusBadge(status) {
-  const s = String(status || '').toLowerCase();
-  let cls = 'badge';
-  if (['approved', 'issued', 'completed', 'fulfilled', 'resolved', 'closed', 'passed', 'paid'].includes(s)) {
-    cls = 'badge published';
-  } else if (['denied', 'rejected', 'cancelled', 'failed', 'expired', 'dismissed'].includes(s)) {
-    cls = 'badge';
-  } else if (['pending', 'submitted', 'under_review', 'in_progress', 'scheduled', 'new', 'draft', 'unconfirmed'].includes(s)) {
-    cls = 'badge draft';
-  }
-  return <span className={cls}>{BILL_STATUS_LABELS[s] || status || '—'}</span>;
+  return status ? <StatusBadge status={status} label={BILL_STATUS_LABELS[String(status).toLowerCase()]} /> : '—';
 }
 
 // The same rules checkout applies, so everything listed as unpaid can be paid.
@@ -222,7 +216,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
     return (
       <div className="card">
         <h1>My Account</h1>
-        <p className="muted">Loading your activity…</p>
+        <LoadingSkeleton variant="table" label="Loading your activity…" />
       </div>
     );
   }
@@ -255,7 +249,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
     return (
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
         <div>
-          <h1 style={{ margin: 0 }}>Contractor Registration &amp; Credentials</h1>
+          <h1 style={{ margin: 0 }}>Contractor Registration</h1>
           <p className="muted" style={{ margin: '.25rem 0 0' }}>
             Register your business, upload insurance/COI and bond documents, and keep your municipal license up to date.
           </p>
@@ -272,9 +266,9 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
           {loadError} This page may be out of date. <button type="button" className="btn sm" onClick={load}>Try again</button>
         </div>
       )}
-      <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <h1 style={{ marginBottom: '.25rem' }}>My Account</h1>
+      <div className="page-header">
+        <div className="page-header-text">
+          <h1>My Account</h1>
           <div className="muted" style={{ fontSize: '.9rem', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '.4rem' }}>
             <span>
               Signed in as <strong>{displayName || user.username}</strong>
@@ -467,7 +461,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))',
           gap: '.75rem',
           marginBottom: '1rem',
         }}
@@ -577,7 +571,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
             )}
             {enabled.has('complaints') && (
               <button type="button" className="btn sm" onClick={() => onNavigate('my-complaints')}>
-                My Complaints ({complaints.length}) →
+                My Reports ({complaints.length}) →
               </button>
             )}
           </div>
@@ -598,7 +592,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
             </p>
           ) : (
             <div role="region" aria-label="My Facility Reservations" tabIndex={0} style={{ overflowX: 'auto' }}>
-              <table aria-label="My Facility Reservations">
+              <DataTable aria-label="My Facility Reservations">
                 <thead>
                   <tr>
                     <th scope="col">Confirmation #</th>
@@ -630,7 +624,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </DataTable>
             </div>
           )}
         </div>
@@ -650,7 +644,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
             </p>
           ) : (
             <div role="region" aria-label="My FOIA / Public Records Requests" tabIndex={0} style={{ overflowX: 'auto' }}>
-              <table aria-label="My FOIA / Public Records Requests">
+              <DataTable aria-label="My FOIA / Public Records Requests">
                 <thead>
                   <tr>
                     <th scope="col">Request #</th>
@@ -686,7 +680,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </DataTable>
             </div>
           )}
         </div>
@@ -706,7 +700,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
             </p>
           ) : (
             <div role="region" aria-label="My Utility Bills, Citations & Fees" tabIndex={0} style={{ overflowX: 'auto' }}>
-              <table aria-label="My Utility Bills, Citations & Fees">
+              <DataTable aria-label="My Utility Bills, Citations & Fees">
                 <thead>
                   <tr>
                     <th scope="col">Reference #</th>
@@ -734,7 +728,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </DataTable>
             </div>
           )}
         </div>
@@ -754,7 +748,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 </p>
               ) : (
                 <div role="region" aria-label="Submitted Forms" tabIndex={0} style={{ overflowX: 'auto' }}>
-                  <table aria-label="Submitted Forms">
+                  <DataTable aria-label="Submitted Forms">
                     <thead>
                       <tr>
                         <th scope="col">Form</th>
@@ -773,7 +767,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </DataTable>
                 </div>
               )}
             </div>

@@ -26,7 +26,7 @@ Explore the full **[Feature Tour with Screenshots](docs/FEATURES.md)**, or jump 
 
 | Area | Highlights |
 | --- | --- |
-| **Public Portal** (`/`, `/portal`, `/code`) | Global search, urgent alert banner, city blog, email alert subscriptions, transparency snapshot, standalone permits & city code portals |
+| **Public Portal** (`/`, `/permits`, `/code`) | Global search, urgent alert banner, city blog, email alert subscriptions, transparency snapshot, permit catalog with status lookup, and city code reader |
 | **Agendas & Live Meetings** | Governing bodies, posting-notice audit badges, multi-format packet builder, single-PDF upload, live meeting speaker timer & roll-call voting, attested minutes |
 | **Permits & Inspections** | Custom permit catalog & fee schedules, online intake, multi-department review, Field Inspector mode, parcel/property profiles, PDF receipts |
 | **Licensing & Compliance** | Contractor license/insurance/bond tracking (blocks non-compliant submissions), recurring Rental/STR/Fire/Backflow compliance programs |
@@ -52,7 +52,7 @@ cd DocketHall
 
 Once running:
 - **Public Portal:** <http://localhost:8080>
-- **Permits Portal:** <http://localhost:8080/portal>
+- **Permits & Fees:** <http://localhost:8080/permits>
 - **City Code:** <http://localhost:8080/code>
 - **Workspace:** <http://localhost:8080/app> (first-run login: `admin`, with the random password that `deploy.sh` writes to `.initial-admin-password`, or `/etc/civicdesk/initial-admin-password` on a VPS install)
 
@@ -60,7 +60,7 @@ For production VPS deployment (automatic Caddy HTTPS, `ufw` + `fail2ban`, `unatt
 
 ## Repository Layout
 
-- `web/` — Nginx reverse proxy and React 19 + Vite frontend (`index.html`, `app.html`, `portal.html`, `code.html`, `src/core/`, and `src/modules/`)
+- `web/` — Nginx reverse proxy and React 19 + Vite frontend (`index.html`, `app.html`, `code.html`, `src/core/`, and `src/modules/`)
 - `api/` — Python FastAPI backend (`main.py`, core services, module routers, and PDF/accessibility tooling)
 - `db/` — PostgreSQL initialization script (`init.sql`)
 - `scripts/` — Swarm deployment (`deploy.sh`), turnkey VPS installer (`install-vps.sh`), city provisioning (`provision-city.sh`), health check (`health-check.sh`), offsite backup (`backup-offsite.sh`), and teardown (`teardown.sh`) scripts

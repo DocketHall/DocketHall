@@ -21,6 +21,8 @@ import BusyButton from '../core/BusyButton.jsx';
 import FormError from '../core/FormError.jsx';
 import { useResultAnnouncement } from './useResultAnnouncement.js';
 import { formatDateOnly, formatTime12h } from '../core/api.js';
+import LoadingSkeleton from '../core/LoadingSkeleton.jsx';
+import StatusBadge from '../core/StatusBadge.jsx';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import ProgramsPublicSection from './ProgramsPublicSection.jsx';
 import SpotsPublicSection from './SpotsPublicSection.jsx';
@@ -208,7 +210,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
         </div>
 
         {loading ? (
-          <p role="status" aria-live="polite" className="muted">Loading calendar…</p>
+          <LoadingSkeleton variant="table" label="Loading calendar…" />
         ) : loadError ? (
           <div role="alert" className="error-msg" style={{ margin: 0 }}>
             The calendar could not be loaded: {loadError}{' '}
@@ -313,7 +315,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
                       {rawId && (
                         <a
                           className="btn sm"
-                          aria-label={`Add to Calendar (.ics): ${it.title} (${it.event_date})`}
+                          aria-label={`Add to Calendar (.ics): ${it.title} (${formatDateOnly(it.event_date)})`}
                           href={`/api/calendar/public/ics?kind=${encodeURIComponent(it.kind)}&item_id=${encodeURIComponent(rawId)}`}
                         >
                           <span aria-hidden="true">+ </span>Add to Calendar (.ics)
@@ -505,7 +507,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
             {resLookupRes && (
               <div role="status" aria-live="polite" style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid #cbd5e1', borderRadius: 6, background: '#f8fafc', fontSize: '.88rem' }}>
                 <strong>{resLookupRes.reservation_number}</strong> — {resLookupRes.facility_name} on {formatDateOnly(resLookupRes.event_date)}{' '}
-                <span className="badge draft">{resLookupRes.status}</span>{' '}
+                <StatusBadge status={resLookupRes.status} />{' '}
                 <span className="badge">{resLookupRes.payment_status} ({resLookupRes.fee_amount || '$0'})</span>
                 {resLookupRes.staff_notes && <div className="muted" style={{ marginTop: '.25rem' }}>Staff note: {resLookupRes.staff_notes}</div>}
                 {paymentsEnabled && resLookupRes.id && resLookupRes.status === 'approved'

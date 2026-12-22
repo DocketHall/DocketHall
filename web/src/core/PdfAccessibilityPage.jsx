@@ -17,6 +17,8 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { handleTabListKeyDown } from './a11y.js';
+import LoadingSkeleton from './LoadingSkeleton.jsx';
+import EmptyState from './EmptyState.jsx';
 import { api } from './api.js';
 import BusyButton from './BusyButton.jsx';
 import { confirmAction } from './ConfirmDialog.jsx';
@@ -60,8 +62,8 @@ const SETTINGS_TEXT_FIELDS = [
 ];
 
 function triageBadge(status) {
-  if (status === 'archived_exempt') return <span className="badge draft">Exempt, not accessible</span>;
-  if (status === 'archive_candidate') return <span className="badge draft">Archive cand.</span>;
+  if (status === 'archived_exempt') return <span className="badge neutral">Exempt, not accessible</span>;
+  if (status === 'archive_candidate') return <span className="badge neutral">Archive cand.</span>;
   return <span className="badge active">Active</span>;
 }
 
@@ -602,7 +604,7 @@ export default function PdfAccessibilityPage() {
 
   return (
     <section id="section-pdf-accessibility">
-      <h1>ADA &amp; PDF Accessibility</h1>
+      <h1>PDF Accessibility</h1>
       <p className="muted" style={{ marginTop: '-.25rem', marginBottom: '.9rem' }}>
         Audit stored PDFs for WCAG 2.1 AA / PDF/UA compliance, triage active vs. archived reference documents, review Accessible HTML companions with human QA sign-off, and track remediation requests.
       </p>
@@ -1020,7 +1022,7 @@ export default function PdfAccessibilityPage() {
               <button type="button" className="btn sm" onClick={loadRequests}>Try again</button>
             </div>
           ) : requests.length === 0 && loadingReqs ? null : requests.length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>No accessibility remediation requests yet.</p>
+            <EmptyState>No accessibility remediation requests yet.</EmptyState>
           ) : (
             <div style={{ display: 'grid', gap: '.65rem' }}>
               {requests.map((r) => (
@@ -1086,7 +1088,7 @@ export default function PdfAccessibilityPage() {
               <button type="button" className="btn sm" onClick={loadSettings}>Try again</button>
             </div>
           )}
-          {!settingsErr && policy === null && <p className="muted" role="status">Loading policy settings…</p>}
+          {!settingsErr && policy === null && <LoadingSkeleton variant="table" label="Loading policy settings…" />}
           {policy !== null && <form onSubmit={saveSettings} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '.85rem', maxWidth: 520 }}>
             <FormError error={saveError} fields={{ publish_policy: 'pdf-publish-policy', remediation_sla_days: 'pdf-sla-days', compliance_date: 'pdf-compliance-date' }} />
             <div>

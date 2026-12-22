@@ -69,7 +69,7 @@ describe('DirectoryManagePage editing', () => {
     await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
     expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ sort_order: 1 });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove Parks Board seat Chair' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Parks Board seat Chair' }));
     const dialog = await screen.findByRole('dialog');
     expect(calls('DELETE')).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole('button', { name: /remove|delete/i }));

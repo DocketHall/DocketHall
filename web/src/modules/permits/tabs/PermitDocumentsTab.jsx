@@ -17,6 +17,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { api, formatSize } from '../../../core/api.js';
+import EmptyState from '../../../core/EmptyState.jsx';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -44,7 +45,7 @@ export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
             <li key={d.id} style={{ opacity: d.is_superseded ? 0.6 : 1 }}>
               <span>
                 <span className="badge text">{d.doc_category}</span>{' '}
-                <span className="badge draft">v{d.revision_round || 1}</span>{' '}
+                <span className="badge neutral">v{d.revision_round || 1}</span>{' '}
                 {d.is_superseded && <span className="badge disabled">Superseded</span>}{' '}
                 <span style={{ textDecoration: d.is_superseded ? 'line-through' : 'none' }}>{d.title}</span>{' '}
                 <span className="muted">({formatSize(d.size_bytes)}, by {d.uploaded_by})</span>
@@ -79,7 +80,7 @@ export default function PermitDocumentsTab({ permit, isManager, onUpdated }) {
           ))}
         </ul>
       ) : (
-        <p className="muted">No documents uploaded yet.</p>
+        <EmptyState>No documents uploaded yet.</EmptyState>
       )}
       <div className="row" style={{ alignItems: 'center', marginTop: '.5rem' }}>
         <select aria-label="Document category" value={docCat} onChange={(e) => setDocCat(e.target.value)} style={{ width: 'auto' }}>

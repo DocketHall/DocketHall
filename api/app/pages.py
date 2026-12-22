@@ -96,7 +96,7 @@ _SEED_LINKS = [
     {
         "label": "Apply for a Building or Zoning Permit",
         "description": "Online permit applications, fee schedule, and document uploads.",
-        "url": "/portal",
+        "url": "/permits",
         "sort_order": 1,
     },
     {

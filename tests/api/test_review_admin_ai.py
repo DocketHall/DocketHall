@@ -149,7 +149,7 @@ def test_uncredited_payments_are_action_items(admin_client):
         ).fetchone()[0]
     items = _ok(admin_client.get("/api/notifications/pending"))["items"]
     item = next(i for i in items if i["key"] == f"payment-unapplied-{pid}")
-    assert "$42.10" in item["title"] and item["route"] == "#billing-manage"
+    assert "$42.10" in item["title"] and item["route"] == "#utilities-manage/ledger"
 
 
 def test_interrupted_upgrade_can_be_started_again(tmp_path, monkeypatch):

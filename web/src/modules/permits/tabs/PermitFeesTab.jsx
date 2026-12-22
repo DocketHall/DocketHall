@@ -17,6 +17,9 @@
 
 import React, { useState } from 'react';
 import { api, formatDate } from '../../../core/api.js';
+import DataTable from '../../../core/DataTable.jsx';
+import EmptyState from '../../../core/EmptyState.jsx';
+import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import TermTip from '../../../core/TermTip.jsx';
 import { useToast } from '../../../core/toast.jsx';
@@ -212,10 +215,10 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
       )}
 
       {!entries.length ? (
-        <p className="muted">No itemized fee or escrow entries recorded yet.</p>
+        <EmptyState>No itemized fee or escrow entries recorded yet.</EmptyState>
       ) : (
         <div role="region" tabIndex={0} aria-label="Permit fees" style={{ overflowX: 'auto' }}>
-        <table aria-label="Permit fees">
+        <DataTable aria-label="Permit fees">
           <thead>
             <tr>
               <th scope="col">Date</th>
@@ -232,7 +235,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
               <tr key={fe.id}>
                 <td>{formatDate(fe.created_at)}</td>
                 <td>
-                  <span className="badge draft">{fe.entry_type.replace('_', ' ')}</span>
+                  <span className="badge neutral">{formatStatusLabel(fe.entry_type)}</span>
                   {fe.entry_type === 'fee' && fe.category && (
                     <span className="badge" style={{ marginLeft: 4 }}>
                       {FEE_CATEGORY_LABELS[fe.category] || fe.category}
@@ -351,7 +354,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
         </div>
       )}
     </div>

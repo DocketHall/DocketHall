@@ -21,6 +21,7 @@ import { createRoot } from 'react-dom/client';
 import '../app.css';
 import { ConfirmDialogHost } from './core/ConfirmDialog.jsx';
 import { signOutWithFieldWork } from './core/fieldWork.js';
+import ActionGavel from './core/ActionGavel.jsx';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
 import { DemoBanner, HeaderSearchOverlay, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
 import { fetchBrandingWithRetry, loadCachedBranding } from './core/theme.js';
@@ -72,12 +73,13 @@ function PublicCityCode() {
         onRegister={() => setAuthState({ open: true, register: true, nextUrl: `${location.pathname}${location.search}`, reason: '' })}
         onSignOut={handleSignOut}
       >
-        <a className="btn sm" href="/portal">Permits Portal</a>
+        {me && <ActionGavel me={me} />}
       </PublicHeader>
       <HeaderSearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
-      {signOutError && <div className="msg error" role="alert" style={{ margin: '.75rem 1rem' }}>{signOutError}</div>}
+      {signOutError && <div className="error-msg" role="alert" style={{ margin: '.75rem 1rem' }}>{signOutError}</div>}
 
       <main id="code-main" tabIndex={-1} style={{ margin: '0 auto', width: '100%', maxWidth: 'var(--cd-reader-max, 1440px)', padding: '1rem 1.25rem', boxSizing: 'border-box' }}>
+        <p style={{ margin: '0 0 .75rem' }}><a className="page-back-link" href="/"><span aria-hidden="true">←</span> All Public Services</a></p>
         <CodeLibraryViewer branding={branding} standalone />
       </main>
       <PublicFooter branding={branding} />

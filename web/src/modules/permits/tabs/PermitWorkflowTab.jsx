@@ -17,6 +17,8 @@
 
 import React, { useMemo, useState } from 'react';
 import { api, formatDate } from '../../../core/api.js';
+import DataTable from '../../../core/DataTable.jsx';
+import EmptyState from '../../../core/EmptyState.jsx';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { InlineEditable } from '../../../core/InlineEditable.jsx';
 import { useToast } from '../../../core/toast.jsx';
@@ -207,10 +209,10 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
 
         {isManager && workflow.length > 0 && <p id="workflow-autosave-hint" className="muted">Assignee and status save as soon as you change them.</p>}
         {!workflow.length ? (
-          <p className="muted">No workflow steps recorded yet.</p>
+          <EmptyState>No workflow steps recorded yet.</EmptyState>
         ) : (
           <div role="region" tabIndex={0} aria-label="Permit workflow" style={{ overflowX: 'auto' }}>
-          <table aria-label="Permit workflow">
+          <DataTable aria-label="Permit workflow">
             <thead>
               <tr><th scope="col">Step</th><th scope="col">Department / Title</th><th scope="col">Assignee</th><th scope="col">Status</th><th scope="col">Notes</th>{isManager && <th scope="col">Actions</th>}</tr>
             </thead>
@@ -312,7 +314,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
           </div>
         )}
       </div>
@@ -342,7 +344,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '.5rem', marginBottom: '1rem' }}>
           {!combinedFeed.length ? (
-            <p className="muted">No messages yet.</p>
+            <EmptyState>No messages yet.</EmptyState>
           ) : combinedFeed.map((entry) => {
             if (entry.kind === 'log') {
               const l = entry.item;
@@ -362,7 +364,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
                   }}
                 >
                   <span>
-                    <span className="badge draft" style={{ marginRight: '.4rem' }}>{l.action}</span>
+                    <span className="badge neutral" style={{ marginRight: '.4rem' }}>{l.action}</span>
                     <strong>{l.actor || 'system'}</strong>
                     {l.note && <span className="muted"> — {l.note}</span>}
                   </span>

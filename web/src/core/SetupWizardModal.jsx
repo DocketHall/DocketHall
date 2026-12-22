@@ -5,6 +5,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import ModalDialog from './ModalDialog.jsx';
+import ModalHeader from './ModalHeader.jsx';
 import TimezoneSelect from './TimezoneSelect.jsx';
 import { api } from './api.js';
 import { useToast } from './toast.jsx';
@@ -108,22 +109,10 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
     <ModalDialog
       ariaLabelledBy="setup-wizard-title"
       onClose={() => onClose?.()}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(15, 23, 42, 0.5)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '1rem',
-        zIndex: 1100,
-      }}
+      className="modal-backdrop"
     >
-      <div className="card" style={{ width: '100%', maxWidth: 620, margin: 0 }}>
-        <div className="between" style={{ marginBottom: '.75rem' }}>
-          <h2 id="setup-wizard-title" style={{ margin: 0 }}>First-Run Municipal Setup Wizard</h2>
-          <button type="button" className="btn sm" onClick={onClose}>Close</button>
-        </div>
+      <div className="modal-card md">
+        <ModalHeader id="setup-wizard-title" onClose={onClose}>Setup Wizard</ModalHeader>
 
         <div className="actions" style={{ flexWrap: 'wrap', marginBottom: '1rem' }}>
           {STEPS.map((s, idx) => (
@@ -145,7 +134,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
               <label htmlFor="wiz-city-title">Municipality / Organization Name</label>
               <input
                 id="wiz-city-title"
-                placeholder="e.g. City of Millbrook"
+                placeholder="e.g. City of Example"
                 value={form.city_title}
                 onChange={(e) => setField('city_title', e.target.value)}
               />

@@ -17,6 +17,9 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, formatDate } from '../../core/api.js';
+import CreatePanel from '../../core/CreatePanel.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
 import { useConfirmDialog, confirmAction } from '../../core/ConfirmDialog.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { changedFields, toDatetimeLocalValue } from '../../core/formFields.js';
@@ -331,7 +334,7 @@ export default function GalleryManagePage() {
     <section ref={keepRef} id="section-gallery-manage">
       <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
         <div>
-          <h1 style={{ margin: 0 }}>Photo Gallery</h1>
+          <h1 style={{ margin: 0 }}>Albums &amp; Photos</h1>
           <p className="muted" style={{ margin: '.2rem 0 0' }}>
             Organize municipal photos into public albums with accessible alt text, captions, credits, display dates, and slideshows.
           </p>
@@ -341,91 +344,93 @@ export default function GalleryManagePage() {
         <span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
-      <div className="card" style={{ marginBottom: '1rem' }}>
-        <h2 ref={albumHeadingRef} tabIndex={-1} style={{ marginTop: 0 }}>{editingAlbumId ? 'Edit Album' : 'Create Photo Album'}</h2>
-        <form onSubmit={saveAlbum}>
-          <FormError error={albumError} fields={{ title: 'gal-album-title', sort_order: 'gal-album-sort', description: 'gal-album-desc' }} />
-          <div className="row">
-            <div className="field" style={{ flex: 2, minWidth: 220 }}>
-              <label htmlFor="gal-album-title">Album Title (required)</label>
+      <CreatePanel label="+ Add Album" editing={Boolean(editingAlbumId)} savedCount={albums.length}>
+        <div className="card" style={{ marginBottom: '1rem' }}>
+          <h2 ref={albumHeadingRef} tabIndex={-1} style={{ marginTop: 0 }}>{editingAlbumId ? 'Edit Album' : 'Create Photo Album'}</h2>
+          <form onSubmit={saveAlbum}>
+            <FormError error={albumError} fields={{ title: 'gal-album-title', sort_order: 'gal-album-sort', description: 'gal-album-desc' }} />
+            <div className="row">
+              <div className="field" style={{ flex: 2, minWidth: 220 }}>
+                <label htmlFor="gal-album-title">Album Title (required)</label>
+                <input
+                  id="gal-album-title"
+                  required
+                  placeholder="e.g. Summer Concert Series 2026"
+                  value={albumForm.title}
+                  onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, title: value })); }}
+                />
+              </div>
+              <div className="field" style={{ width: 120 }}>
+                <label htmlFor="gal-album-sort">Sort Order</label>
+                <input
+                  id="gal-album-sort"
+                  type="number"
+                  value={albumForm.sort_order}
+                  onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, sort_order: value })); }}
+                />
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="gal-album-desc">Description</label>
               <input
-                id="gal-album-title"
-                required
-                placeholder="e.g. Summer Concert Series 2026"
-                value={albumForm.title}
-                onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, title: value })); }}
+                id="gal-album-desc"
+                placeholder="Short summary shown under the album title"
+                value={albumForm.description}
+                onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, description: value })); }}
               />
             </div>
-            <div className="field" style={{ width: 120 }}>
-              <label htmlFor="gal-album-sort">Sort Order</label>
-              <input
-                id="gal-album-sort"
-                type="number"
-                value={albumForm.sort_order}
-                onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, sort_order: value })); }}
-              />
+            <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.75rem' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+                <input
+                  type="checkbox"
+                  style={{ width: 'auto' }}
+                  checked={albumForm.is_public}
+                  onChange={(e) => { const { checked } = e.target; setAlbumForm((f) => ({ ...f, is_public: checked })); }}
+                />
+                Show on Public Gallery
+              </label>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+                <input
+                  type="checkbox"
+                  style={{ width: 'auto' }}
+                  checked={albumForm.allow_likes}
+                  onChange={(e) => { const { checked } = e.target; setAlbumForm((f) => ({ ...f, allow_likes: checked })); }}
+                />
+                Allow Thumbs-Up Favorites
+              </label>
             </div>
-          </div>
-          <div className="field">
-            <label htmlFor="gal-album-desc">Description</label>
-            <input
-              id="gal-album-desc"
-              placeholder="Short summary shown under the album title"
-              value={albumForm.description}
-              onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, description: value })); }}
-            />
-          </div>
-          <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.75rem' }}>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
-              <input
-                type="checkbox"
-                style={{ width: 'auto' }}
-                checked={albumForm.is_public}
-                onChange={(e) => { const { checked } = e.target; setAlbumForm((f) => ({ ...f, is_public: checked })); }}
-              />
-              Show on Public Gallery
-            </label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
-              <input
-                type="checkbox"
-                style={{ width: 'auto' }}
-                checked={albumForm.allow_likes}
-                onChange={(e) => { const { checked } = e.target; setAlbumForm((f) => ({ ...f, allow_likes: checked })); }}
-              />
-              Allow Thumbs-Up Favorites
-            </label>
-          </div>
-          <div className="actions">
-            <BusyButton type="submit" className="btn primary" busy={busy}>
-              {editingAlbumId ? 'Save Album' : '+ Create Album'}
-            </BusyButton>
-            {editingAlbumId && (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  setEditingAlbumId(null);
-                  setAlbumForm({ ...EMPTY_ALBUM });
-                }}
-              >
-                Cancel
-              </button>
-            )}
-          </div>
-        </form>
-      </div>
+            <div className="actions">
+              <BusyButton type="submit" className="btn primary" busy={busy}>
+                {editingAlbumId ? 'Save Album' : '+ Create Album'}
+              </BusyButton>
+              {editingAlbumId && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    setEditingAlbumId(null);
+                    setAlbumForm({ ...EMPTY_ALBUM });
+                  }}
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+          </form>
+        </div>
+      </CreatePanel>
 
       <div className="card" style={{ marginBottom: '1rem' }}>
         <h2 style={{ marginTop: 0 }}>Albums ({albums.length})</h2>
         {loading ? (
-          <p className="muted">Loading albums…</p>
+          <LoadingSkeleton variant="table" label="Loading albums…" />
         ) : albumsError ? (
           <div role="alert" className="error-msg">
             Albums could not be loaded: {albumsError}{' '}
             <button type="button" className="btn sm" onClick={loadAlbums}>Try Again</button>
           </div>
         ) : albums.length === 0 ? (
-          <p className="muted">No photo albums yet. Create one above to start uploading pictures.</p>
+          <EmptyState>No photo albums yet. Create one above to start uploading pictures.</EmptyState>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '.75rem' }}>
             {albums.map((alb) => (
@@ -457,7 +462,7 @@ export default function GalleryManagePage() {
                 <div className="actions" style={{ marginTop: 'auto' }}>
                   <button aria-pressed={selectedAlbumId === alb.id}
                     type="button"
-                    className={`btn sm${selectedAlbumId === alb.id ? ' primary' : ''}`}
+                    className={`category-chip${selectedAlbumId === alb.id ? ' active' : ''}`} aria-pressed={selectedAlbumId === alb.id}
                     aria-label={`${selectedAlbumId === alb.id ? 'Managing Photos' : 'Manage Photos'}: ${alb.title}`}
                     onClick={() => setSelectedAlbumId(alb.id)}
                   >
@@ -674,7 +679,7 @@ export default function GalleryManagePage() {
               <button type="button" className="btn sm" onClick={() => loadPhotos(selectedAlbumId)}>Try Again</button>
             </div>
           ) : photos.length === 0 ? (
-            <p className="muted">No photos in this album yet.</p>
+            <EmptyState>No photos in this album yet.</EmptyState>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '.75rem' }}>
               {photosPg.pageItems.map((p) => {

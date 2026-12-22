@@ -17,9 +17,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import ModalHeader from '../../core/ModalHeader.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
-import { api, formatDate, formatSize, hasPermission } from '../../core/api.js';
+import { api, formatDate, formatSize, hasPermission, formatDateOnly } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
@@ -442,9 +446,9 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       <div>
         <h1 ref={pageHeadingRef} tabIndex={-1} style={{ margin: 0 }}>
           {tab === 'work_orders'
-            ? '311 / Work Orders'
+            ? 'Work Orders'
             : tab === 'assets'
-              ? 'Municipal Assets & Preventive Maintenance'
+              ? 'Assets & Preventive Maintenance'
               : 'Complaint Queue & Investigations'}
         </h1>
         <p className="muted" style={{ margin: '4px 0 0' }}>
@@ -533,19 +537,19 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
         <div className="card" role="region" aria-label="Complaints queue" tabIndex={0} style={{ overflowX: 'auto' }}>
           {queue.error && <LoadError message={queue.error} onRetry={loadAll} />}
           {queue.loading && !items.length ? (
-            <p className="muted" role="status">Loading complaints...</p>
+            <LoadingSkeleton variant="table" label="Loading complaints…" />
           ) : items.length === 0 ? !queue.error && (
-            <p className="muted">No complaints match the current filters.</p>
+            <EmptyState>No complaints match the current filters.</EmptyState>
           ) : (
             <>
             <div role="region" aria-label="Complaints and code enforcement cases (scrollable)" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="Complaints and code enforcement cases" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <DataTable aria-label="Complaints and code enforcement cases" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
                   <th scope="col" style={{ padding: '8px 6px' }}>#</th>
-                  <th scope="col" style={{ padding: '8px 6px' }}>Received</th>
+                  {!selected && <th scope="col" style={{ padding: '8px 6px' }}>Received</th>}
                   <th scope="col" style={{ padding: '8px 6px' }}>Property</th>
-                  <th scope="col" style={{ padding: '8px 6px' }}>Ordinance</th>
+                  {!selected && <th scope="col" style={{ padding: '8px 6px' }}>Ordinance</th>}
                   <th scope="col" style={{ padding: '8px 6px' }}>Status</th>
                 </tr>
               </thead>
@@ -565,16 +569,14 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                         {c.complaint_number}
                       </button>
                     </td>
-                    <td style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>
-                      {formatDate(c.created_at)}
-                    </td>
+                    {!selected && <td style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>{formatDateOnly(c.created_at)}</td>}
                     <td style={{ padding: '8px 6px' }}>{c.subject_property_address || '—'}</td>
-                    <td style={{ padding: '8px 6px' }}>{c.ordinance_section || '—'}</td>
+                    {!selected && <td style={{ padding: '8px 6px' }}>{c.ordinance_section || '—'}</td>}
                     <td style={{ padding: '8px 6px' }}><StatusBadge status={c.status} /></td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
             </div>
             <Pagination
               page={pg.page}
@@ -591,8 +593,8 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
 
         {selected && editForm && (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 ref={detailHeadingRef} tabIndex={-1} style={{ margin: 0 }}>{selected.complaint_number}</h2>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+              <h2 ref={detailHeadingRef} tabIndex={-1} style={{ margin: 0, minWidth: 0, overflowWrap: 'anywhere' }}>{selected.complaint_number}</h2>
               <button
                 type="button"
                 className="btn sm"
@@ -959,17 +961,17 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                   {selected.reinspections.map((ri) => (
                     <div key={ri.id} style={{ fontSize: 12, padding: '4px 8px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 4, display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                       <span>
-                        <strong>{ri.outcome === 'extended' ? 'New deadline ' : ''}{ri.inspect_date || 'TBD'}</strong> · <span className="badge draft">{ri.outcome.replace('_', ' ')}</span> ({ri.inspector})
+                        <strong>{ri.outcome === 'extended' ? 'New deadline ' : ''}{formatDateOnly(ri.inspect_date, 'TBD')}</strong> · <span className="badge draft">{ri.outcome.replace('_', ' ')}</span> ({ri.inspector})
                         {ri.notes ? ` — ${ri.notes}` : ''}
                       </span>
                       <button
                         type="button"
                         className="btn sm danger"
-                        aria-label={`Remove reinspection on ${ri.inspect_date || 'TBD'}`}
+                        aria-label={`Remove reinspection on ${formatDateOnly(ri.inspect_date, 'TBD')}`}
                         data-focus-group="reinspection"
                         onClick={async (e) => {
                           const restore = holdFocus(e.currentTarget);
-                          if (!(await confirmAction({ message: `Remove the reinspection on ${ri.inspect_date || 'TBD'}?`, confirmLabel: 'Remove', danger: true }))) return;
+                          if (!(await confirmAction({ message: `Remove the reinspection on ${formatDateOnly(ri.inspect_date, 'TBD')}?`, confirmLabel: 'Remove', danger: true }))) return;
                           const updated = await api(`/api/complaints/${selected.id}/reinspections/${ri.id}`, { method: 'DELETE' });
                           applyCase(updated);
                           await loadAll();
@@ -1143,13 +1145,10 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
         <ModalDialog
           ariaLabelledBy="edit-wo-title"
           onClose={() => { if (!savingWo) { setEditingWo(null); setError('wo', null); } }}
-          style={{
-            position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.45)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 1000,
-          }}
+          className="modal-backdrop"
         >
-          <div className="card" style={{ width: '100%', maxWidth: '500px', margin: 0 }}>
-            <h2 id="edit-wo-title" style={{ marginTop: 0 }}>Edit Work Order — {editingWo.work_order_number}</h2>
+          <div className="modal-card md">
+            <ModalHeader id="edit-wo-title" onClose={() => { if (!savingWo) { setEditingWo(null); setError('wo', null); } }}>Edit Work Order — {editingWo.work_order_number}</ModalHeader>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
@@ -1203,7 +1202,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
               </div>
               <FormError error={errors.wo} fields={{ assigned_crew: 'wo-edit-crew', priority: 'wo-edit-prio', asset_id: 'wo-edit-asset', estimated_cost: 'wo-edit-cost', completion_notes: 'wo-edit-notes' }} />
               <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                <BusyButton type="button" className="btn" busy={savingWo} onClick={() => setEditingWo(null)}>Cancel</BusyButton>
+                <BusyButton type="button" className="btn" busy={savingWo} onClick={() => { setEditingWo(null); setError('wo', null); }}>Cancel</BusyButton>
                 <BusyButton type="submit" className="btn primary" busy={savingWo}>{savingWo ? 'Saving…' : 'Save Details'}</BusyButton>
               </div>
             </form>

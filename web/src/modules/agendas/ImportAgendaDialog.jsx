@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import LoadError from './LoadError.jsx';
@@ -132,7 +133,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
       <div style={{ maxHeight: '340px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '.65rem', marginBottom: '.5rem' }}>
         {listErr && <LoadError message={listErr} onRetry={loadList} />}
         {!listErr && !others.length && <p className="muted">Create another agenda first to import items from it.</p>}
-        {loading && <p role="status" aria-live="polite" className="muted">Loading…</p>}
+        {loading && <LoadingSkeleton variant="table" label="Loading…" />}
         {err && <p role="alert" className="error-msg">{err}</p>}
         {source && !(source.items || []).length && <p className="muted">This agenda has no items.</p>}
         {sections.map(({ secName, secItems }) => (

@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import DataTable from '../../core/DataTable.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
@@ -142,7 +143,7 @@ export default function CalendarPrefsPage() {
           </div>
         )}
         <div role="region" aria-label="Reservable facilities" tabIndex={0} style={{ overflowX: 'auto' }}>
-        <table aria-label="Reservable facilities">
+        <DataTable aria-label="Reservable facilities">
           <thead>
             <tr><th scope="col">Facility</th><th scope="col">Daily Fee</th><th scope="col">Hourly Fee</th><th scope="col">Deposit</th><th scope="col">Capacity</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
           </thead>
@@ -236,25 +237,25 @@ export default function CalendarPrefsPage() {
                     <button
                       type="button"
                       className="btn sm danger"
-                      aria-label={`Remove facility ${fac.name}`}
+                      aria-label={`Delete facility ${fac.name}`}
                       data-focus-group="facility-remove"
                       onClick={async (e) => {
                         const restore = holdFocus(e.currentTarget);
-                        if (!(await confirmAction(`Remove "${fac.name}" and its reservations?`))) return;
+                        if (!(await confirmAction(`Delete "${fac.name}" and its reservations?`))) return;
                         await api(`/api/calendar/facilities/${fac.id}`, { method: 'DELETE' });
                         await load();
                         announce(`Removed ${fac.name}`);
                         restore();
                       }}
                     >
-                      Remove
+                      Delete
                     </button>
                   </div>
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
         </div>
       </div>
 

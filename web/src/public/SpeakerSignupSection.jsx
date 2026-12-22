@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { formatApiError, ApiError } from '../core/api.js';
 import BusyButton from '../core/BusyButton.jsx';
 import FormError from '../core/FormError.jsx';
+import StatusBadge from '../core/StatusBadge.jsx';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 
 const STANCE_LABELS = {
@@ -123,7 +124,7 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
               </span>
               <span>
                 <span className="badge">{STANCE_LABELS[s.stance] || s.stance}</span>{' '}
-                <span className={`badge ${s.status === 'speaking' ? 'active' : 'draft'}`}>{s.status}</span>
+                <StatusBadge status={s.status} />
               </span>
             </div>
           ))}

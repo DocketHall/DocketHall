@@ -93,7 +93,7 @@ const SECTION_TO_ICON = {
   'sla-rules': 'sla',
   'pdf-accessibility': 'pdf_a11y',
   'preferences-backup': 'backup',
-  billing: 'pay',
+  'license-fees': 'pay',
   'utilities-manage': 'utilities',
   'utilities-manage/accounts': 'users',
   'utilities-manage/batch': 'utilities',

@@ -76,7 +76,7 @@ describe('BlogManagePage', () => {
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(JSON.parse(writes()[0][1].body)).toEqual({ expires_at: null });
     await waitFor(() => expect(location.pathname).toBe('/app/blog-manage'));
-    await screen.findByRole('heading', { name: 'Create Blog Post' });
+    await screen.findByRole('button', { name: '+ New Post' });
   });
 
   it('opens a linked post once and does not reopen it after Cancel', async () => {
@@ -87,13 +87,14 @@ describe('BlogManagePage', () => {
     expect(location.pathname).toBe('/app/blog-manage');
     window.dispatchEvent(new CustomEvent('dockethall:ai-action'));
     await waitFor(() => expect(mockApi.mock.calls.filter(([p]) => p.startsWith('/api/blog/posts?')).length).toBeGreaterThan(1));
-    expect(screen.getByRole('heading', { name: 'Create Blog Post' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '+ New Post' })).toBeInTheDocument();
   });
 
   it('does not create a second post when a failed image is retried', async () => {
     imageFails = true;
     show();
     await screen.findByRole('button', { name: 'Edit post Trail update' });
+    fireEvent.click(screen.getByRole('button', { name: '+ New Post' }));
     fireEvent.change(screen.getByLabelText('Post Title (required)'), { target: { value: 'Trail update' } });
     fireEvent.change(screen.getByLabelText(/Featured Cover Image/), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } });
     fireEvent.click(screen.getByRole('radio', { name: 'Decorative (adds no information)' }));
@@ -101,7 +102,7 @@ describe('BlogManagePage', () => {
     expect(await screen.findByText(/image was not uploaded: Image is too large/)).toBeInTheDocument();
     imageFails = false;
     fireEvent.click(await screen.findByRole('button', { name: 'Save Changes' }));
-    await screen.findByRole('heading', { name: 'Create Blog Post' });
+    await screen.findByRole('button', { name: '+ New Post' });
     expect(writes().filter(([p, o]) => p === '/api/blog/posts' && o.method === 'POST')).toHaveLength(1);
     expect(writes().filter(([p]) => p === '/api/blog/posts/5/image')).toHaveLength(2);
   });

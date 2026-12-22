@@ -55,7 +55,7 @@ describe('PagesManagePage', () => {
 
   it('asks before a quick link is removed', async () => {
     show('links');
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove quick link Pay a bill' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete quick link Pay a bill' }));
     const dialog = await screen.findByRole('dialog');
     expect(calls('DELETE')).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole('button', { name: /remove|delete/i }));

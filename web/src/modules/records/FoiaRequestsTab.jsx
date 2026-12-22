@@ -18,7 +18,9 @@
 
 import React, { useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import { api } from '../../core/api.js';
+import DataTable from '../../core/DataTable.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import { api, formatDateOnly } from '../../core/api.js';
 import { downloadCsv } from '../../core/csv.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { LoadError, LoadMore } from './shared/ListStatus.jsx';
@@ -53,7 +55,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
   return (
         <div className="card">
           <div className="between" style={{ marginBottom: '.65rem' }}>
-            <h2 style={{ margin: 0, fontSize: '1.17em' }}>Public Records / FOIA Requests ({foiaItems.length}{list.hasMore ? '+' : ''})</h2>
+            <h2 style={{ margin: 0 }}>Public Records / FOIA Requests ({foiaItems.length}{list.hasMore ? '+' : ''})</h2>
             {foiaItems.length > 0 && (
               <BusyButton
                 type="button"
@@ -68,13 +70,13 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
           {canManage && foiaItems.length > 0 && <p id="foia-autosave-hint" className="muted">A request's status saves as soon as you change it.</p>}
           {list.error && <LoadError message={list.error} onRetry={list.reload} />}
           {list.loading && !foiaItems.length ? (
-            <p className="muted mb-0" role="status">Loading requests…</p>
+            <LoadingSkeleton variant="table" label="Loading requests…" />
           ) : !foiaItems.length ? !list.error && (
             <p className="muted mb-0">No FOIA / public data requests submitted yet.</p>
           ) : (
             <>
             <div role="region" tabIndex={0} aria-label="Public Records / FOIA Requests" style={{ overflowX: 'auto' }}>
-            <table aria-label="Public Records / FOIA Requests" className="border-collapse">
+            <DataTable aria-label="Public Records / FOIA Requests" className="border-collapse">
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
                   <th scope="col" style={{ padding: 6 }}>Request #</th>
@@ -91,7 +93,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                     <td style={{ padding: 6 }}><strong>{fr.request_number}</strong></td>
                     <td style={{ padding: 6 }}>{fr.requester_name}<div className="muted" style={{ fontSize: 11 }}>{fr.requester_email || fr.requester_phone}</div></td>
                     <td style={{ padding: 6 }}>{fr.subject}{fr.description && <div className="muted" style={{ fontSize: 11 }}>{fr.description}</div>}</td>
-                    <td style={{ padding: 6 }}>{fr.due_date || '—'}</td>
+                    <td style={{ padding: 6 }}>{formatDateOnly(fr.due_date, '—')}</td>
                     <td style={{ padding: 6 }}>
                       {fr.fulfillment_filename && (
                         <div style={{ fontSize: 11, marginBottom: 3 }}>
@@ -181,7 +183,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
             </div>
             <Pagination
               page={pg.page}

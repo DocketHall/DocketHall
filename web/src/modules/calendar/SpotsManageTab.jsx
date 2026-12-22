@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { api } from '../../core/api.js';
 import SpotMapsPanel from './SpotMapsPanel.jsx';
 import SpotOrdersPanel from './SpotOrdersPanel.jsx';
@@ -52,13 +53,13 @@ export default function SpotsManageTab() {
     <div>
       <div className="row" role="group" aria-label="Spot reservation views" style={{ marginBottom: '1rem' }}>
         {VIEWS.map(([id, label]) => (
-          <button key={id} type="button" className={`btn sm${view === id ? ' primary' : ''}`} aria-pressed={view === id} onClick={() => setView(id)}>
+          <button key={id} type="button" className={`category-chip${view === id ? ' active' : ''}`} aria-pressed={view === id} onClick={() => setView(id)}>
             {label}
           </button>
         ))}
       </div>
       {error && <div role="alert" className="error-msg">{error} <button type="button" className="btn sm" onClick={reload}>Try Again</button></div>}
-      {loading ? <p className="muted" role="status">Loading…</p>
+      {loading ? <LoadingSkeleton variant="table" />
         : view === 'maps' ? <SpotMapsPanel maps={maps} permitTypes={permitTypes} onChange={reload} />
           : view === 'periods' ? <SpotPeriodsPanel maps={maps} periods={periods} onChange={reload} />
             : <SpotOrdersPanel maps={maps} periods={periods} />}

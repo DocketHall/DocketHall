@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { confirmAction } from './ConfirmDialog.jsx';
+import DataTable from './DataTable.jsx';
 import { api, formatDate } from './api.js';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
@@ -229,7 +230,7 @@ export default function WebhooksTab() {
           <div className="empty-state">No outbound webhooks configured yet.</div>
         ) : (
           <div role="region" aria-label="Configured Endpoints" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="Configured Endpoints" className="table" style={{ width: '100%' }}>
+            <DataTable aria-label="Configured Endpoints" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
                   <th scope="col">Name &amp; URL</th>
@@ -278,7 +279,7 @@ export default function WebhooksTab() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
       </div>
@@ -289,7 +290,7 @@ export default function WebhooksTab() {
           <div className="empty-state">No webhook deliveries recorded yet.</div>
         ) : (
           <div role="region" aria-label="Recent Deliveries" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="Recent Deliveries" className="table" style={{ width: '100%' }}>
+            <DataTable aria-label="Recent Deliveries" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
                   <th scope="col">Time</th>
@@ -312,7 +313,7 @@ export default function WebhooksTab() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
       </div>

@@ -16,7 +16,10 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api } from './api.js';
+import { api, readableDates } from './api.js';
+import PageHeader from './PageHeader.jsx';
+import EmptyState from './EmptyState.jsx';
+import LoadingSkeleton from './LoadingSkeleton.jsx';
 import { CATEGORY_LABELS, formatRelativeTime, notifyActionItemsChanged, resolveActionItems } from './actionItemsUtils.js';
 import { confirmAction } from './ConfirmDialog.jsx';
 import { useToast } from './toast.jsx';
@@ -138,38 +141,37 @@ export default function ActionItemsPage({ me, onNavigate }) {
   };
 
   return (
-    <div className="card">
-      <div className="between" style={{ gap: '.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
-        <div>
-          <h1 ref={headingRef} style={{ margin: 0 }}>Action Items</h1>
-          <div className="muted" style={{ fontSize: '.9rem', marginTop: '.2rem' }}>
-            {items.length === 0
+    <div>
+      <PageHeader
+        title="Action Items"
+        headingRef={headingRef}
+        subtitle={items.length === 0
               ? 'All caught up — no pending items require your attention.'
               : `${items.length} pending item${items.length === 1 ? '' : 's'}${urgentCount > 0 ? ` (${urgentCount} urgent)` : ''}.`}
-          </div>
-        </div>
-        <div className="actions" style={{ gap: '.5rem' }}>
-          <BusyButton
-            type="button"
-            className="btn"
-            busy={loading}
-            onClick={loadPending}
-          >
-            {loading ? 'Refreshing…' : 'Refresh'}
-          </BusyButton>
-          {items.length > 0 && (
+        actions={(
+          <>
             <BusyButton
               type="button"
-              className="btn primary"
-              busy={busyKey === '__all__'}
-              onClick={handleResolveAll}
+              className="btn"
+              busy={loading}
+              onClick={loadPending}
             >
-              {busyKey === '__all__' ? 'Clearing…' : '✓ Resolve All'}
+              {loading ? 'Refreshing…' : 'Refresh'}
             </BusyButton>
-          )}
-        </div>
-      </div>
-
+            {items.length > 0 && (
+              <BusyButton
+                type="button"
+                className="btn primary"
+                busy={busyKey === '__all__'}
+                onClick={handleResolveAll}
+              >
+                {busyKey === '__all__' ? 'Clearing…' : '✓ Resolve All'}
+              </BusyButton>
+            )}
+          </>
+        )}
+      />
+      <div className="card">
       {items.length > 0 && (
         <div
           style={{
@@ -201,8 +203,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
                 <button
                   key={opt.id}
                   type="button"
-                  className={`btn sm${severityFilter === opt.id ? ' primary' : ''}`}
-                  aria-pressed={severityFilter === opt.id}
+                  className={`category-chip${severityFilter === opt.id ? ' active' : ''}`} aria-pressed={severityFilter === opt.id}
                   onClick={() => setSeverityFilter(opt.id)}
                 >
                   {opt.label}
@@ -215,8 +216,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
             <div className="actions" style={{ gap: '.35rem', flexWrap: 'wrap' }}>
               <button
                 type="button"
-                className={`btn sm${categoryFilter === 'all' ? ' primary' : ''}`}
-                aria-pressed={categoryFilter === 'all'}
+                className={`category-chip${categoryFilter === 'all' ? ' active' : ''}`} aria-pressed={categoryFilter === 'all'}
                 onClick={() => setCategoryFilter('all')}
               >
                 All Categories ({items.length})
@@ -225,8 +225,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
                 <button
                   key={cat}
                   type="button"
-                  className={`btn sm${categoryFilter === cat ? ' primary' : ''}`}
-                  aria-pressed={categoryFilter === cat}
+                  className={`category-chip${categoryFilter === cat ? ' active' : ''}`} aria-pressed={categoryFilter === cat}
                   onClick={() => setCategoryFilter(cat)}
                 >
                   {CATEGORY_LABELS[cat] || cat} ({categoryCounts[cat]})
@@ -238,24 +237,17 @@ export default function ActionItemsPage({ me, onNavigate }) {
       )}
 
       {loading && items.length === 0 ? (
-        <div className="muted" style={{ padding: '1.5rem 0', textAlign: 'center' }}>
-          Loading action items…
-        </div>
+        <LoadingSkeleton variant="table" label="Loading action items…" />
       ) : visibleItems.length === 0 ? (
-        <div style={{ padding: '2rem 1rem', textAlign: 'center', border: '1px dashed #cbd5e1', borderRadius: '8px' }}>
-          <div style={{ fontWeight: 600, color: '#0f172a', marginBottom: '.35rem' }}>
-            {items.length === 0 ? 'All caught up!' : 'No matching action items'}
-          </div>
-          <div className="muted" style={{ fontSize: '.9rem' }}>
-            {items.length === 0
-              ? 'There are no pending action items at this time.'
-              : 'Try adjusting your search or filter selections.'}
-          </div>
-          {items.length > 0 && (
+        <EmptyState
+          title={items.length === 0 ? 'All caught up!' : 'No matching action items'}
+          description={items.length === 0
+            ? 'There are no pending action items at this time.'
+            : 'Try adjusting your search or filter selections.'}
+          action={items.length > 0 && (
             <button
               type="button"
               className="btn sm"
-              style={{ marginTop: '.75rem' }}
               onClick={() => {
                 setCategoryFilter('all');
                 setSeverityFilter('all');
@@ -265,7 +257,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
               Clear Filters
             </button>
           )}
-        </div>
+        />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '.65rem' }}>
           {visibleItems.map((it) => (
@@ -304,10 +296,10 @@ export default function ActionItemsPage({ me, onNavigate }) {
                 )}
               </div>
 
-              <div style={{ fontWeight: 600, fontSize: '1rem', color: '#0f172a' }}>{it.title}</div>
+              <div style={{ fontWeight: 600, fontSize: '1rem', color: '#0f172a' }}>{readableDates(it.title)}</div>
               {it.detail && (
                 <div className="muted" style={{ fontSize: '.9rem', margin: '.25rem 0 .65rem' }}>
-                  {it.detail}
+                  {readableDates(it.detail)}
                 </div>
               )}
 
@@ -335,6 +327,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 }

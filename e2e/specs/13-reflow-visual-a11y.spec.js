@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
 
-const REFLOW_ROUTES = ['/', '/portal', '/agendas', '/permits', '/records', '/notices', '/pages/accessibility-statement'];
+const REFLOW_ROUTES = ['/', '/agendas', '/permits', '/records', '/notices', '/pages/accessibility-statement'];
 const EVIDENCE_DIR = process.env.A11Y_EVIDENCE_DIR || path.resolve(process.cwd(), 'test-results/a11y');
 
 function recordEvidence(name, payload) {

@@ -8,7 +8,11 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { api } from '../../core/api.js';
+import { api, formatMoney } from '../../core/api.js';
+import PageHeader from '../../core/PageHeader.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -155,19 +159,16 @@ export default function UtilityAccountsTab() {
 
   return (
     <div style={{ display: 'grid', gap: '1rem' }}>
-      <div className="card" style={{ padding: '1rem' }}>
-        <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-          <div>
-            <h1 style={{ margin: 0 }}>Utility Accounts &amp; Meter Transfers</h1>
-            <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.85rem' }}>
-              Manage customer accounts tied to water meters and parcels, approve new resident applications, and transfer meters when properties change hands.
-            </p>
-          </div>
+      <PageHeader
+        title="Accounts & Transfers"
+        subtitle="Manage customer accounts tied to water meters and parcels, approve new resident applications, and transfer meters when properties change hands."
+        actions={(
           <button type="button" className="btn primary" aria-expanded={showNew} onClick={() => setShowNew((v) => !v)}>
             {showNew ? 'Cancel' : '+ New Utility Account'}
           </button>
-        </div>
-
+        )}
+      />
+      <div className="card" style={{ padding: '1rem' }}>
         {showNew && (
           <form onSubmit={handleCreate} style={{ padding: '.85rem', borderRadius: '8px', background: '#f8fafc', border: '1px solid var(--cd-border)', marginBottom: '1rem' }}>
             <FormError error={createError} />
@@ -202,16 +203,16 @@ export default function UtilityAccountsTab() {
         </div>
 
         {loading ? (
-          <p className="muted">Loading accounts…</p>
+          <LoadingSkeleton variant="table" label="Loading accounts…" />
         ) : loadError ? (
           <div className="error-msg" role="alert">
             {loadError} <button type="button" className="btn sm" onClick={load}>Try again</button>
           </div>
         ) : !filtered.length ? (
-          <p className="muted">No utility accounts match your filter.</p>
+          <EmptyState>No utility accounts match your filter.</EmptyState>
         ) : (
           <div role="region" aria-label="Utility accounts" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="Utility accounts">
+            <DataTable aria-label="Utility accounts">
               <thead>
                 <tr>
                   <th scope="col">Account #</th>
@@ -240,7 +241,7 @@ export default function UtilityAccountsTab() {
                         {a.status || 'active'}
                       </span>
                     </td>
-                    <td><strong>${Number(a.previous_balance || 0).toFixed(2)}</strong></td>
+                    <td><strong>{formatMoney(Number(a.previous_balance || 0))}</strong></td>
                     <td>
                       <div className="actions">
                         {a.status === 'pending' && (
@@ -273,7 +274,7 @@ export default function UtilityAccountsTab() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
       </div>
@@ -285,7 +286,7 @@ export default function UtilityAccountsTab() {
             Transfer Service: {transferSource.service_address || transferSource.account_number} (Meter {transferSource.meter_id || '—'})
           </h2>
           <p className="muted" style={{ fontSize: '.85rem' }}>
-            Closes outgoing account <code>{transferSource.account_number}</code> ({transferSource.customer_name}, balance ${Number(transferSource.previous_balance || 0).toFixed(2)}) and opens a new active account for the incoming resident.
+            Closes outgoing account <code>{transferSource.account_number}</code> ({transferSource.customer_name}, balance {formatMoney(Number(transferSource.previous_balance || 0))}) and opens a new active account for the incoming resident.
           </p>
           <div className="row" style={{ marginBottom: '.6rem' }}>
             <label className="field" style={{ flex: 1 }}><span>New Resident Name *</span><input name="new_customer_name" required value={transferForm.new_customer_name} onChange={(e) => setTransferForm({ ...transferForm, new_customer_name: e.target.value })} /></label>

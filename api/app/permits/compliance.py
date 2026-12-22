@@ -606,7 +606,7 @@ def send_contractor_renewal_reminders(
             f"- License Expiration: {c['license_expires_at'] or '—'}\n"
             f"- Insurance Expiration: {c['insurance_expires_at'] or '—'}\n\n"
             "Please submit updated documentation to City Hall to maintain permit eligibility.",
-            link_path="/portal",
+            link_path="/app/my-account/contractor",
             request=request,
         )
         sent.append(email)
@@ -655,7 +655,7 @@ def send_compliance_program_reminders(
             f"This is a reminder that your {p['program_type']} compliance inspection for {p['property_address']} "
             f"is {p['due_status'].replace('_', ' ')} (Due Date: {p['next_inspection_date'] or 'TBD'}).\n\n"
             "Please contact City Hall to schedule your inspection.",
-            link_path="/portal",
+            link_path="/directory",
             request=request,
         )
         sent.append(email)

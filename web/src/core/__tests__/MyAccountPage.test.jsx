@@ -5,7 +5,8 @@ import MyAccountPage from '../MyAccountPage.jsx';
 
 const mockApi = vi.fn();
 
-vi.mock('../api.js', () => ({
+vi.mock('../api.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   api: (...args) => mockApi(...args),
   formatDate: (d) => d || '—',
   formatDateOnly: (d) => d || '',
@@ -62,7 +63,7 @@ describe('MyAccountPage workflows', () => {
 
     // Quick-links card navigates instead of rendering duplicate Permits/Complaints tables
     expect(screen.getByRole('button', { name: 'My Permits (1) →' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'My Complaints (1) →' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'My Reports (1) →' })).toBeInTheDocument();
 
     // Pre-filled CPTeller Pay Online links exist when Stripe is disabled
     const payLinks = screen.getAllByRole('link', { name: /^Pay Online/i });
@@ -75,7 +76,7 @@ describe('MyAccountPage workflows', () => {
     mockApi.mockResolvedValue(sampleAccount);
     render(<MyAccountPage me={sampleAccount.user} onNavigate={vi.fn()} initialTab="contractor" />);
 
-    expect(await screen.findByText('Contractor Registration & Credentials')).toBeInTheDocument();
+    expect(await screen.findByText('Contractor Registration')).toBeInTheDocument();
     expect(screen.getByTestId('contractor-profile-card')).toHaveTextContent('res@example.com');
   });
 });

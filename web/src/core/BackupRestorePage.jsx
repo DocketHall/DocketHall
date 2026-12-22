@@ -17,8 +17,10 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from './ConfirmDialog.jsx';
+import DataTable from './DataTable.jsx';
+import LoadingSkeleton from './LoadingSkeleton.jsx';
 import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from './a11y.js';
-import { api, downloadBackupArchive, downloadOffsiteSnapshot } from './api.js';
+import { api, downloadBackupArchive, downloadOffsiteSnapshot, formatDate } from './api.js';
 import { safeHttpUrl } from './safeUrl.js';
 import StorageFilesPanel from './StorageFilesPanel.jsx';
 import { useToast } from './toast.jsx';
@@ -258,7 +260,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
           <strong>Offsite Backup Failed:</strong> {activeOffsiteError}
           {policy.last_offsite_error_at && !offsiteError && (
             <span style={{ display: 'block', fontSize: '.78rem', marginTop: '.2rem', opacity: 0.85 }}>
-              Recorded at {policy.last_offsite_error_at}
+              Recorded at {formatDate(policy.last_offsite_error_at)}
             </span>
           )}
         </div>
@@ -311,7 +313,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
             {readinessErr ? (
               <p role="alert" className="error-msg">{readinessErr}</p>
             ) : !readiness ? (
-              <p className="muted">Loading readiness checks…</p>
+              <LoadingSkeleton variant="table" label="Loading readiness checks…" />
             ) : (
               <div style={{ display: 'grid', gap: '.5rem' }}>
                 {(readiness.checks || []).map((chk) => (
@@ -530,7 +532,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
             </BusyButton>
             {policy.last_offsite_backup_at && (
               <span className="muted" style={{ fontSize: '.84rem' }}>
-                Last snapshot: {policy.last_offsite_backup_at}
+                Last snapshot: {formatDate(policy.last_offsite_backup_at)}
               </span>
             )}
           </div>
@@ -540,7 +542,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
           <div style={{ marginTop: '.85rem' }}>
             <h3 style={{ fontSize: '.95rem', marginBottom: '.4rem' }}>Recent Offsite Snapshots ({snapshots.length})</h3>
             <div role="region" tabIndex={0} aria-label="Recent Offsite Snapshots" style={{ overflowX: 'auto' }}>
-            <table aria-label="Recent Offsite Snapshots">
+            <DataTable aria-label="Recent Offsite Snapshots">
               <thead>
                 <tr><th scope="col">Object Key</th><th scope="col">Size</th><th scope="col">Timestamp</th><th scope="col">Action</th></tr>
               </thead>
@@ -573,7 +575,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
             </div>
           </div>
         )}
@@ -641,7 +643,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
             </BusyButton>
             {policy.last_retention_run_at && (
               <span className="muted" style={{ fontSize: '.84rem' }}>
-                Last retention run: {policy.last_retention_run_at}
+                Last retention run: {formatDate(policy.last_retention_run_at)}
               </span>
             )}
           </div>
