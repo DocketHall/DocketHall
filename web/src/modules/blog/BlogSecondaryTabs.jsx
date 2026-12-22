@@ -18,7 +18,10 @@
 
 import React from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
 import { api, formatDate } from '../../core/api.js';
+import CreatePanel from '../../core/CreatePanel.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import RichTextEditor from '../../core/RichTextEditor.jsx';
@@ -33,159 +36,161 @@ export function BlogCategoriesTab({
 }) {
   return (
         <>
-          <div className="card">
-            <h2 ref={headingRef} tabIndex={-1}>{editCatId ? 'Edit Blog Category' : 'Add Blog Category'}</h2>
-            <form onSubmit={handleSaveCategory}>
-              <FormError error={formError} fields={{ name: 'blog-cat-name', comment_policy: 'blog-cat-comments', rss_policy: 'blog-cat-rss', sort_order: 'blog-cat-order', description: 'blog-cat-desc', header_text: 'blog-cat-header' }} />
-              <div className="row" style={{ marginBottom: '.75rem' }}>
-                <div className="field" style={{ flex: 2, minWidth: 210 }}>
-                  <label htmlFor="blog-cat-name">Blog Category Name (required)</label>
-                  <input
-                    id="blog-cat-name"
-                    required
-                    placeholder="e.g. Mayor's Corner, Public Works Updates"
-                    value={catForm.name}
-                    onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, name: value })); }}
-                  />
-                </div>
-                <div className="field" style={{ flex: 1, minWidth: 180 }}>
-                  <label htmlFor="blog-cat-comments">Comments Option</label>
-                  <select
-                    id="blog-cat-comments"
-                    value={catForm.comment_policy}
-                    onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, comment_policy: value })); }}
-                  >
-                    {COMMENT_POLICY_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field" style={{ flex: 1, minWidth: 180 }}>
-                  <label htmlFor="blog-cat-rss">RSS Feed Behavior</label>
-                  <select
-                    id="blog-cat-rss"
-                    value={catForm.rss_policy}
-                    onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, rss_policy: value })); }}
-                  >
-                    {RSS_POLICY_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field" style={{ width: 90 }}>
-                  <label htmlFor="blog-cat-order">Order</label>
-                  <input
-                    id="blog-cat-order"
-                    type="number"
-                    value={catForm.sort_order}
-                    onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, sort_order: value })); }}
-                  />
-                </div>
-              </div>
-
-              <div className="field" style={{ marginBottom: '.75rem' }}>
-                <label htmlFor="blog-cat-desc">Short Description</label>
-                <input
-                  id="blog-cat-desc"
-                  placeholder="Brief summary of what this blog category covers..."
-                  value={catForm.description}
-                  onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, description: value })); }}
-                />
-              </div>
-
-              <div style={{ marginBottom: '.75rem' }}>
-                <RichTextEditor
-                  id="blog-cat-header"
-                  label="Custom Page / Category Header Text"
-                  rows={6}
-                  placeholder="Add custom formatted text shown at the top of this blog category page..."
-                  value={catForm.header_text}
-                  onChange={(next) => setCatForm((f) => ({ ...f, header_text: next }))}
-                  helpText="Appears above posts whenever residents filter or browse this category."
-                />
-              </div>
-
-              <div className="field" style={{ marginBottom: '.75rem' }}>
-                <label htmlFor="blog-cat-img">Category Banner Image (PNG, JPEG, GIF, WEBP)</label>
-                <input
-                  key={catImageInputKey}
-                  id="blog-cat-img"
-                  type="file"
-                  accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
-                  style={{ width: 'auto' }}
-                  onChange={(e) => setCatImageFile(e.target.files?.[0] || null)}
-                />
-                {editingCatObj?.has_image && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginTop: '.35rem' }}>
-                    <img
-                      src={`${editingCatObj.image_url}?v=${editingCatObj.updated_at || ''}`}
-                      alt={editingCatObj.name}
-                      style={{ height: 52, width: 96, objectFit: 'cover', borderRadius: 4, border: '1px solid #cbd5e1' }}
+          <CreatePanel label="+ Add Category" editing={Boolean(editCatId)} savedCount={categories.length}>
+            <div className="card">
+              <h2 ref={headingRef} tabIndex={-1}>{editCatId ? 'Edit Blog Category' : 'Add Blog Category'}</h2>
+              <form onSubmit={handleSaveCategory}>
+                <FormError error={formError} fields={{ name: 'blog-cat-name', comment_policy: 'blog-cat-comments', rss_policy: 'blog-cat-rss', sort_order: 'blog-cat-order', description: 'blog-cat-desc', header_text: 'blog-cat-header' }} />
+                <div className="row" style={{ marginBottom: '.75rem' }}>
+                  <div className="field" style={{ flex: 2, minWidth: 210 }}>
+                    <label htmlFor="blog-cat-name">Blog Category Name (required)</label>
+                    <input
+                      id="blog-cat-name"
+                      required
+                      placeholder="e.g. Mayor's Corner, Public Works Updates"
+                      value={catForm.name}
+                      onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, name: value })); }}
                     />
-                    <button
-                      type="button"
-                      className="btn sm danger"
-                      onClick={async () => {
-                        if (!(await confirmAction('Remove the banner image from this category?'))) return;
-                        const updated = await api(`/api/blog/categories/${editingCatObj.id}/image`, { method: 'DELETE' });
-                        setEditingCatObj(updated);
-                        await loadCategories();
-                        showToast('Category image removed', 'ok');
-                      }}
-                    >
-                      Remove Image
-                    </button>
                   </div>
-                )}
-              </div>
+                  <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                    <label htmlFor="blog-cat-comments">Comments Option</label>
+                    <select
+                      id="blog-cat-comments"
+                      value={catForm.comment_policy}
+                      onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, comment_policy: value })); }}
+                    >
+                      {COMMENT_POLICY_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                    <label htmlFor="blog-cat-rss">RSS Feed Behavior</label>
+                    <select
+                      id="blog-cat-rss"
+                      value={catForm.rss_policy}
+                      onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, rss_policy: value })); }}
+                    >
+                      {RSS_POLICY_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field" style={{ width: 90 }}>
+                    <label htmlFor="blog-cat-order">Order</label>
+                    <input
+                      id="blog-cat-order"
+                      type="number"
+                      value={catForm.sort_order}
+                      onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, sort_order: value })); }}
+                    />
+                  </div>
+                </div>
 
-              <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+                <div className="field" style={{ marginBottom: '.75rem' }}>
+                  <label htmlFor="blog-cat-desc">Short Description</label>
                   <input
-                    type="checkbox"
-                    style={{ width: 'auto', flexShrink: 0 }}
-                    checked={catForm.is_public}
-                    onChange={(e) => { const { checked } = e.target; setCatForm((f) => ({ ...f, is_public: checked })); }}
+                    id="blog-cat-desc"
+                    placeholder="Brief summary of what this blog category covers..."
+                    value={catForm.description}
+                    onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, description: value })); }}
                   />
-                  <span>Visible on Public Portal</span>
-                </label>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-                  <input
-                    type="checkbox"
-                    style={{ width: 'auto', flexShrink: 0 }}
-                    checked={catForm.allow_subscriptions}
-                    onChange={(e) => { const { checked } = e.target; setCatForm((f) => ({ ...f, allow_subscriptions: checked })); }}
-                  />
-                  <span>Allow Email Subscriptions</span>
-                </label>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-                  <input
-                    type="checkbox"
-                    style={{ width: 'auto', flexShrink: 0 }}
-                    checked={catForm.show_on_home}
-                    onChange={(e) => { const { checked } = e.target; setCatForm((f) => ({ ...f, show_on_home: checked })); }}
-                  />
-                  <span>Show Posts on Portal Homepage Feed</span>
-                </label>
-              </div>
+                </div>
 
-              <div className="actions">
-                <BusyButton type="submit" className="btn primary" busy={saving}>
-                  {saving ? 'Saving…' : (editCatId ? 'Save Category' : 'Add Category')}
-                </BusyButton>
-                {editCatId && (
-                  <button type="button" className="btn" onClick={resetCategoryForm}>
-                    Cancel
-                  </button>
-                )}
-              </div>
-            </form>
-          </div>
+                <div style={{ marginBottom: '.75rem' }}>
+                  <RichTextEditor
+                    id="blog-cat-header"
+                    label="Custom Page / Category Header Text"
+                    rows={6}
+                    placeholder="Add custom formatted text shown at the top of this blog category page..."
+                    value={catForm.header_text}
+                    onChange={(next) => setCatForm((f) => ({ ...f, header_text: next }))}
+                    helpText="Appears above posts whenever residents filter or browse this category."
+                  />
+                </div>
+
+                <div className="field" style={{ marginBottom: '.75rem' }}>
+                  <label htmlFor="blog-cat-img">Category Banner Image (PNG, JPEG, GIF, WEBP)</label>
+                  <input
+                    key={catImageInputKey}
+                    id="blog-cat-img"
+                    type="file"
+                    accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
+                    style={{ width: 'auto' }}
+                    onChange={(e) => setCatImageFile(e.target.files?.[0] || null)}
+                  />
+                  {editingCatObj?.has_image && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginTop: '.35rem' }}>
+                      <img
+                        src={`${editingCatObj.image_url}?v=${editingCatObj.updated_at || ''}`}
+                        alt={editingCatObj.name}
+                        style={{ height: 52, width: 96, objectFit: 'cover', borderRadius: 4, border: '1px solid #cbd5e1' }}
+                      />
+                      <button
+                        type="button"
+                        className="btn sm danger"
+                        onClick={async () => {
+                          if (!(await confirmAction('Remove the banner image from this category?'))) return;
+                          const updated = await api(`/api/blog/categories/${editingCatObj.id}/image`, { method: 'DELETE' });
+                          setEditingCatObj(updated);
+                          await loadCategories();
+                          showToast('Category image removed', 'ok');
+                        }}
+                      >
+                        Remove Image
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+                    <input
+                      type="checkbox"
+                      style={{ width: 'auto', flexShrink: 0 }}
+                      checked={catForm.is_public}
+                      onChange={(e) => { const { checked } = e.target; setCatForm((f) => ({ ...f, is_public: checked })); }}
+                    />
+                    <span>Visible on Public Portal</span>
+                  </label>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+                    <input
+                      type="checkbox"
+                      style={{ width: 'auto', flexShrink: 0 }}
+                      checked={catForm.allow_subscriptions}
+                      onChange={(e) => { const { checked } = e.target; setCatForm((f) => ({ ...f, allow_subscriptions: checked })); }}
+                    />
+                    <span>Allow Email Subscriptions</span>
+                  </label>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+                    <input
+                      type="checkbox"
+                      style={{ width: 'auto', flexShrink: 0 }}
+                      checked={catForm.show_on_home}
+                      onChange={(e) => { const { checked } = e.target; setCatForm((f) => ({ ...f, show_on_home: checked })); }}
+                    />
+                    <span>Show Posts on Portal Homepage Feed</span>
+                  </label>
+                </div>
+
+                <div className="actions">
+                  <BusyButton type="submit" className="btn primary" busy={saving}>
+                    {saving ? 'Saving…' : (editCatId ? 'Save Category' : 'Add Category')}
+                  </BusyButton>
+                  {editCatId && (
+                    <button type="button" className="btn" onClick={resetCategoryForm}>
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </form>
+            </div>
+          </CreatePanel>
 
           <div className="card">
             <h2>Blog Categories ({categories.length})</h2>
             <div role="region" tabIndex={0} aria-label="Blog Categories" style={{ overflowX: 'auto' }}>
-            <table aria-label="Blog Categories">
+            <DataTable aria-label="Blog Categories">
               <thead>
                 <tr>
                   <th scope="col">Name &amp; Description</th>
@@ -203,8 +208,8 @@ export function BlogCategoriesTab({
                       <strong>{c.name}</strong>
                       {c.description && <div className="muted" style={{ fontSize: '.81rem' }}>{c.description}</div>}
                     </td>
-                    <td><span className="badge draft">{POLICY_LABELS[c.comment_policy] || c.comment_policy}</span></td>
-                    <td><span className="badge draft">{POLICY_LABELS[c.rss_policy] || c.rss_policy}</span></td>
+                    <td><span className="badge neutral">{POLICY_LABELS[c.comment_policy] || c.comment_policy}</span></td>
+                    <td><span className="badge neutral">{POLICY_LABELS[c.rss_policy] || c.rss_policy}</span></td>
                     <td className="muted">{c.published_count} published / {c.post_count} total</td>
                     <td>
                       <span className={`badge ${c.is_public ? 'active' : 'disabled'}`}>
@@ -240,7 +245,7 @@ export function BlogCategoriesTab({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
             </div>
           </div>
         </>
@@ -266,7 +271,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
                   key={opt.key}
                   type="button"
                   aria-pressed={commentFilter === opt.key}
-                  className={`btn sm${commentFilter === opt.key ? ' primary' : ''}`}
+                  className={`category-chip${commentFilter === opt.key ? ' active' : ''}`}
                   onClick={() => setCommentFilter(opt.key)}
                 >
                   {opt.label}
@@ -281,11 +286,11 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
               <button type="button" className="btn sm" onClick={loadComments}>Try Again</button>
             </div>
           ) : commentData.items.length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>No comments in this queue.</p>
+            <EmptyState>No comments in this queue.</EmptyState>
           ) : (
             <>
             <div role="region" tabIndex={0} aria-label="Resident Comment Moderation" style={{ overflowX: 'auto' }}>
-            <table aria-label="Resident Comment Moderation">
+            <DataTable aria-label="Resident Comment Moderation">
               <thead>
                 <tr>
                   <th scope="col">Author</th>
@@ -365,7 +370,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
                   );
                 })}
               </tbody>
-            </table>
+            </DataTable>
             </div>
             <Pagination
               page={pg.page} totalPages={pg.totalPages} totalItems={pg.totalItems} pageSize={pg.pageSize}

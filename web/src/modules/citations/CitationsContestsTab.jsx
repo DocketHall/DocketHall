@@ -17,6 +17,9 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
+import DataTable from '../../core/DataTable.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
 import { amountToCents, centsToAmount } from '../../core/billPayments.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
@@ -124,7 +127,7 @@ export default function CitationsContestsTab() {
   return (
     <div ref={keepRef} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
       <div>
-        <h1 style={{ margin: 0 }}>Contested Citations &amp; Hearings</h1>
+        <h1 style={{ margin: 0 }}>Contested &amp; Hearings</h1>
         <p className="muted" style={{ margin: '.25rem 0 0' }}>
           Review online resident contest requests, record hearing outcomes, adjust fines, or dismiss citations.
         </p>
@@ -149,12 +152,12 @@ export default function CitationsContestsTab() {
             {loadError} <button type="button" className="btn sm" onClick={() => loadCitations()}>Try again</button>
           </div>
         ) : loading ? (
-          <p className="muted">Loading contested citations…</p>
+          <LoadingSkeleton variant="table" label="Loading contested citations…" />
         ) : citations.length === 0 ? (
-          <p className="muted">No citations match this filter.</p>
+          <EmptyState>No citations match this filter.</EmptyState>
         ) : (
           <div role="region" aria-label="Hearing Queue" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="Hearing Queue" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <DataTable aria-label="Hearing Queue" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr>
                   <th scope="col" align="left">Citation #</th>
@@ -192,7 +195,7 @@ export default function CitationsContestsTab() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
         {hasMore && !loading && !loadError && (

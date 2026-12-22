@@ -16,15 +16,15 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import ServiceIcon from './ServiceIcon.jsx';
 import { scrollBehavior } from './a11y.js';
 import { aiHistoryPayload } from './aiHistory.js';
 import { api, apiFetch, formatApiError } from './api.js';
 import { useToast } from './toast.jsx';
 import { MarkdownMessage } from './MarkdownMessage.jsx';
-import ServiceIcon from './ServiceIcon.jsx';
 import BusyButton from './BusyButton.jsx';
 import { announce } from './announce.js';
-import { useMediaQuery } from './useMediaQuery.js';
 
 export { MarkdownMessage };
 
@@ -85,26 +85,6 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
   const chatEndRef = useRef(null);
   const showToast = useToast();
   const inputRef = useRef(null);
-  const phone = useMediaQuery('(max-width: 820px)');
-  const [typingElsewhere, setTypingElsewhere] = useState(false);
-
-  // On phones the launcher floats over form fields, so it steps aside while one has focus.
-  useEffect(() => {
-    if (!phone) {
-      setTypingElsewhere(false);
-      return undefined;
-    }
-    const check = () => setTypingElsewhere(Boolean(
-      document.activeElement?.matches?.('input, textarea, select, [contenteditable="true"], canvas'),
-    ));
-    const onFocusOut = () => setTimeout(check, 0);
-    document.addEventListener('focusin', check);
-    document.addEventListener('focusout', onFocusOut);
-    return () => {
-      document.removeEventListener('focusin', check);
-      document.removeEventListener('focusout', onFocusOut);
-    };
-  }, [phone]);
 
   useEffect(() => {
     const loadStatus = () => {
@@ -371,47 +351,30 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
 
   if (minimized) {
     return (
-      <div
-        style={{
-          position: 'fixed',
-          ...(dockSide === 'left' ? { left: '1rem' } : { right: '1rem' }),
-          bottom: '1rem',
-          zIndex: 950,
+      <button
+        ref={restoreBtnRef}
+        type="button"
+        className="btn sm staff-assistant-btn"
+        aria-haspopup="dialog"
+        aria-expanded={false}
+        aria-label="Open Staff Assistant"
+        onClick={() => {
+          setMinimized(false);
+          requestAnimationFrame(() => minimizeBtnRef.current?.focus?.());
         }}
       >
-        <button
-          ref={restoreBtnRef}
-          type="button"
-          className="btn primary ai-launcher"
-          aria-haspopup="dialog"
-          aria-expanded={false}
-          onClick={() => {
-            setMinimized(false);
-            requestAnimationFrame(() => minimizeBtnRef.current?.focus?.());
-          }}
-          aria-label="Ask City Hall: restore window"
-          title="Ask City Hall"
-          style={{
-            borderRadius: '999px',
-            padding: phone ? 0 : '.55rem 1rem',
-            fontWeight: 600,
-            ...(phone ? { width: 44, height: 44 } : null),
-            ...(typingElsewhere ? { visibility: 'hidden' } : null),
-          }}
-        >
-          {phone
-            ? <ServiceIcon id="ai_assistant" size={20} inheritColor />
-            : <>Ask City Hall{messages.length > 0 ? ` (${messages.length})` : ''} <span aria-hidden="true">&#9650;</span></>}
-        </button>
-      </div>
+        <ServiceIcon id="assistant" size={15} inheritColor />
+        <span className="hdr-label">Staff Assistant{messages.length > 0 ? ` (${messages.length})` : ''}</span>
+      </button>
     );
   }
 
-  return (
+  // The header's blur would trap a fixed panel inside it, so the panel lives on <body>.
+  return createPortal(
     <aside
       ref={asideRef}
       role="region"
-      aria-label="AI Admin Assistant"
+      aria-label="Staff Assistant"
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation();
@@ -423,10 +386,10 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
         ...(pos
           ? { left: `${pos.x}px`, top: `${pos.y}px` }
           : dockSide === 'left'
-            ? { left: '1rem', bottom: '1rem' }
-            : { right: '1rem', bottom: '1rem' }),
+            ? { left: '1rem', top: '4.5rem' }
+            : { right: '1rem', top: '4.5rem' }),
         width: 'min(420px, calc(100vw - 1.5rem))',
-        maxHeight: 'min(560px, calc(100vh - 2rem))',
+        maxHeight: 'min(560px, calc(100vh - 6rem))',
         zIndex: 950,
         display: 'flex',
         flexDirection: 'column',
@@ -453,7 +416,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
         }}
       >
         <div style={{ minWidth: 0 }}>
-          <strong style={{ fontSize: '.9rem', display: 'block' }}>AI Admin Assistant</strong>
+          <strong style={{ fontSize: '.9rem', display: 'block' }}>Staff Assistant</strong>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.3rem', flexShrink: 0 }}>
           <button
@@ -464,7 +427,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
               setDockSide((s) => (s === 'right' ? 'left' : 'right'));
             }}
             title={dockSide === 'right' ? 'Dock window on left' : 'Dock window on right'}
-            aria-label={dockSide === 'right' ? 'Dock Left: AI Assistant' : 'Dock Right: AI Assistant'}
+            aria-label={dockSide === 'right' ? 'Dock Left: Staff Assistant' : 'Dock Right: Staff Assistant'}
             style={{ fontSize: '.74rem' }}
           >
             {dockSide === 'right' ? 'Dock Left' : 'Dock Right'}
@@ -475,7 +438,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
               className="btn sm"
               onClick={() => { setPos(null); inputRef.current?.focus(); }}
               title="Reset window position"
-              aria-label="Reset AI Assistant window position"
+              aria-label="Reset Staff Assistant window position"
               style={{ fontSize: '.74rem' }}
             >
               Reset
@@ -500,7 +463,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
               setMinimized(true);
               requestAnimationFrame(() => restoreBtnRef.current?.focus?.());
             }}
-            aria-label="Minimize AI Assistant window"
+            aria-label="Minimize Staff Assistant window"
             title="Minimize"
             style={{ fontSize: '.78rem', fontWeight: 700 }}
           >
@@ -692,6 +655,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
           Send
         </BusyButton>
       </form>
-    </aside>
+    </aside>,
+    document.body,
   );
 }

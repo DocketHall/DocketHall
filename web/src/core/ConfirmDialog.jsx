@@ -56,22 +56,10 @@ export function ConfirmDialog({
       onClose={onCancel}
       ariaLabelledBy={titleId}
       ariaDescribedBy={message ? descId : undefined}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 1100,
-        background: 'rgba(15, 23, 42, 0.5)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '1rem',
-      }}
+      className="modal-backdrop top"
     >
-      <div
-        className="card"
-        style={{ width: '100%', maxWidth: 440, margin: 0, boxShadow: '0 20px 45px rgba(15, 23, 42, 0.3)' }}
-      >
-        <h2 id={titleId} style={{ marginTop: 0 }}>{title}</h2>
+      <div className="modal-card sm">
+        <div className="modal-header"><h2 id={titleId}>{title}</h2></div>
         {message && (
           <p id={descId} style={{ margin: '0 0 1rem', lineHeight: 1.5 }}>
             {message}
@@ -91,7 +79,7 @@ export function ConfirmDialog({
               />
             </div>
           )}
-          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+          <div className="modal-footer">
             <button type="button" className="btn" onClick={onCancel}>
               {cancelLabel}
             </button>
@@ -179,11 +167,17 @@ export function confirmAction(messageOrOptions) {
     : (messageOrOptions || {});
   const msg = String(opts.message || '');
   const isDestructive = opts.danger ?? /\b(delete|remove|permanently|restore|replace|disable)\b/i.test(msg);
+  // "Delete permit 12?" gets a Delete button, "Remove this step?" a Remove button.
+  const found = msg.match(/\b(permanently delete|delete|remove|restore|replace|disable)\b/i)?.[1] || '';
+  const verb = found && found[0].toUpperCase() + found.slice(1).toLowerCase();
+  // A short question makes the best heading: "Delete permit PRM-12?", then the consequence.
+  const question = msg.match(/^([^?]{1,110}\?)\s*([\s\S]*)$/);
+  const consequence = question?.[2] || (/^(permanently )?delete$/i.test(verb) ? 'This cannot be undone.' : '');
   if (_hostHandler) {
     return _hostHandler({
-      title: opts.title || (isDestructive ? 'Confirm destructive action' : 'Confirm action'),
-      message: msg,
-      confirmLabel: opts.confirmLabel || (isDestructive ? 'Delete / Confirm' : 'Confirm'),
+      title: opts.title || question?.[1] || (verb ? `${verb}?` : 'Please confirm'),
+      message: opts.title || !question ? msg : consequence,
+      confirmLabel: opts.confirmLabel || verb || 'Confirm',
       cancelLabel: opts.cancelLabel || 'Cancel',
       extraLabel: opts.extraLabel,
       danger: isDestructive,

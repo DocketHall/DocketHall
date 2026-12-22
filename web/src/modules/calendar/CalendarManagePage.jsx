@@ -17,10 +17,16 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import ModalHeader from '../../core/ModalHeader.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
+import StatusBadge from '../../core/StatusBadge.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
-import { api, formatTime12h, toTimeInputValue, todayIso } from '../../core/api.js';
+import { api, formatTime12h, toTimeInputValue, todayIso, formatDateOnly } from '../../core/api.js';
+import ActionMenu from '../../core/ActionMenu.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { changedFields, formPayload } from '../../core/formFields.js';
 import { useToast } from '../../core/toast.jsx';
@@ -162,7 +168,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
 
   return (
     <section id="section-calendar-manage">
-      <h1>Calendar &amp; Facility Reservations</h1>
+      <h1>Reservations &amp; Events</h1>
 
       <div className="tabs" role="tablist" aria-label="Calendar management sections" onKeyDown={handleTabListKeyDown}>
         <button role="tab" aria-selected={tab === 'reservations'} tabIndex={tab === 'reservations' ? 0 : -1} type="button" className={`btn sm${tab === 'reservations' ? ' active' : ''}`} onClick={() => setTab('reservations')}>
@@ -205,13 +211,13 @@ export default function CalendarManagePage({ initialTab = '' }) {
           </div>
           <p className="muted" style={{ marginTop: 0, fontSize: '.84rem' }}>Changing a payment status saves at once.</p>
           {!reservations.length && (loading || loadError) ? (
-            loading && <p className="muted" role="status" style={{ margin: 0 }}>Loading reservations…</p>
+            loading && <LoadingSkeleton variant="table" label="Loading reservations…" />
           ) : !reservations.length ? (
-            <p className="muted" style={{ margin: 0 }}>No facility reservations found.</p>
+            <EmptyState>No facility reservations found.</EmptyState>
           ) : (
             <>
             <div role="region" aria-label="Reservation Requests" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="Reservation Requests">
+            <DataTable aria-label="Reservation Requests">
               <thead>
                 <tr>
                   <th scope="col">Reservation #</th>
@@ -234,7 +240,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                       {r.staff_notes && <div style={{ fontSize: '.78rem', color: '#0369a1' }}>Staff: {r.staff_notes}</div>}
                     </td>
                     <td>
-                      <div>{r.event_date}</div>
+                      <div>{formatDateOnly(r.event_date)}</div>
                       <div className="muted" style={{ fontSize: '.8rem' }}>
                         {r.rental_mode === 'hourly' && r.start_time && r.end_time
                           ? `${formatTime12h(r.start_time)}–${formatTime12h(r.end_time)} (Hourly)`
@@ -269,9 +275,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                       </select>
                     </td>
                     <td>
-                      <span className={`badge ${r.status === 'approved' ? 'active' : r.status === 'pending' ? 'draft' : 'disabled'}`}>
-                        {r.status === 'unconfirmed' ? 'waiting for email confirmation' : r.status}
-                      </span>
+                      <StatusBadge status={r.status} label={r.status === 'unconfirmed' ? 'Waiting for email confirmation' : undefined} />
                     </td>
                     <td>
                       <div className="actions">
@@ -300,55 +304,45 @@ export default function CalendarManagePage({ initialTab = '' }) {
                             Decline
                           </BusyButton>
                         )}
-                        <button
-                          type="button"
-                          className="btn sm"
-                          aria-label={`Edit Notes/Fee for reservation ${r.reservation_number}`}
-                          onClick={() => setEditingRes({
-                            original: r,
-                            id: r.id,
-                            reservation_number: r.reservation_number,
-                            fee_amount: r.fee_amount || '',
-                            staff_notes: r.staff_notes || '',
-                          })}
-                        >
-                          Edit Notes/Fee
-                        </button>
-                        {r.status !== 'cancelled' && (
-                          <BusyButton
-                            type="button"
-                            className="btn sm"
-                            aria-label={`Cancel reservation ${r.reservation_number}`}
-                            data-focus-key={`res-cancel-${r.id}`}
-                            data-focus-group="res-cancel"
-                            busy={busyResId === r.id}
-                            onClick={() => patchReservation(r, { status: 'cancelled' }, `${r.reservation_number} cancelled`)}
-                          >
-                            Cancel
-                          </BusyButton>
-                        )}
-                        <button
-                          type="button"
-                          className="btn sm danger"
-                          aria-label={`Delete reservation ${r.reservation_number}`}
-                          data-focus-group="res-delete"
-                          onClick={async (e) => {
-                            const restore = holdFocus(e.currentTarget);
-                            if (!(await confirmAction(`Delete reservation ${r.reservation_number}?`))) return;
-                            await api(`/api/calendar/reservations/${r.id}`, { method: 'DELETE' });
-                            await loadAll();
-                            announce(`Deleted reservation ${r.reservation_number}`);
-                            restore();
-                          }}
-                        >
-                          Delete
-                        </button>
+                        <ActionMenu
+                          label={`More actions for reservation ${r.reservation_number}`}
+                          items={[
+                            {
+                              label: 'Edit Notes & Fee',
+                              onClick: () => setEditingRes({
+                                original: r,
+                                id: r.id,
+                                reservation_number: r.reservation_number,
+                                fee_amount: r.fee_amount || '',
+                                staff_notes: r.staff_notes || '',
+                              }),
+                            },
+                            {
+                              label: 'Cancel Reservation',
+                              hidden: r.status === 'cancelled',
+                              disabled: busyResId === r.id,
+                              onClick: () => patchReservation(r, { status: 'cancelled' }, `${r.reservation_number} cancelled`),
+                            },
+                            {
+                              label: 'Delete',
+                              danger: true,
+                              onClick: async () => {
+                                const restore = holdFocus();
+                                if (!(await confirmAction(`Delete reservation ${r.reservation_number}?`))) return;
+                                await api(`/api/calendar/reservations/${r.id}`, { method: 'DELETE' });
+                                await loadAll();
+                                announce(`Deleted reservation ${r.reservation_number}`);
+                                restore();
+                              },
+                            },
+                          ]}
+                        />
                       </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
             </div>
             <Pagination
               page={reservationsPg.page}
@@ -447,22 +441,22 @@ export default function CalendarManagePage({ initialTab = '' }) {
           </form>
 
           {!events.length && (loading || loadError) ? (
-            loading && <p className="muted" role="status" style={{ margin: 0 }}>Loading events…</p>
+            loading && <LoadingSkeleton variant="table" label="Loading events…" />
           ) : !events.length ? (
-            <p className="muted" style={{ margin: 0 }}>No custom calendar events added yet.</p>
+            <EmptyState>No custom calendar events added yet.</EmptyState>
           ) : (
             <>
             <div role="region" aria-label="City events and closures" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="City events and closures">
+            <DataTable aria-label="City events and closures">
               <thead>
                 <tr><th scope="col">Date</th><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Time / Location</th><th scope="col">Visibility</th><th scope="col">Action</th></tr>
               </thead>
               <tbody>
                 {eventsPg.pageItems.map((ev) => (
                   <tr key={ev.id}>
-                    <td>{ev.event_date}</td>
+                    <td>{formatDateOnly(ev.event_date)}</td>
                     <td><strong>{ev.title}</strong></td>
-                    <td><span className="badge draft">{ev.category}</span></td>
+                    <td><span className="badge neutral">{ev.category}</span></td>
                     <td className="muted">{[[ev.start_time, ev.end_time].filter(Boolean).map(formatTime12h).join('–'), ev.location].filter(Boolean).join(' · ') || '—'}</td>
                     <td><span className={`badge ${ev.is_public ? 'active' : 'draft'}`}>{ev.is_public ? 'Public' : 'Internal'}</span></td>
                     <td>
@@ -483,11 +477,11 @@ export default function CalendarManagePage({ initialTab = '' }) {
                         <button
                           type="button"
                           className="btn sm danger"
-                          aria-label={`Remove event ${ev.title}`}
+                          aria-label={`Delete event ${ev.title}`}
                           data-focus-group="event-remove"
                           onClick={async (e) => {
                             const restore = holdFocus(e.currentTarget);
-                            if (!(await confirmAction(`Remove "${ev.title}" from the calendar?`))) return;
+                            if (!(await confirmAction(`Delete "${ev.title}" from the calendar?`))) return;
                             await api(`/api/calendar/events/${ev.id}`, { method: 'DELETE' });
                             if (editingEvId === ev.id) closeEvent();
                             await loadAll();
@@ -495,14 +489,14 @@ export default function CalendarManagePage({ initialTab = '' }) {
                             restore();
                           }}
                         >
-                          Remove
+                          Delete
                         </button>
                       </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
             </div>
             <Pagination
               page={eventsPg.page}
@@ -521,13 +515,10 @@ export default function CalendarManagePage({ initialTab = '' }) {
         <ModalDialog
           ariaLabelledBy="edit-res-title"
           onClose={() => { if (!savingRes) { setEditingRes(null); setResErr(null); } }}
-          style={{
-            position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.45)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 1000,
-          }}
+          className="modal-backdrop"
         >
-          <div className="card" style={{ width: '100%', maxWidth: '460px', margin: 0 }}>
-            <h2 id="edit-res-title" style={{ marginTop: 0 }}>Edit Notes &amp; Fee — {editingRes.reservation_number}</h2>
+          <div className="modal-card sm">
+            <ModalHeader id="edit-res-title" onClose={() => { if (!savingRes) { setEditingRes(null); setResErr(null); } }}>Edit Notes &amp; Fee — {editingRes.reservation_number}</ModalHeader>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();

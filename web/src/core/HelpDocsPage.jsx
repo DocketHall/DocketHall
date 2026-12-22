@@ -257,7 +257,7 @@ export default function HelpDocsPage({ me }) {
         <div>
           <h1 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '.5rem' }}>
             <DocketHallLogo size={28} />
-            <span>User Guide &amp; Documentation</span>
+            <span>Help &amp; Docs</span>
           </h1>
           <p className="muted" style={{ margin: '.25rem 0 0' }}>
             Instructions for using DocketHall across roles and modules.

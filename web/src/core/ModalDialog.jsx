@@ -30,9 +30,9 @@ export default function ModalDialog({
   onClose,
   ariaLabelledBy,
   ariaDescribedBy,
-  ariaLabel,
+  ariaLabel = undefined,
   className,
-  style,
+  style = undefined,
   children,
 }) {
   const ref = useRef(null);

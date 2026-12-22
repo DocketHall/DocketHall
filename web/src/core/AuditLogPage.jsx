@@ -17,9 +17,24 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, formatDate } from './api.js';
+import LoadingSkeleton from './LoadingSkeleton.jsx';
+import { formatStatusLabel } from './StatusBadge.jsx';
 import { useToast } from './toast.jsx';
 import Pagination, { usePagination } from './Pagination.jsx';
 import BusyButton from './BusyButton.jsx';
+
+// Categories whose stored name would not mean much to staff.
+const CATEGORY_LABELS = {
+  municipal_bills: 'Bills & Payments',
+  municipal_bill: 'Bills & Payments',
+  ai_config: 'AI Settings',
+  faq: 'Public FAQs',
+  foia: 'FOIA Requests',
+};
+
+function categoryLabel(type) {
+  return CATEGORY_LABELS[type] || formatStatusLabel(type);
+}
 
 export default function AuditLogPage() {
   const showToast = useToast();
@@ -85,7 +100,7 @@ export default function AuditLogPage() {
     <section id="section-audit">
       <div className="between" style={{ marginBottom: '.75rem' }}>
         <div>
-          <h1 style={{ margin: 0 }}>Administration Audit Log</h1>
+          <h1 style={{ margin: 0 }}>Audit Log</h1>
           <p className="muted" style={{ margin: '4px 0 0' }}>
             Read-only compliance trail of user, module, agenda, permit, and enforcement actions.
           </p>
@@ -112,14 +127,14 @@ export default function AuditLogPage() {
             <select id="audit-type" value={targetType} onChange={(e) => setTargetType(e.target.value)}>
               <option value="">All Categories</option>
               {targetTypes.map((t) => (
-                <option key={t} value={t}>{t}</option>
+                <option key={t} value={t}>{categoryLabel(t)}</option>
               ))}
             </select>
           </div>
         </div>
 
         {loading ? (
-          <p className="muted">Loading audit log…</p>
+          <LoadingSkeleton variant="table" label="Loading audit log…" />
         ) : loadError ? (
           <div className="error-msg" role="alert">
             {loadError} <button type="button" className="btn sm" onClick={load}>Try again</button>
@@ -144,8 +159,8 @@ export default function AuditLogPage() {
                 <tr key={ev.id}>
                   <td data-label="Time" className="muted" style={{ whiteSpace: 'nowrap' }}>{formatDate(ev.created_at)}</td>
                   <td data-label="Actor"><strong>{ev.actor_username || 'system'}</strong></td>
-                  <td data-label="Category"><span className="badge draft">{ev.target_type}</span></td>
-                  <td data-label="Action" style={{ whiteSpace: 'nowrap' }}>{ev.action}</td>
+                  <td data-label="Category"><span className="badge neutral">{categoryLabel(ev.target_type)}</span></td>
+                  <td data-label="Action" style={{ whiteSpace: 'nowrap' }}>{formatStatusLabel(ev.action.replace(/\./g, ' '))}</td>
                   <td data-label="Summary">{ev.summary || ev.target_id || '—'}</td>
                 </tr>
               ))}

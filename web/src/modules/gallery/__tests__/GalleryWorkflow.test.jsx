@@ -7,7 +7,8 @@ import RichTextEditor from '../../../core/RichTextEditor.jsx';
 const mockApi = vi.fn();
 const mockToast = vi.fn();
 
-vi.mock('../../../core/api.js', () => ({
+vi.mock('../../../core/api.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   api: (...args) => mockApi(...args),
   formatDate: (d) => d || '—',
 }));
@@ -41,6 +42,7 @@ describe('Photo Gallery workflow & Blog photo picker', () => {
       expect(screen.getByText(/Albums \(0\)/i)).toBeInTheDocument();
     });
 
+    fireEvent.click(screen.getByRole('button', { name: '+ Add Album' }));
     fireEvent.change(screen.getByLabelText(/Album Title \(required\)/i), {
       target: { value: 'Parks & Trails' },
     });

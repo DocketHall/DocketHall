@@ -38,6 +38,10 @@ const BILL = {
 };
 
 const calls = (path) => mockApi.mock.calls.filter(([p]) => p === path).map(([, o]) => JSON.parse(o.body));
+const more = async (item, bill = 'UTIL-1') => {
+  fireEvent.click(await screen.findByRole('button', { name: `More actions for bill ${bill}` }));
+  fireEvent.click(screen.getByRole('menuitem', { name: item }));
+};
 const dialog = (name) => screen.findByRole('dialog', { name });
 
 function serve(routes) {
@@ -55,7 +59,7 @@ function renderBilling(props = {}) {
 beforeEach(() => {
   mockApi.mockReset();
   mockToast.mockReset();
-  window.history.replaceState(null, '', '/app/billing');
+  window.history.replaceState(null, '', '/app/license-fees');
 });
 
 describe('bill amounts', () => {
@@ -91,9 +95,9 @@ describe('BillingManagePage', () => {
   it('asks before marking paid or waiving', async () => {
     serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'unpaid', amount_paid: '' }], '/api/payments/bills/1': {} });
     renderBilling();
-    fireEvent.click(await screen.findByRole('button', { name: 'Mark Paid for bill UTIL-1' }));
+    await more(/Mark Paid/);
     fireEvent.click(within(await dialog('Mark as paid?')).getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Waive bill UTIL-1' }));
+    await more(/Waive/);
     const waive = await dialog('Waive this bill?');
     expect(calls('/api/payments/bills/1')).toEqual([]);
     fireEvent.click(within(waive).getByRole('button', { name: 'Waive bill' }));
@@ -103,8 +107,10 @@ describe('BillingManagePage', () => {
   it('can reopen a settled bill and does not offer to pay or delete one', async () => {
     serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'paid', amount_paid: '$1,100.00' }] });
     renderBilling();
-    fireEvent.click(await screen.findByRole('button', { name: 'Reopen bill UTIL-1' }));
-    expect(screen.queryByRole('button', { name: /Record Payment for|Delete bill/ })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for bill UTIL-1' }));
+    expect(screen.queryByRole('button', { name: /Record Payment for/ })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Delete/ })).toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Reopen/ }));
     fireEvent.change(await screen.findByLabelText('Reason (required)'), { target: { value: 'Wrong bill' } });
     fireEvent.click(screen.getByRole('button', { name: 'Reopen bill' }));
     await waitFor(() => expect(calls('/api/payments/bills/1/reopen')).toEqual([{ reason: 'Wrong bill' }]));
@@ -113,7 +119,7 @@ describe('BillingManagePage', () => {
   it('cancels the debt on a full refund only when staff choose to', async () => {
     serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'paid', amount_paid: '$1,100.00' }] });
     renderBilling();
-    fireEvent.click(await screen.findByRole('button', { name: 'Refund bill UTIL-1' }));
+    await more(/Refund/);
     const cancel = screen.getByLabelText(/Also cancel this bill/);
     expect(cancel).not.toBeChecked();
     fireEvent.click(cancel);
@@ -138,14 +144,14 @@ describe('BillingManagePage', () => {
 
   it('requires a bill type for late fees when the page shows every type', async () => {
     serve({});
-    renderBilling({ initialTab: 'tools' });
+    renderBilling({ initialTab: 'tools', fixedBillType: 'license' });
     expect(await screen.findByLabelText('Bill Type *')).toBeRequired();
   });
 
   it('lists the rows an import rejected', async () => {
     serve({ '/api/payments/bills/import-csv': { created: 1, updated: 0, emailed: 0, errors: [{ row: 3, reference_number: 'CIT-9', error: 'Invalid due_date' }] } });
-    renderBilling({ initialTab: 'tools' });
-    const input = await screen.findByLabelText(/Batch Import/);
+    renderBilling({ initialTab: 'tools', fixedBillType: 'license' });
+    const input = await screen.findByLabelText(/^Import bills from a CSV file/);
     fireEvent.change(input, { target: { files: [new File(['x'], 'b.csv', { type: 'text/csv' })] } });
     fireEvent.submit(input.closest('form'));
     expect(await screen.findByText('Row 3 (CIT-9): Invalid due_date')).toBeInTheDocument();
@@ -173,13 +179,13 @@ describe('BillingManagePage', () => {
 
   it('keeps permit fees in reconciliation only, with its own filters', async () => {
     serve({ '/api/payments/reconciliation': { summary: [], total_rows: 0 } });
-    renderBilling();
+    renderBilling({ fixedBillType: 'license' });
     expect(within(await screen.findByLabelText('Filter by bill type')).queryByRole('option', { name: 'Permit Fee' })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'GL & Reconciliation' }));
     fireEvent.change(await screen.findByLabelText('Reconcile bill type'), { target: { value: 'permit' } });
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/payments/reconciliation?bill_type=permit'));
     fireEvent.click(screen.getByRole('tab', { name: /Bills & Ledger/ }));
-    expect(await screen.findByLabelText('Filter by bill type')).toHaveValue('');
+    expect(await screen.findByLabelText('Filter by bill type')).toHaveValue('license,misc');
   });
 });
 

@@ -189,7 +189,7 @@ MODULE = CivicModule(
             "section_title": "Applicant",
             "permission": "permits.submit",
             "items": [
-                {"section": "permits-apply", "label": "Apply for Permit", "permission": "permits.submit"},
+                {"section": "permits-apply", "label": "Apply for a Permit", "permission": "permits.submit"},
                 {"section": "my-permits", "label": "My Permits", "permission": "permits.submit"},
             ],
         },

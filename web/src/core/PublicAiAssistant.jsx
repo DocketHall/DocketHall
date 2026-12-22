@@ -99,14 +99,14 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
   }, [open, embedded]);
 
   if (!status.loaded) {
-    return embedded ? <div className="card"><p className="muted">Loading City Assistant…</p></div> : null;
+    return embedded ? <div className="card"><p className="muted">Loading Ask City Hall…</p></div> : null;
   }
   if (!status.enabled || !status.configured) {
     return embedded ? (
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>City Assistant</h2>
+        <h2 style={{ marginTop: 0 }}>Ask City Hall</h2>
         <p className="muted" style={{ marginBottom: 0 }}>
-          The public City Assistant is not currently enabled on this portal.
+          Ask City Hall is not currently enabled on this portal.
         </p>
       </div>
     ) : null;
@@ -270,7 +270,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
       role={embedded ? undefined : 'dialog'}
       aria-modal={embedded ? undefined : 'true'}
       data-testid="public-ai-panel"
-      aria-label="City Assistant"
+      aria-label="Ask City Hall"
       style={embedded ? {
         width: '100%',
         height: 'min(640px, 75vh)',
@@ -312,7 +312,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', minWidth: 0 }}>
           <SparkleIcon size={17} />
           <div style={{ minWidth: 0 }}>
-            <strong style={{ fontSize: '.92rem', display: 'block', lineHeight: 1.2 }}>City Assistant</strong>
+            <strong style={{ fontSize: '.92rem', display: 'block', lineHeight: 1.2 }}>Ask City Hall</strong>
             <span style={{ fontSize: '.74rem', opacity: 0.85 }}>Public records &amp; municipal code</span>
           </div>
         </div>

@@ -17,6 +17,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../core/api.js';
+import DataTable from '../../core/DataTable.jsx';
+import StatusBadge from '../../core/StatusBadge.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
@@ -26,12 +28,6 @@ import { buildPermitPaymentUrl, payableAmount } from './paymentUrl.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
-
-export function permitStatusBadge(status) {
-  if (status === 'issued' || status === 'approved' || status === 'closed') return 'badge active';
-  if (status === 'denied') return 'badge disabled';
-  return 'badge draft';
-}
 
 export function permitExpiryInfo(expiresAt) {
   if (!expiresAt) return null;
@@ -157,7 +153,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
         <div className="card">
           <h2>My Permits</h2>
           <div role="region" tabIndex={0} aria-label="My Permits" style={{ overflowX: 'auto' }}>
-          <table aria-label="My Permits">
+          <DataTable aria-label="My Permits">
             <thead>
               <tr>
                 <th scope="col">Application / Permit #</th>
@@ -184,7 +180,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                   <td>{p.permit_type_name}</td>
                   <td>{p.permit_use_name}</td>
                   <td>
-                    <span className={permitStatusBadge(p.status)}>{p.status.replace('_', ' ')}</span>
+                    <StatusBadge status={p.status} />
                     {(() => {
                       const exp = permitExpiryInfo(p.expires_at);
                       return exp && exp.cls !== 'muted'
@@ -272,7 +268,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
           </div>
           <Pagination
             page={pg.page}

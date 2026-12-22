@@ -436,7 +436,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
               setInfo('');
             }}
           >
-            {mode === 'register' ? 'Already have an account? Sign in' : 'Need a citizen/contractor account? Register'}
+            {mode === 'register' ? 'Already have an account? Sign in' : 'New here? Create an account'}
           </button>
         )}
       </div>

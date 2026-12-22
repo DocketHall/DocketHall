@@ -17,11 +17,14 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import { api, formatDate } from '../../core/api.js';
+import DataTable from '../../core/DataTable.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
+import StatusBadge from '../../core/StatusBadge.jsx';
+import { api, formatDate, formatDateOnly } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlItemId } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
-import { permitExpiryInfo, permitStatusBadge } from './MyPermitsPage.jsx';
+import { permitExpiryInfo } from './MyPermitsPage.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -178,10 +181,10 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
         <div className="card">
           <h2>Daily Inspection Queue (Scheduled)</h2>
           {!inspQueue.length ? (
-            <p className="muted">No scheduled inspections in the queue.</p>
+            <EmptyState>No scheduled inspections in the queue.</EmptyState>
           ) : (
             <div role="region" tabIndex={0} aria-label="Daily Inspection Queue (Scheduled)" style={{ overflowX: 'auto' }}>
-            <table aria-label="Daily Inspection Queue (Scheduled)">
+            <DataTable aria-label="Daily Inspection Queue (Scheduled)">
               <thead>
                 <tr>
                   <th scope="col">Date &amp; Window</th>
@@ -199,7 +202,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                   return (
                     <tr key={iq.id}>
                       <td>
-                        <strong>{iq.scheduled_date || 'TBD'}</strong>
+                        <strong>{formatDateOnly(iq.scheduled_date, 'TBD')}</strong>
                         {iq.requested_window && <div className="muted" style={{ fontSize: '.78rem' }}>{iq.requested_window}</div>}
                       </td>
                       <td>
@@ -218,7 +221,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                   );
                 })}
               </tbody>
-            </table>
+            </DataTable>
             </div>
           )}
         </div>
@@ -290,10 +293,10 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
             <input aria-label="Search parcels" type="search" placeholder="Search parcels..." value={parcelQuery} onChange={(e) => setParcelQuery(e.target.value)} />
           </div>
           {!parcels.length ? (
-            <p className="muted">No saved parcels yet.</p>
+            <EmptyState>No saved parcels yet.</EmptyState>
           ) : (
             <div role="region" tabIndex={0} aria-label="Parcel Directory" style={{ overflowX: 'auto' }}>
-            <table aria-label="Parcel Directory">
+            <DataTable aria-label="Parcel Directory">
               <thead>
                 <tr><th scope="col">Parcel ID</th><th scope="col">Address</th><th scope="col">Owner</th><th scope="col">Building / Unit</th><th scope="col">Actions</th></tr>
               </thead>
@@ -308,26 +311,26 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                       <button
                         type="button"
                         className="btn sm danger"
-                        aria-label={`Remove parcel ${pr.parcel_id}`}
+                        aria-label={`Delete parcel ${pr.parcel_id}`}
                         onClick={async () => {
-                          if (!(await confirmAction({ message: `Remove parcel ${pr.parcel_id} from the directory?`, confirmLabel: 'Remove', danger: true }))) return;
+                          if (!(await confirmAction({ message: `Delete parcel ${pr.parcel_id} from the directory?`, confirmLabel: 'Delete', danger: true }))) return;
                           try {
                             await api(`/api/permits/parcels/${pr.id}`, { method: 'DELETE' });
                           } catch (err) {
                             if (err.status !== 409) throw err;
-                            if (!(await confirmAction({ message: err.message, confirmLabel: 'Remove Parcel and Surveys', danger: true }))) return;
+                            if (!(await confirmAction({ message: err.message, confirmLabel: 'Delete Parcel and Surveys', danger: true }))) return;
                             await api(`/api/permits/parcels/${pr.id}?delete_surveys=true`, { method: 'DELETE' });
                           }
                           await loadParcels(parcelQuery);
                         }}
                       >
-                        Remove
+                        Delete
                       </button>
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
             </div>
           )}
         </div>
@@ -359,26 +362,6 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           </div>
           <a className="btn" href={exportUrl} download="permits_export.csv">Export CSV</a>
         </div>
-        <div className="actions" role="group" aria-label="Quick status filters" style={{ marginTop: '.7rem' }}>
-          {[
-            ['all', `All (${permits.length})`],
-            ...(me?.username ? [['waiting_on_me', 'Waiting on Me']] : []),
-            ['submitted', 'Submitted'],
-            ['under_review', 'Under Review'],
-            ['needs_info', 'Needs Info'],
-            ['approved', 'Approved'],
-          ].map(([k, lbl]) => (
-            <button
-              key={k}
-              type="button"
-              className={`btn sm pill${statusFilter === k ? ' primary' : ''}`}
-              aria-pressed={statusFilter === k}
-              onClick={() => setStatusFilter(k)}
-            >
-              {lbl}
-            </button>
-          ))}
-        </div>
         <div className="muted" style={{ fontSize: '.85rem', marginTop: '.6rem' }}>
           Showing <strong>{filtered.length}</strong> permit(s) · Assessed Fees: <strong>{feeTotals.total}</strong> (Paid: {feeTotals.paid} · Unpaid: {feeTotals.unpaid})
         </div>
@@ -390,11 +373,11 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
             {loadError} <button type="button" className="btn sm" onClick={loadAll}>Try Again</button>
           </div>
         ) : !filtered.length ? (
-          <p className="muted">No matching permit applications.</p>
+          <EmptyState>No matching permit applications.</EmptyState>
         ) : (
           <>
           <div role="region" tabIndex={0} aria-label="Permit Applications" style={{ overflowX: 'auto' }}>
-          <table aria-label="Permit Applications">
+          <DataTable aria-label="Permit Applications">
             <thead>
               <tr>
                 <th scope="col">Permit #</th>
@@ -418,7 +401,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                     <div>
                       <strong>{p.permit_type_name}</strong>
                       {p.permit_kind === 'annual_license' && (
-                        <> <span className="badge draft" style={{ fontSize: '.72rem' }}>Annual License</span></>
+                        <> <span className="badge neutral" style={{ fontSize: '.72rem' }}>Annual License</span></>
                       )}
                     </div>
                     <div className="muted" style={{ fontSize: '.82rem' }}>{p.permit_use_name}</div>
@@ -429,7 +412,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                     {p.parcel_id && <div className="muted" style={{ fontSize: '.82rem' }}>Parcel: {p.parcel_id}</div>}
                   </td>
                   <td>
-                    <span className={permitStatusBadge(p.status)}>{p.status.replace('_', ' ')}</span>
+                    <StatusBadge status={p.status} />
                     {outstandingReviewTags(p).map((t) => (
                       <div key={t.id} style={{ marginTop: 4 }}>
                         <span className="badge" style={{ background: '#dbeafe', color: '#1e40af', fontWeight: 600 }} title={t.stepName}>
@@ -486,7 +469,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
           </div>
           <Pagination
             page={pg.page}

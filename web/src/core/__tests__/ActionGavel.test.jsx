@@ -5,7 +5,8 @@ import ActionGavel from '../ActionGavel.jsx';
 
 const mockApi = vi.fn();
 
-vi.mock('../api.js', () => ({
+vi.mock('../api.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   api: (...args) => mockApi(...args),
 }));
 
@@ -137,7 +138,7 @@ describe('ActionGavel', () => {
     fireEvent.click(trigger);
 
     // Dynamic category pill for 311 & Complaints appears
-    fireEvent.click(screen.getByRole('button', { name: '311 & Complaints' }));
+    fireEvent.click(screen.getByRole('button', { name: '311 & Code Enforcement' }));
     expect(screen.getByText('WO-2026-009 · Pothole')).toBeInTheDocument();
     expect(screen.queryByText('P-2026-041 · 123 Oak St')).not.toBeInTheDocument();
 

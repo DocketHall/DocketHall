@@ -61,12 +61,12 @@ _SEED_DOCS: list[tuple[str, str, str, str, int, str]] = [
 DocketHall brings meeting agendas, permits, city code, public records, complaints, and calendar reservations into one portal.
 
 ## Public Portal vs. Workspace
-- **Public Portal (`/`)**: Anyone can browse finalized meeting agendas, City Code, public records, permit fee schedules, the public calendar, and submit complaints or subscribe to email alerts.
-- **Workspace (`/app`)**: Sign in with your account to access role-specific tools in the left navigation menu.
+- **Public Portal**: Anyone can browse finalized meeting agendas, City Code, public records, permit fee schedules, the public calendar, and submit complaints or subscribe to email alerts.
+- **Workspace**: Sign in with your account to access role-specific tools in the left navigation menu.
 
 ## Account Basics
-- Use **Change Password** in the top-right bar at any time to update your password.
-- Click **? Help** in the top-right bar from any page to return to these instructions.""",
+- Open your account menu (top right) and choose **Change Password** to update your password.
+- Choose **Help & Docs** in the account menu from any page to return to these instructions.""",
     ),
     (
         "council-guide",
@@ -112,27 +112,28 @@ DocketHall brings meeting agendas, permits, city code, public records, complaint
         "all",
         40,
         """## Applying for a Permit (Applicants)
-1. Open **Apply for Permit** (or visit `/portal` from the Public Portal).
+1. Open **Apply for Permit** (or choose **Permits & Fees** on the public website).
 2. Select the **Permit Type** and **Use / Category** to see required documents and fees.
 3. Fill out the application fields (required fields are marked with `*`), attach plans/COI/surveys if needed, and submit.
 4. Track application status, staff messages, inspections, and payment status under **My Permits**.
 
 ## Reviewing Permits (Staff)
-- Open **Review Permits** to filter applications, assign reviewers, manage workflow steps and inspections, message applicants, update payment status, and issue or close permits.
-- Configure permit types, uses, fees, and required fields under **Permit Catalog & Settings**.""",
+- Open **Permit Review Queue** to filter applications, assign reviewers, manage workflow steps and inspections, message applicants, update payment status, and issue or close permits.
+- Configure permit types, uses, fees, and required fields under **Permit Preferences**.""",
     ),
     (
         "complaints-guide",
-        "Filing & Managing Complaints",
-        "Complaints",
+        "Reporting Issues & Code Enforcement",
+        "311 & Code Enforcement",
         "all",
         50,
-        """## Filing a Complaint
-- Residents can file a complaint from the Public Portal or under **File a Complaint** when signed in.
-- Use **My Complaints** to check status updates and exchange messages with staff.
+        """## Reporting an Issue
+- Choose **Report an Issue** on the Public Portal, then **Request a City Service (311)** for repairs and maintenance, or **File a Code Complaint** for a possible code violation.
+- Signed-in residents can also use **File a Code Complaint** in the menu.
+- Use **My Reports** to check status updates and exchange messages with staff.
 
 ## Staff Investigation & Enforcement
-- Open **Manage Complaints** to assign an investigator, log confidential or public activity notes, issue Notices of Violation, schedule hearings/council review, and record final resolutions.
+- Open **Complaint Queue & Investigations** to assign an investigator, log confidential or public activity notes, issue Notices of Violation, schedule hearings/council review, and record final resolutions.
 - Open **Complaint Log Book** for the public-facing log (confidential complainant details are withheld automatically).""",
     ),
     (

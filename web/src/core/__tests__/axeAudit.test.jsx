@@ -218,7 +218,7 @@ describe('axe-core WCAG 2.2 AA automated audit', () => {
     await expectNoAxeViolations(container, 'AuthModal (Error Alert)');
 
     // Switch to Register mode
-    fireEvent.click(screen.getByRole('button', { name: /Register/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Create an account/i }));
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /Create.*Account/i })).toBeInTheDocument();
     });
@@ -260,24 +260,24 @@ describe('axe-core WCAG 2.2 AA automated audit', () => {
     await expectNoAxeViolations(container, 'PublicAiAssistant (embedded)');
   });
 
-  it('ComplaintsPublicTab passes axe-core across Log Book, File a Complaint, and 311 views', async () => {
+  it('ComplaintsPublicTab passes axe-core across Log Book, File a Code Complaint, and 311 views', async () => {
     stubPublicFetch();
     const { container } = render(
       <main>
-        <h1>Complaints</h1>
+        <h1>Report an Issue</h1>
         <ComplaintsPublicTab me={null} onRequireAuth={() => {}} features={{}} />
       </main>,
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/View the public Complaint Log Book/i)).toBeInTheDocument();
+      expect(screen.getByText(/Ask the city to fix something/i)).toBeInTheDocument();
     });
     await expectNoAxeViolations(container, 'ComplaintsPublicTab (Log Book)');
 
-    fireEvent.click(screen.getByRole('button', { name: /File a Complaint/i }));
-    await expectNoAxeViolations(container, 'ComplaintsPublicTab (File a Complaint)');
+    fireEvent.click(screen.getByRole('button', { name: /File a Code Complaint/i }));
+    await expectNoAxeViolations(container, 'ComplaintsPublicTab (File a Code Complaint)');
 
-    const btn311 = screen.queryByRole('button', { name: /311 Service Request/i });
+    const btn311 = screen.queryByRole('button', { name: /Request a City Service/i });
     if (btn311) {
       fireEvent.click(btn311);
       await expectNoAxeViolations(container, 'ComplaintsPublicTab (311)');
@@ -359,7 +359,7 @@ describe('axe-core WCAG 2.2 AA automated audit', () => {
 
     const comp = render(
       <main>
-        <h1>Complaints</h1>
+        <h1>Report an Issue</h1>
         <ComplaintsPublicTab me={null} onRequireAuth={() => {}} features={{}} />
       </main>,
     );

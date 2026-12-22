@@ -20,6 +20,7 @@ import { confirmAction } from './ConfirmDialog.jsx';
 import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from './a11y.js';
 import ModalDialog from './ModalDialog.jsx';
 import { ROLE_LABELS, api, formatDate } from './api.js';
+import ActionMenu from './ActionMenu.jsx';
 import { InlineEditable } from './InlineEditable.jsx';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
@@ -35,7 +36,7 @@ const MODULE_LABELS = {
   core: 'Core & Settings',
   agendas: 'Agendas & Minutes',
   permits: 'Building & Zoning Permits',
-  complaints: 'Code Complaints & 311',
+  complaints: '311 & Code Enforcement',
   citations: 'Municipal Citations',
   utilities: 'Utility Billing',
   records: 'Records & FOIA',
@@ -383,25 +384,23 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
           <thead>
             <tr>
               <th scope="col">User</th>
-              <th scope="col">Department / Title</th>
               <th scope="col">Email</th>
               <th scope="col">User Type</th>
               <th scope="col">Module Grants</th>
               <th scope="col">Status</th>
-              <th scope="col">Last Login</th>
               <th scope="col">Actions</th>
             </tr>
           </thead>
           <tbody>
             {loadError ? (
               <tr>
-                <td colSpan={8} role="alert" className="error-msg">
+                <td colSpan={6} role="alert" className="error-msg">
                   Could not load users: {loadError}{' '}
                   <button type="button" className="btn sm" onClick={() => loadUsers().catch(() => {})}>Try again</button>
                 </td>
               </tr>
             ) : filteredUsers.length === 0 ? (
-              <tr><td colSpan={8} className="muted">No users match your search or filter.</td></tr>
+              <tr><td colSpan={6} className="muted">No users match your search or filter.</td></tr>
             ) : filteredUsers.map(u => {
               const isSelf = me && u.id === me.id;
               const explicit = Array.isArray(u.permissions) ? u.permissions : [];
@@ -423,8 +422,6 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                       }
                       return legacyUsername ? <span>{legacyUsername}</span> : <span className="muted">—</span>;
                     })()}
-                  </td>
-                  <td data-label="Department / Title">
                     <InlineEditable
                       value={u.title || ''}
                       placeholder="Add department / title…"
@@ -534,16 +531,48 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                       {u.is_active ? 'Active' : 'Disabled'}
                     </span>
                     {u.totp_enabled && <span className="badge" title="Two-factor sign-in is on" style={{ marginLeft: '.35rem' }}>2FA</span>}
+                    <div className="muted" style={{ fontSize: '.8rem', marginTop: '.2rem' }}>{u.last_login_at ? `Last login ${formatDate(u.last_login_at)}` : 'Never signed in'}</div>
                   </td>
-                  <td data-label="Last Login">{formatDate(u.last_login_at)}</td>
                   <td data-label="Actions">
-                    <div className="actions">
-                      {!isSelf && (
-                        <button
-                          type="button"
-                          className="btn sm"
-                          aria-label={`${u.is_active ? 'Disable' : 'Enable'} user ${u.username}`}
-                          onClick={async () => {
+                    <ActionMenu
+                      label={`Actions for ${u.username}`}
+                      items={[
+                        {
+                          label: 'Send Verification Email',
+                          hidden: !u.is_active || !u.email || u.email_verified,
+                          onClick: async () => {
+                            try {
+                              const res = await api(`/api/users/${u.id}/send-verification-email`, { method: 'POST' });
+                              showToast(res?.message || `Verification link sent to ${u.email}`, 'success');
+                              if (res?.already_verified) await loadUsers();
+                            } catch (error) {
+                              showToast(error.message || 'Failed to send verification email', 'error');
+                            }
+                          },
+                        },
+                        {
+                          label: 'Reset Password',
+                          hidden: isSelf || u.role === 'admin',
+                          onClick: async () => {
+                            if (!(await confirmAction({
+                              title: 'Reset password',
+                              message: `Reset the password for "${u.username}"? Their current password stops working and they are signed out.`,
+                              confirmLabel: 'Reset Password',
+                              danger: true,
+                            }))) return;
+                            try {
+                              const res = await api(`/api/users/${u.id}/reset-password`, { method: 'POST' });
+                              setPwBanner({ username: res.username, password: res.generated_password });
+                              setCopied(false);
+                            } catch (error) {
+                              showToast(`Password was not reset: ${error.message}`, 'error');
+                            }
+                          },
+                        },
+                        {
+                          label: u.is_active ? 'Disable' : 'Enable',
+                          hidden: isSelf,
+                          onClick: async () => {
                             if (u.is_active && !(await confirmAction({
                               title: 'Disable user',
                               message: `Disable "${u.username}"? They are signed out immediately and cannot sign in until enabled again.`,
@@ -559,72 +588,29 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                             } catch (error) {
                               showToast(`"${u.username}" was not changed: ${error.message}`, 'error');
                             }
-                          }}
-                        >
-                          {u.is_active ? 'Disable' : 'Enable'}
-                        </button>
-                      )}
-                      {u.is_active && u.email && !u.email_verified && (
-                        <button
-                          type="button"
-                          className="btn sm"
-                          aria-label={`Verify Email: ${u.username}`}
-                          onClick={async () => {
-                            try {
-                              const res = await api(`/api/users/${u.id}/send-verification-email`, { method: 'POST' });
-                              showToast(res?.message || `Verification link sent to ${u.email}`, 'success');
-                              if (res?.already_verified) await loadUsers();
-                            } catch (error) {
-                              showToast(error.message || 'Failed to send verification email', 'error');
-                            }
-                          }}
-                        >
-                          Verify Email
-                        </button>
-                      )}
-                      {!isSelf && u.role !== 'admin' && (
-                        <button
-                          type="button"
-                          className="btn sm"
-                          aria-label={`Reset password for ${u.username}`}
-                          onClick={async () => {
+                          },
+                        },
+                        {
+                          label: 'Delete',
+                          hidden: isSelf || u.role === 'admin',
+                          danger: true,
+                          onClick: async () => {
                             if (!(await confirmAction({
-                              title: 'Reset password',
-                              message: `Reset the password for "${u.username}"? Their current password stops working and they are signed out.`,
-                              confirmLabel: 'Reset Password',
+                              title: 'Delete user',
+                              message: `Delete the account for "${u.username}"? This cannot be undone.`,
+                              confirmLabel: 'Delete User',
                               danger: true,
                             }))) return;
-                            try {
-                              const res = await api(`/api/users/${u.id}/reset-password`, { method: 'POST' });
-                              setPwBanner({ username: res.username, password: res.generated_password });
-                              setCopied(false);
-                            } catch (error) {
-                              showToast(`Password was not reset: ${error.message}`, 'error');
-                            }
-                          }}
-                        >
-                          Reset Password
-                        </button>
-                      )}
-                      {!isSelf && u.role !== 'admin' && (
-                        <button
-                          type="button"
-                          className="btn sm danger"
-                          aria-label={`Remove user ${u.username}`}
-                          onClick={async () => {
-                            if (!(await confirmAction(`Remove user "${u.username}"? This cannot be undone.`))) return;
                             try {
                               await api(`/api/users/${u.id}`, { method: 'DELETE' });
                               await loadUsers();
                             } catch (error) {
-                              showToast(`"${u.username}" was not removed: ${error.message}`, 'error');
+                              showToast(`"${u.username}" was not deleted: ${error.message}`, 'error');
                             }
-                          }}
-                        >
-                          Remove
-                        </button>
-                      )}
-                    </div>
+                          },
+                        },
+                      ]}
+                    />
                   </td>
                 </tr>
               );
@@ -640,18 +626,9 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
         <ModalDialog
           ariaLabelledBy="grants-modal-title"
           onClose={() => { if (!savingGrants) setGrantsUser(null); }}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.45)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem',
-            zIndex: 1000,
-          }}
+          className="modal-backdrop"
         >
-          <div className="card" style={{ width: '100%', maxWidth: '760px', maxHeight: '85vh', overflowY: 'auto', margin: 0 }}>
+          <div className="modal-card lg">
             <div className="between" style={{ marginBottom: '.4rem' }}>
               <h2 id="grants-modal-title" style={{ margin: 0 }}>
                 Module Grants — {grantsUser.username}

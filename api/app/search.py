@@ -307,7 +307,6 @@ def global_public_search(q: str = Query("", max_length=200)):
                     "title": f"{r[0]} — {r[1]}",
                     "subtitle": f"Fee: {r[2]}" if r[2] else "Apply online",
                     "tab": "permits",
-                    "href": "/portal",
                 })
 
     return {"query": term, "results": results[:40]}

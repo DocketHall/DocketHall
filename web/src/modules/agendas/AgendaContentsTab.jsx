@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import { formatDateOnly } from '../../core/api.js';
 
 export default function AgendaContentsTab({ agenda }) {
   const items = agenda?.items || [];
@@ -30,7 +31,7 @@ export default function AgendaContentsTab({ agenda }) {
             </div>
           )}
           <div style={{ fontSize: '1.15rem', fontWeight: 700 }}>{agenda.title}</div>
-          {agenda.meeting_date && <div className="muted">Meeting Date: {agenda.meeting_date}</div>}
+          {agenda.meeting_date && <div className="muted">Meeting Date: {formatDateOnly(agenda.meeting_date)}</div>}
         </div>
         <h2>Table of Contents</h2>
         <ol className="toc-list">

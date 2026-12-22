@@ -22,6 +22,8 @@ import BusyButton from '../core/BusyButton.jsx';
 import FormError from '../core/FormError.jsx';
 import { countFound } from './useResultAnnouncement.js';
 import ModalDialog from '../core/ModalDialog.jsx';
+import ModalHeader from '../core/ModalHeader.jsx';
+import DataTable from '../core/DataTable.jsx';
 import { formatApiError, formatDateOnly } from '../core/api.js';
 import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, amountToCents, centsToAmount, remainingCents } from '../core/billPayments.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
@@ -189,7 +191,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
           </p>
         ) : (
           <div role="region" aria-label="Public bills, citations, and fees" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table>
+            <DataTable>
               <caption className="sr-only">Public bills, citations, and fees</caption>
               <thead>
                 <tr>
@@ -282,7 +284,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )
       )}
@@ -291,13 +293,10 @@ export default function PayBillsPublicTab({ billType = '' }) {
         <ModalDialog
           ariaLabelledBy="contest-bill-title"
           onClose={() => { if (!contesting) setContestBill(null); }}
-          style={{
-            position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.45)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 1000,
-          }}
+          className="modal-backdrop"
         >
-          <div className="card" style={{ width: '100%', maxWidth: '460px', margin: 0 }}>
-            <h3 id="contest-bill-title" style={{ marginTop: 0 }}>Contest Citation — {contestBill.reference_number}</h3>
+          <div className="modal-card sm">
+            <ModalHeader id="contest-bill-title" onClose={() => { if (!contesting) setContestBill(null); }}>Contest Citation — {contestBill.reference_number}</ModalHeader>
             <p className="muted" style={{ marginTop: 0, fontSize: '.88rem' }}>
               Explain why you are contesting this citation or requesting a formal hearing.
             </p>

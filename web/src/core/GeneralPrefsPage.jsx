@@ -243,6 +243,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
           <form onSubmit={handleSave}>
             {tab === 'identity' && (
               <>
+                <h2 className="sr-only">City Identity</h2>
                 <p className="muted" style={{ marginTop: 0 }}>
                   Site-wide city branding, logo, and public portal footer links.
                 </p>
@@ -434,7 +435,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
               <>
                 <h2 style={{ margin: '0 0 .4rem', fontSize: '1.05rem' }}>Public Portal Welcome &amp; Custom Page Text</h2>
                 <p className="muted" style={{ margin: '0 0 .75rem', fontSize: '.88rem' }}>
-                  Customize the welcome heading and rich intro text displayed on the Public Portal overview page. Manage main-page blog feed display under <strong>Administration → Blog Settings &amp; Feed</strong>.
+                  Customize the welcome heading and rich intro text displayed on the Public Portal overview page. Manage main-page blog feed display under <strong>Blog &amp; Articles → Settings</strong>.
                 </p>
                 <div className="field" style={{ marginBottom: '.75rem' }}>
                   <label htmlFor="pref-home-heading">Portal Welcome Heading (blank uses default)</label>
@@ -622,7 +623,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                 ['permits', 'Permits & Fees'],
                 ['codification', 'City Code'],
                 ['records', 'Public Records'],
-                ['complaints', 'Complaints & 311'],
+                ['complaints', 'Report an Issue'],
                 ['calendar', 'City Calendar & Rentals'],
                 ['notices', 'News, Notices, Bids & Jobs'],
                 ['blog', 'Blog & Community Updates'],

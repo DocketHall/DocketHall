@@ -17,6 +17,15 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 
+/** Fixed to the window, so a scrolling table cannot cut the menu off. */
+function place(btn) {
+  const below = btn.bottom < window.innerHeight * 0.65;
+  return {
+    right: Math.max(8, document.documentElement.clientWidth - btn.right),
+    ...(below ? { top: btn.bottom + 4 } : { bottom: window.innerHeight - btn.top + 4 }),
+  };
+}
+
 /**
  * Accessible overflow action menu ("⋯ More actions") with keyboard navigation,
  * Escape-to-close + focus restoration, and outside-click dismissal.
@@ -25,6 +34,7 @@ export default function ActionMenu({ items = [], label = 'More actions' }) {
   const [open, setOpen] = useState(false);
   const btnRef = useRef(null);
   const menuRef = useRef(null);
+  const [pos, setPos] = useState(null);
   const visibleItems = items.filter((it) => it && !it.hidden);
 
   useEffect(() => {
@@ -46,18 +56,36 @@ export default function ActionMenu({ items = [], label = 'More actions' }) {
         btnRef.current?.focus?.();
       }
     };
+    const close = () => setOpen(false);
+    // The page may still be settling from the scroll that brought the button into view.
+    const anchor = btnRef.current?.getBoundingClientRect();
+    const onScroll = () => {
+      const now = btnRef.current?.getBoundingClientRect();
+      if (!now || !anchor) return;
+      if (Math.abs(now.top - anchor.top) > 40 || Math.abs(now.left - anchor.left) > 40) close();
+      else setPos(place(now));
+    };
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', close);
     document.addEventListener('mousedown', onDocDown);
     document.addEventListener('keydown', onKey);
     requestAnimationFrame(() => {
-      menuRef.current?.querySelector('[role="menuitem"]:not([disabled])')?.focus?.();
+      menuRef.current?.querySelector('[role="menuitem"]:not([disabled])')?.focus?.({ preventScroll: true });
     });
     return () => {
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', close);
       document.removeEventListener('mousedown', onDocDown);
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
 
   if (visibleItems.length === 0) return null;
+
+  const toggle = () => {
+    setPos(place(btnRef.current.getBoundingClientRect()));
+    setOpen((v) => !v);
+  };
 
   const handleMenuKeyDown = (e) => {
     const els = Array.from(menuRef.current?.querySelectorAll('[role="menuitem"]:not([disabled])') || []);
@@ -91,7 +119,7 @@ export default function ActionMenu({ items = [], label = 'More actions' }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={label}
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggle}
       >
         <span aria-hidden="true">⋯</span>
         <span className="sr-only">{label}</span>
@@ -103,9 +131,8 @@ export default function ActionMenu({ items = [], label = 'More actions' }) {
           aria-label={label}
           onKeyDown={handleMenuKeyDown}
           style={{
-            position: 'absolute',
-            right: 0,
-            top: 'calc(100% + 4px)',
+            position: 'fixed',
+            ...pos,
             minWidth: 190,
             background: '#fff',
             border: '1px solid #cbd5e1',

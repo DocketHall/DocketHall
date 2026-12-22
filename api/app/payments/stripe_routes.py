@@ -452,8 +452,8 @@ def _current_statement_for_rolled_over_bill(conn, bill_id: int) -> int | None:
 
 def _hold_unapplied_payment(
     conn, item_type: str, item_id: int, session_id: str, amount_cents: int, currency: str, reason: str
-) -> tuple[str, str]:
-    """Keep a captured payment that could not be credited. Returns (reference, reason)."""
+) -> tuple[str, str, str]:
+    """Keep a captured payment that could not be credited. Returns (reference, reason, bill type)."""
     try:
         reference, status, _, _, _ = _load_payable_item(conn, item_type, item_id)
     except HTTPException:
@@ -478,7 +478,7 @@ def _hold_unapplied_payment(
         "stripe", "payment.unapplied", item_type, str(item_id),
         f"${amount_cents / 100:.2f} {currency} received via {session_id} but not credited: {reason}", conn=conn,
     )
-    return reference, reason
+    return reference, reason, bill_type
 
 
 def _settle_captured_payment(
@@ -498,7 +498,7 @@ def _settle_captured_payment(
     """
     currency = (currency or "").strip().lower()
     expected_currency = (expected_currency or "").strip().lower()
-    held: tuple[str, str] | None = None
+    held: tuple[str, str, str] | None = None
     applied_id = item_id
     try:
         with pool.connection() as conn, conn.transaction():
@@ -531,16 +531,17 @@ def _settle_captured_payment(
             return "duplicate"
         raise
     if held:
-        reference, reason = held
+        reference, reason, bill_type = held
         logger.error("Stripe payment %s for %s #%s could not be credited: %s", session_id, item_type, item_id, reason)
         from ..integrations import send_notification_email
+        from .bills import bill_ledger_route
 
         send_notification_email(
             "payment_unapplied",
             f"[DocketHall] Online payment needs attention: {reference or item_type}",
             f"A payment of ${amount_cents / 100:.2f} was received but could not be credited ({reason}).\n"
             f"Payment session: {session_id}\nApply it to a bill or refund it in Stripe.",
-            link_path="/app/billing-manage",
+            link_path=f"/app/{bill_ledger_route(bill_type)}",
         )
         return "unapplied"
     detail = f"{item_type} #{applied_id} {source}"

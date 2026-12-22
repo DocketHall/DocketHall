@@ -5,7 +5,8 @@ import CoreShell from '../CoreShell.jsx';
 
 const mockApi = vi.fn();
 
-vi.mock('../api.js', () => ({
+vi.mock('../api.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   api: (...args) => mockApi(...args),
   hasPermission: () => true,
   roleLabel: (r) => r,
@@ -100,9 +101,9 @@ describe('CoreShell navigation, Admin split, Simple/Full & Staff/Resident switch
     expect(await screen.findByTestId('staff-permits-view')).toBeInTheDocument();
 
     const header = within(container.querySelector('header'));
-    const myAccountHeaderBtn = header.getByRole('button', { name: 'My Account' });
-    expect(myAccountHeaderBtn).toHaveClass('btn', 'sm', 'primary');
-    expect(myAccountHeaderBtn).not.toHaveAttribute('aria-current');
+    fireEvent.click(header.getByRole('button', { name: /account/i }));
+    expect(screen.getByRole('link', { name: 'My Account' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
 
     const sidebar = within(container.querySelector('nav'));
 

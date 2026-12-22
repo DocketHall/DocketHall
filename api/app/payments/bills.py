@@ -391,7 +391,7 @@ def public_lookup_bills(
     ]
 
 
-def _require_billing_staff(user: dict = Depends(require_permission("settings.manage", "utilities.manage", "citations.manage"))) -> dict:
+def _require_billing_staff(user: dict = Depends(require_permission("settings.manage", "utilities.manage", "citations.manage", "licensing.manage"))) -> dict:
     return user
 
 
@@ -408,7 +408,19 @@ def _allowed_bill_types(user: dict) -> set[str]:
         allowed.add("utility")
     if has_permission(user, "citations.manage"):
         allowed.add("citation")
+    if has_permission(user, "licensing.manage"):
+        allowed.update(("license", "misc"))
     return allowed
+
+
+def bill_ledger_route(bill_type: str) -> str:
+    """Workspace page (without the /app/ prefix) whose ledger lists this type of bill."""
+    return {"utility": "utilities-manage/ledger", "citation": "citations-manage"}.get(bill_type, "license-fees")
+
+
+def _parse_bill_types(raw: str) -> list[str]:
+    """Bill types from a query value such as "license" or "license,misc"."""
+    return sorted({t.strip().lower() for t in (raw or "").split(",") if t.strip()})
 
 
 def _require_bill_type_permission(user: dict, bill_type: str) -> None:
@@ -432,12 +444,12 @@ def list_bills(
         return []
     clauses = [sql.SQL("bill_type = ANY(%s)")]
     params: list = [sorted(allowed)]
-    if bill_type:
-        req_type = bill_type.strip().lower()
-        if req_type not in allowed:
-            raise HTTPException(status_code=403, detail=f"Insufficient permissions for {req_type} billing")
-        clauses.append(sql.SQL("bill_type = %s"))
-        params.append(req_type)
+    req_types = _parse_bill_types(bill_type)
+    if req_types:
+        for req_type in req_types:
+            _require_bill_type_permission(user, req_type)
+        clauses.append(sql.SQL("bill_type = ANY(%s)"))
+        params.append(req_types)
     if payment_status:
         clauses.append(sql.SQL("payment_status = %s"))
         params.append(payment_status.strip())

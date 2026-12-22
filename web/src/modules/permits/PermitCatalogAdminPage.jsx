@@ -17,8 +17,9 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import DataTable from '../../core/DataTable.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
-import { api } from '../../core/api.js';
+import { api, formatMoney } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -511,7 +512,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
             {expanded ? '▾' : '▸'}
           </span>
           <strong style={{ fontSize: '1.02rem' }}>{permitType.name}</strong>
-          <span className="badge draft" style={{ marginLeft: '.5rem' }}>
+          <span className="badge neutral" style={{ marginLeft: '.5rem' }}>
             {uses.length} {uses.length === 1 ? 'item' : 'items'}
           </span>
           <span className="badge" style={{ marginLeft: '.35rem' }}>
@@ -525,7 +526,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
           {permitType.pricing_mode && permitType.pricing_mode !== 'quote_required' && (
             <span className="badge" style={{ marginLeft: '.35rem', background: '#ecfdf5', color: '#065f46' }}>
               {permitType.pricing_mode === 'fixed_instant' ? 'Fixed Instant' : 'Base + Review'}
-              {permitType.base_fee_cents != null ? ` ($${(permitType.base_fee_cents / 100).toFixed(2)})` : ''}
+              {permitType.base_fee_cents != null ? ` (${formatMoney((permitType.base_fee_cents / 100))})` : ''}
             </span>
           )}
           {permitType.requires_as_built && (
@@ -708,7 +709,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
       {expanded && (
         <>
           <div role="region" aria-label={`Permit items in ${permitType.name}`} tabIndex={0} style={{ overflowX: 'auto' }}>
-          <table aria-label={`Permit items in ${permitType.name}`}>
+          <DataTable aria-label={`Permit items in ${permitType.name}`}>
         <thead>
           <tr><th scope="col">Permit Item / Use</th><th scope="col">Fee</th><th scope="col">GL Code</th><th scope="col">Required Attachments</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
         </thead>
@@ -835,14 +836,14 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
                     <button
                       type="button"
                       className="btn sm danger"
-                      aria-label={`Remove permit type ${u.name}`}
+                      aria-label={`Delete permit type ${u.name}`}
                       onClick={async () => {
-                        if (!(await confirmAction({ message: `Remove "${u.name}" from the catalog?`, confirmLabel: 'Remove', danger: true }))) return;
+                        if (!(await confirmAction({ message: `Delete "${u.name}" from the catalog?`, confirmLabel: 'Delete', danger: true }))) return;
                         await api(`/api/permits/admin/uses/${u.id}`, { method: 'DELETE' });
                         await onReload();
                       }}
                     >
-                      Remove
+                      Delete
                     </button>
                   </div>
                 </td>
@@ -850,7 +851,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
             );
           })}
         </tbody>
-      </table>
+      </DataTable>
       </div>
 
       <form
@@ -997,8 +998,8 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
   return (
     <section ref={keepRef} id="section-permits-catalog-admin">
       <div className="between" style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>Permit Catalog &amp; Portal Settings</h1>
-        <a href="/portal" target="_blank" rel="noreferrer" className="btn sm">Open Public Permits Portal<span className="sr-only"> (opens in new tab)</span></a>
+        <h1 style={{ margin: 0 }}>Permit Preferences</h1>
+        <a href="/permits" target="_blank" rel="noreferrer" className="btn sm">Open Public Permits Page<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
       <div className="tabs" role="tablist" aria-label="Permit catalog sections" onKeyDown={handleTabListKeyDown}>

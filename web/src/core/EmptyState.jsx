@@ -20,9 +20,10 @@ import React from 'react';
 /**
  * Consistent empty-state callout using the shared .empty-state CSS primitive.
  */
-export default function EmptyState({ icon, title, description, action, className = '', style }) {
+export default function EmptyState({ icon, title, description, action, className = '', style, role, children }) {
   return (
-    <div className={`empty-state${className ? ` ${className}` : ''}`} style={style}>
+    <div className={`empty-state${className ? ` ${className}` : ''}`} style={style} role={role}>
+      {children && <p className="empty-state-desc">{children}</p>}
       {icon && (
         <div aria-hidden="true" style={{ marginBottom: '.5rem', display: 'flex', justifyContent: 'center' }}>
           {icon}

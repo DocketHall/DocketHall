@@ -5,8 +5,8 @@ import FieldInspectorPage from '../FieldInspectorPage.jsx';
 
 const mockApi = vi.fn();
 
-vi.mock('../../../core/api.js', async (original) => ({
-  ...(await original()),
+vi.mock('../../../core/api.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   api: (...args) => mockApi(...args),
   todayIso: () => '2026-11-21',
 }));

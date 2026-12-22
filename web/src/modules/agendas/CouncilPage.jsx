@@ -17,6 +17,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import StatusBadge from '../../core/StatusBadge.jsx';
 import { api, formatSize } from '../../core/api.js';
 import { scrollBehavior } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
@@ -336,7 +338,7 @@ export default function CouncilPage({ onNavigate }) {
       <div className="card">
         <h2>My Submissions</h2>
         <div role="region" tabIndex={0} aria-label="My Submissions" style={{ overflowX: 'auto' }}>
-        <table aria-label="My Submissions">
+        <DataTable aria-label="My Submissions">
           <thead>
             <tr><th scope="col">Title</th><th scope="col">Requested</th><th scope="col">Status</th><th scope="col">Attachments &amp; Notes</th></tr>
           </thead>
@@ -347,7 +349,6 @@ export default function CouncilPage({ onNavigate }) {
               <tr><td colSpan={4} className="muted">No submissions yet.</td></tr>
             ) : submissions.map(s => {
               const reqText = s.target_agenda_title || s.target_date || s.target_note || 'Any upcoming agenda';
-              const badgeCls = s.status === 'accepted' ? 'badge active' : (s.status === 'declined' ? 'badge disabled' : 'badge draft');
               const docs = Array.isArray(s.documents) ? s.documents : [];
               return (
                 <tr
@@ -374,7 +375,7 @@ export default function CouncilPage({ onNavigate }) {
                 >
                   <td>{s.title}</td>
                   <td>{reqText}</td>
-                  <td><span className={badgeCls}>{s.status}</span></td>
+                  <td><StatusBadge status={s.status} /></td>
                   <td>
                     <div className="muted" style={{ fontSize: '.85rem', marginBottom: docs.length ? '.35rem' : 0 }}>
                       {s.review_note || (s.accepted_agenda_title ? `Added to ${s.accepted_agenda_title}` : 'Awaiting staff review')}
@@ -474,7 +475,7 @@ export default function CouncilPage({ onNavigate }) {
               );
             })}
           </tbody>
-        </table>
+        </DataTable>
         </div>
       </div>
     </section>

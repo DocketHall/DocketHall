@@ -143,10 +143,8 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
                   key={`${item.module_id}-${idx}`}
                   type="button"
                   onClick={() => {
-                    if (item.href && item.href !== '/portal' && isExternalHttpUrl(item.href)) {
+                    if (item.href && isExternalHttpUrl(item.href)) {
                       window.open(safeHttpUrl(item.href), '_blank', 'noreferrer');
-                    } else if (item.href === '/portal') {
-                      window.location.href = '/portal';
                     } else {
                       onSelectTab(item.tab, item.slug || '');
                     }
@@ -392,7 +390,7 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
               <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '.35rem' }}>
                 <span className="badge neutral">{p.category_name}</span>
                 {p.is_featured && (
-                  <span className="badge" style={{ background: '#fef3c7', color: '#92400e' }}>Featured</span>
+                  <span className="badge neutral">Featured</span>
                 )}
                 <span className="muted" style={{ fontSize: '.82rem' }}>
                   {formatDate(p.publish_at)}

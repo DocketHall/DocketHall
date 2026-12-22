@@ -233,7 +233,7 @@ def _infer_module(key: str) -> str:
         "permits": "Permits & Contractors",
         "surveys": "Permits & Contractors",
         "contractors": "Permits & Contractors",
-        "complaints": "311 / Complaints",
+        "complaints": "311 & Code Enforcement",
         "backups": "Offsite Backups",
     }
     return mapping.get(prefix, "Other")

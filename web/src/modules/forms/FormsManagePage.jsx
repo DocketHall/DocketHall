@@ -17,6 +17,9 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
 import { api, formatDate } from '../../core/api.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { changedFields } from '../../core/formFields.js';
@@ -523,7 +526,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
           </div>
         )}
         <div role="region" tabIndex={0} aria-label="Configured Forms & Polls" style={{ overflowX: 'auto' }}>
-        <table aria-label="Configured Forms & Polls">
+        <DataTable aria-label="Configured Forms & Polls">
           <thead>
             <tr><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submissions</th><th scope="col">Status</th><th scope="col" style={{ width: 240 }}>Actions</th></tr>
           </thead>
@@ -534,7 +537,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                   <strong>{frm.title}</strong>
                   {frm.description && <div className="muted" style={{ fontSize: '.82rem' }}>{frm.description}</div>}
                 </td>
-                <td><span className="badge draft">{frm.form_kind === 'poll' ? 'Opinion Poll' : 'Form'}</span></td>
+                <td><span className="badge neutral">{frm.form_kind === 'poll' ? 'Opinion Poll' : 'Form'}</span></td>
                 <td>{frm.submission_count || 0}</td>
                 <td><span className={`badge ${frm.is_public ? 'active' : 'disabled'}`}>{frm.is_public ? 'Public' : 'Hidden'}</span></td>
                 <td>
@@ -573,7 +576,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
         </div>
       </div>
 
@@ -601,14 +604,14 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
               <button type="button" className="btn sm" onClick={() => loadSubmissions(selectedForm, false)}>Try Again</button>
             </div>
           ) : subsLoading ? (
-            <p className="muted" role="status">Loading responses…</p>
+            <LoadingSkeleton variant="table" label="Loading responses…" />
           ) : submissions.length === 0 ? (
-            <p className="muted">No submissions yet.</p>
+            <EmptyState>No submissions yet.</EmptyState>
           ) : (
             <>
             <p id="forms-autosave-hint" className="muted">A response's status saves as soon as you change it.</p>
             <div role="region" tabIndex={0} aria-label={`Responses for ${selectedForm.title}`} style={{ overflowX: 'auto' }}>
-            <table aria-label={`Responses for ${selectedForm.title}`}>
+            <DataTable aria-label={`Responses for ${selectedForm.title}`}>
               <thead>
                 <tr><th scope="col">Submitted</th><th scope="col">Submitter</th><th scope="col">Responses</th><th scope="col">Status</th></tr>
               </thead>
@@ -664,7 +667,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
             </div>
             <Pagination
               page={subPg.page}

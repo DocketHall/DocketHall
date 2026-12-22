@@ -6,16 +6,16 @@ DocketHall pairs a WCAG 2.1 AA accessible **Public Services & Records Portal** w
 
 ---
 
-## 1. Public Municipal Portal (`/`, `/portal`, `/code`)
+## 1. Public Municipal Portal (`/`, `/permits`, `/code`)
 
 Every public section and published record has a clean, bookmarkable URL:
 - **Public Services Overview (`/`)**: Global search, customizable welcome banner, urgent emergency alert bar, city blog feed preview, **Transparency Snapshot** bar, and **Public Email Alerts** (self-service citizen subscriptions with one-click unsubscribe links).
-- **Standalone Permits Portal (`/portal`)**: Resident-friendly permit catalog with fee schedules, required documents, and one-click application launch.
+- **Permits & Fees (`/permits`)**: Resident-friendly permit catalog with fees, required documents, permit status lookup, and one-click application launch.
 - **Standalone City Code (`/code`)**: Searchable chapters and nested sections with highlighted snippets, clickable cross-references (e.g. `§ 618.040`), section permalinks, per-section PDFs, and a **Full-Code Compiled PDF** with Table of Contents.
 
 ![Public Municipal Portal](screenshots/public-home.png)
 
-| Public Permits Portal (`/portal`) | Searchable City Code (`/code`) |
+| Public Permits & Fees (`/permits`) | Searchable City Code (`/code`) |
 | --- | --- |
 | ![Public Permits Portal](screenshots/public-permits.png) | ![City Code Viewer](screenshots/public-code.png) |
 

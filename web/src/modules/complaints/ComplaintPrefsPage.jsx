@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { changedFields } from '../records/shared/editDiff.js';
@@ -99,14 +100,14 @@ export default function ComplaintPrefsPage() {
 
   return (
     <section id="section-preferences-complaints">
-      <h1>Complaint Preferences</h1>
+      <h1>311 &amp; Code Preferences</h1>
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Ordinance &amp; Enforcement Settings</h2>
         <p className="muted" style={{ marginTop: 0 }}>
           Customize optional local code/statute citations, Notice of Violation compliance window, and ordinance categories.
         </p>
         {loadError && <LoadError message={loadError} onRetry={load} />}
-        {!edit && !loadError && <p className="muted" role="status">Loading settings…</p>}
+        {!edit && !loadError && <LoadingSkeleton variant="table" label="Loading settings…" />}
         {edit && (
         <form onSubmit={handleSaveSettings}>
           <div className="row" style={{ marginBottom: '.75rem' }}>

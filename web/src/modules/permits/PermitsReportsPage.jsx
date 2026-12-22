@@ -16,7 +16,11 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from '../../core/api.js';
+import { api, formatDateOnly, formatMoney } from '../../core/api.js';
+import DataTable from '../../core/DataTable.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
+import { formatStatusLabel } from '../../core/StatusBadge.jsx';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
@@ -188,7 +192,7 @@ export default function PermitsReportsPage({ onNavigate }) {
   if (loading || !data) {
     return (
       <section ref={keepRef} id="section-permits-reports">
-        <div className="card"><p className="muted">Loading operational &amp; revenue dashboard…</p></div>
+        <div className="card"><LoadingSkeleton variant="table" label="Loading operational & revenue dashboard…" /></div>
       </section>
     );
   }
@@ -200,7 +204,7 @@ export default function PermitsReportsPage({ onNavigate }) {
     <section ref={keepRef} id="section-permits-reports">
       <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
         <div>
-          <h1 style={{ margin: 0 }}>Operational Reporting &amp; Revenue Dashboard</h1>
+          <h1 style={{ margin: 0 }}>Reports &amp; Revenue</h1>
           <p className="muted" style={{ margin: '.2rem 0 0' }}>
             Real-time metrics across Permitting, Fee &amp; Escrow Revenue, Inspections, Contractor Licensing, Recurring Compliance, and Code Enforcement.
           </p>
@@ -256,7 +260,7 @@ export default function PermitsReportsPage({ onNavigate }) {
         <div className="card" style={{ margin: 0 }}>
           <h2 style={{ marginTop: 0 }}>Monthly Permit Volume</h2>
           {!(p.by_month || []).length ? (
-            <p className="muted">No permit applications recorded yet.</p>
+            <EmptyState>No permit applications recorded yet.</EmptyState>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '.45rem' }}>
               {p.by_month.map((m) => (
@@ -281,17 +285,17 @@ export default function PermitsReportsPage({ onNavigate }) {
         <div className="card" style={{ margin: 0 }}>
           <h2 style={{ marginTop: 0 }}>Permits by Type</h2>
           {!(p.by_type || []).length ? (
-            <p className="muted">No permits recorded yet.</p>
+            <EmptyState>No permits recorded yet.</EmptyState>
           ) : (
             <div role="region" tabIndex={0} aria-label="Permits by Type" style={{ overflowX: 'auto' }}>
-            <table aria-label="Permits by Type">
+            <DataTable aria-label="Permits by Type">
               <thead><tr><th scope="col">Permit Type</th><th scope="col" style={{ textAlign: 'right' }}>Count</th></tr></thead>
               <tbody>
                 {p.by_type.map((t) => (
                   <tr key={t.type}><td>{t.type}</td><td style={{ textAlign: 'right', fontWeight: 600 }}>{t.count}</td></tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
             </div>
           )}
         </div>
@@ -508,9 +512,9 @@ export default function PermitsReportsPage({ onNavigate }) {
         )}
 
         {doliLoading ? (
-          <p className="muted">Loading Building Inspector Permit &amp; Fee report…</p>
+          <LoadingSkeleton variant="table" label="Loading Building Inspector Permit & Fee report…" />
         ) : !doliData || !doliData.rows.length ? (
-          <p className="muted">No issued permits found for {doliData?.period_label || `${doliYear}`}.</p>
+          <EmptyState>No issued permits found for {doliData?.period_label || `${doliYear}`}.</EmptyState>
         ) : (() => {
           const cfg = doliData.config || ledgerCfg;
           const leadCols = cfg.include_contractor_license ? 6 : 5;
@@ -524,7 +528,7 @@ export default function PermitsReportsPage({ onNavigate }) {
             + (cfg.include_date_finaled ? 1 : 0);
           return (
           <div role="region" aria-label="Building Inspector Permit and Fee Report" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="Building Inspector Permit and Fee Report" className="table" style={{ width: '100%', fontSize: '.84rem' }}>
+            <DataTable aria-label="Building Inspector Permit and Fee Report" className="table" style={{ width: '100%', fontSize: '.84rem' }}>
               <thead>
                 <tr>
                   <th scope="col">Permit #</th>
@@ -551,37 +555,37 @@ export default function PermitsReportsPage({ onNavigate }) {
                     <td>{r.name}</td>
                     {cfg.include_contractor_license && <td>{r.contractor_license || '—'}</td>}
                     <td>{r.project_address}</td>
-                    <td>{r.date_issued}</td>
-                    {cfg.include_valuation && <td style={{ textAlign: 'right' }}>{r.valuation > 0 ? `$${r.valuation.toFixed(2)}` : 'N/A'}</td>}
-                    <td style={{ textAlign: 'right' }}>${r.city_fee.toFixed(2)}</td>
-                    {cfg.include_city_fee_split && <td style={{ textAlign: 'right' }}>${r.city_fee_75.toFixed(2)}</td>}
-                    {cfg.include_plan_check && <td style={{ textAlign: 'right' }}>${r.plan_check_fee.toFixed(2)}</td>}
-                    {cfg.include_plan_check && cfg.include_plan_check_split && <td style={{ textAlign: 'right' }}>${r.plan_check_fee_75.toFixed(2)}</td>}
-                    {cfg.include_surcharge && <td style={{ textAlign: 'right' }}>${r.surcharge.toFixed(2)}</td>}
+                    <td>{formatDateOnly(r.date_issued, '—')}</td>
+                    {cfg.include_valuation && <td style={{ textAlign: 'right' }}>{r.valuation > 0 ? `${formatMoney(r.valuation)}` : 'N/A'}</td>}
+                    <td style={{ textAlign: 'right' }}>{formatMoney(r.city_fee)}</td>
+                    {cfg.include_city_fee_split && <td style={{ textAlign: 'right' }}>{formatMoney(r.city_fee_75)}</td>}
+                    {cfg.include_plan_check && <td style={{ textAlign: 'right' }}>{formatMoney(r.plan_check_fee)}</td>}
+                    {cfg.include_plan_check && cfg.include_plan_check_split && <td style={{ textAlign: 'right' }}>{formatMoney(r.plan_check_fee_75)}</td>}
+                    {cfg.include_surcharge && <td style={{ textAlign: 'right' }}>{formatMoney(r.surcharge)}</td>}
                     {cfg.include_paid && <td style={{ textAlign: 'center' }}>{r.paid_mark}</td>}
-                    {cfg.include_date_finaled && <td>{r.date_finaled || ''}</td>}
+                    {cfg.include_date_finaled && <td>{formatDateOnly(r.date_finaled, '')}</td>}
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr style={{ fontWeight: 700, background: '#f8fafc' }}>
                   <td colSpan={leadCols}>Totals ({doliData.rows.length} permits · {doliData.period_label})</td>
-                  {cfg.include_valuation && <td style={{ textAlign: 'right' }}>${doliData.totals.valuation.toFixed(2)}</td>}
-                  <td style={{ textAlign: 'right' }}>${doliData.totals.city_fee.toFixed(2)}</td>
-                  {cfg.include_city_fee_split && <td style={{ textAlign: 'right' }}>${doliData.totals.city_fee_75.toFixed(2)}</td>}
-                  {cfg.include_plan_check && <td style={{ textAlign: 'right' }}>${doliData.totals.plan_check_fee.toFixed(2)}</td>}
-                  {cfg.include_plan_check && cfg.include_plan_check_split && <td style={{ textAlign: 'right' }}>${doliData.totals.plan_check_fee_75.toFixed(2)}</td>}
-                  {cfg.include_surcharge && <td style={{ textAlign: 'right' }}>${doliData.totals.surcharge.toFixed(2)}</td>}
-                  {cfg.include_paid && <td style={{ textAlign: 'right' }}>${doliData.totals.paid.toFixed(2)}</td>}
+                  {cfg.include_valuation && <td style={{ textAlign: 'right' }}>{formatMoney(doliData.totals.valuation)}</td>}
+                  <td style={{ textAlign: 'right' }}>{formatMoney(doliData.totals.city_fee)}</td>
+                  {cfg.include_city_fee_split && <td style={{ textAlign: 'right' }}>{formatMoney(doliData.totals.city_fee_75)}</td>}
+                  {cfg.include_plan_check && <td style={{ textAlign: 'right' }}>{formatMoney(doliData.totals.plan_check_fee)}</td>}
+                  {cfg.include_plan_check && cfg.include_plan_check_split && <td style={{ textAlign: 'right' }}>{formatMoney(doliData.totals.plan_check_fee_75)}</td>}
+                  {cfg.include_surcharge && <td style={{ textAlign: 'right' }}>{formatMoney(doliData.totals.surcharge)}</td>}
+                  {cfg.include_paid && <td style={{ textAlign: 'right' }}>{formatMoney(doliData.totals.paid)}</td>}
                   {cfg.include_date_finaled && <td />}
                 </tr>
                 <tr style={{ fontWeight: 700, background: '#eef2ff' }}>
                   <td colSpan={totalCols}>
-                    Total Inspector Fees (City Fee Split + Plan Check Split): ${Number(doliData.totals.total_inspector_fees ?? ((doliData.totals.city_fee_75 || 0) + (doliData.totals.plan_check_fee_75 || 0))).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    Total Inspector Fees (City Fee Split + Plan Check Split): {formatMoney(doliData.totals.total_inspector_fees ?? ((doliData.totals.city_fee_75 || 0) + (doliData.totals.plan_check_fee_75 || 0)))}
                   </td>
                 </tr>
               </tfoot>
-            </table>
+            </DataTable>
           </div>
           );
         })()}
@@ -632,16 +636,16 @@ export default function PermitsReportsPage({ onNavigate }) {
           </div>
         </div>
         {assessorLoading ? (
-          <p className="muted">Loading assessor report…</p>
+          <LoadingSkeleton variant="table" label="Loading assessor report…" />
         ) : listErrors.assessor ? (
           <div className="error-msg" role="alert">
             {listErrors.assessor} <button type="button" className="btn sm" onClick={loadAssessor}>Try Again</button>
           </div>
         ) : !assessorRows.length ? (
-          <p className="muted">No permits match the selected assessor filters.</p>
+          <EmptyState>No permits match the selected assessor filters.</EmptyState>
         ) : (
           <div role="region" aria-label="Assessor Permit Log" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="Assessor Permit Log" style={{ fontSize: '.84rem' }}>
+            <DataTable aria-label="Assessor Permit Log" style={{ fontSize: '.84rem' }}>
               <thead>
                 <tr>
                   <th scope="col">Permit Number</th>
@@ -661,27 +665,27 @@ export default function PermitsReportsPage({ onNavigate }) {
                 {assessorRows.slice(0, 25).map((r) => (
                   <tr key={r.permit_number}>
                     <td><strong>{r.permit_number}</strong></td>
-                    <td>{r.file_date || '—'}</td>
+                    <td>{formatDateOnly(r.file_date, '—')}</td>
                     <td>{r.status || '—'}</td>
-                    <td>{r.closed_date || '—'}</td>
+                    <td>{formatDateOnly(r.closed_date, '—')}</td>
                     <td>{r.permit_type || r.work_type || '—'}</td>
-                    <td>{r.permit_date || r.issued_date || '—'}</td>
+                    <td>{formatDateOnly(r.permit_date || r.issued_date, '—')}</td>
                     <td>{r.owner_name || '—'}</td>
                     <td>{r.owner_address || r.property_address || '—'}</td>
-                    <td style={{ textAlign: 'right' }}>${Number(r.project_value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                    <td style={{ textAlign: 'right' }}>{formatMoney(r.project_value || 0)}</td>
                     <td>{r.project_description || '—'}</td>
-                    <td>{r.assessment_final_date || '—'}</td>
+                    <td>{formatDateOnly(r.assessment_final_date, '—')}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr style={{ fontWeight: 700, background: '#f8fafc' }}>
                   <td colSpan={8}>Total Project Value ({assessorRows.length} permits)</td>
-                  <td style={{ textAlign: 'right' }}>${assessorTotalValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  <td style={{ textAlign: 'right' }}>{formatMoney(assessorTotalValue)}</td>
                   <td colSpan={2} />
                 </tr>
               </tfoot>
-            </table>
+            </DataTable>
             {assessorRows.length > 25 && (
               <p className="muted" style={{ fontSize: '.82rem', marginTop: '.4rem' }}>
                 Showing first 25 of {assessorRows.length} rows — use Export CSV or Export PDF for the full list.
@@ -732,16 +736,16 @@ export default function PermitsReportsPage({ onNavigate }) {
           </div>
         </div>
         {inspLoading ? (
-          <p className="muted">Loading inspection summary…</p>
+          <LoadingSkeleton variant="table" label="Loading inspection summary…" />
         ) : listErrors.inspector ? (
           <div className="error-msg" role="alert">
             {listErrors.inspector} <button type="button" className="btn sm" onClick={loadInspector}>Try Again</button>
           </div>
         ) : !inspRows.length ? (
-          <p className="muted">No active permits match the selected inspection filters.</p>
+          <EmptyState>No active permits match the selected inspection filters.</EmptyState>
         ) : (
           <div role="region" aria-label="Active Building Inspection Summary" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="Active Building Inspection Summary">
+            <DataTable aria-label="Active Building Inspection Summary">
               <thead>
                 <tr>
                   <th scope="col">Permit #</th><th scope="col">Address</th><th scope="col">Applicant / Contractor</th>
@@ -755,13 +759,13 @@ export default function PermitsReportsPage({ onNavigate }) {
                     <td>{r.property_address || '—'}</td>
                     <td>{r.contact || '—'}</td>
                     <td>{r.permit_type || '—'}</td>
-                    <td>{r.issued_date || '—'}</td>
+                    <td>{formatDateOnly(r.issued_date, '—')}</td>
                     <td>{r.pending_inspections || '—'}</td>
-                    <td><span className="badge draft">{r.as_built_status}</span></td>
+                    <td><span className="badge neutral">{formatStatusLabel(r.as_built_status)}</span></td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
             {inspRows.length > 25 && (
               <p className="muted" style={{ fontSize: '.82rem', marginTop: '.4rem' }}>
                 Showing first 25 of {inspRows.length} rows — use Export PDF or Export CSV for the full list.

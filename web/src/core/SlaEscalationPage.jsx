@@ -17,7 +17,9 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from './a11y.js';
-import { api } from './api.js';
+import LoadingSkeleton from './LoadingSkeleton.jsx';
+import StatusBadge from './StatusBadge.jsx';
+import { api, formatDateOnly } from './api.js';
 import ModuleNotificationsCard from './ModuleNotificationsCard.jsx';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
@@ -119,7 +121,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
     <section id="section-sla-rules">
       <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
         <div>
-          <h1 style={{ margin: 0 }}>SLA Thresholds &amp; Overdue Escalations</h1>
+          <h1 style={{ margin: 0 }}>SLA &amp; Escalations</h1>
           <p className="muted" style={{ margin: '.2rem 0 0' }}>
             Configure statutory &amp; target resolution clocks for FOIA requests, 311/complaints, and permit reviews. All targets count calendar days.
           </p>
@@ -181,7 +183,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
       <div className="card" style={{ marginBottom: '1rem' }}>
         <h2 style={{ marginTop: 0 }}>Configured SLA Rules</h2>
         {loading ? (
-          <p className="muted">Loading SLA rules…</p>
+          <LoadingSkeleton variant="table" label="Loading SLA rules…" />
         ) : (
           <div style={{ display: 'grid', gap: '.85rem' }}>
             {rules.map((r) => (
@@ -303,8 +305,8 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
                     <div>{a.title}</div>
                     <div className="muted" style={{ fontSize: '.8rem' }}>{a.detail}</div>
                   </td>
-                  <td data-label="Status"><span className="badge">{a.status}</span></td>
-                  <td data-label="Due Date">{a.due_date}</td>
+                  <td data-label="Status"><StatusBadge status={a.status} /></td>
+                  <td data-label="Due Date">{formatDateOnly(a.due_date)}</td>
                   <td data-label="SLA State">
                     {a.severity === 'overdue' ? (
                       <span className="badge disabled">Overdue ({Math.abs(a.days_remaining)}d)</span>

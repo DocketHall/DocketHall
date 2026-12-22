@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import DataTable from '../../core/DataTable.jsx';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import SpotDiagram, { formatCents } from '../../core/SpotDiagram.jsx';
 import { api } from '../../core/api.js';
@@ -232,7 +233,7 @@ export default function SpotOrdersPanel({ maps, periods }) {
         </div>
         {!rows.length ? <p className="muted">No reservations yet.</p> : (
           <div role="region" aria-label="Spot reservations" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="Spot reservations">
+            <DataTable aria-label="Spot reservations">
               <thead><tr><th scope="col">Spot</th><th scope="col">Holder</th><th scope="col">Details</th><th scope="col">Payment</th><th scope="col">Sticker / ticket #</th><th scope="col">Actions</th></tr></thead>
               <tbody>
                 {rows.map(({ o, b }) => (
@@ -258,7 +259,7 @@ export default function SpotOrdersPanel({ maps, periods }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
       </div>

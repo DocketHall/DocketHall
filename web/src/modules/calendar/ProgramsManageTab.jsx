@@ -17,8 +17,12 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
+import StatusBadge from '../../core/StatusBadge.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
-import { api, formatDate } from '../../core/api.js';
+import { api, formatDate, formatDateOnly } from '../../core/api.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { changedFields, formPayload } from '../../core/formFields.js';
 import { useToast } from '../../core/toast.jsx';
@@ -313,7 +317,7 @@ export default function ProgramsManageTab({ onCountChange }) {
         ) : (
           <>
           <div role="region" aria-label="Programs & Activities" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="Programs & Activities" className="table" style={{ width: '100%' }}>
+            <DataTable aria-label="Programs & Activities" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
                   <th scope="col">Program</th>
@@ -334,7 +338,7 @@ export default function ProgramsManageTab({ onCountChange }) {
                       </div>
                     </td>
                     <td style={{ fontSize: '.84rem' }}>
-                      <div>{p.start_date}{p.end_date ? ` → ${p.end_date}` : ''}</div>
+                      <div>{formatDateOnly(p.start_date)}{p.end_date ? ` → ${formatDateOnly(p.end_date)}` : ''}</div>
                       {p.schedule_summary && <div className="muted" style={{ fontSize: '.78rem' }}>{p.schedule_summary}</div>}
                     </td>
                     <td style={{ fontSize: '.84rem', whiteSpace: 'nowrap' }}>
@@ -342,7 +346,7 @@ export default function ProgramsManageTab({ onCountChange }) {
                       {p.waitlist_count > 0 && <div className="muted" style={{ fontSize: '.76rem' }}>Waitlist: {p.waitlist_count}</div>}
                     </td>
                     <td style={{ whiteSpace: 'nowrap', fontSize: '.85rem' }}>{p.fee_amount}</td>
-                    <td><span className={`badge ${p.status === 'open' ? 'active' : 'draft'}`}>{p.status}</span></td>
+                    <td><StatusBadge status={p.status} /></td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
                         <button type="button" className="btn sm primary" aria-label={`Roster (${p.enrolled_count + p.waitlist_count}): ${p.title}`} data-focus-key={`roster-${p.id}`} onClick={() => openRoster(p)}>
@@ -355,7 +359,7 @@ export default function ProgramsManageTab({ onCountChange }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
           <Pagination
             page={programsPg.page}
@@ -397,13 +401,13 @@ export default function ProgramsManageTab({ onCountChange }) {
               <button type="button" className="btn sm" onClick={() => loadRoster(rosterProg.id)}>Try Again</button>
             </div>
           ) : loadingRoster && !roster.length ? (
-            <p className="muted" role="status">Loading roster…</p>
+            <LoadingSkeleton variant="table" label="Loading roster…" />
           ) : roster.length === 0 ? (
-            <p className="muted">No registrations yet.</p>
+            <EmptyState>No registrations yet.</EmptyState>
           ) : (
             <>
             <div role="region" aria-label="Program roster" tabIndex={0} style={{ overflowX: 'auto' }}>
-              <table aria-label="Roster" className="table" style={{ width: '100%' }}>
+              <DataTable aria-label="Roster" className="table" style={{ width: '100%' }}>
                 <thead>
                   <tr>
                     <th scope="col">Reg #</th>
@@ -474,7 +478,7 @@ export default function ProgramsManageTab({ onCountChange }) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </DataTable>
             </div>
             <Pagination
               page={rosterPg.page}

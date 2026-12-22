@@ -7,7 +7,8 @@ const mockApi = vi.fn();
 const mockShowToast = vi.fn();
 const mockDownloadOffsiteSnapshot = vi.fn();
 
-vi.mock('../api.js', () => ({
+vi.mock('../api.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   api: (...args) => mockApi(...args),
   downloadBackupArchive: vi.fn(),
   downloadOffsiteSnapshot: (...args) => mockDownloadOffsiteSnapshot(...args),

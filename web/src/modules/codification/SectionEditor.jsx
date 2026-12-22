@@ -18,9 +18,10 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import DataTable from '../../core/DataTable.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
-import { api, formatDate } from '../../core/api.js';
+import { api, formatDate, formatDateOnly } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { warnPdf } from '../agendas/warnPdf.js';
 import { usePdfUpload } from '../records/shared/usePdfUpload.js';
@@ -320,7 +321,7 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
     <section id="section-codification-admin">
       <div className="between" style={{ marginBottom: '.85rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', flexWrap: 'wrap' }}>
-          <button type="button" className="btn sm" onClick={onBack}>&larr; All Code Chapters</button>
+          <button type="button" className="btn sm" onClick={onBack}><span aria-hidden="true">←</span> Back to Code Chapters</button>
           <h1 ref={headingRef} tabIndex={-1} style={{ margin: 0 }}>Section {saved.fields.section_number} — {saved.fields.title}</h1>
         </div>
         <div className="actions">
@@ -612,7 +613,7 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
           <p className="muted">No revisions recorded yet.</p>
         ) : (
           <div role="region" tabIndex={0} aria-label="City Code Revision History" style={{ overflowX: 'auto' }}>
-          <table aria-label="City Code Revision History">
+          <DataTable aria-label="City Code Revision History">
             <thead>
               <tr><th scope="col">Date</th><th scope="col">Ordinance</th><th scope="col">Effective</th><th scope="col">Summary</th><th scope="col">Edited By</th></tr>
             </thead>
@@ -621,7 +622,7 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
                 <tr key={r.id}>
                   <td className="muted">{formatDate(r.created_at)}</td>
                   <td>{r.ordinance_number || '—'}</td>
-                  <td>{r.effective_date || '—'}</td>
+                  <td>{formatDateOnly(r.effective_date, '—')}</td>
                   <td>
                     <div>{r.change_summary}</div>
                     {(r.previous_body || r.new_body) && (
@@ -637,7 +638,7 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
           </div>
         )}
       </div>

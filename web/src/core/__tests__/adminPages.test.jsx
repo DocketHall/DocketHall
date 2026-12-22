@@ -65,12 +65,15 @@ describe('UsersPage', () => {
   it('asks before resetting a password and reports a failure', async () => {
     serve({ '/api/users': people, 'POST /api/users/2/reset-password': new Error('Not allowed') });
     render(<UsersPage me={me} permissionsCatalog={[]} />);
-    const btn = await screen.findByRole('button', { name: 'Reset password for clerk' });
+    const reset = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Actions for clerk' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Reset Password' }));
+    };
     mocks.confirm.mockResolvedValueOnce(false);
-    fireEvent.click(btn);
+    await reset();
     await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(1));
     expect(calls('POST', '/api/users/2/reset-password')).toHaveLength(0);
-    fireEvent.click(btn);
+    await reset();
     await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('Not allowed'), 'error'));
   });
 
@@ -80,7 +83,7 @@ describe('UsersPage', () => {
     expect(await screen.findByText(/Server unavailable/)).toBeInTheDocument();
     serve({ '/api/users': people });
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('button', { name: 'Reset password for clerk' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Actions for clerk' })).toBeInTheDocument();
   });
 
   it('lets an administrator turn on two-factor sign-in', async () => {

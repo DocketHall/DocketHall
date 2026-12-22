@@ -23,7 +23,7 @@ const DEFAULT_PUBLIC_APPS = [
   { id: 'pay', label: 'Pay Bills', href: '/pay' },
   { id: 'agendas', label: 'Agendas', href: '/agendas' },
   { id: 'codification', label: 'City Code', href: '/code' },
-  { id: 'complaints', label: 'Report 311', href: '/complaints' },
+  { id: 'complaints', label: 'Report an Issue', href: '/complaints' },
   { id: 'calendar', label: 'Calendar', href: '/calendar' },
   { id: 'records', label: 'Records', href: '/records' },
   { id: 'directory', label: 'Directory', href: '/directory' },
@@ -75,9 +75,9 @@ export default function CivicAppLauncher({
   const isStaff = Boolean(me && me.role && me.role !== 'applicant' && me.role !== 'read_only');
   const workspaceLinks = me
     ? [
-        { id: 'account', label: 'My Account', href: '/app#my-account' },
-        { id: 'permits', label: 'My Permits', href: '/app#my-permits' },
-        ...(isStaff ? [{ id: 'workspace', label: 'Staff App', href: '/app' }] : []),
+        { id: 'account', label: 'My Account', href: '/app/my-account' },
+        { id: 'permits', label: 'My Permits', href: '/app/my-permits' },
+        ...(isStaff ? [{ id: 'workspace', label: 'Staff Workspace', href: '/app' }] : []),
       ]
     : [];
 

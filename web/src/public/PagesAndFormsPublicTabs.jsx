@@ -25,6 +25,8 @@ import RequestAccessibleVersionButton from '../core/RequestAccessibleVersionButt
 import { useViewFocus } from '../core/useViewFocus.js';
 import { countFound, useResultAnnouncement } from './useResultAnnouncement.js';
 import CustomFieldsRenderer from '../core/CustomFieldsRenderer.jsx';
+import LoadingSkeleton from '../core/LoadingSkeleton.jsx';
+import EmptyState from '../core/EmptyState.jsx';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import RichTextContent from '../core/RichTextContent.jsx';
 import { isExternalHttpUrl, safeHttpUrl } from '../core/safeUrl.js';
@@ -165,7 +167,7 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
         )}
 
         {loading ? (
-          <p className="muted" role="status">Loading city info pages…</p>
+          <LoadingSkeleton variant="table" label="Loading city info pages…" />
         ) : loadError ? (
           <div role="alert" className="error-msg">
             City information could not be loaded: {loadError}{' '}
@@ -188,7 +190,7 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
                 >
                   <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
                     <div>
-                      <span className="badge draft" style={{ marginRight: '.45rem' }}>{p.category}</span>
+                      <span className="badge neutral" style={{ marginRight: '.45rem' }}>{p.category}</span>
                       <h2 style={{ display: 'inline', margin: 0, fontSize: '1.04rem' }}>{p.title}</h2>
                     </div>
                     <button
@@ -312,14 +314,14 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
           Submit city applications, data requests, and vote in community polls.
         </p>
         {loading ? (
-          <p className="muted" role="status">Loading forms &amp; polls…</p>
+          <LoadingSkeleton variant="table" label="Loading forms & polls…" />
         ) : loadError ? (
           <div role="alert" className="error-msg">
             Forms could not be loaded: {loadError}{' '}
             <button type="button" className="btn sm" onClick={loadForms}>Try Again</button>
           </div>
         ) : forms.length === 0 ? (
-          <p className="muted" role="status">No active forms or polls right now.</p>
+          <EmptyState role="status">No active forms or polls right now.</EmptyState>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '.75rem' }}>
             {forms.map((frm) => (
@@ -337,10 +339,10 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
                 }}
               >
                 <div>
-                  <span className="badge draft" style={{ marginBottom: '.35rem', display: 'inline-block' }}>
+                  <span className="badge neutral" style={{ marginBottom: '.35rem', display: 'inline-block' }}>
                     {frm.form_kind === 'poll' ? 'Opinion Poll' : 'Online Form'}
                   </span>
-                  <h3 style={{ margin: '0 0 .25rem', fontSize: '1.02rem' }}>{frm.title}</h3>
+                  <h2 style={{ margin: '0 0 .25rem', fontSize: '1.02rem' }}>{frm.title}</h2>
                   {frm.description && <p className="muted" style={{ margin: 0, fontSize: '.86rem' }}>{frm.description}</p>}
                 </div>
                 <div>

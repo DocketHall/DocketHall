@@ -17,9 +17,14 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import ModalHeader from '../../core/ModalHeader.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
+import StatusBadge from '../../core/StatusBadge.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
-import { api, formatDate, formatSize, hasPermission } from '../../core/api.js';
+import { api, formatDate, formatSize, hasPermission, formatDateOnly } from '../../core/api.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import PdfComplianceButton from '../../core/PdfComplianceButton.jsx';
 import { useToast } from '../../core/toast.jsx';
@@ -333,9 +338,11 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
   return (
     <div ref={keepRef} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
-        <h1 style={{ margin: 0 }}>Contracts, Resolutions &amp; Document Repository</h1>
+        <h1 style={{ margin: 0 }}>{tab === 'foia' ? 'FOIA / Public Records' : 'Contracts & Resolutions'}</h1>
         <p className="muted" style={{ margin: '4px 0 0' }}>
-          Central archive for city contracts, resolutions, ordinances, agreements, and renewal tracking.
+          {tab === 'foia'
+            ? 'Track public records requests from intake to response.'
+            : 'Central archive for city contracts, resolutions, ordinances, agreements, and renewal tracking.'}
         </p>
       </div>
 
@@ -598,22 +605,22 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
         <div className="card" role="region" aria-label="Public records repository" tabIndex={0} style={{ overflowX: 'auto' }}>
           {list.error && <LoadError message={list.error} onRetry={loadRecords} />}
           {list.loading && !items.length ? (
-            <p className="muted" role="status">Loading repository records...</p>
+            <LoadingSkeleton variant="table" label="Loading repository records…" />
           ) : items.length === 0 ? !list.error && (
-            <p className="muted">No repository records match the current filters.</p>
+            <EmptyState>No repository records match the current filters.</EmptyState>
           ) : (
             <>
             <div role="region" aria-label="Public records and contracts (scrollable)" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="Public records and contracts" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <DataTable aria-label="Public records and contracts" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
                   <th scope="col" style={{ padding: '8px 6px' }}>Doc #</th>
                   <th scope="col" style={{ padding: '8px 6px' }}>Title</th>
-                  <th scope="col" style={{ padding: '8px 6px' }}>Category</th>
-                  <th scope="col" style={{ padding: '8px 6px' }}>Counterparty</th>
+                  {!selected && <th scope="col" style={{ padding: '8px 6px' }}>Category</th>}
+                  {!selected && <th scope="col" style={{ padding: '8px 6px' }}>Counterparty</th>}
                   <th scope="col" style={{ padding: '8px 6px' }}>Expires</th>
                   <th scope="col" style={{ padding: '8px 6px' }}>Status</th>
-                  <th scope="col" style={{ padding: '8px 6px' }}>Files</th>
+                  {!selected && <th scope="col" style={{ padding: '8px 6px' }}>Files</th>}
                 </tr>
               </thead>
               <tbody>
@@ -643,18 +650,18 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                           </span>
                         )}
                       </td>
-                      <td style={{ padding: '8px 6px' }}>{rec.category}</td>
-                      <td style={{ padding: '8px 6px' }}>{rec.counterparty || '—'}</td>
+                      {!selected && <td style={{ padding: '8px 6px' }}>{rec.category}</td>}
+                      {!selected && <td style={{ padding: '8px 6px' }}>{rec.counterparty || '—'}</td>}
                       <td style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>
-                        {rec.expiration_date || '—'}
+                        {formatDateOnly(rec.expiration_date, '—')}
                       </td>
-                      <td style={{ padding: '8px 6px' }}>{rec.status}</td>
-                      <td style={{ padding: '8px 6px' }}>{(rec.files || []).length}</td>
+                      <td style={{ padding: '8px 6px' }}><StatusBadge status={rec.status} /></td>
+                      {!selected && <td style={{ padding: '8px 6px' }}>{(rec.files || []).length}</td>}
                     </tr>
                   );
                 })}
               </tbody>
-            </table>
+            </DataTable>
             </div>
             <Pagination
               page={pg.page}
@@ -671,8 +678,8 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
 
         {selected && editForm && (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 ref={recordHeadingRef} tabIndex={-1} style={{ margin: 0 }}>{selected.title}</h2>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+              <h2 ref={recordHeadingRef} tabIndex={-1} style={{ margin: 0, minWidth: 0, overflowWrap: 'anywhere' }}>{selected.title}</h2>
               <button
                 type="button"
                 className="btn sm"
@@ -885,7 +892,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               )}
 
               {(selected.files || []).length === 0 ? (
-                <p className="muted" style={{ margin: 0 }}>No files attached.</p>
+                <EmptyState>No files attached.</EmptyState>
               ) : (
                 <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6 }}>
                   {selected.files.map((f) => (
@@ -952,13 +959,10 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
         <ModalDialog
           ariaLabelledBy="edit-foia-title"
           onClose={() => { if (!savingFoia) setEditingFoia(null); }}
-          style={{
-            position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.45)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 1000,
-          }}
+          className="modal-backdrop"
         >
-          <div className="card" style={{ width: '100%', maxWidth: '480px', margin: 0 }}>
-            <h2 id="edit-foia-title" style={{ marginTop: 0 }}>Edit FOIA Request — {editingFoia.request_number}</h2>
+          <div className="modal-card md">
+            <ModalHeader id="edit-foia-title" onClose={() => { if (!savingFoia) setEditingFoia(null); }}>Edit FOIA Request — {editingFoia.request_number}</ModalHeader>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();

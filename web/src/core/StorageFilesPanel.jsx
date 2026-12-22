@@ -17,7 +17,8 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { confirmAction } from './ConfirmDialog.jsx';
-import { api } from './api.js';
+import DataTable from './DataTable.jsx';
+import { api, formatDate } from './api.js';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
 
@@ -29,7 +30,7 @@ function formatBytes(bytes) {
   return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
-function StatusBadge({ status }) {
+function FileStatus({ status }) {
   if (status === 'referenced') return <span className="badge ok">Referenced</span>;
   if (status === 'recent') return <span className="badge info">Recent</span>;
   return <span className="badge danger">Orphaned</span>;
@@ -221,7 +222,7 @@ export default function StorageFilesPanel() {
           <div className="empty-state">No storage objects match the current filter.</div>
         ) : (
           <div role="region" aria-label="Storage files" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="Storage files" className="table" style={{ width: '100%' }}>
+            <DataTable aria-label="Storage files" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
                   <th scope="col">Object Key</th>
@@ -241,11 +242,11 @@ export default function StorageFilesPanel() {
                     <td style={{ whiteSpace: 'nowrap', fontSize: '.85rem' }}>{it.module}</td>
                     <td style={{ whiteSpace: 'nowrap', fontSize: '.85rem' }}>{formatBytes(it.size_bytes)}</td>
                     <td style={{ whiteSpace: 'nowrap', fontSize: '.82rem' }}>
-                      {it.last_modified ? new Date(it.last_modified).toLocaleString() : '—'}
+                      {it.last_modified ? formatDate(it.last_modified) : '—'}
                     </td>
                     <td style={{ fontSize: '.84rem', maxWidth: '280px' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '.25rem', alignItems: 'flex-start' }}>
-                        <StatusBadge status={it.status} />
+                        <FileStatus status={it.status} />
                         {it.references?.length > 0 ? (
                           <span className="muted" style={{ fontSize: '.78rem' }}>
                             {it.references.join('; ')}
@@ -279,7 +280,7 @@ export default function StorageFilesPanel() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
       </div>

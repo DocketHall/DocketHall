@@ -17,8 +17,11 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
+import { formatStatusLabel } from '../../core/StatusBadge.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
-import { api } from '../../core/api.js';
+import { api, formatDateOnly } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import { changedFields } from './useRecordForm.js';
@@ -158,7 +161,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
           }}
         >
           <span className="badge text">{d.doc_category || 'Certificate of Insurance'}</span>
-          <span className="badge draft">v{d.revision_round || 1}</span>
+          <span className="badge neutral">v{d.revision_round || 1}</span>
           {d.is_superseded && <span className="badge disabled">Superseded</span>}
           <a
             href={`/api/permits/contractors/${c.id}/documents/${d.id}/download`}
@@ -252,7 +255,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
     <section ref={keepRef} id="section-contractors">
       <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
         <div>
-          <h1 style={{ margin: 0 }}>Contractor &amp; Business Licensing</h1>
+          <h1 style={{ margin: 0 }}>Contractors &amp; Licenses</h1>
           <p className="muted" style={{ margin: '.2rem 0 0' }}>
             Track contractor licenses, liability insurance, and surety bonds. Non-compliant licenses are automatically blocked at permit submission and issuance.
           </p>
@@ -421,10 +424,10 @@ export default function ContractorsManagePage({ initialTab = '' }) {
             <button type="button" className="btn sm" onClick={() => load().then(() => setLoadError('')).catch((e) => setLoadError(e.message))}>Try Again</button>
           </div>
         ) : items.length === 0 ? (
-          <p className="muted">No contractor or business licenses match your filter.</p>
+          <EmptyState>No contractor or business licenses match your filter.</EmptyState>
         ) : (
           <div role="region" tabIndex={0} aria-label="Registered Contractors & Businesses" style={{ overflowX: 'auto' }}>
-          <table aria-label="Registered Contractors & Businesses">
+          <DataTable aria-label="Registered Contractors & Businesses">
             <thead>
               <tr>
                 <th scope="col">License # &amp; Business</th>
@@ -446,12 +449,12 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                       </div>
                     )}
                   </td>
-                  <td><span className="badge draft">{c.license_type}</span></td>
+                  <td><span className="badge neutral">{c.license_type}</span></td>
                   <td style={{ fontSize: '.82rem' }}>
-                    <div>License Exp: {c.license_expires_at || '—'}</div>
-                    <div>COI Exp: {c.insurance_expires_at || '—'} {c.insurance_carrier ? `(${c.insurance_carrier})` : ''}</div>
+                    <div>License Exp: {formatDateOnly(c.license_expires_at, '—')}</div>
+                    <div>COI Exp: {formatDateOnly(c.insurance_expires_at, '—')} {c.insurance_carrier ? `(${c.insurance_carrier})` : ''}</div>
                     {renderContractorDocs(c, 'contractor-coi')}
-                    {c.bond_expires_at && <div>Bond Exp: {c.bond_expires_at} {c.bond_amount ? `(${c.bond_amount})` : ''}</div>}
+                    {c.bond_expires_at && <div>Bond Exp: {formatDateOnly(c.bond_expires_at)} {c.bond_amount ? `(${c.bond_amount})` : ''}</div>}
                   </td>
                   <td>
                     {c.compliant ? (
@@ -553,7 +556,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                               className="btn sm"
                               style={{ fontSize: '.8rem' }}
                             >
-                              {p.permit_number} · {p.property_address || p.permit_type_name} ({p.status})
+                              {p.permit_number} · {p.property_address || p.permit_type_name} ({formatStatusLabel(p.status)})
                             </a>
                           ))}
                         </div>
@@ -564,7 +567,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                 </React.Fragment>
               ))}
             </tbody>
-          </table>
+          </DataTable>
           </div>
         )}
       </div>

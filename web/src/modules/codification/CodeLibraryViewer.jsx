@@ -19,7 +19,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { announce } from '../../core/announce.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
-import { formatDate } from '../../core/api.js';
+import { formatDate, formatDateOnly } from '../../core/api.js';
+import EmptyState from '../../core/EmptyState.jsx';
 import { scrollBehavior } from '../../core/a11y.js';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import {
@@ -179,7 +180,7 @@ function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedKey, cop
         <div className="muted" style={{ fontSize: '.84rem', margin: '.3rem 0 .6rem' }}>
           {sec.ordinance_ref && <>Ordinance: <strong>{sec.ordinance_ref}</strong></>}
           {sec.ordinance_ref && sec.effective_date && ' · '}
-          {sec.effective_date && <>Effective: <strong>{sec.effective_date}</strong></>}
+          {sec.effective_date && <>Effective: <strong>{formatDateOnly(sec.effective_date)}</strong></>}
         </div>
       )}
       {sec.summary && (
@@ -794,7 +795,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                 Search Results ({searchMatchCount} {searchMatchCount === 1 ? 'section' : 'sections'})
               </ReaderHeading>
               {!flatSearchHitsByChapter.length ? (
-                <p className="muted">No code sections match “{q.trim()}”.</p>
+                <EmptyState>No code sections match “{q.trim()}”.</EmptyState>
               ) : (
                 <div style={{ display: 'grid', gap: '1rem' }}>
                   {flatSearchHitsByChapter.map(({ chapter: ch, hits }) => (
@@ -857,7 +858,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                   <button type="button" className="btn sm" onClick={loadCode}>Try again</button>
                 </div>
               ) : !fullChapters.length ? (
-                <p className="muted">No published code chapters are currently available.</p>
+                <EmptyState>No published code chapters are currently available.</EmptyState>
               ) : (
                 <div className="code-lib-chapter-grid">
                   {fullChapters.map((ch) => (
@@ -1028,7 +1029,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
               {(activeSection.ordinance_ref || activeSection.effective_date || activeSection.updated_at) && (
                 <div className="code-lib-meta-bar">
                   {activeSection.ordinance_ref && <span>Ordinance: <strong>{activeSection.ordinance_ref}</strong></span>}
-                  {activeSection.effective_date && <span>Effective: <strong>{activeSection.effective_date}</strong></span>}
+                  {activeSection.effective_date && <span>Effective: <strong>{formatDateOnly(activeSection.effective_date)}</strong></span>}
                   {activeSection.updated_at && <span>Updated: {formatDate(activeSection.updated_at)}</span>}
                 </div>
               )}

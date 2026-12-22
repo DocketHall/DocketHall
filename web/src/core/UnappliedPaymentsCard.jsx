@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, formatDate } from './api.js';
+import DataTable from './DataTable.jsx';
 import { postPayment } from './billPayments.js';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
@@ -91,7 +92,7 @@ export default function UnappliedPaymentsCard({ onResolved }) {
         These payers were charged, but the payment could not be credited. Apply each one to a bill, or refund it in Stripe and record that here.
       </p>
       <div role="region" aria-label="Online payments needing attention" tabIndex={0} style={{ overflowX: 'auto' }}>
-        <table aria-label="Online payments needing attention">
+        <DataTable aria-label="Online payments needing attention">
           <thead>
             <tr>
               <th scope="col">Received</th>
@@ -127,7 +128,7 @@ export default function UnappliedPaymentsCard({ onResolved }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       </div>
       {resolving && (
         <form onSubmit={submit} style={{ display: 'grid', gap: '.65rem', marginTop: '.85rem', maxWidth: 520 }}>

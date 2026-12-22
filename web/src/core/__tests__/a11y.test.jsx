@@ -218,8 +218,9 @@ describe('Accessibility helpers and widgets', () => {
     act(() => {
       pending = confirmAction('Delete item "Test"?');
     });
-    const dialog = await screen.findByRole('dialog', { name: /Confirm destructive action/i });
-    expect(dialog).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Delete item "Test"?' });
+    expect(dialog).toHaveTextContent('This cannot be undone.');
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await expect(pending).resolves.toBe(false);
@@ -355,7 +356,7 @@ describe('Accessibility helpers and widgets', () => {
       if (tableLabels.some((lbl) => !lbl.trim() || /\(\s*of\s*\)/i.test(lbl))) {
         malformedTableLabels.push(rel);
       }
-      for (const tm of text.matchAll(/<table\b/g)) {
+      for (const tm of rel.endsWith('core/DataTable.jsx') ? [] : text.matchAll(/<(?:table|DataTable)\b/g)) {
         const before = text.slice(Math.max(0, tm.index - 450), tm.index);
         if (!before.includes('role="region"') || !before.includes('tabIndex={0}')) {
           unwrappedTables.push(rel);

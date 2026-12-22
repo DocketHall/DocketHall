@@ -450,7 +450,7 @@ def update_workflow_step(
             [applicant_email],
             f"[DocketHall] Permit {pnum} — Revisions Required",
             f"Permit {pnum} requires revisions on step '{row[0]}' before review can continue.",
-            link_path=f"/portal#permits/{updated['id']}",
+            link_path=f"/app/my-permits/{updated['id']}",
             request=request,
         )
     return updated

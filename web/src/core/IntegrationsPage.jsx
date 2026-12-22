@@ -17,8 +17,10 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { confirmAction } from './ConfirmDialog.jsx';
+import DataTable from './DataTable.jsx';
+import EmptyState from './EmptyState.jsx';
 import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from './a11y.js';
-import { api, formatDate } from './api.js';
+import { api, formatDate, formatMoney } from './api.js';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
 import Pagination, { usePagination } from './Pagination.jsx';
@@ -576,7 +578,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
               <div className="muted" style={{ fontSize: '.82rem', marginTop: '.25rem' }}>
                 Today&apos;s estimated spend: ${(geminiCfg.today_spend_usd || 0).toFixed(4)}
                 {Number(geminiCfg.daily_spend_limit_usd) > 0
-                  ? ` / $${Number(geminiCfg.daily_spend_limit_usd).toFixed(2)} (${geminiCfg.today_requests || 0} calls)`
+                  ? ` / ${formatMoney(Number(geminiCfg.daily_spend_limit_usd))} (${geminiCfg.today_requests || 0} calls)`
                   : ` (unlimited, ${geminiCfg.today_requests || 0} calls)`}
               </div>
             )}
@@ -1069,11 +1071,11 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
         <BulletinComposer topics={subData.topics || []} showToast={showToast} />
 
         {!(subData.subscribers || []).length ? (
-          !loadErrors.subscribers && <p className="muted" style={{ margin: 0 }}>No public subscribers yet.</p>
+          !loadErrors.subscribers && <EmptyState>No public subscribers yet.</EmptyState>
         ) : (
           <>
           <div role="region" tabIndex={0} aria-label="Public Alert Subscribers" style={{ overflowX: 'auto' }}>
-          <table aria-label="Public Alert Subscribers">
+          <DataTable aria-label="Public Alert Subscribers">
             <thead>
               <tr><th scope="col">Email</th><th scope="col">Topic</th><th scope="col">Status</th><th scope="col">Subscribed</th><th scope="col">Action</th></tr>
             </thead>
@@ -1101,7 +1103,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
           </div>
           <Pagination
             page={subPg.page}

@@ -246,7 +246,7 @@ def _update_code_section(args: dict, user: dict) -> tuple[dict, dict | None]:
     )
     return (
         {"ok": True, "section_id": row["id"], "section_number": row["section_number"], "title": row["title"]},
-        {"summary": f"Updated code section {row['section_number']}: {row['title']}", "route": "/app/codification"},
+        {"summary": f"Updated code section {row['section_number']}: {row['title']}", "route": "/app/codification-admin"},
     )
 
 
@@ -649,7 +649,7 @@ def _create_code_chapter(args: dict, user: dict) -> tuple[dict, dict | None]:
     )
     return (
         {"ok": True, "chapter_id": row["id"], "code_prefix": row["code_prefix"], "title": row["title"], "is_published": row["is_published"]},
-        {"summary": f"Created code chapter {row['code_prefix']}: {row['title']}", "route": "/app/codification"},
+        {"summary": f"Created code chapter {row['code_prefix']}: {row['title']}", "route": "/app/codification-admin"},
     )
 
 
@@ -679,7 +679,7 @@ def _create_code_section(args: dict, user: dict) -> tuple[dict, dict | None]:
     )
     return (
         {"ok": True, "section_id": row["id"], "section_number": row["section_number"], "title": row["title"], "is_published": row["is_published"]},
-        {"summary": f"Created code section {row['section_number']}: {row['title']}", "route": "/app/codification"},
+        {"summary": f"Created code section {row['section_number']}: {row['title']}", "route": "/app/codification-admin"},
     )
 
 
@@ -792,6 +792,7 @@ def _update_blog_post(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 def _update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
     from ..payments.bills import BillPatchIn, update_bill
+    from ..payments.bills import bill_ledger_route
 
     ref = _text(args, "reference_number")
     with pool.connection() as conn:
@@ -809,7 +810,7 @@ def _update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
     update_bill(found[0], BillPatchIn(**fields), user)
     return (
         {"ok": True, "bill_id": found[0], "reference_number": ref},
-        {"summary": f"Updated {ref}", "route": "/app/utilities-manage" if found[1] == "utility" else "/app/billing-manage"},
+        {"summary": f"Updated {ref}", "route": f"/app/{bill_ledger_route(found[1])}"},
     )
 
 
