@@ -19,7 +19,9 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import { createRoot } from 'react-dom/client';
 import '../app.css';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
-import { formatApiError, signOut } from './core/api.js';
+import { formatApiError } from './core/api.js';
+import { ConfirmDialogHost } from './core/ConfirmDialog.jsx';
+import { expireFieldWork, signOutWithFieldWork } from './core/fieldWork.js';
 import { saveKnownContact } from './core/contactPrefill.js';
 import { safeAppRedirectPath, safeHttpUrl } from './core/safeUrl.js';
 import ServiceIcon from './core/ServiceIcon.jsx';
@@ -346,6 +348,7 @@ function PublicHomePage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((user) => {
         setMe(user);
+        expireFieldWork(user);
         if (user?.email) saveKnownContact({ email: user.email });
         if (user && params.has('next')) {
           const candidate = safeAppRedirectPath(params.get('next'), '');
@@ -568,10 +571,11 @@ function PublicHomePage() {
         onSignIn={() => openAuth('/app', false, '')}
         onRegister={() => openAuth('/app', true, 'Create an applicant account to submit and track permit applications or complaints.')}
         onSignOut={async () => {
-          if (await signOut()) {
+          const outcome = await signOutWithFieldWork(me);
+          if (outcome === 'signed-out') {
             setMe(null);
             setSignOutError('');
-          } else {
+          } else if (outcome === 'failed') {
             setSignOutError('Sign-out failed. You are still signed in. Please try again.');
           }
         }}
@@ -1171,6 +1175,7 @@ createRoot(document.getElementById('home-root')).render(
   <React.StrictMode>
     <ErrorBoundary>
       <PublicHomePage />
+      <ConfirmDialogHost />
     </ErrorBoundary>
   </React.StrictMode>,
 );

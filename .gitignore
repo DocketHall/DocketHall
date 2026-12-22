@@ -2,6 +2,7 @@ __pycache__/
 *.pyc
 .env
 .initial-admin-password
+.*_initial-admin-password
 managed.env
 secrets/
 *.zip

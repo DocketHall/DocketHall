@@ -17,8 +17,9 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { handleTabListKeyDown } from '../../core/a11y.js';
-import { api, todayIso } from '../../core/api.js';
+import { INSPECTOR_DRAFTS_KEY_PREFIX, api, todayIso } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { inspectorScope } from '../../core/fieldWork.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import { fieldPhotoStore } from './fieldPhotoStore.js';
@@ -26,12 +27,10 @@ import { fieldPhotoStore } from './fieldPhotoStore.js';
 const FIELD_TABS = ['today', 'mine', 'scheduled', 'map', 'completed'];
 
 function inspectorStorageKeys(me) {
-  const host = typeof location !== 'undefined' ? (location.host || 'default') : 'default';
-  const uid = me?.id != null ? String(me.id) : 'anon';
-  const scope = `${host}_${uid}`;
+  const scope = inspectorScope(me);
   return {
     scope,
-    draftsKey: `dockethall_inspector_drafts_v2_${scope}`,
+    draftsKey: `${INSPECTOR_DRAFTS_KEY_PREFIX}${scope}`,
     cacheKey: `dockethall_inspector_queue_cache_v2_${scope}`,
     parcelsKey: `dockethall_inspector_parcels_v2_${scope}`,
   };
@@ -324,6 +323,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
               permitId: draft.permit_id,
               name: p.name,
               blob: dataUrlToBlob(p.dataUrl),
+              savedAt: draft.saved_at,
             });
           }
           updateDrafts((d) => ({ ...d, [inspId]: { ...d[inspId], photos: [] } }));
@@ -505,6 +505,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
           permitId: activeIns.permit_id,
           name: f.name,
           blob: dataUrlToBlob(await downscaleImageFile(f)),
+          savedAt: new Date().toISOString(),
         });
       }
       const stored = await addPhotos(added);

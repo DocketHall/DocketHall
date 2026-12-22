@@ -20,7 +20,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: mirror.gcr.io/library/postgres:16-alpine
+        image: mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
         env:
           POSTGRES_DB: civicdesk_test
           POSTGRES_USER: civicdesk
@@ -37,6 +37,19 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Verify the release tag signature
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          . scripts/release-tag.sh
+          # The checkout keeps only the tag's commit; fetch the signed tag object itself.
+          git fetch --force --depth=1 origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          use_installed_release_key
+          if ! release_tag_ok "$GITHUB_REF_NAME" \
+            || [ "$(git rev-parse "refs/tags/${GITHUB_REF_NAME}^{commit}")" != "$GITHUB_SHA" ]; then
+            echo "::error::${GITHUB_REF_NAME} is not a tag signed with release key ${RELEASE_KEY_FINGERPRINT}; nothing is published."
+            exit 1
+          fi
+
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
@@ -44,15 +57,14 @@ jobs:
           cache-dependency-path: api/requirements*.txt
 
       - name: Install API & dev test dependencies
-        run: |
-          pip install -r api/requirements-dev.txt
-          pip install pip-audit==2.10.1
+        run: pip install --require-hashes -r api/requirements-dev.txt
 
       - name: Run static security guard, Ruff SAST & Python dependency audit
         run: |
           python scripts/security_guard.py
           ruff check api/app tests/ scripts/
-          pip-audit -r api/requirements.txt
+          # CVE-2026-137940 is in Pillow's ImageMath, which this application does not use; no fixed release exists yet.
+          pip-audit -r api/requirements.txt --require-hashes --disable-pip --ignore-vuln CVE-2026-137940
 
       - name: Run Python unit & static tests
         run: python -m unittest discover -s tests -v
@@ -79,6 +91,8 @@ jobs:
 
   publish:
     needs: verify
+    # Servers accept signatures made for these refs only.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -91,16 +105,6 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Install Cosign
-        uses: sigstore/cosign-installer@3454372f29502759871f42c44d8a179f1c52d275 # v3.8.2
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Compute lowercase owner & tag
         id: meta
@@ -128,20 +132,6 @@ jobs:
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
 
-      - name: Scan api image with Trivy
-        run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy:0.58.2@sha256:665030f4d33a82c1e8d9d5e0453365842236723c1ee5cc3becca698268e66a56 image \
-            --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed \
-            "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-api:${{ steps.meta.outputs.tag }}"
-
-      - name: Push & sign api image
-        run: |
-          docker push "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-api:${{ steps.meta.outputs.tag }}"
-          docker push "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-api:sha-${{ github.sha }}"
-          API_DIGEST="$(docker inspect --format='{{index .RepoDigests 0}}' "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-api:sha-${{ github.sha }}")"
-          cosign sign --yes "$API_DIGEST"
-
       - name: Build web image (local for Trivy scan)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -155,6 +145,13 @@ jobs:
             ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-web:sha-${{ github.sha }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
+
+      - name: Scan api image with Trivy
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.58.2@sha256:665030f4d33a82c1e8d9d5e0453365842236723c1ee5cc3becca698268e66a56 image \
+            --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed \
+            "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-api:${{ steps.meta.outputs.tag }}"
 
       - name: Scan web image with Trivy
         run: |
@@ -189,9 +186,51 @@ jobs:
           docker network rm rel-smoke >/dev/null 2>&1 || true
           [ "$ok" -eq 1 ]
 
+      # Nothing is pushed until both images have been built, scanned and tested together.
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@3454372f43399081ed03b604cb2d021dabca52bb # v3.8.2
+        with:
+          cosign-release: v2.6.6 # the version scripts/image-signature.sh verifies with
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push & sign api image
+        run: |
+          docker push "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-api:${{ steps.meta.outputs.tag }}"
+          docker push "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-api:sha-${{ github.sha }}"
+          API_DIGEST="$(docker inspect --format='{{index .RepoDigests 0}}' "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-api:sha-${{ github.sha }}")"
+          cosign sign --yes "$API_DIGEST"
+
       - name: Push & sign web image
         run: |
           docker push "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-web:${{ steps.meta.outputs.tag }}"
           docker push "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-web:sha-${{ github.sha }}"
           WEB_DIGEST="$(docker inspect --format='{{index .RepoDigests 0}}' "ghcr.io/${{ steps.meta.outputs.owner }}/civicdesk-web:sha-${{ github.sha }}")"
           cosign sign --yes "$WEB_DIGEST"
+
+  report-failure:
+    needs: [verify, publish]
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the release failure issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Release workflow failed on main: images were not published"
+          body="No images were published for ${GITHUB_SHA}, so servers cannot upgrade to it. ${RUN_URL}"
+          issue="$(gh issue list --state open --search "in:title \"${title}\"" --json number --jq '.[0].number // empty')"
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

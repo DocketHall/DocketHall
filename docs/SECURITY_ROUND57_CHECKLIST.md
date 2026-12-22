@@ -6,9 +6,9 @@ Tracking all findings from the 2026-12-14 security and hardening review.
 - [x] **H1. Stripe Checkout Session Replay on Re-opened / Newly Assessed Fees** (`api/app/payments/stripe_routes.py`, `api/app/payments/schema.py`, `api/app/backup/archive.py`)
   - Added `stripe_processed_sessions` table (and registered it in `archive.py` backup tables); `_mark_item_paid()` atomically claims `session_id` via `_claim_stripe_session()` and rejects reused `session_id`s with HTTP `409`.
 - [x] **H2. Fail-Closed GPG Verification & Key Import in `install-vps.sh` / `upgrade.sh`** (`scripts/install-vps.sh`, `scripts/upgrade.sh`)
-  - Removed silent `|| true` on GPG key import, warned if no signing key is configured when `CIVICDESK_VERIFY_GIT_SIG=true`, and added a fail-closed keyring check in `upgrade.sh` before `git verify-commit FETCH_HEAD`.
+  - Removed silent `|| true` on GPG key import, warned if no signing key is configured when `CIVICDESK_VERIFY_GIT_SIG=true`, and added a fail-closed keyring check in `upgrade.sh` before `git verify-commit FETCH_HEAD`. *Superseded:* the bundled key was GitHub's own; the scripts now accept only the maintainer release key, by exact fingerprint (see [RELEASE_PROCESS.md](RELEASE_PROCESS.md)).
 - [x] **H3. Unverified `curl | sh` Docker Install & Mutable `cloud-init.yaml` Script Fetch** (`scripts/install-vps.sh`, `scripts/cloud-init.yaml`)
-  - Replaced `curl -fsSL https://get.docker.com | sh` with Docker's signed `apt` repository + GPG key; updated `cloud-init.yaml` to pin `INSTALL_REF` (default `v1.0.0`) with optional `INSTALL_SHA256` verification before execution.
+  - Replaced `curl -fsSL https://get.docker.com | sh` with Docker's signed `apt` repository + GPG key; updated `cloud-init.yaml` to require a pinned `INSTALL_REF` commit and its `INSTALL_SHA256` before execution.
 - [x] **H4. Unencrypted Off-Site Backups & Missing Cleanup Trap** (`scripts/backup-offsite.sh`)
   - Added an `EXIT` cleanup trap for incomplete snapshot directories and required `RESTIC_REPOSITORY` or `BACKUP_GPG_PASSPHRASE` (symmetric AES-256 GPG) before `rclone copy` unless `ALLOW_UNENCRYPTED_OFFSITE=true`.
 - [x] **H5. Host-Mode Port `8080` Exposure Warning in `deploy.sh` & Swarm Stack** (`scripts/deploy.sh`, `docker-stack.yml`)
@@ -42,7 +42,7 @@ Tracking all findings from the 2026-12-14 security and hardening review.
 - [x] **L6. Backup JSON Structure Validation & Upload Magic-Byte Verification** (`api/app/backup/archive.py`, `api/app/storage.py`)
   - Validated `isinstance(manifest, dict)` and `isinstance(rows, list)` (with `dict` elements) in `import_archive()`; verified `.zip`/`.doc`/`.xls` magic-byte checks are present in `storage.py`.
 - [x] **L7. Frontend Logout Cleanup (`dockethall_inspector_drafts_v1` + SW Cache) & `MarkdownMessage` `<img>` Guard** (`web/src/core/CoreShell.jsx`, `web/src/core/MarkdownMessage.jsx`)
-  - Cleared `dockethall_inspector_drafts_v1` and `dockethall-shell-v1` cache on sign-out; added `img` component override in `MarkdownMessage.jsx` using `normalizeSafeHref`.
+  - Cleared the inspection queue and parcel copies, the older `dockethall_inspector_drafts_v1` drafts, and the `dockethall-shell-v1` cache on sign-out. Unsent inspection drafts and photos in the current format (including signatures) are **not** cleared automatically, because they exist nowhere else: sign-out warns about them and offers to keep or delete them, a session that expires keeps them, and `web/src/core/fieldWork.js` deletes work left by other users after 30 days. Also added an `img` component override in `MarkdownMessage.jsx` using `normalizeSafeHref`.
 - [x] **L8. Nginx Dotfile Block** (`web/nginx.conf`, `web/nginx.demo.conf`)
   - Added `location ~ /\.(?!well-known) { return 404; }` to both Nginx configs.
 - [x] **L9. `docker-stack.yml` Healthchecks, `deploy.sh` Cleanup, `provision-city.sh` Validation, & `security_guard.py` Coverage** (`docker-stack.yml`, `scripts/deploy.sh`, `scripts/provision-city.sh`, `scripts/security_guard.py`)

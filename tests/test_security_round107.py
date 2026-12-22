@@ -36,7 +36,7 @@ class Round107ScriptsHardeningTests(unittest.TestCase):
         self.assertIn('normalize_sha_tag "$CIVICDESK_UPGRADE_COMMIT"', deploy)
         self.assertIn('echo "sha-${raw}"', deploy)
         self.assertIn("CIVICDESK_VERIFY_IMAGE_SIG", deploy)
-        self.assertIn("cosign verify", deploy)
+        self.assertIn("verify_image ", deploy)
         self.assertNotIn('CIVICDESK_TAG "${CIVICDESK_TAG:-latest}"', install)
 
     def test_deploy_removes_unpinned_node20_root_fallback(self) -> None:
