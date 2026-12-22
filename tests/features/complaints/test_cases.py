@@ -510,9 +510,9 @@ class CasesTests(unittest.TestCase):
 
 def test_issuing_a_notice_of_violation_advances_the_enforcement_stage(admin_client):
     filed = admin_client.post("/api/complaints", json={
-        "property_address": "12 Stage St", "specific_conduct": "Debris in the front yard",
+        "subject_property_address": "12 Stage St", "conduct_description": "Debris in the front yard",
     })
-    assert filed.status_code == 201, filed.text
+    assert filed.status_code == 200, filed.text
     deadline = (date.today() + timedelta(days=14)).isoformat()
 
     res = admin_client.post(f"/api/complaints/{filed.json()['id']}/nov", json={
