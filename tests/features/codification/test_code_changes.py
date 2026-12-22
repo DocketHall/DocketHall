@@ -1,0 +1,100 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Changing chapters and sections: numbers stay unique, links are real web addresses, and every change is logged."""
+
+import io
+
+import pytest
+from PIL import Image
+
+from tests.support.backup import make_chapter, make_section
+from tests.support.payments import ok, sql, uid
+
+URL = "/api/codification"
+
+
+def picture() -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", (8, 8)).save(out, format="PNG")
+    return out.getvalue()
+
+
+def test_a_chapter_cannot_take_the_number_of_another(admin_client):
+    first, second = f"A{uid()}", f"B{uid()}"
+    make_chapter(admin_client, code_prefix=first)
+    chapter = make_chapter(admin_client, code_prefix=second)
+    res = admin_client.patch(f"{URL}/chapters/{chapter}", json={"code_prefix": first})
+    assert (res.status_code, res.json()["detail"]) == (409, "Chapter prefix already exists")
+    assert sql("SELECT code_prefix FROM code_chapters WHERE id = %s", chapter) == (second,)
+
+
+@pytest.mark.parametrize("link", [
+    "javascript:alert(1)", "ftp://example.com/a.pdf", "https:///a.pdf", "https://example.com/a b.pdf",
+    "https://example.com\\a.pdf", "https://example.com/%5Ca.pdf", "https://example.com/a\x01.pdf",
+])
+def test_a_link_to_the_original_must_be_a_web_address(admin_client, link):
+    chapter = make_chapter(admin_client)
+    section = make_section(admin_client, chapter, source_pdf_url="https://example.com/a.pdf")
+    new = {"section_number": "2-2", "title": "Fences", "source_pdf_url": link}
+    for res in (
+        admin_client.post(f"{URL}/sections", json={"chapter_id": chapter, **new}),
+        admin_client.patch(f"{URL}/sections/{section}", json={"source_pdf_url": link}),
+        admin_client.post(f"{URL}/import-tree", json={"target_chapter_id": chapter, "chapters": [{"sections": [new]}]}),
+    ):
+        assert res.status_code == 400, res.text
+        assert "source PDF URL" in res.json()["detail"] or "Source PDF URL" in res.json()["detail"]
+    assert sql("SELECT array_agg(source_pdf_url) FROM code_sections WHERE chapter_id = %s", chapter) == (["https://example.com/a.pdf"],)
+
+
+def test_every_change_is_logged(admin_client):
+    chapter = make_chapter(admin_client)
+    ok(admin_client.patch(f"{URL}/chapters/{chapter}", json={"title": "New zoning"}))
+    section = make_section(admin_client, chapter)
+    ok(admin_client.patch(f"{URL}/sections/{section}", json={"body": "Ten feet."}))
+    ok(admin_client.post(f"{URL}/sections/{section}/images", files={"file": ("map.png", picture(), "image/png")}))
+    ok(admin_client.delete(f"{URL}/sections/{section}"))
+    ok(admin_client.delete(f"{URL}/chapters/{chapter}"))
+    logged = sql("SELECT array_agg(action || ' ' || target_id ORDER BY id) FROM core_audit_log "
+                 "WHERE action LIKE 'codification.%%' AND actor_username = 'admin' AND summary <> ''")[0]
+    assert logged == [
+        f"codification.chapter_created {chapter}", f"codification.chapter_updated {chapter}",
+        f"codification.section_created {section}", f"codification.section_updated {section}",
+        f"codification.section_image_uploaded {section}", f"codification.section_deleted {section}",
+        f"codification.chapter_deleted {chapter}",
+    ]
+
+
+def test_pictures_of_a_hidden_chapter_are_hidden(admin_client, anon_client):
+    chapter = make_chapter(admin_client, is_published=False)
+    section = make_section(admin_client, chapter)
+    image = ok(admin_client.post(f"{URL}/sections/{section}/images", files={"file": ("map.png", picture(), "image/png")}))["url"]
+    assert anon_client.get(image).status_code == 404
+    ok(admin_client.patch(f"{URL}/chapters/{chapter}", json={"is_published": True}))
+    assert anon_client.get(image).status_code == 200
+
+
+def test_sections_nested_in_a_circle_do_not_repeat_endlessly(admin_client):
+    from app.codification.routes import _descendants_in_tree_order
+    from app.db import pool
+
+    chapter = make_chapter(admin_client)
+    outer = make_section(admin_client, chapter, "1")
+    inner = make_section(admin_client, chapter, "1.1", parent_id=outer)
+    sql("UPDATE code_sections SET parent_id = %s WHERE id = %s", inner, outer)
+    with pool.connection() as conn:
+        found = [row[0] for row in _descendants_in_tree_order(conn, outer, True)]
+    assert set(found) == {"1", "1.1"}
+    assert len(found) < 5
