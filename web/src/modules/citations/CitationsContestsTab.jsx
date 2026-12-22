@@ -87,7 +87,8 @@ export default function CitationsContestsTab() {
   function openReview(c) {
     setReviewing(c);
     setResolveError(null);
-    setResolutionNotes(c.dispute_notes || '');
+    // While contested, dispute_notes holds the resident's reason, which is not the city's decision.
+    setResolutionNotes(c.dispute_status === 'contested' ? '' : c.dispute_notes || '');
     setAdjustedAmount(centsToAmount(amountToCents(c.amount_due)));
   }
 
@@ -96,10 +97,15 @@ export default function CitationsContestsTab() {
     setSaving(true);
     setResolveError(null);
     try {
-      const payload = {
-        dispute_status: outcome,
-        dispute_notes: resolutionNotes.trim(),
-      };
+      const payload = { dispute_status: outcome };
+      const notes = resolutionNotes.trim();
+      const reason = reviewing.dispute_status === 'contested' ? (reviewing.dispute_notes || '').trim() : '';
+      if (!reason) {
+        payload.dispute_notes = notes;
+      } else if (notes) {
+        // One field stores both, so keep the resident's reason above the decision.
+        payload.dispute_notes = `Resident: ${reason}\nDecision: ${notes}`.slice(0, 2000);
+      }
       if (outcome === 'dismissed') {
         payload.payment_status = 'waived';
       } else if (adjustedAmount !== '' && amountToCents(adjustedAmount) !== amountToCents(reviewing.amount_due)) {
@@ -227,6 +233,11 @@ export default function CitationsContestsTab() {
               onChange={(e) => setAdjustedAmount(e.target.value)}
             />
           </label>
+          {reviewing.dispute_status === 'contested' && reviewing.dispute_notes && (
+            <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
+              <strong>Resident&rsquo;s reason:</strong> {reviewing.dispute_notes}
+            </p>
+          )}
           <label>
             Hearing Decision &amp; Notes
             <textarea

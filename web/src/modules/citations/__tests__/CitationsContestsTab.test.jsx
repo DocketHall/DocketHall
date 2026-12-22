@@ -43,6 +43,28 @@ describe('contested citations', () => {
     }));
   });
 
+  it('does not record the resident\u2019s reason as the city\u2019s decision', async () => {
+    mockApi.mockResolvedValue([{ ...CITATION, dispute_notes: 'Meter was broken' }]);
+    render(<CitationsContestsTab />);
+    fireEvent.click(await screen.findByRole('button', { name: /Review/ }));
+    expect(screen.getByLabelText(/Hearing Decision/)).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: 'Uphold Citation' }));
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/payments/bills/1', {
+      method: 'PATCH', body: JSON.stringify({ dispute_status: 'upheld' }),
+    }));
+  });
+
+  it('keeps the resident\u2019s reason when a decision is written', async () => {
+    mockApi.mockResolvedValue([{ ...CITATION, dispute_notes: 'Meter was broken' }]);
+    render(<CitationsContestsTab />);
+    fireEvent.click(await screen.findByRole('button', { name: /Review/ }));
+    fireEvent.change(screen.getByLabelText(/Hearing Decision/), { target: { value: 'Upheld' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Uphold Citation' }));
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/payments/bills/1', {
+      method: 'PATCH', body: JSON.stringify({ dispute_status: 'upheld', dispute_notes: 'Resident: Meter was broken\nDecision: Upheld' }),
+    }));
+  });
+
   it('asks the server for the chosen dispute status', async () => {
     render(<CitationsContestsTab />);
     await screen.findByText('CIT-1');
@@ -104,7 +126,7 @@ describe('hearing outcomes', () => {
           method: 'PATCH',
           body: JSON.stringify({
             dispute_status: 'upheld',
-            dispute_notes: 'Reduced to $25',
+            dispute_notes: 'Resident: Pass fell off mirror.\nDecision: Reduced to $25',
             amount_due: '25.00',
           }),
         }),
@@ -121,7 +143,6 @@ describe('hearing outcomes', () => {
           method: 'PATCH',
           body: JSON.stringify({
             dispute_status: 'dismissed',
-            dispute_notes: 'Pass fell off mirror.',
             payment_status: 'waived',
           }),
         }),
