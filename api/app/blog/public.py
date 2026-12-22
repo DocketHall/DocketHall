@@ -52,8 +52,8 @@ def _should_send_blog_comment_notification(post_id: int) -> bool:
     now = time.monotonic()
     key = (get_current_tenant_slug() or "default", post_id)
     with _BLOG_COMMENT_NOTIFY_LOCK:
-        last = _BLOG_COMMENT_NOTIFY_LAST.get(key, 0.0)
-        if now - last < _BLOG_COMMENT_NOTIFY_COOLDOWN_SECONDS:
+        last = _BLOG_COMMENT_NOTIFY_LAST.get(key)
+        if last is not None and now - last < _BLOG_COMMENT_NOTIFY_COOLDOWN_SECONDS:
             return False
         _BLOG_COMMENT_NOTIFY_LAST[key] = now
         return True

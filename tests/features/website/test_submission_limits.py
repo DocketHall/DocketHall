@@ -15,6 +15,9 @@
 
 """Comments and form answers from the public: how many are kept, and how often staff are emailed about them."""
 
+import time
+from types import SimpleNamespace
+
 import pytest
 
 from tests.support.payments import ok, uid
@@ -23,6 +26,7 @@ from tests.support.website import at_the_same_moment
 
 class Comments:
     table, module, cap = "blog_posts", "app.blog.public", "_MAX_COMMENTS_PER_POST"
+    told = "_BLOG_COMMENT_NOTIFY_LAST"
 
     @staticmethod
     def make(admin):
@@ -37,6 +41,7 @@ class Comments:
 
 class Answers:
     table, module, cap = "city_forms", "app.forms", "_MAX_SUBMISSIONS_PER_FORM"
+    told = "_FORM_NOTIFY_LAST"
 
     @staticmethod
     def make(admin):
@@ -69,6 +74,9 @@ def test_the_last_place_goes_to_one_of_two_simultaneous_senders(kind, admin_clie
 
 def test_staff_get_one_email_for_a_burst(kind, admin_client, anon_client, monkeypatch):
     sent = []
+    monkeypatch.setattr(f"{kind.module}.{kind.told}", {})  # an earlier test may have used the same number
+    just_started = SimpleNamespace(**{**vars(time), "monotonic": lambda: 5.0})
+    monkeypatch.setattr(f"{kind.module}.time", just_started)  # the first email must not wait then either
     monkeypatch.setattr(f"{kind.module}.send_notification_email", lambda *a, **kw: sent.append(a))
     item, other = kind.make(admin_client), kind.make(admin_client)
     for _ in range(2):

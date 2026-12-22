@@ -129,6 +129,7 @@ ALLOWED = """
     POST /api/permits/{permit_id}/messages
     POST /api/permits/{permit_id}/push-to-agenda
     POST /api/permits/{permit_id}/renew
+    POST /api/permits/{permit_id}/resubmit
     POST /api/permits/{permit_id}/send-for-review
     POST /api/permits/{permit_id}/submit
     PUT /api/permits/{permit_id}/watchers

@@ -508,8 +508,8 @@ def _should_send_form_notification(form_id: int) -> bool:
     now = time.monotonic()
     key = (get_current_tenant_slug() or "default", form_id)
     with _FORM_NOTIFY_LOCK:
-        last = _FORM_NOTIFY_LAST.get(key, 0.0)
-        if now - last < _FORM_NOTIFY_COOLDOWN_SECONDS:
+        last = _FORM_NOTIFY_LAST.get(key)
+        if last is not None and now - last < _FORM_NOTIFY_COOLDOWN_SECONDS:
             return False
         _FORM_NOTIFY_LAST[key] = now
         return True
