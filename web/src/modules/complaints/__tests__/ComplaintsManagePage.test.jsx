@@ -17,11 +17,15 @@
 
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { stubFetch } from '../../../test/fetch.js';
 import ComplaintsManagePage from '../ComplaintsManagePage.jsx';
 
 const mockApi = vi.fn();
+const mockToast = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
 vi.mock('../../../core/ModuleNotificationsCard.jsx', () => ({ default: () => null }));
 
 describe('editing cases', () => {
@@ -270,6 +274,403 @@ describe('enforcement', () => {
         '/api/complaints/33/nov',
         expect.objectContaining({ method: 'POST' }),
       );
+    });
+  });
+});
+
+/* Cases as the server sends them to staff who may see private details. */
+const person = { is_anonymous: false, complainant_name: 'Pat Reed', complainant_email: 'pat@home.example', complainant_phone: '555-0100', complainant_address: '9 Birch Ln' };
+const makeCase = (over = {}) => ({
+  id: 41, complaint_number: 'COM-2026-0041', intake_channel: 'web', status: 'submitted', enforcement_stage: 'intake', assigned_to: '', assisting_agency: 'City Staff',
+  subject_property_address: '12 Elm St', subject_person_name: '', ordinance_section: 'Noise', conduct_description: 'Loud music at night', date_observed: '',
+  investigation_report: '', internal_notes: '', final_resolution: '', council_meeting_date: '', reinspection_date: '', citation_amount: '', nov_compliance_deadline: '',
+  code_section_id: null, linked_code_section: null, reinspections: [], documents: [], activity: [], messages: [], restricted_document_count: 0,
+  created_at: '2026-03-02T15:00:00+00:00', ...person, ...over,
+});
+const other = makeCase({ id: 42, complaint_number: 'COM-2026-0042', subject_property_address: '30 Oak Ave', status: 'resolved' });
+const stats = { total: 9, open_count: 4, overdue_nov_count: 2, avg_resolution_days: 6.5 };
+const officer = { username: 'sam', role: 'non_admin_staff', permissions: ['complaints.manage', 'complaints.view_private'] };
+const BASE = '/api/complaints';
+const CASE = `${BASE}/41`;
+
+const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 5); }); });
+const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
+const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const writes = () => mockApi.mock.calls.filter(([, opts]) => opts?.method && opts.method !== 'GET');
+const sent = (method, path) => sentBodies(mockApi, method, path).at(-1);
+
+/** Open the page on a list of cases. The answers may be changed later. */
+async function openPage(cases, routes = {}, props = {}) {
+  const table = { [BASE]: { items: cases, stats }, ...routes };
+  serveApi(mockApi, table);
+  render(<ComplaintsManagePage me={officer} {...props} />);
+  await settle();
+  return table;
+}
+/** Open the page and the first case. `change` makes a write store and answer a changed case. */
+async function openCase(over = {}, routes = {}, props = {}) {
+  const c = makeCase(over);
+  const table = await openPage([c, other], routes, props);
+  press(c.complaint_number);
+  await screen.findByRole('heading', { name: c.complaint_number });
+  const change = (key, next) => {
+    table[key] = () => {
+      const updated = { ...c, ...next };
+      table[BASE] = { items: [updated, other], stats };
+      return updated;
+    };
+  };
+  return { table, change, c };
+}
+
+describe('staff work on complaints', () => {
+  beforeEach(() => {
+    mockApi.mockReset();
+    mockToast.mockReset();
+    window.confirm = vi.fn(() => true);
+    window.history.replaceState(null, '', '/app/complaints-manage');
+    stubFetch({ '/api/codification/public': { chapters: [{ sections: [{ id: 7, section_number: '10.05', title: 'Noise', summary: 'Quiet after 10' }] }] } });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  describe('who sees private details', () => {
+    it('shows the complainant to staff with permission', async () => {
+      await openCase();
+      expect(screen.getByText('Pat Reed · pat@home.example · 555-0100 · 9 Birch Ln')).toBeInTheDocument();
+      expect(screen.queryByText(/^Restricted/)).not.toBeInTheDocument();
+    });
+
+    it('says the details are restricted, and that files are hidden, without permission', async () => {
+      const hidden = { complainant_name: '', complainant_email: '', complainant_phone: '', complainant_address: '', restricted_document_count: 2 };
+      await openCase(hidden, {}, { me: { ...officer, permissions: ['complaints.manage'] } });
+      expect(screen.getByText(/^Restricted — requires/)).toBeInTheDocument();
+      expect(screen.queryByText(/No name/)).not.toBeInTheDocument();
+      expect(screen.getByText(/2 confidential attachment\(s\) are hidden/)).toBeInTheDocument();
+    });
+
+    it('says when nobody gave a name', async () => {
+      await openCase({ is_anonymous: true, complainant_name: '', complainant_email: '', complainant_phone: '', complainant_address: '' });
+      expect(screen.getByText('Filed anonymously')).toBeInTheDocument();
+    });
+  });
+
+  describe('the queue', () => {
+    it('shows the totals and asks the server for the chosen status and words', async () => {
+      const filtered = `${BASE}?q=elm&status=investigating`;
+      await openPage([makeCase(), other], { [filtered]: { items: [], stats } });
+      const total = (label) => screen.getByText(label).nextElementSibling;
+      expect(total('Total Complaints')).toHaveTextContent('9');
+      expect(total('Open Cases')).toHaveTextContent('4');
+      expect(total('Overdue NOV Deadlines')).toHaveTextContent('2');
+      expect(total('Avg. Resolution')).toHaveTextContent('6.5d');
+      type('Status Filter', 'investigating');
+      type(/^Search #, property/, ' elm ');
+      expect(await screen.findByText('No complaints match the current filters.')).toBeInTheDocument();
+      expect(apiCalls(mockApi, 'GET', filtered)).toHaveLength(1);
+    });
+
+    it('reports a case from a link that cannot be opened', async () => {
+      await openPage([makeCase()], { [`${BASE}/99`]: new Error('Complaint not found') }, { initialId: 99 });
+      await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Complaint not found', 'error'));
+      expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('updating a case', () => {
+    it('changes the status and who is working on it', async () => {
+      const { change } = await openCase();
+      change(`PATCH ${CASE}`, { status: 'investigating', assigned_to: 'lee', assisting_agency: 'Law Enforcement' });
+      type('Status', 'investigating');
+      type('Assigned Staff', 'lee');
+      type('Assisting Agency', 'Law Enforcement');
+      press('Save Case');
+      await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Complaint updated', 'ok'));
+      expect(sent('PATCH', CASE)).toEqual({ status: 'investigating', assigned_to: 'lee', assisting_agency: 'Law Enforcement' });
+      const row = screen.getByRole('button', { name: 'COM-2026-0041' }).closest('tr');
+      await waitFor(() => expect(within(row).getByText('Investigating')).toBeInTheDocument());
+      press('Save Case');
+      await waitFor(() => expect(mockToast).toHaveBeenLastCalledWith('No changes to save', 'ok'));
+      expect(writes()).toHaveLength(1);
+    });
+
+    it('sends every other detail under its own name', async () => {
+      await openCase({}, { [`PATCH ${CASE}`]: makeCase() });
+      const values = [
+        ['Council / Board Meeting Date', '2026-05-04', 'council_meeting_date'], ['Enforcement Stage', 'citation', 'enforcement_stage'],
+        ['Next Reinspection Date', '2026-04-20', 'reinspection_date'], ['Citation / Fine Amount', '$150.00', 'citation_amount'],
+        [/^Written Investigation Report \(PUBLIC/, 'Visited twice', 'investigation_report'], [/^Internal Staff Notes \(PRIVATE/, 'Owner is away', 'internal_notes'],
+        [/^Final Resolution \(PUBLIC/, 'Settled', 'final_resolution'],
+      ];
+      for (const [label, value] of values) type(label, value);
+      press('Save Case');
+      await waitFor(() => expect(sent('PATCH', CASE)).toEqual(Object.fromEntries(values.map(([, value, name]) => [name, value]))));
+      await settle();
+    });
+
+    it('fills in the ordinance when a city code section is linked', async () => {
+      await openCase({}, { [`PATCH ${CASE}`]: makeCase() });
+      type(/^Link City Code Section/, '7');
+      press('Save Case');
+      await waitFor(() => expect(sent('PATCH', CASE)).toEqual({ code_section_id: 7, ordinance_section: '§ 10.05 — Noise' }));
+      await settle();
+    });
+
+    it('shows a refusal and keeps what was typed', async () => {
+      await openCase({}, { [`PATCH ${CASE}`]: new Error('Invalid citation_amount: must be a non-negative number') });
+      type('Citation / Fine Amount', 'lots');
+      press('Save Case');
+      expect(await screen.findByRole('alert')).toHaveTextContent('must be a non-negative number');
+      expect(screen.getByLabelText('Citation / Fine Amount')).toHaveValue('lots');
+      press('COM-2026-0042');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('deletes a case only after confirming', async () => {
+      const { table } = await openCase({}, { [`DELETE ${CASE}`]: new Error('Deleting complaints is off in the demo') });
+      window.confirm.mockReturnValueOnce(false);
+      press('Delete');
+      await settle();
+      expect(window.confirm).toHaveBeenCalledWith('Delete complaint COM-2026-0041?');
+      expect(writes()).toEqual([]);
+      press('Delete');
+      await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Deleting complaints is off in the demo', 'error'));
+      expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+      table[`DELETE ${CASE}`] = () => { table[BASE] = { items: [other], stats }; return { deleted: true, id: 41 }; };
+      press('Delete');
+      await waitFor(() => expect(screen.queryByText('COM-2026-0041')).not.toBeInTheDocument());
+      expect(window.location.pathname).toBe('/app/complaints-manage');
+    });
+  });
+
+  describe('enforcing a case', () => {
+    it('issues a notice of violation, or keeps the form when refused', async () => {
+      const { change } = await openCase({}, { [`POST ${CASE}/nov`]: new Error('Compliance deadline cannot exceed 60 days from the Notice date') });
+      press('Issue Notice of Violation');
+      expect(screen.getByLabelText(/^Issuing Official/)).toHaveValue('sam');
+      press(/^Confirm & Issue/);
+      await settle();
+      expect(writes()).toEqual([]);
+      type(/^Compliance Deadline/, '2026-04-30');
+      type(/^Required Compliance Action/, 'Keep the noise down');
+      press(/^Confirm & Issue/);
+      expect(await screen.findByRole('alert')).toHaveTextContent('cannot exceed 60 days');
+      expect(screen.getByLabelText(/^Required Compliance Action/)).toHaveValue('Keep the noise down');
+      expect(sent('POST', `${CASE}/nov`)).toMatchObject({ issuing_official: 'sam', compliance_deadline: '2026-04-30', required_action: 'Keep the noise down' });
+      change(`POST ${CASE}/nov`, { status: 'notice_of_violation' });
+      press(/^Confirm & Issue/);
+      await waitFor(() => expect(screen.getByLabelText('Status')).toHaveValue('notice_of_violation'));
+      expect(screen.queryByLabelText(/^Required Compliance Action/)).not.toBeInTheDocument();
+      await settle();
+    });
+
+    it('records a compliant visit that settles the case', async () => {
+      const { change } = await openCase();
+      change(`POST ${CASE}/reinspections`, { status: 'resolved', reinspections: [{ id: 3, inspect_date: '2026-04-02', inspector: 'sam', outcome: 'in_compliance', notes: 'Quiet now' }] });
+      type('Inspect date', '2026-04-02');
+      type('Outcome', 'in_compliance');
+      type('Field observations / notes', 'Quiet now');
+      fireEvent.click(screen.getByLabelText('Resolve case'));
+      press('Log');
+      expect(await screen.findByText(/Quiet now/)).toHaveTextContent('Apr 2, 2026 · in compliance (sam) — Quiet now');
+      expect(sent('POST', `${CASE}/reinspections`)).toEqual({ inspect_date: '2026-04-02', inspector: 'sam', outcome: 'in_compliance', notes: 'Quiet now', resolve_if_compliant: true });
+      expect(screen.getByLabelText('Status')).toHaveValue('resolved');
+      expect(screen.getByLabelText('Field observations / notes')).toHaveValue('');
+    });
+
+    it('needs the new date to extend a deadline, and keeps the entry when refused', async () => {
+      await openCase({ nov_compliance_deadline: '2026-04-10' }, { [`POST ${CASE}/reinspections`]: new Error('The new deadline must be later') });
+      type('Outcome', 'extended');
+      expect(screen.getByText(/current: 2026-04-10/)).toBeInTheDocument();
+      press('Log');
+      await settle();
+      expect(writes()).toEqual([]);
+      type('New compliance deadline (required)', '2026-04-01');
+      press('Log');
+      expect(await screen.findByRole('alert')).toHaveTextContent('The new deadline must be later');
+      expect(screen.getByLabelText('New compliance deadline (required)')).toHaveValue('2026-04-01');
+    });
+
+    it('removes a reinspection only after confirming', async () => {
+      const { change } = await openCase({ reinspections: [{ id: 3, inspect_date: '2026-04-02', inspector: 'sam', outcome: 'scheduled', notes: '' }] });
+      window.confirm.mockReturnValueOnce(false);
+      press('Remove reinspection on Apr 2, 2026');
+      await settle();
+      expect(window.confirm).toHaveBeenCalledTimes(1);
+      expect(writes()).toEqual([]);
+      change(`DELETE ${CASE}/reinspections/3`, { reinspections: [] });
+      press('Remove reinspection on Apr 2, 2026');
+      await waitFor(() => expect(screen.queryByRole('button', { name: /^Remove reinspection/ })).not.toBeInTheDocument());
+      await settle();
+    });
+  });
+
+  describe('attachments', () => {
+    const doc = { id: 5, doc_category: 'evidence', is_confidential: true, pending_review: false, title: 'photo.jpg', filename: 'photo.jpg', size_bytes: 2048 };
+
+    it('uploads a file with its category and as confidential when marked so', async () => {
+      const { change } = await openCase({}, { [`POST ${CASE}/documents`]: new Error('File exceeds 25 MB limit') });
+      type('Document category', 'evidence');
+      fireEvent.click(screen.getByLabelText('Confidential (exclude from public log)'));
+      const files = [new File(['x'], 'photo.jpg', { type: 'image/jpeg' })];
+      fireEvent.change(screen.getByLabelText('Upload complaint supporting documents'), { target: { files } });
+      await waitFor(() => expect(mockToast).toHaveBeenCalledWith('File exceeds 25 MB limit', 'error'));
+      change(`POST ${CASE}/documents`, { documents: [doc] });
+      fireEvent.change(screen.getByLabelText('Upload complaint supporting documents'), { target: { files } });
+      expect(await screen.findByRole('link', { name: /^photo.jpg/ })).toHaveAttribute('href', '/api/complaints/documents/5/download');
+      const form = apiCalls(mockApi, 'POST', `${CASE}/documents`).at(-1)[1].body;
+      expect([form.get('doc_category'), form.get('is_confidential'), form.get('title'), form.get('file').name]).toEqual(['evidence', 'true', 'photo.jpg', 'photo.jpg']);
+      await settle();
+    });
+
+    it('keeps a file private when making it public is not confirmed', async () => {
+      await openCase({ documents: [doc] });
+      window.confirm.mockReturnValueOnce(false);
+      press('Make public: photo.jpg');
+      await settle();
+      expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Anyone will be able to download it'));
+      expect(writes()).toEqual([]);
+    });
+
+    it('deletes a file only after confirming', async () => {
+      const { change } = await openCase({ documents: [doc] });
+      window.confirm.mockReturnValueOnce(false);
+      press('Delete document photo.jpg');
+      await settle();
+      expect(window.confirm).toHaveBeenCalledWith('Delete photo.jpg? The file cannot be recovered.');
+      expect(writes()).toEqual([]);
+      change(`DELETE ${CASE}/documents/5`, { documents: [] });
+      press('Delete document photo.jpg');
+      await waitFor(() => expect(screen.queryByRole('link', { name: /^photo.jpg/ })).not.toBeInTheDocument());
+      await settle();
+    });
+  });
+
+  describe('messages', () => {
+    const box = /^Write an update for the complainant/;
+    const internal = 'Internal note (hidden from resident & public)';
+
+    it('keeps an internal note apart from a message to the resident', async () => {
+      const note = { id: 1, sender_username: 'sam', sender_role: 'non_admin_staff', is_internal: true, body: 'Call the owner', created_at: '2026-03-03T15:00:00+00:00' };
+      const { change } = await openCase();
+      press('Send Message');
+      await settle();
+      expect(writes()).toEqual([]);
+      change(`POST ${CASE}/messages`, { messages: [note] });
+      type(box, ' Call the owner ');
+      fireEvent.click(screen.getByLabelText(internal));
+      press('Send Message');
+      expect(await screen.findByText('sam (Internal Note)')).toBeInTheDocument();
+      expect(sent('POST', `${CASE}/messages`)).toEqual({ body: 'Call the owner', is_internal: true });
+      expect(screen.getByLabelText(box)).toHaveValue('');
+      expect(screen.getByLabelText(internal)).not.toBeChecked();
+      type(box, 'We visited today');
+      press('Send Message');
+      await waitFor(() => expect(sent('POST', `${CASE}/messages`)).toEqual({ body: 'We visited today', is_internal: false }));
+      await settle();
+    });
+
+    it('keeps the text, and that it is internal, when sending fails', async () => {
+      await openCase({}, { [`POST ${CASE}/messages`]: new Error('Try later') });
+      type(box, 'Call the owner');
+      fireEvent.click(screen.getByLabelText(internal));
+      press('Send Message');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+      expect(screen.getByLabelText(box)).toHaveValue('Call the owner');
+      expect(screen.getByLabelText(internal)).toBeChecked();
+    });
+
+    it('does not make the next case start with an internal note or a confidential file', async () => {
+      await openCase();
+      fireEvent.click(screen.getByLabelText(internal));
+      fireEvent.click(screen.getByLabelText('Confidential (exclude from public log)'));
+      press('COM-2026-0042');
+      expect(screen.getByLabelText(internal)).not.toBeChecked();
+      expect(screen.getByLabelText('Confidential (exclude from public log)')).not.toBeChecked();
+    });
+  });
+
+  describe('logging a complaint for someone', () => {
+    const fill = () => {
+      fireEvent.click(screen.getByRole('tab', { name: '+ Log Oral / Staff Complaint' }));
+      type('Intake Channel', 'written');
+      type('Complainant Name (Confidential)', 'Lee Fox');
+      type('Complainant Phone (Confidential)', '555-0102');
+      type('Property / Location', '5 Elm St');
+      type('Ordinance Section', 'Noise');
+      type('Conduct Description (required)', 'Barking dog');
+      press('Save Complaint');
+    };
+
+    it('saves it and opens the new case', async () => {
+      const created = makeCase({ id: 43, complaint_number: 'COM-2026-0043', conduct_description: 'Barking dog' });
+      const table = await openPage([makeCase()]);
+      table[`POST ${BASE}`] = () => { table[BASE] = { items: [created, makeCase()], stats }; return created; };
+      fill();
+      expect(await screen.findByRole('heading', { name: 'COM-2026-0043' })).toBeInTheDocument();
+      expect(sent('POST', BASE)).toMatchObject({
+        intake_channel: 'written', complainant_name: 'Lee Fox', complainant_phone: '555-0102', subject_property_address: '5 Elm St', ordinance_section: 'Noise', conduct_description: 'Barking dog',
+      });
+      expect(window.location.pathname).toBe('/app/complaints-manage/43');
+      await settle();
+    });
+
+    it('keeps everything typed when refused', async () => {
+      await openPage([makeCase()], { [`POST ${BASE}`]: new Error('Try later') });
+      fill();
+      expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+      expect(screen.getByLabelText('Complainant Name (Confidential)')).toHaveValue('Lee Fox');
+      expect(screen.getByLabelText('Conduct Description (required)')).toHaveValue('Barking dog');
+    });
+  });
+
+  describe('work orders', () => {
+    const WO = `${BASE}/work-orders`;
+    const order = { id: 8, work_order_number: 'WO-2026-0008', source_complaint_id: 41, category: 'Other', asset_id: '', location: '12 Elm St', description: 'Fix sign', priority: 'normal', status: 'open', assigned_crew: 'Public Works', estimated_cost: '', completion_notes: '' };
+
+    it('makes one from the open case and shows the list', async () => {
+      const { table } = await openCase({}, { [`POST ${WO}`]: new Error('Try later'), [WO]: [order] });
+      press('Create Work Order');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+      table[`POST ${WO}`] = order;
+      press('Create Work Order');
+      expect(await screen.findByText('WO-2026-0008')).toBeInTheDocument();
+      expect(sent('POST', WO)).toEqual({
+        source_complaint_id: 41, category: 'Other', location: '12 Elm St', description: 'From COM-2026-0041: Loud music at night', assigned_crew: 'Public Works',
+      });
+      await settle();
+    });
+
+    it('edits only the details that changed, and keeps them when refused', async () => {
+      const table = await openPage([], { [WO]: [order], [`PATCH ${WO}/8`]: new Error('Invalid work order priority') }, { initialTab: 'work_orders' });
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit work order WO-2026-0008' }));
+      const dialog = within(screen.getByRole('dialog', { name: /WO-2026-0008/ }));
+      const values = [['Assigned Crew', 'Night crew'], ['Priority', 'high'], ['Asset ID (optional)', 'SIGN-2'], ['Estimated Cost (optional)', '80'], ['Completion / Staff Notes', 'Bring a ladder']];
+      for (const [label, value] of values) fireEvent.change(dialog.getByLabelText(label), { target: { value } });
+      fireEvent.click(dialog.getByRole('button', { name: 'Save Details' }));
+      expect(await dialog.findByRole('alert')).toHaveTextContent('Invalid work order priority');
+      expect(dialog.getByLabelText('Assigned Crew')).toHaveValue('Night crew');
+      expect(sent('PATCH', `${WO}/8`)).toEqual({ assigned_crew: 'Night crew', priority: 'high', asset_id: 'SIGN-2', estimated_cost: '80', completion_notes: 'Bring a ladder' });
+      table[`PATCH ${WO}/8`] = { ...order, assigned_crew: 'Night crew' };
+      for (const [label, value] of [['Priority', 'normal'], ['Asset ID (optional)', ''], ['Estimated Cost (optional)', ''], ['Completion / Staff Notes', '']]) fireEvent.change(dialog.getByLabelText(label), { target: { value } });
+      fireEvent.click(dialog.getByRole('button', { name: 'Save Details' }));
+      expect(await screen.findByText('Night crew')).toBeInTheDocument();
+      expect(sent('PATCH', `${WO}/8`)).toEqual({ assigned_crew: 'Night crew' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('changes a status at once, and deletes only after confirming', async () => {
+      await openPage([], { [WO]: [order], [`PATCH ${WO}/8`]: { ...order, status: 'completed' }, [`DELETE ${WO}/8`]: { deleted: true, id: 8 } }, { initialTab: 'work_orders' });
+      fireEvent.change(await screen.findByLabelText('Status for work order WO-2026-0008'), { target: { value: 'completed' } });
+      await waitFor(() => expect(screen.getByLabelText('Status for work order WO-2026-0008')).toHaveValue('completed'));
+      expect(sent('PATCH', `${WO}/8`)).toEqual({ status: 'completed' });
+      window.confirm.mockReturnValueOnce(false);
+      press('Delete work order WO-2026-0008');
+      await settle();
+      expect(window.confirm).toHaveBeenCalledWith('Delete work order WO-2026-0008?');
+      expect(apiCalls(mockApi, 'DELETE', `${WO}/8`)).toHaveLength(0);
+      press('Delete work order WO-2026-0008');
+      expect(await screen.findByText('No Public Works work orders yet.')).toBeInTheDocument();
+      await settle();
     });
   });
 });
