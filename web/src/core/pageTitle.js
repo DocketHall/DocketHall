@@ -26,7 +26,8 @@ const items = [];
 function apply() {
   if (typeof document === 'undefined') return;
   const item = items.length ? items[items.length - 1].title : '';
-  const parts = [item, section, base].filter(Boolean);
+  // A tab often shares its menu item's name ("Work Orders"); say it once.
+  const parts = [item === section ? '' : item, section, base].filter(Boolean);
   if (parts.length) document.title = parts.join(' — ');
 }
 
