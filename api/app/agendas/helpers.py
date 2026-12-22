@@ -89,7 +89,7 @@ def _require_agenda_not_finalized(
     conn,
     agenda_id: int,
     not_found_detail: str = "Agenda not found",
-    conflict_detail: str = "Finalized agendas cannot have new items added",
+    conflict_detail: str = "This agenda is finalized and cannot be changed. An administrator can reopen it.",
 ) -> None:
     """Raise 404 if agenda does not exist, or 400 if it is finalized. Locks the agenda row."""
     ag = conn.execute(

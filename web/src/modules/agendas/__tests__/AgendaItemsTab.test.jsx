@@ -93,7 +93,7 @@ describe('working on the items of an agenda', () => {
     { id: 9, title: 'Published Meeting', meeting_date: null, status: 'In-Progress Agendas', finalized_at: '2030-05-01T00:00:00Z' },
     { id: 10, title: 'May Meeting', meeting_date: null, status: 'Finalized Agendas', finalized_at: null },
   ];
-  const FINAL = 'Finalized agendas cannot have new items added';
+  const FINAL = 'This agenda is finalized and cannot be changed. An administrator can reopen it.';
   const after = (change) => ({ ...start, items: change(start.items) });
   let routes;
   let props;
@@ -321,6 +321,18 @@ describe('working on the items of an agenda', () => {
       expect(sentBodies(mockApi, 'POST', path)).toEqual([body]);
       fireEvent.click(button('Open'));
       expect(props.onNavigate).toHaveBeenCalledWith('#agendas/8');
+    });
+
+    it('counts every item of a section that appears in two places, because all of them move', async () => {
+      start.items.push({ ...item(4, 4, 'Late payroll'), section: 'Consent' });
+      try {
+        render(<Page />);
+        fireEvent.change(screen.getAllByLabelText(sectionSelect)[1], { target: { value: 'move:8' } });
+        expect(await screen.findByRole('dialog')).toHaveTextContent('Move section "Consent" (3 item(s)) to "July Meeting"?');
+        await answer('Cancel');
+      } finally {
+        start.items.pop();
+      }
     });
 
     it('shows why the other agenda refused the item', async () => {

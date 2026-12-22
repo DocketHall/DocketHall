@@ -1116,7 +1116,7 @@ export default function AgendaItemsTab({
                   className="section-move-select"
                   placeholder="Move/Copy Section…"
                   ariaLabel={`Move or copy section to another agenda: ${group.section}`}
-                  subjectLabel={`section "${group.section}" (${group.items.length} item(s))`}
+                  subjectLabel={`section "${group.section}" (${groups.reduce((n, g) => (g.section === group.section ? n + g.items.length : n), 0)} item(s))`}
                   onNavigate={onNavigate}
                   onTransfer={async (targetId, copy) => {
                     onAgendaUpdated(await api(`/api/agendas/${agenda.id}/sections/move`, {

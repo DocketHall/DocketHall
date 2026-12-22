@@ -578,6 +578,10 @@ describe('running an agenda from its page', () => {
       expect(await screen.findByText('Caption file uploaded.')).toBeInTheDocument();
       expect(screen.getByText(/Current file: june\.vtt/)).toBeInTheDocument();
       fireEvent.click(button('Remove caption file'));
+      await answer('Cancel');
+      expect(apiCalls(mockApi, 'DELETE', `${PAGE}/captions`)).toHaveLength(0);
+      fireEvent.click(button('Remove caption file'));
+      await answer('Remove Caption File');
       expect(await screen.findByText('Caption file removed.')).toBeInTheDocument();
       expect(screen.queryByText(/Current file/)).not.toBeInTheDocument();
     });

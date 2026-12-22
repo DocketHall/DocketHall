@@ -810,7 +810,8 @@ def delete_media_captions(agenda_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Removing caption files")
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
-            "UPDATE agendas SET media_captions_vtt = '', media_captions_name = '', updated_at = now() "
+            "UPDATE agendas SET media_captions_vtt = '', media_captions_name = '', "
+            "media_captions_confirmed = media_captions_confirmed AND finalized_at IS NOT NULL, updated_at = now() "
             "WHERE id = %s RETURNING id",
             (agenda_id,),
         ).fetchone()

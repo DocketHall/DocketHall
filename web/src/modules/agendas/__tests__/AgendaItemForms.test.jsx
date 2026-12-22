@@ -24,7 +24,7 @@ import { AdoptToCodeForm, ArchiveToRecordsForm, InlineTemplateDocForm, InlineTex
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
 
-const FINAL = 'Finalized agendas cannot have new items added';
+const FINAL = 'This agenda is finalized and cannot be changed. An administrator can reopen it.';
 const agenda = { id: 7, title: 'June Meeting', meeting_date: '2030-06-04', items: [] };
 const item = { id: 3, title: 'Elm St paving', ordinance_number: 'ORD-1' };
 const ITEM = '/api/agendas/7/items/3';
@@ -156,7 +156,8 @@ describe('drafting a document from a template', () => {
 describe('adopting an ordinance into the code', () => {
   const PATH = `${ITEM}/adopt-to-code`;
   const open = async () => {
-    routes['/api/codification/public'] = { chapters: [{ id: 5, code_prefix: '3', title: 'Streets' }, { id: 6, code_prefix: '4', title: 'Parks' }] };
+    // Staff see chapters that are not published yet, and with the public City Code card off.
+    routes['/api/codification/admin'] = { chapters: [{ id: 5, code_prefix: '3', title: 'Streets' }, { id: 6, code_prefix: '4', title: 'Parks' }] };
     const onCodified = vi.fn();
     render(<AdoptToCodeForm agenda={agenda} item={item} onCodified={onCodified} />);
     fireEvent.focus(screen.getByLabelText('Code Chapter (required)'));

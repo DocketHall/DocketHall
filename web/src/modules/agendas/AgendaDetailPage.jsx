@@ -681,7 +681,10 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                 {agenda.media_captions_name && (
                   <div style={{ marginTop: '.3rem' }}>
                     Current file: {agenda.media_captions_name}{' '}
-                    <button type="button" className="btn sm" onClick={() => changeCaptions({ method: 'DELETE' }, 'Caption file removed')}>Remove caption file</button>
+                    <button type="button" className="btn sm" onClick={async () => {
+                      if (!(await confirmAction({ message: `Remove the caption file "${agenda.media_captions_name}"? Viewers will no longer have these captions.`, confirmLabel: 'Remove Caption File', danger: true }))) return;
+                      await changeCaptions({ method: 'DELETE' }, 'Caption file removed');
+                    }}>Remove caption file</button>
                   </div>
                 )}
               </div>

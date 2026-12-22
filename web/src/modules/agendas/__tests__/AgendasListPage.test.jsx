@@ -310,6 +310,15 @@ describe('agenda actions', () => {
       expect(within(select).getAllByRole('option').map((o) => o.value)).toEqual(['1', '2', '__new__']);
     });
 
+    it('sends the agenda it shows when the requested one has been finalized since', async () => {
+      Object.assign(subs[0], { target_agenda_id: 4, target_agenda_title: 'May Meeting', target_date: null });
+      routes[`POST ${SUBS}/20/accept`] = {};
+      await open('queue', ACCEPT);
+      expect(screen.getByLabelText(target)).toHaveValue('1');
+      fireEvent.click(button(ACCEPT));
+      await waitFor(() => expect(sentBodies(mockApi, 'POST', `${SUBS}/20/accept`)).toEqual([{ agenda_id: 1 }]));
+    });
+
     it('adds the proposal to the chosen agenda', async () => {
       routes[`POST ${SUBS}/20/accept`] = () => { subs = subs.slice(1); return {}; };
       await open('queue', ACCEPT);
