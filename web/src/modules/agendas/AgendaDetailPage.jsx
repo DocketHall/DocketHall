@@ -543,7 +543,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
           const timePart = toTimeInputValue(agenda.meeting_time || defaultMeetingTime) || '00:00';
           const mtgMs = new Date(`${agenda.meeting_date}T${timePart}:00`).getTime();
           if (!Number.isNaN(finMs) && !Number.isNaN(mtgMs)) {
-            const hrs = Math.round((mtgMs - finMs) / (1000 * 60 * 60));
+            const hrs = Math.floor((mtgMs - finMs) / (1000 * 60 * 60)); // whole hours: 71.5 is not 72
             const meets = postingNoticeHours <= 0 || hrs >= postingNoticeHours;
             noticeAudit = { hrs, meets };
           }

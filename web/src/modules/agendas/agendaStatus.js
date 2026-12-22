@@ -28,7 +28,7 @@ function postingNoticeWarning(agenda, noticeHours, defaultMeetingTime) {
   const time = toTimeInputValue(agenda.meeting_time || defaultMeetingTime) || '00:00';
   const hoursLeft = (new Date(`${agenda.meeting_date}T${time}:00`).getTime() - Date.now()) / 3600000;
   if (Number.isNaN(hoursLeft) || hoursLeft >= noticeHours) return '';
-  const when = hoursLeft < 0 ? 'already in the past' : `only ${Math.round(hoursLeft)} hour(s) away`;
+  const when = hoursLeft < 0 ? 'already in the past' : `only ${Math.floor(hoursLeft)} hour(s) away`;
   return ` Open-Meeting Posting Warning: This meeting is ${when}, which is less than the configured ${noticeHours}-hour posting notice window.`;
 }
 

@@ -144,6 +144,18 @@ describe('editing and comments', () => {
     await screen.findByLabelText('Meeting Date (required)');
   };
 
+  it.each([
+    [72, 'Posted 72h before meeting (Meets 72h notice)'],
+    [71.5, 'Posted 71h before meeting (Under 72h notice)'],
+    [0.5, 'Posted 0h before meeting (Under 72h notice)'],
+    [-0.5, 'Posted after meeting start'],
+  ])('says whether a meeting posted %s hours ahead met the notice period', async (hours, badge) => {
+    const start = new Date('2099-01-05T18:00:00').getTime();
+    Object.assign(agenda, { status: 'Finalized Agendas', finalized_at: new Date(start - hours * 3600000).toISOString() });
+    render(<AgendaDetailPage agendaId={10} onNavigate={vi.fn()} />);
+    expect(await screen.findByText(badge)).toBeInTheDocument();
+  });
+
   it('lists public comments and asks before deleting one', async () => {
     routes['GET /api/agendas/10/comments'] = () => [{ id: 5, author_name: 'Resident A', body: 'Please fix it', status: 'approved' }];
     await open();
