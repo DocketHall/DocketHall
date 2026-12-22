@@ -460,6 +460,9 @@ def _create_work_order_row(conn, body: WorkOrderIn) -> dict:
     tmp = f"WO-{yr}-{secrets.token_hex(4).upper()}"
     from psycopg.errors import ForeignKeyViolation
 
+    if body.source_complaint_id is not None:
+        if not conn.execute("SELECT 1 FROM complaints WHERE id = %s", (body.source_complaint_id,)).fetchone():
+            raise HTTPException(status_code=400, detail="Referenced complaint not found")
     resolved_asset_id = body.asset_id.strip()
     if body.asset_record_id is not None:
         arow = conn.execute("SELECT asset_tag FROM municipal_assets WHERE id = %s", (body.asset_record_id,)).fetchone()

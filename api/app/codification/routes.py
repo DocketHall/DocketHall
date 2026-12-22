@@ -905,7 +905,7 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
         raise HTTPException(status_code=400, detail="Section number and title are required")
     clean_pdf_url = _validate_optional_source_pdf_url(body.source_pdf_url)
     ntype = _norm_node_type(body.node_type)
-    from psycopg.errors import UniqueViolation
+    from psycopg.errors import ForeignKeyViolation, UniqueViolation
     with pool.connection() as conn:
         _validate_parent_ref(conn, body.chapter_id, None, body.parent_id)
         try:
@@ -921,6 +921,8 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
             ).fetchone()
         except UniqueViolation:
             raise HTTPException(status_code=409, detail=f"Section number '{sec_num}' already exists in this chapter")
+        except ForeignKeyViolation:
+            raise HTTPException(status_code=404, detail="Chapter not found")
         conn.execute(
             "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, new_body, edited_by) "
             "VALUES (%s, %s, %s, 'Section created', %s, %s)",

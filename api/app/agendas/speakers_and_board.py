@@ -164,8 +164,8 @@ def _should_send_speaker_notification(agenda_id: int) -> bool:
     now = time.monotonic()
     key = (get_current_tenant_slug() or "default", agenda_id)
     with _SPEAKER_NOTIFY_LOCK:
-        last = _SPEAKER_NOTIFY_LAST.get(key, 0.0)
-        if now - last < _SPEAKER_NOTIFY_COOLDOWN_SECONDS:
+        last = _SPEAKER_NOTIFY_LAST.get(key)
+        if last is not None and now - last < _SPEAKER_NOTIFY_COOLDOWN_SECONDS:
             return False
         _SPEAKER_NOTIFY_LAST[key] = now
         return True

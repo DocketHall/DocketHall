@@ -79,7 +79,19 @@ SELECT format('ALTER ROUTINE %%s OWNER TO %%I', p.oid::regprocedure, %(role)s::t
 """
 
 
-def _prepare_app_role() -> None:
+def _prepare_app_role(tries: int = 5) -> None:
+    """Prepare the restricted login. It is shared by every database on the server, so another site may be changing it too."""
+    while True:
+        tries -= 1
+        try:
+            return _prepare_app_role_once()
+        except (psycopg.errors.InternalError_, psycopg.errors.DuplicateObject, psycopg.errors.UniqueViolation):
+            if tries <= 0:
+                raise
+            time.sleep(0.2)
+
+
+def _prepare_app_role_once() -> None:
     """Create or refresh the restricted login, then switch the pool to it.
 
     The official Postgres image makes POSTGRES_USER a superuser. Running at every start also covers

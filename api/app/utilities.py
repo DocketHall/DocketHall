@@ -25,6 +25,7 @@ import urllib.error
 import urllib.request
 import uuid
 from decimal import Decimal, ROUND_HALF_UP
+from itertools import islice
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -281,6 +282,27 @@ def _parse_money_cents(val: str | None) -> int:
         return max(0, int((Decimal(m.group(1).replace(",", "")) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP)))
     except Exception:
         return 0
+
+
+def lock_utility_accounts(conn, account_numbers=(), *, bill_id: int | None = None) -> None:
+    """Lock these utility accounts, and the account of `bill_id`, before locking any of their bills.
+
+    Everything that locks both must take accounts first, in id order. Otherwise two requests can
+    each hold what the other needs, and PostgreSQL cancels one of them.
+    """
+    numbers = {(n or "").strip().upper() for n in account_numbers}
+    if bill_id is not None:
+        row = conn.execute(
+            "SELECT account_number FROM municipal_bills WHERE id = %s AND bill_type = 'utility'", (bill_id,)
+        ).fetchone()
+        if row:
+            numbers.add((row[0] or "").strip().upper())
+    numbers.discard("")
+    if numbers:
+        conn.execute(
+            "SELECT id FROM utility_accounts WHERE UPPER(account_number) = ANY(%s) ORDER BY id FOR UPDATE",
+            (sorted(numbers),),
+        )
 
 
 def sync_utility_account_balance(conn, account_number: str) -> float | None:
@@ -1021,6 +1043,10 @@ async def import_utility_csv(
         reader = csv.DictReader(io.StringIO(text))
         if not reader.fieldnames:
             raise HTTPException(status_code=400, detail="CSV file is empty or missing headers")
+        account_column = next((h for h in reader.fieldnames if (h or "").strip().lower() == "account_number"), None)
+        account_numbers = [
+            r.get(account_column) for r in islice(csv.DictReader(io.StringIO(text)), MAX_UTILITY_CSV_ROWS)
+        ] if account_column else []
 
         batch_id = f"BATCH-{uuid.uuid4().hex[:8].upper()}"
         created_bills: list[dict] = []
@@ -1032,6 +1058,7 @@ async def import_utility_csv(
             settings = _row_to_settings(sr)
 
             with conn.transaction():
+                lock_utility_accounts(conn, account_numbers)
                 for row_num, raw_row in enumerate(reader, start=2):
                     if row_num - 1 > MAX_UTILITY_CSV_ROWS:
                         raise HTTPException(

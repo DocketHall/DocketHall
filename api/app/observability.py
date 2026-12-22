@@ -124,6 +124,9 @@ def check_readiness(pool, get_storage_fn, get_bucket_fn) -> tuple[bool, dict]:
     try:
         st = get_storage_fn()
         bkt = get_bucket_fn()
+        # Normally made when the first file is stored, so a new site does not have it yet.
+        if not st.bucket_exists(bkt):
+            st.make_bucket(bkt)
         exists = bool(st.bucket_exists(bkt))
         checks["storage"] = {"ok": exists}
         if not exists:

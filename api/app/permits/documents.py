@@ -404,6 +404,9 @@ async def upload_historical_survey(
         obj_key = tenant_object_key(f"surveys/{parcel_db_id}/{uuid.uuid4().hex}_{orig_name}")
         with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
             with pool.connection() as conn:
+                # The parcel may have been deleted while the file was being stored.
+                if not conn.execute("SELECT 1 FROM permit_parcels WHERE id = %s FOR KEY SHARE", (parcel_db_id,)).fetchone():
+                    raise HTTPException(status_code=404, detail="Parcel not found")
                 row = conn.execute(
                     "INSERT INTO property_surveys "
                     "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "

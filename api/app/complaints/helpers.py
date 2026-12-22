@@ -92,6 +92,13 @@ def _public_activity_note(action: str, note: str) -> str:
     }.get(action, "Case updated")
 
 
+def _activity_note(action: str, note: str, include_internal: bool, include_private: bool) -> str:
+    # The file may be confidential now even if it was not when it was uploaded; the file list decides who sees its name.
+    if include_internal and (include_private or action != "document_uploaded"):
+        return note
+    return _public_activity_note(action, note)
+
+
 def _mask_activity_actor(
     action: str,
     actor: str,
@@ -153,7 +160,7 @@ def _fetch_activity(
                 r[2], r[3] or "", include_internal, include_complainant_private, complainant_username, len(r) > 7 and bool(r[7])
             ),
             "is_internal": r[4],
-            "note": r[5] if include_internal else _public_activity_note(r[2], r[5]),
+            "note": _activity_note(r[2], r[5], include_internal, include_complainant_private),
             "created_at": _iso(r[6]),
         }
         for r in rows
@@ -254,7 +261,7 @@ def _batch_fetch_activity(
                 r[2], r[3] or "", include_internal, include_complainant_private, cnames.get(r[1], ""), len(r) > 7 and bool(r[7])
             ),
             "is_internal": r[4],
-            "note": r[5] if include_internal else _public_activity_note(r[2], r[5]),
+            "note": _activity_note(r[2], r[5], include_internal, include_complainant_private),
             "created_at": _iso(r[6]),
         })
     return out

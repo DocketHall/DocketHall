@@ -201,6 +201,12 @@ def _read_csv_dict_rows(file: UploadFile) -> list[dict[str, str]]:
                 status_code=400,
                 detail=f"CSV import exceeds maximum of {MAX_PERMIT_CSV_ROWS} rows",
             )
+        # DictReader puts the cells beyond the header in a list under None. Values may have shifted, so do not guess.
+        if any(cell.strip() for cell in row.pop(None, [])):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Row {len(rows) + 2} has more columns than the header. Put quotes around values that contain a comma.",
+            )
         rows.append({(k or "").strip().lower(): (v or "").strip() for k, v in row.items()})
     return rows
 

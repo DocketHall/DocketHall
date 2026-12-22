@@ -399,6 +399,8 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
         ).fetchone()
         return bool(row)
     elif item_type == "bill":
+        from ..utilities import lock_utility_accounts
+        lock_utility_accounts(conn, bill_id=item_id)
         prev = conn.execute(
             "SELECT amount_due, amount_paid FROM municipal_bills "
             "WHERE id = %s AND payment_status NOT IN ('paid', 'waived', 'refunded', 'rolled_over', 'certified_to_tax') "

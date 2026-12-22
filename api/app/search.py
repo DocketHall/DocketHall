@@ -33,6 +33,22 @@ router = APIRouter(prefix="/api/public", tags=["public-search"])
 logger = logging.getLogger(__name__)
 
 
+# City Code sections the public may see: published, in a published chapter, with every parent published.
+_VISIBLE_SECTIONS_CTE = (
+    "WITH RECURSIVE vis AS ("
+    "  SELECT s.id, s.section_number, s.title, s.body, s.sort_order, ARRAY[s.id] AS path "
+    "  FROM code_sections s "
+    "  JOIN code_chapters c ON c.id = s.chapter_id "
+    "  WHERE s.is_published = TRUE AND c.is_published = TRUE AND s.parent_id IS NULL "
+    "  UNION ALL "
+    "  SELECT cs.id, cs.section_number, cs.title, cs.body, cs.sort_order, vis.path || cs.id "
+    "  FROM code_sections cs "
+    "  JOIN vis ON cs.parent_id = vis.id "
+    "  WHERE cs.is_published = TRUE AND NOT (cs.id = ANY(vis.path))"
+    ") "
+)
+
+
 @router.get("/search")
 def global_public_search(q: str = Query("", max_length=200)):
     term = q.strip()
@@ -225,17 +241,7 @@ def global_public_search(q: str = Query("", max_length=200)):
 
         if "codification" in enabled and is_public_card_enabled("codification"):
             for r in conn.execute(
-                "WITH RECURSIVE vis AS ("
-                "  SELECT s.id, s.section_number, s.title, s.body, s.sort_order, ARRAY[s.id] AS path "
-                "  FROM code_sections s "
-                "  JOIN code_chapters c ON c.id = s.chapter_id "
-                "  WHERE s.is_published = TRUE AND c.is_published = TRUE AND s.parent_id IS NULL "
-                "  UNION ALL "
-                "  SELECT cs.id, cs.section_number, cs.title, cs.body, cs.sort_order, vis.path || cs.id "
-                "  FROM code_sections cs "
-                "  JOIN vis ON cs.parent_id = vis.id "
-                "  WHERE cs.is_published = TRUE AND NOT (cs.id = ANY(vis.path))"
-                ") "
+                f"{_VISIBLE_SECTIONS_CTE}"
                 "SELECT section_number, title FROM vis "
                 "WHERE (section_number ILIKE %s OR title ILIKE %s OR body ILIKE %s) "
                 "ORDER BY sort_order ASC, section_number ASC LIMIT 6",
@@ -419,9 +425,8 @@ def _code_section_groups(conn) -> tuple[list[str], list[str]]:
     sections: dict[str, str] = {}
     if conn.execute("SELECT to_regclass('code_sections')").fetchone()[0]:
         for number, title in conn.execute(
-            "SELECT s.section_number, s.title FROM code_sections s JOIN code_chapters c ON c.id = s.chapter_id "
-            "WHERE s.is_published = TRUE AND c.is_published = TRUE AND TRIM(s.section_number) <> '' "
-            "ORDER BY s.sort_order, s.id"
+            f"{_VISIBLE_SECTIONS_CTE}"
+            "SELECT section_number, title FROM vis WHERE TRIM(section_number) <> '' ORDER BY sort_order, id"
         ).fetchall():
             sections.setdefault(_group_key(number), f"§ {number.strip()} — {title.strip()}")
     typed = [
