@@ -1,0 +1,257 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+"""Signing in with Microsoft: which sign-ins are believed, and which account they open."""
+
+import base64
+import hashlib
+import io
+import json
+import time
+import urllib.request
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+
+from tests.support.accounts import browser, make_user, sign_in, user_field, while_changing
+from tests.support.payments import ok, sql
+
+TENANT = "11111111-2222-3333-4444-555555555555"
+CLIENT = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+def b64(raw) -> str:
+    raw = raw if isinstance(raw, bytes) else json.dumps(raw).encode()
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+class Microsoft:
+    """Answers the app's calls to login.microsoftonline.com. Nothing leaves the test."""
+
+    def __init__(self):
+        self.forms, self.header, self.claims = [], {}, {}
+
+    def urlopen(self, request, timeout=None):
+        url = request if isinstance(request, str) else request.full_url
+        assert url.startswith("https://login.microsoftonline.com/")
+        if url.endswith("/discovery/v2.0/keys"):
+            numbers = KEY.public_key().public_numbers()
+            return io.BytesIO(json.dumps({"keys": [
+                {"kid": "k1", "n": b64(numbers.n.to_bytes(256, "big")), "e": b64(numbers.e.to_bytes(3, "big"))}]}).encode())
+        assert url.endswith("/oauth2/v2.0/token")
+        self.forms.append({k: v[0] for k, v in parse_qs(request.data.decode()).items()})
+        signed = f"{b64({'alg': 'RS256', 'kid': 'k1', **self.header})}.{b64(self.claims)}"
+        token = f"{signed}.{b64(KEY.sign(signed.encode(), padding.PKCS1v15(), hashes.SHA256()))}"
+        return io.BytesIO(json.dumps({"id_token": token}).encode())
+
+    def start(self, client, **params):
+        res = client.get("/api/auth/o365/login", params=params, follow_redirects=False)
+        assert res.status_code == 302, res.text
+        return {k: v[0] for k, v in parse_qs(urlsplit(res.headers["location"]).query).items()}
+
+    def finish(self, client, asked, **claims):
+        self.claims = {
+            "aud": CLIENT, "tid": TENANT, "iss": f"https://login.microsoftonline.com/{TENANT}/v2.0",
+            "nonce": asked["nonce"], "exp": int(time.time()) + 300, "oid": "oid-1", "xms_edov": True, **claims,
+        }
+        return client.get("/api/auth/o365/callback", params={"code": "c", "state": asked["state"]}, follow_redirects=False)
+
+    def sign_in(self, client, **claims):
+        return self.finish(client, self.start(client), **claims)
+
+
+@pytest.fixture()
+def microsoft(monkeypatch):
+    from app import sso
+
+    fake = Microsoft()
+    monkeypatch.setattr(urllib.request, "urlopen", fake.urlopen)
+    sso._JWKS_CACHE.clear()
+    yield fake
+    sso._JWKS_CACHE.clear()
+
+
+def turn_on(admin, **settings):
+    ok(admin.put("/api/integrations/o365", json={
+        "enabled": True, "tenant_id": TENANT, "client_id": CLIENT, "client_secret": "s", "allowed_domains": "example.com",
+        "auto_provision": False, "default_role": "non_admin_staff", **settings}))
+
+
+@pytest.fixture()
+def linking(admin_client, microsoft):
+    """Microsoft sign-in for people who already have an account."""
+    turn_on(admin_client)
+    return microsoft
+
+
+@pytest.fixture()
+def creating(admin_client, microsoft):
+    """Microsoft sign-in that also makes accounts for new people."""
+    turn_on(admin_client, auto_provision=True)
+    return microsoft
+
+
+def signed_in_as(client):
+    res = client.get("/api/me")
+    return res.json()["username"] if res.status_code == 200 else None
+
+
+def sent_away(client, res, reason):
+    assert res.status_code == 302 and res.headers["location"] == f"/?sso_error={reason}"
+    assert signed_in_as(client) is None
+
+
+# ------------------------------------------------------------- which sign-ins are believed
+def test_a_sign_in_code_is_tied_to_the_browser_that_asked_for_it(linking, anon_client):
+    asked = linking.start(anon_client)
+    linking.finish(anon_client, asked, email="nobody@example.com")
+    assert asked["code_challenge_method"] == "S256"
+    assert b64(hashlib.sha256(linking.forms[0]["code_verifier"].encode()).digest()) == asked["code_challenge"]
+
+
+@pytest.mark.parametrize("alg", ["none", "HS256", "RS512", None])
+def test_only_the_agreed_signature_type_is_accepted(linking, anon_client, alg):
+    user = make_user(email_verified=True)
+    linking.header = {"alg": alg}
+    assert linking.sign_in(anon_client, email=user["email"]).status_code == 401
+    assert signed_in_as(anon_client) is None
+
+
+@pytest.mark.parametrize("claims", [{"xms_edov": False}, {"xms_edov": None}, {"email": "", "preferred_username": "pat@example.com"}])
+def test_any_organization_sign_in_needs_an_email_microsoft_has_verified(admin_client, microsoft, anon_client, claims):
+    turn_on(admin_client, tenant_id="common", auto_provision=True)
+    assert microsoft.sign_in(anon_client, **{"email": "pat@example.com", **claims}).status_code == 403
+    assert signed_in_as(anon_client) is None
+    assert microsoft.sign_in(anon_client, email="pat@example.com").status_code == 302
+    assert signed_in_as(anon_client) == "pat"
+
+
+def test_two_factor_accounts_sign_in_with_their_password_and_code(linking, anon_client):
+    user = make_user("admin", email_verified=True, totp_enabled=True, totp_secret="JBSWY3DPEHPK3PXP")
+    sent_away(anon_client, linking.sign_in(anon_client, email=user["email"]), "totp_required")
+
+
+@pytest.mark.parametrize(("wanted", "lands_on"), [
+    ("/app/permits?tab=open", "/app/permits?tab=open"), ("https://evil.example/", "/app"), ("//evil.example/", "/app"),
+    ("/\\evil.example", "/app"), ("/%5Cevil.example", "/app"), ("/a\r\nSet-Cookie: a=b", "/app"),
+])
+def test_signing_in_returns_only_to_pages_on_this_site(linking, anon_client, wanted, lands_on):
+    user = make_user(email_verified=True)
+    res = linking.finish(anon_client, linking.start(anon_client, next=wanted), email=user["email"])
+    assert (res.status_code, res.headers["location"]) == (302, lands_on)
+
+
+def test_microsoft_is_never_told_to_return_to_a_made_up_site(linking, admin_client, anon_client, monkeypatch):
+    evil = {"host": "evil.example", "origin": "http://evil.example"}
+    monkeypatch.delenv("APP_BASE_URL", raising=False)
+    state = linking.start(anon_client)["state"]
+    assert ok(admin_client.get("/api/integrations/o365", headers=evil))["redirect_uri"] == "/api/auth/o365/callback"
+    callback = anon_client.get("/api/auth/o365/callback", params={"code": "c", "state": state}, headers=evil, follow_redirects=False)
+    login = anon_client.get("/api/auth/o365/login", headers=evil, follow_redirects=False)
+    for res in (callback, login):
+        assert res.status_code == 400 and "APP_BASE_URL" in res.json()["detail"]
+    assert not linking.forms
+
+
+# ------------------------------------------------------------- which account they open
+def test_a_verified_email_opens_the_account_and_keeps_it_linked(linking, anon_client):
+    user = make_user("admin_staff", email_verified=True)
+    linking.sign_in(anon_client, email=user["email"])
+    assert signed_in_as(anon_client) == user["username"]
+    later = browser()
+    linking.sign_in(later, email="renamed@example.com")  # same Microsoft account
+    assert signed_in_as(later) == user["username"]
+
+
+@pytest.mark.parametrize(("account", "claims"), [
+    ({"email_verified": False}, {}),
+    ({"email_verified": True}, {"xms_edov": False}),
+    ({"email_verified": True, "is_active": False}, {}),
+    ({"email_verified": True, "sso_subject": f"{TENANT}:someone-else"}, {}),
+])
+def test_an_email_alone_does_not_open_an_account(linking, anon_client, account, claims):
+    user = make_user("admin_staff", **account)
+    sent_away(anon_client, linking.sign_in(anon_client, email=user["email"], **claims), "no_account")
+    assert user_field(user["id"], "sso_subject") == account.get("sso_subject", "")
+
+
+def test_an_account_linked_to_someone_else_a_moment_earlier_stays_theirs(linking, anon_client):
+    user = make_user("admin_staff", email_verified=True)
+    [res] = while_changing(
+        "UPDATE users SET sso_subject = 'someone-else' WHERE id = %s", (user["id"],),
+        lambda: linking.sign_in(anon_client, email=user["email"]),
+    )
+    sent_away(anon_client, res, "no_account")
+    assert user_field(user["id"], "sso_subject") == "someone-else"
+
+
+def test_linking_a_residents_account_ends_its_old_password_and_sessions(linking, anon_client):
+    user = make_user(email_verified=True)
+    earlier = sign_in(user["username"])
+    linking.sign_in(anon_client, email=user["email"])
+    assert signed_in_as(anon_client) == user["username"]
+    assert signed_in_as(earlier) is None
+    assert user_field(user["id"], "password_hash") != user["password_hash"]
+
+
+def test_a_sign_in_that_fails_part_way_changes_nothing(linking, anon_client, monkeypatch):
+    from app import sso
+
+    def broken(*_, **__):
+        raise RuntimeError("audit log is down")
+
+    user = make_user(email_verified=True)
+    earlier = sign_in(user["username"])
+    monkeypatch.setattr(sso, "record_audit", broken)
+    with pytest.raises(RuntimeError):
+        linking.sign_in(anon_client, email=user["email"])
+    assert user_field(user["id"], "sso_subject") == ""
+    assert signed_in_as(earlier) == user["username"]
+
+
+# ------------------------------------------------------------- new accounts
+@pytest.mark.parametrize("claim", [True, False])
+def test_a_new_account_is_verified_only_if_microsoft_verified_the_email(creating, anon_client, claim):
+    creating.sign_in(anon_client, email="pat@example.com", xms_edov=claim)
+    me = ok(anon_client.get("/api/me"))
+    assert (me["username"], me["role"], me["email_verified"]) == ("pat", "non_admin_staff", claim)
+
+
+def test_new_usernames_are_plain_and_do_not_collide(creating):
+    make_user(username="pat_o_neil")
+    names = []
+    for oid, email in (("a", "pat+o'neil@example.com"), ("b", "pat!o!neil@example.com"), ("c", "'!'@example.com")):
+        client = browser()
+        creating.sign_in(client, email=email, oid=oid)
+        names.append(signed_in_as(client))
+    assert names == ["pat_o_neil_1", "pat_o_neil_2", "user"]
+
+
+def test_an_address_another_account_uses_is_not_taken_over(creating, anon_client):
+    user = make_user()  # its email was never confirmed
+    sent_away(anon_client, creating.sign_in(anon_client, email=user["email"].upper()), "email_conflict")
+    assert sql("SELECT count(*) FROM users WHERE LOWER(email) = %s", user["email"])[0] == 1
+
+
+def test_an_address_registered_a_moment_earlier_is_not_taken_over(creating, anon_client):
+    [res] = while_changing(
+        "INSERT INTO users (username, email, password_hash) VALUES ('first', 'pat@example.com', 'x')", (),
+        lambda: creating.sign_in(anon_client, email="pat@example.com"),
+    )
+    sent_away(anon_client, res, "email_conflict")
