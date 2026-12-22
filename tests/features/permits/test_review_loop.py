@@ -6,7 +6,13 @@ import pytest
 
 
 @pytest.fixture()
-def sent(monkeypatch):
+def sent(monkeypatch, applicant_client):
+    """Emails sent. The applicant's address is verified, because the city only writes to verified ones."""
+    from app.db import pool
+
+    with pool.connection() as conn:
+        username = applicant_client.get("/api/me").json()["username"]
+        conn.execute("UPDATE users SET email = 'pat@example.com', email_verified = TRUE WHERE username = %s", (username,))
     mails = []
 
     def capture(to_emails, subject, body, **kwargs):
