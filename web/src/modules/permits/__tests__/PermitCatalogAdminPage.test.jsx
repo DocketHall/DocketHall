@@ -1,7 +1,8 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiCalls, serveApi } from '../../../test/api.js';
+import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { ToastProvider } from '../../../core/toast.jsx';
 import PermitCatalogAdminPage from '../PermitCatalogAdminPage.jsx';
 
 const mockApi = vi.fn();
@@ -30,5 +31,485 @@ describe('PermitCatalogAdminPage', () => {
     await waitFor(() => expect(callsTo('/api/permits/admin/types/1', 'PATCH')).toHaveLength(1));
     expect(bodyOf(callsTo('/api/permits/admin/types/1', 'PATCH')[0]).custom_fields[0].label).toBe('Lot size');
     expect(screen.getByLabelText('Category Name (required)')).toBeInTheDocument();
+  });
+});
+
+const CATALOG = '/api/permits/admin/catalog';
+const TYPE = '/api/permits/admin/types/1';
+const USES = '/api/permits/admin/uses';
+const SETTINGS = '/api/permits/admin/settings';
+
+const building = {
+  id: 1, name: 'Building', description: 'Homes and garages', sort_order: 1, is_active: true, kind: 'construction', expiration_rule: 'one_year',
+  required_fields: ['property_address', 'owner_name'], custom_fields: [], workflow_template: [],
+  pricing_mode: 'base_plus_review', base_fee_cents: 15000, state_surcharge_cents: 150, auto_issue_on_payment: false,
+  requires_as_built: false, as_built_requirements_text: '', as_built_approver_role: 'city_engineer',
+};
+const golfCart = { ...building, id: 2, name: 'Golf Cart', description: '', kind: 'annual_license', expiration_rule: 'calendar_year', pricing_mode: 'fixed_instant', base_fee_cents: 2500, requires_as_built: true };
+const deck = { id: 7, permit_type_id: 1, name: 'Deck', fee_amount: '$75', gl_account_code: '100-32100', requires_coi: true, requires_plans: true, requires_survey: false, sort_order: 1 };
+const garage = { ...deck, id: 8, name: 'Garage', fee_amount: '', gl_account_code: '', requires_coi: false, requires_plans: false };
+const tier = { max_valuation: 5000, base_fee: 50, excess_over: 0, rate_per_unit: 0, unit_size: 1000, round_up_fraction: false };
+const portal = {
+  general_instructions: 'Apply before you build.', required_documents_note: 'Site plan', fee_schedule_url: '', fee_schedule_label: 'Fees',
+  payment_instructions: 'Pay at the counter', payment_url: '', valuation_brackets: [tier],
+};
+
+const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
+const check = (name) => fireEvent.click(screen.getByRole('checkbox', { name }));
+const message = (text) => waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(text));
+const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
+const cancelled = async () => { await answer('Cancel'); await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); };
+const cells = (row) => within(row).getAllByRole('cell').map((c) => c.textContent);
+
+/** Serves the catalog, and applies each change to a permit type to what is served next. */
+function serveCatalog({ types = [building, golfCart], uses = [deck, garage], settings = portal } = {}, routes = {}) {
+  const catalog = { types, uses, settings };
+  serve({
+    [CATALOG]: () => ({ ...catalog }),
+    [`PATCH ${TYPE}`]: (o) => {
+      catalog.types = catalog.types.map((t) => (t.id === 1 ? { ...t, ...JSON.parse(o.body) } : t));
+      return catalog.types[0];
+    },
+    [`PUT ${SETTINGS}`]: (o) => JSON.parse(o.body),
+    ...routes,
+  });
+  return catalog;
+}
+const show = async (props) => {
+  render(<ToastProvider><PermitCatalogAdminPage {...props} /></ToastProvider>);
+  await act(async () => {});
+};
+const openEditor = async () => { await show(); click('Edit Category & Form for Building'); };
+
+describe('permit categories', () => {
+  it('sums up how each category works', async () => {
+    serveCatalog({ types: [{ ...building, custom_fields: [{ key: 'a', label: 'A', type: 'text' }] }, golfCart] });
+    await show();
+    expect(screen.getByRole('tab', { name: 'Permit Catalog & Fees (2)' })).toBeInTheDocument();
+    const [first, second] = [/^Building2 items/, /^Golf Cart0 items/].map((name) => screen.getByRole('button', { name }));
+    expect(first).toHaveTextContent('2 itemsZoning / ConstructionExpires +365dBase + Review ($150.00)2 required · 1 custom · 0 steps');
+    expect(first).toHaveTextContent('Homes and garages');
+    expect(second).toHaveTextContent('0 itemsAnnual LicenseExpires Dec 31Fixed Instant ($25.00)As-Built Required');
+  });
+
+  it('shows why the catalog could not be loaded', async () => {
+    serve({ [CATALOG]: new Error('Database is down') });
+    await show();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Database is down');
+  });
+
+  it('adds a category, and expects annual licenses to expire each year', async () => {
+    const catalog = serveCatalog({}, {
+      'POST /api/permits/admin/types': () => { catalog.types = [...catalog.types, { ...golfCart, id: 3, name: 'Dock' }]; return catalog.types[2]; },
+    });
+    await show();
+    type('New Permit Category', '  Dock ');
+    type('Form Style', 'annual_license');
+    expect(screen.getByLabelText('Auto-Expiration on Issue')).toHaveValue('calendar_year');
+    click('+ Add Category');
+    expect(await screen.findByRole('button', { name: 'Expand Dock' })).toBeInTheDocument();
+    expect(sentBodies(mockApi, 'POST', '/api/permits/admin/types')).toEqual([{ name: 'Dock', sort_order: 3, kind: 'annual_license', expiration_rule: 'calendar_year' }]);
+    expect(screen.getByLabelText('New Permit Category')).toHaveValue('');
+  });
+
+  it('keeps the name when a category cannot be added, and never sends an empty one', async () => {
+    serveCatalog({}, { 'POST /api/permits/admin/types': new Error('Permit type name is required') });
+    await show();
+    click('+ Add Category');
+    await act(async () => {});
+    expect(callsTo('/api/permits/admin/types', 'POST')).toHaveLength(0);
+    type('New Permit Category', 'Dock');
+    click('+ Add Category');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Permit type name is required');
+    expect(screen.getByLabelText('New Permit Category')).toHaveValue('Dock');
+  });
+
+  it('removes a category only after confirmation', async () => {
+    const catalog = serveCatalog({}, { [`DELETE ${TYPE}`]: () => { catalog.types = [golfCart]; return { deleted: true, id: 1 }; } });
+    await show();
+    click('Remove Category Building');
+    expect(await screen.findByRole('dialog', { name: 'Remove category "Building" and its items?' })).toBeInTheDocument();
+    await cancelled();
+    expect(callsTo(TYPE, 'DELETE')).toHaveLength(0);
+    click('Remove Category Building');
+    await answer('Remove');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Expand Building' })).toBeNull());
+    expect(callsTo(TYPE, 'DELETE')).toHaveLength(1);
+  });
+
+  it('says why a category could not be removed', async () => {
+    serveCatalog({}, { [`DELETE ${TYPE}`]: new Error('Deleting permit types is off in the demo') });
+    await show();
+    click('Remove Category Building');
+    await answer('Remove');
+    await message('Deleting permit types is off in the demo');
+    expect(screen.getByRole('button', { name: 'Expand Building' })).toBeInTheDocument();
+  });
+
+  it('opens and closes every category at once', async () => {
+    serveCatalog();
+    await show();
+    expect(screen.queryByRole('table', { name: /^Permit items/ })).toBeNull();
+    click('Expand All');
+    expect(screen.getAllByRole('table', { name: /^Permit items/ })).toHaveLength(2);
+    click('Collapse All');
+    expect(screen.queryByRole('table', { name: /^Permit items/ })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('button', { name: /^Golf Cart0 items/ }), { key: 'Enter' });
+    expect(screen.getByText('No permit items in this category yet. Add one below.')).toBeInTheDocument();
+  });
+});
+
+describe('category settings', () => {
+  it('starts from the saved settings and sends fees in cents', async () => {
+    serveCatalog();
+    await openEditor();
+    expect(screen.getByLabelText('Base Fee ($)')).toHaveValue(150);
+    expect(screen.getByLabelText('State Surcharge ($)')).toHaveValue(1.5);
+    expect(screen.getByRole('checkbox', { name: 'Owner' })).toBeChecked();
+    type('Category Name (required)', ' Building Permit ');
+    const form = within(screen.getByLabelText('Category Name (required)').closest('form'));
+    fireEvent.change(form.getByLabelText('Form Style'), { target: { value: 'annual_license' } });
+    type('Auto-Expiration', 'none');
+    type('Description (optional)', 'All buildings');
+    type('Pricing Mode', 'fixed_instant');
+    type('Base Fee ($)', '19.99');
+    type('State Surcharge ($)', '2.25');
+    check('Auto-issue on payment');
+    check('Require approved As-Built drawing before closing');
+    type('Approver Role', 'clerk');
+    type('Applicant As-Built Checklist / Instructions', ' Final grades ');
+    check('Owner');
+    check('Parcel #');
+    click('Save Category Settings');
+    await message('Saved "Building Permit"');
+    expect(sentBodies(mockApi, 'PATCH', TYPE)).toEqual([{
+      name: 'Building Permit', description: 'All buildings', kind: 'annual_license', expiration_rule: 'none', required_fields: ['property_address', 'parcel_id'],
+      pricing_mode: 'fixed_instant', base_fee_cents: 1999, state_surcharge_cents: 225, auto_issue_on_payment: true,
+      requires_as_built: true, as_built_requirements_text: 'Final grades', as_built_approver_role: 'clerk',
+    }]);
+    expect(screen.queryByLabelText('Category Name (required)')).toBeNull();
+  });
+
+  it('can have no base fee and no surcharge', async () => {
+    serveCatalog();
+    await openEditor();
+    type('Base Fee ($)', '');
+    type('State Surcharge ($)', '');
+    click('Save Category Settings');
+    await waitFor(() => expect(sentBodies(mockApi, 'PATCH', TYPE)).toEqual([expect.objectContaining({ base_fee_cents: null, state_surcharge_cents: 0 })]));
+    await message('Saved "Building"');
+  });
+
+  it('shows why saving was refused and keeps the changes', async () => {
+    serveCatalog({}, { [`PATCH ${TYPE}`]: new Error('Permit type not found') });
+    await openEditor();
+    type('Description (optional)', 'All buildings');
+    click('Save Category Settings');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Permit type not found');
+    expect(screen.getByLabelText('Description (optional)')).toHaveValue('All buildings');
+  });
+
+  it('forgets the changes on Cancel', async () => {
+    serveCatalog();
+    await openEditor();
+    type('Base Fee ($)', '1');
+    click('Cancel');
+    click('Edit Category & Form for Building');
+    expect(screen.getByLabelText('Base Fee ($)')).toHaveValue(150);
+    expect(callsTo(TYPE, 'PATCH')).toHaveLength(0);
+  });
+});
+
+describe('form questions', () => {
+  const lot = { key: 'lot_size', section: 'Lot', label: 'Lot size', type: 'number', required: true, help_text: 'In acres' };
+  const depth = { key: 'depth', section: '', label: 'Depth', type: 'text', required: false, help_text: '' };
+  const questions = () => sentBodies(mockApi, 'PATCH', TYPE).map((b) => b.custom_fields);
+
+  it('adds a question after the others', async () => {
+    serveCatalog({ types: [{ ...building, custom_fields: [lot] }] });
+    await openEditor();
+    expect(screen.getByRole('button', { name: 'Edit custom field Lot size' }).closest('div').parentElement).toHaveTextContent('[Lot] Lot size (number, required)');
+    type('Section (e.g. G. City Code)', 'Drainage');
+    type('New question field type', 'yes_no_explain');
+    type('Question / Field Label', 'Is there a ditch?');
+    check('Required');
+    click('+ Add Question');
+    expect(await screen.findByText('Is there a ditch?')).toBeInTheDocument();
+    expect(questions()).toEqual([[lot, { key: 'is_there_a_ditch', section: 'Drainage', label: 'Is there a ditch?', type: 'yes_no_explain', required: true, help_text: '' }]]);
+    await waitFor(() => expect(screen.getByLabelText('Question / Field Label')).toHaveValue(''));
+  });
+
+  it('changes a question without changing its key, which links the answers already given', async () => {
+    serveCatalog({ types: [{ ...building, custom_fields: [lot, depth] }] });
+    await openEditor();
+    click('Edit custom field Lot size');
+    const [label] = screen.getAllByLabelText('Question / Field Label');
+    fireEvent.change(label, { target: { value: 'Lot area' } });
+    type('Section', 'Site');
+    type('Field type', 'text');
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Required' })[0]);
+    click('Save');
+    expect(await screen.findByText('Lot area')).toBeInTheDocument();
+    expect(questions()).toEqual([[{ ...lot, label: 'Lot area', section: 'Site', type: 'text', required: false }, depth]]);
+  });
+
+  it('removes a question only after confirmation', async () => {
+    serveCatalog({ types: [{ ...building, custom_fields: [lot, depth] }] });
+    await openEditor();
+    click('Remove custom question Lot size');
+    expect(await screen.findByRole('dialog', { name: 'Remove the question "Lot size"?' })).toBeInTheDocument();
+    await cancelled();
+    expect(questions()).toEqual([]);
+    click('Remove custom question Lot size');
+    await answer('Remove');
+    await waitFor(() => expect(screen.queryByText('Lot size')).toBeNull());
+    expect(questions()).toEqual([[depth]]);
+  });
+
+  it('asks before the variance template replaces the questions', async () => {
+    serveCatalog({ types: [{ ...building, custom_fields: [lot] }] });
+    await openEditor();
+    click('Load Variance Template');
+    expect(await screen.findByRole('dialog', { name: /Replace the 1 question\(s\)/ })).toBeInTheDocument();
+    await cancelled();
+    expect(questions()).toEqual([]);
+    click('Load Variance Template');
+    await answer('Replace Questions');
+    expect(await screen.findByText('Custom Form Questions (11)')).toBeInTheDocument();
+    expect(questions()[0].map((q) => q.key)).toContain('variance_request_details');
+    expect(screen.queryByText('Lot size')).toBeNull();
+  });
+});
+
+describe('review workflow template', () => {
+  const steps = ['Intake', 'Plan check', 'Sign-off'].map((step_name) => ({ step_name, department: '', assigned_to: '' }));
+  const saved = () => sentBodies(mockApi, 'PATCH', TYPE).map((b) => b.workflow_template.map((s) => s.step_name));
+  const open = async (workflow_template = steps) => { serveCatalog({ types: [{ ...building, workflow_template }] }); await openEditor(); };
+
+  it('adds a step at the end', async () => {
+    await open([steps[0]]);
+    type('Step (e.g. Zoning Tech Check)', ' Survey ');
+    type('Department (e.g. Zoning)', ' Zoning ');
+    type('Default Assignee (optional)', ' pat ');
+    click('+ Add Step');
+    expect(await screen.findByText('2. Survey')).toBeInTheDocument();
+    expect(sentBodies(mockApi, 'PATCH', TYPE)).toEqual([{ workflow_template: [steps[0], { step_name: 'Survey', department: 'Zoning', assigned_to: 'pat' }] }]);
+    await waitFor(() => expect(screen.getByLabelText('Step (e.g. Zoning Tech Check)')).toHaveValue(''));
+  });
+
+  it('moves a step up or down', async () => {
+    await open();
+    expect(screen.getByRole('button', { name: 'Move workflow step 1 up' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Move workflow step 3 down' })).toHaveAttribute('aria-disabled', 'true');
+    click('Move workflow step 3 up');
+    expect(await screen.findByText('2. Sign-off')).toBeInTheDocument();
+    click('Move workflow step 1 down');
+    expect(await screen.findByText('2. Intake')).toBeInTheDocument();
+    expect(saved()).toEqual([['Intake', 'Sign-off', 'Plan check'], ['Sign-off', 'Intake', 'Plan check']]);
+  });
+
+  it('removes a step', async () => {
+    await open();
+    click('Remove workflow step 2');
+    expect(await screen.findByText('2. Sign-off')).toBeInTheDocument();
+    expect(saved()).toEqual([['Intake', 'Sign-off']]);
+  });
+
+  it('asks before the default steps replace the others', async () => {
+    await open();
+    click('Reset to Default');
+    expect(await screen.findByRole('dialog', { name: /Replace the 3 step\(s\)/ })).toBeInTheDocument();
+    await cancelled();
+    expect(saved()).toEqual([]);
+    click('Reset to Default');
+    await answer('Replace Steps');
+    expect(await screen.findByText('1. Zoning Tech Completeness Check')).toBeInTheDocument();
+    expect(saved()).toEqual([['Zoning Tech Completeness Check', 'Planner / Engineer Review', 'Final Staff Approval']]);
+  });
+});
+
+describe('permit items', () => {
+  const open = async () => { await show(); click('Expand Building'); };
+  const rows = () => within(screen.getByRole('table', { name: 'Permit items in Building' })).getAllByRole('row').slice(1);
+
+  it('shows the fee, the account and what must be attached', async () => {
+    serveCatalog();
+    await open();
+    expect(rows().map((r) => cells(r).slice(0, 4))).toEqual([['Deck', '$75', '100-32100', 'COI, Plans'], ['Garage', '—', '—', 'None']]);
+  });
+
+  it('adds an item to its category', async () => {
+    const catalog = serveCatalog({}, { [`POST ${USES}`]: () => { catalog.uses = [...catalog.uses, { ...garage, id: 9, name: 'Shed' }]; return catalog.uses[2]; } });
+    await open();
+    click('Add Item');
+    await act(async () => {});
+    expect(callsTo(USES, 'POST')).toHaveLength(0);
+    type('New Item Name', ' Shed ');
+    type('Fee (e.g. $75)', ' $40 ');
+    type('GL Code (optional)', ' 100-1 ');
+    check('COI');
+    check('Survey');
+    click('Add Item');
+    expect(await screen.findByRole('button', { name: 'Edit permit type Shed' })).toBeInTheDocument();
+    expect(sentBodies(mockApi, 'POST', USES)).toEqual([{
+      permit_type_id: 1, name: 'Shed', fee_amount: '$40', gl_account_code: '100-1', requires_coi: false, requires_plans: false, requires_survey: true, sort_order: 3,
+    }]);
+    expect(screen.getByLabelText('New Item Name')).toHaveValue('');
+  });
+
+  it('keeps a new item when it is refused', async () => {
+    serveCatalog({}, { [`POST ${USES}`]: new Error('Permit use name is required') });
+    await open();
+    type('New Item Name', 'Shed');
+    type('Fee (e.g. $75)', '$40');
+    click('Add Item');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Permit use name is required');
+    expect(screen.getByLabelText('New Item Name')).toHaveValue('Shed');
+    expect(screen.getByLabelText('Fee (e.g. $75)')).toHaveValue('$40');
+  });
+
+  it('changes an item in its row', async () => {
+    const catalog = serveCatalog({}, { [`PATCH ${USES}/7`]: (o) => { catalog.uses = [{ ...deck, ...JSON.parse(o.body) }, garage]; return catalog.uses[0]; } });
+    await open();
+    click('Edit permit type Deck');
+    type('Item name', 'Deck or porch');
+    type('Fee', '$80');
+    type('GL Code', '');
+    fireEvent.click(within(rows()[0]).getByRole('checkbox', { name: 'Plans' }));
+    fireEvent.click(within(rows()[0]).getByRole('checkbox', { name: 'Survey' }));
+    click('Save permit item Deck');
+    expect(await screen.findByRole('button', { name: 'Edit permit type Deck or porch' })).toBeInTheDocument();
+    expect(sentBodies(mockApi, 'PATCH', `${USES}/7`)).toEqual([{
+      name: 'Deck or porch', fee_amount: '$80', gl_account_code: '', requires_coi: true, requires_plans: false, requires_survey: true,
+    }]);
+    expect(cells(rows()[0]).slice(0, 4)).toEqual(['Deck or porch', '$80', '—', 'COI, Survey']);
+    await message('Permit item updated');
+  });
+
+  it('keeps the changes to an item when saving is refused, and drops them on Cancel', async () => {
+    serveCatalog({}, { [`PATCH ${USES}/7`]: new Error('Permit use not found') });
+    await open();
+    click('Edit permit type Deck');
+    type('Fee', '$80');
+    click('Save permit item Deck');
+    await message('Permit use not found');
+    expect(screen.getByLabelText('Fee')).toHaveValue('$80');
+    click('Cancel editing Deck');
+    expect(cells(rows()[0])[1]).toBe('$75');
+  });
+
+  it('deletes an item only after confirmation', async () => {
+    const catalog = serveCatalog({}, { [`DELETE ${USES}/7`]: () => { catalog.uses = [garage]; return { deleted: true, id: 7 }; } });
+    await open();
+    click('Delete permit type Deck');
+    expect(await screen.findByRole('dialog', { name: 'Delete "Deck" from the catalog?' })).toBeInTheDocument();
+    await cancelled();
+    expect(callsTo(`${USES}/7`, 'DELETE')).toHaveLength(0);
+    click('Delete permit type Deck');
+    await answer('Delete');
+    await waitFor(() => expect(screen.queryByText('Deck')).toBeNull());
+    expect(callsTo(`${USES}/7`, 'DELETE')).toHaveLength(1);
+  });
+});
+
+describe('valuation fee brackets', () => {
+  const brackets = () => sentBodies(mockApi, 'PUT', SETTINGS).map((b) => b.valuation_brackets);
+
+  it('changes, adds and removes brackets, then saves them with the portal settings', async () => {
+    serveCatalog({ settings: { ...portal, valuation_brackets: [tier, { ...tier, max_valuation: 9000 }] } });
+    await show();
+    type('Bracket 1 max valuation', '6000');
+    type('Bracket 1 base fee', '55.5');
+    type('Bracket 1 excess over', '100');
+    type('Bracket 1 rate per unit', '2.25');
+    type('Bracket 1 unit size', '500');
+    check('Bracket 1 round up fraction');
+    click('Remove bracket 2');
+    click('+ Add Bracket');
+    expect(screen.getByLabelText('Bracket 2 max valuation')).toHaveValue(null);
+    expect(brackets()).toEqual([]);
+    click('Save Valuation Brackets');
+    await message('Valuation fee brackets saved.');
+    expect(sentBodies(mockApi, 'PUT', SETTINGS)).toEqual([{
+      ...portal,
+      valuation_brackets: [
+        { max_valuation: 6000, base_fee: 55.5, excess_over: 100, rate_per_unit: 2.25, unit_size: 500, round_up_fraction: true },
+        { max_valuation: null, base_fee: 0, excess_over: 0, rate_per_unit: 0, unit_size: 1000, round_up_fraction: true },
+      ],
+    }]);
+  });
+
+  it('asks before the standard preset replaces them, and does not save by itself', async () => {
+    serveCatalog();
+    await show();
+    click('Load Standard Tiered Preset');
+    expect(await screen.findByRole('dialog', { name: /Replace the 1 bracket\(s\)/ })).toBeInTheDocument();
+    await cancelled();
+    expect(screen.getByLabelText('Bracket 1 base fee')).toHaveValue(50);
+    click('Load Standard Tiered Preset');
+    await answer('Replace Brackets');
+    expect(await screen.findByLabelText('Bracket 8 max valuation')).toHaveValue(null);
+    expect(brackets()).toEqual([]);
+  });
+
+  it('keeps unsaved brackets when another part of the catalog changes', async () => {
+    serveCatalog({}, { [`DELETE ${USES}/7`]: { deleted: true } });
+    await show();
+    type('Bracket 1 base fee', '60');
+    click('Expand Building');
+    click('Delete permit type Deck');
+    await answer('Delete');
+    await waitFor(() => expect(callsTo(CATALOG, 'GET')).toHaveLength(2));
+    await act(async () => {});
+    expect(screen.getByLabelText('Bracket 1 base fee')).toHaveValue(60);
+  });
+
+  it('shows why saving was refused and keeps the brackets', async () => {
+    serveCatalog({}, { [`PUT ${SETTINGS}`]: new Error('Only one valuation bracket may have an open-ended upper limit') });
+    await show();
+    type('Bracket 1 max valuation', '');
+    click('Save Valuation Brackets');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Only one valuation bracket may have an open-ended upper limit');
+    expect(screen.getByLabelText('Bracket 1 max valuation')).toHaveValue(null);
+  });
+});
+
+describe('portal settings', () => {
+  it('saves the public instructions and links', async () => {
+    serveCatalog();
+    await show({ initialTab: 'portal' });
+    expect(screen.getByLabelText('General Instructions')).toHaveValue('Apply before you build.');
+    type('General Instructions', 'Apply first.');
+    type('Required Documents Checklist', 'Survey');
+    type('Fee Schedule Link Label', 'Fee list');
+    type('Fee Schedule URL (optional PDF or webpage)', '/files/fees.pdf');
+    type('Payment Instructions', 'Pay online');
+    type('External Payment URL (optional)', 'https://pay.example.com/');
+    click('Save Portal Settings');
+    await message('Portal settings saved.');
+    expect(sentBodies(mockApi, 'PUT', SETTINGS)).toEqual([{
+      general_instructions: 'Apply first.', required_documents_note: 'Survey', fee_schedule_label: 'Fee list', fee_schedule_url: '/files/fees.pdf',
+      payment_instructions: 'Pay online', payment_url: 'https://pay.example.com/', valuation_brackets: [tier],
+    }]);
+  });
+
+  it('shows why saving was refused and keeps what was typed', async () => {
+    serveCatalog({}, { [`PUT ${SETTINGS}`]: new Error('Payment URL must start with http:// or https://') });
+    await show({ initialTab: 'portal' });
+    type('External Payment URL (optional)', 'pay.example.com');
+    click('Save Portal Settings');
+    expect((await screen.findAllByRole('alert'))[0]).toHaveTextContent('Payment URL must start with http:// or https://');
+    expect(screen.getByLabelText('External Payment URL (optional)')).toHaveValue('pay.example.com');
+  });
+});
+
+describe('email notifications', () => {
+  it('offers a rule for each permit event', async () => {
+    serveCatalog({}, { '/api/integrations/notification-users': [], '/api/integrations/notifications/permits': { rules: {} } });
+    await show();
+    fireEvent.click(screen.getByRole('tab', { name: 'Email Notifications' }));
+    expect(await screen.findByRole('group', { name: 'New Permit Application Submitted' })).toBeInTheDocument();
+    expect(screen.getAllByRole('group').map((g) => within(g).getAllByRole('checkbox').length)).toEqual([2, 2, 2, 2]);
   });
 });
