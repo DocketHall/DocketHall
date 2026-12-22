@@ -29,6 +29,7 @@ import { expireFieldWork, signOutWithFieldWork } from './core/fieldWork.js';
 import { saveKnownContact } from './core/contactPrefill.js';
 import { safeAppRedirectPath, safeHttpUrl } from './core/safeUrl.js';
 import ServiceIcon from './core/ServiceIcon.jsx';
+import { RESERVATIONS_OFF } from './core/features.js';
 import { DemoBanner, HeaderSearchOverlay, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
 import ActionGavel from './core/ActionGavel.jsx';
 import { fetchBrandingWithRetry, loadCachedBranding } from './core/theme.js';
@@ -202,7 +203,7 @@ function isPublicTabAllowed(tabId, enabledList, publicFeatures = {}) {
 /** Home tile wording that names only what the city has switched on. */
 function tileForSwitches(tile, features) {
   const comms = features?.communications || {};
-  if (tile.id === 'calendar' && features?.calendar?.reservations === false) {
+  if (tile.id === 'calendar' && features?.reservations?.reservations === false) {
     return { ...tile, label: 'City Calendar', description: 'View upcoming meetings and city events.', actionLabel: 'View Calendar →' };
   }
   if (tile.id === 'notices' && (comms.bids === false || comms.jobs === false)) {
@@ -293,6 +294,12 @@ function PublicHomePage() {
   const [publicFeatures, setPublicFeatures] = useState({});
   const [serviceCategory, setServiceCategory] = useState('all');
   // undefined until /api/me answers, then the signed-in user or null.
+  // A module that is turned off reports no switches, so say its switches are off.
+  const switches = useMemo(() => (
+    Array.isArray(enabledModules) && !enabledModules.includes('reservations')
+      ? { ...publicFeatures, reservations: RESERVATIONS_OFF }
+      : publicFeatures
+  ), [enabledModules, publicFeatures]);
   const [me, setMe] = useState(undefined);
   const [catalogState, setCatalogState] = useState('loading');
   const [signOutError, setSignOutError] = useState('');
@@ -475,7 +482,7 @@ function PublicHomePage() {
       if (t.id === 'blog') return blogEnabled || enabledModules.includes('blog');
       if (cmsIds.has(t.id)) return hasComms || enabledModules.includes(t.id);
       return enabledModules.includes(t.id);
-    }).map((t) => tileForSwitches(t, publicFeatures));
+    }).map((t) => tileForSwitches(t, switches));
     if (enabledModules.includes('utilities') && !hiddenCards.has('utilities')) {
       out.push({
         id: 'utilities',
@@ -503,7 +510,7 @@ function PublicHomePage() {
       });
     }
     return out;
-  }, [enabledModules, publicFeatures, hiddenCards]);
+  }, [enabledModules, publicFeatures, hiddenCards, switches]);
 
   const canEditHomeText = Boolean(
     me && Array.isArray(me.permissions) && ['*', 'settings.manage', 'pages.manage', 'blog.manage'].some((p) => me.permissions.includes(p))
@@ -922,7 +929,7 @@ function PublicHomePage() {
                     aria-pressed={serviceCategory === cat.id}
                     onClick={() => setServiceCategory(cat.id)}
                   >
-                    <span>{cat.id === 'services' && publicFeatures?.calendar?.reservations === false ? 'Permits & Services' : cat.label}</span>
+                    <span>{cat.id === 'services' && switches.reservations?.reservations === false ? 'Permits & Services' : cat.label}</span>
                   </button>
                 ))}
               </div>
@@ -1041,7 +1048,7 @@ function PublicHomePage() {
                 onItemChange={(id) => selectTab('complaints', id)}
               />
             )}
-            {activeTab === 'calendar' && <CalendarPublicTab me={me} features={publicFeatures.calendar || {}} />}
+            {activeTab === 'calendar' && <CalendarPublicTab me={me} features={{ ...switches.calendar, ...switches.reservations }} />}
             {activeTab === 'notices' && (
               <NoticesPublicTab
                 me={me}
@@ -1201,7 +1208,7 @@ function PublicHomePage() {
           <PublicAiAssistant activeTab={activeTab} />
         </Suspense>
       )}
-      <PublicFooter branding={branding} onSelectTab={selectTab} isTabAllowed={tabAllowed} features={publicFeatures} />
+      <PublicFooter branding={branding} onSelectTab={selectTab} isTabAllowed={tabAllowed} features={switches} />
     </div>
   );
 }

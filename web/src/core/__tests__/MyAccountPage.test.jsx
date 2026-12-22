@@ -34,7 +34,7 @@ describe('payment links and contractor view', () => {
 
   const sampleAccount = {
     user: { id: 10, username: 'resident1', role: 'applicant', email: 'res@example.com' },
-    enabled_modules: ['permits', 'complaints', 'calendar', 'records', 'communications'],
+    enabled_modules: ['permits', 'complaints', 'calendar', 'reservations', 'records', 'communications'],
     stripe_enabled: false,
     external_payment_url: 'https://secure.cpteller.com/terminal/portal/?op=DEMO_PORTAL_OP',
     counts: { unpaid_items: 2, open_permits: 1, total_permits: 1, upcoming_inspections: 0, open_complaints: 1, total_complaints: 1 },
@@ -100,7 +100,7 @@ describe('fees, profile and forms', () => {
 
   const account = {
     user: { id: 1, username: 'pat', role: 'applicant', email: 'pat@example.com', first_name: 'Pat', last_name: 'Lee' },
-    enabled_modules: ['permits', 'calendar', 'communications'],
+    enabled_modules: ['permits', 'calendar', 'reservations', 'communications'],
     counts: {},
     permits: [{ id: 1, permit_number: 'P-1', status: 'closed', payment_status: 'unpaid', fee_amount: '$10' }],
     reservations: [

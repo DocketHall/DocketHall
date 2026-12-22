@@ -43,6 +43,8 @@ from .integrations import get_app_base_url, send_direct_email, send_notification
 from .subscriptions import _get_smtp_config
 
 router = APIRouter(prefix="/api/calendar", tags=["calendar"])
+# Facilities, programs and their bookings belong to the Reservations module.
+rentals_router = APIRouter(prefix="/api/calendar", tags=["reservations"])
 
 # Statuses staff can set. A request waiting for its email link is "unconfirmed" until the requester opens it.
 RESERVATION_STATUSES = ("pending", "approved", "declined", "cancelled")
@@ -319,7 +321,7 @@ def get_public_calendar(month: str = Query("", max_length=16)):
             (start_dt, end_dt),
         ).fetchall()
 
-        if not is_feature_enabled("calendar", "reservations"):
+        if not is_feature_enabled("reservations", "reservations"):
             facilities, res_rows = [], []
 
         # Include finalized agendas on the City Calendar only when Agendas is publicly enabled
@@ -562,7 +564,7 @@ def download_event_ics(kind: Literal["meeting", "event"], item_id: int):
     )
 
 
-@router.get("/reservations/public-lookup", dependencies=[Depends(require_public_card_enabled("calendar"))])
+@rentals_router.get("/reservations/public-lookup", dependencies=[Depends(require_public_card_enabled("reservations"))])
 def lookup_public_reservation(reservation_number: str = Query("", max_length=64)):
     num = reservation_number.strip().upper()
     if not num:
@@ -668,7 +670,7 @@ def _send_reservation_received(res: dict, request: Request) -> None:
     )
 
 
-@router.post("/reservations/public", status_code=201, dependencies=[Depends(require_public_card_enabled("calendar"))])
+@rentals_router.post("/reservations/public", status_code=201, dependencies=[Depends(require_public_card_enabled("reservations"))])
 def create_public_reservation(body: PublicReservationIn, request: Request):
     name = body.requester_name.strip()
     if not name:
@@ -818,8 +820,8 @@ def _confirm_link_invalid():
 _CONFIRM_WHERE = sql.SQL("confirm_token_hash = %s AND status = 'unconfirmed' AND confirm_expires_at > now()")
 
 
-@router.get(
-    "/reservations/public/confirm", response_class=HTMLResponse, dependencies=[Depends(require_public_card_enabled("calendar"))]
+@rentals_router.get(
+    "/reservations/public/confirm", response_class=HTMLResponse, dependencies=[Depends(require_public_card_enabled("reservations"))]
 )
 def confirm_reservation_page(token: str = Query(..., min_length=8, max_length=128)):
     with pool.connection() as conn:
@@ -838,8 +840,8 @@ def confirm_reservation_page(token: str = Query(..., min_length=8, max_length=12
     )
 
 
-@router.post(
-    "/reservations/public/confirm", response_class=HTMLResponse, dependencies=[Depends(require_public_card_enabled("calendar"))]
+@rentals_router.post(
+    "/reservations/public/confirm", response_class=HTMLResponse, dependencies=[Depends(require_public_card_enabled("reservations"))]
 )
 def confirm_reservation(request: Request, token: str = Query(..., min_length=8, max_length=128)):
     token_hash = _hash_confirm_token(token)
@@ -885,7 +887,7 @@ def confirm_reservation(request: Request, token: str = Query(..., min_length=8, 
 
 
 # ------------------------------------------------------------------ staff endpoints
-@router.get("/facilities")
+@rentals_router.get("/facilities")
 def list_facilities(_: dict = Depends(require_permission("calendar.manage"))):
     with pool.connection() as conn:
         rows = conn.execute(
@@ -896,7 +898,7 @@ def list_facilities(_: dict = Depends(require_permission("calendar.manage"))):
     return [_row_to_facility(r) for r in rows]
 
 
-@router.post("/facilities", status_code=201)
+@rentals_router.post("/facilities", status_code=201)
 def create_facility(body: FacilityIn, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Creating facilities")
     name = body.name.strip()
@@ -929,7 +931,7 @@ def create_facility(body: FacilityIn, user: dict = Depends(require_permission("c
     return _row_to_facility(row)
 
 
-@router.patch("/facilities/{fac_id}")
+@rentals_router.patch("/facilities/{fac_id}")
 def update_facility(fac_id: int, body: FacilityPatch, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Updating facilities")
     clean_name = None
@@ -976,7 +978,7 @@ def update_facility(fac_id: int, body: FacilityPatch, user: dict = Depends(requi
     return _row_to_facility(row)
 
 
-@router.delete("/facilities/{fac_id}")
+@rentals_router.delete("/facilities/{fac_id}")
 def delete_facility(fac_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting facilities")
     with pool.connection() as conn, conn.transaction():
@@ -1001,7 +1003,7 @@ def delete_facility(fac_id: int, user: dict = Depends(require_permission("calend
     return {"deleted": True, "id": fac_id}
 
 
-@router.get("/reservations")
+@rentals_router.get("/reservations")
 def list_reservations(
     status: str = "",
     limit: int = Query(default=200, ge=1, le=500),
@@ -1022,7 +1024,7 @@ def list_reservations(
     return [_row_to_reservation(r) for r in rows]
 
 
-@router.patch("/reservations/{res_id}")
+@rentals_router.patch("/reservations/{res_id}")
 def update_reservation(
     res_id: int,
     body: ReservationPatch,
@@ -1116,7 +1118,7 @@ def update_reservation(
     return updated
 
 
-@router.delete("/reservations/{res_id}")
+@rentals_router.delete("/reservations/{res_id}")
 def delete_reservation(res_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting reservations")
     with pool.connection() as conn, conn.transaction():
@@ -1241,4 +1243,4 @@ def delete_calendar_event(ev_id: int, user: dict = Depends(require_permission("c
 
 from .calendar_programs import router as _programs_router  # noqa: E402
 
-router.include_router(_programs_router)
+rentals_router.include_router(_programs_router)

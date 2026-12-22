@@ -52,8 +52,8 @@ MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
 ATTACHMENT_EXTS = frozenset({".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic"})
 
 _PUBLIC = [
-    Depends(require_public_card_enabled("calendar")),
-    Depends(require_feature_enabled("calendar", "spot_reservations")),
+    Depends(require_public_card_enabled("reservations")),
+    Depends(require_feature_enabled("reservations", "spot_reservations")),
 ]
 
 

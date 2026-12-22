@@ -113,7 +113,7 @@ def list_pending_notifications(request: Request):
     permits_enabled = "permits" in enabled_modules
     agendas_enabled = "agendas" in enabled_modules
     complaints_enabled = "complaints" in enabled_modules
-    calendar_enabled = "calendar" in enabled_modules
+    calendar_enabled = "reservations" in enabled_modules
     records_enabled = "records" in enabled_modules
     communications_enabled = "communications" in enabled_modules
     citations_enabled = "citations" in enabled_modules
@@ -466,7 +466,7 @@ def list_pending_notifications(request: Request):
                     })
 
             # 6. Calendar: facility reservations & program registrations
-            if calendar_enabled and not is_resident and _table_exists(cur, "facility_reservations") and is_feature_enabled("calendar", "reservations") and integrations.should_show_gavel_event(routing, "calendar_reservation_requested", uid, can_manage_calendar):
+            if calendar_enabled and not is_resident and _table_exists(cur, "facility_reservations") and is_feature_enabled("reservations", "reservations") and integrations.should_show_gavel_event(routing, "calendar_reservation_requested", uid, can_manage_calendar):
                 cur.execute(
                     """
                     SELECT id, reservation_number, facility_name, event_date, requester_name, event_title, created_at

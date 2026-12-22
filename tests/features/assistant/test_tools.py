@@ -232,7 +232,7 @@ def test_ai_full_tool_coverage_and_extended_tools(admin_client):
     from app import ai_assistant
 
     # Enable all modules used by extended tools
-    for mod in ("agendas", "permits", "licensing", "codification", "records", "complaints", "calendar", "communications", "utilities", "citations"):
+    for mod in ("agendas", "permits", "licensing", "codification", "records", "complaints", "calendar", "reservations", "communications", "utilities", "citations"):
         admin_client.put(f"/api/modules/admin/{mod}", json={"enabled": True})
 
     # 1. Every declared tool must have an access policy, and every write tool a human description

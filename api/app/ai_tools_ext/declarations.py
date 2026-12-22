@@ -603,7 +603,7 @@ EXT_TOOL_ACCESS: dict[str, tuple[str | None, tuple[str, ...]]] = {
     "update_code_section": ("codification", ("codification.manage",)),
     "update_calendar_event": ("calendar", ("calendar.manage",)),
     "delete_calendar_event": ("calendar", ("calendar.manage",)),
-    "decide_facility_reservation": ("calendar", ("calendar.manage",)),
+    "decide_facility_reservation": ("reservations", ("calendar.manage",)),
     "update_directory_entry": ("communications", ("directory.manage",)),
     "list_faqs": ("communications", ()),
     "update_faq": ("communications", ("directory.manage",)),

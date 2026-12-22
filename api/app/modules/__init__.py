@@ -17,6 +17,7 @@
 from .agendas_module import MODULE as AGENDAS_MODULE
 from .ai_assistant_module import MODULE as AI_ASSISTANT_MODULE
 from .calendar_module import MODULE as CALENDAR_MODULE
+from .reservations_module import MODULE as RESERVATIONS_MODULE
 from .citations_module import MODULE as CITATIONS_MODULE
 from .codification_module import MODULE as CODIFICATION_MODULE
 from .communications_module import MODULE as COMMUNICATIONS_MODULE
@@ -37,6 +38,7 @@ def register_builtin_modules() -> None:
     register_module(RECORDS_MODULE)
     register_module(COMPLAINTS_MODULE)
     register_module(CALENDAR_MODULE)
+    register_module(RESERVATIONS_MODULE)
     register_module(COMMUNICATIONS_MODULE)
     register_module(UTILITIES_MODULE)
     register_module(CITATIONS_MODULE)

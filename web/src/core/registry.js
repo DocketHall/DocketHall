@@ -38,8 +38,12 @@ const MODULE_LOADERS = {
 
 export async function loadEnabledFrontendModules(enabledModuleIds) {
   const loaded = {};
+  // Reservations are managed on the calendar's staff pages.
+  const ids = enabledModuleIds.includes('reservations') && !enabledModuleIds.includes('calendar')
+    ? [...enabledModuleIds, 'calendar']
+    : enabledModuleIds;
   await Promise.all(
-    enabledModuleIds
+    ids
       .filter(id => typeof MODULE_LOADERS[id] === 'function')
       .map(async (id) => {
         const mod = await MODULE_LOADERS[id]();

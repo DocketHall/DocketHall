@@ -146,6 +146,10 @@ def _record(admin):
 
 def _event(admin):
     ok(admin.post("/api/calendar/events", json={"title": WORD, "event_date": "2030-06-01"}), 201)
+    return "", []
+
+
+def _program(admin):
     ok(admin.post("/api/calendar/programs", json={"title": WORD, "start_date": "2099-06-01", "capacity": 5}), 201)
     return "", ["/api/calendar/programs/public"]
 
@@ -159,6 +163,7 @@ def _permit_type(admin):
 SECTIONS = {
     "pages": _page, "notices": _notice, "blog": _post, "forms": _form, "directory": _contact, "agendas": _agenda,
     "codification": _code, "records": _record, "calendar": _event, "permits": _permit_type,
+    "reservations": _program,
 }
 
 

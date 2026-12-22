@@ -63,7 +63,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const rentalsOn = useFeature('calendar', 'reservations');
+  const rentalsOn = useFeature('reservations', 'reservations');
   const foiaOn = useFeature('records', 'foia_requests');
   const contractorsOn = useFeature('licensing', 'contractors');
   const tabs = useMemo(() => ACCOUNT_TABS.filter(
@@ -243,7 +243,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   const displayName = [user.first_name, user.last_name].filter(Boolean).join(' ');
   const counts = data?.counts || {};
   const enabled = new Set(data?.enabled_modules || []);
-  const showRentals = enabled.has('calendar') && rentalsOn;
+  const showRentals = enabled.has('reservations') && rentalsOn;
   const showFoia = enabled.has('records') && foiaOn;
   const showContractor = enabled.has('permits') && contractorsOn;
   const permits = data?.permits || [];
