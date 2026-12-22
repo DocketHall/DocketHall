@@ -44,8 +44,9 @@ _PAGE_HDR_PATTERNS = [
     re.compile(r"^(?:City|Town|Village)\s+of\s+.{2,60}?(?:Code|Ordinances)\s*[-–—|]?\s*(?:Page\s*\d+)?$", re.IGNORECASE),
 ]
 
+# One character class repeated, not two that overlap: a long run of letters is then read only once.
 _CHAPTER_LINE_RE = re.compile(
-    r"^(?:CHAPTER|TITLE)\s+([0-9IVXLCM]+[A-Za-z0-9.-]*)\b(?:\s*[-–—:.]\s*(.+))?$",
+    r"^(?:CHAPTER|TITLE)\s+([0-9IVXLCM][A-Za-z0-9.-]*)\b(?:\s*[-–—:.]\s*(.+))?$",
     re.IGNORECASE,
 )
 _ARTICLE_LINE_RE = re.compile(
@@ -111,12 +112,26 @@ def _smart_title(text: str) -> str:
     return " ".join(out)
 
 
+# The patterns below may retry from each character of a run of whitespace, so runs are kept short first.
+_LONG_WHITESPACE_RE = re.compile(r"(?<!\s)\s{100,}")
+
+
+def _collapse_long_whitespace(text: str) -> str:
+    """Shorten very long runs of whitespace. Reflowing would reduce them to one space or one blank line anyway."""
+
+    def _shorten(match: re.Match[str]) -> str:
+        line_breaks = len(f"x{match.group(0)}x".splitlines()) - 1
+        return "\n" * min(line_breaks, 2) or " "
+
+    return _LONG_WHITESPACE_RE.sub(_shorten, text)
+
+
 def _normalize_raw_text(raw: str) -> str:
     from ..pdf_ua import normalize_pdf_text
 
     txt = (raw or "").replace("\r\n", "\n").replace("\r", "\n")
     txt = txt.replace("\xa0", " ").replace("\ufb01", "fi").replace("\ufb02", "fl").replace("\t", " ")
-    txt = normalize_pdf_text(txt)
+    txt = _collapse_long_whitespace(normalize_pdf_text(txt))
     # Collapse OCR/kerning single-letter spaces in all-caps headings like "C OMPLIANCE" -> "COMPLIANCE"
     txt = re.sub(r"\b([A-Z])\s+([A-Z]{3,})\b", r"\1\2", txt)
     return txt
@@ -126,9 +141,12 @@ def _edge_template(line: str) -> str:
     return re.sub(r"\d+", "#", re.sub(r"\s+", " ", line.strip())).lower()
 
 
+_MAX_HEADING_CHARS = 120
+
+
 def _is_standalone_heading_text(text: str) -> bool:
     s = (text or "").strip()
-    if not s or len(s) > 120:
+    if not s or len(s) > _MAX_HEADING_CHARS:
         return False
     if _TOP_SEC_TITLE_RE.match(s) or _CHAPTER_LINE_RE.match(s) or _ARTICLE_LINE_RE.match(s):
         return True
@@ -627,11 +645,13 @@ def clean_pdf_pages(pages_text: list[str]) -> str:
     if not joined:
         return ""
 
-    # De-hyphenate soft line wraps across newlines
-    joined = re.sub(r"([a-z]{2,})-\n([a-z]{2,})", r"\1\2", joined)
+    # Dropped page headers can leave long blank runs behind
+    joined = _collapse_long_whitespace(joined)
+    # De-hyphenate soft line wraps across newlines, starting only at the beginning of a word
+    joined = re.sub(r"(?<![a-z])([a-z]{2,})-\n([a-z]{2,})", r"\1\2", joined)
     joined = _repair_ocr_section_numbers(joined)
 
-    paragraphs: list[str] = []
+    paragraphs: list[str | list[str]] = []  # a list holds the rows of one table
     cur_parts: list[str] = []
     prev_non_empty = ""
     had_blank_line = False
@@ -653,10 +673,10 @@ def clean_pdf_pages(pages_text: list[str]) -> str:
         if _TABLE_ROW_RE.match(line):
             # Keep a Markdown table's rows on their own lines, together as one block
             if prev_non_empty and _TABLE_ROW_RE.match(prev_non_empty) and not had_blank_line and paragraphs:
-                paragraphs[-1] += f"\n{line}"
+                paragraphs[-1].append(line)
             else:
                 flush()
-                paragraphs.append(line)
+                paragraphs.append([line])
             prev_non_empty = line
             had_blank_line = False
             continue
@@ -668,7 +688,8 @@ def clean_pdf_pages(pages_text: list[str]) -> str:
             had_blank_line = True
             continue
 
-        cur_joined = " ".join(cur_parts).strip()
+        # Only a short run of lines can be a heading, so longer paragraphs need not be joined for every line
+        cur_joined = " ".join(cur_parts) if len(cur_parts) <= _MAX_HEADING_CHARS else ""
         if _is_boundary_line(line, prev_non_empty):
             flush()
             cur_parts.append(line)
@@ -689,7 +710,7 @@ def clean_pdf_pages(pages_text: list[str]) -> str:
         had_blank_line = False
 
     flush()
-    return "\n\n".join(paragraphs)
+    return "\n\n".join(p if isinstance(p, str) else "\n".join(p) for p in paragraphs)
 
 
 def extract_ordinance_metadata(text: str, filename: str = "") -> dict[str, str]:

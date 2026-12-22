@@ -111,13 +111,12 @@ def test_public_agenda_comment_prevents_spoofing_and_caps_length(admin_client, a
     fin = admin_client.patch(f"/api/agendas/{ag_id}", json={"status": final_cat})
     assert fin.status_code == 200, fin.text
 
-    # Attempt to spoof author_name as "Mayor Smith"
+    # A resident cannot comment as "Mayor Smith"
     res = applicant_client.post(
         f"/api/agendas/public/{ag_id}/comments",
         json={"author_name": "Mayor Smith", "body": "Legitimate comment on item."},
     )
-    assert res.status_code == 201, res.text
-    assert res.json()["author_name"] != "Mayor Smith"
+    assert res.status_code == 400, res.text
 
     # Over-length body (>5000 chars) must be rejected (422)
     too_long = applicant_client.post(

@@ -51,6 +51,7 @@ from .doc_renderers import (
     _render_text_pdf,
     _render_xlsx_body_html,
     _render_xlsx_pdf,
+    _text_blocks,
     apply_pdf_accessibility_metadata,
 )
 
@@ -274,8 +275,7 @@ def _render_full_html_packet(
                 raw = fetch_doc_bytes(doc["object_key"])
                 dtype = doc["doc_type"]
                 if dtype == "TEXT":
-                    txt = raw.decode("utf-8", errors="replace")
-                    for blk in [b.strip() for b in txt.split("\n\n") if b.strip()] or ["(Empty text attachment)"]:
+                    for blk in _text_blocks(raw) or ["(Empty text attachment)"]:
                         parts.append(f"<p>{_esc_multiline(blk)}</p>")
                 elif dtype in ("PNG", "JPG"):
                     b64 = _image_bytes_to_png_b64(raw)

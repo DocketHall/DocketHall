@@ -51,6 +51,7 @@ from .helpers import (
     _log_agenda_event,
     _renumber_docs,
     _require_agenda_not_finalized,
+    _require_minutes_editable,
     _touch_agenda,
     _validate_doc,
 )
@@ -539,6 +540,7 @@ def _place_backlog_item(
         raise HTTPException(status_code=404, detail="Backlog item not found")
     title, recurrence, due, recurrence_month = item
     _require_agenda_not_finalized(conn, target_agenda_id, "Target agenda not found")
+    _require_minutes_editable(conn, target_agenda_id, user)
     locked = conn.execute(
         "SELECT recurrence FROM agenda_items WHERE id = %s AND agenda_id IS NULL FOR UPDATE",
         (item_id,),

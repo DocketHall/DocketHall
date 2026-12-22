@@ -153,7 +153,8 @@ def test_signed_in_resident_filing_anonymously_is_not_named_on_uploads(admin_cli
     assert username not in admin_client.get(f"/api/complaints/{c['id']}").text
     with pool.connection() as conn:
         audited = conn.execute(
-            "SELECT COUNT(*) FROM core_audit_log WHERE actor_username = %s AND target_id = %s", (username, str(c["id"]))
+            "SELECT COUNT(*) FROM core_audit_log WHERE actor_username = %s AND target_id = %s AND target_type <> 'user'",
+            (username, str(c["id"])),
         ).fetchone()[0]
     assert audited == 0
 
@@ -318,3 +319,29 @@ def test_settings_left_out_of_a_save_are_kept(admin_client):
         }
     finally:
         admin_client.put(url, json=before)
+
+
+def test_file_added_to_an_anonymous_case_does_not_name_the_account(staff_client, anon_client, applicant_client):
+    from app.db import pool
+
+    username = applicant_client.get("/api/me").json()["username"]
+    c = _file(anon_client)
+    res = applicant_client.post(
+        f"/api/complaints/{c['id']}/documents",
+        headers={"X-Upload-Token": c["upload_token"]},
+        data={"upload_token": c["upload_token"], "complaint_number": c["complaint_number"]},
+        files={"file": ("note.txt", b"photo notes", "text/plain")},
+    )
+    assert res.status_code in (200, 201), res.text
+    with pool.connection() as conn:
+        actors = [r[0] for r in conn.execute(
+            "SELECT actor_username FROM complaint_activity_log WHERE complaint_id = %s", (c["id"],)
+        ).fetchall()]
+        assert username not in actors
+        # A row written before this rule is masked for staff who may not see who complained
+        conn.execute(
+            "INSERT INTO complaint_activity_log (complaint_id, action, actor_username, is_internal, note) "
+            "VALUES (%s, 'document_uploaded', %s, FALSE, 'note.txt')",
+            (c["id"], username),
+        )
+    assert username not in str(_case(staff_client, c["id"])["activity"])

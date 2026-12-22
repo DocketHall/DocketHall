@@ -44,6 +44,7 @@ from ..blog_utils import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, detect_safe_imag
 from ..db import pool
 from ..integrations import get_app_base_url
 from ..registry import is_public_card_enabled, require_public_card_enabled
+from ..render_limits import render_gate
 from ..storage import staged_object
 from ..subscriptions import notify_topic_subscribers
 from ..tenancy import get_current_tenant_slug, tenant_object_key
@@ -481,39 +482,8 @@ _FULL_CODE_PDF_CACHE: dict[str, tuple[str, bytes]] = {}
 _FULL_CODE_PDF_CACHE_LOCK = threading.Lock()
 
 
-@router.get("/public/full.pdf", dependencies=[Depends(require_public_card_enabled("codification"))])
-def get_full_code_pdf(download: bool = False):
-    """Compile all published City Code chapters and hierarchical sections into a single PDF."""
-    with pool.connection() as conn:
-        chapters = _load_tree(conn, published_only=True, q="")
-        b_row = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
-        city_title = (b_row[0] or "").strip() if b_row else ""
-        sec_keys = {
-            r[0]: r[1]
-            for r in conn.execute("SELECT id, object_key FROM code_sections WHERE object_key <> ''").fetchall()
-        }
-
-    tenant_slug = (get_current_tenant_slug() or "default").lower().strip()
-    fingerprint = hashlib.sha256(
-        json.dumps(
-            {"city_title": city_title, "chapters": chapters, "sec_keys": sorted(sec_keys.items())},
-            sort_keys=True,
-            default=str,
-        ).encode("utf-8")
-    ).hexdigest()
-    disp = "attachment" if download else "inline"
-    with _FULL_CODE_PDF_CACHE_LOCK:
-        cached = _FULL_CODE_PDF_CACHE.get(tenant_slug)
-        if cached and cached[0] == fingerprint:
-            return Response(
-                content=cached[1],
-                media_type="application/pdf",
-                headers={
-                    "Content-Disposition": f'{disp}; filename="Municipal_City_Code.pdf"',
-                    "X-Content-Type-Options": "nosniff",
-                },
-            )
-
+def _build_full_code_pdf(city_title: str, chapters: list[dict], sec_keys: dict[int, str]) -> tuple[bytes, int]:
+    """Render the whole code and append stored section PDFs. Returns the PDF and how many of those lack tags."""
     from ..pdf_ua import esc, render_pdf_ua
 
     heading_title = f"{city_title} — Municipal City Code" if city_title else "Municipal City Code"
@@ -577,11 +547,54 @@ def get_full_code_pdf(download: bool = False):
         out = io.BytesIO()
         writer.write(out)
         main_bytes = out.getvalue()
-    with _FULL_CODE_PDF_CACHE_LOCK:
-        if len(_FULL_CODE_PDF_CACHE) >= 8 and tenant_slug not in _FULL_CODE_PDF_CACHE:
-            _FULL_CODE_PDF_CACHE.pop(next(iter(_FULL_CODE_PDF_CACHE)), None)
-        _FULL_CODE_PDF_CACHE[tenant_slug] = (fingerprint, main_bytes)
+    return main_bytes, untagged_attached
 
+
+@router.get("/public/full.pdf", dependencies=[Depends(require_public_card_enabled("codification"))])
+def get_full_code_pdf(download: bool = False):
+    """Compile all published City Code chapters and hierarchical sections into a single PDF."""
+    with pool.connection() as conn:
+        chapters = _load_tree(conn, published_only=True, q="")
+        b_row = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
+        city_title = (b_row[0] or "").strip() if b_row else ""
+        sec_keys = {
+            r[0]: r[1]
+            for r in conn.execute("SELECT id, object_key FROM code_sections WHERE object_key <> ''").fetchall()
+        }
+
+    tenant_slug = (get_current_tenant_slug() or "default").lower().strip()
+    fingerprint = hashlib.sha256(
+        json.dumps(
+            {"city_title": city_title, "chapters": chapters, "sec_keys": sorted(sec_keys.items())},
+            sort_keys=True,
+            default=str,
+        ).encode("utf-8")
+    ).hexdigest()
+    disp = "attachment" if download else "inline"
+    with _FULL_CODE_PDF_CACHE_LOCK:
+        cached = _FULL_CODE_PDF_CACHE.get(tenant_slug)
+        if cached and cached[0] == fingerprint:
+            return Response(
+                content=cached[1],
+                media_type="application/pdf",
+                headers={
+                    "Content-Disposition": f'{disp}; filename="Municipal_City_Code.pdf"',
+                    "X-Content-Type-Options": "nosniff",
+                },
+            )
+
+    untagged_attached = 0
+
+    def build_and_cache() -> bytes:
+        nonlocal untagged_attached
+        main_bytes, untagged_attached = _build_full_code_pdf(city_title, chapters, sec_keys)
+        with _FULL_CODE_PDF_CACHE_LOCK:
+            if len(_FULL_CODE_PDF_CACHE) >= 8 and tenant_slug not in _FULL_CODE_PDF_CACHE:
+                _FULL_CODE_PDF_CACHE.pop(next(iter(_FULL_CODE_PDF_CACHE)), None)
+            _FULL_CODE_PDF_CACHE[tenant_slug] = (fingerprint, main_bytes)
+        return main_bytes
+
+    main_bytes = render_gate.run(f"{tenant_slug}:full_code:{fingerprint}", build_and_cache, public=True)
     resp_headers = {
         "Content-Disposition": f'{disp}; filename="Municipal_City_Code.pdf"',
         "X-Content-Type-Options": "nosniff",
@@ -697,27 +710,32 @@ def get_section_pdf(section_id: int, request: Request):
         if target_host and target_host in allowed_hosts:
             return RedirectResponse(url=src_url, status_code=302)
 
-    from ..pdf_ua import esc, render_pdf_ua
+    def render() -> bytes:
+        from ..pdf_ua import esc, render_pdf_ua
 
-    parts = [
-        f'<p class="meta">{esc(row[7] or "")} {esc(row[8] or "")}</p>',
-        f"<h1>Section {esc(row[0] or '')} — {esc(row[1] or '')}</h1>",
-    ]
-    if row[3] or row[4]:
-        parts.append(f'<p class="meta">Ordinance: {esc(row[3] or "—")} | Effective: {esc(row[4] or "—")}</p>')
-    if (row[2] or "").strip():
-        parts.extend(_render_code_body_html(row[2]))
-    elif not child_rows:
-        parts.append("<p>Full text available in the official City Code PDF.</p>")
+        parts = [
+            f'<p class="meta">{esc(row[7] or "")} {esc(row[8] or "")}</p>',
+            f"<h1>Section {esc(row[0] or '')} — {esc(row[1] or '')}</h1>",
+        ]
+        if row[3] or row[4]:
+            parts.append(f'<p class="meta">Ordinance: {esc(row[3] or "—")} | Effective: {esc(row[4] or "—")}</p>')
+        if (row[2] or "").strip():
+            parts.extend(_render_code_body_html(row[2]))
+        elif not child_rows:
+            parts.append("<p>Full text available in the official City Code PDF.</p>")
 
-    for c_num, c_title, c_body, c_ord, c_eff in child_rows:
-        parts.append(f"<h2>Sec. {esc(c_num)} — {esc(c_title)}</h2>")
-        if c_ord or c_eff:
-            parts.append(f'<p class="meta"><em>Ordinance: {esc(c_ord or "—")} | Effective: {esc(c_eff or "—")}</em></p>')
-        if (c_body or "").strip():
-            parts.extend(_render_code_body_html(c_body))
+        for c_num, c_title, c_body, c_ord, c_eff in child_rows:
+            parts.append(f"<h2>Sec. {esc(c_num)} — {esc(c_title)}</h2>")
+            if c_ord or c_eff:
+                parts.append(f'<p class="meta"><em>Ordinance: {esc(c_ord or "—")} | Effective: {esc(c_eff or "—")}</em></p>')
+            if (c_body or "").strip():
+                parts.extend(_render_code_body_html(c_body))
 
-    pdf_bytes = render_pdf_ua(f"Section {row[0] or ''} — {row[1] or ''}", "".join(parts))
+        return render_pdf_ua(f"Section {row[0] or ''} — {row[1] or ''}", "".join(parts))
+
+    content_hash = hashlib.sha256(json.dumps([row, child_rows], default=str).encode("utf-8")).hexdigest()
+    tenant_slug = get_current_tenant_slug() or "default"
+    pdf_bytes = render_gate.run(f"{tenant_slug}:section:{section_id}:{content_hash}", render, public=is_public)
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

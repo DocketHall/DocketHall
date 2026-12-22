@@ -29,7 +29,7 @@ const MAX_BATCH_FILES = 3;
 const MAX_BATCH_BYTES = 90 * 1024 * 1024;
 
 const SUMMARY_COUNTS = [
-  'files_processed', 'chapters_created', 'sections_created', 'sections_updated', 'sections_skipped',
+  'files_processed', 'chapters_created', 'sections_created', 'sections_updated', 'sections_skipped', 'published_skipped',
   'children_created', 'children_updated', 'ocr_files',
 ];
 
@@ -555,6 +555,11 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
             )}
           </div>
         </div>
+        {studioTab !== 'sync' && !importPublishImmediately && (
+          <p className="muted" style={{ margin: '0 0 .65rem', fontSize: '.85rem' }}>
+            New sections are saved as drafts. Sections that are already public are left unchanged and listed in the result.
+          </p>
+        )}
 
         {studioTab === 'upload' && me?.role === 'admin' && (
           <div className="field" style={{ marginBottom: '.75rem' }}>
@@ -847,6 +852,7 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
             <strong>{importSummary.chapters_created}</strong> chapter(s) created,{' '}
             <strong>{importSummary.sections_created + (importSummary.children_created || 0)}</strong> section/sub-section(s) created,{' '}
             <strong>{importSummary.sections_updated + (importSummary.children_updated || 0)}</strong> updated
+            {importSummary.published_skipped ? `, ${importSummary.published_skipped} left unchanged (already public)` : ''}
             {importSummary.sections_skipped ? `, ${importSummary.sections_skipped} skipped (already in the code)` : ''}
             {importSummary.ocr_files ? ` (OCR on ${importSummary.ocr_files} files)` : ''}
             {importSummary.failed.length ? `, ${importSummary.failed.length} failed` : ''}.

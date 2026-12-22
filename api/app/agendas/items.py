@@ -51,12 +51,13 @@ logger = logging.getLogger(__name__)
 
 
 @router.post("/{agenda_id}/items", status_code=201)
-def add_item(agenda_id: int, body: ItemIn, _: dict = Depends(get_staff_user)):
+def add_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_staff_user)):
     title = body.title.strip()
     if not title:
         raise HTTPException(status_code=400, detail="Item title is required")
     with pool.connection() as conn:
         _require_agenda_not_finalized(conn, agenda_id)
+        _require_minutes_editable(conn, agenda_id, user)
         next_pos = conn.execute(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
             (agenda_id,),
@@ -84,10 +85,11 @@ def add_item(agenda_id: int, body: ItemIn, _: dict = Depends(get_staff_user)):
 
 @router.post("/{agenda_id}/items/reorder")
 def reorder_items(
-    agenda_id: int, body: ReorderItemsIn, _: dict = Depends(get_staff_user)
+    agenda_id: int, body: ReorderItemsIn, user: dict = Depends(get_staff_user)
 ):
     with pool.connection() as conn, conn.transaction():
         _require_agenda_not_finalized(conn, agenda_id)
+        _require_minutes_editable(conn, agenda_id, user)
         existing = [
             r[0]
             for r in conn.execute(
@@ -136,7 +138,10 @@ def update_item(
                 body.minutes_roll_call,
             )
         )
-        if ag_row[2] == "approved" and editing_minutes and user.get("role") != "admin":
+        # The approved minutes print each item's title, section and order as well as its outcome.
+        # Video timestamps only link to the recording, so they can still be set.
+        changes_record = bool(body.model_dump(exclude={"video_timestamp"}, exclude_none=True))
+        if ag_row[2] == "approved" and changes_record and user.get("role") != "admin":
             raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
 
         if any(
@@ -340,6 +345,7 @@ def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_staff_use
     require_not_demo_mode("Deleting agenda items")
     with pool.connection() as conn, conn.transaction():
         _require_agenda_not_finalized(conn, agenda_id)
+        _require_minutes_editable(conn, agenda_id, user)
         keys = [
             r[0]
             for r in conn.execute(
@@ -391,12 +397,14 @@ def move_item(
             if not target:
                 raise HTTPException(status_code=404, detail="Target agenda not found")
             _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+            _require_minutes_editable(conn, body.target_agenda_id, user)
             sources = _fetch_copy_sources(conn, [item_id])
 
         prepared, copied_keys = _copy_sources_in_storage(sources, body.target_agenda_id)
         try:
             with pool.connection() as conn, conn.transaction():
                 _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+                _require_minutes_editable(conn, body.target_agenda_id, user)
                 next_pos = conn.execute(
                     "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
                     (body.target_agenda_id,),
@@ -429,6 +437,7 @@ def move_item(
         if not target:
             raise HTTPException(status_code=404, detail="Target agenda not found")
         _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+        _require_minutes_editable(conn, body.target_agenda_id, user)
         _require_agenda_not_finalized(conn, agenda_id)
         _require_minutes_editable(conn, agenda_id, user)
         next_pos = conn.execute(
@@ -502,6 +511,7 @@ def move_section(
             if not target:
                 raise HTTPException(status_code=404, detail="Target agenda not found")
             _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+            _require_minutes_editable(conn, body.target_agenda_id, user)
             rows = conn.execute(
                 "SELECT id FROM agenda_items WHERE agenda_id = %s AND section = %s ORDER BY position, id",
                 (agenda_id, section_name),
@@ -514,6 +524,7 @@ def move_section(
         try:
             with pool.connection() as conn, conn.transaction():
                 _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+                _require_minutes_editable(conn, body.target_agenda_id, user)
                 next_pos = conn.execute(
                     "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
                     (body.target_agenda_id,),
@@ -550,6 +561,7 @@ def move_section(
         if not target:
             raise HTTPException(status_code=404, detail="Target agenda not found")
         _require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
+        _require_minutes_editable(conn, body.target_agenda_id, user)
         _require_agenda_not_finalized(conn, agenda_id)
         _require_minutes_editable(conn, agenda_id, user)
         rows = conn.execute(
