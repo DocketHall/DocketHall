@@ -226,6 +226,30 @@ def _renumber_items(conn, agenda_id: int) -> None:
         )
 
 
+def _next_item_position(conn, agenda_id: int, section: str) -> int:
+    """Position for a new item: after the last one in its section, or else at the end.
+
+    Later items move down to make room.
+    """
+    # Serialize inserts so two items cannot take the same position.
+    conn.execute("SELECT 1 FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
+    if section:
+        last = conn.execute(
+            "SELECT MAX(position) FROM agenda_items WHERE agenda_id = %s AND section = %s",
+            (agenda_id, section),
+        ).fetchone()[0]
+        if last is not None:
+            conn.execute(
+                "UPDATE agenda_items SET position = position + 1 WHERE agenda_id = %s AND position > %s",
+                (agenda_id, last),
+            )
+            return last + 1
+    return conn.execute(
+        "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
+        (agenda_id,),
+    ).fetchone()[0]
+
+
 def _renumber_docs(conn, item_id: int) -> None:
     rows = conn.execute(
         "SELECT id FROM agenda_documents WHERE agenda_item_id = %s ORDER BY position, id",
