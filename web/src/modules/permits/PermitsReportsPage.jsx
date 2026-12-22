@@ -26,12 +26,15 @@ const DEFAULT_LEDGER_CFG = {
   city_fee_split: 0.75,
   plan_check_split: 0.75,
   surcharge_rate: 0.0005,
+  min_surcharge: 1.0,
+  include_contractor_license: false,
   include_valuation: true,
   include_city_fee_split: true,
   include_plan_check: true,
   include_plan_check_split: true,
   include_surcharge: true,
   include_paid: true,
+  include_date_finaled: true,
 };
 
 export default function PermitsReportsPage({ onNavigate }) {
@@ -49,6 +52,7 @@ export default function PermitsReportsPage({ onNavigate }) {
   const [assessorEnd, setAssessorEnd] = useState('');
   const [assessorStatus, setAssessorStatus] = useState('all');
   const [assessorRows, setAssessorRows] = useState([]);
+  const [assessorTotalValue, setAssessorTotalValue] = useState(0);
   const [assessorLoading, setAssessorLoading] = useState(false);
   const [listErrors, setListErrors] = useState({ assessor: '', inspector: '' });
   const [inspFilter, setInspFilter] = useState('');
@@ -77,9 +81,11 @@ export default function PermitsReportsPage({ onNavigate }) {
     try {
       const res = await api(`/api/permits/reports/assessor?${assessorQs}`);
       setAssessorRows(Array.isArray(res?.rows) ? res.rows : []);
+      setAssessorTotalValue(Number(res?.total_project_value) || 0);
       setListErrors((prev) => ({ ...prev, assessor: '' }));
     } catch (err) {
       setAssessorRows([]);
+      setAssessorTotalValue(0);
       setListErrors((prev) => ({ ...prev, assessor: err.message }));
     } finally {
       setAssessorLoading(false);
@@ -341,19 +347,20 @@ export default function PermitsReportsPage({ onNavigate }) {
       <div className="card" style={{ marginTop: '1rem' }}>
         <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
           <div>
-            <h2 style={{ margin: 0 }}>Permit &amp; Contractor Report</h2>
+            <h2 style={{ margin: 0 }}>Building Inspector Permit &amp; Fee Report</h2>
             <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.85rem' }}>
               Quarterly or annual issued-permit ledger
               {(() => {
                 const activeCfg = doliData?.config || ledgerCfg;
                 const parts = [];
                 if (activeCfg.include_valuation) parts.push('valuation');
-                parts.push(activeCfg.include_city_fee_split ? `city fee (${activeCfg.city_fee_split} split)` : 'city fee');
+                parts.push(activeCfg.include_city_fee_split ? `city fee (${Number((activeCfg.city_fee_split * 100).toFixed(2))}% split)` : 'city fee');
                 if (activeCfg.include_plan_check) {
-                  parts.push(activeCfg.include_plan_check_split ? `plan check (${activeCfg.plan_check_split} split)` : 'plan check');
+                  parts.push(activeCfg.include_plan_check_split ? `plan check (${Number((activeCfg.plan_check_split * 100).toFixed(2))}% split)` : 'plan check');
                 }
-                if (activeCfg.include_surcharge) parts.push(`state surcharge (${activeCfg.surcharge_rate})`);
-                if (activeCfg.include_paid) parts.push('paid totals');
+                if (activeCfg.include_surcharge) parts.push(`state surcharge (${activeCfg.surcharge_rate}, min $${Number(activeCfg.min_surcharge ?? 1).toFixed(2)})`);
+                if (activeCfg.include_paid) parts.push('paid status');
+                if (activeCfg.include_date_finaled) parts.push('date finaled');
                 return parts.length ? ` with ${parts.join(', ')}.` : '.';
               })()}
             </p>
@@ -392,16 +399,24 @@ export default function PermitsReportsPage({ onNavigate }) {
             <a
               className="btn sm primary"
               href={`/api/permits/reports/doli.csv?year=${Number(doliYear)}${Number(doliQuarter) > 0 ? `&quarter=${Number(doliQuarter)}` : ''}`}
-              download={`permits-contractor-report-${doliYear}-${Number(doliQuarter) > 0 ? `Q${doliQuarter}` : 'annual'}.csv`}
+              download={`inspector-fee-report-${doliYear}-${Number(doliQuarter) > 0 ? `Q${doliQuarter}` : 'annual'}.csv`}
             >
               Download CSV
             </a>
+            <a
+              className="btn sm"
+              href={`/api/permits/reports/doli.pdf?year=${Number(doliYear)}${Number(doliQuarter) > 0 ? `&quarter=${Number(doliQuarter)}` : ''}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Export PDF
+            <span className="sr-only"> (opens in new tab)</span></a>
           </div>
         </div>
 
         {showLedgerCfg && (
           <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '.85rem', marginBottom: '.85rem' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.75rem', marginBottom: '.75rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '.75rem', marginBottom: '.75rem' }}>
               <label style={{ fontSize: '.84rem', display: 'flex', flexDirection: 'column', gap: '.25rem' }}>
                 <span>City Fee Split (0–1)</span>
                 <input
@@ -435,15 +450,28 @@ export default function PermitsReportsPage({ onNavigate }) {
                   onChange={(e) => editLedgerCfg((c) => ({ ...c, surcharge_rate: Number(e.target.value) }))}
                 />
               </label>
+              <label style={{ fontSize: '.84rem', display: 'flex', flexDirection: 'column', gap: '.25rem' }}>
+                <span>Minimum Surcharge ($)</span>
+                <input
+                  type="number"
+                  step="0.25"
+                  min="0"
+                  max="500"
+                  value={ledgerCfg.min_surcharge ?? 1}
+                  onChange={(e) => editLedgerCfg((c) => ({ ...c, min_surcharge: Number(e.target.value) }))}
+                />
+              </label>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.9rem', marginBottom: '.75rem', fontSize: '.84rem' }}>
               {[
+                ['include_contractor_license', 'License #'],
                 ['include_valuation', 'Valuation'],
                 ['include_city_fee_split', 'City Fee Split'],
                 ['include_plan_check', 'Plan Check'],
                 ['include_plan_check_split', 'Plan Check Split'],
                 ['include_surcharge', 'State Surcharge'],
                 ['include_paid', 'Paid'],
+                ['include_date_finaled', 'Date Finaled'],
               ].map(([key, label]) => (
                 <label key={key} style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', cursor: 'pointer' }}>
                   <input
@@ -477,29 +505,39 @@ export default function PermitsReportsPage({ onNavigate }) {
         )}
 
         {doliLoading ? (
-          <p className="muted">Loading Permit &amp; Contractor report…</p>
+          <p className="muted">Loading Building Inspector Permit &amp; Fee report…</p>
         ) : !doliData || !doliData.rows.length ? (
           <p className="muted">No issued permits found for {doliData?.period_label || `${doliYear}`}.</p>
         ) : (() => {
           const cfg = doliData.config || ledgerCfg;
+          const leadCols = cfg.include_contractor_license ? 6 : 5;
+          const totalCols = leadCols
+            + (cfg.include_valuation ? 1 : 0)
+            + 1
+            + (cfg.include_city_fee_split ? 1 : 0)
+            + (cfg.include_plan_check ? 1 + (cfg.include_plan_check_split ? 1 : 0) : 0)
+            + (cfg.include_surcharge ? 1 : 0)
+            + (cfg.include_paid ? 1 : 0)
+            + (cfg.include_date_finaled ? 1 : 0);
           return (
-          <div role="region" aria-label="Permit and Contractor Report" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="Permit and Contractor Report" className="table" style={{ width: '100%', fontSize: '.84rem' }}>
+          <div role="region" aria-label="Building Inspector Permit and Fee Report" tabIndex={0} style={{ overflowX: 'auto' }}>
+            <table aria-label="Building Inspector Permit and Fee Report" className="table" style={{ width: '100%', fontSize: '.84rem' }}>
               <thead>
                 <tr>
                   <th scope="col">Permit #</th>
                   <th scope="col">Permit Type</th>
-                  <th scope="col">Name / Contractor</th>
-                  <th scope="col">License #</th>
+                  <th scope="col">Name</th>
+                  {cfg.include_contractor_license && <th scope="col">License #</th>}
                   <th scope="col">Project Address</th>
                   <th scope="col">Date Issued</th>
                   {cfg.include_valuation && <th scope="col" style={{ textAlign: 'right' }}>Valuation</th>}
                   <th scope="col" style={{ textAlign: 'right' }}>City Fee</th>
-                  {cfg.include_city_fee_split && <th scope="col" style={{ textAlign: 'right' }}>{cfg.city_fee_split}</th>}
+                  {cfg.include_city_fee_split && <th scope="col" style={{ textAlign: 'right' }}>{Number((cfg.city_fee_split * 100).toFixed(2))}%</th>}
                   {cfg.include_plan_check && <th scope="col" style={{ textAlign: 'right' }}>Plan Ck.</th>}
-                  {cfg.include_plan_check && cfg.include_plan_check_split && <th scope="col" style={{ textAlign: 'right' }}>{cfg.plan_check_split}</th>}
+                  {cfg.include_plan_check && cfg.include_plan_check_split && <th scope="col" style={{ textAlign: 'right' }}>{Number((cfg.plan_check_split * 100).toFixed(2))}%</th>}
                   {cfg.include_surcharge && <th scope="col" style={{ textAlign: 'right' }}>Surcharge</th>}
-                  {cfg.include_paid && <th scope="col" style={{ textAlign: 'right' }}>Paid</th>}
+                  {cfg.include_paid && <th scope="col" style={{ textAlign: 'center' }}>Paid</th>}
+                  {cfg.include_date_finaled && <th scope="col">Date Finaled</th>}
                 </tr>
               </thead>
               <tbody>
@@ -508,22 +546,23 @@ export default function PermitsReportsPage({ onNavigate }) {
                     <td><code>{r.permit_number}</code></td>
                     <td>{r.permit_type}</td>
                     <td>{r.name}</td>
-                    <td>{r.contractor_license || '—'}</td>
+                    {cfg.include_contractor_license && <td>{r.contractor_license || '—'}</td>}
                     <td>{r.project_address}</td>
                     <td>{r.date_issued}</td>
-                    {cfg.include_valuation && <td style={{ textAlign: 'right' }}>${r.valuation.toFixed(2)}</td>}
+                    {cfg.include_valuation && <td style={{ textAlign: 'right' }}>{r.valuation > 0 ? `$${r.valuation.toFixed(2)}` : 'N/A'}</td>}
                     <td style={{ textAlign: 'right' }}>${r.city_fee.toFixed(2)}</td>
                     {cfg.include_city_fee_split && <td style={{ textAlign: 'right' }}>${r.city_fee_75.toFixed(2)}</td>}
                     {cfg.include_plan_check && <td style={{ textAlign: 'right' }}>${r.plan_check_fee.toFixed(2)}</td>}
                     {cfg.include_plan_check && cfg.include_plan_check_split && <td style={{ textAlign: 'right' }}>${r.plan_check_fee_75.toFixed(2)}</td>}
                     {cfg.include_surcharge && <td style={{ textAlign: 'right' }}>${r.surcharge.toFixed(2)}</td>}
-                    {cfg.include_paid && <td style={{ textAlign: 'right' }}>${r.paid.toFixed(2)}</td>}
+                    {cfg.include_paid && <td style={{ textAlign: 'center' }}>{r.paid_mark}</td>}
+                    {cfg.include_date_finaled && <td>{r.date_finaled || ''}</td>}
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr style={{ fontWeight: 700, background: '#f8fafc' }}>
-                  <td colSpan={6}>Totals ({doliData.rows.length} permits · {doliData.period_label})</td>
+                  <td colSpan={leadCols}>Totals ({doliData.rows.length} permits · {doliData.period_label})</td>
                   {cfg.include_valuation && <td style={{ textAlign: 'right' }}>${doliData.totals.valuation.toFixed(2)}</td>}
                   <td style={{ textAlign: 'right' }}>${doliData.totals.city_fee.toFixed(2)}</td>
                   {cfg.include_city_fee_split && <td style={{ textAlign: 'right' }}>${doliData.totals.city_fee_75.toFixed(2)}</td>}
@@ -531,6 +570,12 @@ export default function PermitsReportsPage({ onNavigate }) {
                   {cfg.include_plan_check && cfg.include_plan_check_split && <td style={{ textAlign: 'right' }}>${doliData.totals.plan_check_fee_75.toFixed(2)}</td>}
                   {cfg.include_surcharge && <td style={{ textAlign: 'right' }}>${doliData.totals.surcharge.toFixed(2)}</td>}
                   {cfg.include_paid && <td style={{ textAlign: 'right' }}>${doliData.totals.paid.toFixed(2)}</td>}
+                  {cfg.include_date_finaled && <td />}
+                </tr>
+                <tr style={{ fontWeight: 700, background: '#eef2ff' }}>
+                  <td colSpan={totalCols}>
+                    Total Inspector Fees (City Fee Split + Plan Check Split): ${Number(doliData.totals.total_inspector_fees ?? ((doliData.totals.city_fee_75 || 0) + (doliData.totals.plan_check_fee_75 || 0))).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </td>
                 </tr>
               </tfoot>
             </table>
@@ -542,13 +587,13 @@ export default function PermitsReportsPage({ onNavigate }) {
       <div className="card" style={{ marginTop: '1rem' }}>
         <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
           <div>
-            <h2 style={{ margin: 0 }}>Assessor Permit Summary</h2>
+            <h2 style={{ margin: 0 }}>Assessor Permit Log</h2>
             <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.84rem' }}>
-              Issued and closed permits with Parcel ID (PID), owner, work type, and declared valuation.
+              Permit log matching the assessor spreadsheet format with File Date, Status, Closed Date, Permit Type, Permit Date, Owner, Address, Project Value, Proposed Changes, and Assessment Final Date.
             </p>
           </div>
           <div className="actions">
-            <a className="btn sm primary" href={`/api/permits/reports/assessor.csv?${assessorQs}`} download="assessor-permit-summary.csv">
+            <a className="btn sm primary" href={`/api/permits/reports/assessor.csv?${assessorQs}`} download="assessor-permit-log.csv">
               Export CSV
             </a>
             <a className="btn sm" href={`/api/permits/reports/assessor.pdf?${assessorQs}`} target="_blank" rel="noreferrer">
@@ -560,7 +605,8 @@ export default function PermitsReportsPage({ onNavigate }) {
           <div className="field" style={{ minWidth: 140 }}>
             <label htmlFor="permitsreportspage-date-field">Date Field</label>
             <select id="permitsreportspage-date-field" value={assessorDateField} onChange={(e) => setAssessorDateField(e.target.value)}>
-              <option value="issued">Issued Date</option>
+              <option value="issued">Permit / Issued Date</option>
+              <option value="filed">File Date</option>
               <option value="closed">Closed Date</option>
             </select>
           </div>
@@ -572,10 +618,11 @@ export default function PermitsReportsPage({ onNavigate }) {
             <label htmlFor="permitsreportspage-to">To</label>
             <input id="permitsreportspage-to" type="date" value={assessorEnd} onChange={(e) => setAssessorEnd(e.target.value)} />
           </div>
-          <div className="field" style={{ minWidth: 140 }}>
+          <div className="field" style={{ minWidth: 160 }}>
             <label htmlFor="permitsreportspage-permit-status">Permit Status</label>
             <select id="permitsreportspage-permit-status" value={assessorStatus} onChange={(e) => setAssessorStatus(e.target.value)}>
               <option value="all">Issued &amp; Closed</option>
+              <option value="all_statuses">All Statuses (Excl. Draft)</option>
               <option value="issued">Issued Only</option>
               <option value="closed">Closed Only</option>
             </select>
@@ -590,28 +637,47 @@ export default function PermitsReportsPage({ onNavigate }) {
         ) : !assessorRows.length ? (
           <p className="muted">No permits match the selected assessor filters.</p>
         ) : (
-          <div role="region" aria-label="Assessor Permit Summary" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <table aria-label="Assessor Permit Summary">
+          <div role="region" aria-label="Assessor Permit Log" tabIndex={0} style={{ overflowX: 'auto' }}>
+            <table aria-label="Assessor Permit Log" style={{ fontSize: '.84rem' }}>
               <thead>
                 <tr>
-                  <th scope="col">Permit #</th><th scope="col">Parcel ID</th><th scope="col">Address</th><th scope="col">Owner</th>
-                  <th scope="col">Work Type</th><th scope="col">Valuation</th><th scope="col">Issued</th><th scope="col">Closed</th>
+                  <th scope="col">Permit Number</th>
+                  <th scope="col">File Date</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Closed Date</th>
+                  <th scope="col">Permit Type</th>
+                  <th scope="col">Permit Date</th>
+                  <th scope="col">Owner Name</th>
+                  <th scope="col">Owner Address</th>
+                  <th scope="col" style={{ textAlign: 'right' }}>Project Value</th>
+                  <th scope="col">Current Use Proposed Changes</th>
+                  <th scope="col">Assessment Final Date</th>
                 </tr>
               </thead>
               <tbody>
                 {assessorRows.slice(0, 25).map((r) => (
                   <tr key={r.permit_number}>
                     <td><strong>{r.permit_number}</strong></td>
-                    <td>{r.parcel_id || '—'}</td>
-                    <td>{r.property_address || '—'}</td>
-                    <td>{r.owner_name || '—'}</td>
-                    <td>{r.work_type || '—'}</td>
-                    <td>{r.estimated_value || '—'}</td>
-                    <td>{r.issued_date || '—'}</td>
+                    <td>{r.file_date || '—'}</td>
+                    <td>{r.status || '—'}</td>
                     <td>{r.closed_date || '—'}</td>
+                    <td>{r.permit_type || r.work_type || '—'}</td>
+                    <td>{r.permit_date || r.issued_date || '—'}</td>
+                    <td>{r.owner_name || '—'}</td>
+                    <td>{r.owner_address || r.property_address || '—'}</td>
+                    <td style={{ textAlign: 'right' }}>${Number(r.project_value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                    <td>{r.project_description || '—'}</td>
+                    <td>{r.assessment_final_date || '—'}</td>
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr style={{ fontWeight: 700, background: '#f8fafc' }}>
+                  <td colSpan={8}>Total Project Value ({assessorRows.length} permits)</td>
+                  <td style={{ textAlign: 'right' }}>${assessorTotalValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  <td colSpan={2} />
+                </tr>
+              </tfoot>
             </table>
             {assessorRows.length > 25 && (
               <p className="muted" style={{ fontSize: '.82rem', marginTop: '.4rem' }}>

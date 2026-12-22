@@ -494,6 +494,7 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "as_built_status": (r[38] if len(r) > 38 and r[38] else "not_required"),
             "as_built_approved_by": (r[39] if len(r) > 39 and r[39] else ""),
             "as_built_approved_at": r[40].isoformat() if len(r) > 40 and r[40] else None,
+            "assessment_final_date": r[41].isoformat() if len(r) > 41 and r[41] else None,
             "requires_as_built": bool(t_info.get("requires_as_built", False)),
             "as_built_requirements_text": t_info.get("as_built_requirements_text", ""),
             "as_built_approver_role": t_info.get("as_built_approver_role", "city_engineer"),
@@ -590,7 +591,7 @@ _PERMIT_COLS = (
     "accepted_terms, status, fee_amount, payment_status, review_notes, reviewed_by, "
     "assigned_to, created_at, updated_at, issued_at, closed_at, expires_at, "
     "permit_kind, renewed_from_id, project_name, custom_data, planning_data, contractor_id, "
-    "as_built_status, as_built_approved_by, as_built_approved_at"
+    "as_built_status, as_built_approved_by, as_built_approved_at, assessment_final_date"
 )
 
 

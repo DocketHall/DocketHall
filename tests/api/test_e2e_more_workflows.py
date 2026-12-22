@@ -1,5 +1,7 @@
 """Additional E2E workflow tests for Utilities, Forms, Subscriptions, Amending, Contractors, and RBAC."""
 from datetime import date, timedelta
+
+from app.civic_time import city_today
 import uuid
 
 
@@ -212,12 +214,7 @@ def test_custom_form_submission_export_and_close_lifecycle(admin_client, anon_cl
     assert "More playground shade" in csv_resp.text
 
     # Close the form by setting closes_at in the past
-    # The app judges closing dates by the city's calendar, which can be a day behind UTC.
-    from app.civic_time import city_today
-    from app.db import pool
-
-    with pool.connection() as conn:
-        yesterday = (city_today(conn) - timedelta(days=1)).isoformat()
+    yesterday = (city_today() - timedelta(days=1)).isoformat()
     closed = admin_client.patch(f"/api/forms/{fid}", json={"closes_at": yesterday})
     assert closed.status_code == 200
 
