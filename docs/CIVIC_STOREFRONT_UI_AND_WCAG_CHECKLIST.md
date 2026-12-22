@@ -13,7 +13,7 @@ DocketHall already shares a strong conceptual parallel with **modern storefront*
 
 However, a full codebase review across all **134 non-test JSX files** and `web/app.css` identified three major areas to address:
 
-1. **WCAG 2.1 Level A & AA Gaps:** While DocketHall has strong automated guards (`web/src/core/__tests__/a11y.test.jsx`, `axeAudit.test.jsx`, `e2e/a11y-site-audit.mjs`, and tagged PDF/UA-1 enforcement), code inspection uncovered specific Level A/AA defects—including skipped heading levels (`h1` → `h3`), duplicate `<h1>` elements on `/codification`, a duplicate `<GlobalSearchBar>` rendered on `/`, color-only calendar event chips, `< 3:1` non-text borders on interactive cards, 320px reflow overflow in `LiveVotingBoardModal`, unpaused 3-second live-region polling, inconsistent required-field labeling, and loading states missing `role="status"`.
+1. **WCAG 2.1 Level A & AA Gaps:** While DocketHall has strong automated guards (`web/src/test/rules/`, `web/src/core/__tests__/axeAudit.test.jsx`, `e2e/a11y-site-audit.mjs`, and tagged PDF/UA-1 enforcement), code inspection uncovered specific Level A/AA defects—including skipped heading levels (`h1` → `h3`), duplicate `<h1>` elements on `/codification`, a duplicate `<GlobalSearchBar>` rendered on `/`, color-only calendar event chips, `< 3:1` non-text borders on interactive cards, 320px reflow overflow in `LiveVotingBoardModal`, unpaused 3-second live-region polling, inconsistent required-field labeling, and loading states missing `role="status"`.
 2. **Cross-Application UI Inconsistencies:** DocketHall currently ships **four divergent top headers and auth experiences** (`/`, `/portal`, `/code`, `/app`), splits modals between **18 `<ModalDialog>` instances and 10 native `<dialog>` elements**, references undefined CSS badge classes (`.badge.final`, `.badge.review`) while overusing `.badge.draft` (amber warning color) for neutral metadata, leaves design-system classes in `web/app.css` unused (`.page-breadcrumb` has 0 usages; `.skeleton` has 1 usage; `.empty-state` is defined twice and used in only 3 files), and mixes custom pagination in `portal.jsx` with `<Pagination />` elsewhere.
 3. **modern storefront UX Translation & the 9-Dots Launcher:** Adopting modern storefront clean sticky top utility bar, omnipresent search, always-visible category filter chips, merchandising-grade service spec cards, pre-login "Help Me Choose" & comparison tables, sticky action bars, doormat footer, and a **9-Dots "City Services & Apps" Launcher** will unify the entire platform into a cohesive, intuitive civic storefront.
 
@@ -340,7 +340,7 @@ Implement in four self-contained phases so each PR remains easy to review and re
   ```bash
   cd web && npm test && npm run build
   ```
-  *(Extend `web/src/core/__tests__/a11y.test.jsx` to assert: zero undefined `.badge.*` classes, zero heading-level skips in public tabs, zero native `<dialog>` tags once migrated, and full keyboard/Escape coverage for `<CivicAppLauncher />` and `<AccountMenu />`.)*
+  *(Extend the rules in `web/src/test/rules/` and the tests beside each component to assert: zero undefined `.badge.*` classes, zero heading-level skips in public tabs, zero native `<dialog>` tags once migrated, and full keyboard/Escape coverage for `<CivicAppLauncher />` and `<AccountMenu />`.)*
 - [ ] **Backend & API Integration Suite (Docker + PostgreSQL):**
   ```bash
   ./scripts/test-docker.sh

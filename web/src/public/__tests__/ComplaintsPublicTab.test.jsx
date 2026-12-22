@@ -1,0 +1,98 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { reply, serveFetch, stubFetch } from '../../test/fetch.js';
+import ComplaintsPublicTab from '../ComplaintsPublicTab.jsx';
+
+let routes;
+let calls;
+const EMAIL_ERROR = { detail: [{ loc: ['body', 'email'], msg: 'value is not a valid email address', type: 'value_error' }] };
+
+beforeEach(() => {
+  routes = {
+    'GET /api/complaints/public-log': () => reply({ items: [] }),
+  };
+  calls = serveFetch(routes);
+});
+
+const sent = (key) => calls.filter((c) => c.key === key);
+
+describe('filing', () => {
+  it('311 form shows a readable validation message', async () => {
+    routes['POST /api/complaints/work-orders/public'] = () => reply(EMAIL_ERROR, 422);
+    render(<ComplaintsPublicTab onRequireAuth={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Request a City Service (311)' }));
+    fireEvent.submit(screen.getByLabelText(/Maintenance Issue/).closest('form'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/valid email address/);
+  });
+
+  it('a failed attachment is reported and retried on the same complaint', async () => {
+    let ok = false;
+    routes['POST /api/complaints/public'] = () => reply({ id: 5, complaint_number: 'COM-2026-0005', upload_token: 't' });
+    routes['POST /api/complaints/5/documents'] = () => (ok ? reply({}) : reply(null, 413));
+    render(<ComplaintsPublicTab onRequireAuth={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'File a Code Complaint' }));
+    expect(screen.getByText(/City staff review attachments before anyone else/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Specific Conduct/), { target: { value: 'Noise' } });
+    fireEvent.change(screen.getByLabelText('Latitude (optional)'), { target: { value: '45.1' } });
+    fireEvent.change(screen.getByLabelText(/Supporting Photos/), { target: { files: [new File(['x'], 'a.jpg')] } });
+    fireEvent.submit(screen.getByLabelText(/Specific Conduct/).closest('form'));
+    expect(await screen.findByText(/a\.jpg: The file was not accepted/)).toBeInTheDocument();
+    ok = true;
+    fireEvent.click(screen.getByRole('button', { name: /Try the Attachments Again/ }));
+    expect(await screen.findByText(/COM-2026-0005 filed at no cost/)).toBeInTheDocument();
+    expect(sent('POST /api/complaints/public')).toHaveLength(1);
+    expect(sent('POST /api/complaints/5/documents')[0].body.get('is_confidential')).toBe('false');
+    expect(screen.getByLabelText('Latitude (optional)')).toHaveValue('');
+  });
+});
+
+describe('complaint log', () => {
+  it('opens a linked complaint that is older than the loaded log', async () => {
+    routes['GET /api/complaints/public-lookup?number=COM-2020-0001'] = () => reply({
+      id: 1, complaint_number: 'COM-2020-0001', status: 'resolved', conduct_description: 'Old case', documents: [{ id: 2, filename: 'r.pdf' }],
+    });
+    render(<ComplaintsPublicTab onRequireAuth={() => {}} initialItemId="COM-2020-0001" onItemChange={() => {}} />);
+    await waitFor(() => expect(screen.getByRole('link', { name: /r\.pdf/ })).toHaveAttribute(
+      'href', '/api/complaints/documents/2/download?complaint_number=COM-2020-0001',
+    ));
+  });
+});
+
+describe('complaint panel focus', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+    document.title = '';
+  });
+
+  it('focuses the complaint panel and returns to the complaint on close', async () => {
+    stubFetch({
+      '/api/complaints/public-log': { items: [{ id: 5, complaint_number: 'COM-1', status: 'received', conduct_description: 'Noise' }] },
+    });
+    render(<ComplaintsPublicTab me={null} onRequireAuth={() => {}} />);
+    const trigger = await screen.findByRole('button', { name: 'COM-1' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'COM-1' })).toHaveFocus());
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'COM-1' })).toHaveFocus());
+  });
+});

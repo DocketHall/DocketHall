@@ -1,0 +1,270 @@
+import React from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiCalls, serveApi } from '../../../test/api.js';
+import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
+import PermitsReviewPage from '../PermitsReviewPage.jsx';
+
+const mockApi = vi.fn();
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/AiAssistantBar.jsx', () => ({
+  MarkdownMessage: ({ text }) => <div>{text}</div>,
+}));
+
+describe('parcel directory', () => {
+  const fail = (status, message) => Object.assign(new Error(message), { status });
+  const bodyOf = (call) => JSON.parse(call[1].body);
+  const callsTo = (path, method) => apiCalls(mockApi, method, path);
+  const serve = (routes) => serveApi(mockApi, routes);
+
+  beforeEach(() => {
+    mockApi.mockReset();
+    localStorage.clear();
+    sessionStorage.clear();
+    serve({});
+  });
+
+  it('asks again before removing a parcel that has surveys', async () => {
+    serve({
+      'GET /api/permits': [],
+      'GET /api/permits/parcels?q=': [{ id: 4, parcel_id: 'P-4' }],
+      'DELETE /api/permits/parcels/4': () => { throw fail(409, 'This parcel has 2 survey record(s), which would be deleted with it.'); },
+    });
+    render(<><ConfirmDialogHost /><PermitsReviewPage onNavigate={vi.fn()} /></>);
+    fireEvent.click(screen.getByRole('button', { name: 'Parcel Directory' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete parcel P-4' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText(/2 survey record/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Parcel and Surveys' }));
+    await waitFor(() => expect(callsTo('/api/permits/parcels/4?delete_surveys=true', 'DELETE')).toHaveLength(1));
+  });
+
+  it('leaves blank fields out when saving a parcel from the directory', async () => {
+    serve({ 'GET /api/permits': [], 'GET /api/permits/parcels?q=': [] });
+    render(<PermitsReviewPage onNavigate={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Parcel Directory' }));
+    fireEvent.change(screen.getByLabelText('Parcel ID (required)'), { target: { value: 'P-9' } });
+    fireEvent.change(screen.getByLabelText('Owner Name'), { target: { value: 'New Owner' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Parcel' }));
+    await waitFor(() => expect(callsTo('/api/permits/parcels', 'POST')).toHaveLength(1));
+    expect(bodyOf(callsTo('/api/permits/parcels', 'POST')[0])).toEqual({ parcel_id: 'P-9', owner_name: 'New Owner' });
+  });
+});
+
+describe('reviewing a permit', () => {
+  const samplePermit = {
+    id: 55,
+    permit_number: 'PRM-2026-0055',
+    permit_type_name: 'Building Permit',
+    permit_use_name: 'Residential Remodel',
+    permit_kind: 'construction',
+    status: 'submitted',
+    applicant_name: 'Jane Resident',
+    applicant_email: 'jane@example.com',
+    applicant_phone: '555-0101',
+    property_address: '742 Evergreen Terrace',
+    parcel_id: 'P-100',
+    fee_amount: '$150.00',
+    payment_status: 'unpaid',
+    assigned_to: '',
+    review_notes: '',
+    created_at: '2026-12-01T10:00:00Z',
+    workflow_steps: [],
+    inspections: [],
+    documents: [],
+    messages: [],
+    activity_log: [],
+    fee_entries: [],
+    links: [],
+  };
+
+  beforeEach(() => {
+    mockApi.mockReset();
+  });
+
+  it('reviews a submitted permit, issues it, schedules an inspection, and marks it passed', async () => {
+    let currentPermit = { ...samplePermit };
+
+    mockApi.mockImplementation(async (path, opts) => {
+      if (path === '/api/permits') return [currentPermit];
+      if (path === '/api/permits/55' && opts?.method === 'PATCH') {
+        const body = JSON.parse(opts.body);
+        currentPermit = { ...currentPermit, ...body };
+        return currentPermit;
+      }
+      if (path === '/api/permits/55/inspections' && opts?.method === 'POST') {
+        const body = JSON.parse(opts.body);
+        currentPermit = {
+          ...currentPermit,
+          inspections: [
+            {
+              id: 901,
+              inspection_type: body.inspection_type,
+              scheduled_date: body.scheduled_date || '2026-12-05',
+              requested_window: body.requested_window || '',
+              inspector: body.inspector || '',
+              result: body.result || 'scheduled',
+              notes: body.notes || '',
+              checklist: [],
+            },
+          ],
+        };
+        return currentPermit;
+      }
+      if (path === '/api/permits/55/inspections/901' && opts?.method === 'PATCH') {
+        const body = JSON.parse(opts.body);
+        currentPermit = {
+          ...currentPermit,
+          inspections: [{ ...currentPermit.inspections[0], ...body }],
+        };
+        return currentPermit;
+      }
+      if (path.includes('/api/permits/contractors/check')) return { registered: false };
+      if (path.includes('/api/permits/55/links') || path.includes('/api/permits/link-candidates')) return [];
+      return {};
+    });
+
+    render(<PermitsReviewPage onNavigate={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('PRM-2026-0055')).toBeInTheDocument();
+    });
+
+    // Open permit detail workspace
+    fireEvent.click(screen.getByRole('button', { name: 'Manage permit PRM-2026-0055' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('742 Evergreen Terrace')).toBeInTheDocument();
+    });
+
+    // Update status to issued (triggers readiness check because fee is unpaid)
+    const statusSelect = screen.getByDisplayValue('Submitted');
+    fireEvent.change(statusSelect, { target: { value: 'issued' } });
+    expect(screen.getByText(/Issuance Readiness Check/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(/Override readiness/i));
+    fireEvent.click(screen.getByRole('button', { name: /Save Review/i }));
+
+    await waitFor(() => {
+      expect(mockApi).toHaveBeenCalledWith(
+        '/api/permits/55',
+        expect.objectContaining({ method: 'PATCH' }),
+      );
+    });
+
+    // Switch to Inspections tab, schedule an inspection
+    fireEvent.click(screen.getByRole('tab', { name: /^Inspections/i }));
+    const typeInput = screen.getByPlaceholderText(/e\.g\. Footing, Framing/i);
+    fireEvent.change(typeInput, { target: { value: 'Framing' } });
+    fireEvent.click(screen.getByRole('button', { name: /Schedule Inspection/i }));
+
+    await waitFor(() => {
+      expect(mockApi).toHaveBeenCalledWith(
+        '/api/permits/55/inspections',
+        expect.objectContaining({ method: 'POST' }),
+      );
+      expect(screen.getByText('Framing')).toBeInTheDocument();
+    });
+  });
+
+  it('sends permit for review to multiple reviewers with optional message, shows Outstanding tags, and merges Workflow & Messages', async () => {
+    let currentPermit = {
+      ...samplePermit,
+      activity_log: [
+        { id: 1, action: 'Submitted', actor: 'jane', note: 'Initial application', created_at: '2026-12-01T10:00:00Z' },
+      ],
+    };
+    const staffList = [
+      { id: 10, username: 'jsmith', role: 'non_admin_staff', title: 'City Engineer', email: 'jsmith@city.gov', can_manage_permits: false },
+      { id: 11, username: 'mlee', role: 'admin_staff', title: 'City Planner', email: 'mlee@city.gov', can_manage_permits: true },
+    ];
+
+    mockApi.mockImplementation(async (path, opts) => {
+      if (path === '/api/permits') return [currentPermit];
+      if (path === '/api/permits/staff-users') return staffList;
+      if (path === '/api/permits/55/send-for-review' && opts?.method === 'POST') {
+        const body = JSON.parse(opts.body);
+        currentPermit = {
+          ...currentPermit,
+          status: 'under_review',
+          assigned_to: 'jsmith, mlee',
+          workflow_steps: [
+            {
+              id: 301,
+              permit_id: 55,
+              step_name: 'City Engineer Review',
+              department: 'City Engineer',
+              assigned_to: 'jsmith',
+              status: 'in_progress',
+              notes: body.message || '',
+            },
+            {
+              id: 302,
+              permit_id: 55,
+              step_name: 'City Planner Review',
+              department: 'City Planner',
+              assigned_to: 'mlee',
+              status: 'in_progress',
+              notes: body.message || '',
+            },
+          ],
+          messages: [
+            {
+              id: 401,
+              permit_id: 55,
+              sender_username: 'admin',
+              sender_role: 'admin',
+              is_internal: true,
+              body: `[Sent for review to City Engineer (jsmith), City Planner (mlee)]\n${body.message}`,
+              created_at: '2026-12-01T10:05:00Z',
+            },
+          ],
+        };
+        return currentPermit;
+      }
+      if (path.includes('/api/permits/contractors/check')) return { registered: false };
+      if (path.includes('/api/permits/55/links') || path.includes('/api/permits/link-candidates')) return [];
+      return {};
+    });
+
+    render(<PermitsReviewPage me={{ id: 10, username: 'jsmith' }} onNavigate={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('PRM-2026-0055')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Manage permit PRM-2026-0055' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Request Review' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Request Review' }));
+    fireEvent.click(screen.getByLabelText(/City Engineer \(jsmith\)/));
+    expect(screen.getByText(/Missing Permit Permission:/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('City Planner (mlee)'));
+    fireEvent.change(screen.getByLabelText(/Optional Message/i), { target: { value: 'Check setback' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send & Notify (2)' }));
+
+    await waitFor(() => {
+      expect(mockApi).toHaveBeenCalledWith(
+        '/api/permits/55/send-for-review',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ user_ids: [10, 11], message: 'Check setback' }),
+        }),
+      );
+      expect(screen.getAllByText('Outstanding: City Engineer (jsmith)').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('Outstanding: City Planner (mlee)').length).toBeGreaterThanOrEqual(1);
+    });
+
+    // Merged Workflow & Messages tab shows both workflow step, message, and All Activity toggle
+    fireEvent.click(screen.getByRole('tab', { name: /^Workflow & Messages/i }));
+    await waitFor(() => {
+      expect(screen.getAllByText('City Engineer Review').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(/Check setback/).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole('button', { name: /^All Activity/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^All Activity/i }));
+    expect(screen.getByText(/Initial application/)).toBeInTheDocument();
+  });
+});

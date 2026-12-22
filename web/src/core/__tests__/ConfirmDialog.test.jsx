@@ -1,0 +1,85 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { confirmAction, useConfirmDialog } from '../ConfirmDialog.jsx';
+import { ToastProvider } from '../toast.jsx';
+
+function ConfirmHarness({ onResult }) {
+  const { askConfirm, confirmDialog } = useConfirmDialog();
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={async () => {
+          const val = await askConfirm({
+            title: 'Save as Template',
+            promptLabel: 'Template name',
+            promptDefault: 'Council Template',
+            confirmLabel: 'Save Template',
+          });
+          onResult(val);
+        }}
+      >
+        Open Prompt
+      </button>
+      {confirmDialog}
+    </div>
+  );
+}
+
+describe('ConfirmDialog', () => {
+  it('useConfirmDialog renders accessible prompt modal and resolves submitted value', async () => {
+    const onResult = vi.fn();
+    render(<ConfirmHarness onResult={onResult} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open Prompt' }));
+    expect(screen.getByRole('dialog', { name: 'Save as Template' })).toBeInTheDocument();
+
+    const input = screen.getByLabelText('Template name');
+    fireEvent.change(input, { target: { value: 'Regular Meeting Template' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+
+    await waitFor(() => {
+      expect(onResult).toHaveBeenCalledWith('Regular Meeting Template');
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('confirmAction renders accessible modal via ConfirmDialogHost inside ToastProvider', async () => {
+    render(
+      <ToastProvider>
+        <div>App content</div>
+      </ToastProvider>,
+    );
+    let pending;
+    act(() => {
+      pending = confirmAction('Delete item "Test"?');
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Delete item "Test"?' });
+    expect(dialog).toHaveTextContent('This cannot be undone.');
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await expect(pending).resolves.toBe(false);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+});
