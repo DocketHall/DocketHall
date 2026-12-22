@@ -177,3 +177,49 @@ class FeesTests(unittest.TestCase):
             self.assertEqual(res["skipped_existing"], 1)
             self.assertEqual(res["emailed"], 0)
             email_mock.assert_not_called()
+
+
+def _fee_lines(permit):
+    return {e["description"]: e["amount_cents"] for e in permit["fee_entries"] if e["entry_type"] == "fee"}
+
+
+def test_calculator_replaces_the_base_fee_and_earlier_calculations(admin_client):
+    created = admin_client.post(
+        "/api/permits/admin/types",
+        json={"name": "Calculator Priced", "pricing_mode": "fixed_instant", "base_fee_cents": 5000},
+    )
+    assert created.status_code == 201, created.text
+    type_id = created.json()["id"]
+    use = admin_client.post("/api/permits/admin/uses", json={"permit_type_id": type_id, "name": "Deck"})
+    assert use.status_code == 201, use.text
+    permit = admin_client.post("/api/permits", json={
+        "permit_type_id": type_id,
+        "permit_use_id": use.json()["id"],
+        "applicant_name": "Calculator Tester",
+        "property_address": "100 Main St",
+        "accepted_terms": True,
+    }).json()
+    pid = permit["id"]
+    base_name = f"{permit['permit_type_name']} Base Fee"
+    assert base_name in _fee_lines(permit)
+    hand_entered = {"entry_type": "fee", "description": "Consultant review", "amount_dollars": 40}
+    assert admin_client.post(f"/api/permits/{pid}/fees", json=hand_entered).status_code == 201
+    paid = {"entry_type": "payment", "description": "Check", "amount_dollars": permit["fee_entries"][0]["amount_cents"] / 100}
+    assert admin_client.post(f"/api/permits/{pid}/fees", json=paid).status_code == 201
+
+    for valuation in (20000, 8000):
+        res = admin_client.post(f"/api/permits/{pid}/fees/calculate", json={
+            "valuation_dollars": valuation, "plan_review_pct": 65, "add_to_ledger": True,
+        })
+        assert res.status_code == 200, res.text
+
+    updated = res.json()
+    lines = _fee_lines(updated)
+    assert base_name not in lines
+    assert lines["Consultant review"] == 4000
+    calculated = [d for d in lines if d.startswith("Calculated Permit Fee")]
+    assert calculated == ["Calculated Permit Fee (Valuation $8,000)"]
+    assert len([d for d in lines if d.startswith("Plan Review Fee")]) == 1
+    summary = updated["fee_summary"]
+    assert summary["fees_assessed_cents"] == sum(lines.values())
+    assert summary["balance_due_cents"] == sum(lines.values()) - round(paid["amount_dollars"] * 100)
