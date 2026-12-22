@@ -255,3 +255,40 @@ def test_an_address_registered_a_moment_earlier_is_not_taken_over(creating, anon
         lambda: creating.sign_in(anon_client, email="pat@example.com"),
     )
     sent_away(anon_client, res, "email_conflict")
+
+
+def test_a_sign_in_page_opened_by_someone_else_does_not_sign_this_browser_in(linking, anon_client):
+    asked = linking.start(browser())
+    link = {"params": {"code": "c", "state": asked["state"]}, "follow_redirects": False}
+    assert anon_client.get("/api/auth/o365/callback", **link).status_code == 400
+    linking.start(anon_client)  # even while this browser is signing in itself
+    assert anon_client.get("/api/auth/o365/callback", **link).status_code == 400
+    assert linking.forms == []  # Microsoft was not even asked
+
+
+def test_accounts_of_any_organization_are_linked_only_from_the_listed_domains(admin_client, microsoft, anon_client):
+    pat = make_user(email="pat@oakridge.example", email_verified=True)
+    turn_on(admin_client, tenant_id="organizations", allowed_domains="", auto_provision=False)
+    claims = {"email": pat["email"], "email_verified": True}
+    microsoft.sign_in(anon_client, **claims)
+    assert signed_in_as(anon_client) is None
+    turn_on(admin_client, tenant_id="organizations", allowed_domains="oakridge.example", auto_provision=False)
+    microsoft.sign_in(anon_client, **claims)
+    assert signed_in_as(anon_client) == pat["username"]
+
+
+def test_personal_microsoft_accounts_are_not_an_organization(admin_client, microsoft, anon_client):
+    pat = make_user(email="pat@oakridge.example", email_verified=True)
+    personal = "9188040d-6c67-4c5b-b112-36a304b66dad"
+    turn_on(admin_client, tenant_id="organizations", allowed_domains="oakridge.example", auto_provision=False)
+    microsoft.sign_in(anon_client, email=pat["email"], email_verified=True, tid=personal,
+                      iss=f"https://login.microsoftonline.com/{personal}/v2.0")
+    assert signed_in_as(anon_client) is None
+
+
+def test_an_oversized_answer_from_microsoft_is_refused(linking, anon_client, monkeypatch):
+    make_user(email="pat@oakridge.example", email_verified=True)
+    monkeypatch.setattr("app.sso._MAX_OIDC_RESP_BYTES", 50)
+    res = linking.sign_in(anon_client, email="pat@oakridge.example", email_verified=True)
+    assert res.status_code == 401
+    assert signed_in_as(anon_client) is None
