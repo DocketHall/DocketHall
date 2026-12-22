@@ -33,7 +33,7 @@ Explore the full **[Feature Tour with Screenshots](docs/FEATURES.md)**, or jump 
 | **City Code** | Chapter/section tree editor, bulk PDF/URL codification studio, clickable `§` cross-references, revision history, compiled Full-Code PDF |
 | **Public Records & FOIA** | Contracts, resolutions & ordinances repository, expiration alerts, agenda-to-archive promotion, online FOIA / Data Practices request workflow |
 | **Complaints, 311 & Work Orders** | Confidential/anonymous complaint intake, investigation workbench, reinspection & NOV queue, 311 Public Works work orders |
-| **Communications & Calendar** | City blog + RSS, public notices/bids/jobs, custom pages, dynamic forms & polls, city directory & FAQs, facility reservations & `.ics` feeds |
+| **Communications & Calendar** | City blog + RSS, public notices/bids/jobs, custom pages, dynamic forms & polls, city directory & FAQs, facility reservations, pick-a-spot sales from a diagram & `.ics` feeds |
 | **Utilities & Citations** | Water/sewer/trash utility billing, municipal code/parking citations, online payments, and hearing/contest requests |
 
 | Council Agendas & Packets | Permits Review Queue | Searchable City Code |

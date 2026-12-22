@@ -25,6 +25,7 @@ const ITEM_LABELS = {
   permit: 'Permit',
   reservation: 'Facility reservation',
   program_registration: 'Program registration',
+  spot_order: 'Spot reservation',
 };
 
 /** Online payments that were received but could not be credited, with a way to settle each. */

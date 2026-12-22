@@ -1,0 +1,289 @@
+"""API tests for pick-a-spot reservations: layout, holds, payment, permits, refunds and counter sales."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import time
+import uuid
+
+import pytest
+
+WEBHOOK_SECRET = "whsec_spots"
+
+
+@pytest.fixture()
+def stripe_calls(monkeypatch):
+    """Turn online payments on and record what would have been sent to Stripe."""
+    from app import payments
+    from app.payments import stripe_routes
+
+    calls: list[tuple] = []
+
+    def fake(method, path, secret_key, form_data=None, idempotency_key=""):
+        calls.append((method, path, form_data or {}, idempotency_key))
+        if method == "GET":
+            return {"payment_intent": "pi_test_1"}
+        if path == "/v1/refunds":
+            return {"id": "re_test_1"}
+        return {"id": "cs_test_abc", "url": "https://checkout.stripe.com/c/pay/cs_test_abc"}
+
+    monkeypatch.setattr(payments, "_get_active_stripe_secrets", lambda: ("sk_test_1", WEBHOOK_SECRET, "usd"))
+    monkeypatch.setattr(stripe_routes, "_get_active_stripe_secrets", lambda: ("sk_test_1", WEBHOOK_SECRET, "usd"))
+    monkeypatch.setattr(payments, "_stripe_request", fake)
+    monkeypatch.setattr(stripe_routes, "get_app_base_url", lambda *a, **k: "https://city.example")
+    return calls
+
+
+def _setup(admin_client, **period_overrides):
+    tag = uuid.uuid4().hex[:6]
+    ptype = admin_client.post(
+        "/api/permits/admin/types",
+        json={"name": f"Storage {tag}", "kind": "annual_license", "expiration_rule": "calendar_year"},
+    )
+    assert ptype.status_code == 201, ptype.text
+    created = admin_client.post(
+        "/api/calendar/spots/maps", json={"name": f"Harbor {tag}", "permit_type_id": ptype.json()["id"]}
+    )
+    assert created.status_code == 201, created.text
+    map_id = created.json()["id"]
+    layout = admin_client.post(
+        f"/api/calendar/spots/maps/{map_id}/groups", json={"label": "North", "rows": 2, "cols": 2}
+    )
+    assert layout.status_code == 201, layout.text
+    spots = {s["label"]: s["id"] for s in layout.json()["groups"][0]["spots"]}
+    body = {
+        "name": f"2031 season {tag}",
+        "sales_open_at": "2020-03-01T08:00",
+        "starts_at": "2031-04-01T00:00",
+        "ends_at": "2031-10-31T23:59",
+        "price_cents": 4000,
+        "map_ids": [map_id],
+        "fields": [{"key": "color", "label": "Color", "required": True}],
+        "waiver_text": "I accept the rules.",
+        "address_required": True,
+        "attachment_required": True,
+        "attachment_label": "Proof of residency",
+    }
+    body.update(period_overrides)
+    period = admin_client.post("/api/calendar/spots/periods", json=body)
+    assert period.status_code == 201, period.text
+    return map_id, period.json()["id"], spots
+
+
+def _hold(client, period_id, spot_ids, email=None):
+    return client.post(
+        "/api/calendar/spots/public/orders",
+        json={
+            "period_id": period_id,
+            "spot_ids": spot_ids,
+            "name": "Pat Doe",
+            "email": email or f"{uuid.uuid4().hex[:8]}@example.com",
+        },
+    )
+
+
+def _details(client, order, *, file=True, color="red", accepted=True):
+    payload = {
+        "address": "1 Main St",
+        "waiver_accepted": accepted,
+        "answers": {str(b["id"]): {"color": color} for b in order["bookings"]},
+    }
+    return client.post(
+        f"/api/calendar/spots/public/orders/{order['order_number']}/details",
+        data={"payload": json.dumps(payload)},
+        files={"file": ("proof.pdf", b"%PDF-1.4 proof", "application/pdf")} if file else None,
+    )
+
+
+def _pay(client, order, amount=None, session_id=None):
+    payload = json.dumps(
+        {
+            "type": "checkout.session.completed",
+            "data": {
+                "object": {
+                    "id": session_id or f"cs_test_{uuid.uuid4().hex}",
+                    "payment_status": "paid",
+                    "amount_total": amount if amount is not None else order["total_cents"],
+                    "currency": "usd",
+                    "metadata": {"item_type": "spot_order", "item_id": str(order["id"])},
+                }
+            },
+        }
+    ).encode()
+    ts = str(int(time.time()))
+    sig = hmac.new(WEBHOOK_SECRET.encode(), f"{ts}.".encode() + payload, hashlib.sha256).hexdigest()
+    return client.post("/api/payments/webhook", content=payload, headers={"stripe-signature": f"t={ts},v1={sig}"})
+
+
+def _states(client, period_id, map_id):
+    res = client.get(f"/api/calendar/spots/public/periods/{period_id}/maps/{map_id}")
+    assert res.status_code == 200, res.text
+    return {s["label"]: s["state"] for g in res.json()["groups"] for s in g["spots"]}
+
+
+def _staff_orders(admin_client, period_id):
+    return admin_client.get(f"/api/calendar/spots/orders?period_id={period_id}").json()
+
+
+def test_staff_routes_require_the_calendar_permission(applicant_client, anon_client):
+    for path in ("/api/calendar/spots/maps", "/api/calendar/spots/periods", "/api/calendar/spots/orders?period_id=1"):
+        assert anon_client.get(path).status_code == 401
+        assert applicant_client.get(path).status_code == 403
+    assert applicant_client.get("/api/calendar/spots/orders/1/attachment").status_code == 403
+    assert applicant_client.post("/api/calendar/spots/bookings/1/cancel", json={}).status_code == 403
+
+
+def test_layout_numbers_spots_and_rejects_duplicates(admin_client):
+    map_id, _, spots = _setup(admin_client)
+    assert list(spots) == ["1", "2", "3", "4"]
+    clash = admin_client.post(f"/api/calendar/spots/maps/{map_id}/groups", json={"rows": 1, "cols": 2})
+    assert clash.status_code == 409
+    more = admin_client.post(f"/api/calendar/spots/maps/{map_id}/groups", json={"rows": 1, "cols": 2, "first_number": 5})
+    assert more.status_code == 201
+
+
+def test_hold_pay_and_permit_that_expires_with_the_season(admin_client, anon_client, stripe_calls):
+    map_id, period_id, spots = _setup(admin_client)
+    held = _hold(anon_client, period_id, [spots["1"], spots["2"]])
+    assert held.status_code == 201, held.text
+    order = held.json()
+    assert order["total_cents"] == 8000
+    assert _states(anon_client, period_id, map_id) == {"1": "taken", "2": "taken", "3": "open", "4": "open"}
+    assert _hold(anon_client, period_id, [spots["2"], spots["3"]]).status_code == 409
+    assert _states(anon_client, period_id, map_id)["3"] == "open", "a failed hold must not keep any spot"
+
+    checkout = {"item_type": "spot_order", "item_id": order["id"], "reference_number": order["order_number"]}
+    assert anon_client.post("/api/payments/checkout", json=checkout).status_code == 400
+    assert _details(anon_client, order, file=False).status_code == 400
+    assert _details(anon_client, order, accepted=False).status_code == 400
+    assert _details(anon_client, order, color="").status_code == 400
+    assert _details(anon_client, order).status_code == 200
+    wrong = dict(checkout, reference_number="SPT-2031-WRONG")
+    assert anon_client.post("/api/payments/checkout", json=wrong).status_code == 404
+    started = anon_client.post("/api/payments/checkout", json=checkout)
+    assert started.status_code == 200, started.text
+    form = stripe_calls[-1][2]
+    assert form["line_items[0][price_data][unit_amount]"] == "8000"
+    assert 30 * 60 < int(form["expires_at"]) - time.time() <= 32 * 60
+
+    session_id = f"cs_test_{uuid.uuid4().hex}"
+    assert _pay(anon_client, order, session_id=session_id).status_code == 200
+    assert _pay(anon_client, order, session_id=session_id).status_code == 200
+    [saved] = _staff_orders(admin_client, period_id)
+    assert (saved["status"], saved["payment_status"], saved["has_attachment"]) == ("confirmed", "paid", True)
+    permit_ids = [b["permit_id"] for b in saved["bookings"]]
+    assert all(permit_ids) and len(set(permit_ids)) == 2
+    permit = admin_client.get(f"/api/permits/{permit_ids[0]}").json()
+    assert permit["status"] == "issued"
+    assert str(permit["expires_at"]).startswith("2031-10-31")
+    proof = admin_client.get(f"/api/calendar/spots/orders/{saved['id']}/attachment")
+    assert proof.status_code == 200 and proof.content == b"%PDF-1.4 proof"
+    public = anon_client.get(f"/api/calendar/spots/public/periods/{period_id}/maps/{map_id}").text
+    assert "Pat Doe" not in public
+
+
+def test_expired_hold_frees_the_spot_and_a_late_payment_is_held_for_staff(admin_client, anon_client, stripe_calls):
+    from app.db import pool
+
+    map_id, period_id, spots = _setup(admin_client)
+    first = _hold(anon_client, period_id, [spots["1"]]).json()
+    with pool.connection() as conn:
+        conn.execute("UPDATE spot_orders SET hold_expires_at = now() - interval '1 minute' WHERE id = %s", (first["id"],))
+    assert _states(anon_client, period_id, map_id)["1"] == "open"
+    second = _hold(anon_client, period_id, [spots["1"]])
+    assert second.status_code == 201
+    assert _pay(anon_client, first).status_code == 200
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT reason FROM unapplied_payments WHERE item_type = 'spot_order' AND item_id = %s", (first["id"],)
+        ).fetchone()
+    assert row and "taken" in row[0]
+
+
+def test_release_and_hold_limit(admin_client, anon_client, stripe_calls):
+    map_id, period_id, spots = _setup(admin_client)
+    email = f"{uuid.uuid4().hex[:8]}@example.com"
+    orders = [_hold(anon_client, period_id, [spots[n]], email).json() for n in ("1", "2", "3")]
+    assert _hold(anon_client, period_id, [spots["4"]], email).status_code == 429
+    released = anon_client.delete(f"/api/calendar/spots/public/orders/{orders[0]['order_number']}")
+    assert released.status_code == 200
+    assert _states(anon_client, period_id, map_id)["1"] == "open"
+
+
+def test_sales_that_have_not_opened_refuse_holds(admin_client, anon_client, stripe_calls):
+    _, period_id, spots = _setup(admin_client, sales_open_at="2030-03-01T08:00")
+    assert _hold(anon_client, period_id, [spots["1"]]).status_code == 409
+
+
+def test_online_holds_are_refused_when_payments_are_off(admin_client, anon_client):
+    _, period_id, spots = _setup(admin_client)
+    assert _hold(anon_client, period_id, [spots["1"]]).status_code == 400
+
+
+def test_counter_sale_then_cancel_with_refund(admin_client, anon_client):
+    map_id, period_id, spots = _setup(admin_client)
+    body = {
+        "period_id": period_id,
+        "spot_ids": [spots["4"]],
+        "name": "Walk In",
+        "address": "2 Side St",
+        "payment_method": "check",
+        "answers": {str(spots["4"]): {"color": "blue"}},
+    }
+    assert admin_client.post("/api/calendar/spots/orders", json=body).status_code == 400
+    body["application_received"] = True
+    assert admin_client.post("/api/calendar/spots/orders", json=body).status_code == 400
+    body["payment_ref"] = "1042"
+    sold = admin_client.post("/api/calendar/spots/orders", json=body)
+    assert sold.status_code == 201, sold.text
+    [booking] = sold.json()["bookings"]
+    assert _states(anon_client, period_id, map_id)["4"] == "taken"
+
+    tagged = admin_client.patch(f"/api/calendar/spots/bookings/{booking['id']}", json={"tag_number": "S-77"})
+    assert tagged.status_code == 200
+    assert admin_client.delete(f"/api/calendar/spots/maps/{map_id}").status_code == 409
+
+    url = f"/api/calendar/spots/bookings/{booking['id']}/cancel"
+    assert admin_client.post(url, json={"refund": True}).status_code == 400
+    cancelled = admin_client.post(url, json={"refund": True, "refund_ref": "2001"})
+    assert cancelled.status_code == 200, cancelled.text
+    assert cancelled.json()["payment_status"] == "refunded"
+    assert _states(anon_client, period_id, map_id)["4"] == "open"
+    assert admin_client.get(f"/api/permits/{booking['permit_id']}").json()["status"] == "revoked"
+    assert admin_client.post(url, json={}).status_code == 409
+
+
+def test_card_refund_goes_to_stripe_once(admin_client, anon_client, stripe_calls):
+    _, period_id, spots = _setup(admin_client)
+    order = _hold(anon_client, period_id, [spots["1"], spots["2"]]).json()
+    _details(anon_client, order)
+    _pay(anon_client, order)
+    [saved] = _staff_orders(admin_client, period_id)
+    booking = saved["bookings"][0]
+    done = admin_client.post(f"/api/calendar/spots/bookings/{booking['id']}/cancel", json={"refund": True})
+    assert done.status_code == 200, done.text
+    assert (done.json()["status"], done.json()["payment_status"]) == ("confirmed", "partial_refund")
+    refunds = [c for c in stripe_calls if c[1] == "/v1/refunds"]
+    assert len(refunds) == 1
+    assert refunds[0][2] == {"payment_intent": "pi_test_1", "amount": "4000"}
+    assert refunds[0][3].endswith(f"-{booking['id']}")
+
+
+def test_copy_moves_a_period_one_year_and_leaves_it_off(admin_client):
+    _, period_id, _ = _setup(admin_client)
+    copied = admin_client.post(f"/api/calendar/spots/periods/{period_id}/copy")
+    assert copied.status_code == 201, copied.text
+    body = copied.json()
+    assert body["starts_at"] == "2032-04-01T00:00"
+    assert body["name"].startswith("2032 season")
+    assert body["is_active"] is False
+
+
+def test_abandoned_holds_do_not_block_deletion(admin_client, anon_client, stripe_calls):
+    map_id, period_id, spots = _setup(admin_client)
+    order = _hold(anon_client, period_id, [spots["1"]]).json()
+    assert admin_client.delete(f"/api/calendar/spots/maps/{map_id}").status_code == 409
+    anon_client.delete(f"/api/calendar/spots/public/orders/{order['order_number']}")
+    assert admin_client.delete(f"/api/calendar/spots/periods/{period_id}").status_code == 200
+    assert admin_client.delete(f"/api/calendar/spots/maps/{map_id}").status_code == 200

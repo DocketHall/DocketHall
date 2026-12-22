@@ -111,6 +111,13 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/calendar/programs/public"),
     ("GET", "/api/calendar/programs/registrations/public-lookup"),
     ("POST", "/api/calendar/programs/{program_id}/register"),
+    # Public spot reservations (the unguessable order number is the credential)
+    ("GET", "/api/calendar/spots/public"),
+    ("GET", "/api/calendar/spots/public/periods/{period_id}/maps/{map_id}"),
+    ("POST", "/api/calendar/spots/public/orders"),
+    ("GET", "/api/calendar/spots/public/orders/{order_number}"),
+    ("DELETE", "/api/calendar/spots/public/orders/{order_number}"),
+    ("POST", "/api/calendar/spots/public/orders/{order_number}/details"),
     # Public Codification
     ("GET", "/api/codification/public"),
     ("GET", "/api/codification/public/full.pdf"),
@@ -189,6 +196,7 @@ _MOUNT_PREFIX_BY_PKG = {
 }
 _FILE_PREFIX_OVERRIDE = {
     "calendar_programs.py": "/api/calendar",
+    "spots_routes.py": "/api/calendar/spots",
     "pdf_remediate.py": "/api/pdf",
 }
 

@@ -1,0 +1,232 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import SpotDiagram, { formatCents } from '../../core/SpotDiagram.jsx';
+import { api } from '../../core/api.js';
+import { useToast } from '../../core/toast.jsx';
+
+const BASE = '/api/calendar/spots';
+const EMPTY_SALE = { name: '', email: '', phone: '', address: '', payment_method: 'check', payment_ref: '', application_received: false };
+
+export default function SpotOrdersPanel({ maps, periods }) {
+  const showToast = useToast();
+  const [periodId, setPeriodId] = useState(() => String((periods.find((p) => p.on_sale) || periods[0])?.id || ''));
+  const [mapId, setMapId] = useState('');
+  const [orders, setOrders] = useState([]);
+  const [loadError, setLoadError] = useState('');
+  const [picked, setPicked] = useState(() => new Set());
+  const [sale, setSale] = useState(EMPTY_SALE);
+  const [answers, setAnswers] = useState({});
+  const [refundRef, setRefundRef] = useState('');
+  const [busy, setBusy] = useState(false);
+  const seq = useRef(0);
+
+  const period = periods.find((p) => String(p.id) === periodId) || null;
+  const periodMaps = maps.filter((m) => period?.map_ids.includes(m.id));
+  const current = periodMaps.find((m) => String(m.id) === mapId) || periodMaps[0] || null;
+
+  const load = useCallback(() => {
+    if (!periodId) return Promise.resolve();
+    const mine = ++seq.current;
+    return api(`${BASE}/orders?period_id=${periodId}&limit=2000`)
+      .then((d) => { if (mine === seq.current) { setOrders(d); setLoadError(''); } })
+      .catch((err) => { if (mine === seq.current) { setOrders([]); setLoadError(err.message); } });
+  }, [periodId]);
+
+  useEffect(() => { setOrders([]); setPicked(new Set()); load(); }, [load]);
+
+  if (!period) return <div className="card"><p className="muted" style={{ margin: 0 }}>Add a map, then a season or show, to start taking reservations.</p></div>;
+
+  const holders = new Map();
+  for (const o of orders) {
+    for (const b of o.bookings) {
+      if (b.status === 'confirmed' || b.status === 'held') holders.set(b.spot_id, { order: o, booking: b });
+    }
+  }
+  const spotLabels = new Map(maps.flatMap((m) => m.groups.flatMap((g) => g.spots.map((s) => [s.id, `${m.name} ${s.label}`]))));
+  const rows = orders.flatMap((o) => o.bookings.map((b) => ({ o, b })));
+
+  async function run(action, done) {
+    setBusy(true);
+    try {
+      await action();
+      showToast(done);
+      await load();
+      return true;
+    } catch (err) {
+      showToast(err.message, true);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sell(e) {
+    e.preventDefault();
+    const ok = await run(() => api(`${BASE}/orders`, {
+      method: 'POST',
+      body: { ...sale, period_id: period.id, spot_ids: [...picked], answers },
+    }), 'Reservation recorded');
+    if (ok) {
+      setSale(EMPTY_SALE);
+      setPicked(new Set());
+      setAnswers({});
+    }
+  }
+
+  async function cancel(o, b, refund) {
+    const how = o.payment_method === 'stripe' ? 'to the card' : `by ${o.payment_method}`;
+    const message = refund
+      ? `Cancel spot ${b.spot_label} for ${o.buyer_name} and refund ${formatCents(b.price_cents)} ${how}?`
+      : `Cancel spot ${b.spot_label} for ${o.buyer_name} without a refund?`;
+    if (await confirmAction(message)) {
+      await run(() => api(`${BASE}/bookings/${b.id}/cancel`, { method: 'POST', body: { refund, refund_ref: refundRef } }), 'Cancelled');
+    }
+  }
+
+  const text = (key, label, props = {}) => (
+    <div className="field">
+      <label htmlFor={`spot-sale-${key}`}>{label}</label>
+      <input id={`spot-sale-${key}`} value={sale[key]} onChange={(e) => setSale({ ...sale, [key]: e.target.value })} {...props} />
+    </div>
+  );
+
+  return (
+    <>
+      <div className="card">
+        <div className="row">
+          <div className="field">
+            <label htmlFor="spot-orders-period">Season or show</label>
+            <select id="spot-orders-period" value={periodId} onChange={(e) => setPeriodId(e.target.value)}>
+              {periods.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </div>
+          {current && (
+            <div className="field">
+              <label htmlFor="spot-orders-map">Map</label>
+              <select id="spot-orders-map" value={current.id} onChange={(e) => setMapId(e.target.value)}>
+                {periodMaps.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </div>
+          )}
+        </div>
+        {loadError && <div role="alert" className="error-msg">{loadError}</div>}
+        {current && (
+          <>
+            <p className="muted">Select open spots to record a paper application.</p>
+            <SpotDiagram
+              groups={current.groups}
+              selected={picked}
+              describe={(s) => {
+                const held = holders.get(s.id);
+                if (held) return { text: held.order.buyer_name, kind: 'taken', disabled: true };
+                if (s.is_blocked) return { text: 'blocked', kind: 'unavailable', disabled: true };
+                return { text: 'open', kind: 'open' };
+              }}
+              onPick={(s) => setPicked((prev) => {
+                const next = new Set(prev);
+                if (!next.delete(s.id)) next.add(s.id);
+                return next;
+              })}
+            />
+          </>
+        )}
+      </div>
+
+      {picked.size > 0 && (
+        <div className="card">
+          <h2>Record a paper application</h2>
+          <form onSubmit={sell}>
+            <div className="row">
+              {text('name', 'Applicant name', { required: true, maxLength: 200 })}
+              {text('email', 'Email', { type: 'email', maxLength: 320 })}
+              {text('phone', 'Phone', { maxLength: 128 })}
+              {text('address', 'Address', { maxLength: 256 })}
+              <div className="field">
+                <label htmlFor="spot-sale-method">Paid by</label>
+                <select id="spot-sale-method" value={sale.payment_method} onChange={(e) => setSale({ ...sale, payment_method: e.target.value })}>
+                  <option value="check">Check</option>
+                  <option value="cash">Cash</option>
+                </select>
+              </div>
+              {text('payment_ref', sale.payment_method === 'check' ? 'Check number' : 'Receipt number', { required: sale.payment_method === 'check', maxLength: 128 })}
+            </div>
+            {[...picked].map((id) => period.fields.length > 0 && (
+              <fieldset key={id}>
+                <legend>{spotLabels.get(id)}</legend>
+                <div className="row">
+                  {period.fields.map((f) => (
+                    <div className="field" key={f.key}>
+                      <label htmlFor={`spot-a-${id}-${f.key}`}>{f.label}</label>
+                      <input id={`spot-a-${id}-${f.key}`} required={f.required} maxLength={128} list={f.type === 'select' ? `spot-l-${f.key}` : undefined} value={answers[id]?.[f.key] || ''} onChange={(e) => { const { value } = e.target; setAnswers((a) => ({ ...a, [id]: { ...a[id], [f.key]: value } })); }} />
+                      {f.type === 'select' && <datalist id={`spot-l-${f.key}`}>{f.options.map((o) => <option key={o} value={o} />)}</datalist>}
+                    </div>
+                  ))}
+                </div>
+              </fieldset>
+            ))}
+            <label>
+              <input type="checkbox" required checked={sale.application_received} onChange={(e) => setSale({ ...sale, application_received: e.target.checked })} /> The signed application and the payment are both in hand
+            </label>
+            <div><button type="submit" className="btn primary" disabled={busy}>Record {picked.size} {picked.size === 1 ? 'spot' : 'spots'}</button></div>
+          </form>
+        </div>
+      )}
+
+      <div className="card">
+        <h2>Reservations</h2>
+        <div className="field">
+          <label htmlFor="spot-refund-ref">Refund check number (needed to refund a check or cash payment)</label>
+          <input id="spot-refund-ref" maxLength={128} value={refundRef} onChange={(e) => setRefundRef(e.target.value)} />
+        </div>
+        {!rows.length ? <p className="muted">No reservations yet.</p> : (
+          <div role="region" aria-label="Spot reservations" tabIndex={0} style={{ overflowX: 'auto' }}>
+            <table aria-label="Spot reservations">
+              <thead><tr><th scope="col">Spot</th><th scope="col">Holder</th><th scope="col">Details</th><th scope="col">Payment</th><th scope="col">Sticker / ticket #</th><th scope="col">Actions</th></tr></thead>
+              <tbody>
+                {rows.map(({ o, b }) => (
+                  <tr key={b.id}>
+                    <td><strong>{b.map_name} {b.spot_label}</strong><div className="muted">{b.status}</div></td>
+                    <td>{o.buyer_name}<div className="muted">{o.buyer_email} {o.buyer_phone}</div><div className="muted">{o.buyer_address}</div></td>
+                    <td>
+                      {Object.entries(b.answers).filter(([, v]) => v).map(([k, v]) => <div key={k} className="muted">{period.fields.find((f) => f.key === k)?.label || k}: {v}</div>)}
+                      {o.has_attachment && <a href={`${BASE}/orders/${o.id}/attachment`}>Download {o.attachment_name}</a>}
+                    </td>
+                    <td>{o.payment_status}<div className="muted">{o.payment_method} {o.payment_method === 'stripe' ? '' : o.payment_ref}</div></td>
+                    <td>
+                      <input aria-label={`Sticker or ticket number for spot ${b.spot_label}`} defaultValue={b.tag_number} maxLength={128} style={{ width: '7rem' }} onBlur={(e) => { if (e.target.value.trim() !== b.tag_number) run(() => api(`${BASE}/bookings/${b.id}`, { method: 'PATCH', body: { tag_number: e.target.value } }), 'Number saved'); }} />
+                    </td>
+                    <td>
+                      {b.status === 'confirmed' && (
+                        <>
+                          <button type="button" className="btn sm danger" disabled={busy} aria-label={`Cancel and refund spot ${b.spot_label}`} onClick={() => cancel(o, b, true)}>Cancel &amp; refund</button>{' '}
+                          <button type="button" className="btn sm" disabled={busy} aria-label={`Cancel spot ${b.spot_label} without refund`} onClick={() => cancel(o, b, false)}>Cancel only</button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

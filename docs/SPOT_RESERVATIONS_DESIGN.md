@@ -1,0 +1,111 @@
+# Spot reservations: design
+
+Status: built. Staff screens are under Calendar & Rentals → Pick-a-Spot.
+
+## Goal
+
+A resident picks a particular numbered thing from a diagram, pays for it, and
+holds it for a period. The same code serves boat rack slots, picnic pavilions
+and concert seats. What differs between cities is data, not code.
+
+## Model
+
+| Table | One row is | Holds |
+|---|---|---|
+| `spot_maps` | A diagram (a beach, a park, a venue) | Name, description, linked permit type (optional), active flag |
+| `spot_groups` | A rack, area or section | Label, diagram row and column, price override |
+| `spots` | One bookable thing | Label, row and column in its group, blocked flag |
+| `spot_periods` | What is on sale | Sales open, use starts, use ends, price, hold minutes, application fields, waiver text, attachment required |
+| `spot_orders` | One checkout | Contact details, total, payment status, hold expiry |
+| `spot_bookings` | One spot for one period | Order, answers to the application fields, sticker or ticket number, status, permit (optional) |
+
+- A period attaches to one or more maps.
+- A season, a day, a time slot and a single show are all periods with a start
+  and an end.
+- Spot labels are unique within a map, not across maps.
+- An exclusion constraint (`btree_gist`) on spot and time range stops two
+  active bookings of one spot from overlapping.
+
+## Public flow
+
+1. Choose a map and period. Each spot shows as open or taken. No names are
+   shown.
+2. Select one or more spots. There is no built-in limit.
+3. Checkout holds the spots for the period's hold time (default 10 minutes).
+4. Fill in the application fields for each spot, accept the waiver, attach any
+   required document and pay.
+5. Payment confirms the bookings. An unpaid hold expires and frees the spots.
+
+Starting checkout extends the hold to 33 minutes, because a Stripe session
+cannot expire sooner than 30. That way nobody pays for a spot that went back on
+sale. A hold cannot be extended more than two hours after it was made. A payment
+that arrives for a spot that is gone is listed for staff as an unapplied payment.
+
+An order holds at most 50 spots, and one email address can have three unpaid
+holds at once. Buyers can order again, so there is no limit on what they own.
+
+Sales open at a set date and time in the city's time zone (default 8:00 a.m.).
+Spots go first come, first served. They stay on sale until the use period ends,
+at full price.
+
+## Staff
+
+- **Layout editor:** add a group, set rows and columns, number the spots, and
+  move the group around the diagram with arrow buttons. Select a spot to block
+  it.
+- **Occupancy view:** the same diagram with holder, payment and sticker number.
+- **Counter and mail sales:** staff enter a booking for a paper application and
+  record the check number. The spot is taken only when both the application and
+  the payment are in hand. Choosing to pay by check online does not hold a spot.
+- **Cancel and refund:** cancels the booking, frees the spot and returns a card
+  payment through Stripe. A check refund is recorded with its reference.
+
+## Permits
+
+A map may name a permit type. Each paid booking then issues one permit of that
+type, expiring on the period's end date. This overrides the type's own
+expiration rule: a `calendar_year` permit bought in December would otherwise
+expire before the next season starts.
+
+Without a permit type, the booking is the only record.
+
+## Fitting concert tickets
+
+Built in the first release: multi-spot checkout, short holds, price by group,
+one-off periods, and application fields that can be empty.
+
+Left for later: printable tickets, door check-in, and drawing performance for
+venues with many hundreds of seats.
+
+## Code layout
+
+- Part of the Calendar & Rentals module, behind its own feature switch.
+- New tables. `reservable_facilities` and `facility_reservations` are unchanged.
+- Tables are added to the module's backup list.
+- Payments gain a `spot_order` item type.
+- The diagram is also offered as a list, and every spot is a labelled button, so
+  it works by keyboard and screen reader and does not rely on colour.
+- Attachments are private files, readable only by staff with the permission.
+
+## City data
+
+Maps, layouts, dates, prices, waiver text and application fields are entered
+into the city's database through the staff screens or API. None of it belongs in
+this repository. Tests and demo seeds use a made-up city.
+
+Each year's period is created by copying the previous one and moving the dates.
+
+## Not included
+
+- Priority renewal for last year's holders.
+- Removal or late fees.
+- Proration.
+- Importing layouts from a spreadsheet.
+- Showing spot permits under the buyer's "My Permits" (buyers need no account).
+- Deleting the attachments of abandoned checkouts. Staff can see them with the
+  other stored files.
+
+## Before going live
+
+Online sales need Stripe configured for the city, including the webhook signing
+secret.

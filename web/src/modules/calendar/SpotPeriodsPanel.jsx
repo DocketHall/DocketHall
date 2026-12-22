@@ -1,0 +1,203 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useState } from 'react';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { formatCents } from '../../core/SpotDiagram.jsx';
+import { api } from '../../core/api.js';
+import { useToast } from '../../core/toast.jsx';
+
+const BASE = '/api/calendar/spots';
+const EMPTY = {
+  name: '', sales_open_at: '', starts_at: '', ends_at: '', price: '', hold_minutes: 10, fields: [], waiver_text: '',
+  address_required: false, attachment_required: false, attachment_label: '', is_active: true, map_ids: [],
+};
+
+function toForm(p) {
+  return {
+    ...EMPTY, ...p, price: (p.price_cents / 100).toFixed(2),
+    fields: p.fields.map((f) => ({ ...f, options: (f.options || []).join(', ') })),
+  };
+}
+
+/** A stable key for a new question, made from its label. */
+function fieldKey(label, taken) {
+  const base = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^[^a-z]+|_+$/g, '').slice(0, 30) || 'field';
+  let key = base;
+  for (let n = 2; taken.has(key); n += 1) key = `${base}_${n}`;
+  return key;
+}
+
+export function periodPayload(form) {
+  const taken = new Set(form.fields.map((f) => f.key).filter(Boolean));
+  const fields = form.fields.map((f) => {
+    const key = f.key || fieldKey(f.label, taken);
+    taken.add(key);
+    return {
+      key, label: f.label.trim(), type: f.type, required: Boolean(f.required),
+      options: f.type === 'select' ? f.options.split(',').map((o) => o.trim()).filter(Boolean) : [],
+    };
+  });
+  return {
+    name: form.name, sales_open_at: form.sales_open_at, starts_at: form.starts_at, ends_at: form.ends_at,
+    price_cents: Math.round(Number(form.price) * 100), hold_minutes: Number(form.hold_minutes), fields,
+    waiver_text: form.waiver_text, address_required: form.address_required,
+    attachment_required: form.attachment_required, attachment_label: form.attachment_label,
+    is_active: form.is_active, map_ids: form.map_ids,
+  };
+}
+
+export default function SpotPeriodsPanel({ maps, periods, onChange }) {
+  const showToast = useToast();
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState(EMPTY);
+  const [busy, setBusy] = useState(false);
+  const set = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const setField = (i, patch) => set({ fields: form.fields.map((f, n) => (n === i ? { ...f, ...patch } : f)) });
+
+  async function run(action, done) {
+    setBusy(true);
+    try {
+      await action();
+      showToast(done);
+      await onChange();
+      return true;
+    } catch (err) {
+      showToast(err.message, true);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save(e) {
+    e.preventDefault();
+    const ok = await run(
+      () => api(editing ? `${BASE}/periods/${editing}` : `${BASE}/periods`, { method: editing ? 'PUT' : 'POST', body: periodPayload(form) }),
+      'Saved',
+    );
+    if (ok) {
+      setEditing(null);
+      setForm(EMPTY);
+    }
+  }
+
+  const input = (key, label, props = {}) => (
+    <div className="field">
+      <label htmlFor={`spot-period-${key}`}>{label}</label>
+      <input id={`spot-period-${key}`} required value={form[key]} onChange={(e) => set({ [key]: e.target.value })} {...props} />
+    </div>
+  );
+  const check = (key, label) => (
+    <label><input type="checkbox" checked={form[key]} onChange={(e) => set({ [key]: e.target.checked })} /> {label}</label>
+  );
+
+  return (
+    <>
+      <div className="card">
+        <h2>Seasons &amp; Sales</h2>
+        {!periods.length ? <p className="muted">Nothing is on sale yet.</p> : (
+          <div role="region" aria-label="Seasons and sales" tabIndex={0} style={{ overflowX: 'auto' }}>
+            <table aria-label="Seasons and sales">
+              <thead><tr><th scope="col">Name</th><th scope="col">Sales open</th><th scope="col">Runs</th><th scope="col">Price</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+              <tbody>
+                {periods.map((p) => (
+                  <tr key={p.id}>
+                    <td><strong>{p.name}</strong></td>
+                    <td>{p.sales_open_at.replace('T', ' ')}</td>
+                    <td>{p.starts_at.slice(0, 10)} to {p.ends_at.slice(0, 10)}</td>
+                    <td>{formatCents(p.price_cents)}</td>
+                    <td>{!p.is_active ? 'Off' : p.on_sale ? 'On sale' : 'Scheduled or ended'}</td>
+                    <td>
+                      <button type="button" className="btn sm" aria-label={`Edit ${p.name}`} onClick={() => { setEditing(p.id); setForm(toForm(p)); }}>Edit</button>{' '}
+                      <button type="button" className="btn sm" disabled={busy} aria-label={`Copy ${p.name} to next year`} onClick={() => run(() => api(`${BASE}/periods/${p.id}/copy`, { method: 'POST' }), 'Copied. Review it, then turn it on.')}>Copy to next year</button>{' '}
+                      <button type="button" className="btn sm danger" disabled={busy} aria-label={`Delete ${p.name}`} onClick={async () => { if (await confirmAction(`Delete "${p.name}"?`)) run(() => api(`${BASE}/periods/${p.id}`, { method: 'DELETE' }), 'Deleted'); }}>Delete</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div className="card">
+        <h2>{editing ? 'Edit' : 'Add a season, day or show'}</h2>
+        <form onSubmit={save}>
+          <div className="row">
+            {input('name', 'Name', { maxLength: 200 })}
+            {input('sales_open_at', 'Sales open', { type: 'datetime-local' })}
+            {input('starts_at', 'Starts', { type: 'datetime-local' })}
+            {input('ends_at', 'Ends', { type: 'datetime-local' })}
+            {input('price', 'Price per spot ($)', { type: 'number', min: '0.50', step: '0.01' })}
+            {input('hold_minutes', 'Hold while filling in (minutes)', { type: 'number', min: 2, max: 120 })}
+          </div>
+          <fieldset>
+            <legend>Maps on sale *</legend>
+            {maps.map((m) => (
+              <label key={m.id} className="spot-list-item">
+                <input type="checkbox" checked={form.map_ids.includes(m.id)} onChange={(e) => set({ map_ids: e.target.checked ? [...form.map_ids, m.id] : form.map_ids.filter((i) => i !== m.id) })} /> {m.name}
+              </label>
+            ))}
+            {!maps.length && <p className="muted">Add a map first.</p>}
+          </fieldset>
+          <fieldset>
+            <legend>Questions asked for each spot</legend>
+            {form.fields.map((f, i) => (
+              <div className="row" key={f.key || `new-${i}`}>
+                <div className="field">
+                  <label htmlFor={`spot-q-${i}`}>Question {i + 1}</label>
+                  <input id={`spot-q-${i}`} required maxLength={120} value={f.label} onChange={(e) => setField(i, { label: e.target.value })} />
+                </div>
+                <div className="field">
+                  <label htmlFor={`spot-qt-${i}`}>Answer type</label>
+                  <select id={`spot-qt-${i}`} value={f.type} onChange={(e) => setField(i, { type: e.target.value })}>
+                    <option value="text">Text</option>
+                    <option value="select">Pick from a list</option>
+                  </select>
+                </div>
+                {f.type === 'select' && (
+                  <div className="field">
+                    <label htmlFor={`spot-qo-${i}`}>Choices, separated by commas</label>
+                    <input id={`spot-qo-${i}`} required value={f.options} onChange={(e) => setField(i, { options: e.target.value })} />
+                  </div>
+                )}
+                <label><input type="checkbox" checked={f.required} onChange={(e) => setField(i, { required: e.target.checked })} /> Required</label>
+                <button type="button" className="btn sm" aria-label={`Remove question ${i + 1}`} onClick={() => set({ fields: form.fields.filter((_, n) => n !== i) })}>Remove</button>
+              </div>
+            ))}
+            <button type="button" className="btn sm" onClick={() => set({ fields: [...form.fields, { key: '', label: '', type: 'text', options: '', required: false }] })}>Add a question</button>
+          </fieldset>
+          <div className="field">
+            <label htmlFor="spot-period-waiver">Agreement the buyer must accept (optional)</label>
+            <textarea id="spot-period-waiver" rows={5} maxLength={10000} value={form.waiver_text} onChange={(e) => set({ waiver_text: e.target.value })} />
+          </div>
+          <div className="row">
+            {check('address_required', 'Require an address')}
+            {check('attachment_required', 'Require an uploaded document')}
+            {form.attachment_required && input('attachment_label', 'Document to upload', { maxLength: 200 })}
+            {check('is_active', 'Turned on')}
+          </div>
+          <div className="row" style={{ marginTop: '.75rem' }}>
+            <button type="submit" className="btn primary" disabled={busy || !form.map_ids.length}>Save</button>
+            {editing && <button type="button" className="btn" onClick={() => { setEditing(null); setForm(EMPTY); }}>Cancel editing</button>}
+          </div>
+        </form>
+      </div>
+    </>
+  );
+}

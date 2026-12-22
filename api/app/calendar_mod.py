@@ -102,12 +102,14 @@ CREATE INDEX IF NOT EXISTS calendar_events_date_idx ON calendar_events(event_dat
 
 def bootstrap() -> None:
     from .calendar_programs import PROGRAM_SCHEMA
+    from .spots_core import SPOT_SCHEMA
 
     with pool.connection() as conn:
         from .locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.CALENDAR_SCHEMA,))
         conn.execute(SCHEMA)
         conn.execute(PROGRAM_SCHEMA)
+        conn.execute(SPOT_SCHEMA)
 
 
 def _row_to_facility(r) -> dict:
