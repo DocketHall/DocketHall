@@ -18,7 +18,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
-import { signOut } from './core/api.js';
+import { ConfirmDialogHost } from './core/ConfirmDialog.jsx';
+import { signOutWithFieldWork } from './core/fieldWork.js';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
 import Pagination, { usePagination } from './core/Pagination.jsx';
 import ServiceIcon from './core/ServiceIcon.jsx';
@@ -81,10 +82,11 @@ function PublicPermitsPortal() {
 
   const [signOutError, setSignOutError] = useState('');
   const handleSignOut = async () => {
-    if (await signOut()) {
+    const outcome = await signOutWithFieldWork(me);
+    if (outcome === 'signed-out') {
       setMe(null);
       setSignOutError('');
-    } else {
+    } else if (outcome === 'failed') {
       setSignOutError('Sign-out failed. You are still signed in. Please try again.');
     }
   };
@@ -321,6 +323,7 @@ createRoot(document.getElementById('portal-root')).render(
   <React.StrictMode>
     <ErrorBoundary>
       <PublicPermitsPortal />
+      <ConfirmDialogHost />
     </ErrorBoundary>
   </React.StrictMode>,
 );

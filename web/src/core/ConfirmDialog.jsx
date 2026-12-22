@@ -29,11 +29,13 @@ export function ConfirmDialog({
   message,
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
+  extraLabel,
   danger = false,
   promptLabel,
   promptDefault = '',
   promptPlaceholder = '',
   onConfirm,
+  onExtra,
   onCancel,
 }) {
   const titleId = useId();
@@ -93,6 +95,11 @@ export function ConfirmDialog({
             <button type="button" className="btn" onClick={onCancel}>
               {cancelLabel}
             </button>
+            {extraLabel && (
+              <button type="button" className="btn danger" onClick={onExtra}>
+                {extraLabel}
+              </button>
+            )}
             <button type="submit" className={`btn ${danger ? 'danger' : 'primary'}`}>
               {confirmLabel}
             </button>
@@ -115,6 +122,7 @@ export function useConfirmDialog() {
         message: options.message || '',
         confirmLabel: options.confirmLabel || 'Confirm',
         cancelLabel: options.cancelLabel || 'Cancel',
+        extraLabel: options.extraLabel || '',
         danger: Boolean(options.danger),
         promptLabel: options.promptLabel || null,
         promptDefault: options.promptDefault || '',
@@ -136,6 +144,7 @@ export function useConfirmDialog() {
       open
       {...state}
       onConfirm={(val) => handleClose(val)}
+      onExtra={() => handleClose('extra')}
       onCancel={() => handleClose(state.promptLabel ? null : false)}
     />
   ) : null;
@@ -159,7 +168,8 @@ export function ConfirmDialogHost() {
 }
 
 /**
- * Promise-based accessible replacement for window.confirm().
+ * Promise-based accessible replacement for window.confirm(). With `extraLabel` the dialog
+ * has a third button, which resolves to 'extra'.
  * Falls back to window.confirm() only if called outside a mounted ConfirmDialogHost
  * (e.g. isolated component unit tests).
  */
@@ -175,6 +185,7 @@ export function confirmAction(messageOrOptions) {
       message: msg,
       confirmLabel: opts.confirmLabel || (isDestructive ? 'Delete / Confirm' : 'Confirm'),
       cancelLabel: opts.cancelLabel || 'Cancel',
+      extraLabel: opts.extraLabel,
       danger: isDestructive,
     });
   }

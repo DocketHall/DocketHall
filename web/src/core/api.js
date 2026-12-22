@@ -29,9 +29,10 @@ export function isStaffRole(role) {
 }
 
 // Unsynced inspection drafts are field work that exists nowhere else, and are stored
-// per user, so they must survive session expiry, sign-out and sign-in.
+// per user, so they survive session expiry. fieldWork.js asks about them at sign-out
+// and deletes old ones.
 const INSPECTOR_KEY_PREFIX = 'dockethall_inspector_';
-const INSPECTOR_DRAFTS_KEY_PREFIX = 'dockethall_inspector_drafts_v2_';
+export const INSPECTOR_DRAFTS_KEY_PREFIX = 'dockethall_inspector_drafts_v2_';
 
 export const PERMIT_PREFILL_STORAGE_KEY = 'dockethall_permit_prefill';
 export const KNOWN_CONTACT_STORAGE_KEY = 'dockethall_known_contact';
@@ -215,7 +216,7 @@ export function formatDateOnly(value, empty = '') {
 }
 
 /**
- * Sign out. Resolves false (keeping the user signed in on screen) if the server did
+ * Sign out. Screens use signOutWithFieldWork(), which calls this. Resolves false (keeping the user signed in on screen) if the server did
  * not confirm, so a shared computer never looks signed out when it is not.
  * @returns {Promise<boolean>}
  */
