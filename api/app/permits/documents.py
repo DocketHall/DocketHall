@@ -45,7 +45,6 @@ from .helpers import (
     _check_permit_access,
     _get_permit_or_404,
     _notify_permit_staff,
-    _reopen_on_applicant_resubmission,
 )
 
 router = APIRouter()
@@ -186,8 +185,6 @@ async def upload_permit_document(
                     f"Uploaded {clean_cat}: {orig_name}",
                     conn=conn,
                 )
-                if not has_permission(user, "permits.manage"):
-                    _reopen_on_applicant_resubmission(conn, permit_id, user["username"])
                 is_mgr = has_permission(user, "permits.manage")
                 is_as_built_doc = clean_cat.strip().lower() in ("as-built", "as_built", "as-built drawing")
                 is_survey_doc = ("survey" in clean_cat.strip().lower()) or is_as_built_doc

@@ -32,6 +32,9 @@ import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import FormError from '../../core/FormError.jsx';
 
+/** Statuses where the city has something to do; keep in step with _QUEUE_FILTER_SQL in routes.py. */
+const NEEDS_ACTION = ['submitted', 'under_review', 'approved'];
+
 export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavigate, initialId = null }) {
   const keepRef = useKeepFocus();
   const [parcelError, setParcelError] = useState(null);
@@ -42,7 +45,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
   const [busy, setBusy] = useState(false);
   const parcelSeqRef = useRef(0);
   const [selectedId, setSelectedId] = useUrlItemId('permits-review', initialId);
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('needs_action');
   const [search, setSearch] = useState('');
   const [showParcels, setShowParcels] = useState(false);
   const [showInspQueue, setShowInspQueue] = useState(false);
@@ -94,7 +97,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return permits.filter(p => {
+    const rows = permits.filter(p => {
       if (statusFilter === 'expiring') {
         const exp = permitExpiryInfo(p.expires_at);
         if (!exp || exp.cls === 'muted') return false;
@@ -108,6 +111,8 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
         const matchesStep = uname && tags.some((t) => t.assignedTo === uname);
         const matchesAssigned = uname && p.assigned_to === uname && !['approved', 'issued', 'denied', 'closed'].includes(p.status);
         if (!matchesStep && !matchesAssigned) return false;
+      } else if (statusFilter === 'needs_action') {
+        if (!NEEDS_ACTION.includes(p.status)) return false;
       } else if (statusFilter === 'outstanding_review') {
         if (outstandingReviewTags(p).length === 0) return false;
       } else if (statusFilter !== 'all' && p.status !== statusFilter) {
@@ -119,6 +124,8 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
       }
       return true;
     });
+    // The server lists newest first; work is done oldest first.
+    return ['needs_action', 'waiting_on_me'].includes(statusFilter) ? rows.reverse() : rows;
   }, [permits, statusFilter, search, me]);
   const pg = usePagination(filtered, 25);
 
@@ -152,6 +159,10 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           isManager
           inspectionsEnabled={inspectionsEnabled}
           onUpdated={(updated) => setPermits(prev => prev.map(x => (x.id === updated.id ? updated : x)))}
+          onDeleted={(gone) => {
+            setSelectedId(null);
+            setPermits(prev => prev.filter(x => x.id !== gone.id));
+          }}
           onBack={() => setSelectedId(null)}
         />
       </section>
@@ -345,6 +356,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           <div className="field">
             <label htmlFor="perm-rev-status">Status</label>
             <select id="perm-rev-status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="needs_action">Needs City Action ({permits.filter((p) => NEEDS_ACTION.includes(p.status)).length})</option>
               <option value="all">All ({permits.length})</option>
               {me?.username && <option value="waiting_on_me">Waiting on Me</option>}
               <option value="outstanding_review">Has Outstanding Review</option>
@@ -373,7 +385,12 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
             {loadError} <button type="button" className="btn sm" onClick={loadAll}>Try Again</button>
           </div>
         ) : !filtered.length ? (
-          <EmptyState>No matching permit applications.</EmptyState>
+          <EmptyState>
+            {statusFilter === 'needs_action' && !search.trim() ? 'No permits need city action.' : 'No matching permit applications.'}
+            {statusFilter !== 'all' && permits.length > 0 && (
+              <> <button type="button" className="btn sm" onClick={() => setStatusFilter('all')}>Search All Permits</button></>
+            )}
+          </EmptyState>
         ) : (
           <>
           <div role="region" tabIndex={0} aria-label="Permit Applications" style={{ overflowX: 'auto' }}>
@@ -452,18 +469,6 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                           Renew
                         </BusyButton>
                       )}
-                      <button
-                        type="button"
-                        className="btn sm danger"
-                        aria-label={`Delete permit ${p.permit_number}`}
-                        onClick={async () => {
-                          if (!(await confirmAction(`Delete permit ${p.permit_number}?`))) return;
-                          await api(`/api/permits/${p.id}`, { method: 'DELETE' });
-                          setPermits(prev => prev.filter(x => x.id !== p.id));
-                        }}
-                      >
-                        Delete
-                      </button>
                     </div>
                   </td>
                 </tr>

@@ -341,6 +341,7 @@ def update_workflow_step(
     if body.status is not None and body.status not in WORKFLOW_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid workflow status")
     applicant_email = ""
+    applicant_message = (body.applicant_message or "").strip()
     moved_to_needs_info = False
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
@@ -417,11 +418,15 @@ def update_workflow_step(
                     auto_reviewer_dept = (step_info[1] or "").strip() or (u_row[1] or "").strip() or _STAFF_ROLE_LABELS.get(u_row[2], u_row[2])
                     auto_reviewer_notes = (step_info[2] or "").strip()
         elif body.status == "revisions_required" and cur_permit["status"] in ("submitted", "under_review"):
-            conn.execute("UPDATE permits SET status = 'needs_info', updated_at = now() WHERE id = %s", (permit_id,))
+            conn.execute(
+                "UPDATE permits SET status = 'needs_info', updated_at = now(), "
+                "review_notes = COALESCE(NULLIF(%s, ''), review_notes) WHERE id = %s",
+                (applicant_message, permit_id),
+            )
             conn.execute(
                 "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
                 "VALUES (%s, 'Revisions Required', %s, %s)",
-                (permit_id, user["username"], f"Step '{row[0]}' requested revisions"),
+                (permit_id, user["username"], f"Step '{row[0]}' requested revisions" + (f": {applicant_message}" if applicant_message else "")),
             )
             applicant_email = _resolve_applicant_email(conn, cur_permit)
             moved_to_needs_info = True
@@ -449,7 +454,9 @@ def update_workflow_step(
         send_direct_email(
             [applicant_email],
             f"[DocketHall] Permit {pnum} — Revisions Required",
-            f"Permit {pnum} requires revisions on step '{row[0]}' before review can continue.",
+            f"Permit {pnum} requires revisions on step '{row[0]}' before review can continue."
+            + (f"\n\nNotes from the city:\n{applicant_message}" if applicant_message else "")
+            + "\n\nOpen the application under My Permits to correct it, add documents and send it back.",
             link_path=f"/app/my-permits/{updated['id']}",
             request=request,
         )

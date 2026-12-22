@@ -270,9 +270,7 @@ function CustomFieldsEditor({ permitType, onSave }) {
 }
 
 const DEFAULT_WORKFLOW_STEPS = [
-  { step_name: 'Zoning Tech Completeness Check', department: 'Zoning', assigned_to: '' },
-  { step_name: 'Planner / Engineer Review', department: 'Planning & Engineering', assigned_to: '' },
-  { step_name: 'Final Staff Approval', department: 'Permits', assigned_to: '' },
+  { step_name: 'Staff Review & Approval', department: 'Permits', assigned_to: '' },
 ];
 
 function WorkflowTemplateEditor({ permitType, onSave }) {
@@ -280,6 +278,10 @@ function WorkflowTemplateEditor({ permitType, onSave }) {
   const [stepName, setStepName] = useState('');
   const [dept, setDept] = useState('');
   const [assignee, setAssignee] = useState('');
+  const [staff, setStaff] = useState([]);
+  useEffect(() => {
+    api('/api/permits/staff-users').then((rows) => setStaff(Array.isArray(rows) ? rows : [])).catch(() => {});
+  }, []);
 
   const addStep = async () => {
     if (!stepName.trim()) return;
@@ -394,10 +396,14 @@ function WorkflowTemplateEditor({ permitType, onSave }) {
         />
         <input aria-label="Default Assignee (optional)"
           placeholder="Default Assignee (optional)"
+          list={`workflow-staff-${permitType.id}`}
           value={assignee}
           onChange={(e) => setAssignee(e.target.value)}
           style={{ fontSize: '.76rem', padding: '3px 6px' }}
         />
+        <datalist id={`workflow-staff-${permitType.id}`}>
+          {staff.map((u) => <option key={u.id} value={u.username}>{u.title || u.username}</option>)}
+        </datalist>
         <button type="button" className="btn sm primary" style={{ fontSize: '.75rem', padding: '2px 8px' }} onClick={addStep}>
           + Add Step
         </button>

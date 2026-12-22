@@ -763,6 +763,8 @@ class WorkflowStepIn(BaseModel):
 
 class WorkflowStepPatch(BaseModel):
     status: str | None = Field(default=None, max_length=120)
+    # What the applicant must change, sent to them with "revisions_required". `notes` stays internal.
+    applicant_message: str | None = Field(default=None, max_length=20000)
     assigned_to: str | None = Field(default=None, max_length=500)
     notes: str | None = Field(default=None, max_length=20000)
 
