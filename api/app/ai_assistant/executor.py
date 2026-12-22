@@ -18,6 +18,8 @@ from __future__ import annotations
 
 
 
+from fastapi import HTTPException
+
 from ..ai_tools_ext import (
     execute_ext_tool,
 )
@@ -30,13 +32,13 @@ from .tool_helpers import *  # noqa: F401,F403
 from .exec_agendas_cms import execute_agendas_cms_tool
 from .exec_ops_permits import execute_ops_permits_tool
 from .exec_search_records import execute_search_records_tool
+from .proposals import with_defaults
 from .rest_actions import REST_ACTIONS, run_rest_action
 
 _SELF_AUDITED_TOOLS = {
     "create_form",
     "update_form",
     "record_bill_payment",
-    "update_bill",
     "update_user_role",
     "toggle_module",
 }
@@ -92,6 +94,7 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
     denied = _check_tool_access(name, user)
     if denied:
         return {"ok": False, "error": denied}, None
+    args = with_defaults(name, args)
 
     if name == "search_external_website":
         if is_demo_mode():
@@ -120,6 +123,13 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
         return delete_agenda_item_tool(args, user)
     if name in REST_ACTIONS:
         return run_rest_action(name, args, user)
+    try:
+        return _execute_in_transaction(name, args, user)
+    except HTTPException as exc:
+        return {"ok": False, "error": str(exc.detail)}, None
+
+
+def _execute_in_transaction(name: str, args: dict, user: dict) -> tuple[dict, dict | None]:
     username = user["username"]
     with pool.connection() as conn, conn.transaction():
         for handler in (

@@ -115,6 +115,18 @@ export function normalizeSafeHref(rawHref) {
   return safeHttpUrl(candidate) || null;
 }
 
+/** Images in AI text load from this site only: another site would learn who read the reply and what its address contains. */
+export function sameSiteImageSrc(rawSrc) {
+  const src = normalizeSafeHref(rawSrc);
+  if (!src) return null;
+  try {
+    const url = new URL(src, window.location.origin);
+    return url.origin === window.location.origin ? url.pathname + url.search : null;
+  } catch {
+    return null;
+  }
+}
+
 function preprocessMarkdown(rawText) {
   return String(rawText || '')
     .replace(/\$\$([\s\S]+?)\$\$/g, (_, expr) => formatMathExpression(expr))
@@ -167,7 +179,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
         </li>
       ),
       img: ({ src, alt }) => {
-        const safeSrc = normalizeSafeHref(src);
+        const safeSrc = sameSiteImageSrc(src);
         if (!safeSrc) return <span>{alt || ''}</span>;
         return <img src={safeSrc} alt={alt || ''} style={{ maxWidth: '100%', borderRadius: 4 }} />;
       },

@@ -85,9 +85,8 @@ class TestRound32SecurityStaticTests(unittest.TestCase):
         self.assertIn("from ..payments.bills import apply_bill_payment", pay_block)
         self.assertIn("apply_bill_payment(conn, existing[0], pay_cents, method, pref, username, notes=notes)", pay_block)
 
-        upd_block = _func_block(ai_admin, 'if name == "update_bill":', 4000)
-        self.assertIn("sync_utility_account_balance(conn, row[3])", upd_block)
-        self.assertIn('record_audit(username, "bill.updated"', upd_block)
+        rest = (ROOT / "api" / "app" / "ai_assistant" / "rest_actions.py").read_text(encoding="utf-8")
+        self.assertIn("from ..payments.bills import BillPatchIn, update_bill", rest)
 
     def test_docker_stack_encrypts_swarm_overlay_network(self) -> None:
         stack = (ROOT / "docker-stack.yml").read_text(encoding="utf-8")

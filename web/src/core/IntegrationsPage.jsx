@@ -134,6 +134,12 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
 
   const subTotal = subData.total ?? (subData.subscribers || []).length;
 
+  const smtpNeedsPassword = Boolean(emailCfg?.has_password) && (
+    (smtpHost.trim() || 'smtp.gmail.com').toLowerCase() !== (emailCfg.smtp_host || 'smtp.gmail.com').toLowerCase()
+    || (Number(smtpPort) || 587) !== Number(emailCfg.smtp_port || 587)
+    || smtpUsername.trim() !== (emailCfg.smtp_username || '')
+  );
+
   async function loadMoreSubscribers() {
     setLoadingSubs(true);
     try {
@@ -894,16 +900,27 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
 
           <div className="field">
             <label htmlFor="em-pass">
-              {emailCfg?.has_password ? 'Replace SMTP Password / App Password (leave blank to keep current)' : 'SMTP Password / App Password'}
+              {!emailCfg?.has_password
+                ? 'SMTP Password / App Password'
+                : smtpNeedsPassword
+                  ? 'SMTP Password / App Password (enter it again)'
+                  : 'Replace SMTP Password / App Password (leave blank to keep current)'}
             </label>
             <input
               id="em-pass"
               type="password"
               autoComplete="off"
-              placeholder={emailCfg?.has_password ? 'Enter new password to replace…' : 'Enter SMTP password or App Password'}
+              required={smtpNeedsPassword}
+              aria-describedby={smtpNeedsPassword ? 'em-pass-note' : undefined}
+              placeholder={emailCfg?.has_password && !smtpNeedsPassword ? 'Enter new password to replace…' : 'Enter SMTP password or App Password'}
               value={appPassword}
               onChange={(e) => setAppPassword(e.target.value)}
             />
+            {smtpNeedsPassword && (
+              <p id="em-pass-note" role="status" style={{ margin: '.25rem 0 0', fontSize: '.85rem' }}>
+                You changed the SMTP server, port, or username. Enter the SMTP password again so the saved one is not sent to a different server.
+              </p>
+            )}
           </div>
 
           <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', fontSize: '.9rem' }}>

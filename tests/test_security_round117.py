@@ -67,7 +67,8 @@ class TestSecurityRound117(unittest.TestCase):
 
     def test_subscriptions_nosniff_bounded_queue_and_audit_args(self) -> None:
         src = (REPO / "api" / "app" / "subscriptions.py").read_text(encoding="utf-8")
-        self.assertIn('"X-Content-Type-Options": "nosniff"', src)
+        pages_src = (REPO / "api" / "app" / "confirm_pages.py").read_text(encoding="utf-8")
+        self.assertIn('"X-Content-Type-Options": "nosniff"', pages_src)
         self.assertIn("_SUBSCRIPTION_PENDING_SEM", src)
         self.assertIn("def _submit_subscription_job(", src)
         # Ensure all background submissions go through _submit_subscription_job

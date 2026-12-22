@@ -34,58 +34,6 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
             {"tool": name, "summary": f"Deleted calendar event '{row[0]}'", "route": "/app/calendar-manage"},
         )
 
-    if name == "decide_facility_reservation":
-        from ..audit import record_audit
-        from ..calendar_mod import RESERVATION_STATUSES, _find_reservation_conflict
-        rid = int(args["reservation_id"])
-        st = str(args["status"]).strip().lower()
-        st = {"denied": "declined"}.get(st, st)
-        if st not in RESERVATION_STATUSES:
-            return {"ok": False, "error": f"Invalid status '{st}'. Must be one of: {', '.join(RESERVATION_STATUSES)}"}, None
-        notes = str(args.get("staff_notes") or "").strip()
-        # Lock parent reservable_facilities before child facility_reservations to match calendar_mod.update_reservation.
-        fac_lookup = conn.execute(
-            "SELECT facility_id FROM facility_reservations WHERE id = %s",
-            (rid,),
-        ).fetchone()
-        if not fac_lookup:
-            return {"ok": False, "error": f"Reservation #{rid} not found"}, None
-        if st == "approved":
-            conn.execute(
-                "SELECT id FROM reservable_facilities WHERE id = %s FOR UPDATE",
-                (fac_lookup[0],),
-            ).fetchone()
-        cur = conn.execute(
-            "SELECT facility_id, facility_name, event_date, rental_mode, start_time, end_time "
-            "FROM facility_reservations WHERE id = %s FOR UPDATE",
-            (rid,),
-        ).fetchone()
-        if not cur:
-            return {"ok": False, "error": f"Reservation #{rid} not found"}, None
-        if st == "approved":
-            if cur[0] != fac_lookup[0]:
-                conn.execute(
-                    "SELECT id FROM reservable_facilities WHERE id = %s FOR UPDATE",
-                    (cur[0],),
-                ).fetchone()
-            conflict = _find_reservation_conflict(
-                conn, cur[0], cur[2], cur[3], cur[4], cur[5], exclude_id=rid
-            )
-            if conflict:
-                return {"ok": False, "error": f"Cannot approve: {cur[1]} {conflict[1]}"}, None
-        row = conn.execute(
-            "UPDATE facility_reservations SET status = %s, staff_notes = COALESCE(NULLIF(%s, ''), staff_notes), reviewed_by = %s, updated_at = now() "
-            "WHERE id = %s RETURNING id, reservation_number, status",
-            (st, notes, username, rid),
-        ).fetchone()
-        if not row:
-            return {"ok": False, "error": f"Reservation #{rid} not found"}, None
-        record_audit(username, "reservation.updated", "facility_reservations", row[0], f"Set reservation {row[1]} to {row[2]} via AI assistant", conn=conn)
-        return (
-            {"ok": True, "reservation_id": row[0], "reservation_number": row[1], "status": row[2]},
-            {"tool": name, "summary": f"Set reservation {row[1]} to {row[2]}", "route": "/app/calendar-manage"},
-        )
-
     if name == "update_directory_entry":
         from ..audit import record_audit
         from ..blog_utils import validate_optional_email
@@ -111,6 +59,11 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
             params.append(bool(args["is_public"]))
         if not sets:
             return {"ok": False, "error": "No fields provided"}, None
+        matches = conn.execute(
+            sql.SQL("SELECT id FROM city_directory_entries WHERE {} LIMIT 2").format(where), (key_val,)
+        ).fetchall()
+        if len(matches) > 1:
+            return {"ok": False, "error": f"Several directory contacts are named '{nmatch}'; specify entry_id"}, None
         params.append(key_val)
         row = conn.execute(
             sql.SQL("UPDATE city_directory_entries SET {} WHERE {} RETURNING id, name").format(
@@ -293,78 +246,6 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         return (
             {"ok": True, "bill_id": row[0], "reference_number": row[1], "payment_status": row[10], "amount_paid": row[19]},
             {"tool": name, "summary": f"Recorded ${amt} payment on {row[1]} ({row[4]})", "route": route},
-        )
-
-    if name == "update_bill":
-        from datetime import date
-        import math
-        from ..audit import record_audit
-        from ..auth import has_permission
-        from ..registry import is_module_enabled
-        ref = str(args["reference_number"]).strip()
-        existing = conn.execute(
-            "SELECT id, bill_type, payment_status FROM municipal_bills WHERE reference_number = %s FOR UPDATE",
-            (ref,),
-        ).fetchone()
-        if not existing:
-            return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
-        if existing[1] == "utility" and not is_module_enabled("utilities"):
-            return {"ok": False, "error": "The 'utilities' module is currently disabled."}, None
-        if existing[1] == "citation" and not is_module_enabled("citations"):
-            return {"ok": False, "error": "The 'citations' module is currently disabled."}, None
-        req_perm = "utilities.manage" if existing[1] == "utility" else ("citations.manage" if existing[1] == "citation" else "settings.manage")
-        if not (has_permission(user, "settings.manage") or has_permission(user, req_perm)):
-            return {"ok": False, "error": f"Insufficient permissions to update {existing[1]} bill {ref}"}, None
-        cur_status = ((existing[2] if len(existing) > 2 else None) or "").strip().lower()
-        if cur_status in ("paid", "certified_to_tax", "rolled_over") and args.get("amount_due") is not None:
-            return {"ok": False, "error": f"Cannot modify amount_due on a {cur_status} bill"}, None
-        sets = [sql.SQL("updated_at = now()")]
-        params = []
-        if args.get("amount_due") is not None:
-            raw_due = str(args["amount_due"]).strip().lstrip("$").replace(",", "")
-            try:
-                due_val = float(raw_due)
-            except (TypeError, ValueError):
-                return {"ok": False, "error": "Invalid amount_due: must be a numeric amount"}, None
-            if not math.isfinite(due_val) or due_val < 0 or due_val > 1_000_000.0:
-                return {"ok": False, "error": "amount_due must be a finite value between $0.00 and $1,000,000"}, None
-            sets.append(sql.SQL("amount_due = %s"))
-            params.append(f"{due_val:.2f}")
-        if args.get("dispute_status") is not None:
-            dstat = str(args["dispute_status"]).strip().lower()
-            valid_disputes = ("", "none", "contested", "upheld", "dismissed", "waived")
-            if dstat not in valid_disputes:
-                return {"ok": False, "error": f"Invalid dispute_status '{dstat}'. Must be one of: none, contested, upheld, dismissed, waived"}, None
-            sets.append(sql.SQL("dispute_status = %s"))
-            params.append("" if dstat == "none" else dstat)
-        if args.get("notes") is not None:
-            sets.append(sql.SQL("notes = %s"))
-            params.append(str(args["notes"]).strip())
-        if args.get("due_date"):
-            raw_due_date = str(args["due_date"]).strip()
-            try:
-                date.fromisoformat(raw_due_date)
-            except ValueError:
-                return {"ok": False, "error": "Invalid due_date (expected YYYY-MM-DD)"}, None
-            sets.append(sql.SQL("due_date = %s"))
-            params.append(raw_due_date)
-        params.append(existing[0])
-        row = conn.execute(
-            sql.SQL("UPDATE municipal_bills SET {} WHERE id = %s RETURNING id, reference_number, bill_type, account_number").format(
-                sql.SQL(", ").join(sets)
-            ),
-            tuple(params),
-        ).fetchone()
-        if not row:
-            return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
-        if row[2] == "utility" and row[3]:
-            from ..utilities import sync_utility_account_balance
-            sync_utility_account_balance(conn, row[3])
-        record_audit(username, "bill.updated", "municipal_bills", row[0], f"Updated bill {row[1]} via AI assistant", conn=conn)
-        route = "/app/utilities-manage" if row[2] == "utility" else "/app/billing-manage"
-        return (
-            {"ok": True, "bill_id": row[0], "reference_number": row[1]},
-            {"tool": name, "summary": f"Updated {row[1]}", "route": route},
         )
 
     if name == "list_users":

@@ -60,7 +60,7 @@ class SecurityRound63Tests(unittest.TestCase):
         forms_src = (ROOT / "api" / "app" / "forms.py").read_text(encoding="utf-8")
         pages_src = (ROOT / "api" / "app" / "pages.py").read_text(encoding="utf-8")
         search_src = (ROOT / "api" / "app" / "search.py").read_text(encoding="utf-8")
-        subs_src = (ROOT / "api" / "app" / "subscriptions.py").read_text(encoding="utf-8")
+        link_pages_src = (ROOT / "api" / "app" / "confirm_pages.py").read_text(encoding="utf-8")
 
         self.assertIn("_PDF_CHECK_SEMAPHORE.acquire(blocking=False)", remediate_src)
         self.assertIn("_PDF_CHECK_SEMAPHORE.acquire(blocking=False)", records_src)
@@ -69,4 +69,5 @@ class SecurityRound63Tests(unittest.TestCase):
         self.assertIn("except UniqueViolation:", forms_src)
         self.assertIn("except UniqueViolation:", pages_src)
         self.assertIn("default-src 'none'; frame-ancestors 'none'", search_src)
-        self.assertIn("default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'", subs_src)
+        self.assertIn("default-src 'none'; style-src 'unsafe-inline'; form-action 'self'", link_pages_src)
+        self.assertIn("frame-ancestors 'none'", link_pages_src)

@@ -114,8 +114,7 @@ class TestRound43AiToolsParityHardening(unittest.TestCase):
 
         admin_src = (REPO_ROOT / "api/app/ai_tools_ext/exec_admin.py").read_text(encoding="utf-8")
         self.assertIn("validate_optional_email", admin_src)
-        self.assertIn("FROM municipal_bills WHERE reference_number = %s FOR UPDATE", admin_src)
-        self.assertIn("date.fromisoformat(raw_due_date)", admin_src)
+        self.assertIn("update_bill(found[0]", rest_src)  # the REST route, which locks the bill
         self.assertIn("FROM users WHERE username = %s FOR UPDATE", admin_src)
         self.assertIn(
             "SELECT id FROM users WHERE role = 'admin' AND is_active = TRUE ORDER BY id FOR UPDATE",
@@ -135,17 +134,16 @@ class TestRound43AiToolsParityHardening(unittest.TestCase):
         )
         self.assertFalse(out_email["ok"])
 
-        bill_conn = MagicMock()
-        bill_res = MagicMock()
-        bill_res.fetchone.return_value = (9, "utility", "unpaid")
-        bill_conn.execute.return_value = bill_res
-        out_due, _ = execute_admin_ext_tool(
-            bill_conn,
-            "update_bill",
-            {"reference_number": "UTIL-1", "due_date": "12/31/2026"},
-            {"id": 1, "role": "admin", "permissions": ["*"]},
-            "admin",
-        )
+        from app.ai_assistant import rest_actions
+
+        with patch.object(rest_actions, "pool") as fake_pool, patch.object(rest_actions, "is_module_enabled", return_value=True):
+            conn = fake_pool.connection.return_value.__enter__.return_value
+            conn.execute.return_value.fetchone.return_value = (9, "utility")
+            out_due, _ = rest_actions.run_rest_action(
+                "update_bill",
+                {"reference_number": "UTIL-1", "due_date": "12/31/2026"},
+                {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]},
+            )
         self.assertFalse(out_due["ok"])
         self.assertIn("YYYY-MM-DD", out_due["error"])
 

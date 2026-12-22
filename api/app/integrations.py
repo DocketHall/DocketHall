@@ -550,6 +550,7 @@ def _send_smtp_mail(
     body: str,
     *,
     smtp_username: str = "",
+    extra_headers: dict[str, str] | None = None,
 ) -> None:
     from .auth import is_demo_mode
     if is_demo_mode():
@@ -559,6 +560,8 @@ def _send_smtp_mail(
     msg["From"] = sender_email
     msg["To"] = ", ".join(to_emails)
     msg["Subject"] = subject
+    for name, value in (extra_headers or {}).items():
+        msg[name] = value
     msg.set_content(body)
     import ssl
     login_user = (smtp_username or "").strip() or sender_email
@@ -853,6 +856,27 @@ def get_email_config(user: dict = Depends(require_admin)):
     return state
 
 
+def _require_new_secret(cur_secret: str, new_secret_given: bool, before: tuple, after: tuple, detail: str) -> None:
+    """A stored secret stays with the server it was entered for: moving it elsewhere needs it typed again."""
+    if cur_secret.strip() and not new_secret_given and before != after:
+        raise HTTPException(status_code=400, detail=detail)
+
+
+def _smtp_destination(cfg: dict) -> tuple[str, int, str]:
+    return (
+        (cfg.get("smtp_host") or "smtp.gmail.com").strip().lower(),
+        int(cfg.get("smtp_port") or 587),
+        (cfg.get("smtp_username") or "").strip(),
+    )
+
+
+def _print_mail_destination(cfg: dict) -> tuple[str, str, str, int | None]:
+    vendor = (cfg.get("vendor") or "lob").strip().lower()
+    url = urlparse(str(cfg.get("api_url") or _PRINT_VENDOR_DEFAULT_URLS.get(vendor, "")).strip())
+    scheme = url.scheme.lower()
+    return vendor, scheme, (url.hostname or "").lower(), url.port or {"https": 443, "http": 80}.get(scheme)
+
+
 @router.put("/email")
 def update_email_config(
     body: EmailConfigIn,
@@ -869,6 +893,7 @@ def update_email_config(
     cur_pw = decrypt_secret((existing[1] or "") if existing else "")
     cur_sender = (existing[2] or "") if existing else ""
     cur_cfg = dict(existing[3]) if (existing and isinstance(existing[3], dict)) else {}
+    cur_destination = _smtp_destination(cur_cfg)
 
     if body.sender_email is None:
         new_sender = cur_sender
@@ -891,6 +916,10 @@ def update_email_config(
         cur_cfg["smtp_port"] = max(1, min(65535, int(body.smtp_port)))
     if body.smtp_username is not None:
         cur_cfg["smtp_username"] = body.smtp_username.strip()
+    _require_new_secret(
+        cur_pw, bool((body.app_password or "").strip()), cur_destination, _smtp_destination(cur_cfg),
+        "You changed the SMTP server, port, or username. Enter the SMTP password again so the saved one is not sent to a different server.",
+    )
 
     if new_enabled and (not new_sender or not new_pw):
         raise HTTPException(status_code=400, detail="Sender email and SMTP password/app password are required to enable email notifications")
@@ -1023,6 +1052,12 @@ class PrintMailConfigIn(BaseModel):
     color: bool | None = None
 
 
+_PRINT_VENDOR_DEFAULT_URLS = {
+    "lob": "https://api.lob.com/v1/letters",
+    "postgrid": "https://api.postgrid.com/print-mail/v1/letters",
+}
+
+
 def _load_print_mail_state(conn) -> dict:
     row = conn.execute(
         "SELECT enabled, api_key, config, last_status, updated_by, updated_at "
@@ -1101,6 +1136,7 @@ def update_print_mail_config(
     cur_enabled = bool(existing[0]) if existing else False
     cur_key = decrypt_secret((existing[1] or "") if existing else "")
     cur_cfg = decrypt_config_secrets(existing[2] if (existing and isinstance(existing[2], dict)) else {}, ("webhook_secret",))
+    cur_destination = _print_mail_destination(cur_cfg)
 
     new_key = cur_key if (body.api_key is None or not body.api_key.strip()) else body.api_key.strip()
     new_enabled = cur_enabled if body.enabled is None else bool(body.enabled)
@@ -1109,10 +1145,6 @@ def update_print_mail_config(
         v = body.vendor.strip().lower()
         cur_cfg["vendor"] = v if v in ("lob", "postgrid", "custom_webhook") else "lob"
     active_vendor = (cur_cfg.get("vendor") or "lob").strip().lower()
-    _VENDOR_DEFAULT_URLS = {
-        "lob": "https://api.lob.com/v1/letters",
-        "postgrid": "https://api.postgrid.com/print-mail/v1/letters",
-    }
     _VENDOR_ALLOWED_HOSTS = {
         "lob": {"api.lob.com"},
         "postgrid": {"api.postgrid.com"},
@@ -1137,11 +1169,15 @@ def update_print_mail_config(
                 raw_api_url = validate_public_url(raw_api_url, resolve_dns=True)
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc))
-        cur_cfg["api_url"] = raw_api_url or _VENDOR_DEFAULT_URLS.get(active_vendor, "https://api.lob.com/v1/letters")
+        cur_cfg["api_url"] = raw_api_url or _PRINT_VENDOR_DEFAULT_URLS.get(active_vendor, "https://api.lob.com/v1/letters")
     elif active_vendor in _VENDOR_ALLOWED_HOSTS and cur_cfg.get("api_url"):
         parsed_cur = urlparse(str(cur_cfg["api_url"]).strip())
         if (parsed_cur.hostname or "").strip().lower() not in _VENDOR_ALLOWED_HOSTS[active_vendor]:
-            cur_cfg["api_url"] = _VENDOR_DEFAULT_URLS[active_vendor]
+            cur_cfg["api_url"] = _PRINT_VENDOR_DEFAULT_URLS[active_vendor]
+    _require_new_secret(
+        cur_key, bool((body.api_key or "").strip()), cur_destination, _print_mail_destination(cur_cfg),
+        "You changed the print vendor or the API address. Enter the API key again so the saved one is not sent to a different company.",
+    )
     for fld in ("from_name", "from_address_line1", "from_city", "from_state", "from_zip"):
         val = getattr(body, fld)
         if val is not None:

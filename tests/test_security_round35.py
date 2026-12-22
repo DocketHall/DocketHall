@@ -151,8 +151,10 @@ class TestRound35PaymentAndBillStateIntegrity(unittest.TestCase):
     def test_ai_billing_tools_block_terminal_mutations(self):
         src, tree = _parse_file("ai_tools_ext/exec_admin.py")
         fn_src = ast.get_source_segment(src, _find_func(tree, "execute_admin_ext_tool")) or ""
-        self.assertIn('if cur_status in ("paid", "certified_to_tax", "rolled_over") and args.get("amount_due") is not None:', fn_src)
         self.assertIn("except HTTPException as exc:", fn_src)
+        rest_src, rest_tree = _parse_file("ai_assistant/rest_actions.py")
+        upd_src = ast.get_source_segment(rest_src, _find_func(rest_tree, "_update_bill")) or ""
+        self.assertIn("update_bill(found[0], BillPatchIn(**fields), user)", upd_src)
 
 
 class TestRound35ContractorSelfResetAndDemoGuard(unittest.TestCase):

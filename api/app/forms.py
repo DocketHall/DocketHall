@@ -15,6 +15,7 @@
 
 """General-purpose Standalone Custom Forms & Opinion Polls module."""
 from datetime import date
+import hashlib
 import io
 import json
 import re
@@ -32,7 +33,7 @@ from pydantic import BaseModel, Field, field_validator
 from .blog_utils import validate_optional_email
 
 from .audit import record_audit
-from .auth import require_not_demo_mode, require_permission
+from .auth import current_user, db_user_id, is_demo_mode, require_not_demo_mode, require_permission
 from .civic_time import city_today
 from .csv_utils import safe_csv_writer
 from .db import pool
@@ -69,6 +70,8 @@ CREATE TABLE IF NOT EXISTS city_form_submissions (
     staff_notes     TEXT NOT NULL DEFAULT '',
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE city_form_submissions ADD COLUMN IF NOT EXISTS voter_user_key TEXT NOT NULL DEFAULT '';
+ALTER TABLE city_form_submissions ADD COLUMN IF NOT EXISTS voter_email_key TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS city_form_subs_form_idx ON city_form_submissions(form_id, id DESC);
 """
 
@@ -343,7 +346,7 @@ def _compute_poll_results(conn, form_id: int, fields: list[dict[str, Any]]) -> d
     return {"total_votes": total, "tallies": tallies, "labels": labels}
 
 
-def _row_to_form(r, sub_count: int = 0, poll_results: dict | None = None, include_forward: bool = False) -> dict:
+def _row_to_form(r, sub_count: int = 0, poll_results: dict | None = None, include_staff: bool = False) -> dict:
     out = {
         "id": r[0],
         "slug": r[1],
@@ -356,13 +359,13 @@ def _row_to_form(r, sub_count: int = 0, poll_results: dict | None = None, includ
         "closes_at": r[8].isoformat() if r[8] else None,
         "is_public": bool(r[9]),
         "sort_order": r[10],
-        "created_by": r[11],
         "created_at": r[12].isoformat() if r[12] else None,
         "updated_at": r[13].isoformat() if r[13] else None,
         "submission_count": sub_count,
         "poll_results": poll_results,
     }
-    if include_forward:
+    if include_staff:
+        out["created_by"] = r[11]
         out["forward_emails"] = r[14] or ""
     return out
 
@@ -511,8 +514,46 @@ def _should_send_form_notification(form_id: int) -> bool:
         return True
 
 
+def _voter_key(form_id: int, kind: str, value: str) -> str:
+    """Per-poll key that recognises a repeat vote without storing who voted next to the answers."""
+    return hashlib.sha256(f"poll:{form_id}:{kind}:{value}".encode("utf-8")).hexdigest() if value else ""
+
+
+def _mail_is_configured(conn) -> bool:
+    from .subscriptions import _get_smtp_config
+
+    return _get_smtp_config(conn) is not None
+
+
+def _check_poll_voter(conn, form_id: int, allow_anonymous: bool, user: dict | None) -> tuple[str, str]:
+    """Return the (account, verified email) keys for a poll response, refusing a second one. Lock the form row first.
+
+    Without sign-in we cannot tell visitors apart, so polls that accept anonymous responses are informal.
+    """
+    uid = db_user_id(user)
+    email = (user.get("email") or "").strip().lower() if (user and user.get("email_verified")) else ""
+    if not allow_anonymous:
+        if not uid:
+            raise HTTPException(status_code=401, detail="Sign in to vote in this poll")
+        if user.get("role") == "applicant" and not email and _mail_is_configured(conn):
+            raise HTTPException(status_code=403, detail="Verify your email address under My Account before voting in this poll")
+    if not uid or is_demo_mode():
+        return "", ""
+    user_key = _voter_key(form_id, "user", str(uid))
+    email_key = _voter_key(form_id, "email", email)
+    voted = conn.execute(
+        "SELECT 1 FROM city_form_submissions "
+        "WHERE form_id = %s AND (voter_user_key = %s OR (%s <> '' AND voter_email_key = %s)) LIMIT 1",
+        (form_id, user_key, email_key, email_key),
+    ).fetchone()
+    if voted:
+        raise HTTPException(status_code=409, detail="You have already voted in this poll")
+    return user_key, email_key
+
+
 @router.post("/public/{form_id}/submit", status_code=201, dependencies=[Depends(require_public_card_enabled("forms"))])
 def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
+    user = current_user(request)
     with pool.connection() as conn, conn.transaction():
         f_row = conn.execute(
             sql.SQL(
@@ -528,7 +569,10 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
         allow_anon = bool(f_row[6])
         sname = body.submitter_name.strip()
         semail = body.submitter_email.strip()
-        if not allow_anon and (not sname or not semail):
+        voter_user_key = voter_email_key = ""
+        if f_row[3] == "poll":
+            voter_user_key, voter_email_key = _check_poll_voter(conn, form_id, allow_anon, user)
+        elif not allow_anon and (not sname or not semail):
             raise HTTPException(status_code=400, detail="Name and email are required for this form")
 
         raw_resp = body.responses if isinstance(body.responses, dict) else {}
@@ -578,9 +622,9 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
                 raise HTTPException(status_code=400, detail=f"'{fld['label']}' is required")
 
         s_row = conn.execute(
-            "INSERT INTO city_form_submissions (form_id, submitter_name, submitter_email, responses) "
-            "VALUES (%s, %s, %s, %s::jsonb) RETURNING id, created_at",
-            (form_id, sname, semail, serialized_resp),
+            "INSERT INTO city_form_submissions (form_id, submitter_name, submitter_email, responses, voter_user_key, voter_email_key) "
+            "VALUES (%s, %s, %s, %s::jsonb, %s, %s) RETURNING id, created_at",
+            (form_id, sname, semail, serialized_resp, voter_user_key, voter_email_key),
         ).fetchone()
         poll_res = _compute_poll_results(conn, form_id, fields) if (f_row[3] == "poll" and f_row[7]) else None
 
@@ -650,7 +694,7 @@ def list_all_forms(_: dict = Depends(require_permission("forms.manage"))):
         for r in rows:
             fields = list(r[5]) if isinstance(r[5], list) else []
             poll_res = _compute_poll_results(conn, r[0], fields) if r[3] == "poll" else None
-            out.append(_row_to_form(r, sub_count=counts.get(r[0], 0), poll_results=poll_res, include_forward=True))
+            out.append(_row_to_form(r, sub_count=counts.get(r[0], 0), poll_results=poll_res, include_staff=True))
         return out
 
 
@@ -696,7 +740,7 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
         if row is None:
             raise HTTPException(status_code=409, detail="Form slug already exists")
     record_audit(user["username"], "form.create", "city_forms", row[0], f"Created form '{title}'")
-    return _row_to_form(row, include_forward=True)
+    return _row_to_form(row, include_staff=True)
 
 
 @router.patch("/{form_id}")
@@ -742,7 +786,7 @@ def update_form(form_id: int, body: FormPatch, user: dict = Depends(require_perm
         if not row:
             raise HTTPException(status_code=404, detail="Form not found")
     record_audit(user["username"], "form.update", "city_forms", form_id, f"Updated form #{form_id}")
-    return _row_to_form(row, include_forward=True)
+    return _row_to_form(row, include_staff=True)
 
 
 @router.delete("/{form_id}")

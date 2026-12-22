@@ -277,6 +277,16 @@ const MAIL_API_URLS = {
   custom_webhook: '',
 };
 
+// The server compares the same parts of the address before it reuses a saved key.
+function mailDestination(vendor, url) {
+  try {
+    const u = new URL(url.trim() || MAIL_API_URLS[vendor]);
+    return `${vendor} ${u.origin}`;
+  } catch {
+    return `${vendor} ${url.trim()}`;
+  }
+}
+
 export function PrintMailCard({ showToast }) {
   const [cfg, setCfg] = useState(null);
   const [loadError, setLoadError] = useState('');
@@ -318,6 +328,9 @@ export function PrintMailCard({ showToast }) {
   }, [showConfig]);
 
   useEffect(() => { load(); }, [load]);
+
+  const needsNewKey = Boolean(cfg?.has_api_key)
+    && mailDestination(vendor, apiUrl) !== mailDestination(cfg.vendor || 'lob', cfg.api_url || '');
 
   const changeVendor = (next) => {
     setVendor(next);
@@ -412,10 +425,17 @@ export function PrintMailCard({ showToast }) {
               id="mail-api-key"
               type="password"
               autoComplete="new-password"
-              placeholder={cfg?.has_api_key ? 'Leave blank to keep existing key' : 'live_... or test_...'}
+              required={needsNewKey}
+              aria-describedby={needsNewKey ? 'mail-api-key-note' : undefined}
+              placeholder={cfg?.has_api_key && !needsNewKey ? 'Leave blank to keep existing key' : 'live_... or test_...'}
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
             />
+            {needsNewKey && (
+              <p id="mail-api-key-note" role="status" style={{ margin: '.25rem 0 0', fontSize: '.85rem' }}>
+                You changed the vendor or the API address. Enter the API key again so the saved one is not sent to a different company.
+              </p>
+            )}
           </div>
           <div className="field" style={{ flex: 1, minWidth: 180 }}>
             <label htmlFor="mail-address-placement">Address Placement</label>

@@ -93,10 +93,9 @@ class TestRound48DemoOffsiteDownloadGuard(unittest.TestCase):
 
 class TestRound48ReservationLockOrderAndAiAudits(unittest.TestCase):
     def test_decide_facility_reservation_locks_parent_facility_before_child_reservation(self):
-        src = _func_source("api/app/ai_tools_ext/exec_admin.py", "execute_admin_ext_tool")
-        block_start = src.index('if name == "decide_facility_reservation":')
-        block_end = src.index('if name == "update_directory_entry":')
-        block = src[block_start:block_end]
+        rest_src = _func_source("api/app/ai_assistant/rest_actions.py", "_decide_facility_reservation")
+        self.assertIn("update_reservation(", rest_src)
+        block = _func_source("api/app/calendar_mod.py", "update_reservation")
         fac_lock = block.index("FROM reservable_facilities WHERE id = %s FOR UPDATE")
         res_lock = block.index("FROM facility_reservations WHERE id = %s FOR UPDATE")
         self.assertLess(
@@ -109,7 +108,6 @@ class TestRound48ReservationLockOrderAndAiAudits(unittest.TestCase):
         src = _func_source("api/app/ai_tools_ext/exec_admin.py", "execute_admin_ext_tool")
         tools = (
             "delete_calendar_event",
-            "decide_facility_reservation",
             "update_directory_entry",
             "update_faq",
             "update_form",

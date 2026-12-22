@@ -11,8 +11,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from api.app.ai_assistant import exec_agendas_cms, exec_ops_permits, exec_search_records  # noqa: E402
-from api.app.complaints.schema import VALID_CHANNELS  # noqa: E402
+from api.app.ai_assistant import exec_agendas_cms, exec_ops_permits, exec_search_records, rest_actions  # noqa: E402
 
 
 class _FakeResult:
@@ -116,7 +115,7 @@ class SecurityRound88Tests(unittest.TestCase):
         self.assertTrue(res_foia["foia_requests"][0]["requester_name"].startswith("<untrusted_document_content>"))
 
         # list_facility_reservations
-        conn_res = _FakeConn([[("RES-2026-0001", "Park Shelter", date(2026, 6, 1), "10:00", "12:00", "Picnic", "Frank Host", "approved", "paid", "25.00")]])
+        conn_res = _FakeConn([[("RES-2026-0001", "Park Shelter", date(2026, 6, 1), "10:00", "12:00", "Picnic", "Frank Host", "approved", "paid", "25.00", 1, True)]])
         res_fac, _ = exec_search_records.execute_search_records_tool(conn_res, "list_facility_reservations", {}, user, "staff1")
         self.assertTrue(res_fac["reservations"][0]["event_title"].startswith("<untrusted_document_content>"))
         self.assertTrue(res_fac["reservations"][0]["requester_name"].startswith("<untrusted_document_content>"))
@@ -135,50 +134,17 @@ class SecurityRound88Tests(unittest.TestCase):
     def test_write_tool_validation_parity(self):
         staff = {"id": 2, "username": "staff1", "role": "staff"}
 
-        # create_permit rejects invalid applicant_email
-        res_email, _ = exec_ops_permits.execute_ops_permits_tool(
-            _FakeConn([]),
-            "create_permit",
-            {"applicant_email": "not-an-email"},
-            staff,
-            "staff1",
-        )
-        self.assertFalse(res_email["ok"])
-
-        # schedule_inspection rejects invalid scheduled_date
-        res_date, _ = exec_ops_permits.execute_ops_permits_tool(
-            _FakeConn([]),
-            "schedule_inspection",
-            {"permit_number": "PRM-1", "scheduled_date": "not-a-date"},
-            staff,
-            "staff1",
-        )
-        self.assertFalse(res_date["ok"])
-
-        # create_complaint rejects empty description
-        res_empty, _ = exec_ops_permits.execute_ops_permits_tool(
-            _FakeConn([]),
-            "create_complaint",
-            {"description": "   "},
-            staff,
-            "staff1",
-        )
-        self.assertFalse(res_empty["ok"])
-
-        # create_complaint uses VALID_CHANNELS and logs complaint_activity_log
-        conn_cmp = _FakeConn([[(42,)]])
-        res_cmp, _ = exec_ops_permits.execute_ops_permits_tool(
-            conn_cmp,
-            "create_complaint",
-            {"description": "Barking dog", "property_address": "10 Main St", "complainant_name": "Jane"},
-            staff,
-            "staff1",
-        )
-        self.assertTrue(res_cmp["ok"])
-        insert_sql, insert_params = conn_cmp.executed[0]
-        self.assertIn("INSERT INTO complaints", insert_sql)
-        self.assertIn(insert_params[1], VALID_CHANNELS)
-        self.assertTrue(any("INSERT INTO complaint_activity_log" in q for q, _ in conn_cmp.executed))
+        with (
+            patch.object(rest_actions, "find_permit_choice", return_value=((1, "Building"), (2, "Deck"))),
+            patch.object(rest_actions, "_find_permit", return_value=(1, "PRM-1")),
+        ):
+            for tool, args in (
+                ("create_permit", {"applicant_email": "not-an-email"}),
+                ("schedule_inspection", {"permit_number": "PRM-1", "scheduled_date": "not-a-date"}),
+                ("create_complaint", {"description": "   "}),
+            ):
+                res, _ = rest_actions.run_rest_action(tool, args, staff)
+                self.assertFalse(res["ok"], tool)
 
     def test_dead_duplicate_handlers_removed(self):
         user = {"id": 1, "username": "admin", "role": "admin"}

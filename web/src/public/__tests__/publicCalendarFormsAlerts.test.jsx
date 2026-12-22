@@ -86,6 +86,15 @@ describe('CalendarPublicTab', () => {
     expect(alert).not.toHaveTextContent('[object Object]');
   });
 
+  it('tells the resident to open the emailed link before the request counts', async () => {
+    routes['/api/calendar/reservations/public'] = reply({ reservation_number: 'RES-1', facility_name: 'Hall', event_date: '2099-02-03', needs_email_confirmation: true }, 201);
+    render(<CalendarPublicTab />);
+    const email = await screen.findByLabelText('Email');
+    fireEvent.change(email, { target: { value: 'resident@example.com' } });
+    fireEvent.submit(email.closest('form'));
+    expect(await screen.findByText(/We sent an email to resident@example.com/)).toHaveTextContent('The date is not held for you until then.');
+  });
+
   it('says when the calendar cannot be loaded', async () => {
     const working = routes['/api/calendar/public'];
     routes['/api/calendar/public'] = reply({ detail: 'Busy' }, 503);
@@ -118,6 +127,20 @@ describe('FormsPublicTab', () => {
     routes['/api/forms/public'] = reply([poll]);
     render(<FormsPublicTab initialItemId="1" />);
     expect(await screen.findByRole('heading', { name: 'Build a new park?' })).toBeInTheDocument();
+  });
+
+  it('labels informal polls and asks for sign-in on the others', async () => {
+    routes['/api/forms/public'] = reply([poll, { ...poll, id: 3, title: 'Budget poll', allow_anonymous: false }]);
+    const { unmount } = render(<FormsPublicTab initialItemId="1" />);
+    expect(await screen.findByText(/This is an informal poll/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Submit Vote' })).toBeEnabled();
+    unmount();
+    const second = render(<FormsPublicTab initialItemId="3" />);
+    expect(await screen.findByText(/Each person can vote once\. Sign in/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Submit Vote' })).toBeDisabled();
+    second.unmount();
+    render(<FormsPublicTab me={{ username: 'resident' }} initialItemId="3" />);
+    expect(await screen.findByRole('button', { name: 'Submit Vote' })).toBeEnabled();
   });
 
   it('submits once and then puts the form away', async () => {

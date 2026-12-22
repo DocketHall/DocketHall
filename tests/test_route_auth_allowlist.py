@@ -105,6 +105,8 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     # Public Calendar, Facility Reservations & Programs
     ("GET", "/api/calendar/public"),
     ("GET", "/api/calendar/public/ics"),
+    ("GET", "/api/calendar/reservations/public/confirm"),
+    ("POST", "/api/calendar/reservations/public/confirm"),
     ("POST", "/api/calendar/reservations/public"),
     ("GET", "/api/calendar/reservations/public-lookup"),
     ("GET", "/api/calendar/programs/public"),
@@ -146,6 +148,8 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("POST", "/api/subscriptions/subscribe"),
     ("GET", "/api/subscriptions/confirm"),
     ("GET", "/api/subscriptions/unsubscribe"),
+    ("POST", "/api/subscriptions/confirm"),
+    ("POST", "/api/subscriptions/unsubscribe"),
     # Public Payments & Signed Webhooks
     ("GET", "/api/payments/config"),
     ("GET", "/api/payments/bills/public-lookup"),

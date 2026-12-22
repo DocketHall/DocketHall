@@ -98,6 +98,9 @@ class SecurityRound93Tests(unittest.TestCase):
         city_today = patch.object(forms, "city_today", return_value=datetime.now(timezone.utc).date())
         city_today.start()
         self.addCleanup(city_today.stop)
+        visitor = patch.object(forms, "current_user", return_value=None)
+        visitor.start()
+        self.addCleanup(visitor.stop)
 
         # Scalar text field rejects dict payload
         conn1 = _FakeConn([[form_row]])

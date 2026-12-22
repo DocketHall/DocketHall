@@ -200,14 +200,14 @@ class SecurityRound89Tests(unittest.TestCase):
         self.assertFalse(res_pay["ok"])
         self.assertIn("citations", res_pay["error"])
 
-        conn_upd = _FakeConn([[(11, "utility", "unpaid")]])
-        with patch("api.app.registry.is_module_enabled", side_effect=lambda m: m == "citations"):
-            res_upd, _ = exec_admin.execute_admin_ext_tool(
-                conn_upd,
-                "update_bill",
-                {"reference_number": "UTL-2026-0001", "amount_due": "50.00"},
-                user,
-                "staff",
+        with (
+            patch.object(rest_actions, "pool") as fake_pool,
+            patch.object(rest_actions, "is_module_enabled", side_effect=lambda m: m == "citations"),
+        ):
+            conn = fake_pool.connection.return_value.__enter__.return_value
+            conn.execute.return_value.fetchone.return_value = (11, "utility")
+            res_upd, _ = rest_actions.run_rest_action(
+                "update_bill", {"reference_number": "UTL-2026-0001", "amount_due": "50.00"}, user
             )
         self.assertFalse(res_upd["ok"])
         self.assertIn("utilities", res_upd["error"])

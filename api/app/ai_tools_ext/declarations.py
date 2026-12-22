@@ -305,7 +305,7 @@ EXT_TOOL_DECLARATIONS: list[dict] = [
             "properties": {
                 "work_order_number": {"type": "STRING", "description": "Work order number (e.g. 'WO-2026-0001')"},
                 "status": {"type": "STRING", "description": "Status: 'open', 'in_progress', 'completed', or 'cancelled'"},
-                "priority": {"type": "STRING", "description": "Priority: 'low', 'normal', 'high', or 'urgent'"},
+                "priority": {"type": "STRING", "description": "Priority: 'low', 'normal', 'high', or 'emergency'"},
                 "assigned_crew": {"type": "STRING", "description": "Assigned crew or technician"},
                 "completion_notes": {"type": "STRING", "description": "Work or completion notes"},
             },
@@ -353,7 +353,7 @@ EXT_TOOL_DECLARATIONS: list[dict] = [
                 "code_prefix": {"type": "STRING", "description": "Chapter/Title prefix (e.g. 'Title 6' or 'Ch. 12')"},
                 "title": {"type": "STRING", "description": "Chapter title"},
                 "description": {"type": "STRING", "description": "Optional chapter description"},
-                "is_published": {"type": "BOOLEAN", "description": "Publish publicly (default true)"},
+                "is_published": {"type": "BOOLEAN", "description": "Publish publicly. Only true when the user asked to publish it (default false)"},
             },
             "required": ["code_prefix", "title"],
         },
@@ -370,7 +370,7 @@ EXT_TOOL_DECLARATIONS: list[dict] = [
                 "body": {"type": "STRING", "description": "Section legal text"},
                 "summary": {"type": "STRING", "description": "Plain-language summary"},
                 "ordinance_ref": {"type": "STRING", "description": "Adopting ordinance reference"},
-                "is_published": {"type": "BOOLEAN", "description": "Publish publicly (default true)"},
+                "is_published": {"type": "BOOLEAN", "description": "Publish publicly. Only true when the user asked to publish it (default false)"},
             },
             "required": ["chapter_id", "section_number", "title", "body"],
         },
@@ -426,7 +426,7 @@ EXT_TOOL_DECLARATIONS: list[dict] = [
         "parameters": {
             "type": "OBJECT",
             "properties": {
-                "reservation_id": {"type": "INTEGER", "description": "Reservation ID"},
+                "reservation_id": {"type": "INTEGER", "description": "Reservation ID from list_facility_reservations"},
                 "status": {"type": "STRING", "description": "'approved', 'declined', or 'cancelled'"},
                 "staff_notes": {"type": "STRING", "description": "Optional staff notes"},
             },
@@ -626,7 +626,13 @@ EXT_READ_ONLY_TOOLS: set[str] = {
 }
 
 
-_CHANGE_VALUE_MAX = 300
+def action_value_text(value: object) -> str:
+    """One argument as shown to the person confirming. It is never shortened."""
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, (list, dict)):
+        return json.dumps(value, ensure_ascii=False)
+    return str(value)
 
 
 def describe_action_values(args: dict) -> str:
@@ -635,16 +641,7 @@ def describe_action_values(args: dict) -> str:
     for key, value in (args or {}).items():
         if value is None or value == "" or value == []:
             continue
-        if isinstance(value, bool):
-            text = "yes" if value else "no"
-        elif isinstance(value, (list, dict)):
-            text = json.dumps(value, ensure_ascii=False)
-        else:
-            text = str(value)
-        text = " ".join(text.split())
-        if len(text) > _CHANGE_VALUE_MAX:
-            text = f"{text[:_CHANGE_VALUE_MAX].rstrip()}… ({len(text):,} characters)"
-        parts.append(f"{key.replace('_', ' ')}: {text}")
+        parts.append(f"{key.replace('_', ' ')}: {' '.join(action_value_text(value).split())}")
     return "; ".join(parts)
 
 
