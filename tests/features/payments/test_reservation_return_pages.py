@@ -84,7 +84,7 @@ def test_a_spot_payment_returns_to_the_spot_page(admin_client, anon_client, chec
     ).json()
     period = admin_client.post("/api/calendar/spots/periods", json={
         "name": "Lockers 2031", "sales_open_at": "2020-03-01T08:00", "starts_at": "2031-04-01T00:00",
-        "ends_at": "2031-10-31T23:59", "price_cents": 4000, "map_ids": [made["id"]],
+        "ends_at": "2031-10-31T23:59", "price_cents": 4000, "map_ids": [made["id"]], "pay_later_days": 7,
     }).json()
     order = anon_client.post("/api/calendar/spots/public/orders", json={
         "period_id": period["id"], "spot_ids": [layout["groups"][0]["spots"][0]["id"]],
