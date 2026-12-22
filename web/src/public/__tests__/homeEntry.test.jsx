@@ -92,17 +92,17 @@ describe('public entry page', () => {
   });
 
   it.each([
-    ['/notices', 'option', /Bids & RFPs/],
-    ['/notices', 'option', /Job Openings/],
-    ['/directory', 'button', /Local Business & Resources/],
-  ])('hides what is turned off under Website & Communications on %s', async (url, role, name) => {
+    ['/notices', 'City News', 'Bids & RFPs'],
+    ['/notices', 'City News', 'Job Openings'],
+    ['/directory', /^FAQs \(/, /^Local Business & Resources \(/],
+  ])('hides what is turned off under Website & Communications on %s', async (url, shown, hidden) => {
     modules = () => jsonResponse({
       enabled: ['communications'],
       features: { communications: { bids: false, jobs: false, resources: false } },
     });
     await openHome(url);
-    await screen.findByRole(role, { name: /^(All|FAQs)/ }, { timeout: 5000 });
-    expect(screen.queryByRole(role, { name })).toBeNull();
+    await screen.findByText(shown, {}, { timeout: 3000 });
+    expect(screen.queryByText(hidden)).toBeNull();
   });
 
   it('says so when services cannot be loaded', async () => {
