@@ -16,8 +16,8 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../test/api.js';
 import UsersPage from '../UsersPage.jsx';
 
@@ -128,5 +128,424 @@ describe('adding a user', () => {
         }),
       );
     });
+  });
+});
+
+const catalog = [
+  { key: 'permits.review', label: 'Review permits', module: 'permits' },
+  { key: 'permits.manage', label: 'Manage permits', module: 'permits' },
+  { key: 'records.manage', label: 'Manage records requests', module: 'records' },
+  { key: 'tree_care.view', label: 'View tree care', module: 'tree_care' },
+];
+const admin = { id: 1, username: 'admin', role: 'admin' };
+const person = (over) => ({
+  id: 2, username: 'pat@oakridge.example', email: 'pat@oakridge.example', first_name: 'Pat', last_name: 'Reed', title: 'Clerk',
+  role: 'non_admin_staff', is_active: true, email_verified: true, permissions: [], totp_enabled: false, last_login_at: null, ...over,
+});
+const adminRow = person({ id: 1, username: 'admin', email: 'admin@oakridge.example', first_name: '', last_name: '', title: '', role: 'admin' });
+const pat = person({});
+const sam = person({ id: 3, username: 'sam', email: 'sam@oakridge.example', first_name: 'Sam', last_name: 'Lowe', title: 'Engineer', role: 'council_member', is_active: false, email_verified: false });
+const lee = person({ id: 4, username: 'lee@home.example', email: 'lee@home.example', first_name: 'Lee', last_name: 'Fox', title: '', role: 'applicant' });
+const otherAdmin = person({ id: 5, username: 'boss', email: 'boss@oakridge.example', first_name: 'Kim', last_name: 'Day', title: '', role: 'admin' });
+
+/** Render the page signed in as the administrator, and wait for the list. */
+async function openUsers(users, routes = {}, props = {}) {
+  const table = { '/api/users': users, ...routes };
+  serve(table);
+  render(<UsersPage me={admin} permissionsCatalog={catalog} {...props} />);
+  await waitFor(() => expect(screen.getByRole('tab', { name: `Users Directory (${users.length})` })).toBeInTheDocument());
+  return table;
+}
+const row = (name) => screen.getByRole('button', { name: `Actions for ${name}` }).closest('tr');
+const menuItems = (name) => {
+  const button = screen.getByRole('button', { name: `Actions for ${name}` });
+  fireEvent.click(button);
+  const names = screen.getAllByRole('menuitem').map((item) => item.textContent);
+  fireEvent.click(button);
+  return names;
+};
+const choose = (name, item) => {
+  fireEvent.click(screen.getByRole('button', { name: `Actions for ${name}` }));
+  fireEvent.click(screen.getByRole('menuitem', { name: item }));
+};
+const writes = () => mockApi.mock.calls.filter(([, opts]) => opts?.method && opts.method !== 'GET');
+/** Let a declined confirmation finish, so that a request it should have stopped would be seen. */
+const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
+
+describe('the users directory', () => {
+  it('shows each person with their type, status, email check and sign-in', async () => {
+    await openUsers([adminRow, { ...pat, totp_enabled: true, last_login_at: '2026-03-04T15:00:00+00:00' }, sam]);
+    const patRow = within(row(pat.username));
+    expect(patRow.getByText('Pat Reed')).toBeInTheDocument();
+    expect(patRow.getByLabelText(`User type for ${pat.username}`)).toHaveValue('non_admin_staff');
+    expect(patRow.getByText('Active')).toBeInTheDocument();
+    expect(patRow.getByText('Verified')).toBeInTheDocument();
+    expect(patRow.getByText('2FA')).toBeInTheDocument();
+    expect(patRow.getByText(/^Last login .*2026/)).toBeInTheDocument();
+    const samRow = within(row('sam'));
+    expect(samRow.getByText('Disabled')).toBeInTheDocument();
+    expect(samRow.getByText('Unverified')).toBeInTheDocument();
+    expect(samRow.getByText('Never signed in')).toBeInTheDocument();
+    expect(samRow.queryByText('2FA')).not.toBeInTheDocument();
+    expect(samRow.getByText('sam')).toBeInTheDocument();
+  });
+
+  it('finds people by name, email or title and by user type', async () => {
+    await openUsers([adminRow, pat, sam, lee]);
+    const shown = () => screen.getAllByRole('button', { name: /^Actions for/ }).map((b) => b.getAttribute('aria-label').slice(12));
+    const search = screen.getByLabelText('Search users');
+    const type = screen.getByLabelText('Filter by user type');
+    fireEvent.change(search, { target: { value: ' ENGINEER ' } });
+    expect(shown()).toEqual(['sam']);
+    expect(screen.getByRole('heading', { name: 'Users (1 of 4)' })).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: 'pat reed' } });
+    expect(shown()).toEqual([pat.username]);
+    fireEvent.change(search, { target: { value: 'home.example' } });
+    expect(shown()).toEqual([lee.username]);
+    fireEvent.change(search, { target: { value: 'nobody' } });
+    expect(screen.getByText('No users match your search or filter.')).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.change(type, { target: { value: '_staff_council' } });
+    expect(shown()).toEqual([pat.username, 'sam']);
+    fireEvent.change(type, { target: { value: 'applicant' } });
+    expect(shown()).toEqual([lee.username]);
+  });
+
+  it('saves a new title or email and shows what the server stored', async () => {
+    const routes = await openUsers([adminRow, pat]);
+    routes['PATCH /api/users/2'] = () => { routes['/api/users'] = [adminRow, { ...pat, title: 'City Clerk' }]; return {}; };
+    fireEvent.click(screen.getByRole('button', { name: `Clerk. Click to edit department / title for ${pat.username}` }));
+    const title = screen.getByLabelText(`Department / title for ${pat.username}`);
+    fireEvent.change(title, { target: { value: 'Head Clerk ' } });
+    fireEvent.keyDown(title, { key: 'Enter' });
+    expect(await screen.findByText('City Clerk')).toBeInTheDocument();
+    expect(sentBody('PATCH', '/api/users/2')).toEqual({ title: 'Head Clerk' });
+
+    routes['PATCH /api/users/2'] = () => { routes['/api/users'] = [adminRow, { ...pat, email: 'reed@oakridge.example', email_verified: false }]; return {}; };
+    fireEvent.click(screen.getByRole('button', { name: `${pat.email}. Click to edit email for ${pat.username}` }));
+    const email = screen.getByLabelText(`Email for ${pat.username}`);
+    fireEvent.change(email, { target: { value: 'reed@oakridge.example' } });
+    fireEvent.keyDown(email, { key: 'Enter' });
+    expect(await screen.findByText('reed@oakridge.example')).toBeInTheDocument();
+    expect(sentBody('PATCH', '/api/users/2')).toEqual({ email: 'reed@oakridge.example' });
+    expect(within(row(pat.username)).getByText('Unverified')).toBeInTheDocument();
+  });
+
+  it('reports a refused email change and keeps the old address', async () => {
+    await openUsers([adminRow, pat], { 'PATCH /api/users/2': new Error('Email address is already registered') });
+    fireEvent.click(screen.getByRole('button', { name: `${pat.email}. Click to edit email for ${pat.username}` }));
+    const email = screen.getByLabelText(`Email for ${pat.username}`);
+    fireEvent.change(email, { target: { value: 'sam@oakridge.example' } });
+    fireEvent.keyDown(email, { key: 'Enter' });
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Email address is already registered', 'error'));
+    expect(screen.getByRole('button', { name: `${pat.email}. Click to edit email for ${pat.username}` })).toBeInTheDocument();
+  });
+
+  it('reloads the list after the assistant changes something', async () => {
+    const routes = await openUsers([adminRow, pat]);
+    routes['/api/users'] = [adminRow, pat, sam];
+    act(() => { window.dispatchEvent(new Event('dockethall:ai-action')); });
+    expect(await screen.findByRole('button', { name: 'Actions for sam' })).toBeInTheDocument();
+  });
+});
+
+describe('what can be done to an account', () => {
+  it('offers nothing that would lock administrators out', async () => {
+    await openUsers([adminRow, pat, otherAdmin]);
+    // Everything is hidden for your own account, so there is no menu at all.
+    expect(screen.queryByRole('button', { name: 'Actions for admin' })).not.toBeInTheDocument();
+    expect(menuItems('boss')).toEqual(['Disable']);
+    expect(menuItems(pat.username)).toEqual(['Reset Password', 'Disable', 'Delete']);
+    expect(screen.queryByLabelText('User type for boss')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit Grants for boss' })).not.toBeInTheDocument();
+    expect(within(row('boss')).getByText('All permissions (*)')).toBeInTheDocument();
+  });
+
+  it('never offers to make someone an administrator', async () => {
+    await openUsers([adminRow, pat]);
+    const types = (select) => within(select).getAllByRole('option').map((o) => o.value);
+    const allowed = ['council_member', 'admin_staff', 'non_admin_staff', 'applicant', 'read_only'];
+    expect(types(screen.getByLabelText(`User type for ${pat.username}`))).toEqual(allowed);
+    fireEvent.click(screen.getByRole('tab', { name: '+ Add User' }));
+    expect(types(screen.getByLabelText('User Type'))).toEqual(allowed);
+  });
+
+  it('changes a user type only after confirming, and says extra grants will be lost', async () => {
+    const granted = { ...pat, permissions: ['permits.review', 'records.manage'] };
+    const routes = await openUsers([adminRow, granted]);
+    const select = () => screen.getByLabelText(`User type for ${pat.username}`);
+    mockConfirm.mockResolvedValueOnce(false);
+    fireEvent.change(select(), { target: { value: 'read_only' } });
+    await settle();
+    expect(mockConfirm.mock.calls[0][0].message).toBe(
+      `Change ${pat.username} from Non-Administrative Staff to Read-Only? Their 2 extra module grant(s) will be removed.`,
+    );
+    expect(writes()).toEqual([]);
+    expect(select()).toHaveValue('non_admin_staff');
+
+    routes['PATCH /api/users/2'] = () => { routes['/api/users'] = [adminRow, { ...pat, role: 'read_only' }]; return {}; };
+    fireEvent.change(select(), { target: { value: 'read_only' } });
+    await waitFor(() => expect(select()).toHaveValue('read_only'));
+    expect(sentBody('PATCH', '/api/users/2')).toEqual({ role: 'read_only' });
+    expect(within(row(pat.username)).getByText('Role preset only')).toBeInTheDocument();
+  });
+
+  it('keeps the old user type when the change is refused', async () => {
+    await openUsers([adminRow, pat], { 'PATCH /api/users/2': new Error('Cannot change admin role') });
+    fireEvent.change(screen.getByLabelText(`User type for ${pat.username}`), { target: { value: 'admin_staff' } });
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Cannot change admin role', 'error'));
+    expect(mockConfirm.mock.calls[0][0].message).not.toMatch(/grant/);
+    expect(screen.getByLabelText(`User type for ${pat.username}`)).toHaveValue('non_admin_staff');
+  });
+
+  it('disables an account only after confirming', async () => {
+    const routes = await openUsers([adminRow, pat]);
+    mockConfirm.mockResolvedValueOnce(false);
+    choose(pat.username, 'Disable');
+    await settle();
+    expect(mockConfirm.mock.calls[0][0].message).toMatch(/signed out immediately/);
+    expect(writes()).toEqual([]);
+
+    routes['PATCH /api/users/2'] = () => { routes['/api/users'] = [adminRow, { ...pat, is_active: false }]; return {}; };
+    choose(pat.username, 'Disable');
+    expect(await within(row(pat.username)).findByText('Disabled')).toBeInTheDocument();
+    expect(sentBody('PATCH', '/api/users/2')).toEqual({ is_active: false });
+  });
+
+  it('enables an account without asking', async () => {
+    const routes = await openUsers([adminRow, sam]);
+    routes['PATCH /api/users/3'] = () => { routes['/api/users'] = [adminRow, { ...sam, is_active: true }]; return {}; };
+    choose('sam', 'Enable');
+    expect(await within(row('sam')).findByText('Active')).toBeInTheDocument();
+    expect(sentBody('PATCH', '/api/users/3')).toEqual({ is_active: true });
+    expect(mockConfirm).not.toHaveBeenCalled();
+  });
+
+  it('says why an account was not disabled', async () => {
+    await openUsers([adminRow, otherAdmin], { 'PATCH /api/users/5': new Error('Cannot disable the last active administrator') });
+    choose('boss', 'Disable');
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('"boss" was not changed: Cannot disable the last active administrator', 'error'));
+    expect(within(row('boss')).getByText('Active')).toBeInTheDocument();
+  });
+
+  it('deletes an account only after confirming', async () => {
+    const routes = await openUsers([adminRow, pat]);
+    mockConfirm.mockResolvedValueOnce(false);
+    choose(pat.username, 'Delete');
+    await settle();
+    expect(mockConfirm.mock.calls[0][0]).toMatchObject({ title: 'Delete user', danger: true });
+    expect(writes()).toEqual([]);
+
+    routes['DELETE /api/users/2'] = () => { routes['/api/users'] = [adminRow]; return { deleted: true, id: 2 }; };
+    choose(pat.username, 'Delete');
+    await waitFor(() => expect(screen.queryByText('Pat Reed')).not.toBeInTheDocument());
+    expect(calls('DELETE', '/api/users/2')).toHaveLength(1);
+  });
+
+  it('says why an account was not deleted', async () => {
+    await openUsers([adminRow, pat], { 'DELETE /api/users/2': new Error('User not found') });
+    choose(pat.username, 'Delete');
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(`"${pat.username}" was not deleted: User not found`, 'error'));
+    expect(screen.getByText('Pat Reed')).toBeInTheDocument();
+  });
+
+  it('sends a verification email only to an active account with an unchecked address', async () => {
+    const waiting = { ...pat, email_verified: false };
+    const noEmail = person({ id: 6, username: 'max', email: '', email_verified: false });
+    const routes = await openUsers([adminRow, waiting, sam, lee, noEmail], {
+      'POST /api/users/2/send-verification-email': { ok: true, already_verified: false, message: `Verification link sent to ${pat.email}.` },
+    });
+    for (const name of ['sam', lee.username, 'max']) expect(menuItems(name)).not.toContain('Send Verification Email');
+    choose(pat.username, 'Send Verification Email');
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(`Verification link sent to ${pat.email}.`, 'success'));
+    expect(calls('GET', '/api/users')).toHaveLength(1);
+
+    routes['POST /api/users/2/send-verification-email'] = new Error('Too many verification emails sent for this user.');
+    choose(pat.username, 'Send Verification Email');
+    await waitFor(() => expect(mockToast).toHaveBeenLastCalledWith('Too many verification emails sent for this user.', 'error'));
+
+    routes['POST /api/users/2/send-verification-email'] = { ok: true, already_verified: true, message: 'Email address is already verified.' };
+    routes['/api/users'] = [adminRow, pat];
+    choose(pat.username, 'Send Verification Email');
+    expect(await within(row(pat.username)).findByText('Verified')).toBeInTheDocument();
+  });
+});
+
+describe('temporary passwords', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('shows the new password once after a reset, copies it, and removes it when dismissed', async () => {
+    const writeText = vi.fn().mockResolvedValue();
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    await openUsers([adminRow, pat], {
+      'POST /api/users/2/reset-password': { id: 2, username: pat.username, generated_password: 'Tmp#4821abcd' },
+    });
+    choose(pat.username, 'Reset Password');
+    const banner = (await screen.findByText('Tmp#4821abcd')).closest('[role="status"]');
+    expect(mockConfirm.mock.calls[0][0].message).toMatch(/current password stops working/);
+    expect(banner).toHaveTextContent(`Temporary password for ${pat.username}: Tmp#4821abcd (shown once)`);
+    fireEvent.click(within(banner).getByRole('button', { name: 'Copy' }));
+    expect(await within(banner).findByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith('Tmp#4821abcd');
+    fireEvent.click(within(banner).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText('Tmp#4821abcd')).not.toBeInTheDocument();
+  });
+
+  it('does not say Copied when the browser refuses', async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error('blocked'));
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    await openUsers([adminRow, pat], {
+      'POST /api/users/2/reset-password': { id: 2, username: pat.username, generated_password: 'Tmp#4821abcd' },
+    });
+    choose(pat.username, 'Reset Password');
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy' }));
+    await settle();
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+    expect(screen.getByText('Tmp#4821abcd')).toBeInTheDocument();
+  });
+});
+
+describe('the Add User form', () => {
+  const fill = () => {
+    fireEvent.click(screen.getByRole('tab', { name: '+ Add User' }));
+    for (const [label, value] of [[/^Email/, ' max@oakridge.example '], [/^First Name/, 'Max '], [/^Last Name/, 'Ng'], [/^Department/, 'Planning']]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    }
+    fireEvent.change(screen.getByLabelText('User Type'), { target: { value: 'admin_staff' } });
+    for (const label of ['Review permits', 'Manage records requests', 'Manage permits']) fireEvent.click(screen.getByLabelText(label));
+    fireEvent.click(screen.getByLabelText('Manage permits'));
+    fireEvent.click(screen.getByRole('button', { name: 'Create User' }));
+  };
+
+  it('sends exactly the chosen type and permissions, then shows the temporary password', async () => {
+    const routes = await openUsers([adminRow]);
+    routes['POST /api/users'] = (opts) => {
+      const { permissions, ...body } = JSON.parse(opts.body);
+      const user = person({ ...body, id: 6, username: body.email, permissions, email_verified: false });
+      routes['/api/users'] = [adminRow, user];
+      return { ...user, generated_password: 'New#7733wxyz' };
+    };
+    fill();
+    expect(await screen.findByText('New#7733wxyz')).toBeInTheDocument();
+    expect(sentBody('POST', '/api/users')).toEqual({
+      email: 'max@oakridge.example', first_name: 'Max', last_name: 'Ng', title: 'Planning', role: 'admin_staff',
+      permissions: ['permits.review', 'records.manage'],
+    });
+    expect(await screen.findByText('Max Ng')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Users Directory/ })).toHaveAttribute('aria-selected', 'true');
+    // The next person must not inherit the last one's permissions.
+    fireEvent.click(screen.getByRole('tab', { name: '+ Add User' }));
+    expect(screen.getByLabelText(/^Email/)).toHaveValue('');
+    expect(screen.getByLabelText('User Type')).toHaveValue('council_member');
+    expect(screen.getByLabelText('Review permits')).not.toBeChecked();
+  });
+
+  it('keeps what was typed when the server refuses, and marks the field it named', async () => {
+    const refusal = Object.assign(new Error('Email address is already registered'), { detail: [{ loc: ['body', 'email'], msg: 'Email address is already registered' }] });
+    await openUsers([adminRow], { 'POST /api/users': refusal });
+    fill();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Email address is already registered');
+    await waitFor(() => expect(screen.getByLabelText(/^Email/)).toHaveAttribute('aria-invalid', 'true'));
+    expect(screen.getByLabelText(/^Department/)).toHaveValue('Planning');
+    expect(screen.getByLabelText('User Type')).toHaveValue('admin_staff');
+    expect(screen.getByLabelText('Review permits')).toBeChecked();
+    expect(screen.queryByText(/Temporary password/)).not.toBeInTheDocument();
+  });
+
+  it('groups permissions under the name of their part of the site', async () => {
+    await openUsers([adminRow]);
+    fireEvent.click(screen.getByRole('tab', { name: '+ Add User' }));
+    expect(screen.getByText('Building & Zoning Permits').parentElement).toHaveTextContent('Manage permits');
+    expect(screen.getByText('Tree Care').parentElement).toHaveTextContent('View tree care');
+  });
+});
+
+describe('extra module grants', () => {
+  const granted = { ...pat, permissions: ['permits.review', 'records.manage', 'tree_care.view'] };
+  const openGrants = async () => {
+    fireEvent.click(screen.getByRole('button', { name: `Edit Grants for ${pat.username}` }));
+    return within(await screen.findByRole('dialog', { name: `Module Grants — ${pat.username}` }));
+  };
+
+  it('shows what a person has been granted and saves the whole new list', async () => {
+    const routes = await openUsers([adminRow, granted]);
+    expect(within(row(pat.username)).getByText('Review permits')).toBeInTheDocument();
+    expect(within(row(pat.username)).getByText('+1 more')).toHaveAttribute('title', 'View tree care');
+    const dialog = await openGrants();
+    expect(dialog.getByLabelText('Review permits')).toBeChecked();
+    expect(dialog.getByLabelText('Manage permits')).not.toBeChecked();
+    fireEvent.click(dialog.getByLabelText('Review permits'));
+    fireEvent.click(dialog.getByLabelText('Manage permits'));
+    routes['PATCH /api/users/2'] = () => { routes['/api/users'] = [adminRow, { ...pat, permissions: ['permits.manage'] }]; return {}; };
+    fireEvent.click(dialog.getByRole('button', { name: 'Save Grants' }));
+    expect(await within(row(pat.username)).findByText('Manage permits')).toBeInTheDocument();
+    expect(sentBody('PATCH', '/api/users/2')).toEqual({ permissions: ['records.manage', 'tree_care.view', 'permits.manage'] });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('clears every extra grant, but only once saved', async () => {
+    await openUsers([adminRow, granted]);
+    let dialog = await openGrants();
+    fireEvent.click(dialog.getByRole('button', { name: 'Clear Extra Grants (3)' }));
+    expect(dialog.getByRole('button', { name: 'Clear Extra Grants (0)' })).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(writes()).toEqual([]);
+    dialog = await openGrants();
+    expect(dialog.getByLabelText('Review permits')).toBeChecked();
+    fireEvent.click(dialog.getByRole('button', { name: 'Clear Extra Grants (3)' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Save Grants' }));
+    await waitFor(() => expect(sentBody('PATCH', '/api/users/2')).toEqual({ permissions: [] }));
+  });
+
+  it('keeps the choices open when saving is refused', async () => {
+    await openUsers([adminRow, pat], { 'PATCH /api/users/2': new Error('Invalid permission(s): permits.manage') });
+    const dialog = await openGrants();
+    fireEvent.click(dialog.getByLabelText('Manage permits'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Save Grants' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Invalid permission(s): permits.manage');
+    expect(dialog.getByLabelText('Manage permits')).toBeChecked();
+    expect(mockToast).not.toHaveBeenCalled();
+  });
+});
+
+describe('two-factor sign-in', () => {
+  const withCode = { ...adminRow, totp_enabled: true };
+  const fill = (button) => {
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'pw' } });
+    fireEvent.change(screen.getByLabelText(/^6-digit code/), { target: { value: ' 123456 ' } });
+    fireEvent.click(screen.getByRole('button', { name: button }));
+  };
+
+  it('turns off with the password and a code, and shows the new status', async () => {
+    const routes = await openUsers([withCode], {}, { initialTab: 'security' });
+    expect(screen.getByText('On')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Set Up/ })).not.toBeInTheDocument();
+    routes['POST /api/auth/totp/disable'] = () => { routes['/api/users'] = [adminRow]; return { totp_enabled: false }; };
+    fill('Turn Off Two-Factor Sign-In');
+    expect(await screen.findByText('Off')).toBeInTheDocument();
+    expect(sentBody('POST', '/api/auth/totp/disable')).toEqual({ password: 'pw', code: '123456' });
+    expect(screen.queryByLabelText(/^Password/)).not.toBeInTheDocument();
+  });
+
+  it('shows a wrong password without treating the session as over', async () => {
+    await openUsers([withCode], { 'POST /api/auth/totp/disable': new Error('Invalid password') }, { initialTab: 'security' });
+    fill('Turn Off Two-Factor Sign-In');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid password');
+    expect(calls('POST', '/api/auth/totp/disable')[0][1].skipAuthRedirect).toBe(true);
+    expect(screen.getByText('On')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^6-digit code/)).toHaveValue(' 123456 ');
+  });
+
+  it('is about the signed-in administrator, not other people', async () => {
+    await openUsers([adminRow, { ...otherAdmin, totp_enabled: true }], {}, { initialTab: 'security' });
+    expect(screen.getByText('Off')).toBeInTheDocument();
+  });
+
+  it('is not offered to a temporary support account', async () => {
+    await openUsers([adminRow, pat], {}, { me: { ...admin, is_platform_support: true }, initialTab: 'security' });
+    expect(screen.queryByRole('tab', { name: /Two-Factor/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/for Your Account/)).not.toBeInTheDocument();
   });
 });
