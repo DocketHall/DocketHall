@@ -364,7 +364,7 @@ class RegistrationPatch(BaseModel):
     staff_notes: str | None = Field(default=None, max_length=20000)
 
 
-@router.get("/programs/public", dependencies=[Depends(require_public_card_enabled("calendar"))])
+@router.get("/programs/public", dependencies=[Depends(require_public_card_enabled("reservations"))])
 def list_public_programs(category: str = Query("", max_length=80)):
     """Publicly list active Parks & Recreation programs with live seat availability."""
     _sweep_program_holds()
@@ -404,7 +404,7 @@ def _confirm_registration(program_id: int, token: str) -> dict:
     return {"id": row[0], "registration_number": row[1], "program_id": program_id, "status": row[2], "program_title": row[3], "hold_expires_at": None}
 
 
-@router.post("/programs/{program_id}/register", status_code=201, dependencies=[Depends(require_public_card_enabled("calendar"))])
+@router.post("/programs/{program_id}/register", status_code=201, dependencies=[Depends(require_public_card_enabled("reservations"))])
 def register_for_program(program_id: int, body: PublicProgramRegisterIn, request: Request):
     """Register a participant for a public program (automatically waitlists if full).
 
@@ -578,7 +578,7 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
     return out
 
 
-@router.get("/programs/registrations/public-lookup", dependencies=[Depends(require_public_card_enabled("calendar"))])
+@router.get("/programs/registrations/public-lookup", dependencies=[Depends(require_public_card_enabled("reservations"))])
 def lookup_public_registration(registration_number: str = Query(..., min_length=3, max_length=64)):
     """Look up a program registration by registration number (PII & staff notes redacted)."""
     _sweep_program_holds()

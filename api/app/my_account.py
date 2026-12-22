@@ -252,7 +252,7 @@ def get_my_account_summary(user: dict = Depends(_require_authenticated)):
             ]
 
         if email:
-            if "calendar" in enabled and is_feature_enabled("calendar", "reservations"):
+            if is_feature_enabled("reservations", "reservations"):
                 r_rows = conn.execute(
                     "SELECT id, reservation_number, facility_name, event_date, rental_mode, "
                     "start_time, end_time, event_title, fee_amount, payment_status, status, created_at "

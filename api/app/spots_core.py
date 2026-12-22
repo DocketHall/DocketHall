@@ -131,7 +131,7 @@ def spot_sold_permit_types(conn) -> set[int]:
     """Permit types that are only issued by buying a spot on a map."""
     from .registry import is_feature_enabled
 
-    if not is_feature_enabled("calendar", "spot_reservations"):
+    if not is_feature_enabled("reservations", "spot_reservations"):
         return set()
     table = conn.execute("SELECT to_regclass('spot_maps')").fetchone()
     if not table or not table[0]:

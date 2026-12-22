@@ -28,7 +28,7 @@ WORK = {
         ("complaint-", "INSERT INTO complaints (complaint_number, status) VALUES (%(ref)s, 'submitted')"),
         ("work-order-", "INSERT INTO public_works_orders (work_order_number, description, status) VALUES (%(ref)s, 'Pothole', 'open')"),
     ],
-    "calendar": [("reservation-", "WITH f AS (INSERT INTO reservable_facilities (name) VALUES (%(ref)s) RETURNING id) "
+    "reservations": [("reservation-", "WITH f AS (INSERT INTO reservable_facilities (name) VALUES (%(ref)s) RETURNING id) "
                   "INSERT INTO facility_reservations (reservation_number, facility_id, event_date, requester_name, status) "
                   "SELECT %(ref)s, id, CURRENT_DATE, 'Alex', 'pending' FROM f")],
     "records": [("foia-", "INSERT INTO public_records_requests (request_number, requester_name, subject, status) "

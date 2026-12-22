@@ -25,7 +25,7 @@ from psycopg_pool import PoolClosed
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import current_user, has_permission, require_admin, require_not_demo_mode
+from .auth import current_user, has_permission, is_demo_mode, require_admin, require_not_demo_mode
 from .db import pool
 
 logger = logging.getLogger(__name__)
@@ -60,7 +60,7 @@ MODULE_PRESETS: dict[str, dict] = {
     "standard": {
         "label": "Growing Municipality",
         "description": "Adds Online Permits, Public Records/FOIA, City Calendar, and Municipal Citations.",
-        "enabled_modules": ["agendas", "permits", "records", "complaints", "calendar", "communications", "citations"],
+        "enabled_modules": ["agendas", "permits", "records", "complaints", "calendar", "reservations", "communications", "citations"],
         "features": {
             "agendas": {"backlog": True, "council_submissions": True},
             "permits": {
@@ -68,7 +68,7 @@ MODULE_PRESETS: dict[str, dict] = {
             },
             "records": {"foia_requests": True},
             "complaints": {"work_orders": True, "nov_enforcement": False},
-            "calendar": {"reservations": False, "programs": False, "spot_reservations": False},
+            "reservations": {"reservations": False, "programs": False, "spot_reservations": False},
             "communications": {"blog": True, "bids": True, "jobs": True, "resources": True},
             "citations": {"online_contest": True},
         },
@@ -99,7 +99,7 @@ def register_module(mod: CivicModule) -> None:
 def _default_enabled_set() -> set[str]:
     raw = os.environ.get(
         "ENABLED_MODULES",
-        "agendas,permits,codification,records,complaints,calendar,communications,licensing,utilities,citations,gallery,ai_assistant",
+        "agendas,permits,codification,records,complaints,calendar,reservations,communications,licensing,utilities,citations,gallery,ai_assistant",
     )
     return {m.strip() for m in raw.split(",") if m.strip()}
 
@@ -110,11 +110,35 @@ def bootstrap() -> None:
         from .locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.REGISTRY_SCHEMA,))
         conn.execute(SCHEMA)
-        for mid in _REGISTERED:
+        new_city = conn.execute("SELECT 1 FROM core_modules LIMIT 1").fetchone() is None
+        for mid, mod in _REGISTERED.items():
+            if mid == "reservations" and not new_city:
+                _split_reservations_from_calendar(conn)
+            # A new city starts with the optional programs off. A demo site shows everything.
+            features = {}
+            if new_city and not is_demo_mode():
+                features = {f["key"]: False for f in mod.features if f.get("new_install") is False}
             conn.execute(
-                "INSERT INTO core_modules (module_id, enabled) "
-                "VALUES (%s, %s) ON CONFLICT (module_id) DO NOTHING",
-                (mid, mid in defaults),
+                "INSERT INTO core_modules (module_id, enabled, features) "
+                "VALUES (%s, %s, %s) ON CONFLICT (module_id) DO NOTHING",
+                (mid, mid in defaults, Jsonb(features)),
+            )
+
+
+def _split_reservations_from_calendar(conn) -> None:
+    """Reservations used to be part of the calendar. The first start after the split keeps the city as it was."""
+    moved = conn.execute(
+        "INSERT INTO core_modules (module_id, enabled, features) "
+        "SELECT 'reservations', enabled, features FROM core_modules WHERE module_id = 'calendar' "
+        "ON CONFLICT (module_id) DO NOTHING RETURNING module_id"
+    ).fetchone()
+    if not moved:
+        return
+    # A hidden calendar card also hid the reservation forms.
+    if conn.execute("SELECT to_regclass('agenda_preferences')").fetchone()[0]:
+        conn.execute(
+            "UPDATE agenda_preferences SET home_hidden_cards = home_hidden_cards || '[\"reservations\"]'::jsonb "
+            "WHERE home_hidden_cards ? 'calendar' AND NOT home_hidden_cards ? 'reservations'"
             )
 
 
@@ -176,6 +200,7 @@ _PUBLIC_CARD_MODULES: dict[str, str] = {
     "records": "records",
     "complaints": "complaints",
     "calendar": "calendar",
+    "reservations": "reservations",
     "utilities": "utilities",
     "citations": "citations",
     "licensing": "licensing",

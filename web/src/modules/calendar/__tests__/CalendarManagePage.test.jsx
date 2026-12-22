@@ -153,7 +153,7 @@ describe('switched-off calendar features', () => {
   });
 
   const show = (calendar, initialTab = '') => render(
-    <FeaturesContext.Provider value={{ calendar }}>
+    <FeaturesContext.Provider value={{ reservations: calendar }}>
       <ToastProvider><CalendarManagePage initialTab={initialTab} /></ToastProvider>
     </FeaturesContext.Provider>,
   );

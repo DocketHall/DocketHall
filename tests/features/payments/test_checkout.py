@@ -161,7 +161,7 @@ def test_nothing_can_be_paid_in_a_module_that_is_off(admin_client, applicant_cli
         "citations": ("bill", make_bill(admin_client)["id"]),
         "utilities": ("bill", make_bill(admin_client, bill_type="utility")["id"]),
         "licensing": ("bill", make_bill(admin_client, bill_type="license")["id"]),
-        "calendar": ("reservation", make_reservation()["id"]),
+        "reservations": ("reservation", make_reservation()["id"]),
     }
     registration = make_registration(admin_client, anon_client)["id"]
     for module, (kind, item_id) in items.items():

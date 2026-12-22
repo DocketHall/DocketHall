@@ -593,7 +593,7 @@ def create_checkout_session(
     extra_form: dict[str, str] = {}
     with pool.connection() as conn:
         if body.item_type == "spot_order":
-            if not is_feature_enabled("calendar", "spot_reservations"):
+            if not is_feature_enabled("reservations", "spot_reservations"):
                 raise HTTPException(status_code=404, detail="Spot reservations are disabled")
             # The order number is the credential, so it must match along with the id.
             row = conn.execute(
@@ -698,9 +698,9 @@ def create_checkout_session(
             success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}#pay"
             cancel_url = f"{base}/?payment=cancelled#pay"
         elif body.item_type == "program_registration":
-            if not is_module_enabled("calendar"):
-                raise HTTPException(status_code=404, detail="Calendar module is disabled")
-            if not is_feature_enabled("calendar", "programs"):
+            if not is_module_enabled("reservations"):
+                raise HTTPException(status_code=404, detail="Reservations module is disabled")
+            if not is_feature_enabled("reservations", "programs"):
                 raise HTTPException(status_code=404, detail="Recreation programs are turned off")
             row = conn.execute(
                 "SELECT r.id, r.registration_number, p.title, p.start_date, r.fee_amount, r.payment_status, r.contact_email, r.status "
@@ -712,7 +712,7 @@ def create_checkout_session(
                 user and any(has_permission(user, p) for p in ("calendar.manage", "settings.manage"))
             )
             if not is_cal_staff and not (row and _is_verified_owner(user, row[6])):
-                if not is_public_card_enabled("calendar"):
+                if not is_public_card_enabled("reservations"):
                     raise HTTPException(status_code=404, detail="Public payment for program registrations is disabled")
                 if not row:
                     raise HTTPException(status_code=404, detail="Program registration not found")
@@ -737,9 +737,9 @@ def create_checkout_session(
             success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}#calendar"
             cancel_url = f"{base}/?payment=cancelled#calendar"
         else:
-            if not is_module_enabled("calendar"):
-                raise HTTPException(status_code=404, detail="Calendar module is disabled")
-            if not is_feature_enabled("calendar", "reservations"):
+            if not is_module_enabled("reservations"):
+                raise HTTPException(status_code=404, detail="Reservations module is disabled")
+            if not is_feature_enabled("reservations", "reservations"):
                 raise HTTPException(status_code=404, detail="Facility reservations are turned off")
             row = conn.execute(
                 "SELECT id, reservation_number, facility_name, event_date, fee_amount, payment_status, requester_email, status "
@@ -750,7 +750,7 @@ def create_checkout_session(
                 user and any(has_permission(user, p) for p in ("calendar.manage", "settings.manage"))
             )
             if not is_cal_staff and not (row and _is_verified_owner(user, row[6])):
-                if not is_public_card_enabled("calendar"):
+                if not is_public_card_enabled("reservations"):
                     raise HTTPException(status_code=404, detail="Public payment for facility reservations is disabled")
                 if not row:
                     raise HTTPException(status_code=404, detail="Reservation not found")

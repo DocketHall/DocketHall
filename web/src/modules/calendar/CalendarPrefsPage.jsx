@@ -44,8 +44,8 @@ const EMPTY_FACILITY = { name: '', daily_fee: '$75.00', hourly_fee: '', deposit_
 
 export default function CalendarPrefsPage() {
   const showToast = useToast();
-  const rentalsOn = useFeature('calendar', 'reservations');
-  const programsOn = useFeature('calendar', 'programs');
+  const rentalsOn = useFeature('reservations', 'reservations');
+  const programsOn = useFeature('reservations', 'programs');
   const events = CALENDAR_NOTIFICATION_EVENTS.filter(
     (e) => (e.key === 'calendar_reservation_requested' ? rentalsOn : programsOn),
   );

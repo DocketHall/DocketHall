@@ -570,7 +570,7 @@ _TOOL_DECLARATIONS = [
     },
     {
         "name": "toggle_module",
-        "description": "Enable or disable a DocketHall module (agendas, permits, codification, records, complaints, calendar, communications, licensing, citations, utilities).",
+        "description": "Enable or disable a DocketHall module (agendas, permits, codification, records, complaints, calendar, reservations, communications, licensing, citations, utilities).",
         "parameters": {
             "type": "OBJECT",
             "properties": {
@@ -847,10 +847,10 @@ _TOOL_ACCESS: dict[str, tuple[str | None, tuple[str, ...]]] = {
     "list_utility_bills": ("utilities", ("utilities.manage",)),
     "list_citations": ("citations", ("citations.manage",)),
     "list_compliance_programs": ("licensing", ("licensing.manage",)),
-    "list_facility_reservations": ("calendar", ("calendar.manage",)),
-    "list_facilities": ("calendar", ()),
-    "create_facility": ("calendar", ("calendar.manage",)),
-    "create_facility_reservation": ("calendar", ("calendar.manage",)),
+    "list_facility_reservations": ("reservations", ("calendar.manage",)),
+    "list_facilities": ("reservations", ()),
+    "create_facility": ("reservations", ("calendar.manage",)),
+    "create_facility_reservation": ("reservations", ("calendar.manage",)),
     "search_external_website": ("ai_assistant", ()),
     **EXT_TOOL_ACCESS,
 }

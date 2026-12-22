@@ -73,7 +73,7 @@ _TOOL_FEATURES: dict[str, tuple[str, str]] = {
     name: (module, feature)
     for module, feature, names in (
         ("agendas", "backlog", ("create_todo", "update_todo", "list_backlog_todos", "assign_todo_to_agenda")),
-        ("calendar", "reservations", (
+        ("reservations", "reservations", (
             "list_facilities", "create_facility", "create_facility_reservation",
             "list_facility_reservations", "decide_facility_reservation",
         )),
@@ -94,7 +94,7 @@ _PUBLIC_TOOL_CARDS: dict[str, str] = {
     "search_directory": "directory",
     "list_faqs": "directory",
     "list_calendar_events": "calendar",
-    "list_facilities": "calendar",
+    "list_facilities": "reservations",
     "list_forms": "forms",
     "list_agendas": "agendas",
     "search_agendas": "agendas",

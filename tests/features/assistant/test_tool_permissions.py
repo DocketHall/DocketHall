@@ -61,9 +61,11 @@ RULES = [
     ([("codification", ["codification.manage"])], "create_code_chapter create_code_section update_code_section"),
     ([("codification", EVERYONE)], "search_city_code get_city_code_section"),
     ([("calendar", ["calendar.manage"])],
-     "create_calendar_event update_calendar_event delete_calendar_event list_facility_reservations create_facility "
-     "create_facility_reservation decide_facility_reservation"),
-    ([("calendar", EVERYONE)], "list_calendar_events list_facilities"),
+     "create_calendar_event update_calendar_event delete_calendar_event"),
+    ([("calendar", EVERYONE)], "list_calendar_events"),
+    ([("reservations", ["calendar.manage"])],
+     "list_facility_reservations create_facility create_facility_reservation decide_facility_reservation"),
+    ([("reservations", EVERYONE)], "list_facilities"),
     ([("utilities", ["utilities.manage"])], "create_utility_bill list_utility_bills"),
     ([("citations", ["citations.manage"])], "create_citation list_citations"),
     ([(None, ["utilities.manage", "citations.manage"])], "record_bill_payment update_bill"),
@@ -72,7 +74,7 @@ RULES = [
 ADMIN_ONLY = "toggle_module update_branding list_users update_user_role list_audit_log".split()
 PUBLIC_TOOLS = {
     "search_city_code": "codification", "get_city_code_section": "codification", "search_portal_info": None,
-    "search_directory": "directory", "list_faqs": "directory", "list_calendar_events": "calendar", "list_facilities": "calendar",
+    "search_directory": "directory", "list_faqs": "directory", "list_calendar_events": "calendar", "list_facilities": "reservations",
     "list_forms": "forms", "list_agendas": "agendas", "search_agendas": "agendas", "get_agenda_details": "agendas",
     "list_notices": "notices", "list_blog_posts": "blog", "list_pages": "pages", "search_records": "records",
     "search_external_website": None,
