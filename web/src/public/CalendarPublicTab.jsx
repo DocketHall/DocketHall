@@ -20,6 +20,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { formatDateOnly, formatTime12h } from '../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import ProgramsPublicSection from './ProgramsPublicSection.jsx';
+import SpotsPublicSection from './SpotsPublicSection.jsx';
 import { hasFee, publicJson, startCheckout } from './publicJson.js';
 
 export default function CalendarPublicTab({ me = null, features = {} }) {
@@ -48,6 +49,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState({ text: '', isError: false });
   const [paymentsEnabled, setPaymentsEnabled] = useState(false);
+  const [paymentChecks, setPaymentChecks] = useState(0);
   const [payMsg, setPayMsg] = useState({ text: '', isError: false });
   const [resLookupNum, setResLookupNum] = useState('');
   const [resLookupRes, setResLookupRes] = useState(null);
@@ -72,7 +74,8 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
         .catch(() => setPayMsg({
           text: 'We could not confirm your payment yet. Reload this page to check again before paying a second time.',
           isError: true,
-        }));
+        }))
+        .finally(() => setPaymentChecks((n) => n + 1));
     }
   }, []);
 
@@ -530,6 +533,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
         </div>
       )}
 
+      {features.spot_reservations !== false && <SpotsPublicSection me={me} stripeEnabled={paymentsEnabled} paymentChecks={paymentChecks} />}
       <ProgramsPublicSection me={me} stripeEnabled={paymentsEnabled} />
     </div>
   );

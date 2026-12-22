@@ -34,7 +34,7 @@ from ..audit import record_audit
 from ..auth import current_user, has_permission, require_admin, require_admin_recent_reauth, require_not_demo_mode
 from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
-from ..registry import is_module_enabled, is_public_card_enabled
+from ..registry import is_module_enabled, is_public_card_enabled, is_feature_enabled
 from ..integrations import get_app_base_url
 from ..tenancy import get_current_tenant_slug, is_multi_tenant, resolve_active_tenant_by_slug, tenant_context
 
@@ -65,7 +65,7 @@ class StripeConfigIn(BaseModel):
 
 
 class CheckoutIn(BaseModel):
-    item_type: Literal["permit", "reservation", "bill", "program_registration"]
+    item_type: Literal["permit", "reservation", "bill", "program_registration", "spot_order"]
     item_id: int
     reference_number: str = Field(default="", max_length=64)
 
@@ -222,6 +222,14 @@ def _load_payable_item(conn, item_type: str, item_id: int) -> tuple[str, str, st
         if not row:
             raise HTTPException(status_code=404, detail="Program registration not found")
         return row[0], row[1], row[3] or row[0], "#calendar", _parse_cents(row[2])
+    if item_type == "spot_order":
+        row = conn.execute(
+            "SELECT order_number, payment_status, total_cents, status FROM spot_orders WHERE id = %s", (item_id,)
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Reservation not found")
+        state = row[3] if row[3] == "cancelled" else row[1]
+        return row[0], state, f"Spot reservation {row[0]}", "#calendar", row[2]
     row = conn.execute(
         "SELECT reservation_number, payment_status, fee_amount, facility_name FROM facility_reservations WHERE id = %s",
         (item_id,),
@@ -353,6 +361,23 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
             (item_id,),
         ).fetchone()
         return bool(row)
+    elif item_type == "spot_order":
+        prev = conn.execute(
+            "SELECT total_cents FROM spot_orders WHERE id = %s AND payment_status = 'unpaid' "
+            "AND status IN ('held', 'awaiting_payment', 'expired') FOR UPDATE",
+            (item_id,),
+        ).fetchone()
+        if not prev:
+            return False
+        if paid_amount_cents is not None and paid_amount_cents < prev[0]:
+            raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
+        _claim_stripe_session(conn, session_id, item_type, item_id)
+        from ..spots_core import confirm_order
+
+        if confirm_order(conn, item_id, method="stripe", reference=session_id, actor="stripe"):
+            return True
+        # Raised so the session claim is rolled back and the money is held for staff.
+        raise HTTPException(status_code=400, detail="The held spots were taken before payment arrived")
     elif item_type == "program_registration":
         prev = conn.execute(
             "SELECT fee_amount FROM program_registrations "
@@ -495,7 +520,10 @@ def _settle_captured_payment(
                 except HTTPException as exc:
                     if exc.status_code == 409:
                         raise
-                    reason = "amount paid is less than the current fee"
+                    reason = (
+                        str(exc.detail).lower() if item_type == "spot_order"
+                        else "amount paid is less than the current fee"
+                    )
             if not changed:
                 held = _hold_unapplied_payment(conn, item_type, item_id, session_id, amount_cents, currency, reason)
     except HTTPException as exc:
@@ -519,6 +547,10 @@ def _settle_captured_payment(
     if applied_id != item_id:
         detail += f" (paid on rolled-over bill #{item_id})"
     record_audit("stripe", f"payment.{item_type}_paid", item_type, str(applied_id), detail)
+    if item_type == "spot_order":
+        from ..spots_core import send_confirmation
+
+        send_confirmation(applied_id)
     from ..webhooks import dispatch_webhook_event
 
     dispatch_webhook_event(
@@ -555,8 +587,37 @@ def create_checkout_session(
         )
     t_slug = get_current_tenant_slug() or "default"
 
+    extra_form: dict[str, str] = {}
     with pool.connection() as conn:
-        if body.item_type == "permit":
+        if body.item_type == "spot_order":
+            if not is_feature_enabled("calendar", "spot_reservations"):
+                raise HTTPException(status_code=404, detail="Spot reservations are disabled")
+            # The order number is the credential, so it must match along with the id.
+            row = conn.execute(
+                "SELECT order_number, total_cents, details_completed_at FROM spot_orders "
+                "WHERE id = %s AND status = 'held' AND payment_status = 'unpaid' AND hold_expires_at >= now() "
+                # Starting checkout again extends the hold, so it cannot go on forever.
+                "AND created_at > now() - interval '2 hours'",
+                (body.item_id,),
+            ).fetchone()
+            provided_ref = body.reference_number.strip().upper()
+            if not row or not provided_ref or not hmac.compare_digest(provided_ref, row[0]):
+                raise HTTPException(status_code=404, detail="This hold has ended. Please choose your spots again.")
+            if row[2] is None:
+                raise HTTPException(status_code=400, detail="Complete the application details before paying")
+            cents = row[1]
+            # Stripe sessions live at least 30 minutes. Hold the spots longer than the session,
+            # so nobody pays for a spot that has gone back on sale.
+            extra_form["expires_at"] = str(int(time.time()) + 31 * 60)
+            conn.execute(
+                "UPDATE spot_orders SET hold_expires_at = GREATEST(hold_expires_at, now() + interval '33 minutes') "
+                "WHERE id = %s",
+                (body.item_id,),
+            )
+            desc = f"Spot reservation {row[0]}"
+            success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}#calendar"
+            cancel_url = f"{base}/?payment=cancelled#calendar"
+        elif body.item_type == "permit":
             if not is_module_enabled("permits"):
                 raise HTTPException(status_code=404, detail="Permits module is disabled")
             if not user:
@@ -722,6 +783,7 @@ def create_checkout_session(
             "metadata[item_type]": body.item_type,
             "metadata[item_id]": str(body.item_id),
             "metadata[tenant_slug]": t_slug,
+            **extra_form,
         },
     )
     return {"checkout_url": session.get("url"), "session_id": session.get("id")}
@@ -746,7 +808,7 @@ def verify_checkout_session(body: VerifySessionIn):
         raise HTTPException(status_code=403, detail="Checkout session does not belong to this tenant")
     item_type = meta.get("item_type")
     item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
-    is_ours = item_type in ("permit", "reservation", "bill", "program_registration") and item_id > 0
+    is_ours = item_type in ("permit", "reservation", "bill", "program_registration", "spot_order") and item_id > 0
     if paid and is_ours:
         raw_total = session.get("amount_total")
         if raw_total is None or int(raw_total) <= 0:
@@ -830,7 +892,7 @@ async def stripe_webhook(request: Request):
             if is_settled_checkout:
                 item_type = meta.get("item_type")
                 item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
-                if item_type in ("permit", "reservation", "bill", "program_registration") and item_id > 0:
+                if item_type in ("permit", "reservation", "bill", "program_registration", "spot_order") and item_id > 0:
                     raw_total = obj.get("amount_total")
                     if raw_total is None or int(raw_total) <= 0:
                         raise HTTPException(status_code=400, detail="Paid amount does not match item balance")

@@ -26,8 +26,9 @@ import { changedFields, formPayload } from '../../core/formFields.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import ProgramsManageTab from './ProgramsManageTab.jsx';
+import SpotsManageTab from './SpotsManageTab.jsx';
 
-const CALENDAR_TABS = ['reservations', 'events', 'programs'];
+const CALENDAR_TABS = ['reservations', 'events', 'programs', 'spots'];
 
 const EMPTY_EVENT = {
   title: '',
@@ -160,16 +161,21 @@ export default function CalendarManagePage({ initialTab = '' }) {
         <button role="tab" aria-selected={tab === 'programs'} tabIndex={tab === 'programs' ? 0 : -1} type="button" className={`btn sm${tab === 'programs' ? ' active' : ''}`} onClick={() => setTab('programs')}>
           Programs &amp; Activities ({programCount})
         </button>
+        <button role="tab" aria-selected={tab === 'spots'} tabIndex={tab === 'spots' ? 0 : -1} type="button" className={`btn sm${tab === 'spots' ? ' active' : ''}`} onClick={() => setTab('spots')}>
+          Pick-a-Spot
+        </button>
       </div>
 
-      {loadError && tab !== 'programs' && (
+      {loadError && tab !== 'programs' && tab !== 'spots' && (
         <div role="alert" className="error-msg">
           Reservations and events could not be loaded: {loadError}{' '}
           <button type="button" className="btn sm" onClick={loadAll}>Try Again</button>
         </div>
       )}
 
-      {tab === 'programs' ? (
+      {tab === 'spots' ? (
+        <SpotsManageTab />
+      ) : tab === 'programs' ? (
         <ProgramsManageTab onCountChange={setProgramCount} />
       ) : tab === 'reservations' ? (
         <div className="card">

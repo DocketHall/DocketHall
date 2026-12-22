@@ -32,6 +32,7 @@ from ..audit import record_audit
 from ..auth import has_permission
 from ..db import pool
 from ..registry import is_module_enabled
+from ..spots_core import refuse_if_sold_by_spot
 from .tool_helpers import _find_cms_record, _format_blog_body
 
 _INSPECTION_RESULT_ALIASES = {"pass": "passed", "fail": "failed"}
@@ -284,6 +285,7 @@ def find_permit_choice(args: dict) -> tuple[tuple[int, str], tuple[int, str]]:
                 status_code=400,
                 detail=f"Permit type '{type_name}' not found. Available types: {', '.join(t[1] for t in types) or 'none'}",
             )
+        refuse_if_sold_by_spot(conn, ptype[0])
         uses = conn.execute(
             "SELECT id, name FROM permit_uses WHERE permit_type_id = %s AND is_active = TRUE ORDER BY sort_order, id",
             (ptype[0],),

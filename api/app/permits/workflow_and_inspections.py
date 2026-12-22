@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 from ..audit import record_audit
 from ..auth import has_permission, require_not_demo_mode, require_permission
 from ..db import pool
+from ..spots_core import refuse_if_sold_by_spot
 from ..integrations import send_direct_email, send_notification_email
 from ..registry import is_feature_enabled
 from .models import *  # noqa: F401,F403
@@ -833,6 +834,7 @@ def renew_permit(
                 status_code=400,
                 detail="Only approved, issued, closed, or expired permits can be renewed",
             )
+        refuse_if_sold_by_spot(conn, src.get("permit_type_id"))
         conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
         existing_renewal = conn.execute(
             "SELECT id, permit_number FROM permits "

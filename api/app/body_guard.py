@@ -35,9 +35,13 @@ ANONYMOUS_BODY_BYTES = 2 * _MIB
 SIGNED_IN_BODY_BYTES = 100 * _MIB
 # The archive limit in backup/archive.py plus multipart overhead.
 BACKUP_IMPORT_BODY_BYTES = 513 * _MIB
-# Residents may add evidence with a short-lived upload token instead of an account (25 MB files).
-_TOKEN_UPLOAD_RE = re.compile(r"^/api/complaints/[0-9]+/documents/?$")
-TOKEN_UPLOAD_BODY_BYTES = 26 * _MIB
+# Uploads that need no account, with the route's own file limit plus multipart overhead.
+_PUBLIC_UPLOADS = (
+    # Complaint evidence, sent with a short-lived upload token (25 MB files)
+    (re.compile(r"^/api/complaints/[0-9]+/documents/?$"), 26 * _MIB),
+    # Spot reservation attachment, sent with the order number (8 MB files)
+    (re.compile(r"^/api/calendar/spots/public/orders/[^/]+/details/?$"), 9 * _MIB),
+)
 
 # Bodies above this size share a small number of slots.
 LARGE_BODY_BYTES = 16 * _MIB
@@ -106,7 +110,8 @@ class BodyGuardMiddleware:
 
         request = Request(scope)
         path = scope["path"]
-        limit = TOKEN_UPLOAD_BODY_BYTES if _TOKEN_UPLOAD_RE.match(path) else ANONYMOUS_BODY_BYTES
+        public_limit = next((size for pattern, size in _PUBLIC_UPLOADS if pattern.match(path)), None)
+        limit = public_limit or ANONYMOUS_BODY_BYTES
         client = f"ip:{client_rate_key(get_client_ip(request))}"
         checked_user = False
         slot: str | None = None
@@ -119,8 +124,8 @@ class BodyGuardMiddleware:
                 user = await run_in_threadpool(current_user, request)
                 if not user:
                     raise HTTPException(
-                        status_code=413 if _TOKEN_UPLOAD_RE.match(path) else 401,
-                        detail="File is too large" if _TOKEN_UPLOAD_RE.match(path) else "Not authenticated",
+                        status_code=413 if public_limit else 401,
+                        detail="File is too large" if public_limit else "Not authenticated",
                     )
                 is_import = path.rstrip("/") == "/api/backup/import" and user.get("role") == "admin"
                 limit = BACKUP_IMPORT_BODY_BYTES if is_import else SIGNED_IN_BODY_BYTES

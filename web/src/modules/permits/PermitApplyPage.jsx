@@ -485,6 +485,13 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
             </div>
           </div>
 
+          {selectedType?.sold_by_spot && (
+            <div role="alert" style={{ marginBottom: '.85rem' }}>
+              This permit comes with a reserved spot, so there is no application here.{' '}
+              <a href="/calendar">Choose your spot</a> to get it.
+            </div>
+          )}
+
           {selectedUse && (selectedUse.requires_coi || selectedUse.requires_plans || selectedUse.requires_survey) && (
             <div className="muted" style={{ fontSize: '.86rem', marginBottom: '.85rem' }}>
               <strong>Checklist for this permit:</strong>{' '}
@@ -859,13 +866,13 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
           </label>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.6rem' }}>
-            <button type="submit" className="btn primary" disabled={submitting}>
+            <button type="submit" className="btn primary" disabled={submitting || selectedType?.sold_by_spot}>
               {submitting ? 'Submitting…' : 'Submit Permit Application'}
             </button>
             <button
               type="button"
               className="btn"
-              disabled={submitting}
+              disabled={submitting || selectedType?.sold_by_spot}
               onClick={() => saveOrSubmit(true)}
             >
               {submitting ? 'Saving…' : 'Save Draft'}

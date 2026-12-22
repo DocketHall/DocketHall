@@ -283,13 +283,17 @@ def _get_active_stripe_secrets() -> tuple[str, str, str] | None:
     return sk, decrypt_secret((cfg.get("webhook_secret") or "").strip()), (cfg.get("currency") or "usd").lower()
 
 
-def _stripe_request(method: str, path: str, secret_key: str, form_data: dict | None = None) -> dict:
+def _stripe_request(
+    method: str, path: str, secret_key: str, form_data: dict | None = None, idempotency_key: str = ""
+) -> dict:
     url = f"https://api.stripe.com{path}"
     auth_b64 = base64.b64encode(f"{secret_key}:".encode("utf-8")).decode("ascii")
     headers = {
         "Authorization": f"Basic {auth_b64}",
         "User-Agent": "DocketHall-Payments",
     }
+    if idempotency_key:
+        headers["Idempotency-Key"] = idempotency_key
     data = None
     if form_data is not None:
         data = urllib.parse.urlencode(form_data).encode("utf-8")
