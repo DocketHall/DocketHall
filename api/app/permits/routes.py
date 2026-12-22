@@ -57,6 +57,7 @@ from .helpers import *  # noqa: F401,F403
 from .helpers import (
     _PERMIT_COLS,
     _applicant_notice_allowed,
+    _parse_optional_date,
     _build_payment_context,
     _carry_draft_payment,
     _check_contractor_compliance,
@@ -753,6 +754,9 @@ def update_permit(
                     raise HTTPException(status_code=400, detail="Expiration date must be YYYY-MM-DD")
                 exp_clause = sql.SQL(", expires_at = %s")
                 exp_params = (exp_val,)
+        if body.assessment_final_date is not None:
+            final_date = _parse_optional_date(body.assessment_final_date, "Assessment final date")
+            conn.execute("UPDATE permits SET assessment_final_date = %s WHERE id = %s", (final_date, permit_id))
         conn.execute(
             sql.SQL(
                 "UPDATE permits SET "
@@ -863,6 +867,10 @@ def update_permit(
             email_changes.append("Planning & Zoning Data updated")
         if body.expires_at is not None:
             email_changes.append(f"Expiration Date: {body.expires_at.strip() or '(cleared)'}")
+        if body.assessment_final_date is not None and body.assessment_final_date.strip() != (cur["assessment_final_date"] or ""):
+            label = f"Assessment Final Date -> {body.assessment_final_date.strip() or '(cleared)'}"
+            changes.append(label)
+            email_changes.append(label)
         notes_changed = body.review_notes is not None and body.review_notes.strip() != cur["review_notes"]
         if notes_changed:
             email_changes.append("Review Notes updated")

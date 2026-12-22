@@ -17,6 +17,8 @@
 
 import uuid
 
+from app.civic_time import city_now
+
 
 def test_permits_public_and_admin_reads_and_exports(anon_client, applicant_client, admin_client):
     assert anon_client.get("/api/permits/public/catalog").status_code == 200
@@ -80,9 +82,7 @@ def test_payments_bills_and_gl_reconciliation(anon_client, applicant_client, adm
 
 
 def test_doli_quarterly_and_annual_permit_report(admin_client, applicant_client):
-    from datetime import datetime, timezone
-
-    yr = datetime.now(timezone.utc).year
+    yr = city_now().year
     catalog = applicant_client.get("/api/permits/public/catalog")
     assert catalog.status_code == 200
     types = catalog.json().get("types") or catalog.json().get("permit_types") or []
@@ -129,14 +129,24 @@ def test_doli_quarterly_and_annual_permit_report(admin_client, applicant_client)
     assert row["city_fee"] == 153.25
     assert row["city_fee_75"] == 114.94
     assert row["surcharge"] == 3.94
+    assert "date_finaled" in row
+    assert row["paid_mark"] == "x"
+    assert "total_inspector_fees" in data["totals"]
 
     # Quarterly CSV
-    q_now = (datetime.now(timezone.utc).month - 1) // 3 + 1
+    q_now = (city_now().month - 1) // 3 + 1
     csv_res = admin_client.get(f"/api/permits/reports/doli.csv?year={yr}&quarter={q_now}")
     assert csv_res.status_code == 200, csv_res.text
     assert "text/csv" in csv_res.headers.get("content-type", "")
     assert "Ringsak Roofing" in csv_res.text
+    assert "Date Finaled" in csv_res.text
     assert "Totals" in csv_res.text
+    assert "Total Fees (Inspector Split)" in csv_res.text
+
+    # Printable PDF export
+    pdf_res = admin_client.get(f"/api/permits/reports/doli.pdf?year={yr}&quarter={q_now}")
+    assert pdf_res.status_code == 200, pdf_res.text
+    assert pdf_res.content.startswith(b"%PDF-")
 
     # Update configurable split & columns
     cfg_res = admin_client.put(
@@ -145,12 +155,15 @@ def test_doli_quarterly_and_annual_permit_report(admin_client, applicant_client)
             "city_fee_split": 0.80,
             "plan_check_split": 0.50,
             "surcharge_rate": 0.001,
+            "min_surcharge": 1.0,
+            "include_contractor_license": False,
             "include_valuation": True,
             "include_city_fee_split": True,
             "include_plan_check": False,
             "include_plan_check_split": False,
             "include_surcharge": True,
             "include_paid": True,
+            "include_date_finaled": True,
         },
     )
     assert cfg_res.status_code == 200, cfg_res.text
@@ -162,7 +175,7 @@ def test_doli_quarterly_and_annual_permit_report(admin_client, applicant_client)
 
     csv2 = admin_client.get(f"/api/permits/reports/doli.csv?year={yr}")
     assert csv2.status_code == 200
-    assert "City Fee (0.8)" in csv2.text
+    assert "City Fee (80%)" in csv2.text
     assert "Plan Ck." not in csv2.text
 
 
@@ -849,15 +862,26 @@ def test_assessor_and_inspector_summary_reports(admin_client, applicant_client):
         json={"inspection_type": "Framing", "scheduled_date": "2026-12-20", "inspector": "Building Inspector"},
     ).status_code == 201
 
-    # Assessor JSON, CSV (UTF-8 BOM), and PDF
+    # Assessor JSON, CSV (UTF-8 BOM), and PDF matching the Assessor Permit Log format
     a_json = admin_client.get("/api/permits/reports/assessor?status=issued")
     assert a_json.status_code == 200, a_json.text
-    assert any(r["permit_number"] == pnum and r["parcel_id"] == "PID-REP-500" for r in a_json.json()["rows"])
+    a_data = a_json.json()
+    assert a_data["total_project_value"] >= 45000.0
+    a_row = next((r for r in a_data["rows"] if r["permit_number"] == pnum), None)
+    assert a_row is not None
+    assert a_row["parcel_id"] == "PID-REP-500"
+    assert a_row["file_date"]
+    assert a_row["owner_address"] == "500 Lakeview Dr"
+    assert a_row["project_value"] == 45000.0
+
+    a_all = admin_client.get("/api/permits/reports/assessor?status=all_statuses&date_field=filed")
+    assert a_all.status_code == 200, a_all.text
 
     a_csv = admin_client.get("/api/permits/reports/assessor.csv?status=issued")
     assert a_csv.status_code == 200
     assert a_csv.content.startswith(b"\xef\xbb\xbf")
-    assert b"Parcel ID (PID)" in a_csv.content
+    assert b"Permit Log for" in a_csv.content
+    assert b"Permit Number,File Date,Status,Closed Date,Permit Type,Permit Date,Owner Name,Owner Address,Project Value,Current Use Proposed Changes,Assessment Final Date" in a_csv.content
 
     a_pdf = admin_client.get("/api/permits/reports/assessor.pdf?status=issued")
     assert a_pdf.status_code == 200

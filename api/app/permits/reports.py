@@ -15,7 +15,7 @@
 
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Recurring compliance programs, operational/DOLI reports, digests, and reminders."""
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 import io
 import json
 import logging
@@ -30,6 +30,7 @@ from pydantic import BaseModel, Field
 
 from ..audit import record_audit
 from ..auth import has_permission, require_permission
+from ..civic_time import city_now, city_timezone
 from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..registry import is_module_enabled
@@ -43,6 +44,7 @@ from .helpers import (
     _CONTRACTOR_COLS,
     _compute_statutory_clock,
     _row_to_contractor,
+    _with_quoted_fee,
     compute_permit_ledger_cents,
 )
 
@@ -236,12 +238,15 @@ DEFAULT_LEDGER_CONFIG = {
     "city_fee_split": 0.75,
     "plan_check_split": 0.75,
     "surcharge_rate": 0.0005,
+    "min_surcharge": 1.0,
+    "include_contractor_license": False,
     "include_valuation": True,
     "include_city_fee_split": True,
     "include_plan_check": True,
     "include_plan_check_split": True,
     "include_surcharge": True,
     "include_paid": True,
+    "include_date_finaled": True,
 }
 
 
@@ -249,12 +254,15 @@ class LedgerConfigIn(BaseModel):
     city_fee_split: float = Field(default=0.75, ge=0.0, le=1.0, allow_inf_nan=False)
     plan_check_split: float = Field(default=0.75, ge=0.0, le=1.0, allow_inf_nan=False)
     surcharge_rate: float = Field(default=0.0005, ge=0.0, le=0.1, allow_inf_nan=False)
+    min_surcharge: float = Field(default=1.0, ge=0.0, le=500.0, allow_inf_nan=False)
+    include_contractor_license: bool = False
     include_valuation: bool = True
     include_city_fee_split: bool = True
     include_plan_check: bool = True
     include_plan_check_split: bool = True
     include_surcharge: bool = True
     include_paid: bool = True
+    include_date_finaled: bool = True
 
 
 def _normalize_ledger_config(raw: dict | None) -> dict:
@@ -269,13 +277,30 @@ def _normalize_ledger_config(raw: dict | None) -> dict:
         "city_fee_split": _clamp_float("city_fee_split", 0.75, 1.0),
         "plan_check_split": _clamp_float("plan_check_split", 0.75, 1.0),
         "surcharge_rate": _clamp_float("surcharge_rate", 0.0005, 0.1),
+        "min_surcharge": _clamp_float("min_surcharge", 1.0, 500.0),
+        "include_contractor_license": bool(src.get("include_contractor_license", False)),
         "include_valuation": bool(src.get("include_valuation", True)),
         "include_city_fee_split": bool(src.get("include_city_fee_split", True)),
         "include_plan_check": bool(src.get("include_plan_check", True)),
         "include_plan_check_split": bool(src.get("include_plan_check_split", True)),
         "include_surcharge": bool(src.get("include_surcharge", True)),
         "include_paid": bool(src.get("include_paid", True)),
+        "include_date_finaled": bool(src.get("include_date_finaled", True)),
     }
+
+
+def _fmt_mdy(val: Any) -> str:
+    if val is None:
+        return ""
+    if hasattr(val, "strftime"):
+        return val.strftime("%m/%d/%Y")
+    s = str(val).strip()
+    if len(s) >= 10:
+        try:
+            return date.fromisoformat(s[:10]).strftime("%m/%d/%Y")
+        except ValueError:
+            return s
+    return s
 
 
 def _load_ledger_config(conn) -> dict:
@@ -288,19 +313,20 @@ def _load_ledger_config(conn) -> dict:
 
 def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
     cfg = _load_ledger_config(conn)
+    tz = city_timezone(conn)
     q = quarter if quarter in (1, 2, 3, 4) else None
     if q:
         start_month = (q - 1) * 3 + 1
         end_month = start_month + 3
-        start_date = f"{year:04d}-{start_month:02d}-01"
+        start_date = datetime(year, start_month, 1, tzinfo=tz)
         if end_month > 12:
-            end_date = f"{year + 1:04d}-01-01"
+            end_date = datetime(year + 1, 1, 1, tzinfo=tz)
         else:
-            end_date = f"{year:04d}-{end_month:02d}-01"
+            end_date = datetime(year, end_month, 1, tzinfo=tz)
         period_label = f"{year} Q{q}"
     else:
-        start_date = f"{year:04d}-01-01"
-        end_date = f"{year + 1:04d}-01-01"
+        start_date = datetime(year, 1, 1, tzinfo=tz)
+        end_date = datetime(year + 1, 1, 1, tzinfo=tz)
         period_label = f"{year} Annual"
 
     city_title = "DocketHall"
@@ -316,26 +342,27 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
         SELECT p.id, p.permit_number, p.permit_type_name, p.applicant_name,
                p.contractor_name, p.contractor_license, p.property_address,
                COALESCE(p.issued_at, p.created_at) AS eff_date,
-               p.estimated_value, p.fee_amount, p.payment_status
+               p.estimated_value, p.fee_amount, p.payment_status,
+               p.closed_at
         FROM permits p
         WHERE (p.status IN ('issued', 'closed') OR p.issued_at IS NOT NULL)
-          AND COALESCE(p.issued_at, p.created_at) >= %s::timestamptz
-          AND COALESCE(p.issued_at, p.created_at) < %s::timestamptz
+          AND COALESCE(p.issued_at, p.created_at) >= %s
+          AND COALESCE(p.issued_at, p.created_at) < %s
         ORDER BY COALESCE(p.issued_at, p.created_at) ASC, p.id ASC
         """,
         (start_date, end_date),
     ).fetchall()
 
     permit_ids = [r[0] for r in rows]
-    fees_by_permit: dict[int, list[tuple[str, str, int, str]]] = {}
+    fees_by_permit: dict[int, list[tuple[str, str, int, str, str]]] = {}
     if permit_ids:
         f_rows = conn.execute(
-            "SELECT permit_id, entry_type, description, amount_cents, category "
+            "SELECT permit_id, entry_type, description, amount_cents, category, status "
             "FROM permit_fee_entries WHERE permit_id = ANY(%s) ORDER BY id ASC",
             (permit_ids,),
         ).fetchall()
-        for pid, etype, desc, cents, category in f_rows:
-            fees_by_permit.setdefault(pid, []).append((etype or "", desc or "", int(cents or 0), category or "other"))
+        for pid, etype, desc, cents, category, status in f_rows:
+            fees_by_permit.setdefault(pid, []).append((etype or "", desc or "", int(cents or 0), category or "other", status or ""))
 
     out_rows: list[dict] = []
     tot_val = 0.0
@@ -347,7 +374,7 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
     tot_paid = 0.0
 
     for r in rows:
-        pid, ref, ptype, app_name, cont_name, cont_lic, addr, eff_dt, est_val, fee_amt, pay_st = r
+        pid, ref, ptype, app_name, cont_name, cont_lic, addr, eff_dt, est_val, fee_amt, pay_st, closed_dt = r
         valuation = round(_parse_money_val(est_val), 2)
 
         entries = fees_by_permit.get(pid, [])
@@ -358,7 +385,7 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
         has_fee_entries = False
         has_surcharge_entry = False
 
-        for etype, desc, cents, category in entries:
+        for etype, desc, cents, category, _status in entries:
             dl = desc.lower()
             if etype == "payment":
                 paid_cents += cents
@@ -380,16 +407,24 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
         plan_ck = round(plan_cents / 100.0, 2)
         if has_surcharge_entry:
             surcharge = round(surcharge_cents / 100.0, 2)
-        elif valuation > 0:
-            surcharge = round(valuation * cfg["surcharge_rate"], 2)
+        elif cfg["surcharge_rate"] > 0 and valuation > 0:
+            surcharge = max(cfg["min_surcharge"], round(valuation * cfg["surcharge_rate"], 2))
+        elif cfg["surcharge_rate"] > 0 and (city_fee > 0 or plan_ck > 0):
+            surcharge = round(cfg["min_surcharge"], 2)
         else:
             surcharge = 0.0
 
         city_75 = round(city_fee * cfg["city_fee_split"], 2)
         plan_75 = round(plan_ck * cfg["plan_check_split"], 2)
+        ledger = compute_permit_ledger_cents(_with_quoted_fee(
+            [{"entry_type": e[0], "amount_cents": e[2], "status": e[4]} for e in entries], fee_amt, pay_st,
+        ))
+        # Staff can mark a permit paid without recording a payment entry.
+        marked_paid = (pay_st or "").lower() == "paid" and not any(e[0] in ("payment", "refund") for e in entries)
+        is_paid = marked_paid or (ledger["payments_cents"] > 0 and ledger["balance_due_cents"] == 0)
         if paid_cents > 0:
             paid = round(paid_cents / 100.0, 2)
-        elif (pay_st or "").lower() == "paid":
+        elif marked_paid:
             paid = round(city_fee + plan_ck + surcharge, 2)
         else:
             paid = 0.0
@@ -410,7 +445,8 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
             "contractor_name": cont_name.strip(),
             "contractor_license": cont_lic.strip(),
             "project_address": addr.strip(),
-            "date_issued": eff_dt.strftime("%Y-%m-%d") if eff_dt else "",
+            "date_issued": eff_dt.astimezone(tz).strftime("%Y-%m-%d") if eff_dt else "",
+            "date_finaled": closed_dt.astimezone(tz).strftime("%Y-%m-%d") if closed_dt else "",
             "valuation": valuation,
             "city_fee": city_fee,
             "city_fee_75": city_75,
@@ -418,8 +454,11 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
             "plan_check_fee_75": plan_75,
             "surcharge": surcharge,
             "paid": paid,
+            "is_paid": is_paid,
+            "paid_mark": "x" if is_paid else "",
         })
 
+    total_inspector_fees = round(tot_city_75 + tot_plan_75, 2)
     return {
         "city_title": city_title,
         "year": year,
@@ -435,6 +474,7 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
             "plan_check_fee_75": round(tot_plan_75, 2),
             "surcharge": round(tot_surcharge, 2),
             "paid": round(tot_paid, 2),
+            "total_inspector_fees": total_inspector_fees,
         },
     }
 
@@ -446,8 +486,8 @@ def get_doli_report(
     _: dict = Depends(require_permission("permits.manage")),
 ):
     """Quarterly or annual MN DOLI permit & contractor ledger report."""
-    target_year = year if year is not None else datetime.now(timezone.utc).year
     with pool.connection() as conn:
+        target_year = year if year is not None else city_now(conn).year
         return _build_doli_report(conn, target_year, quarter or None)
 
 
@@ -481,9 +521,9 @@ def export_doli_report_csv(
     quarter: int | None = Query(default=None, ge=0, le=4),
     _: dict = Depends(require_permission("permits.manage")),
 ):
-    """Export quarterly or annual permit & contractor ledger as CSV."""
-    target_year = year if year is not None else datetime.now(timezone.utc).year
+    """Export quarterly or annual building inspector fee & permit ledger as CSV."""
     with pool.connection() as conn:
+        target_year = year if year is not None else city_now(conn).year
         rep = _build_doli_report(conn, target_year, quarter or None)
     cfg = rep["config"]
     buf = io.StringIO()
@@ -493,23 +533,28 @@ def export_doli_report_csv(
         "Permit #",
         "Permit Type",
         "Name",
-        "Contractor License #",
+    ]
+    if cfg["include_contractor_license"]:
+        headers.append("Contractor License #")
+    headers.extend([
         "Project Address",
         "Date Issued",
-    ]
+    ])
     if cfg["include_valuation"]:
         headers.append("Valuation")
     headers.append("City Fee")
     if cfg["include_city_fee_split"]:
-        headers.append(f"City Fee ({cfg['city_fee_split']:g})")
+        headers.append(f"City Fee ({cfg['city_fee_split'] * 100:g}%)")
     if cfg["include_plan_check"]:
         headers.append("Plan Ck.")
         if cfg["include_plan_check_split"]:
-            headers.append(f"Plan Ck. ({cfg['plan_check_split']:g})")
+            headers.append(f"Plan Ck. ({cfg['plan_check_split'] * 100:g}%)")
     if cfg["include_surcharge"]:
         headers.append("Surcharge")
     if cfg["include_paid"]:
         headers.append("Paid")
+    if cfg["include_date_finaled"]:
+        headers.append("Date Finaled")
     w.writerow(headers)
 
     for r in rep["rows"]:
@@ -517,12 +562,15 @@ def export_doli_report_csv(
             r["permit_number"],
             r["permit_type"],
             r["name"],
-            r["contractor_license"],
-            r["project_address"],
-            r["date_issued"],
         ]
+        if cfg["include_contractor_license"]:
+            line.append(r["contractor_license"])
+        line.extend([
+            r["project_address"],
+            _fmt_mdy(r["date_issued"]),
+        ])
         if cfg["include_valuation"]:
-            line.append(f"{r['valuation']:.2f}")
+            line.append(f"{r['valuation']:.2f}" if r["valuation"] > 0 else "N/A")
         line.append(f"{r['city_fee']:.2f}")
         if cfg["include_city_fee_split"]:
             line.append(f"{r['city_fee_75']:.2f}")
@@ -533,11 +581,14 @@ def export_doli_report_csv(
         if cfg["include_surcharge"]:
             line.append(f"{r['surcharge']:.2f}")
         if cfg["include_paid"]:
-            line.append(f"{r['paid']:.2f}")
+            line.append(r["paid_mark"])
+        if cfg["include_date_finaled"]:
+            line.append(_fmt_mdy(r["date_finaled"]))
         w.writerow(line)
 
     t = rep["totals"]
-    tot_line = ["Totals", "", "", "", "", ""]
+    lead_cols = 6 if cfg["include_contractor_license"] else 5
+    tot_line = ["Totals"] + [""] * (lead_cols - 1)
     if cfg["include_valuation"]:
         tot_line.append(f"{t['valuation']:.2f}")
     tot_line.append(f"{t['city_fee']:.2f}")
@@ -551,13 +602,128 @@ def export_doli_report_csv(
         tot_line.append(f"{t['surcharge']:.2f}")
     if cfg["include_paid"]:
         tot_line.append(f"{t['paid']:.2f}")
+    if cfg["include_date_finaled"]:
+        tot_line.append("")
     w.writerow(tot_line)
+    w.writerow(["Total Fees (Inspector Split)", f"{t['total_inspector_fees']:.2f}"])
     q_suffix = f"Q{rep['quarter']}" if rep["quarter"] else "annual"
+    csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
     return Response(
-        content=buf.getvalue(),
+        content=csv_bytes,
         media_type="text/csv; charset=utf-8",
         headers={
-            "Content-Disposition": f'attachment; filename="doli-permits-{target_year}-{q_suffix}.csv"',
+            "Content-Disposition": f'attachment; filename="inspector-fee-report-{target_year}-{q_suffix}.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.get("/reports/doli.pdf")
+def export_doli_report_pdf(
+    year: int | None = Query(default=None, ge=2000, le=2100),
+    quarter: int | None = Query(default=None, ge=0, le=4),
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    """Export quarterly or annual building inspector fee & permit ledger as landscape PDF."""
+    with pool.connection() as conn:
+        target_year = year if year is not None else city_now(conn).year
+        rep = _build_doli_report(conn, target_year, quarter or None)
+    cfg = rep["config"]
+    headers = ["Permit #", "Permit Type", "Name"]
+    weights = [58, 72, 72]
+    if cfg["include_contractor_license"]:
+        headers.append("License #")
+        weights.append(52)
+    headers.extend(["Project Address", "Issued"])
+    weights.extend([95, 50])
+    if cfg["include_valuation"]:
+        headers.append("Valuation")
+        weights.append(56)
+    headers.append("City Fee")
+    weights.append(48)
+    if cfg["include_city_fee_split"]:
+        headers.append(f"{cfg['city_fee_split'] * 100:g}%")
+        weights.append(46)
+    if cfg["include_plan_check"]:
+        headers.append("Plan Ck.")
+        weights.append(46)
+        if cfg["include_plan_check_split"]:
+            headers.append(f"{cfg['plan_check_split'] * 100:g}%")
+            weights.append(46)
+    if cfg["include_surcharge"]:
+        headers.append("Surcharge")
+        weights.append(46)
+    if cfg["include_paid"]:
+        headers.append("Paid")
+        weights.append(28)
+    if cfg["include_date_finaled"]:
+        headers.append("Finaled")
+        weights.append(50)
+
+    total_w = sum(weights) or 1
+    col_widths = [max(24, int(round(w / total_w * 736))) for w in weights]
+
+    data_rows: list[list[str]] = []
+    for r in rep["rows"]:
+        line = [r["permit_number"], r["permit_type"], r["name"]]
+        if cfg["include_contractor_license"]:
+            line.append(r["contractor_license"])
+        line.extend([r["project_address"], _fmt_mdy(r["date_issued"])])
+        if cfg["include_valuation"]:
+            line.append(f"${r['valuation']:,.2f}" if r["valuation"] > 0 else "N/A")
+        line.append(f"${r['city_fee']:,.2f}")
+        if cfg["include_city_fee_split"]:
+            line.append(f"${r['city_fee_75']:,.2f}")
+        if cfg["include_plan_check"]:
+            line.append(f"${r['plan_check_fee']:,.2f}")
+            if cfg["include_plan_check_split"]:
+                line.append(f"${r['plan_check_fee_75']:,.2f}")
+        if cfg["include_surcharge"]:
+            line.append(f"${r['surcharge']:,.2f}")
+        if cfg["include_paid"]:
+            line.append(r["paid_mark"])
+        if cfg["include_date_finaled"]:
+            line.append(_fmt_mdy(r["date_finaled"]))
+        data_rows.append(line)
+
+    t = rep["totals"]
+    lead_cols = 6 if cfg["include_contractor_license"] else 5
+    tot_line = ["Totals"] + [""] * (lead_cols - 1)
+    if cfg["include_valuation"]:
+        tot_line.append(f"${t['valuation']:,.2f}")
+    tot_line.append(f"${t['city_fee']:,.2f}")
+    if cfg["include_city_fee_split"]:
+        tot_line.append(f"${t['city_fee_75']:,.2f}")
+    if cfg["include_plan_check"]:
+        tot_line.append(f"${t['plan_check_fee']:,.2f}")
+        if cfg["include_plan_check_split"]:
+            tot_line.append(f"${t['plan_check_fee_75']:,.2f}")
+    if cfg["include_surcharge"]:
+        tot_line.append(f"${t['surcharge']:,.2f}")
+    if cfg["include_paid"]:
+        tot_line.append("")
+    if cfg["include_date_finaled"]:
+        tot_line.append("")
+    data_rows.append(tot_line)
+
+    subtitle = (
+        f"{rep['period_label']} · Permits: {len(rep['rows'])} · "
+        f"Total Inspector Fees: ${t['total_inspector_fees']:,.2f}"
+    )
+    pdf_bytes = _render_landscape_table_pdf(
+        f"{rep['city_title']} — Building Inspector Permit & Fee Report",
+        subtitle,
+        headers,
+        data_rows,
+        col_widths,
+    )
+    q_suffix = f"Q{rep['quarter']}" if rep["quarter"] else "annual"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="inspector-fee-report-{target_year}-{q_suffix}.pdf"',
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },
@@ -574,6 +740,24 @@ def _parse_optional_date(raw: str) -> date | None:
         raise HTTPException(status_code=400, detail=f"Invalid date '{s}' (expected YYYY-MM-DD)")
 
 
+def _get_city_title(conn) -> str:
+    try:
+        brow = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
+        if brow and brow[0]:
+            return brow[0]
+    except Exception:
+        logger.debug("Using default city_title for report", exc_info=True)
+    return "DocketHall"
+
+
+def _assessor_period_label(start_date: date | None, end_date: date | None) -> str:
+    if start_date is None and end_date is None:
+        return "All Dates"
+    if start_date and end_date and start_date.year == end_date.year:
+        return str(start_date.year)
+    return f"{start_date or 'Start'} to {end_date or 'Present'}"
+
+
 def _build_assessor_rows(
     conn,
     date_field: str,
@@ -581,12 +765,16 @@ def _build_assessor_rows(
     end_date: date | None,
     status: str,
 ) -> list[dict]:
-    col_sql = sql.SQL("p.closed_at::date") if date_field == "closed" else sql.SQL("p.issued_at::date")
+    tz = city_timezone(conn)
+    column = {"closed": "closed_at", "filed": "created_at"}.get(date_field, "issued_at")
+    col_sql = sql.SQL("(p.{} AT TIME ZONE {})::date").format(sql.Identifier(column), sql.Literal(tz.key))
     clauses = []
     params: list = []
     if status in ("issued", "closed"):
         clauses.append(sql.SQL("p.status = %s"))
         params.append(status)
+    elif status == "all_statuses":
+        clauses.append(sql.SQL("p.status <> 'draft'"))
     else:
         clauses.append(sql.SQL("p.status IN ('issued', 'closed')"))
     if start_date is not None:
@@ -600,7 +788,8 @@ def _build_assessor_rows(
         sql.SQL(
             "SELECT p.permit_number, p.parcel_id, p.property_address, p.owner_name, "
             "       p.permit_type_name, p.permit_use_name, p.project_description, "
-            "       p.estimated_value, p.issued_at, p.closed_at, p.status "
+            "       p.estimated_value, p.created_at, p.issued_at, p.closed_at, "
+            "       p.assessment_final_date, p.status "
             "FROM permits p WHERE {} "
             "ORDER BY COALESCE(p.issued_at, p.created_at) DESC, p.id DESC "
             "LIMIT 10000"
@@ -610,15 +799,22 @@ def _build_assessor_rows(
     return [
         {
             "permit_number": r[0],
+            "file_date": r[8].astimezone(tz).date().isoformat() if r[8] else "",
+            "status": r[12] or "",
+            "closed_date": r[10].astimezone(tz).date().isoformat() if r[10] else "",
+            "permit_type": r[4] or "",
+            "permit_date": r[9].astimezone(tz).date().isoformat() if r[9] else "",
+            "owner_name": r[3] or "",
+            "owner_address": r[2] or "",
+            "project_value": round(_parse_money_val(r[7]), 2),
+            "project_description": r[6] or "",
+            "assessment_final_date": r[11].isoformat() if r[11] else "",
+            # Compatibility fields
             "parcel_id": r[1] or "",
             "property_address": r[2] or "",
-            "owner_name": r[3] or "",
             "work_type": " — ".join(x for x in (r[4], r[5]) if x),
-            "project_description": r[6] or "",
             "estimated_value": r[7] or "",
-            "issued_date": r[8].date().isoformat() if r[8] else "",
-            "closed_date": r[9].date().isoformat() if r[9] else "",
-            "status": r[10] or "",
+            "issued_date": r[9].astimezone(tz).date().isoformat() if r[9] else "",
         }
         for r in rows
     ]
@@ -626,62 +822,78 @@ def _build_assessor_rows(
 
 @router.get("/reports/assessor")
 def get_assessor_report(
-    date_field: Literal["issued", "closed"] = "issued",
+    date_field: Literal["issued", "closed", "filed"] = "issued",
     start_date: str = Query("", max_length=32),
     end_date: str = Query("", max_length=32),
-    status: Literal["issued", "closed", "all"] = "all",
+    status: Literal["issued", "closed", "all", "all_statuses"] = "all",
     _: dict = Depends(require_permission("permits.manage")),
 ):
     sd = _parse_optional_date(start_date)
     ed = _parse_optional_date(end_date)
     with pool.connection() as conn:
+        city_title = _get_city_title(conn)
         rows = _build_assessor_rows(conn, date_field, sd, ed, status)
-    return {"rows": rows, "count": len(rows)}
+    total_val = round(sum(r["project_value"] for r in rows), 2)
+    return {
+        "city_title": city_title,
+        "rows": rows,
+        "count": len(rows),
+        "total_project_value": total_val,
+    }
 
 
 @router.get("/reports/assessor.csv")
 def export_assessor_report_csv(
-    date_field: Literal["issued", "closed"] = "issued",
+    date_field: Literal["issued", "closed", "filed"] = "issued",
     start_date: str = Query("", max_length=32),
     end_date: str = Query("", max_length=32),
-    status: Literal["issued", "closed", "all"] = "all",
+    status: Literal["issued", "closed", "all", "all_statuses"] = "all",
     _: dict = Depends(require_permission("permits.manage")),
 ):
     sd = _parse_optional_date(start_date)
     ed = _parse_optional_date(end_date)
     with pool.connection() as conn:
+        city_title = _get_city_title(conn)
         rows = _build_assessor_rows(conn, date_field, sd, ed, status)
+    total_val = round(sum(r["project_value"] for r in rows), 2)
+    period_label = _assessor_period_label(sd, ed)
     buf = io.StringIO()
     w = safe_csv_writer(buf)
+    w.writerow([f"{city_title} Permit Log for {period_label}"])
     w.writerow([
-        "Permit #",
-        "Parcel ID (PID)",
-        "Property Address",
+        "Permit Number",
+        "File Date",
+        "Status",
+        "Closed Date",
+        "Permit Type",
+        "Permit Date",
         "Owner Name",
-        "Permit Category / Work Type",
-        "Project Description",
-        "Declared Project Valuation",
-        "Permit Issued Date",
-        "Final / Closed Date",
+        "Owner Address",
+        "Project Value",
+        "Current Use Proposed Changes",
+        "Assessment Final Date",
     ])
     for r in rows:
         w.writerow([
             r["permit_number"],
-            r["parcel_id"],
-            r["property_address"],
+            _fmt_mdy(r["file_date"]),
+            r["status"],
+            _fmt_mdy(r["closed_date"]),
+            r["permit_type"],
+            _fmt_mdy(r["permit_date"]),
             r["owner_name"],
-            r["work_type"],
+            r["owner_address"],
+            f"{r['project_value']:.2f}",
             r["project_description"],
-            r["estimated_value"],
-            r["issued_date"],
-            r["closed_date"],
+            _fmt_mdy(r["assessment_final_date"]),
         ])
+    w.writerow(["Total", "", "", "", "", "", "", "", f"{total_val:.2f}", "", ""])
     csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
     return Response(
         content=csv_bytes,
         media_type="text/csv; charset=utf-8",
         headers={
-            "Content-Disposition": 'attachment; filename="assessor-permit-summary.csv"',
+            "Content-Disposition": 'attachment; filename="assessor-permit-log.csv"',
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },
@@ -702,36 +914,57 @@ def _render_landscape_table_pdf(title: str, subtitle: str, headers: list[str], d
 
 @router.get("/reports/assessor.pdf")
 def export_assessor_report_pdf(
-    date_field: Literal["issued", "closed"] = "issued",
+    date_field: Literal["issued", "closed", "filed"] = "issued",
     start_date: str = Query("", max_length=32),
     end_date: str = Query("", max_length=32),
-    status: Literal["issued", "closed", "all"] = "all",
+    status: Literal["issued", "closed", "all", "all_statuses"] = "all",
     _: dict = Depends(require_permission("permits.manage")),
 ):
     sd = _parse_optional_date(start_date)
     ed = _parse_optional_date(end_date)
     with pool.connection() as conn:
+        city_title = _get_city_title(conn)
         rows = _build_assessor_rows(conn, date_field, sd, ed, status)
-    subtitle = f"Filter: {date_field} date ({start_date or 'start'} to {end_date or 'present'}) · Status: {status} · Total: {len(rows)}"
-    pdf_bytes = _render_landscape_table_pdf(
-        "Assessor Permit Summary",
-        subtitle,
-        ["Permit #", "Parcel ID", "Address", "Owner", "Work Type", "Description", "Valuation", "Issued", "Closed"],
+    total_val = round(sum(r["project_value"] for r in rows), 2)
+    period_label = _assessor_period_label(sd, ed)
+    subtitle = (
+        f"Filter: {date_field} date ({start_date or 'start'} to {end_date or 'present'}) · "
+        f"Status: {status} · Total Permits: {len(rows)} · Total Project Value: ${total_val:,.2f}"
+    )
+    pdf_rows = [
         [
-            [
-                r["permit_number"], r["parcel_id"], r["property_address"], r["owner_name"],
-                r["work_type"], r["project_description"][:140], r["estimated_value"],
-                r["issued_date"], r["closed_date"],
-            ]
-            for r in rows
+            r["permit_number"],
+            _fmt_mdy(r["file_date"]),
+            r["status"],
+            _fmt_mdy(r["closed_date"]),
+            r["permit_type"],
+            _fmt_mdy(r["permit_date"]),
+            r["owner_name"],
+            r["owner_address"],
+            f"${r['project_value']:,.2f}",
+            r["project_description"][:140],
+            _fmt_mdy(r["assessment_final_date"]),
+        ]
+        for r in rows
+    ]
+    if pdf_rows:
+        pdf_rows.append(["Total", "", "", "", "", "", "", "", f"${total_val:,.2f}", "", ""])
+    pdf_bytes = _render_landscape_table_pdf(
+        f"{city_title} Permit Log for {period_label}",
+        subtitle,
+        [
+            "Permit Number", "File Date", "Status", "Closed Date", "Permit Type",
+            "Permit Date", "Owner Name", "Owner Address", "Project Value",
+            "Current Use Proposed Changes", "Assessment Final Date",
         ],
-        [65, 65, 95, 75, 95, 145, 60, 62, 62],
+        pdf_rows,
+        [56, 48, 46, 48, 66, 48, 72, 86, 56, 160, 50],
     )
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": 'inline; filename="assessor-permit-summary.pdf"',
+            "Content-Disposition": 'inline; filename="assessor-permit-log.pdf"',
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
         },
@@ -745,6 +978,8 @@ def _build_inspector_rows(
     start_date: date | None,
     end_date: date | None,
 ) -> list[dict]:
+    tz = city_timezone(conn)
+    local_date = sql.SQL("(COALESCE(p.issued_at, p.created_at) AT TIME ZONE {})::date").format(sql.Literal(tz.key))
     insp_filter = inspector.strip()
     clauses = [sql.SQL("p.status IN ('submitted', 'under_review', 'approved', 'issued')")]
     params: list = []
@@ -755,10 +990,10 @@ def _build_inspector_rows(
     elif status == "inspection_requested":
         clauses.append(sql.SQL("EXISTS (SELECT 1 FROM permit_inspections pi WHERE pi.permit_id = p.id AND pi.result = 'scheduled')"))
     if start_date is not None:
-        clauses.append(sql.SQL("COALESCE(p.issued_at, p.created_at)::date >= %s"))
+        clauses.append(sql.SQL("{} >= %s").format(local_date))
         params.append(start_date)
     if end_date is not None:
-        clauses.append(sql.SQL("COALESCE(p.issued_at, p.created_at)::date <= %s"))
+        clauses.append(sql.SQL("{} <= %s").format(local_date))
         params.append(end_date)
     where_sql = sql.SQL(" AND ").join(clauses)
     rows = conn.execute(
@@ -801,7 +1036,7 @@ def _build_inspector_rows(
             "contact": " / ".join(contact_parts),
             "permit_type": " — ".join(x for x in (r[6], r[7]) if x),
             "scope_summary": r[8] or "",
-            "issued_date": r[9].date().isoformat() if r[9] else "",
+            "issued_date": r[9].astimezone(tz).date().isoformat() if r[9] else "",
             "pending_inspections": "; ".join(pending_insp_by_permit.get(pid, [])),
             "as_built_status": (r[10] or "not_required").replace("_", " "),
             "latest_note": r[11] or "",

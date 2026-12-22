@@ -62,6 +62,7 @@ PERMITS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
             "project_name", "custom_data", "planning_data",
             "as_built_status", "as_built_approved_by", "as_built_approved_at",
             "parcel_verified_by", "applicant_email_set_by",
+            "assessment_final_date",
             "created_at", "updated_at", "issued_at", "closed_at",
         ],
         {"custom_data", "planning_data"},
