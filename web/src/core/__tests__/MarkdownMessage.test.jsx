@@ -13,6 +13,14 @@ describe('MarkdownMessage', () => {
     ).toBeInTheDocument();
   });
 
+  it('loads images from this site only', () => {
+    const { container } = render(
+      <MarkdownMessage text={`![Map](/api/files/map.png) ![Logo](${window.location.origin}/logo.png) ![Outside](https://example.com/a.png?x=1)`} />
+    );
+    expect(Array.from(container.querySelectorAll('img')).map((i) => i.getAttribute('src'))).toEqual(['/api/files/map.png', '/logo.png']);
+    expect(container).toHaveTextContent('Outside');
+  });
+
   it('renders markdown pipe tables', () => {
     const text = [
       '| Lot Line | Setback |',

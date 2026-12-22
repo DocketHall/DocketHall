@@ -243,6 +243,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
   }, [activeFormId]);
 
   const activeForm = forms.find((f) => f.id === activeFormId) || null;
+  const needsSignIn = activeForm?.form_kind === 'poll' && !activeForm.allow_anonymous && !me;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -356,7 +357,14 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
             </div>
           ) : (
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '.85rem' }}>
-            {(!activeForm.allow_anonymous || activeForm.form_kind !== 'poll') && (
+            {activeForm.form_kind === 'poll' && (
+              <p style={{ margin: 0 }}>
+                {activeForm.allow_anonymous
+                  ? 'This is an informal poll. Anyone can vote without signing in, so the results are not an official count.'
+                  : `Each person can vote once.${me ? '' : ' Sign in to your account to vote.'}`}
+              </p>
+            )}
+            {activeForm.form_kind !== 'poll' && (
               <div className="row">
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
                   <label htmlFor="pub-frm-name">Your Name{activeForm.allow_anonymous ? ' (optional)' : ' *'}</label>
@@ -372,7 +380,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
             <CustomFieldsRenderer fields={activeForm.fields || []} value={responses} onChange={setResponses} />
 
             <div>
-              <button type="submit" className="btn primary" disabled={busy}>
+              <button type="submit" className="btn primary" disabled={busy || needsSignIn}>
                 {busy ? 'Submitting…' : (activeForm.form_kind === 'poll' ? 'Submit Vote' : 'Submit Form')}
               </button>
             </div>

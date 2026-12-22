@@ -46,7 +46,7 @@ function statusBadge(status) {
     cls = 'badge published';
   } else if (['denied', 'rejected', 'cancelled', 'failed', 'expired', 'dismissed'].includes(s)) {
     cls = 'badge';
-  } else if (['pending', 'submitted', 'under_review', 'in_progress', 'scheduled', 'new', 'draft'].includes(s)) {
+  } else if (['pending', 'submitted', 'under_review', 'in_progress', 'scheduled', 'new', 'draft', 'unconfirmed'].includes(s)) {
     cls = 'badge draft';
   }
   return <span className={cls}>{BILL_STATUS_LABELS[s] || status || '—'}</span>;
@@ -611,7 +611,10 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                         {formatDateOnly(r.event_date)}
                         {r.rental_mode === 'hourly' && r.start_time ? ` (${formatTime12h(r.start_time)}–${formatTime12h(r.end_time)})` : ' (Full Day)'}
                       </td>
-                      <td>{statusBadge(r.status)}</td>
+                      <td>
+                        {statusBadge(r.status)}
+                        {r.status === 'unconfirmed' && <div className="muted">Open the link we emailed you to finish this request.</div>}
+                      </td>
                       <td>
                         {r.fee_amount || 'Free'}{' '}
                         {hasPayableFee(r.fee_amount) && statusBadge(r.payment_status)}

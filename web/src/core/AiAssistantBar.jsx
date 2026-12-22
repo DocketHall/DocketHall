@@ -32,6 +32,32 @@ const DEFAULT_MODELS = [
   'muse-ember-1.1',
 ];
 
+/** One change the assistant proposes: what it does, who will see it, and every value in full. */
+export function ProposedAction({ action }) {
+  const details = Array.isArray(action.details) ? action.details : [];
+  return (
+    <>
+      <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+        {(details.length > 0 && action.title) || action.summary}
+      </div>
+      {action.visibility && <div style={{ fontWeight: 700 }}>{action.visibility}</div>}
+      {details.length > 0 && (
+        <details>
+          <summary style={{ cursor: 'pointer' }}>Show all details</summary>
+          <dl style={{ margin: '.25rem 0 0' }}>
+            {details.map((d) => (
+              <React.Fragment key={d.label}>
+                <dt style={{ fontWeight: 600 }}>{d.label}</dt>
+                <dd style={{ margin: '0 0 .25rem', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{d.value}</dd>
+              </React.Fragment>
+            ))}
+          </dl>
+        </details>
+      )}
+    </>
+  );
+}
+
 export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
   const [status, setStatus] = useState({
     configured: false,
@@ -538,7 +564,9 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
                   </div>
                   <ul style={{ margin: '0 0 .45rem 1.05rem', padding: 0, fontSize: '.78rem', color: '#1e293b' }}>
                     {m.pendingActions.map((pa, j) => (
-                      <li key={j}>{pa.summary}</li>
+                      <li key={j} style={{ marginBottom: '.35rem' }}>
+                        <ProposedAction action={pa} />
+                      </li>
                     ))}
                   </ul>
                   {!m.resolvedState ? (
