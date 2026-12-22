@@ -15,6 +15,7 @@
 
 """Configurable Native Online Payments via Stripe Checkout REST API."""
 from decimal import Decimal, ROUND_HALF_UP
+from itertools import islice
 import hmac
 import json
 import re
@@ -607,6 +608,8 @@ def update_bill(
             raise HTTPException(status_code=400, detail="Invalid dispute_status (must be none, contested, upheld, dismissed, or waived)")
         normalized_dispute = "" if dstat == "none" else dstat
     with pool.connection() as conn, conn.transaction():
+        from ..utilities import lock_utility_accounts
+        lock_utility_accounts(conn, [body.account_number], bill_id=bill_id)
         existing = conn.execute(
             "SELECT bill_type, payment_status, amount_due, amount_paid, account_number "
             "FROM municipal_bills WHERE id = %s FOR UPDATE",
@@ -701,6 +704,8 @@ def update_bill(
 def delete_bill(bill_id: int, user: dict = Depends(_require_billing_staff)):
     require_not_demo_mode("Deleting bills")
     with pool.connection() as conn, conn.transaction():
+        from ..utilities import lock_utility_accounts
+        lock_utility_accounts(conn, bill_id=bill_id)
         existing = conn.execute(
             "SELECT reference_number, bill_type, account_number, payment_status, amount_paid, "
             "EXISTS (SELECT 1 FROM bill_transactions t WHERE t.bill_id = municipal_bills.id) "
@@ -844,6 +849,13 @@ async def import_bills_csv(
         affected_utility_accounts: set[str] = set()
         pending_emails: list[tuple[str, str, str, str]] = []
         with pool.connection() as conn, conn.transaction():
+            from ..utilities import lock_utility_accounts
+            listed = list(islice(csv.DictReader(io.StringIO(text)), MAX_BILLS_CSV_ROWS))
+            current = conn.execute(
+                "SELECT account_number FROM municipal_bills WHERE bill_type = 'utility' AND reference_number = ANY(%s)",
+                ([(r.get("reference_number") or "").strip().upper() for r in listed],),
+            ).fetchall()
+            lock_utility_accounts(conn, [r.get("account_number") for r in listed] + [r[0] for r in current])
             for row in reader:
                 processed_rows += 1
                 if processed_rows > MAX_BILLS_CSV_ROWS:
@@ -997,16 +1009,22 @@ def _apply_late_fees_impl(
     applied = 0
     emailed = 0
     pending_emails: list[tuple[str, str, str, str, int, str]] = []
+    overdue = sql.SQL(
+        "FROM municipal_bills "
+        "WHERE payment_status IN ('unpaid', 'partial') AND late_fee_applied = FALSE "
+        "AND due_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND due_date < %s AND bill_type = ANY(%s) "
+        "AND dispute_status NOT IN ('contested', 'dismissed', 'waived') "
+    )
+    overdue_params = (cutoff_str, sorted(allowed_bill_types))
     with conn.transaction():
+        if preview is None and "utility" in allowed_bill_types:
+            from ..utilities import lock_utility_accounts
+            accounts = conn.execute(
+                sql.SQL("SELECT DISTINCT account_number {} AND bill_type = 'utility'").format(overdue), overdue_params
+            ).fetchall()
+            lock_utility_accounts(conn, [a[0] for a in accounts])
         rows = conn.execute(
-            sql.SQL(
-                "SELECT {} FROM municipal_bills "
-                "WHERE payment_status IN ('unpaid', 'partial') AND late_fee_applied = FALSE "
-                "AND due_date ~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}$' AND due_date < %s AND bill_type = ANY(%s) "
-                "AND dispute_status NOT IN ('contested', 'dismissed', 'waived') "
-                "FOR UPDATE SKIP LOCKED"
-            ).format(sql.SQL(_BILL_COLS)),
-            (cutoff_str, sorted(allowed_bill_types)),
+            sql.SQL("SELECT {} {} FOR UPDATE SKIP LOCKED").format(sql.SQL(_BILL_COLS), overdue), overdue_params
         ).fetchall()
         for r in rows:
             cur_cents = _parse_cents(r[8])
@@ -1301,6 +1319,8 @@ def apply_bill_payment(
     allow_overpayment: bool = False,
 ):
     """Record a bill payment with partial-payment status, ledger transaction, utility sync, and audit."""
+    from ..utilities import lock_utility_accounts
+    lock_utility_accounts(conn, bill_id=bill_id)
     r = conn.execute(
         sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s FOR UPDATE").format(sql.SQL(_BILL_COLS)),
         (bill_id,),
@@ -1390,6 +1410,8 @@ def record_bill_refund(
     ref = body.refund_ref.strip()
     reason = body.reason.strip()
     with pool.connection() as conn, conn.transaction():
+        from ..utilities import lock_utility_accounts
+        lock_utility_accounts(conn, bill_id=bill_id)
         r = conn.execute(
             sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s FOR UPDATE").format(sql.SQL(_BILL_COLS)),
             (bill_id,),
@@ -1458,6 +1480,8 @@ class ReopenIn(BaseModel):
 def reopen_bill(bill_id: int, body: ReopenIn, user: dict = Depends(_require_billing_staff)):
     """Undo a mistaken paid, waived or refunded status. The last manual payment on a paid bill is voided."""
     with pool.connection() as conn, conn.transaction():
+        from ..utilities import lock_utility_accounts
+        lock_utility_accounts(conn, bill_id=bill_id)
         r = conn.execute(
             sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s FOR UPDATE").format(sql.SQL(_BILL_COLS)),
             (bill_id,),

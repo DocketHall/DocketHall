@@ -447,7 +447,7 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
             {
                 "ok": True,
                 "contractors": [
-                    {"license_number": r[0], "business_name": r[1], "license_type": r[2], "contact_name": r[3], "email": r[4], "phone": r[5], "expires_at": r[6].isoformat() if r[6] else None, "status": r[7]}
+                    {"license_number": r[0], "business_name": _wrap_untrusted(r[1]), "license_type": _wrap_untrusted(r[2]), "contact_name": _wrap_untrusted(r[3]), "email": r[4], "phone": _wrap_untrusted(r[5]), "expires_at": r[6].isoformat() if r[6] else None, "status": r[7]}
                     for r in rows
                 ],
             },
@@ -469,7 +469,7 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
             {
                 "ok": True,
                 "utility_bills": [
-                    {"reference_number": r[0], "account_number": r[1], "payer_name": r[2], "service_address": r[3], "amount_due": r[4], "due_date": r[5], "payment_status": r[6]}
+                    {"reference_number": r[0], "account_number": r[1], "payer_name": _wrap_untrusted(r[2]), "service_address": _wrap_untrusted(r[3]), "amount_due": r[4], "due_date": r[5], "payment_status": r[6]}
                     for r in rows
                 ],
             },
@@ -491,7 +491,7 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
             {
                 "ok": True,
                 "citations": [
-                    {"reference_number": r[0], "payer_name": r[1], "service_address": r[2], "description": (r[3] or "")[:200], "amount_due": r[4], "due_date": r[5], "payment_status": r[6]}
+                    {"reference_number": r[0], "payer_name": _wrap_untrusted(r[1]), "service_address": _wrap_untrusted(r[2]), "description": _wrap_untrusted((r[3] or "")[:200]), "amount_due": r[4], "due_date": r[5], "payment_status": r[6]}
                     for r in rows
                 ],
             },

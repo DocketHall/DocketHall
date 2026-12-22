@@ -228,6 +228,10 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
 
     try:
         with pool.connection() as conn, conn.transaction():
+            # Lock every administrator before the target, so two of them disabling each other wait in line.
+            active_admins = conn.execute(
+                "SELECT id FROM users WHERE role = 'admin' AND is_active = TRUE ORDER BY id FOR UPDATE"
+            ).fetchall() if body.is_active is False else []
             existing = conn.execute(
                 "SELECT id, role, email FROM users WHERE id = %s FOR UPDATE", (user_id,)
             ).fetchone()
@@ -236,9 +240,6 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
             if existing[1] == "admin" and body.role is not None:
                 raise HTTPException(status_code=400, detail="Cannot change admin role")
             if existing[1] == "admin" and body.is_active is False:
-                active_admins = conn.execute(
-                    "SELECT id FROM users WHERE role = 'admin' AND is_active = TRUE ORDER BY id FOR UPDATE"
-                ).fetchall()
                 if not any(r[0] != user_id for r in active_admins):
                     raise HTTPException(status_code=400, detail="Cannot disable the last active administrator")
 

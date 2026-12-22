@@ -242,9 +242,10 @@ class LateFeesTests(unittest.TestCase):
             )
         self.assertEqual(out["applied"], 0)
         bill_queries = [(s, p) for s, p in executed if "FROM municipal_bills" in s]
-        self.assertEqual(len(bill_queries), 1)
-        self.assertIn("bill_type = ANY(%s)", bill_queries[0][0])
-        self.assertEqual(bill_queries[0][1][1], ["utility"])
+        self.assertTrue(bill_queries)
+        for query, params in bill_queries:
+            self.assertIn("bill_type = ANY(%s)", query)
+            self.assertEqual(params[1], ["utility"])
 
     def test_apply_late_fees_skips_when_atomic_update_returns_none(self):
         if str(API_ROOT) not in sys.path:

@@ -162,7 +162,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         q = str(args.get("query") or "").strip()
         terms = _extract_search_terms(q)
         pub_code_clause = (
-            sql.SQL("")
+            None
             if has_permission(user, "codification.manage")
             else sql.SQL(f"s.is_published = TRUE AND COALESCE(c.is_published, TRUE) = TRUE AND {_PUBLISHED_ANCESTORS_SQL}")
         )
