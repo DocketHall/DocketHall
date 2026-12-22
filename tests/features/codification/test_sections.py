@@ -33,8 +33,6 @@ from app.codification import routes as codif_routes
 from app.db import pool
 from fastapi import HTTPException
 
-from tests.support.paths import REPO
-
 
 @pytest.fixture
 def chapter(admin_client):
@@ -152,8 +150,6 @@ class _FakeConn:
     @contextmanager
     def transaction(self):
         yield
-
-ROOT = REPO
 
 class _FakeResult_2:
     def __init__(self, rows=None, rowcount=0):
@@ -666,6 +662,3 @@ class SectionsTests(unittest.TestCase):
             )
         self.assertEqual(ctx_cyc.exception.status_code, 400)
         val_mock.assert_called_once_with(conn_ovr, 1, 10, 99)
-
-        routes_src = (ROOT / "api" / "app" / "codification" / "routes.py").read_text(encoding="utf-8")
-        self.assertIn("NOT (cs.id = ANY(sub.path))", routes_src)

@@ -1,0 +1,175 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Importing many files at once: how much one request may bring in, and what staff are told when it fails."""
+
+import io
+import zipfile
+
+import pytest
+
+from tests.support.backup import attach_pdf, make_chapter, make_section
+from tests.support.payments import ok, sql
+
+URL = "/api/codification"
+SECRET = "refused by 10.0.0.7 with key sk-12345"
+
+
+def pdf(size=20) -> bytes:
+    """Starts like a PDF and cannot be read, so an import reports it by name."""
+    return b"%PDF-".ljust(size, b"0")
+
+
+def zipped(*names, size=20):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name in names:
+            archive.writestr(name, pdf(size))
+    return "code.zip", out.getvalue()
+
+
+def import_files(client, *files):
+    return client.post(f"{URL}/import-pdfs", files=[("files", (name, data, "application/octet-stream")) for name, data in files])
+
+
+@pytest.fixture()
+def fetched(monkeypatch):
+    """Every PDF address that was asked for. None can be reached."""
+    from app.codification import bulk_import, bulk_workers
+
+    asked = []
+
+    def fetch(url):
+        asked.append(url)
+        raise RuntimeError(SECRET)
+
+    for module in (bulk_import, bulk_workers):
+        monkeypatch.setattr(module, "_fetch_public_pdf_bytes", fetch)
+    return asked
+
+
+def test_at_most_fifty_files(admin_client):
+    res = import_files(admin_client, *[(f"{n}.pdf", b"x") for n in range(51)])
+    assert (res.status_code, res.json()["detail"]) == (400, "Cannot import more than 50 files per request")
+    assert import_files(admin_client, *[(f"{n}.pdf", b"x") for n in range(50)]).status_code == 200
+
+
+def test_at_most_fifty_addresses(admin_client, fetched):
+    items = [{"url": f"https://example.com/{n}.pdf"} for n in range(51)]
+    res = admin_client.post(f"{URL}/import-urls", json={"items": items})
+    assert (res.status_code, res.json()["detail"]) == (400, "Cannot import more than 50 URLs per request")
+    assert fetched == []
+
+
+@pytest.mark.parametrize("files", [[zipped("a.pdf", "b.pdf", "c.pdf")], [zipped("a.pdf", "b.pdf"), ("c.pdf", pdf())]])
+def test_files_inside_a_zip_count_too(admin_client, monkeypatch, files):
+    from app.codification import bulk_import
+
+    monkeypatch.setattr(bulk_import, "MAX_IMPORT_FILES", 2)
+    out = ok(import_files(admin_client, *files))
+    assert [f["filename"] for f in out["failed"]] == ["a.pdf", "b.pdf"]
+    assert out["warnings"] == ["c.pdf: skipped (exceeds 2-file import limit)"]
+
+
+@pytest.mark.parametrize("files", [[zipped("a.pdf", "b.pdf", size=600)], [zipped("a.pdf", size=600), ("b.pdf", pdf(500))]])
+def test_the_unpacked_size_of_all_files_is_limited(admin_client, monkeypatch, files):
+    from app.codification import bulk_import
+
+    monkeypatch.setattr(bulk_import, "MAX_ZIP_UNCOMPRESSED_BYTES", 1000)
+    out = ok(import_files(admin_client, *files))
+    assert [f["filename"] for f in out["failed"]] == ["a.pdf"]
+    assert out["warnings"] == ["b.pdf: skipped (exceeds cumulative import size limit)"]
+
+
+@pytest.mark.parametrize(("path", "body"), [
+    ("import-tree", {"chapters": [{}] * 201}),
+    ("sections/bulk-action", {"section_ids": [1] * 501, "action": "publish"}),
+])
+def test_lists_are_limited(admin_client, path, body):
+    assert admin_client.post(f"{URL}/{path}", json=body).status_code == 422
+
+
+def test_at_most_fifty_pdfs_are_read_again_at_once(admin_client, fetched):
+    chapter = make_chapter(admin_client)
+    sql("INSERT INTO code_sections (chapter_id, section_number, title, source_pdf_url) "
+        "SELECT %s, n::text, 'Fences', 'https://example.com/a.pdf' FROM generate_series(1, 51) n", chapter)
+    ids = sql("SELECT array_agg(id) FROM code_sections WHERE chapter_id = %s", chapter)[0]
+
+    def read_again(section_ids):
+        return admin_client.post(f"{URL}/sections/bulk-action", json={"section_ids": section_ids, "action": "reextract"})
+
+    res = read_again(ids)
+    assert res.status_code == 400 and "at most 50" in res.json()["detail"]
+    assert fetched == []
+    assert len(ok(read_again(ids[:50]))["failed"]) == len(fetched) == 50
+
+
+@pytest.mark.parametrize(("path", "message"), [
+    ("import-urls", "Failed to fetch or parse PDF"),
+    ("import-linked-pdfs", "Failed to fetch or parse PDF"),
+    ("sections/bulk-action", "Failed to re-extract PDF"),
+])
+def test_a_failed_download_is_reported_without_inner_details(admin_client, fetched, path, message):
+    link = "https://example.com/a.pdf"
+    section = make_section(admin_client, source_pdf_url=link)
+    bodies = {"import-urls": {"items": [{"url": link}]}, "import-linked-pdfs": {}, "sections/bulk-action": {"section_ids": [section], "action": "reextract"}}
+    res = admin_client.post(f"{URL}/{path}", json=bodies[path])
+    assert [f["error"] for f in ok(res)["failed"]] == [message]
+    assert fetched == [link]
+    assert "sk-12345" not in res.text
+
+
+def test_a_section_that_cannot_move_is_reported_without_inner_details(admin_client):
+    source, target = make_chapter(admin_client), make_chapter(admin_client)
+    make_section(admin_client, target)
+    section = make_section(admin_client, source)
+    out = ok(admin_client.post(f"{URL}/sections/bulk-action", json={
+        "section_ids": [section], "action": "move_chapter", "target_chapter_id": target}))
+    assert [f["error"] for f in out["failed"]] == ["Conflict moving section 1-1 to target chapter"]
+    assert sql("SELECT chapter_id FROM code_sections WHERE id = %s", section) == (source,)
+
+
+@pytest.mark.parametrize("action", ["unpublish", "delete", "reextract"])
+def test_a_demo_site_refuses_bulk_changes(admin_client, monkeypatch, fetched, action):
+    section = make_section(admin_client, source_pdf_url="https://example.com/a.pdf")
+    monkeypatch.setenv("DEMO_MODE", "true")
+    res = admin_client.post(f"{URL}/sections/bulk-action", json={"section_ids": [section], "action": action})
+    assert res.status_code == 403 and "demo" in res.json()["detail"].lower()
+    assert sql("SELECT is_published FROM code_sections WHERE id = %s", section) == (True,)
+    assert fetched == []
+
+
+def test_a_demo_site_never_downloads_linked_pdfs(admin_client, monkeypatch, fetched):
+    """The worker checks again itself, whatever called it."""
+    from app.codification import bulk_workers
+
+    make_section(admin_client, source_pdf_url="https://example.com/a.pdf")
+    monkeypatch.setenv("DEMO_MODE", "true")
+    out = bulk_workers._run_bulk_linked_worker(bulk_workers.BulkImportLinkedIn(), {"username": "admin"})
+    assert len(out["failed"]) == 1
+    assert fetched == []
+
+
+def test_a_stored_pdf_over_the_limit_is_not_read(admin_client, monkeypatch):
+    from app.codification import bulk_import, bulk_workers
+
+    section = make_section(admin_client)
+    attach_pdf(section)
+    for module in (bulk_import, bulk_workers):
+        monkeypatch.setattr(module, "MAX_CODE_PDF_BYTES", 10)
+    res = admin_client.post(f"{URL}/sections/{section}/extract-pdf")
+    assert (res.status_code, res.json()["detail"]) == (400, "Stored PDF exceeds size limit")
+    out = ok(admin_client.post(f"{URL}/sections/bulk-action", json={"section_ids": [section], "action": "reextract"}))
+    assert [f["error"] for f in out["failed"]] == ["Stored PDF exceeds size limit"]

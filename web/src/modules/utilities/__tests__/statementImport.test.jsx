@@ -1,0 +1,61 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import UtilityBillingWorkspace from '../UtilityBillingWorkspace.jsx';
+
+vi.mock('../../../core/toast.jsx', () => ({ useToast: () => vi.fn() }));
+
+let answers;
+
+beforeEach(() => {
+  answers = {};
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => new Response(JSON.stringify(answers[url] || []), {
+    headers: { 'Content-Type': 'application/json' },
+  }));
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+function importReadings() {
+  render(<UtilityBillingWorkspace initialTab="batch" />);
+  const input = screen.getByLabelText('Upload meter readings CSV file');
+  fireEvent.change(input, { target: { files: [new File(['x'], 'readings.csv')] } });
+  fireEvent.submit(input.closest('form'));
+}
+
+it('sends the readings as a request the server accepts from this site', async () => {
+  answers['/api/utilities/import-csv'] = { batch_id: 'B2', created_count: 7, pdf_url: '/b2.pdf' };
+  importReadings();
+  expect(await screen.findByText(/7 utility bills generated/)).toBeInTheDocument();
+  const [, sent] = globalThis.fetch.mock.calls.find(([url]) => url === '/api/utilities/import-csv');
+  expect(sent.method).toBe('POST');
+  expect(sent.body.get('file').name).toBe('readings.csv');
+  expect(new Headers(sent.headers).get('X-Requested-With')).toBeTruthy();
+});
+
+it.each([
+  ['/api/utilities/batches/B1/pdf', '/api/utilities/batches/B1/pdf'], ['javascript:alert(1)', '#'], ['//evil.example/x', '#'],
+])('links the statements to %s only if it is safe', async (address, linked) => {
+  answers['/api/utilities/batches'] = [{ batch_id: 'B1', billing_date: '2026-12-01', bill_count: 1, paid_count: 0, pdf_url: address }];
+  answers['/api/utilities/import-csv'] = { batch_id: 'B2', created_count: 1, pdf_url: address };
+  importReadings();
+  expect(await screen.findByRole('link', { name: /Download All Statements PDF for batch B1/ })).toHaveAttribute('href', linked);
+  expect(await screen.findByRole('link', { name: /Download Combined Statements PDF/ })).toHaveAttribute('href', linked);
+});
