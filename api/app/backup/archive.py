@@ -167,17 +167,18 @@ _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
             "source_page_count", "title", "language", "html_content", "plain_text",
             "generation_method", "used_ocr", "ai_model", "review_notes", "status",
             "reviewed_by", "reviewed_at", "published_at", "created_by", "created_at", "updated_at",
+            "publication", "keep_pdf_reason", "gaps",
         ],
-        {"review_notes"},
+        {"review_notes", "gaps"},
         True,
     ),
     (
         "pdf_triage_status",
         [
             "source_type", "source_id", "triage_status", "exempt_reason",
-            "source_sha256", "updated_by", "updated_at",
+            "source_sha256", "updated_by", "updated_at", "exemption_type", "document_date", "conditions",
         ],
-        set(),
+        {"conditions"},
         False,
     ),
     (
@@ -186,13 +187,29 @@ _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
             "id", "source_type", "source_id", "document_title", "document_url",
             "requester_name", "requester_email", "notes", "status", "sla_target_days",
             "due_at", "resolution_note", "resolved_by", "resolved_at", "created_at", "updated_at",
+            "requester_phone",
         ],
         set(),
         True,
     ),
     (
         "pdf_accessibility_settings",
-        ["id", "publish_policy", "remediation_sla_days", "updated_by", "updated_at"],
+        [
+            "id", "publish_policy", "remediation_sla_days", "updated_by", "updated_at", "compliance_date",
+            "contact_name", "contact_title", "contact_phone", "contact_email", "remediation_target",
+        ],
+        set(),
+        False,
+    ),
+    (
+        "pdf_original_versions",
+        ["id", "source_type", "source_id", "object_key", "sha256", "size_bytes", "created_by", "created_at"],
+        set(),
+        True,
+    ),
+    (
+        "pdf_human_reviews",
+        ["source_type", "source_id", "source_sha256", "reviewed_by", "note", "reviewed_at"],
         set(),
         False,
     ),
@@ -481,6 +498,7 @@ _OBJECT_KEY_COLUMNS: dict[str, tuple[str, ...]] = {
     "contractor_documents": ("object_key",),
     "agenda_preferences": ("city_logo_key", "hero_image_key"),
     "accessible_html_companions": ("source_object_key",),
+    "pdf_original_versions": ("object_key",),
 }
 
 

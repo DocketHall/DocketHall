@@ -20,14 +20,17 @@ import os
 import re
 from typing import Callable
 
-from pypdf import PdfReader, PdfWriter
-from pypdf.annotations import Link
-from reportlab.pdfgen import canvas
-from reportlab.lib import colors
+from pypdf import PdfReader
+
+from ..pdf_ua import qr_img_html
 
 logger = logging.getLogger(__name__)
-_W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
-_MAX_PACKET_PAGES = 1500
+# Raise this whenever a packet template or converter changes, so stored finalized packets are rendered again.
+# Approved minutes are deliberately left out of it (see _agenda_pdf_cache_key).
+PDF_RENDERER_VERSION = 2
+# Roughly 1500 pages of text; later attachments are listed with a note instead of being copied in.
+_MAX_PACKET_HTML_CHARS = 4_000_000
+_DATA_URI_RE = re.compile(r'data:[^"]+')
 # Closes the generated part of the meeting notes; kept in the text so a new draft replaces only that part.
 MINUTES_DRAFT_END = "[End of auto-generated draft]"
 
@@ -37,31 +40,20 @@ from .doc_renderers import (
     _agenda_header_html,
     _esc,
     _esc_multiline,
-    _extract_docx_paragraphs,
     _html_to_pdf_bytes,
-    _image_bytes_to_png_b64,
+    _image_attachment_html,
     _render_csv_body_html,
     _render_csv_pdf,
+    _render_docx_body_html,
     _render_docx_pdf,
     _render_image_pdf,
-    _render_item_cover,
-    _render_note_pdf,
     _render_pptx_body_html,
     _render_pptx_pdf,
     _render_text_pdf,
     _render_xlsx_body_html,
     _render_xlsx_pdf,
     _text_blocks,
-    apply_pdf_accessibility_metadata,
 )
-
-def _rev_badge_markup(revision_status: str | None) -> str:
-    if revision_status == "revised":
-        return ' <span class="badge-rev">[REVISED]</span>'
-    if revision_status == "addendum":
-        return ' <span class="badge-add">[ADDENDUM]</span>'
-    return ""
-
 
 def _group_by_section(records: list[dict], *, key: str = "section") -> list[tuple[str, list[dict]]]:
     """Group items/entries by section name while preserving first-seen section order."""
@@ -70,60 +62,6 @@ def _group_by_section(records: list[dict], *, key: str = "section") -> list[tupl
         sec = (rec.get(key) or "").strip()
         grouped.setdefault(sec, []).append(rec)
     return list(grouped.items())
-
-
-def _render_toc(
-    agenda: dict,
-    toc_entries: list[dict],
-    prefs: dict,
-    logo_bytes: bytes | None = None,
-    link_records: list | None = None,
-) -> bytes:
-    """Render the agenda packet Table of Contents as Tagged PDF/UA-1 via WeasyPrint."""
-    parts = [_agenda_header_html(agenda, prefs, logo_bytes), "<h2>Table of Contents</h2>"]
-
-    if not toc_entries:
-        parts.append("<p>No agenda items.</p>")
-    else:
-        item_blocks: list[dict] = []
-        for entry in toc_entries:
-            if entry["kind"] == "item":
-                item_blocks.append({"section": (entry.get("section") or "").strip(), "entries": [entry]})
-            elif item_blocks:
-                item_blocks[-1]["entries"].append(entry)
-            else:
-                item_blocks.append({"section": "", "entries": [entry]})
-
-        parts.append('<table style="width:100%;border-collapse:collapse;font-size:9.5pt;">')
-        parts.append('<thead><tr><th scope="col" style="text-align:left;border-bottom:1pt solid #cbd5e1;padding:4pt 2pt;">Item</th>'
-                     '<th scope="col" style="text-align:right;width:0.85in;border-bottom:1pt solid #cbd5e1;padding:4pt 2pt;">Page</th></tr></thead><tbody>')
-        for sec, blocks in _group_by_section(item_blocks):
-            if sec:
-                parts.append(
-                    f'<tr><th scope="colgroup" colspan="2" style="text-align:left;color:#1e3a8a;padding:8pt 2pt 2pt;'
-                    f'font-size:9.5pt;border-bottom:0.5pt solid #cbd5e1;">{_esc(sec.upper())}</th></tr>'
-                )
-            for blk in blocks:
-                for entry in blk["entries"]:
-                    badge = _rev_badge_markup(entry.get("revision_status")) if entry["kind"] == "item" else ""
-                    pg_label = f"p. {entry['page']}" if entry.get("page") else "—"
-                    is_item = entry["kind"] == "item"
-                    cell_style = (
-                        "padding:4pt 2pt;border-bottom:0.5pt solid #e2e8f0;font-weight:bold;color:#0f172a;"
-                        if is_item
-                        else "padding:3pt 2pt 3pt 14pt;border-bottom:0.5pt solid #e2e8f0;color:#334155;font-size:9pt;"
-                    )
-                    parts.append(
-                        f'<tr><td style="{cell_style}">{_esc(entry["label"])}{badge}</td>'
-                        f'<td style="text-align:right;padding:4pt 2pt;border-bottom:0.5pt solid #e2e8f0;color:#334155;">{_esc(pg_label)}</td></tr>'
-                    )
-        parts.append("</tbody></table>")
-
-    if prefs.get("footer_disclosures"):
-        parts.append('<h3 style="margin-top:16pt;color:#334155;">Additional Notes &amp; Disclosures</h3>')
-        parts.append(f'<p style="font-size:9pt;color:#334155;">{_esc_multiline(prefs["footer_disclosures"])}</p>')
-
-    return _html_to_pdf_bytes("\n".join(parts), title=f"{agenda.get('title') or 'Agenda'} — Table of Contents", include_page_numbers=False)
 
 
 def _render_agenda_summary(
@@ -174,20 +112,6 @@ def _render_agenda_summary(
     return _html_to_pdf_bytes("\n".join(parts), title=sum_title, include_page_numbers=include_page_numbers)
 
 
-def _stamp_page_number(page, page_num: int, total_pages: int) -> None:
-    """Overlay 'Page X of Y' onto the bottom-right corner of a PDF page."""
-    w = float(page.mediabox.width)
-    h = float(page.mediabox.height)
-    buf = io.BytesIO()
-    c = canvas.Canvas(buf, pagesize=(w, h))
-    c.setFont("Helvetica", 9)
-    c.setFillColor(colors.HexColor("#475569"))
-    c.drawRightString(w - 36, 20, f"Page {page_num} of {total_pages}")
-    c.save()
-    overlay = PdfReader(io.BytesIO(buf.getvalue())).pages[0]
-    page.merge_page(overlay)
-
-
 def render_single_document_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     """Render any supported supporting document as a standalone PDF."""
     dtype = doc["doc_type"]
@@ -206,6 +130,52 @@ def render_single_document_pdf(item: dict, doc: dict, data: bytes) -> bytes:
     return _render_docx_pdf(item, doc, data)
 
 
+def attachment_file_path(agenda_id, doc_id) -> str:
+    """Route that serves one PDF attachment, with the same visibility as the packet."""
+    return f"/api/agendas/public/{agenda_id}/documents/{doc_id}/file"
+
+
+def _pdf_attachment_html(agenda: dict, doc: dict, data: bytes, base_url: str) -> str:
+    """A PDF is linked, never merged: merging would strip the tags from the whole packet."""
+    try:
+        count = len(PdfReader(io.BytesIO(data)).pages)
+        kind = f"PDF, {count} page{'' if count == 1 else 's'}"
+    except Exception:
+        logger.warning("Unable to count pages of PDF attachment %s", doc.get("filename"), exc_info=True)
+        kind = "PDF, page count unknown"
+    title = _esc(doc["title"] or doc["filename"])
+    path = attachment_file_path(agenda.get("id"), doc.get("id"))
+    out = [f"<p>This attachment is a separate file and is not copied into this packet ({kind}).</p>"]
+    if base_url:
+        url = _esc(base_url + path)
+        out.append(f'<p><a href="{url}">Open {title} ({kind})</a></p><p class="meta">{url}</p>')
+    else:
+        out.append(f'<p class="meta">File address on the city website: {_esc(path)}</p>')
+    accessible = doc.get("accessible_url")
+    if accessible and base_url:
+        out.append(f'<p><a href="{_esc(base_url + accessible)}">Read the accessible web version of {title}</a></p>')
+    return "".join(out)
+
+
+def _attachment_html(agenda: dict, doc: dict, raw: bytes, base_url: str) -> str:
+    dtype = doc["doc_type"]
+    if dtype == "PDF":
+        return _pdf_attachment_html(agenda, doc, raw, base_url)
+    if dtype == "TEXT":
+        blocks = _text_blocks(raw) or ["(Empty text attachment)"]
+        return "".join(f"<p>{_esc_multiline(blk)}</p>" for blk in blocks)
+    if dtype in ("PNG", "JPG"):
+        return _image_attachment_html(doc, raw)
+    if dtype == "CSV":
+        return _render_csv_body_html(raw)
+    filename = _esc(doc["filename"])
+    if dtype == "XLSX":
+        return f'<p class="meta">Spreadsheet: {filename}</p>' + _render_xlsx_body_html(raw, heading_tag="h4")
+    if dtype == "PPTX":
+        return f'<p class="meta">Presentation: {filename}</p>' + _render_pptx_body_html(raw, heading_tag="h4")
+    return f'<p class="meta">Source file: {filename}</p>' + _render_docx_body_html(raw, heading_tag="h4")
+
+
 def _render_full_html_packet(
     agenda: dict,
     prefs: dict,
@@ -214,9 +184,10 @@ def _render_full_html_packet(
     include_item_cover_sheets: bool = True,
     include_page_numbers: bool = True,
 ) -> bytes:
-    """Render an entire Agenda Packet (TOC + item covers + non-PDF attachments) as a single Tagged PDF/UA."""
+    """Render an entire Agenda Packet (TOC, item covers, attachments) as a single Tagged PDF/UA."""
     parts = [_agenda_header_html(agenda, prefs, logo_bytes)]
     items = agenda.get("items", [])
+    base_url = _resolve_minutes_base_url()
 
     parts.append("<h2>Table of Contents</h2>")
     if not items:
@@ -225,12 +196,13 @@ def _render_full_html_packet(
         for sec, sec_items in _group_by_section(items):
             if sec:
                 parts.append(f'<h3 style="margin-top:12px;margin-bottom:4px;color:#1e3a8a;text-transform:uppercase;font-size:10.5pt;">{_esc(sec)}</h3>')
-            parts.append("<ul>")
+            parts.append('<ul class="toc">')
             for item in sec_items:
-                parts.append(
-                    f'<li><a href="#item-{item["position"]}">{item["position"]}. {_esc(item["title"])}</a>'
-                )
                 docs = item.get("documents", [])
+                label = f'{item["position"]}. {_esc(item["title"])}'
+                if include_item_cover_sheets or docs:
+                    label = f'<a href="#item-{item["position"]}">{label}</a>'
+                parts.append(f"<li>{label}")
                 if docs:
                     parts.append("<ul>")
                     for d in docs:
@@ -246,6 +218,7 @@ def _render_full_html_packet(
         parts.append("<h2>Additional Notes &amp; Disclosures</h2>")
         parts.append(f'<p class="notes">{_esc_multiline(prefs["footer_disclosures"])}</p>')
 
+    embedded_chars = 0
     for item in items:
         docs = item.get("documents", [])
         if include_item_cover_sheets:
@@ -254,9 +227,14 @@ def _render_full_html_packet(
                 prefix_parts.append(item["section"])
             prefix = " — ".join(_esc(p) for p in prefix_parts)
             kicker = f"{prefix} — AGENDA ITEM {item['position']}" if prefix else f"AGENDA ITEM {item['position']}"
+            rev_tag = ""
+            if item.get("revision_status") == "revised":
+                rev_tag = ' <span class="badge-rev">[REVISED]</span>'
+            elif item.get("revision_status") == "addendum":
+                rev_tag = ' <span class="badge-add">[ADDENDUM]</span>'
             parts.append(f'<section id="item-{item["position"]}" style="page-break-before: always;">')
             parts.append(f'<p class="kicker">{kicker}</p>')
-            parts.append(f'<h2>{item["position"]}. {_esc(item["title"])}</h2>')
+            parts.append(f'<h2>{item["position"]}. {_esc(item["title"])}{rev_tag}</h2>')
             if item.get("description"):
                 parts.append(f'<p>{_esc_multiline(item["description"])}</p>')
             for lbl, key in (
@@ -267,37 +245,22 @@ def _render_full_html_packet(
                 if item.get(key):
                     parts.append(f'<p><strong>{lbl}:</strong> {_esc_multiline(item[key])}</p>')
             parts.append("</section>")
+        elif docs:
+            parts.append(f'<h2 id="item-{item["position"]}">{item["position"]}. {_esc(item["title"])}</h2>')
 
         for doc in docs:
             parts.append(f'<section id="doc-{item["position"]}-{doc["position"]}" style="page-break-before: always;">')
             parts.append(f'<h3>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h3>')
             try:
-                raw = fetch_doc_bytes(doc["object_key"])
-                dtype = doc["doc_type"]
-                if dtype == "TEXT":
-                    for blk in _text_blocks(raw) or ["(Empty text attachment)"]:
-                        parts.append(f"<p>{_esc_multiline(blk)}</p>")
-                elif dtype in ("PNG", "JPG"):
-                    b64 = _image_bytes_to_png_b64(raw)
+                if embedded_chars >= _MAX_PACKET_HTML_CHARS and doc["doc_type"] != "PDF":
                     parts.append(
-                        f'<p><img src="data:image/png;base64,{b64}" alt="{_esc(doc["title"] or doc["filename"])}" '
-                        'style="max-width: 100%; max-height: 8in;" /></p>'
+                        "<p>Packet truncated: this packet reached its size limit, so this attachment is not "
+                        "copied in. Ask the City Clerk for the file.</p>"
                     )
-                elif dtype == "CSV":
-                    parts.append(_render_csv_body_html(raw))
-                elif dtype == "XLSX":
-                    parts.append(f'<p class="meta">Spreadsheet: {_esc(doc["filename"])}</p>')
-                    parts.append(_render_xlsx_body_html(raw, heading_tag="h4"))
-                elif dtype == "PPTX":
-                    parts.append(f'<p class="meta">Presentation: {_esc(doc["filename"])}</p>')
-                    parts.append(_render_pptx_body_html(raw, heading_tag="h4"))
                 else:
-                    paras = _extract_docx_paragraphs(raw) if dtype == "DOCX" else []
-                    if paras:
-                        for p in paras:
-                            parts.append(f"<p>{_esc(p)}</p>")
-                    else:
-                        parts.append(f'<p class="meta">Attachment: {_esc(doc["filename"])} ({_esc(dtype)})</p>')
+                    block = _attachment_html(agenda, doc, fetch_doc_bytes(doc["object_key"]), base_url)
+                    embedded_chars += len(_DATA_URI_RE.sub("", block))
+                    parts.append(block)
             except Exception:
                 logger.warning("Failed to embed attachment %s (%s) into HTML packet", doc.get("filename"), doc.get("doc_type"), exc_info=True)
                 parts.append(f'<p class="meta">Could not embed {_esc(doc["doc_type"])} ({_esc(doc["filename"])})</p>')
@@ -315,7 +278,7 @@ def build_agenda_packet_pdf(
     preferences: dict | None = None,
     summary_only: bool = False,
 ) -> bytes:
-    """Build a single PDF containing the Table of Contents and all items + docs in order."""
+    """Build a single tagged PDF with the Table of Contents, all items and their attachments in order."""
     prefs = preferences or {}
     logo_bytes: bytes | None = None
     if prefs.get("city_logo_key"):
@@ -331,199 +294,14 @@ def build_agenda_packet_pdf(
             logo_bytes,
             include_page_numbers=include_page_numbers,
         )
-
-    has_external_pdf = any(
-        d.get("doc_type") == "PDF"
-        for item in agenda.get("items", [])
-        for d in item.get("documents", [])
+    return _render_full_html_packet(
+        agenda,
+        prefs,
+        logo_bytes,
+        fetch_doc_bytes,
+        include_item_cover_sheets=include_item_cover_sheets,
+        include_page_numbers=include_page_numbers,
     )
-    if not has_external_pdf:
-        return _render_full_html_packet(
-            agenda,
-            prefs,
-            logo_bytes,
-            fetch_doc_bytes,
-            include_item_cover_sheets=include_item_cover_sheets,
-            include_page_numbers=include_page_numbers,
-        )
-
-    # 1. Build each item's pages and record relative page offsets.
-    body_writer = PdfWriter()
-    rel_entries: list[dict] = []  # {kind, label, rel_page, is_doc, section, revision_status}
-    packet_truncated = False
-
-    def _append_pages(pages) -> bool:
-        nonlocal packet_truncated
-        for page in pages:
-            if len(body_writer.pages) >= _MAX_PACKET_PAGES:
-                packet_truncated = True
-                return False
-            body_writer.add_page(page)
-        return True
-
-    merged_untagged_docs: list[str] = []
-    for item in agenda.get("items", []):
-        if packet_truncated:
-            break
-        docs = item.get("documents", [])
-        rel_item_page = len(body_writer.pages) if (include_item_cover_sheets or docs) else None
-        rel_entries.append({
-            "kind": "item",
-            "label": f"{item['position']}. {item['title']}",
-            "rel_page": rel_item_page,
-            "is_doc": False,
-            "section": item.get("section", ""),
-            "revision_status": item.get("revision_status", ""),
-        })
-
-        if include_item_cover_sheets:
-            cover_reader = PdfReader(io.BytesIO(_render_item_cover(agenda, item, prefs)))
-            if not _append_pages(cover_reader.pages):
-                break
-
-        for doc in docs:
-            if packet_truncated:
-                break
-            rel_doc_page = len(body_writer.pages)
-            rel_entries.append({
-                "kind": "doc",
-                "label": f"{item['position']}.{doc['position']} {doc['title']} [{doc['doc_type']}]",
-                "rel_page": rel_doc_page,
-                "is_doc": True,
-            })
-
-            try:
-                raw = fetch_doc_bytes(doc["object_key"])
-                if doc["doc_type"] == "PDF":
-                    r = PdfReader(io.BytesIO(raw))
-                    if len(r.pages) == 0:
-                        raise ValueError("PDF has 0 pages")
-                    raw_root = r.trailer.get("/Root")
-                    root_obj = raw_root.get_object() if hasattr(raw_root, "get_object") else (raw_root or {})
-                    mi = root_obj.get("/MarkInfo") if isinstance(root_obj, dict) else None
-                    mi_obj = mi.get_object() if hasattr(mi, "get_object") else (mi or {})
-                    if not (isinstance(mi_obj, dict) and mi_obj.get("/Marked") and "/StructTreeRoot" in root_obj):
-                        merged_untagged_docs.append(str(doc.get("filename") or doc.get("title") or "attachment.pdf"))
-                    _append_pages(r.pages)
-                elif doc["doc_type"] == "TEXT":
-                    sub_pdf = _render_text_pdf(item, doc, raw)
-                    _append_pages(PdfReader(io.BytesIO(sub_pdf)).pages)
-                elif doc["doc_type"] == "XLSX":
-                    sub_pdf = _render_xlsx_pdf(item, doc, raw)
-                    _append_pages(PdfReader(io.BytesIO(sub_pdf)).pages)
-                elif doc["doc_type"] == "CSV":
-                    sub_pdf = _render_csv_pdf(item, doc, raw)
-                    _append_pages(PdfReader(io.BytesIO(sub_pdf)).pages)
-                elif doc["doc_type"] == "PPTX":
-                    sub_pdf = _render_pptx_pdf(item, doc, raw)
-                    _append_pages(PdfReader(io.BytesIO(sub_pdf)).pages)
-                elif doc["doc_type"] in ("PNG", "JPG"):
-                    sub_pdf = _render_image_pdf(item, doc, raw)
-                    _append_pages(PdfReader(io.BytesIO(sub_pdf)).pages)
-                else:
-                    docx_pdf = _render_docx_pdf(item, doc, raw)
-                    _append_pages(PdfReader(io.BytesIO(docx_pdf)).pages)
-            except Exception:
-                logger.warning(
-                    "Failed to embed attachment %s (%s) into agenda packet PDF",
-                    doc.get("filename"),
-                    doc.get("doc_type"),
-                    exc_info=True,
-                )
-                err_r = PdfReader(io.BytesIO(_render_note_pdf(
-                    f"{item['position']}.{doc['position']} {doc['title']}",
-                    f"Could not embed {doc['doc_type']} ({doc['filename']})",
-                )))
-                _append_pages(err_r.pages)
-
-    if merged_untagged_docs:
-        logger.info(
-            "Agenda packet %s merges %d untagged PDF attachment(s); combined packet is not fully PDF/UA tagged: %s",
-            agenda.get("id"),
-            len(merged_untagged_docs),
-            ", ".join(merged_untagged_docs[:5]),
-        )
-    if packet_truncated:
-        trunc_r = PdfReader(io.BytesIO(_render_note_pdf(
-            "Packet Truncated",
-            f"This agenda packet reached the maximum limit of {_MAX_PACKET_PAGES} pages. "
-            "Additional attachments can be downloaded individually from the agenda page.",
-        )))
-        for page in trunc_r.pages:
-            body_writer.add_page(page)
-
-    # 2. Measure TOC page count, then render TOC with exact 1-based page numbers and clickable links.
-    dummy_toc = [
-        {
-            "kind": e["kind"],
-            "label": e["label"],
-            "page": 999,
-            "section": e.get("section", ""),
-            "revision_status": e.get("revision_status", ""),
-        }
-        for e in rel_entries
-    ]
-    toc_page_count = len(PdfReader(io.BytesIO(_render_toc(agenda, dummy_toc, prefs, logo_bytes))).pages)
-
-    final_toc_entries = [
-        {
-            "kind": e["kind"],
-            "label": e["label"],
-            "page": (toc_page_count + e["rel_page"] + 1) if e["rel_page"] is not None else None,
-            "section": e.get("section", ""),
-            "revision_status": e.get("revision_status", ""),
-        }
-        for e in rel_entries
-    ]
-    link_records: list = []
-    toc_bytes = _render_toc(agenda, final_toc_entries, prefs, logo_bytes, link_records)
-    toc_reader = PdfReader(io.BytesIO(toc_bytes))
-    actual_toc_pages = len(toc_reader.pages)
-    if actual_toc_pages != toc_page_count:
-        final_toc_entries = [
-            {
-                "kind": e["kind"],
-                "label": e["label"],
-                "page": (actual_toc_pages + e["rel_page"] + 1) if e["rel_page"] is not None else None,
-                "section": e.get("section", ""),
-                "revision_status": e.get("revision_status", ""),
-            }
-            for e in rel_entries
-        ]
-        link_records = []
-        toc_reader = PdfReader(io.BytesIO(_render_toc(agenda, final_toc_entries, prefs, logo_bytes, link_records)))
-
-    # 3. Combine TOC + body pages, stamp page numbers if enabled, add bookmarks and TOC links.
-    final_writer = PdfWriter()
-    for page in toc_reader.pages:
-        final_writer.add_page(page)
-    for page in body_writer.pages:
-        final_writer.add_page(page)
-
-    if include_page_numbers:
-        total_pages = len(final_writer.pages)
-        for idx, page in enumerate(final_writer.pages, start=1):
-            _stamp_page_number(page, idx, total_pages)
-
-    for src_pg, rect, dst_pg in link_records:
-        if 0 <= src_pg < len(final_writer.pages) and 0 <= dst_pg < len(final_writer.pages):
-            final_writer.add_annotation(
-                page_number=src_pg,
-                annotation=Link(rect=rect, target_page_index=dst_pg),
-            )
-
-    parent_bookmark = None
-    for e in rel_entries:
-        page_idx = (len(toc_reader.pages) + e["rel_page"]) if e["rel_page"] is not None else 0
-        if not e["is_doc"]:
-            parent_bookmark = final_writer.add_outline_item(e["label"], page_idx)
-        else:
-            final_writer.add_outline_item(e["label"], page_idx, parent=parent_bookmark)
-
-    apply_pdf_accessibility_metadata(final_writer, f"{agenda.get('title') or 'Meeting Agenda'} — Packet")
-    out = io.BytesIO()
-    final_writer.write(out)
-    return out.getvalue()
 
 
 def _resolve_minutes_base_url() -> str:
@@ -602,30 +380,15 @@ def build_minutes_pdf(
             parts.append("</div>")
 
     if not watermark_draft:
-        import base64
-        from reportlab.graphics import renderSVG
-        from reportlab.graphics.barcode import qr as _rl_qr
-        from reportlab.graphics.shapes import Drawing
-
         aid = agenda.get("id")
         base_url = _resolve_minutes_base_url()
         verify_url = f"{base_url}/agendas/{aid}" if (base_url and aid) else (f"/agendas/{aid}" if aid else "")
         city_label = _esc(prefs.get("city_title") or "Municipality")
-        qr_img_html = ""
+        qr_html = ""
         if verify_url:
-            try:
-                d = Drawing(72, 72)
-                w = _rl_qr.QrCodeWidget(verify_url)
-                b = w.getBounds()
-                bw = max(1.0, b[2] - b[0])
-                bh = max(1.0, b[3] - b[1])
-                d = Drawing(72, 72, transform=[72.0 / bw, 0, 0, 72.0 / bh, 0, 0])
-                d.add(w)
-                svg_bytes = renderSVG.drawToString(d).encode("utf-8")
-                b64 = base64.b64encode(svg_bytes).decode("ascii")
-                qr_img_html = f'<img src="data:image/svg+xml;base64,{b64}" alt="Verification QR" style="width:72px;height:72px;" />'
-            except Exception:
-                qr_img_html = ""
+            qr_html = qr_img_html(
+                verify_url, f"QR code: verify the approved minutes of meeting {aid} at {verify_url}", size_pt=54
+            )
         verify_line = f'<p class="item-meta">Verify online: {_esc(verify_url)}</p>' if verify_url else ""
         parts.append(
             '<div style="margin-top: 24px; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; display: flex; justify-content: space-between; align-items: center; gap: 16px;">'
@@ -635,7 +398,7 @@ def build_minutes_pdf(
             '<p class="item-meta" style="margin-top: 8px;">Attested by Municipal Clerk: ________________________________</p>'
             f'{verify_line}'
             '</div>'
-            f'{qr_img_html}'
+            f'{qr_html}'
             '</div>'
         )
 

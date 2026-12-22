@@ -17,6 +17,13 @@
 
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { announce } from '../core/announce.js';
+import BusyButton from '../core/BusyButton.jsx';
+import FormError from '../core/FormError.jsx';
+import { usePageTitle } from '../core/pageTitle.js';
+import RequestAccessibleVersionButton from '../core/RequestAccessibleVersionButton.jsx';
+import { useViewFocus } from '../core/useViewFocus.js';
+import { countFound, useResultAnnouncement } from './useResultAnnouncement.js';
 import CustomFieldsRenderer from '../core/CustomFieldsRenderer.jsx';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import RichTextContent from '../core/RichTextContent.jsx';
@@ -32,6 +39,9 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
   const lastScrolledInitialRef = useRef('');
 
   const loadAbortRef = useRef(null);
+  usePageTitle(data.pages.find((p) => p.id === openId)?.title
+    || (initialItemId === 'accessibility-statement' ? 'Accessibility Statement' : ''));
+  useResultAnnouncement(q, loading ? null : countFound(data.pages.length, 'page'));
 
   const load = useCallback(() => {
     loadAbortRef.current?.abort();
@@ -92,7 +102,7 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
       {data.quick_links.length > 0 && (
         <div className="card">
           <h2 style={{ margin: '0 0 .65rem' }}>Quick Links</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '.65rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 230px), 1fr))', gap: '.65rem' }}>
             {data.quick_links.map((l) => {
               const safeUrl = safeHttpUrl(l.url) || '#';
               const isExternal = isExternalHttpUrl(safeUrl);
@@ -145,6 +155,15 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
           </p>
         )}
 
+        {initialItemId === 'accessibility-statement' && (
+          <p style={{ margin: '0 0 .75rem' }}>
+            <RequestAccessibleVersionButton
+              documentTitle="a city document"
+              documentUrl="/pages/accessibility-statement"
+            />
+          </p>
+        )}
+
         {loading ? (
           <p className="muted" role="status">Loading city info pages…</p>
         ) : loadError ? (
@@ -170,7 +189,7 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
                   <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
                     <div>
                       <span className="badge draft" style={{ marginRight: '.45rem' }}>{p.category}</span>
-                      <strong style={{ fontSize: '1.04rem' }}>{p.title}</strong>
+                      <h2 style={{ display: 'inline', margin: 0, fontSize: '1.04rem' }}>{p.title}</h2>
                     </div>
                     <button
                       type="button"
@@ -201,6 +220,13 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
     </div>
   );
 }
+
+const focusOnce = (el) => {
+  if (el && !el.dataset.focused) {
+    el.dataset.focused = '1';
+    el.focus();
+  }
+};
 
 export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) {
   const initialContact = loadKnownContact(me);
@@ -244,10 +270,12 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
 
   const activeForm = forms.find((f) => f.id === activeFormId) || null;
   const needsSignIn = activeForm?.form_kind === 'poll' && !activeForm.allow_anonymous && !me;
+  const formHeadingRef = useViewFocus(activeFormId, { ready: Boolean(activeForm) });
+  usePageTitle(activeForm?.title);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!activeForm || submittingRef.current) return;
+    if (!activeForm || needsSignIn || submittingRef.current) return;
     submittingRef.current = true;
     setBusy(true);
     setMsg({ text: '', isError: false });
@@ -260,10 +288,9 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
           responses,
         }),
       }, 'Submission failed');
-      setMsg({
-        text: activeForm.form_kind === 'poll' ? 'Thank you! Your vote has been recorded.' : 'Thank you! Your form has been submitted.',
-        isError: false,
-      });
+      const thanks = activeForm.form_kind === 'poll' ? 'Thank you! Your vote has been recorded.' : 'Thank you! Your form has been submitted.';
+      setMsg({ text: thanks, isError: false });
+      announce(thanks);
       saveKnownContact({ name: subName, email: subEmail });
       setResponses({});
       setSubmitted(true);
@@ -271,7 +298,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
         setForms((prev) => prev.map((f) => (f.id === activeForm.id ? { ...f, poll_results: data.poll_results } : f)));
       }
     } catch (err) {
-      setMsg({ text: err.message, isError: true });
+      setMsg({ text: err.message, isError: true, error: err });
     } finally {
       submittingRef.current = false;
       setBusy(false);
@@ -294,7 +321,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
         ) : forms.length === 0 ? (
           <p className="muted" role="status">No active forms or polls right now.</p>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '.75rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '.75rem' }}>
             {forms.map((frm) => (
               <div
                 key={frm.id}
@@ -326,7 +353,6 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
                       setResponses({});
                       setMsg({ text: '', isError: false });
                       onItemChange?.(String(frm.id));
-                      requestAnimationFrame(() => document.getElementById('pub-active-form-title')?.focus?.());
                     }}
                   >
                     {frm.form_kind === 'poll' ? 'Vote / View Poll' : 'Open Form'}
@@ -341,14 +367,15 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
       {activeForm && (
         <div className="card">
           <div className="between" style={{ marginBottom: '.65rem' }}>
-            <h2 id="pub-active-form-title" tabIndex={-1} style={{ margin: 0 }}>{activeForm.title}</h2>
+            <h2 ref={formHeadingRef} id="pub-active-form-title" tabIndex={-1} style={{ margin: 0 }}>{activeForm.title}</h2>
             <button type="button" className="btn sm" onClick={() => { setActiveFormId(null); onItemChange?.(''); }}>Close</button>
           </div>
           {activeForm.description && <p className="muted" style={{ marginTop: 0 }}>{activeForm.description}</p>}
 
           {submitted ? (
             <div>
-              <div className="ok-msg" role="status">{msg.text}</div>
+              {/* The submit button is gone, so take focus. */}
+              <div className="ok-msg" tabIndex={-1} ref={focusOnce}>{msg.text}</div>
               {activeForm.form_kind !== 'poll' && (
                 <button type="button" className="btn sm" onClick={() => { setSubmitted(false); setMsg({ text: '', isError: false }); }}>
                   Submit Another Response
@@ -368,23 +395,24 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
               <div className="row">
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
                   <label htmlFor="pub-frm-name">Your Name{activeForm.allow_anonymous ? ' (optional)' : ' *'}</label>
-                  <input id="pub-frm-name" autoComplete="name" required={!activeForm.allow_anonymous} aria-invalid={msg.isError || undefined} aria-describedby={msg.isError ? 'pub-frm-msg' : undefined} value={subName} onChange={(e) => setSubName(e.target.value)} />
+                  <input id="pub-frm-name" autoComplete="name" required={!activeForm.allow_anonymous} value={subName} onChange={(e) => setSubName(e.target.value)} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
                   <label htmlFor="pub-frm-email">Email{activeForm.allow_anonymous ? ' (optional)' : ' *'}</label>
-                  <input id="pub-frm-email" type="email" autoComplete="email" required={!activeForm.allow_anonymous} aria-invalid={msg.isError || undefined} aria-describedby={msg.isError ? 'pub-frm-msg' : undefined} value={subEmail} onChange={(e) => setSubEmail(e.target.value)} />
+                  <input id="pub-frm-email" type="email" autoComplete="email" required={!activeForm.allow_anonymous} value={subEmail} onChange={(e) => setSubEmail(e.target.value)} />
                 </div>
               </div>
             )}
 
             <CustomFieldsRenderer fields={activeForm.fields || []} value={responses} onChange={setResponses} />
 
+            <FormError error={msg.isError ? msg.error : null} fields={{ submitter_name: 'pub-frm-name', submitter_email: 'pub-frm-email' }} />
+
             <div>
-              <button type="submit" className="btn primary" disabled={busy || needsSignIn}>
+              <BusyButton type="submit" className="btn primary" busy={busy} disabled={needsSignIn}>
                 {busy ? 'Submitting…' : (activeForm.form_kind === 'poll' ? 'Submit Vote' : 'Submit Form')}
-              </button>
+              </BusyButton>
             </div>
-            {msg.text && <div id="pub-frm-msg" className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>}
           </form>
           )}
 

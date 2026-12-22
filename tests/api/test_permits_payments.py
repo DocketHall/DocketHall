@@ -584,6 +584,7 @@ def test_dynamic_fee_seeding_auto_issue_and_close_balance_gate(admin_client, app
         "/api/permits/admin/types",
         json={
             "name": "Mechanical Instant Test",
+            "sort_order": 1000,  # other tests take the first catalog entry
             "pricing_mode": "fixed_instant",
             "base_fee_cents": 15000,
             "state_surcharge_cents": 100,
@@ -599,7 +600,7 @@ def test_dynamic_fee_seeding_auto_issue_and_close_balance_gate(admin_client, app
 
     pu_res = admin_client.post(
         "/api/permits/admin/uses",
-        json={"permit_type_id": pt["id"], "name": "Furnace Replacement", "fee_amount": "$151.00"},
+        json={"permit_type_id": pt["id"], "name": "Furnace Replacement", "fee_amount": "$151.00", "sort_order": 1000},
     )
     assert pu_res.status_code == 201, pu_res.text
     puse_id = pu_res.json()["id"]

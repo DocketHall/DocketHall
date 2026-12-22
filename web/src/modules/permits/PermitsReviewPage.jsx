@@ -24,8 +24,14 @@ import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { permitExpiryInfo, permitStatusBadge } from './MyPermitsPage.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import FormError from '../../core/FormError.jsx';
 
 export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavigate, initialId = null }) {
+  const keepRef = useKeepFocus();
+  const [parcelError, setParcelError] = useState(null);
   const permitsMod = Array.isArray(modulesMeta) ? modulesMeta.find((m) => m.id === 'permits') : null;
   const inspectionsEnabled = permitsMod?.features ? permitsMod.features.inspections !== false : true;
   const [permits, setPermits] = useState([]);
@@ -132,10 +138,12 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
     () => permits.find(p => p.id === selectedId) || null,
     [permits, selectedId],
   );
+  // Returns focus to the row that was opened when the detail view closes.
+  useViewFocus(selectedPermit?.id);
 
   if (selectedPermit) {
     return (
-      <section id="section-permits-review">
+      <section ref={keepRef} id="section-permits-review">
         <PermitDetailWorkspace
           permit={selectedPermit}
           isManager
@@ -148,7 +156,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
   }
 
   return (
-    <section id="section-permits-review">
+    <section ref={keepRef} id="section-permits-review">
       <div className="between" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>Permit Review Queue</h1>
         <div className="actions">
@@ -225,12 +233,16 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
             onSubmit={async (e) => {
               e.preventDefault();
               if (busy) return;
+              setParcelError(null);
               // Blank fields are left out, so saving a parcel that already exists keeps its values.
               const body = Object.fromEntries(Object.entries(newParcel).filter(([, v]) => String(v).trim() !== ''));
               for (const k of ['latitude', 'longitude']) if (k in body) body[k] = Number(body[k]);
               setBusy(true);
               try {
                 await api('/api/permits/parcels', { method: 'POST', body: JSON.stringify(body) });
+              } catch (err) {
+                setParcelError(err);
+                return;
               } finally {
                 setBusy(false);
               }
@@ -239,8 +251,9 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
               await loadParcels(parcelQuery);
             }}
           >
+            <FormError error={parcelError} fields={{ parcel_id: 'permitsreviewpage-parcel-id', address: 'permitsreviewpage-address', owner_name: 'permitsreviewpage-owner-name', building_name: 'permitsreviewpage-building', suite_name: 'permitsreviewpage-suite-unit', zoning_district: 'permitsreviewpage-zoning', latitude: 'permitsreviewpage-lat', longitude: 'permitsreviewpage-lon' }} />
             <div className="field" style={{ minWidth: '140px' }}>
-              <label htmlFor="permitsreviewpage-parcel-id">Parcel ID *</label>
+              <label htmlFor="permitsreviewpage-parcel-id">Parcel ID (required)</label>
               <input id="permitsreviewpage-parcel-id" required placeholder="e.g. 12-030-21" value={newParcel.parcel_id} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, parcel_id: value })); }} />
             </div>
             <div className="field" style={{ flex: 2, minWidth: '180px' }}>
@@ -271,7 +284,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
               <label htmlFor="permitsreviewpage-lon">Lon</label>
               <input id="permitsreviewpage-lon" type="number" step="any" placeholder="-92.9" value={newParcel.longitude} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, longitude: value })); }} />
             </div>
-            <button type="submit" className="btn sm primary" disabled={busy}>Save Parcel</button>
+            <BusyButton type="submit" className="btn sm primary" busy={busy}>Save Parcel</BusyButton>
           </form>
           <div className="field" style={{ maxWidth: '320px', marginBottom: '.6rem' }}>
             <input aria-label="Search parcels" type="search" placeholder="Search parcels..." value={parcelQuery} onChange={(e) => setParcelQuery(e.target.value)} />
@@ -436,11 +449,11 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                     <div className="actions">
                       <button type="button" className="btn sm primary" aria-label={`Manage permit ${p.permit_number}`} onClick={() => setSelectedId(p.id)}>Manage</button>
                       {(p.permit_kind === 'annual_license' || p.expires_at) && (p.status === 'issued' || p.status === 'closed') && (
-                        <button
+                        <BusyButton
                           type="button"
                           className="btn sm"
                           aria-label={`Renew permit ${p.permit_number}`}
-                          disabled={busy}
+                          busy={busy}
                           onClick={async () => {
                             setBusy(true);
                             try {
@@ -454,7 +467,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                           }}
                         >
                           Renew
-                        </button>
+                        </BusyButton>
                       )}
                       <button
                         type="button"

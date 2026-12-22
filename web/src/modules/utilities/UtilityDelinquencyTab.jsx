@@ -12,6 +12,7 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import { centsToAmount } from '../../core/billPayments.js';
 import { useToast } from '../../core/toast.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
 
 function lateFeeRule(settings) {
   const flat = `$${Number(settings.late_fee_flat || 0).toFixed(2)}`;
@@ -105,9 +106,9 @@ export default function UtilityDelinquencyTab({ settings }) {
               {Number(settings?.late_fee_grace_days || 0) > 0 ? ` (${settings.late_fee_grace_days}-day grace period)` : ''}.
             </p>
           </div>
-          <button type="button" className="btn primary" disabled={applyingLate} onClick={handleApplyLateFees}>
+          <BusyButton type="button" className="btn primary" busy={applyingLate} onClick={handleApplyLateFees}>
             {applyingLate ? 'Applying…' : 'Apply Late Fees to Overdue Utility Bills'}
-          </button>
+          </BusyButton>
         </div>
       </div>
 
@@ -132,9 +133,9 @@ export default function UtilityDelinquencyTab({ settings }) {
             <a className="btn sm" href={`/api/utilities/tax-certification.pdf?year=${encodeURIComponent(year)}&roll=pending`} target="_blank" rel="noreferrer">
               Generate Tax Roll PDF
             <span className="sr-only"> (opens in new tab)</span></a>
-            <button type="button" className="btn sm primary" disabled={certifying || roll.count === 0} onClick={handleCertify}>
+            <BusyButton type="button" className="btn sm primary" busy={certifying || roll.count === 0} onClick={handleCertify}>
               {certifying ? 'Certifying…' : `Certify ${roll.count} Account(s)`}
-            </button>
+            </BusyButton>
           </div>
         </div>
 

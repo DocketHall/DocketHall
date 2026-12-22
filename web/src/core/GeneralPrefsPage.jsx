@@ -17,12 +17,14 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from './ConfirmDialog.jsx';
-import { handleTabListKeyDown } from './a11y.js';
+import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from './a11y.js';
 import { api } from './api.js';
 import { DEFAULT_THEME, THEME_PRESETS, applyTheme, getThemeContrastWarnings } from './theme.js';
 import RichTextEditor from './RichTextEditor.jsx';
 import TimezoneSelect from './TimezoneSelect.jsx';
 import { useUrlTab } from './useUrlTab.js';
+import BusyButton from './BusyButton.jsx';
+import { usePageTitle } from './pageTitle.js';
 
 const GENERAL_TABS = ['identity', 'homepage', 'theme'];
 const GENERAL_TABS_WITH_UPDATES = [...GENERAL_TABS, 'updates'];
@@ -77,6 +79,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
   useEffect(() => { latest.current = { saved, form }; }, [saved, form]);
   const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
   const [tab, setTab] = useUrlTab('preferences-general', visibleTabs, 'identity', initialTab);
+  usePageTitle({ identity: 'Identity & Footer', homepage: 'Homepage Text & Alerts', theme: 'Color Theme', updates: 'System Updates' }[tab]);
   const [timezoneInUse, setTimezoneInUse] = useState('');
   const [hasLogo, setHasLogo] = useState(false);
   const [logoVer, setLogoVer] = useState(() => Date.now());
@@ -153,6 +156,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
   };
 
   const handleRemoveHero = async () => {
+    if (!(await confirmAction({ message: 'Remove the hero banner image? You will need to upload it again to restore it.', confirmLabel: 'Remove', danger: true }))) return;
     setMsg({ text: '', isError: false });
     try {
       const saved = await api('/api/branding/hero', { method: 'DELETE' });
@@ -166,6 +170,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
   };
 
   const handleRemoveLogo = async () => {
+    if (!(await confirmAction({ message: 'Remove the city logo? You will need to upload it again to restore it.', confirmLabel: 'Remove', danger: true }))) return;
     setMsg({ text: '', isError: false });
     try {
       const saved = await api('/api/branding/logo', { method: 'DELETE' });
@@ -210,21 +215,22 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
     <section id="section-preferences-general">
       <h1>General &amp; Branding</h1>
       <div className="tabs" role="tablist" aria-label="General settings sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'identity'} tabIndex={tab === 'identity' ? 0 : -1} type="button" className={`btn sm${tab === 'identity' ? ' active' : ''}`} onClick={() => setTab('identity')}>
+        <button role="tab" aria-selected={tab === 'identity'} {...tabAttrs('prefs', 'identity', tab)} tabIndex={tab === 'identity' ? 0 : -1} type="button" className={`btn sm${tab === 'identity' ? ' active' : ''}`} onClick={() => setTab('identity')}>
           Identity &amp; Footer
         </button>
-        <button role="tab" aria-selected={tab === 'homepage'} tabIndex={tab === 'homepage' ? 0 : -1} type="button" className={`btn sm${tab === 'homepage' ? ' active' : ''}`} onClick={() => setTab('homepage')}>
+        <button role="tab" aria-selected={tab === 'homepage'} {...tabAttrs('prefs', 'homepage', tab)} tabIndex={tab === 'homepage' ? 0 : -1} type="button" className={`btn sm${tab === 'homepage' ? ' active' : ''}`} onClick={() => setTab('homepage')}>
           Homepage Text &amp; Alerts
         </button>
-        <button role="tab" aria-selected={tab === 'theme'} tabIndex={tab === 'theme' ? 0 : -1} type="button" className={`btn sm${tab === 'theme' ? ' active' : ''}`} onClick={() => setTab('theme')}>
+        <button role="tab" aria-selected={tab === 'theme'} {...tabAttrs('prefs', 'theme', tab)} tabIndex={tab === 'theme' ? 0 : -1} type="button" className={`btn sm${tab === 'theme' ? ' active' : ''}`} onClick={() => setTab('theme')}>
           Color Theme
         </button>
         {canManageInfra && (
-          <button role="tab" aria-selected={tab === 'updates'} tabIndex={tab === 'updates' ? 0 : -1} type="button" className={`btn sm${tab === 'updates' ? ' active' : ''}`} onClick={() => setTab('updates')}>
+          <button role="tab" aria-selected={tab === 'updates'} {...tabAttrs('prefs', 'updates', tab)} tabIndex={tab === 'updates' ? 0 : -1} type="button" className={`btn sm${tab === 'updates' ? ' active' : ''}`} onClick={() => setTab('updates')}>
             System Updates
           </button>
         )}
       </div>
+      <div {...tabPanelAttrs('prefs', tab)}>
 
       {tab !== 'updates' && (
         <div className="card">
@@ -242,7 +248,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                 </p>
                 <div className="settings-section-row">
                   <div className="settings-section-meta">
-                    <h3>City Title</h3>
+                    <h2 style={{ margin: '0 0 .25rem', fontSize: '.96rem', fontWeight: 600, color: '#0f172a' }}>City Title</h2>
                     <p>Appears before DocketHall in page headers and browser titles.</p>
                   </div>
                   <div className="field" style={{ marginBottom: 0 }}>
@@ -257,7 +263,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                 </div>
                 <div className="settings-section-row">
                   <div className="settings-section-meta">
-                    <h3>Time Zone</h3>
+                    <h2 style={{ margin: '0 0 .25rem', fontSize: '.96rem', fontWeight: 600, color: '#0f172a' }}>Time Zone</h2>
                     <p>Decides what counts as &quot;today&quot; for deadlines, due dates, and public postings.</p>
                   </div>
                   <div className="field" style={{ marginBottom: 0 }}>
@@ -272,7 +278,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                 </div>
                 <div className="settings-section-row">
                   <div className="settings-section-meta">
-                    <h3>City Logo</h3>
+                    <h2 style={{ margin: '0 0 .25rem', fontSize: '.96rem', fontWeight: 600, color: '#0f172a' }}>City Logo</h2>
                     <p>Prints on the public portal header, Agenda packets, and Permit PDFs.</p>
                   </div>
                   <div className="field" style={{ marginBottom: 0 }}>
@@ -602,6 +608,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                       <ul style={{ margin: '0 0 0 1.2rem', padding: 0, fontSize: '.86rem' }}>
                         {contrastWarnings.map((w) => <li key={w}>{w}</li>)}
                       </ul>
+                      <span style={{ fontSize: '.84rem' }}>Accent colors that are too light are darkened automatically on the site so buttons and links stay readable.</span>
                     </div>
                   );
                 })()}
@@ -629,7 +636,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
               return (
                 <>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem', marginBottom: '.35rem' }}>
-                    <h3 style={{ margin: 0, fontSize: '.95rem' }}>Public Home Page Service Cards</h3>
+                    <h2 style={{ margin: 0, fontSize: '.95rem' }}>Public Home Page Service Cards</h2>
                     <div style={{ display: 'flex', gap: '.4rem' }}>
                       <button
                         type="button"
@@ -676,9 +683,9 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
               );
             })()}
 
-            <button type="submit" className="btn primary" disabled={!saved || saving}>
+            <BusyButton type="submit" className="btn primary" busy={!saved || saving}>
               {saving ? 'Saving…' : 'Save General Preferences'}
-            </button>
+            </BusyButton>
             {msg.text && (
               <div className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>
             )}
@@ -687,6 +694,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
       )}
 
       {tab === 'updates' && canManageInfra && <SystemUpdatesCard />}
+      </div>
     </section>
   );
 }
@@ -747,18 +755,18 @@ function SystemUpdatesCard() {
           </p>
         </div>
         <div className="actions">
-          <button type="button" className="btn sm" disabled={loading} onClick={loadUpdates}>
+          <BusyButton type="button" className="btn sm" busy={loading} onClick={loadUpdates}>
             {loading ? 'Checking…' : 'Check for Updates'}
-          </button>
+          </BusyButton>
           {info?.upgrade_supported && (
-            <button
+            <BusyButton
               type="button"
               className="btn sm primary"
-              disabled={triggering || state === 'queued' || state === 'running'}
+              busy={triggering || state === 'queued' || state === 'running'}
               onClick={startUpgrade}
             >
               {state === 'queued' || state === 'running' ? 'Upgrading…' : 'Upgrade Now'}
-            </button>
+            </BusyButton>
           )}
         </div>
       </div>

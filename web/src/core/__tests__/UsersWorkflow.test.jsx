@@ -47,7 +47,7 @@ describe('UsersPage management workflow', () => {
     });
 
     fireEvent.click(screen.getByRole('tab', { name: /\+ Add User/i }));
-    fireEvent.change(screen.getByLabelText(/^Email$/i), { target: { value: 'newclerk@city.gov' } });
+    fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: 'newclerk@city.gov' } });
     fireEvent.change(screen.getByLabelText(/^First Name/i), { target: { value: 'New' } });
     fireEvent.change(screen.getByLabelText(/^Last Name/i), { target: { value: 'Clerk' } });
     fireEvent.click(screen.getByRole('button', { name: /Create User/i }));

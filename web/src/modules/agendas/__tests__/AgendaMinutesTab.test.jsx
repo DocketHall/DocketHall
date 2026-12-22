@@ -90,7 +90,7 @@ describe('AgendaMinutesTab workflow', () => {
     });
 
     // 3. Record roll-call vote on item and save item minutes
-    const ayeButtons = screen.getAllByRole('button', { name: 'Aye' });
+    const ayeButtons = screen.getAllByRole('button', { name: /^Aye:/ });
     fireEvent.click(ayeButtons[0]);
     fireEvent.click(ayeButtons[1]);
     fireEvent.click(screen.getByRole('button', { name: /Save Item Minutes/i }));

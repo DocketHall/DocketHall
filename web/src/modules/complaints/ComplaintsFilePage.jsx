@@ -21,6 +21,9 @@ import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js
 import { useToast } from '../../core/toast.jsx';
 import { AttachmentRetry, EvidencePrivacy, uploadEvidence } from './EvidenceUpload.jsx';
 import { useOrdinancePresets } from './useOrdinancePresets.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import { useViewFocus } from '../../core/useViewFocus.js';
 
 export default function ComplaintsFilePage({ me, onNavigate }) {
   const showToast = useToast();
@@ -52,6 +55,9 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
   const [submittedRec, setSubmittedRec] = useState(null);
   // A complaint that is filed but still missing attachments: { complaint, failed, files }
   const [pending, setPending] = useState(null);
+  const [error, setError] = useState(null);
+  // The retry panel and the "filed" card replace the pressed button.
+  const outcomeRef = useViewFocus(pending ? 'retry' : submittedRec ? 'filed' : null);
 
   function finish(created) {
     setPending(null);
@@ -85,7 +91,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
   async function handleSubmit(e) {
     e.preventDefault();
     if (!conduct.trim()) {
-      showToast('Please describe the conduct being complained about.', 'error');
+      setError({ message: 'Please describe the conduct being complained about.', detail: [{ loc: ['body', 'conduct_description'], msg: 'Required' }] });
       return;
     }
     if (!isAnonymous) {
@@ -96,6 +102,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
         address: complainantAddress,
       });
     }
+    setError(null);
     setSubmitting(true);
     try {
       const created = await api('/api/complaints', {
@@ -118,7 +125,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
 
       await attachFiles(created, files);
     } catch (err) {
-      showToast(err.message || 'Failed to submit complaint', 'error');
+      setError(err);
     } finally {
       setSubmitting(false);
     }
@@ -140,7 +147,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
           className="card"
           style={{ background: '#f0fdf4', border: '1px solid #86efac', display: 'grid', gap: 8 }}
         >
-          <div>
+          <div ref={outcomeRef} tabIndex={-1}>
             <strong>Complaint Filed:</strong> {submittedRec.complaint_number}
           </div>
           <div className="muted" style={{ fontSize: 14 }}>
@@ -176,6 +183,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
 
       {pending ? (
         <AttachmentRetry
+          headingRef={outcomeRef}
           complaint={pending.complaint}
           failed={pending.failed}
           busy={submitting}
@@ -223,7 +231,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))',
                 gap: 10,
                 marginTop: 4,
               }}
@@ -233,7 +241,8 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
                 <input
                   className="input"
                   autoComplete="name"
-                  value={complainantName}
+                  data-field="complainant_name"
+                    value={complainantName}
                   onChange={(e) => setComplainantName(e.target.value)}
                   placeholder="Full name (kept confidential)"
                 />
@@ -244,7 +253,8 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
                   type="email"
                   autoComplete="email"
                   className="input"
-                  value={complainantEmail}
+                  data-field="complainant_email"
+                    value={complainantEmail}
                   onChange={(e) => setComplainantEmail(e.target.value)}
                   placeholder="For staff / Council notice"
                 />
@@ -255,7 +265,8 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
                   type="tel"
                   autoComplete="tel"
                   className="input"
-                  value={complainantPhone}
+                  data-field="complainant_phone"
+                    value={complainantPhone}
                   onChange={(e) => setComplainantPhone(e.target.value)}
                   placeholder="(651) 555-0100"
                 />
@@ -265,7 +276,8 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
                 <input
                   className="input"
                   autoComplete="street-address"
-                  value={complainantAddress}
+                  data-field="complainant_address"
+                    value={complainantAddress}
                   onChange={(e) => setComplainantAddress(e.target.value)}
                   placeholder="Street address"
                 />
@@ -278,7 +290,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))',
             gap: 12,
           }}
         >
@@ -286,7 +298,8 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
             <div className="muted" style={{ fontSize: 12 }}>Property / Location Involved</div>
             <input
               className="input"
-              value={subjectProperty}
+              data-field="subject_property_address"
+                    value={subjectProperty}
               onChange={(e) => setSubjectProperty(e.target.value)}
               placeholder="e.g. 123 Main St"
             />
@@ -295,7 +308,8 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
             <div className="muted" style={{ fontSize: 12 }}>Person(s) Involved (if known)</div>
             <input
               className="input"
-              value={subjectPerson}
+              data-field="subject_person_name"
+                    value={subjectPerson}
               onChange={(e) => setSubjectPerson(e.target.value)}
               placeholder="Optional"
             />
@@ -305,7 +319,8 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
             <input
               className="input"
               list="ordinance-presets"
-              value={ordinance}
+              data-field="ordinance_section"
+                    value={ordinance}
               onChange={(e) => setOrdinance(e.target.value)}
               placeholder="Select or enter code section"
             />
@@ -320,20 +335,22 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
             <input
               type="date"
               className="input"
-              value={dateObserved}
+              data-field="date_observed"
+                    value={dateObserved}
               onChange={(e) => setDateObserved(e.target.value)}
             />
           </label>
         </div>
 
         <label style={{ display: 'block', width: '100%' }}>
-          <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>Specific Conduct Complained About *</div>
+          <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>Specific Conduct Complained About (required)</div>
           <textarea
             className="input"
             rows={8}
             required
             style={{ width: '100%', minHeight: 180, boxSizing: 'border-box', resize: 'vertical' }}
-            value={conduct}
+            data-field="conduct_description"
+                    value={conduct}
             onChange={(e) => setConduct(e.target.value)}
             placeholder="Describe the conduct, location, and any prior personal contact attempts..."
           />
@@ -356,10 +373,11 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
         </label>
         <EvidencePrivacy id="complaint-evidence-notice" confidential={filesConfidential} onChange={setFilesConfidential} />
 
+        <FormError error={error} />
         <div style={{ display: 'flex', gap: 8 }}>
-          <button type="submit" className="btn primary" disabled={submitting}>
+          <BusyButton type="submit" className="btn primary" busy={submitting}>
             {submitting ? 'Submitting...' : 'Submit Complaint (No Fee)'}
-          </button>
+          </BusyButton>
         </div>
       </form>
       )}

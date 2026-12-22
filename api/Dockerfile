@@ -13,6 +13,9 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+# veraPDF (PDF/UA validator, GPLv3+/MPLv2+): only its Java archives are copied; Debian supplies the JRE.
+FROM verapdf/cli@sha256:63368707c56282f201d51c04b6697e0f25ba80fae48a855955cecb31512f2d88 AS verapdf
+
 FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -27,8 +30,13 @@ RUN apt-get -o Acquire::Retries=3 -o Acquire::http::Pipeline-Depth=0 update \
  && apt-get -o Acquire::Retries=3 -o Acquire::http::Pipeline-Depth=0 install -y --no-install-recommends \
     libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 \
     libgdk-pixbuf-2.0-0 shared-mime-info fonts-liberation \
-    tesseract-ocr tesseract-ocr-eng \
+    tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa \
+    openjdk-21-jre-headless \
  && rm -rf /var/lib/apt/lists/*
+
+COPY --from=verapdf /opt/verapdf/bin /opt/verapdf/bin
+COPY --from=verapdf /opt/verapdf/verapdf /opt/verapdf/verapdf
+ENV VERAPDF_BIN=/opt/verapdf/verapdf JAVA_OPTS="-Xmx512m"
 
 # Hash-locked; regenerate with scripts/lock-requirements.sh
 COPY requirements.txt .

@@ -28,6 +28,11 @@ import { SectionEditor } from './SectionEditor.jsx';
 import CodificationImportStudio from './CodificationImportStudio.jsx';
 import ImportProblems from './ImportProblems.jsx';
 import { syncLinkedPdfs } from './linkedPdfSync.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import FormError from '../../core/FormError.jsx';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { usePageTitle } from '../../core/pageTitle.js';
 
 const CODIFICATION_TABS = ['tree', 'import'];
 const CODE_URL = '/app/codification-admin';
@@ -65,6 +70,8 @@ function collectChapterSectionIds(chapter) {
 
 
 export default function CodificationAdminPage({ me, initialTab = '', initialSectionId = null }) {
+  const keepRef = useKeepFocus();
+  const [chapterError, setChapterError] = useState(null);
   const [allChapters, setAllChapters] = useState([]);
   const [searchChapters, setSearchChapters] = useState(null); // null when there is no search
   const [loading, setLoading] = useState(true);
@@ -73,6 +80,9 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
   const [editingId, setEditingId] = useState(() => initialSectionId || sectionIdFromUrl());
   const [editorKey, setEditorKey] = useState(0);
   const [bulkProblems, setBulkProblems] = useState(null); // { failed, warnings }
+  const [addChapterError, setAddChapterError] = useState(null);
+  const [addSectionError, setAddSectionError] = useState(null);
+  const [addWarnings, setAddWarnings] = useState([]);
   const [newPrefix, setNewPrefix] = useState('');
   const [newChapTitle, setNewChapTitle] = useState('');
   const [newSecChapId, setNewSecChapId] = useState('');
@@ -243,6 +253,10 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
     });
   };
 
+  // Returns focus to the section's button when the editor closes.
+  useViewFocus(editingSec?.id);
+  usePageTitle(editingSec ? `Section ${editingSec.section_number}: ${editingSec.title}` : (tab === 'import' ? 'Bulk Import' : 'Code Tree'));
+
   if (editingSec) {
     return (
       <SectionEditor
@@ -309,7 +323,8 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
               <button
                 type="button"
                 className="btn sm primary"
-                aria-label={`Edit section ${s.section_number}`}
+                aria-label={`Edit / Codify section ${s.section_number}`}
+                data-focus-key={`section-${s.id}`}
                 onClick={() => openSection(s.id)}
               >
                 Edit / Codify
@@ -339,7 +354,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
   };
 
   return (
-    <section id="section-codification-admin">
+    <section ref={keepRef} id="section-codification-admin">
       <div className="between" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>City Code &amp; Rules</h1>
         <a href="/code" target="_blank" rel="noreferrer" className="btn sm">Open Public Code Reader<span className="sr-only"> (opens in new tab)</span></a>
@@ -386,22 +401,28 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
           style={{ marginBottom: '.75rem', alignItems: 'flex-end' }}
           onSubmit={async (e) => {
             e.preventDefault();
-            await api('/api/codification/chapters', {
-              method: 'POST',
-              body: JSON.stringify({ code_prefix: newPrefix.trim(), title: newChapTitle.trim(), sort_order: allChapters.length + 1 }),
-            });
-            setNewPrefix(''); setNewChapTitle('');
-            showToast('Chapter added', 'ok');
-            await loadCode();
+            setAddChapterError(null);
+            try {
+              await api('/api/codification/chapters', {
+                method: 'POST',
+                body: JSON.stringify({ code_prefix: newPrefix.trim(), title: newChapTitle.trim(), sort_order: allChapters.length + 1 }),
+              });
+              setNewPrefix(''); setNewChapTitle('');
+              showToast('Chapter added', 'ok');
+              await loadCode();
+            } catch (err) {
+              setAddChapterError(err);
+            }
           }}
         >
+          <FormError error={addChapterError} />
           <div className="field" style={{ minWidth: '110px' }}>
-            <label htmlFor="codificationadminpage-chapter-prefix">Chapter Prefix</label>
-            <input id="codificationadminpage-chapter-prefix" required placeholder="e.g. 10XX" value={newPrefix} onChange={(e) => setNewPrefix(e.target.value)} />
+            <label htmlFor="codificationadminpage-chapter-prefix">Chapter Prefix (required)</label>
+            <input id="codificationadminpage-chapter-prefix" required placeholder="e.g. 10XX" name="code_prefix" value={newPrefix} onChange={(e) => setNewPrefix(e.target.value)} />
           </div>
           <div className="field" style={{ flex: 2, minWidth: '200px' }}>
-            <label htmlFor="codificationadminpage-new-chapter-title">New Chapter Title</label>
-            <input id="codificationadminpage-new-chapter-title" required placeholder="e.g. Environmental Regulations" value={newChapTitle} onChange={(e) => setNewChapTitle(e.target.value)} />
+            <label htmlFor="codificationadminpage-new-chapter-title">New Chapter Title (required)</label>
+            <input id="codificationadminpage-new-chapter-title" required placeholder="e.g. Environmental Regulations" name="title" value={newChapTitle} onChange={(e) => setNewChapTitle(e.target.value)} />
           </div>
           <button type="submit" className="btn sm primary">Add Chapter</button>
         </form>
@@ -411,29 +432,42 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
           style={{ alignItems: 'flex-end' }}
           onSubmit={async (e) => {
             e.preventDefault();
-            await api('/api/codification/sections', {
-              method: 'POST',
-              body: JSON.stringify({
-                chapter_id: Number(newSecChapId),
-                parent_id: newSecParentId ? Number(newSecParentId) : null,
-                section_number: newSecNum.trim(),
-                title: newSecTitle.trim(),
-              }),
-            });
-            setNewSecNum(''); setNewSecTitle('');
-            showToast('Section added as a draft. Open it to add the text and publish it.', 'ok');
-            await loadCode();
+            setAddSectionError(null);
+            setAddWarnings([]);
+            try {
+              const created = await api('/api/codification/sections', {
+                method: 'POST',
+                body: JSON.stringify({
+                  chapter_id: Number(newSecChapId),
+                  parent_id: newSecParentId ? Number(newSecParentId) : null,
+                  section_number: newSecNum.trim(),
+                  title: newSecTitle.trim(),
+                }),
+              });
+              setAddWarnings(created?.warnings || []);
+              setNewSecNum(''); setNewSecTitle('');
+              showToast('Section added as a draft. Open it to add the text and publish it.', 'ok');
+              await loadCode();
+            } catch (err) {
+              setAddSectionError(err);
+            }
           }}
         >
+          <FormError error={addSectionError} />
+          {addWarnings.length > 0 && (
+            <div role="status" className="code-lib-notice" style={{ flexBasis: '100%' }}>
+              <strong>Saved, but check these:</strong> {addWarnings.join(' ')}
+            </div>
+          )}
           <div className="field" style={{ minWidth: '175px' }}>
             <label htmlFor="codificationadminpage-chapter">Chapter</label>
-            <select id="codificationadminpage-chapter" value={newSecChapId} onChange={(e) => { setNewSecChapId(e.target.value); setNewSecParentId(''); }}>
+            <select id="codificationadminpage-chapter" name="chapter_id" value={newSecChapId} onChange={(e) => { setNewSecChapId(e.target.value); setNewSecParentId(''); }}>
               {allChapters.map(c => <option key={c.id} value={c.id}>{c.code_prefix} — {c.title}</option>)}
             </select>
           </div>
           <div className="field" style={{ minWidth: '165px' }}>
             <label htmlFor="codificationadminpage-parent-section-optional">Parent Section (optional)</label>
-            <select id="codificationadminpage-parent-section-optional" value={newSecParentId} onChange={(e) => setNewSecParentId(e.target.value)}>
+            <select id="codificationadminpage-parent-section-optional" name="parent_id" value={newSecParentId} onChange={(e) => setNewSecParentId(e.target.value)}>
               <option value="">Top-level section</option>
               {parentCandidates.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -443,12 +477,12 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
             </select>
           </div>
           <div className="field" style={{ minWidth: '100px' }}>
-            <label htmlFor="codificationadminpage-section">Section #</label>
-            <input id="codificationadminpage-section" required placeholder="e.g. 101.010" value={newSecNum} onChange={(e) => setNewSecNum(e.target.value)} />
+            <label htmlFor="codificationadminpage-section">Section # (required)</label>
+            <input id="codificationadminpage-section" required placeholder="e.g. 101.010" name="section_number" value={newSecNum} onChange={(e) => setNewSecNum(e.target.value)} />
           </div>
           <div className="field" style={{ flex: 2, minWidth: '180px' }}>
-            <label htmlFor="codificationadminpage-new-section-title">New Section Title</label>
-            <input id="codificationadminpage-new-section-title" required placeholder="e.g. Stormwater Runoff" value={newSecTitle} onChange={(e) => setNewSecTitle(e.target.value)} />
+            <label htmlFor="codificationadminpage-new-section-title">New Section Title (required)</label>
+            <input id="codificationadminpage-new-section-title" required placeholder="e.g. Stormwater Runoff" name="title" value={newSecTitle} onChange={(e) => setNewSecTitle(e.target.value)} />
           </div>
           <button type="submit" className="btn sm primary">Add Section</button>
         </form>
@@ -460,21 +494,21 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
         <div className="code-lib-bulk-bar" role="region" aria-label="Bulk City Code actions">
           <strong>{selectedIds.size} selected</strong>
           <div className="actions" style={{ alignItems: 'center' }}>
-            <button type="button" className="btn sm primary" disabled={bulkActionBusy} onClick={() => runBulkTableAction('publish')}>
+            <BusyButton aria-label="Publish selected sections" type="button" className="btn sm primary" busy={bulkActionBusy} onClick={() => runBulkTableAction('publish')}>
               Publish
-            </button>
-            <button type="button" className="btn sm" disabled={bulkActionBusy} onClick={() => runBulkTableAction('unpublish')}>
+            </BusyButton>
+            <BusyButton type="button" className="btn sm" busy={bulkActionBusy} onClick={() => runBulkTableAction('unpublish')}>
               Set Draft
-            </button>
-            <button type="button" className="btn sm" disabled={bulkActionBusy} onClick={() => runBulkTableAction('split')}>
+            </BusyButton>
+            <BusyButton type="button" className="btn sm" busy={bulkActionBusy} onClick={() => runBulkTableAction('split')}>
               Auto-Split
-            </button>
-            <button type="button" className="btn sm" disabled={bulkActionBusy} onClick={() => runBulkTableAction('reformat')}>
+            </BusyButton>
+            <BusyButton type="button" className="btn sm" busy={bulkActionBusy} onClick={() => runBulkTableAction('reformat')}>
               Clean &amp; Format
-            </button>
-            <button type="button" className="btn sm" disabled={bulkActionBusy} onClick={() => runBulkTableAction('reextract')}>
+            </BusyButton>
+            <BusyButton type="button" className="btn sm" busy={bulkActionBusy} onClick={() => runBulkTableAction('reextract')}>
               Re-Extract / OCR
-            </button>
+            </BusyButton>
             <select
               aria-label="Move selected sections to chapter"
               style={{ width: 'auto', padding: '.25rem .45rem', fontSize: '.82rem' }}
@@ -483,15 +517,15 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
             >
               {allChapters.map((c) => <option key={c.id} value={c.id}>{c.code_prefix} — {c.title}</option>)}
             </select>
-            <button type="button" className="btn sm" disabled={bulkActionBusy || !bulkMoveChapId} onClick={() => runBulkTableAction('move_chapter')}>
+            <BusyButton aria-label="Move selected sections" type="button" className="btn sm" busy={bulkActionBusy || !bulkMoveChapId} onClick={() => runBulkTableAction('move_chapter')}>
               Move
-            </button>
-            <button type="button" className="btn sm danger" disabled={bulkActionBusy} onClick={() => runBulkTableAction('delete')}>
+            </BusyButton>
+            <BusyButton aria-label="Delete selected sections" type="button" className="btn sm danger" busy={bulkActionBusy} onClick={() => runBulkTableAction('delete')}>
               Delete
-            </button>
-            <button type="button" className="btn sm" disabled={bulkActionBusy} onClick={() => setSelectedIds(new Set())}>
+            </BusyButton>
+            <BusyButton type="button" className="btn sm" busy={bulkActionBusy} onClick={() => setSelectedIds(new Set())}>
               Clear
-            </button>
+            </BusyButton>
           </div>
         </div>
       )}
@@ -549,11 +583,11 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
                 </button>
               </div>
               <div className="actions">
-                <button
+                <BusyButton
                   type="button"
                   className="btn sm"
                   aria-label={`Sync PDFs for chapter ${c.code_prefix}`}
-                  disabled={bulkActionBusy}
+                  busy={bulkActionBusy}
                   onClick={async () => {
                     setBulkActionBusy(true);
                     setBulkProblems(null);
@@ -578,7 +612,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
                   }}
                 >
                   Sync PDFs
-                </button>
+                </BusyButton>
                 <button
                   type="button"
                   className="btn sm"
@@ -660,6 +694,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
+                setChapterError(null);
                 setSavingChapter(true);
                 try {
                   await api(`/api/codification/chapters/${editingChapter.id}`, {
@@ -673,24 +708,25 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
                   setEditingChapter(null);
                   await loadCode();
                 } catch (err) {
-                  showToast(err.message || 'Failed to update chapter', 'error');
+                  setChapterError(err);
                 } finally {
                   setSavingChapter(false);
                 }
               }}
               style={{ display: 'grid', gap: '.75rem' }}
             >
+              <FormError error={chapterError} fields={{ code_prefix: 'chap-edit-prefix', title: 'chap-edit-title' }} />
               <div className="field">
-                <label htmlFor="chap-edit-prefix">Chapter Prefix *</label>
+                <label htmlFor="chap-edit-prefix">Chapter Prefix (required)</label>
                 <input id="chap-edit-prefix" required value={editingChapter.code_prefix} onChange={(e) => { const { value } = e.target; setEditingChapter((f) => ({ ...f, code_prefix: value })); }} />
               </div>
               <div className="field">
-                <label htmlFor="chap-edit-title">Chapter Title *</label>
+                <label htmlFor="chap-edit-title">Chapter Title (required)</label>
                 <input id="chap-edit-title" required value={editingChapter.title} onChange={(e) => { const { value } = e.target; setEditingChapter((f) => ({ ...f, title: value })); }} />
               </div>
               <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                <button type="button" className="btn" disabled={savingChapter} onClick={() => setEditingChapter(null)}>Cancel</button>
-                <button type="submit" className="btn primary" disabled={savingChapter}>{savingChapter ? 'Saving…' : 'Save Chapter'}</button>
+                <BusyButton type="button" className="btn" busy={savingChapter} onClick={() => setEditingChapter(null)}>Cancel</BusyButton>
+                <BusyButton type="submit" className="btn primary" busy={savingChapter}>{savingChapter ? 'Saving…' : 'Save Chapter'}</BusyButton>
               </div>
             </form>
           </div>

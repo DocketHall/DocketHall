@@ -18,13 +18,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useToast } from './toast.jsx';
 
+/**
+ * Click-to-edit text. `title` is required: it names the control, and the input once open
+ * ("Click to edit item title 3" opens a field named "Item title 3").
+ */
 export function InlineEditable({
   value,
   placeholder = '',
   required = false,
   multiline = false,
   listId = '',
-  title = 'Click to edit',
+  title,
   ariaLabel = '',
   className = '',
   as: Tag = 'span',
@@ -79,7 +83,8 @@ export function InlineEditable({
   };
 
   if (editing) {
-    const labelText = ariaLabel || title || placeholder || 'Edit value';
+    const named = String(title || '').replace(/^click to (edit|add)\s+/i, '');
+    const labelText = ariaLabel || named.charAt(0).toUpperCase() + named.slice(1) || placeholder || 'Edit value';
     const commonProps = {
       ref: inputRef,
       value: draft,

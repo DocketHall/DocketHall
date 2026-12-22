@@ -22,8 +22,11 @@ import ModalDialog from '../../core/ModalDialog.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
+import { warnPdf } from '../agendas/warnPdf.js';
 import { usePdfUpload } from '../records/shared/usePdfUpload.js';
 import { StructuredCodeBody } from './codeHelpers.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
 
 function savedFields(section) {
   return {
@@ -57,7 +60,9 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
   const [revisionsErr, setRevisionsErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [saveErr, setSaveErr] = useState(null); // { message, stale }
+  const [fieldError, setFieldError] = useState(null);
   const [notices, setNotices] = useState([]);
+  const [saveWarnings, setSaveWarnings] = useState([]);
   const [previewMode, setPreviewMode] = useState(false);
   const [imgModalOpen, setImgModalOpen] = useState(false);
   const [imgFile, setImgFile] = useState(null);
@@ -79,7 +84,7 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
     if (err?.status === 409) {
       setSaveErr({ message: err.message, stale: /after you opened it/i.test(err.message) });
     } else {
-      showToast(err.message, 'error');
+      setFieldError(err);
     }
   };
 
@@ -94,7 +99,8 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
   };
 
   const insertImageMarkdown = (url, alt, caption = '') => {
-    const cleanAlt = (alt || 'City Code figure').replace(/[[\]]/g, '').trim() || 'City Code figure';
+    // No filler: an empty description is reported to staff by the accessibility check.
+    const cleanAlt = (alt || '').replace(/[[\]]/g, '').trim();
     const capLine = caption && caption.trim() ? `\n*${caption.trim()}*` : '';
     const el = taRef.current;
     const src = String(body || '');
@@ -169,6 +175,7 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
   const handleSave = async (e) => {
     e.preventDefault();
     setSaveErr(null);
+    setFieldError(null);
     const current = {
       section_number: secNum.trim(),
       article: article.trim(),
@@ -195,6 +202,7 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
       noteSaved(current, res?.updated_at);
       setChangeSummary('');
       setNotices([]);
+      setSaveWarnings(res?.warnings || []);
       showToast(`Saved Section ${current.section_number}`, 'ok');
       await refreshAfterSave();
     } catch (err) {
@@ -279,6 +287,7 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
     setSaveErr(null);
     setNotices([]);
     try {
+      await warnPdf(file, showToast);
       const res = await uploadFile(`/api/codification/sections/${section.id}/pdf`, file, {
         auto_extract: String(!hasText || replaceText),
         replace_text: String(replaceText),
@@ -324,35 +333,35 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
         <form onSubmit={handleSave}>
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ minWidth: '110px' }}>
-              <label htmlFor="sectioneditor-section">Section #</label>
-              <input id="sectioneditor-section" required value={secNum} onChange={(e) => setSecNum(e.target.value)} />
+              <label htmlFor="sectioneditor-section">Section # (required)</label>
+              <input id="sectioneditor-section" required name="section_number" value={secNum} onChange={(e) => setSecNum(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 2, minWidth: '210px' }}>
-              <label htmlFor="sectioneditor-section-title">Section Title</label>
-              <input id="sectioneditor-section-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
+              <label htmlFor="sectioneditor-section-title">Section Title (required)</label>
+              <input id="sectioneditor-section-title" required name="title" value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: '210px' }}>
               <label htmlFor="sectioneditor-article-division-optional">Article / Division (optional)</label>
-              <input id="sectioneditor-article-division-optional" placeholder="e.g. Article I — In General" value={article} onChange={(e) => setArticle(e.target.value)} />
+              <input id="sectioneditor-article-division-optional" placeholder="e.g. Article I — In General" name="article" value={article} onChange={(e) => setArticle(e.target.value)} />
             </div>
             <div className="field" style={{ minWidth: '130px' }}>
               <label htmlFor="sectioneditor-ordinance-ref">Ordinance Ref</label>
-              <input id="sectioneditor-ordinance-ref" placeholder="e.g. Ord. 2024-03" value={ordinance} onChange={(e) => setOrdinance(e.target.value)} />
+              <input id="sectioneditor-ordinance-ref" placeholder="e.g. Ord. 2024-03" name="ordinance_ref" value={ordinance} onChange={(e) => setOrdinance(e.target.value)} />
             </div>
             <div className="field">
               <label htmlFor="sectioneditor-effective-date">Effective Date</label>
-              <input id="sectioneditor-effective-date" type="date" value={effDate} onChange={(e) => setEffDate(e.target.value)} />
+              <input id="sectioneditor-effective-date" type="date" name="effective_date" value={effDate} onChange={(e) => setEffDate(e.target.value)} />
             </div>
           </div>
 
           <div className="field" style={{ marginBottom: '.75rem' }}>
             <label htmlFor="sectioneditor-official-pdf-url-external-or">Official PDF URL (external or fallback)</label>
-            <input id="sectioneditor-official-pdf-url-external-or" placeholder="https://..." value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} />
+            <input id="sectioneditor-official-pdf-url-external-or" placeholder="https://..." name="source_pdf_url" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} />
           </div>
 
           <div className="field" style={{ marginBottom: '.75rem' }}>
             <label htmlFor="sectioneditor-in-plain-english-optional-re">In Plain English (optional resident summary)</label>
-            <input id="sectioneditor-in-plain-english-optional-re" placeholder="e.g., Sheds under 144 sq ft need a Zoning Permit and must sit back from lot lines." value={summary} onChange={(e) => setSummary(e.target.value)} />
+            <input id="sectioneditor-in-plain-english-optional-re" placeholder="e.g., Sheds under 144 sq ft need a Zoning Permit and must sit back from lot lines." name="summary" value={summary} onChange={(e) => setSummary(e.target.value)} />
           </div>
 
           <div className="field" style={{ marginBottom: '.75rem' }}>
@@ -375,10 +384,10 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
                 >
                   Formatted Preview
                 </button>
-                <button
+                <BusyButton
                   type="button"
                   className="btn sm"
-                  disabled={busy}
+                  busy={busy}
                   onClick={() => {
                     setImgErr('');
                     setPreviewMode(false);
@@ -386,11 +395,11 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
                   }}
                 >
                   Insert Image
-                </button>
-                <button
+                </BusyButton>
+                <BusyButton
                   type="button"
                   className="btn sm"
-                  disabled={busy || !body.trim()}
+                  busy={busy || !body.trim()}
                   onClick={async () => {
                     setBusy(true);
                     try {
@@ -412,15 +421,15 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
                   }}
                 >
                   Clean &amp; Format Text
-                </button>
-                <button
+                </BusyButton>
+                <BusyButton
                   type="button"
                   className="btn sm"
-                  disabled={busy || !body.trim()}
+                  busy={busy || !body.trim()}
                   onClick={handleSplit}
                 >
                   Auto-Split Into Sub-Sections
-                </button>
+                </BusyButton>
               </div>
             </div>
             {previewMode ? (
@@ -442,7 +451,7 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
                 ref={taRef}
                 rows={12}
                 placeholder="Enter full codified ordinance text here..."
-                value={body}
+                name="body" value={body}
                 onChange={(e) => setBody(e.target.value)}
               />
             )}
@@ -456,7 +465,7 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
                   <button type="button" className="btn sm" onClick={() => setImgModalOpen(false)}>Close</button>
                 </div>
                 <div className="field" style={{ marginBottom: '.65rem' }}>
-                  <label htmlFor="code-img-alt">Alternative (Alt) Text *</label>
+                  <label htmlFor="code-img-alt">Alternative (Alt) Text (required)</label>
                   <input aria-required="true"
                     id="code-img-alt"
                     placeholder="Describe the diagram, map, or table for screen readers..."
@@ -483,9 +492,9 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
                       style={{ flex: 1, width: 'auto' }}
                       onChange={(e) => setImgFile(e.target.files?.[0] || null)}
                     />
-                    <button type="button" className="btn sm primary" disabled={imgBusy} onClick={handleUploadImage}>
+                    <BusyButton type="button" className="btn sm primary" busy={imgBusy} onClick={handleUploadImage}>
                       {imgBusy ? 'Uploading…' : 'Upload & Insert'}
-                    </button>
+                    </BusyButton>
                   </div>
                 </div>
                 <div style={{ padding: '.75rem', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0' }}>
@@ -526,7 +535,7 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
           <div className="row" style={{ marginBottom: '.85rem', alignItems: 'center' }}>
             <div className="field" style={{ flex: 2, minWidth: '220px' }}>
               <label htmlFor="sectioneditor-amendment-change-summary-for">Amendment / Change Summary (for revision log)</label>
-              <input id="sectioneditor-amendment-change-summary-for" placeholder="e.g. Updated setback table per Ord. 2026-01" value={changeSummary} onChange={(e) => setChangeSummary(e.target.value)} />
+              <input id="sectioneditor-amendment-change-summary-for" placeholder="e.g. Updated setback table per Ord. 2026-01" name="change_summary" value={changeSummary} onChange={(e) => setChangeSummary(e.target.value)} />
             </div>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer' }}>
               <input type="checkbox" style={{ width: 'auto' }} checked={published} onChange={(e) => setPublished(e.target.checked)} />
@@ -542,6 +551,15 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
               </ul>
             </div>
           )}
+          {saveWarnings.length > 0 && (
+            <div role="status" className="code-lib-notice" style={{ marginBottom: '.75rem' }}>
+              <strong>Saved, but check these:</strong>
+              <ul style={{ margin: '.25rem 0 0', paddingLeft: '1.2rem' }}>
+                {saveWarnings.map((w) => <li key={w}>{w}</li>)}
+              </ul>
+            </div>
+          )}
+          <FormError error={fieldError} />
           {saveErr && (
             <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
               {saveErr.message}
@@ -554,16 +572,16 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
           )}
 
           <div className="between">
-            <button type="submit" className="btn primary" disabled={busy}>Save Section</button>
+            <BusyButton type="submit" className="btn primary" busy={busy}>Save Section</BusyButton>
             <div className="actions">
-              <button
+              <BusyButton
                 type="button"
                 className="btn sm"
-                disabled={busy}
+                busy={busy}
                 onClick={handleExtract}
               >
                 Import Text from PDF (OCR fallback)
-              </button>
+              </BusyButton>
               <input
                 id={`sec-pdf-up-${section.id}`}
                 type="file"
@@ -575,9 +593,9 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
                   if (f) handlePdfUpload(f);
                 }}
               />
-              <button type="button" className="btn sm" disabled={busy} onClick={() => document.getElementById(`sec-pdf-up-${section.id}`)?.click()}>
+              <BusyButton type="button" className="btn sm" busy={busy} onClick={() => document.getElementById(`sec-pdf-up-${section.id}`)?.click()}>
                 Upload &amp; Auto-Extract PDF
-              </button>
+              </BusyButton>
             </div>
           </div>
         </form>
@@ -661,7 +679,7 @@ export function PreviewTreeNode({
           </button>
         )}
         {onRemoveChild && path.length > 2 && (
-          <button type="button" className="btn sm danger" onClick={() => onRemoveChild(path)}>
+          <button type="button" className="btn sm danger" aria-label={`Remove subsection ${path.join('.')}`} onClick={() => onRemoveChild(path)}>
             Remove
           </button>
         )}

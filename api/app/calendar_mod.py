@@ -35,6 +35,7 @@ from .blog_utils import validate_optional_email
 from .civic_time import city_timezone, city_today
 from .confirm_pages import email_link_page
 from .db import pool
+from .field_errors import field_error
 from .public_limits import enforce_visitor_limit
 from .rate_limit import check_public_confirm_email_rate_limit
 from .registry import is_public_card_enabled, require_public_card_enabled
@@ -668,15 +669,15 @@ def _send_reservation_received(res: dict, request: Request) -> None:
 def create_public_reservation(body: PublicReservationIn, request: Request):
     name = body.requester_name.strip()
     if not name:
-        raise HTTPException(status_code=400, detail="Your name is required")
+        raise field_error("Your name is required", "requester_name")
     if not body.requester_email.strip() and not body.requester_phone.strip():
-        raise HTTPException(status_code=400, detail="Please provide an email address or phone number")
+        raise field_error("Please provide an email address or phone number", "requester_email", "requester_phone")
     ev_date = _parse_date(body.event_date, "Reservation date")
     today = city_today()
     if ev_date < today:
-        raise HTTPException(status_code=400, detail="Reservation date cannot be in the past")
+        raise field_error("Reservation date cannot be in the past", "event_date")
     if ev_date > today + timedelta(days=365):
-        raise HTTPException(status_code=400, detail="Reservations cannot be requested more than 365 days in advance")
+        raise field_error("Reservations cannot be requested more than 365 days in advance", "event_date")
 
     rental_mode = body.rental_mode
     start_time = body.start_time.strip()
@@ -685,11 +686,12 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
     end_min = 24 * 60
     if rental_mode == "hourly":
         if not start_time or not end_time:
-            raise HTTPException(status_code=400, detail="Start time and end time are required for hourly rentals")
+            missing = [f for f, v in (("start_time", start_time), ("end_time", end_time)) if not v]
+            raise field_error("Start time and end time are required for hourly rentals", *missing)
         start_min = _parse_hhmm_minutes(start_time, "Start time")
         end_min = _parse_hhmm_minutes(end_time, "End time")
         if end_min <= start_min:
-            raise HTTPException(status_code=400, detail="End time must be after start time")
+            raise field_error("End time must be after start time", "end_time")
         start_time = f"{start_min // 60:02d}:{start_min % 60:02d}"
         end_time = f"{end_min // 60:02d}:{end_min % 60:02d}"
     else:

@@ -15,11 +15,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api.js';
 import { CATEGORY_LABELS, formatRelativeTime, notifyActionItemsChanged, resolveActionItems } from './actionItemsUtils.js';
 import { confirmAction } from './ConfirmDialog.jsx';
 import { useToast } from './toast.jsx';
+import BusyButton from './BusyButton.jsx';
+import { announce } from './announce.js';
+import { focusNextAfterRemoval } from './focusNext.js';
+import { focusElement } from './useViewFocus.js';
 
 export default function ActionItemsPage({ me, onNavigate }) {
   const showToast = useToast();
@@ -29,6 +33,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
   const [severityFilter, setSeverityFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [busyKey, setBusyKey] = useState('');
+  const headingRef = useRef(null);
 
   const loadPending = useCallback(async () => {
     if (!me) {
@@ -92,7 +97,8 @@ export default function ActionItemsPage({ me, onNavigate }) {
     }
   };
 
-  const handleResolveOne = async (key) => {
+  const handleResolveOne = async (key, title, button) => {
+    const restoreFocus = focusNextAfterRemoval(button, '[data-resolve]', () => headingRef.current);
     setBusyKey(key);
     try {
       await api('/api/notifications/resolve', {
@@ -101,6 +107,8 @@ export default function ActionItemsPage({ me, onNavigate }) {
       });
       setItems((prev) => prev.filter((it) => it.key !== key));
       notifyActionItemsChanged();
+      announce(`Resolved: ${title}`);
+      restoreFocus();
     } catch (err) {
       showToast(err?.message || 'Failed to resolve action item', 'error');
     } finally {
@@ -120,6 +128,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
       setSeverityFilter('all');
       notifyActionItemsChanged();
       showToast(`${keys.length} action item(s) resolved.`, 'success');
+      focusElement(headingRef.current);
     } catch (err) {
       showToast(err?.message || 'Failed to resolve these action items', 'error');
       loadPending();
@@ -132,7 +141,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
     <div className="card">
       <div className="between" style={{ gap: '.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
         <div>
-          <h1 style={{ margin: 0 }}>Action Items</h1>
+          <h1 ref={headingRef} style={{ margin: 0 }}>Action Items</h1>
           <div className="muted" style={{ fontSize: '.9rem', marginTop: '.2rem' }}>
             {items.length === 0
               ? 'All caught up — no pending items require your attention.'
@@ -140,23 +149,23 @@ export default function ActionItemsPage({ me, onNavigate }) {
           </div>
         </div>
         <div className="actions" style={{ gap: '.5rem' }}>
-          <button
+          <BusyButton
             type="button"
             className="btn"
-            disabled={loading}
+            busy={loading}
             onClick={loadPending}
           >
             {loading ? 'Refreshing…' : 'Refresh'}
-          </button>
+          </BusyButton>
           {items.length > 0 && (
-            <button
+            <BusyButton
               type="button"
               className="btn primary"
-              disabled={busyKey === '__all__'}
+              busy={busyKey === '__all__'}
               onClick={handleResolveAll}
             >
               {busyKey === '__all__' ? 'Clearing…' : '✓ Resolve All'}
-            </button>
+            </BusyButton>
           )}
         </div>
       </div>
@@ -193,6 +202,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
                   key={opt.id}
                   type="button"
                   className={`btn sm${severityFilter === opt.id ? ' primary' : ''}`}
+                  aria-pressed={severityFilter === opt.id}
                   onClick={() => setSeverityFilter(opt.id)}
                 >
                   {opt.label}
@@ -206,6 +216,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
               <button
                 type="button"
                 className={`btn sm${categoryFilter === 'all' ? ' primary' : ''}`}
+                aria-pressed={categoryFilter === 'all'}
                 onClick={() => setCategoryFilter('all')}
               >
                 All Categories ({items.length})
@@ -215,6 +226,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
                   key={cat}
                   type="button"
                   className={`btn sm${categoryFilter === cat ? ' primary' : ''}`}
+                  aria-pressed={categoryFilter === cat}
                   onClick={() => setCategoryFilter(cat)}
                 >
                   {CATEGORY_LABELS[cat] || cat} ({categoryCounts[cat]})
@@ -303,18 +315,21 @@ export default function ActionItemsPage({ me, onNavigate }) {
                 <button
                   type="button"
                   className="btn sm primary"
+                  aria-label={`Open ${it.title}`}
                   onClick={() => handleOpenRoute(it.route)}
                 >
                   Open &rarr;
                 </button>
-                <button
+                <BusyButton
                   type="button"
                   className="btn sm"
-                  disabled={busyKey === it.key}
-                  onClick={() => handleResolveOne(it.key)}
+                  busy={busyKey === it.key}
+                  aria-label={`Resolve ${it.title}`}
+                  data-resolve=""
+                  onClick={(e) => handleResolveOne(it.key, it.title, e.currentTarget)}
                 >
                   {busyKey === it.key ? 'Resolving…' : '✓ Resolve'}
-                </button>
+                </BusyButton>
               </div>
             </div>
           ))}

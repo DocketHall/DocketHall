@@ -20,6 +20,10 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
+import { announce } from '../../core/announce.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import { holdFocus } from '../agendas/holdFocus.js';
 
 const CALENDAR_NOTIFICATION_EVENTS = [
   {
@@ -41,6 +45,7 @@ export default function CalendarPrefsPage() {
 
   const [loadError, setLoadError] = useState('');
   const [adding, setAdding] = useState(false);
+  const [addErr, setAddErr] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -75,6 +80,7 @@ export default function CalendarPrefsPage() {
             e.preventDefault();
             if (!form.name.trim() || adding) return;
             setAdding(true);
+            setAddErr(null);
             try {
               await api('/api/calendar/facilities', {
                 method: 'POST',
@@ -84,7 +90,7 @@ export default function CalendarPrefsPage() {
               showToast('Facility added', 'ok');
               await load();
             } catch (err) {
-              showToast(err.message, 'error');
+              setAddErr(err);
             } finally {
               setAdding(false);
             }
@@ -93,7 +99,7 @@ export default function CalendarPrefsPage() {
         >
           <div className="row">
             <div className="field" style={{ flex: 2, minWidth: 200 }}>
-              <label htmlFor="calendarprefspage-facility-name">Facility Name *</label>
+              <label htmlFor="calendarprefspage-facility-name">Facility Name (required)</label>
               <input id="calendarprefspage-facility-name" required placeholder="e.g. Park Pavilion, Fire Hall" value={form.name} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, name: value })); }} />
             </div>
             <div className="field" style={{ minWidth: 110 }}>
@@ -123,8 +129,9 @@ export default function CalendarPrefsPage() {
               <input id="calendarprefspage-rental-rules-notes" placeholder="e.g. Key pickup at City Hall" value={form.rules} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, rules: value })); }} />
             </div>
           </div>
+          <FormError error={addErr} fields={{ name: 'calendarprefspage-facility-name', daily_fee: 'calendarprefspage-daily-fee', hourly_fee: 'calendarprefspage-hourly-fee-opt', deposit_amount: 'calendarprefspage-deposit-opt', capacity: 'calendarprefspage-capacity-optional', description: 'calendarprefspage-description', rules: 'calendarprefspage-rental-rules-notes' }} />
           <div>
-            <button type="submit" className="btn sm primary" disabled={adding}>Add Reservable Facility</button>
+            <BusyButton type="submit" className="btn sm primary" busy={adding}>Add Reservable Facility</BusyButton>
           </div>
         </form>
 
@@ -221,6 +228,7 @@ export default function CalendarPrefsPage() {
                           body: JSON.stringify({ is_active: !fac.is_active }),
                         });
                         await load();
+                        announce(`${fac.name} ${fac.is_active ? 'hidden' : 'enabled'}`);
                       }}
                     >
                       {fac.is_active ? 'Hide' : 'Enable'}
@@ -229,10 +237,14 @@ export default function CalendarPrefsPage() {
                       type="button"
                       className="btn sm danger"
                       aria-label={`Remove facility ${fac.name}`}
-                      onClick={async () => {
+                      data-focus-group="facility-remove"
+                      onClick={async (e) => {
+                        const restore = holdFocus(e.currentTarget);
                         if (!(await confirmAction(`Remove "${fac.name}" and its reservations?`))) return;
                         await api(`/api/calendar/facilities/${fac.id}`, { method: 'DELETE' });
                         await load();
+                        announce(`Removed ${fac.name}`);
+                        restore();
                       }}
                     >
                       Remove

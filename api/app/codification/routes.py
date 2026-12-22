@@ -24,6 +24,7 @@ import logging
 import os
 import re
 import threading
+from typing import Callable
 from urllib.parse import urlparse, urlsplit
 import uuid
 
@@ -34,9 +35,11 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 from psycopg import sql
 from pydantic import BaseModel, Field
-from pypdf import PdfReader, PdfWriter
+from pypdf import PdfReader
 
-from ..agenda_pdf import apply_pdf_accessibility_metadata
+from ..agenda_pdf.office_html import NestedLists
+from ..agenda_pdf.packet_and_minutes import PDF_RENDERER_VERSION
+from ..pdf_ua import NO_DESCRIPTION_ALT, esc, is_placeholder_alt, render_pdf_ua
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
 from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
@@ -47,7 +50,7 @@ from ..registry import is_public_card_enabled, require_public_card_enabled
 from ..render_limits import render_gate
 from ..storage import staged_object
 from ..subscriptions import notify_topic_subscribers
-from ..tenancy import get_current_tenant_slug, tenant_object_key
+from ..tenancy import get_current_tenant_slug, resolve_tenant_base_url, tenant_object_key
 from .schema import (
     MAX_CODE_PDF_BYTES,
     _ALLOWED_NODE_TYPES,
@@ -142,6 +145,25 @@ def _norm_node_type(val: str | None) -> str:
     return clean if clean in _ALLOWED_NODE_TYPES else "section"
 
 
+_MD_IMAGE_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)\)")
+
+
+def _neutralise_placeholder_alts(body: str | None) -> str:
+    """Never publish alt text such as "alternative text" or a file name as if it described a picture."""
+    return _MD_IMAGE_RE.sub(
+        lambda m: f"![{NO_DESCRIPTION_ALT}]({m.group(2)})" if is_placeholder_alt(m.group(1)) else m.group(0),
+        body or "",
+    )
+
+
+def _image_alt_warnings(body: str | None) -> list[str]:
+    bad = [m.group(1).strip() for m in _MD_IMAGE_RE.finditer(body or "") if is_placeholder_alt(m.group(1))]
+    if not bad:
+        return []
+    shown = ", ".join(f'"{alt}"' if alt else "(empty)" for alt in bad[:5])
+    return [f"{len(bad)} image(s) need a real description of what they show. Current text: {shown}"]
+
+
 def _load_tree(conn, published_only: bool, q: str = "") -> list[dict]:
     c_where = sql.SQL("WHERE is_published = TRUE ") if published_only else sql.SQL("")
     c_rows = conn.execute(
@@ -173,7 +195,7 @@ def _load_tree(conn, published_only: bool, q: str = "") -> list[dict]:
             "article": s[5] or "",
             "title": s[6],
             "summary": s[7],
-            "body": s[8],
+            "body": _neutralise_placeholder_alts(s[8]) if published_only else s[8],
             "ordinance_ref": s[9],
             "effective_date": s[10],
             "source_pdf_url": s[11],
@@ -278,7 +300,7 @@ def _build_pdf_image_html(img_url: str, alt_text: str) -> str | None:
         if not data:
             return None
         from PIL import Image as PILImage
-        from ..pdf_ua import esc
+
 
         PILImage.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
         with PILImage.open(io.BytesIO(data)) as im:
@@ -294,7 +316,7 @@ def _build_pdf_image_html(img_url: str, alt_text: str) -> str | None:
             out = io.BytesIO()
             im.convert("RGBA").save(out, format="PNG")
             b64 = base64.b64encode(out.getvalue()).decode("ascii")
-        alt = esc(alt_text or "Diagram")
+        alt = esc(NO_DESCRIPTION_ALT if is_placeholder_alt(alt_text) else alt_text)
         return f'<figure style="text-align:center;margin:8pt 0;"><img src="data:image/png;base64,{b64}" alt="{alt}" style="max-width:6.2in;max-height:5.5in;" /></figure>'
     except Exception:
         return None
@@ -359,6 +381,12 @@ def _code_paragraph_indent_level(line: str, state: dict[str, str | int]) -> int:
     return int(state.get("last_level", 0))
 
 
+_CODE_MARKER_RES = (
+    _CODE_TOP_NUM_RE, _CODE_ALPHA_RE, _CODE_ROMAN_RE, _CODE_UPPER_RE, _CODE_PAREN_NUM_RE,
+    _CODE_PAREN_ALPHA_RE, _CODE_PAREN_UPPER_RE, _CODE_PAREN_ROMAN_RE, _CODE_BULLET_RE,
+)
+
+
 _MD_TABLE_SEP_RE = re.compile(r"^\|?[\s:-]+\|[\s|:-]*$")
 
 
@@ -373,9 +401,8 @@ def _split_md_table_row(line: str) -> list[str]:
 
 def _render_code_body_html(body_txt: str) -> list[str]:
     """Render municipal code body text with outline indentation, Markdown tables, and embedded images."""
-    from ..pdf_ua import esc
-
     out: list[str] = []
+    lists = NestedLists(out)  # outline paragraphs; the legal numbering stays as typed
     state: dict[str, str | int] = {"last_level": 0, "last_alpha": ""}
     lines = (body_txt or "").splitlines()
     i = 0
@@ -391,6 +418,7 @@ def _render_code_body_html(body_txt: str) -> list[str]:
         ):
             headers = _split_md_table_row(stripped)
             if headers:
+                lists.close()
                 i += 2
                 rows: list[list[str]] = []
                 while i < len(lines):
@@ -414,23 +442,47 @@ def _render_code_body_html(body_txt: str) -> list[str]:
                 continue
         img_m = _MD_IMAGE_LINE_RE.match(stripped)
         if img_m:
+            lists.close()
             alt_txt, img_url = img_m.group(1).strip(), img_m.group(2).strip()
             img_html = _build_pdf_image_html(img_url, alt_txt)
             if img_html is not None:
                 out.append(img_html)
             else:
-                label = alt_txt or "Diagram"
+                label = NO_DESCRIPTION_ALT if is_placeholder_alt(alt_txt) else alt_txt
                 out.append(f"<p><em>[Figure: {esc(label)}]</em></p>")
             i += 1
             continue
         lvl = _code_paragraph_indent_level(stripped, state)
-        if lvl > 0:
-            margin_left = lvl * 18
-            out.append(f'<p style="margin-left:{margin_left}pt;text-indent:-12pt;padding-left:12pt;">{esc(stripped)}</p>')
+        if any(rx.match(stripped) for rx in _CODE_MARKER_RES):
+            lists.add(lvl, "ol", esc(stripped))
+        elif lvl > 0 and lists.stack:
+            out.append(f"<p>{esc(stripped)}</p>")  # continuation of the item above
         else:
+            lists.close()
             out.append(f"<p>{esc(stripped)}</p>")
         i += 1
+    lists.close()
     return out
+
+
+_MAX_LINKED_PDF_BYTES = 100 * 1024 * 1024
+
+
+def _attached_pdf_html(section_id: int, label: str, data: bytes | None, base_url: str) -> str:
+    """A section whose text exists only as a PDF gets a link: merging it would strip the book's tags."""
+    kind = "PDF"
+    if data:
+        try:
+            count = len(PdfReader(io.BytesIO(data)).pages)
+            kind = f"PDF, {count} page{'' if count == 1 else 's'}"
+        except Exception:
+            logger.warning("Unable to count pages of the PDF for code section %s", section_id, exc_info=True)
+    path = f"/api/codification/sections/{section_id}/pdf"
+    intro = f"<p>The full text of this section is a separate file ({kind}).</p>"
+    if not base_url:
+        return f'{intro}<p class="meta">File address on the city website: {esc(path)}</p>'
+    url = esc(base_url + path)
+    return f'{intro}<p><a href="{url}">Open {esc(label)} ({kind})</a></p><p class="meta">{url}</p>'
 
 
 def _append_pdf_toc_and_html(
@@ -439,22 +491,18 @@ def _append_pdf_toc_and_html(
     toc_parts: list[str],
     body_parts: list[str],
     sec_keys: dict[int, str],
-    attached_pdfs: list[tuple[str, str, str]],
+    base_url: str,
+    read_pdf: Callable[[str], bytes | None],
 ) -> None:
-    from ..pdf_ua import esc
-
-    pad_px = 16 * (depth + 1)
+    htag = f"h{min(6, depth + 2)}"
+    toc_parts.append("<ul>")
     for sec in nodes:
         label_prefix = "Article" if sec.get("node_type") == "article" else "Sec."
-        toc_parts.append(
-            f'<div style="margin-left:{pad_px}px;">{esc(label_prefix)} {esc(sec["section_number"])} — {esc(sec["title"])}</div>'
-        )
+        label = f"{label_prefix} {sec['section_number']} — {sec['title']}"
+        toc_parts.append(f'<li><a href="#sec-{sec["id"]}">{esc(label)}</a>')
         if sec.get("article") and depth == 0:
             body_parts.append(f'<p class="meta"><em>{esc(sec["article"])}</em></p>')
-        htag = "h2" if depth == 0 else "h3"
-        body_parts.append(
-            f"<{htag}>{esc(label_prefix)} {esc(sec['section_number'])} — {esc(sec['title'])}</{htag}>"
-        )
+        body_parts.append(f'<{htag} id="sec-{sec["id"]}">{esc(label)}</{htag}>')
         if sec.get("ordinance_ref") or sec.get("effective_date"):
             body_parts.append(
                 f'<p class="meta"><em>Ordinance: {esc(sec.get("ordinance_ref") or "—")} | Effective: {esc(sec.get("effective_date") or "—")}</em></p>'
@@ -466,88 +514,58 @@ def _append_pdf_toc_and_html(
         has_children = bool(sec.get("children"))
         if body_txt:
             body_parts.extend(_render_code_body_html(body_txt))
-        elif obj_key and not has_children:
-            body_parts.append("<p><em>(Full text attached in appended PDF pages.)</em></p>")
-            attached_pdfs.append((sec["section_number"], sec["title"], obj_key))
+        elif obj_key:
+            body_parts.append(_attached_pdf_html(sec["id"], label, read_pdf(obj_key), base_url))
         elif not has_children:
             body_parts.append("<p><em>No body text recorded.</em></p>")
 
         if has_children:
             _append_pdf_toc_and_html(
-                sec["children"], depth + 1, toc_parts, body_parts, sec_keys, attached_pdfs
+                sec["children"], depth + 1, toc_parts, body_parts, sec_keys, base_url, read_pdf
             )
+        toc_parts.append("</li>")
+    toc_parts.append("</ul>")
 
 
-_FULL_CODE_PDF_CACHE: dict[str, tuple[str, bytes]] = {}
-_FULL_CODE_PDF_CACHE_LOCK = threading.Lock()
-
-
-def _build_full_code_pdf(city_title: str, chapters: list[dict], sec_keys: dict[int, str]) -> tuple[bytes, int]:
-    """Render the whole code and append stored section PDFs. Returns the PDF and how many of those lack tags."""
-    from ..pdf_ua import esc, render_pdf_ua
-
+def build_full_code_pdf(
+    city_title: str,
+    chapters: list[dict],
+    sec_keys: dict[int, str],
+    base_url: str,
+    read_pdf: Callable[[str], bytes | None],
+) -> bytes:
+    """Render the published code as one tagged PDF with a linked contents list."""
     heading_title = f"{city_title} — Municipal City Code" if city_title else "Municipal City Code"
     toc_parts: list[str] = [f"<h1>{esc(heading_title)}</h1>", "<h2>Table of Contents</h2>"]
     body_parts: list[str] = []
-    attached_pdfs: list[tuple[str, str, str]] = []
 
     if not chapters:
         toc_parts.append("<p>No published code chapters are currently available.</p>")
     else:
+        toc_parts.append('<ul class="toc">')
         for ch in chapters:
-            toc_parts.append(f"<p><strong>{esc(ch['code_prefix'])} — {esc(ch['title'])}</strong></p>")
-            body_parts.append(f'<section class="page-break"><h1>{esc(ch["code_prefix"])} — {esc(ch["title"])}</h1>')
+            label = f"{ch['code_prefix']} — {ch['title']}"
+            toc_parts.append(f'<li><a href="#ch-{ch["id"]}">{esc(label)}</a>')
+            body_parts.append(f'<section class="page-break"><h1 id="ch-{ch["id"]}">{esc(label)}</h1>')
             if ch.get("description"):
                 body_parts.append(f"<p>{esc(ch['description'])}</p>")
-            _append_pdf_toc_and_html(
-                ch.get("sections", []), 0, toc_parts, body_parts, sec_keys, attached_pdfs
-            )
+            if ch.get("sections"):
+                _append_pdf_toc_and_html(
+                    ch["sections"], 0, toc_parts, body_parts, sec_keys, base_url, read_pdf
+                )
             body_parts.append("</section>")
+            toc_parts.append("</li>")
+        toc_parts.append("</ul>")
 
-    main_bytes = render_pdf_ua(heading_title, "".join(toc_parts) + "".join(body_parts))
+    return render_pdf_ua(
+        heading_title,
+        "".join(toc_parts) + "".join(body_parts),
+        extra_css='.toc a::after { content: " (page " target-counter(attr(href url), page) ")"; }',
+    )
 
-    untagged_attached = 0
-    if chapters and attached_pdfs:
-        writer = PdfWriter()
-        for page in PdfReader(io.BytesIO(main_bytes)).pages:
-            writer.add_page(page)
-        max_attached_bytes = 100 * 1024 * 1024
-        max_attached_pages = 1000
-        total_attached_bytes = 0
-        total_attached_pages = 0
-        for _, _, obj_key in attached_pdfs:
-            if total_attached_bytes >= max_attached_bytes or total_attached_pages >= max_attached_pages:
-                break
-            try:
-                obj = _storage().get_object(_bucket(), obj_key)
-                try:
-                    remaining = max_attached_bytes - total_attached_bytes
-                    raw = obj.read(remaining + 1)
-                finally:
-                    obj.close()
-                    obj.release_conn()
-                if len(raw) > remaining:
-                    break
-                total_attached_bytes += len(raw)
-                att_reader = PdfReader(io.BytesIO(raw))
-                att_root = att_reader.trailer.get("/Root")
-                att_root_obj = att_root.get_object() if hasattr(att_root, "get_object") else (att_root or {})
-                att_mi = att_root_obj.get("/MarkInfo") if isinstance(att_root_obj, dict) else None
-                att_mi_obj = att_mi.get_object() if hasattr(att_mi, "get_object") else (att_mi or {})
-                if not (isinstance(att_mi_obj, dict) and att_mi_obj.get("/Marked") and "/StructTreeRoot" in att_root_obj):
-                    untagged_attached += 1
-                for page in att_reader.pages:
-                    if total_attached_pages >= max_attached_pages:
-                        break
-                    writer.add_page(page)
-                    total_attached_pages += 1
-            except Exception:
-                logger.warning("Could not append stored PDF %s to the full City Code PDF", obj_key, exc_info=True)
-        apply_pdf_accessibility_metadata(writer, f"{city_title} — Municipal Code")
-        out = io.BytesIO()
-        writer.write(out)
-        main_bytes = out.getvalue()
-    return main_bytes, untagged_attached
+
+_FULL_CODE_PDF_CACHE: dict[str, tuple[str, bytes]] = {}
+_FULL_CODE_PDF_CACHE_LOCK = threading.Lock()
 
 
 @router.get("/public/full.pdf", dependencies=[Depends(require_public_card_enabled("codification"))])
@@ -563,31 +581,51 @@ def get_full_code_pdf(download: bool = False):
         }
 
     tenant_slug = (get_current_tenant_slug() or "default").lower().strip()
+    base_url = resolve_tenant_base_url()
     fingerprint = hashlib.sha256(
         json.dumps(
-            {"city_title": city_title, "chapters": chapters, "sec_keys": sorted(sec_keys.items())},
+            {
+                "city_title": city_title, "chapters": chapters, "sec_keys": sorted(sec_keys.items()),
+                "base_url": base_url, "renderer": PDF_RENDERER_VERSION,
+            },
             sort_keys=True,
             default=str,
         ).encode("utf-8")
     ).hexdigest()
     disp = "attachment" if download else "inline"
+    headers = {
+        "Content-Disposition": f'{disp}; filename="Municipal_City_Code.pdf"',
+        "X-Content-Type-Options": "nosniff",
+    }
     with _FULL_CODE_PDF_CACHE_LOCK:
         cached = _FULL_CODE_PDF_CACHE.get(tenant_slug)
         if cached and cached[0] == fingerprint:
-            return Response(
-                content=cached[1],
-                media_type="application/pdf",
-                headers={
-                    "Content-Disposition": f'{disp}; filename="Municipal_City_Code.pdf"',
-                    "X-Content-Type-Options": "nosniff",
-                },
-            )
-
-    untagged_attached = 0
+            return Response(content=cached[1], media_type="application/pdf", headers=headers)
 
     def build_and_cache() -> bytes:
-        nonlocal untagged_attached
-        main_bytes, untagged_attached = _build_full_code_pdf(city_title, chapters, sec_keys)
+        remaining = _MAX_LINKED_PDF_BYTES
+
+        def _read_pdf(obj_key: str) -> bytes | None:
+            """Bytes for the page count, or None when unreadable or over the total budget."""
+            nonlocal remaining
+            if remaining <= 0:
+                return None
+            try:
+                obj = _storage().get_object(_bucket(), obj_key)
+                try:
+                    raw = obj.read(remaining + 1)
+                finally:
+                    obj.close()
+                    obj.release_conn()
+            except Exception:
+                logger.warning("Could not read stored PDF %s for the full City Code PDF", obj_key, exc_info=True)
+                return None
+            if len(raw) > remaining:
+                return None
+            remaining -= len(raw)
+            return raw
+
+        main_bytes = build_full_code_pdf(city_title, chapters, sec_keys, base_url, _read_pdf)
         with _FULL_CODE_PDF_CACHE_LOCK:
             if len(_FULL_CODE_PDF_CACHE) >= 8 and tenant_slug not in _FULL_CODE_PDF_CACHE:
                 _FULL_CODE_PDF_CACHE.pop(next(iter(_FULL_CODE_PDF_CACHE)), None)
@@ -595,19 +633,7 @@ def get_full_code_pdf(download: bool = False):
         return main_bytes
 
     main_bytes = render_gate.run(f"{tenant_slug}:full_code:{fingerprint}", build_and_cache, public=True)
-    resp_headers = {
-        "Content-Disposition": f'{disp}; filename="Municipal_City_Code.pdf"',
-        "X-Content-Type-Options": "nosniff",
-    }
-    if untagged_attached:
-        resp_headers["X-DocketHall-Accessibility-Warning"] = (
-            f"Merged {untagged_attached} untagged third-party PDF attachment(s); combined PDF is not fully PDF/UA tagged."
-        )
-    return Response(
-        content=main_bytes,
-        media_type="application/pdf",
-        headers=resp_headers,
-    )
+    return Response(content=main_bytes, media_type="application/pdf", headers=headers)
 
 
 def _section_ancestors_published(conn, section_id: int) -> bool:
@@ -641,7 +667,7 @@ def _descendants_in_tree_order(conn, section_id: int, include_drafts: bool) -> l
         "  SELECT cs.id, cs.parent_id, cs.section_number, cs.title, cs.body, cs.ordinance_ref, cs.effective_date, cs.sort_order, sub.depth + 1, sub.path || cs.id "
         "  FROM code_sections cs JOIN sub ON cs.parent_id = sub.id "
         "  WHERE (cs.is_published = TRUE OR %s) AND NOT (cs.id = ANY(sub.path)) AND sub.depth < 32"
-        ") SELECT id, parent_id, section_number, title, body, ordinance_ref, effective_date "
+        ") SELECT id, parent_id, section_number, title, body, ordinance_ref, effective_date, depth "
         "FROM sub ORDER BY sort_order, section_number, id",
         (section_id, include_drafts, include_drafts),
     ).fetchall()
@@ -724,8 +750,9 @@ def get_section_pdf(section_id: int, request: Request):
         elif not child_rows:
             parts.append("<p>Full text available in the official City Code PDF.</p>")
 
-        for c_num, c_title, c_body, c_ord, c_eff in child_rows:
-            parts.append(f"<h2>Sec. {esc(c_num)} — {esc(c_title)}</h2>")
+        for c_num, c_title, c_body, c_ord, c_eff, c_depth in child_rows:
+            htag = f"h{min(6, c_depth + 1)}"
+            parts.append(f"<{htag}>Sec. {esc(c_num)} — {esc(c_title)}</{htag}>")
             if c_ord or c_eff:
                 parts.append(f'<p class="meta"><em>Ordinance: {esc(c_ord or "—")} | Effective: {esc(c_eff or "—")}</em></p>')
             if (c_body or "").strip():
@@ -910,7 +937,8 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
             request=request,
         )
     return {"id": row[0], "section_number": sec_num, "title": title, "parent_id": body.parent_id, "node_type": ntype,
-            "is_published": body.is_published, "updated_at": row[1].isoformat()}
+            "is_published": body.is_published, "updated_at": row[1].isoformat(),
+            "warnings": _image_alt_warnings(body.body)}
 
 
 _SECTION_COLS = (
@@ -1055,7 +1083,9 @@ def update_section(section_id: int, body: SectionPatch, request: Request, user: 
             f"Updated section {section['section_number']}: {section['title']}",
         )
     announce_section_update(section, request)
-    return {k: v for k, v in section.items() if k != "announce"}
+    result = {k: v for k, v in section.items() if k != "announce"}
+    result["warnings"] = _image_alt_warnings(result.get("body"))
+    return result
 
 
 @router.delete("/sections/{section_id}")

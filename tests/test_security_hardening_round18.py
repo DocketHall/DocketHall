@@ -72,8 +72,8 @@ class SecurityAuditRound18StaticGuards(unittest.TestCase):
         self.assertIn(r"blog/rss\.xml", nginx)
 
         codif = self._read("api/app/codification/routes.py")
-        self.assertIn("max_attached_bytes = 100 * 1024 * 1024", codif)
-        self.assertIn("max_attached_pages = 1000", codif)
+        self.assertIn("_MAX_LINKED_PDF_BYTES = 100 * 1024 * 1024", codif)
+        self.assertIn("raw = obj.read(remaining + 1)", codif)
 
     def test_public_query_params_and_permit_urls_hardened(self):
         """Remaining public search/lookup query params must enforce max_length; permit portal URLs must reject control chars."""

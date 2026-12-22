@@ -17,7 +17,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction, useConfirmDialog } from './ConfirmDialog.jsx';
-import { handleTabListKeyDown } from './a11y.js';
+import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from './a11y.js';
 import ModalDialog from './ModalDialog.jsx';
 import { api, formatDateOnly } from './api.js';
 import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, amountToCents, centsToAmount, postPayment, remainingCents } from './billPayments.js';
@@ -26,6 +26,10 @@ import UnappliedPaymentsCard from './UnappliedPaymentsCard.jsx';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
 import Pagination, { usePagination } from './Pagination.jsx';
+import BusyButton from './BusyButton.jsx';
+import FormError from './FormError.jsx';
+import RequiredMark from './RequiredMark.jsx';
+import { usePageTitle } from './pageTitle.js';
 
 const BILLING_TABS = ['ledger', 'create', 'tools', 'reconciliation'];
 
@@ -58,6 +62,7 @@ const EMPTY_FORM = {
 export default function BillingManagePage({ fixedBillType = '', pageTitle = '', pageSubtitle = '', initialTab = '', hideTabs = false, sectionKey = 'billing' }) {
   const showToast = useToast();
   const [tab, setTab] = useUrlTab(sectionKey, BILLING_TABS, 'ledger', initialTab);
+  usePageTitle(hideTabs ? '' : { ledger: 'Bills & Ledger', create: 'Create Bill', tools: 'Import & Late Fees', reconciliation: 'Reconciliation' }[tab]);
   const [bills, setBills] = useState([]);
   const pg = usePagination(bills, 25);
   const [loading, setLoading] = useState(true);
@@ -186,8 +191,10 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [loadBills, loadReconciliation, tab]);
 
+  const [createError, setCreateError] = useState(null);
   const handleCreate = async (e) => {
     e.preventDefault();
+    setCreateError(null);
     setSaving(true);
     try {
       const line_items = lineItemsText
@@ -211,14 +218,16 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
       setTab('ledger');
       await loadBills();
     } catch (err) {
-      showToast(err.message || 'Failed to create bill', 'error');
+      setCreateError(err);
     } finally {
       setSaving(false);
     }
   };
 
+  const [importError, setImportError] = useState(null);
   const handleImportCsv = async (e) => {
     e.preventDefault();
+    setImportError(null);
     const file = csvRef.current?.files?.[0];
     if (!file) return;
     setImporting(true);
@@ -237,14 +246,16 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
       if (csvRef.current) csvRef.current.value = '';
       await loadBills();
     } catch (err) {
-      showToast(err.message || 'CSV import failed', 'error');
+      setImportError(err);
     } finally {
       setImporting(false);
     }
   };
 
+  const [lateFeeError, setLateFeeError] = useState(null);
   const handleApplyLateFees = async (e) => {
     e.preventDefault();
+    setLateFeeError(null);
     setApplyingLateFees(true);
     try {
       const post = (dry_run) => api('/api/payments/bills/apply-late-fees', {
@@ -269,7 +280,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
       showToast(`Applied late fees to ${res.applied} overdue bill(s) (${res.emailed} emailed)`, 'ok');
       await loadBills();
     } catch (err) {
-      showToast(err.message || 'Failed to apply late fees', 'error');
+      setLateFeeError(err);
     } finally {
       setApplyingLateFees(false);
     }
@@ -285,8 +296,10 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
     setRefundReason('');
   };
 
+  const [paymentError, setPaymentError] = useState(null);
   const submitRecordPayment = async (e) => {
     e.preventDefault();
+    setPaymentError(null);
     if (!paymentBill || !payAmount.trim()) return;
     setRecordingPayment(true);
     try {
@@ -315,7 +328,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
       setPaymentBill(null);
       await loadBills();
     } catch (err) {
-      showToast(err.message || 'Failed to save transaction', 'error');
+      setPaymentError(err);
     } finally {
       setRecordingPayment(false);
     }
@@ -390,7 +403,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
   };
 
   return (
-    <section id="section-billing">
+    <section id="section-billing" style={{ minWidth: 0 }}>
       <div style={{ marginBottom: '.85rem' }}>
         <h1 style={{ margin: 0 }}>{pageTitle || 'Utility Bills, Citations & Misc. Fees'}</h1>
         <p className="muted" style={{ margin: '.25rem 0 0' }}>
@@ -400,22 +413,23 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
 
       {!hideTabs && (
         <div className="tabs" role="tablist" aria-label="Billing sections" onKeyDown={handleTabListKeyDown}>
-          <button role="tab" aria-selected={tab === 'ledger'} tabIndex={tab === 'ledger' ? 0 : -1} type="button" className={`btn sm${tab === 'ledger' ? ' active' : ''}`} onClick={() => setTab('ledger')}>
+          <button role="tab" aria-selected={tab === 'ledger'} {...tabAttrs('billing', 'ledger', tab)} tabIndex={tab === 'ledger' ? 0 : -1} type="button" className={`btn sm${tab === 'ledger' ? ' active' : ''}`} onClick={() => setTab('ledger')}>
             Bills &amp; Ledger ({bills.length}{hasMore ? '+' : ''})
           </button>
           {fixedBillType !== 'utility' && (
-            <button role="tab" aria-selected={tab === 'create'} tabIndex={tab === 'create' ? 0 : -1} type="button" className={`btn sm${tab === 'create' ? ' active' : ''}`} onClick={() => setTab('create')}>
+            <button role="tab" aria-selected={tab === 'create'} {...tabAttrs('billing', 'create', tab)} tabIndex={tab === 'create' ? 0 : -1} type="button" className={`btn sm${tab === 'create' ? ' active' : ''}`} onClick={() => setTab('create')}>
               + Create Bill / Fee
             </button>
           )}
-          <button role="tab" aria-selected={tab === 'tools'} tabIndex={tab === 'tools' ? 0 : -1} type="button" className={`btn sm${tab === 'tools' ? ' active' : ''}`} onClick={() => setTab('tools')}>
+          <button role="tab" aria-selected={tab === 'tools'} {...tabAttrs('billing', 'tools', tab)} tabIndex={tab === 'tools' ? 0 : -1} type="button" className={`btn sm${tab === 'tools' ? ' active' : ''}`} onClick={() => setTab('tools')}>
             {fixedBillType === 'utility' ? 'Late Fees' : 'CSV Import & Late Fees'}
           </button>
-          <button role="tab" aria-selected={tab === 'reconciliation'} tabIndex={tab === 'reconciliation' ? 0 : -1} type="button" className={`btn sm${tab === 'reconciliation' ? ' active' : ''}`} onClick={() => setTab('reconciliation')}>
+          <button role="tab" aria-selected={tab === 'reconciliation'} {...tabAttrs('billing', 'reconciliation', tab)} tabIndex={tab === 'reconciliation' ? 0 : -1} type="button" className={`btn sm${tab === 'reconciliation' ? ' active' : ''}`} onClick={() => setTab('reconciliation')}>
             GL &amp; Reconciliation
           </button>
         </div>
       )}
+      <div {...(hideTabs ? {} : tabPanelAttrs('billing', tab))}>
 
       {tab === 'reconciliation' && (
         <div className="card" style={{ display: 'grid', gap: '.85rem' }}>
@@ -489,8 +503,9 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
         <div className="card" style={{ display: 'grid', gap: '1rem' }}>
           {fixedBillType !== 'utility' && (
             <form onSubmit={handleImportCsv} className="row" style={{ alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap' }}>
+              <FormError error={importError} fields={{ file: 'bill-csv-file' }} />
               <div className="field" style={{ flex: 1, minWidth: 240 }}>
-                <label htmlFor="bill-csv-file">Batch Import Utility Bills / Citations (.csv)</label>
+                <label htmlFor="bill-csv-file">Batch Import Utility Bills / Citations (.csv)<RequiredMark /></label>
                 <input id="bill-csv-file" ref={csvRef} type="file" accept=".csv" required />
               </div>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', paddingBottom: '.45rem' }}>
@@ -500,14 +515,15 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
               <a className="btn sm" href="/api/payments/bills/import-template.csv" download="dockethall-bills-import-template.csv">
                 Download Template CSV
               </a>
-              <button type="submit" className="btn sm primary" disabled={importing}>
+              <BusyButton type="submit" className="btn sm primary" busy={importing}>
                 {importing ? 'Importing…' : 'Import CSV'}
-              </button>
+              </BusyButton>
             </form>
           )}
           <ImportErrors errors={importErrors} />
 
           <form onSubmit={handleApplyLateFees} className="row" style={fixedBillType !== 'utility' ? { alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap', borderTop: '1px solid #e2e8f0', paddingTop: '.85rem' } : { alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap' }}>
+            <FormError error={lateFeeError} fields={{ bill_type: 'late-fee-type', flat_fee: 'late-fee-flat' }} />
             {!fixedBillType && (
               <div className="field" style={{ maxWidth: 220 }}>
                 <label htmlFor="late-fee-type">Bill Type *</label>
@@ -518,16 +534,16 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
               </div>
             )}
             <div className="field" style={{ maxWidth: 200 }}>
-              <label htmlFor="late-fee-flat">Overdue Late Fee ($)</label>
+              <label htmlFor="late-fee-flat">Overdue Late Fee ($)<RequiredMark /></label>
               <input id="late-fee-flat" required value={lateFeeFlat} onChange={e => setLateFeeFlat(e.target.value)} />
             </div>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', paddingBottom: '.45rem' }}>
               <input type="checkbox" checked={lateFeeEmails} onChange={e => setLateFeeEmails(e.target.checked)} />
               Email past-due notices
             </label>
-            <button type="submit" className="btn sm" disabled={applyingLateFees}>
+            <BusyButton type="submit" className="btn sm" busy={applyingLateFees}>
               {applyingLateFees ? 'Working…' : 'Apply Late Fees to Overdue Bills'}
-            </button>
+            </BusyButton>
           </form>
         </div>
       )}
@@ -536,6 +552,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
         <div className="card">
           <h2 style={{ marginTop: 0 }}>Create Bill, Citation, or Fee</h2>
           <form onSubmit={handleCreate}>
+            <FormError error={createError} fields={{ bill_type: 'bill-type', reference_number: 'bill-ref', account_number: 'bill-acct', gl_account_code: 'bill-gl', amount_due: 'bill-amt', due_date: 'bill-due', description: 'bill-desc', payer_name: 'bill-name', payer_email: 'bill-email', service_address: 'bill-addr', line_items: 'bill-lines' }} />
             <div className="row" style={{ marginBottom: '.75rem' }}>
               <div className="field" style={{ flex: 1, minWidth: 160 }}>
                 <label htmlFor="bill-type">Type *</label>
@@ -597,9 +614,9 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
                 onChange={e => setLineItemsText(e.target.value)}
               />
             </div>
-            <button type="submit" className="btn primary" disabled={saving}>
+            <BusyButton type="submit" className="btn primary" busy={saving}>
               {saving ? 'Saving…' : 'Create Bill / Citation'}
-            </button>
+            </BusyButton>
           </form>
         </div>
       )}
@@ -732,9 +749,9 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
           {hasMore && (
             <p style={{ margin: '.5rem 0 0' }}>
               Showing the newest {bills.length} bills.{' '}
-              <button type="button" className="btn sm" disabled={loadingMore} onClick={loadOlderBills}>
+              <BusyButton type="button" className="btn sm" busy={loadingMore} onClick={loadOlderBills}>
                 {loadingMore ? 'Loading…' : 'Load older bills'}
-              </button>
+              </BusyButton>
             </p>
           )}
           </>
@@ -760,6 +777,7 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
               {paymentBill.amount_paid ? ` · Paid: ${paymentBill.amount_paid}` : ''}
             </p>
             <form onSubmit={submitRecordPayment} style={{ display: 'grid', gap: '.75rem' }}>
+              <FormError error={paymentError} fields={{ payment_amount: 'pay-modal-amount', refund_amount: 'pay-modal-amount', payment_method: 'pay-modal-method', payment_ref: 'pay-modal-ref', reason: 'pay-modal-reason' }} />
               <div className="field">
                 <label htmlFor="pay-modal-amount">{paymentMode === 'refund' ? 'Refund Amount *' : 'Payment Amount *'}</label>
                 <input id="pay-modal-amount" required value={payAmount} onChange={(e) => setPayAmount(e.target.value)} placeholder="e.g. 75.00" />
@@ -791,16 +809,17 @@ export default function BillingManagePage({ fixedBillType = '', pageTitle = '', 
                 </div>
               )}
               <div className="actions" style={{ justifyContent: 'flex-end', marginTop: '.25rem' }}>
-                <button type="button" className="btn" disabled={recordingPayment} onClick={() => setPaymentBill(null)}>Cancel</button>
-                <button type="submit" className="btn primary" disabled={recordingPayment}>
+                <BusyButton type="button" className="btn" busy={recordingPayment} onClick={() => setPaymentBill(null)}>Cancel</BusyButton>
+                <BusyButton type="submit" className="btn primary" busy={recordingPayment}>
                   {recordingPayment ? 'Saving…' : (paymentMode === 'refund' ? 'Record Refund' : 'Record Payment')}
-                </button>
+                </BusyButton>
               </div>
             </form>
           </div>
         </ModalDialog>
       )}
       {confirmDialog}
+      </div>
     </section>
   );
 }

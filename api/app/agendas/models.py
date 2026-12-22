@@ -44,6 +44,8 @@ class AgendaPatch(BaseModel):
     media_url: str | None = Field(default=None, max_length=2000)
     media_type: Literal["", "video", "audio"] | None = None
     minutes_status: Literal["draft", "approved"] | None = None
+    media_transcript: str | None = Field(default=None, max_length=500000)
+    media_captions_confirmed: bool | None = None
     scheduled_publish_at: str | None = Field(default=None, max_length=64)
 
 
@@ -192,6 +194,7 @@ class AdoptToCodeIn(BaseModel):
 class DocPatch(BaseModel):
     title: str | None = Field(default=None, max_length=500)
     content: str | None = Field(default=None, max_length=200000)
+    alt_text: str | None = Field(default=None, max_length=2000)
     position: int | None = None
     target_item_id: int | None = None
 

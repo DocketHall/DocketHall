@@ -181,7 +181,7 @@ jobs:
           python-version: "3.15"
           cache: pip
           cache-dependency-path: api/requirements*.txt
-      - name: Generate representative PDF/UA-1 documents via WeasyPrint
+      - name: Generate PDF/UA-1 documents with the application's PDF builders
         run: |
           pip install --require-hashes -r api/requirements.txt
           python scripts/generate_pdf_ua_samples.py /tmp/pdf_ua_samples

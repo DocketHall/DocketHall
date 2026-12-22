@@ -19,6 +19,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api, formatDate } from './api.js';
 import { postPayment } from './billPayments.js';
 import { useToast } from './toast.jsx';
+import BusyButton from './BusyButton.jsx';
+import RequiredMark from './RequiredMark.jsx';
+import FormError from './FormError.jsx';
 
 const ITEM_LABELS = {
   bill: 'Bill',
@@ -66,7 +69,7 @@ export default function UnappliedPaymentsCard({ onResolved }) {
       await load();
       onResolved?.();
     } catch (err) {
-      setError(err.message || 'Could not resolve this payment');
+      setError(err);
     } finally {
       setSaving(false);
     }
@@ -129,7 +132,7 @@ export default function UnappliedPaymentsCard({ onResolved }) {
       {resolving && (
         <form onSubmit={submit} style={{ display: 'grid', gap: '.65rem', marginTop: '.85rem', maxWidth: 520 }}>
           <h3 style={{ margin: 0 }}>Resolve {resolving.amount} payment</h3>
-          {error && <div className="error-msg" role="alert">{error}</div>}
+          <FormError error={error} fields={{ reference_number: 'unapplied-ref', note: 'unapplied-note', action: 'unapplied-action' }} />
           <div className="field">
             <label htmlFor="unapplied-action">What was done?</label>
             <select id="unapplied-action" value={form.action} onChange={(e) => setForm({ ...form, action: e.target.value })}>
@@ -140,17 +143,17 @@ export default function UnappliedPaymentsCard({ onResolved }) {
           </div>
           {form.action === 'apply_to_bill' && (
             <div className="field">
-              <label htmlFor="unapplied-ref">Bill reference # *</label>
+              <label htmlFor="unapplied-ref">Bill reference #<RequiredMark /></label>
               <input id="unapplied-ref" required value={form.reference_number} onChange={(e) => setForm({ ...form, reference_number: e.target.value })} />
             </div>
           )}
           <div className="field">
-            <label htmlFor="unapplied-note">Note {form.action === 'other' ? '*' : '(optional)'}</label>
+            <label htmlFor="unapplied-note">Note {form.action === 'other' ? <RequiredMark /> : '(optional)'}</label>
             <input id="unapplied-note" required={form.action === 'other'} maxLength={500} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
           </div>
           <div className="actions">
-            <button type="submit" className="btn primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
-            <button type="button" className="btn" disabled={saving} onClick={() => setResolving(null)}>Cancel</button>
+            <BusyButton type="submit" className="btn primary" busy={saving}>{saving ? 'Saving…' : 'Save'}</BusyButton>
+            <BusyButton type="button" className="btn" busy={saving} onClick={() => setResolving(null)}>Cancel</BusyButton>
           </div>
         </form>
       )}

@@ -16,11 +16,13 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { handleTabListKeyDown } from './a11y.js';
+import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from './a11y.js';
 import { api } from './api.js';
 import ModuleNotificationsCard from './ModuleNotificationsCard.jsx';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
+import BusyButton from './BusyButton.jsx';
+import { usePageTitle } from './pageTitle.js';
 
 const SLA_TABS = ['alerts', 'rules'];
 const SLA_EVENTS = [
@@ -33,6 +35,7 @@ const SLA_EVENTS = [
 
 export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
   const [tab, setTab] = useUrlTab('sla-rules', SLA_TABS, 'alerts', initialTab);
+  usePageTitle({ alerts: 'Overdue Alerts', rules: 'SLA Rules' }[tab]);
   const [rules, setRules] = useState([]);
   const [alertsData, setAlertsData] = useState({ summary: { total: 0, overdue: 0, warning: 0, by_rule: {} }, alerts: [] });
   const [filterSeverity, setFilterSeverity] = useState('all');
@@ -122,10 +125,10 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
           </p>
         </div>
         <div className="actions">
-          <button type="button" className="btn sm" onClick={loadAll} disabled={loading}>Refresh</button>
-          <button type="button" className="btn sm primary" onClick={runDigestNow} disabled={runningDigest}>
+          <BusyButton type="button" className="btn sm" onClick={loadAll} busy={loading}>Refresh</BusyButton>
+          <BusyButton type="button" className="btn sm primary" onClick={runDigestNow} busy={runningDigest}>
             {runningDigest ? 'Sending…' : 'Send Escalation Digest Now'}
-          </button>
+          </BusyButton>
         </div>
       </div>
 
@@ -155,7 +158,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
       </div>
 
       <div className="tabs" role="tablist" aria-label="SLA and escalation sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'alerts'} tabIndex={tab === 'alerts' ? 0 : -1}
+        <button role="tab" aria-selected={tab === 'alerts'} {...tabAttrs('sla', 'alerts', tab)} tabIndex={tab === 'alerts' ? 0 : -1}
           type="button"
           className={`btn sm${tab === 'alerts' ? ' active' : ''}`}
           onClick={() => setTab('alerts')}
@@ -168,10 +171,11 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
             </span>
           )}
         </button>
-        <button role="tab" aria-selected={tab === 'rules'} tabIndex={tab === 'rules' ? 0 : -1} type="button" className={`btn sm${tab === 'rules' ? ' active' : ''}`} onClick={() => setTab('rules')}>
+        <button role="tab" aria-selected={tab === 'rules'} {...tabAttrs('sla', 'rules', tab)} tabIndex={tab === 'rules' ? 0 : -1} type="button" className={`btn sm${tab === 'rules' ? ' active' : ''}`} onClick={() => setTab('rules')}>
           SLA Rules ({rules.length})
         </button>
       </div>
+      <div {...tabPanelAttrs('sla', tab)}>
 
       {tab === 'rules' && (
       <div className="card" style={{ marginBottom: '1rem' }}>
@@ -237,15 +241,15 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
                       />
                       Auto-escalate
                     </label>
-                    <button
+                    <BusyButton
                       type="button"
                       className="btn sm primary"
                       aria-label={`Save ${r.label}`}
-                      disabled={savingKey === r.rule_key}
+                      busy={savingKey === r.rule_key}
                       onClick={() => saveRule(r)}
                     >
                       {savingKey === r.rule_key ? 'Saving…' : 'Save'}
-                    </button>
+                    </BusyButton>
                   </div>
                 </div>
               </section>
@@ -321,6 +325,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
         )}
       </div>
       )}
+      </div>
     </section>
   );
 }

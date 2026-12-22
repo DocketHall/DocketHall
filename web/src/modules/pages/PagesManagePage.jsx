@@ -25,6 +25,11 @@ import { useUrlTab } from '../../core/useUrlTab.js';
 
 const PAGES_TABS = ['pages', 'links'];
 import RichTextEditor from '../../core/RichTextEditor.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import FormError from '../../core/FormError.jsx';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { usePageTitle } from '../../core/pageTitle.js';
 
 const EMPTY_PAGE = {
   title: '',
@@ -44,15 +49,22 @@ const EMPTY_LINK = {
 };
 
 export default function PagesManagePage({ initialTab = '' }) {
+  const keepRef = useKeepFocus();
   const [tab, setTab] = useUrlTab('pages-manage', PAGES_TABS, 'pages', initialTab);
   const [pages, setPages] = useState([]);
   const [links, setLinks] = useState([]);
 
   const [pageForm, setPageForm] = useState({ ...EMPTY_PAGE });
   const [editPageId, setEditPageId] = useState(null);
+  const pageHeadingRef = useViewFocus(editPageId);
+  const [pageError, setPageError] = useState(null);
+  useEffect(() => { setPageError(null); }, [editPageId]);
 
   const [linkForm, setLinkForm] = useState({ ...EMPTY_LINK });
   const [editLinkId, setEditLinkId] = useState(null);
+  const linkHeadingRef = useViewFocus(editLinkId);
+  const [linkError, setLinkError] = useState(null);
+  useEffect(() => { setLinkError(null); }, [editLinkId]);
 
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -84,6 +96,7 @@ export default function PagesManagePage({ initialTab = '' }) {
 
   const savePage = async (e) => {
     e.preventDefault();
+    setPageError(null);
     if (!pageForm.title.trim()) return;
     setBusy(true);
     try {
@@ -100,7 +113,7 @@ export default function PagesManagePage({ initialTab = '' }) {
       setPageForm({ ...EMPTY_PAGE });
       await loadAll();
     } catch (err) {
-      showToast(err.message, 'error');
+      setPageError(err);
     } finally {
       setBusy(false);
     }
@@ -108,6 +121,7 @@ export default function PagesManagePage({ initialTab = '' }) {
 
   const saveLink = async (e) => {
     e.preventDefault();
+    setLinkError(null);
     if (!linkForm.label.trim() || !linkForm.url.trim()) return;
     setBusy(true);
     try {
@@ -123,21 +137,23 @@ export default function PagesManagePage({ initialTab = '' }) {
       setLinkForm({ ...EMPTY_LINK });
       await loadAll();
     } catch (err) {
-      showToast(err.message, 'error');
+      setLinkError(err);
     } finally {
       setBusy(false);
     }
   };
 
+  usePageTitle({ pages: 'Info Pages', links: 'Quick Links' }[tab]);
+
   return (
-    <section id="section-pages-manage">
+    <section ref={keepRef} id="section-pages-manage">
       <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
         <h1 style={{ margin: 0 }}>City Info Pages &amp; Quick Links</h1>
         <div className="actions">
-          <button
+          <BusyButton
             type="button"
             className="btn sm"
-            disabled={busy}
+            busy={busy}
             onClick={async () => {
               setBusy(true);
               try {
@@ -157,7 +173,7 @@ export default function PagesManagePage({ initialTab = '' }) {
             }}
           >
             Seed Legal &amp; Accessibility Templates
-          </button>
+          </BusyButton>
           <a href="/pages" target="_blank" rel="noreferrer" className="btn sm">View Public Pages &amp; Links<span className="sr-only"> (opens in new tab)</span></a>
         </div>
       </div>
@@ -181,11 +197,12 @@ export default function PagesManagePage({ initialTab = '' }) {
       {tab === 'pages' && (
         <>
           <div className="card">
-            <h2>{editPageId ? 'Edit Info Page' : 'Create City Info Page'}</h2>
+            <h2 ref={pageHeadingRef} tabIndex={-1}>{editPageId ? 'Edit Info Page' : 'Create City Info Page'}</h2>
             <form onSubmit={savePage}>
+              <FormError error={pageError} fields={{ title: 'pg-title', category: 'pg-cat', sort_order: 'pg-sort', summary: 'pg-sum', body: 'pg-body' }} />
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 2, minWidth: 220 }}>
-                  <label htmlFor="pg-title">Page Title *</label>
+                  <label htmlFor="pg-title">Page Title (required)</label>
                   <input id="pg-title" required placeholder="e.g. Trash & Recycling, Water Billing" value={pageForm.title} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, title: value })); }} />
                 </div>
                 <div className="field" style={{ flex: 1, minWidth: 160 }}>
@@ -216,9 +233,9 @@ export default function PagesManagePage({ initialTab = '' }) {
                 <span>Published on Public Portal</span>
               </label>
               <div className="actions">
-                <button type="submit" className="btn primary" disabled={busy}>
+                <BusyButton type="submit" className="btn primary" busy={busy}>
                   {busy ? 'Saving…' : (editPageId ? 'Save Page' : 'Publish Page')}
-                </button>
+                </BusyButton>
                 {editPageId && (
                   <button type="button" className="btn" onClick={() => { setEditPageId(null); setPageForm({ ...EMPTY_PAGE }); }}>
                     Cancel
@@ -273,18 +290,19 @@ export default function PagesManagePage({ initialTab = '' }) {
       {tab === 'links' && (
         <>
           <div className="card">
-            <h2>{editLinkId ? 'Edit Quick Link' : 'Add Quick Link'}</h2>
+            <h2 ref={linkHeadingRef} tabIndex={-1}>{editLinkId ? 'Edit Quick Link' : 'Add Quick Link'}</h2>
             <form onSubmit={saveLink}>
+              <FormError error={linkError} fields={{ label: 'ql-lbl', url: 'ql-url', sort_order: 'ql-sort', description: 'ql-desc' }} />
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 1, minWidth: 180 }}>
-                  <label htmlFor="ql-lbl">Button Label *</label>
+                  <label htmlFor="ql-lbl">Button Label (required)</label>
                   <input id="ql-lbl" required placeholder="e.g. Pay Water Bill, Report Streetlight Outage" value={linkForm.label} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, label: value })); }} />
                   {getLinkTextWarnings(linkForm.label, { isStandaloneLabel: true }).map((w) => (
                     <div key={w} className="muted" role="status" style={{ color: '#92400e', fontSize: '.82rem', marginTop: '.25rem' }}>{w}</div>
                   ))}
                 </div>
                 <div className="field" style={{ flex: 2, minWidth: 220 }}>
-                  <label htmlFor="ql-url">Target URL or Portal Path *</label>
+                  <label htmlFor="ql-url">Target URL or Portal Path (required)</label>
                   <input id="ql-url" required placeholder="e.g. /portal, /#permits, or https://..." value={linkForm.url} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, url: value })); }} />
                 </div>
                 <div className="field" style={{ width: 90 }}>
@@ -301,9 +319,9 @@ export default function PagesManagePage({ initialTab = '' }) {
                 <span>Visible on Public Portal</span>
               </label>
               <div className="actions">
-                <button type="submit" className="btn primary" disabled={busy}>
+                <BusyButton type="submit" className="btn primary" busy={busy}>
                   {busy ? 'Saving…' : (editLinkId ? 'Save Link' : 'Add Quick Link')}
-                </button>
+                </BusyButton>
                 {editLinkId && (
                   <button type="button" className="btn" onClick={() => { setEditLinkId(null); setLinkForm({ ...EMPTY_LINK }); }}>
                     Cancel

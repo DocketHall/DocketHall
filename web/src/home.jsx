@@ -16,6 +16,8 @@
  */
 
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import BusyButton from './core/BusyButton.jsx';
+import { setSectionTitle } from './core/pageTitle.js';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
@@ -493,7 +495,7 @@ function PublicHomePage() {
   useEffect(() => {
     const cityTitle = (branding?.city_title || '').trim();
     const baseTitle = cityTitle ? `${cityTitle} - DocketHall` : 'DocketHall — Public Portal';
-    document.title = activeTabHeading ? `${activeTabHeading} — ${baseTitle}` : baseTitle;
+    setSectionTitle(activeTabHeading, baseTitle);
     // Move focus only for navigation, not when branding or headings finish loading.
     if (catalogState === 'loading') return;
     if (lastTabRef.current !== null && lastTabRef.current !== activeTab) {
@@ -538,7 +540,7 @@ function PublicHomePage() {
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || `Failed (${res.status})`);
+      if (!res.ok) throw new Error(formatApiError(data, `Failed (${res.status})`));
       setBranding(data);
       setHomeEditOpen(false);
     } catch (err) {
@@ -1152,9 +1154,9 @@ function PublicHomePage() {
               </div>
               {homeEditErr && <div className="error-msg" role="alert" style={{ marginBottom: '.65rem' }}>{homeEditErr}</div>}
               <div className="actions">
-                <button type="submit" className="btn primary" disabled={homeEditBusy}>
+                <BusyButton type="submit" className="btn primary" busy={homeEditBusy}>
                   {homeEditBusy ? 'Saving…' : 'Save'}
-                </button>
+                </BusyButton>
                 <button type="button" className="btn" onClick={() => setHomeEditOpen(false)}>Cancel</button>
               </div>
             </form>

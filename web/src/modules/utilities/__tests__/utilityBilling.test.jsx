@@ -54,7 +54,7 @@ describe('utility rates', () => {
     serve({ 'GET /api/utilities/settings': () => { if (fail) throw new Error('Server unavailable'); return { water_rate_per_unit: 4.25, late_fee_mode: 'both' }; } });
     show(<UtilityBillingWorkspace initialTab="rates" />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Server unavailable');
-    expect(screen.getByRole('button', { name: /Save Rates/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Save Rates/ })).toHaveAttribute('aria-disabled', 'true');
     fail = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByDisplayValue('4.25')).toBeInTheDocument();
@@ -119,7 +119,7 @@ describe('utility batches', () => {
     });
     show(<UtilityBillingWorkspace initialTab="batch" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Record Payment for bill UTIL-3' }));
-    expect(screen.getByLabelText('Amount ($)')).toHaveValue('1000.00');
+    expect(screen.getByLabelText(/^Amount \(\$\)/)).toHaveValue('1000.00');
     expect(screen.queryByRole('button', { name: 'Record Payment for bill UTIL-4' })).toBeNull();
 
     const input = screen.getByLabelText('Upload meter readings CSV file');

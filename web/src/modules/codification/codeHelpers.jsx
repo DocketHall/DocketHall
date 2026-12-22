@@ -352,7 +352,7 @@ export function LinkedCodeBody({ text, sectionMap, currentSectionId, onSelectSec
             <img
               key={`img-${idx}`}
               src={m[2].trim()}
-              alt={m[1].trim() || 'City Code figure'}
+              alt={m[1].trim()}
               style={{ maxWidth: '100%', maxHeight: '480px', borderRadius: 6, border: '1px solid #cbd5e1', display: 'block', margin: '0.5rem 0' }}
             />
           );
@@ -374,9 +374,17 @@ export function StructuredCodeBody({
   onSelectSection,
   query = '',
   onCopyAnchor,
+  tableContext = '',
 }) {
   const blocks = parseStructuredCodeBody(text);
   if (!blocks.length) return null;
+  // Each table needs its own name: the line that introduces it, else the section and its position.
+  const tables = blocks.filter((b) => b.type === 'table');
+  const tableName = (blk) => {
+    if (blk.caption) return blk.caption;
+    const base = tableContext ? `Table in ${tableContext}` : 'City code table';
+    return tables.length > 1 ? `${base}, ${tables.indexOf(blk) + 1} of ${tables.length}` : base;
+  };
   return (
     <div className="code-lib-body">
       {blocks.map((blk, idx) => {
@@ -405,12 +413,14 @@ export function StructuredCodeBody({
           return (
             <div key={idx} id={blk.id} className="code-lib-subsection">
               <div className="code-lib-subsection-head">
-                <strong className="code-lib-sub-num">
-                  <HighlightText text={blk.number} query={query} />
-                </strong>{' '}
-                <strong className="code-lib-sub-title">
-                  <HighlightText text={blk.heading} query={query} />
-                </strong>
+                <h3 style={{ display: 'inline', margin: 0, fontSize: 'inherit' }}>
+                  <strong className="code-lib-sub-num">
+                    <HighlightText text={blk.number} query={query} />
+                  </strong>{' '}
+                  <strong className="code-lib-sub-title">
+                    <HighlightText text={blk.heading} query={query} />
+                  </strong>
+                </h3>
                 {onCopyAnchor && (
                   <button
                     type="button"
@@ -442,7 +452,7 @@ export function StructuredCodeBody({
             <figure key={idx} className="code-lib-figure" style={{ margin: '0.85rem 0', textAlign: 'center' }}>
               <img
                 src={blk.url}
-                alt={blk.alt || 'City Code figure'}
+                alt={blk.alt || ''}
                 style={{ maxWidth: '100%', maxHeight: '520px', borderRadius: 6, border: '1px solid #cbd5e1' }}
               />
               {blk.caption && (
@@ -460,10 +470,10 @@ export function StructuredCodeBody({
               className="code-lib-table-wrap"
               tabIndex={0}
               role="region"
-              aria-label="Scrollable city code table"
+              aria-label={`${tableName(blk)} (scrollable)`}
               style={{ overflowX: 'auto', margin: '0.65rem 0 0.9rem' }}
             >
-              <table aria-label="City code data"
+              <table aria-label={tableName(blk)}
                 className="code-lib-table"
                 style={{
                   width: '100%',

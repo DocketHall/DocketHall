@@ -17,6 +17,12 @@
 
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { announce } from '../core/announce.js';
+import BusyButton from '../core/BusyButton.jsx';
+import FormError from '../core/FormError.jsx';
+import { usePageTitle } from '../core/pageTitle.js';
+import RequestAccessibleVersionButton from '../core/RequestAccessibleVersionButton.jsx';
+import { countFound, useResultAnnouncement } from './useResultAnnouncement.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import { LoadError, LoadMore } from '../modules/records/shared/ListStatus.jsx';
@@ -41,6 +47,8 @@ export function DirectoryPublicTab({ features = {} }) {
   });
   const data = { contacts: [], faqs: [], resources: [], boards: [], locations: [], ...directory.data };
 
+  const entryCount = data.contacts.length + data.faqs.length + data.resources.length + data.boards.length + data.locations.length;
+  useResultAnnouncement(`${q}|${resourceCat}`, directory.loading ? null : countFound(entryCount, 'directory entry', 'directory entries'));
   const elected = data.contacts.filter((c) => c.is_elected);
   const staff = data.contacts.filter((c) => !c.is_elected);
   const resourceCategories = Array.from(new Set(data.resources.map((r) => r.category).filter(Boolean)));
@@ -108,26 +116,26 @@ export function DirectoryPublicTab({ features = {} }) {
             {showContacts && elected.length > 0 && (
               <div>
                 <h2 style={{ margin: '0 0 .5rem', fontSize: '1.05rem' }}>City Council &amp; Elected Officials</h2>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '.65rem' }}>
+                <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 230px), 1fr))', gap: '.65rem' }}>
                   {elected.map((c) => (
-                    <div key={c.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', background: '#f8fafc' }}>
-                      <strong>{c.name}</strong>
+                    <li key={c.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', background: '#f8fafc' }}>
+                      <h3 style={{ margin: 0, fontSize: '1rem', display: 'inline' }}>{c.name}</h3>
                       {c.title_role && <div className="muted" style={{ fontSize: '.85rem' }}>{c.title_role}</div>}
                       {c.email && <div style={{ fontSize: '.84rem', marginTop: 4 }}><a href={`mailto:${c.email}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 24 }}>{c.email}</a></div>}
                       {c.phone && <div style={{ fontSize: '.84rem', marginTop: 2 }}><a href={`tel:${c.phone}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 24 }}>{c.phone}</a></div>}
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </div>
             )}
 
             {showContacts && staff.length > 0 && (
               <div>
                 <h2 style={{ margin: '0 0 .5rem', fontSize: '1.05rem' }}>City Staff &amp; Departments</h2>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '.65rem' }}>
+                <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 230px), 1fr))', gap: '.65rem' }}>
                   {staff.map((c) => (
-                    <div key={c.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', background: '#fff' }}>
-                      <strong>{c.name}</strong>
+                    <li key={c.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', background: '#fff' }}>
+                      <h3 style={{ margin: 0, fontSize: '1rem', display: 'inline' }}>{c.name}</h3>
                       {(c.title_role || c.department) && (
                         <div className="muted" style={{ fontSize: '.85rem' }}>
                           {[c.title_role, c.department].filter(Boolean).join(' · ')}
@@ -136,16 +144,16 @@ export function DirectoryPublicTab({ features = {} }) {
                       {c.email && <div style={{ fontSize: '.84rem', marginTop: 4 }}><a href={`mailto:${c.email}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 24 }}>{c.email}</a></div>}
                       {c.phone && <div style={{ fontSize: '.84rem', marginTop: 2 }}><a href={`tel:${c.phone}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 24 }}>{c.phone}</a></div>}
                       {c.office_hours && <div className="muted" style={{ fontSize: '.8rem', marginTop: 2 }}>Hours: {c.office_hours}</div>}
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </div>
             )}
 
             {showResources && (data.resources.length > 0 || resourceCat) && (
               <div>
                 <div className="between" style={{ marginBottom: '.5rem', flexWrap: 'wrap', gap: '.5rem' }}>
-                  <h3 style={{ margin: 0, fontSize: '1rem' }}>Local Business &amp; Community Resource Directory</h3>
+                  <h2 style={{ margin: 0, fontSize: '1rem' }}>Local Business &amp; Community Resource Directory</h2>
                   {(resourceCategories.length > 1 || resourceCat) && (
                     <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
                       <button
@@ -173,9 +181,9 @@ export function DirectoryPublicTab({ features = {} }) {
                 {data.resources.length === 0 ? (
                   <p className="muted">No matching resources in this category.</p>
                 ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '.65rem' }}>
+                  <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '.65rem' }}>
                     {data.resources.map((r) => (
-                      <div
+                      <li
                         key={r.id}
                         style={{
                           border: r.is_featured ? '1.5px solid #0891b2' : '1px solid #e2e8f0',
@@ -185,7 +193,7 @@ export function DirectoryPublicTab({ features = {} }) {
                         }}
                       >
                         <div className="between" style={{ gap: '.4rem', alignItems: 'flex-start' }}>
-                          <strong>{r.name}</strong>
+                          <h3 style={{ margin: 0, fontSize: '1rem', display: 'inline' }}>{r.name}</h3>
                           <span className="badge draft" style={{ fontSize: '.72rem' }}>{r.category}</span>
                         </div>
                         {r.description && (
@@ -198,21 +206,21 @@ export function DirectoryPublicTab({ features = {} }) {
                           {r.email && <a href={`mailto:${r.email}`}>{r.email}</a>}
                           {safeHttpUrl(r.website_url) && <a href={safeHttpUrl(r.website_url)} target="_blank" rel="noreferrer">Visit Website <span aria-hidden="true">↗</span><span className="sr-only"> for {r.name} (opens in new tab)</span></a>}
                         </div>
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
               </div>
             )}
 
             {showLocations && data.locations.length > 0 && (
               <div>
-                <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>City Locations, Parks &amp; Trails</h3>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '.65rem' }}>
+                <h2 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>City Locations, Parks &amp; Trails</h2>
+                <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '.65rem' }}>
                   {data.locations.map((loc) => (
-                    <div key={loc.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.8rem', background: '#fff' }}>
+                    <li key={loc.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.8rem', background: '#fff' }}>
                       <div className="between" style={{ gap: '.4rem', alignItems: 'flex-start' }}>
-                        <strong>{loc.name}</strong>
+                        <h3 style={{ margin: 0, fontSize: '1rem', display: 'inline' }}>{loc.name}</h3>
                         <span className="badge draft" style={{ fontSize: '.72rem' }}>{loc.category}</span>
                       </div>
                       {loc.description && <p style={{ margin: '.35rem 0 .4rem', fontSize: '.86rem', color: '#334e68' }}>{loc.description}</p>}
@@ -228,20 +236,20 @@ export function DirectoryPublicTab({ features = {} }) {
                           <span className="sr-only"> for {loc.name} (opens in new tab)</span></a>
                         )}
                       </div>
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </div>
             )}
 
             {showBoards && data.boards.length > 0 && (
               <div>
-                <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Boards &amp; Commissions</h3>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '.65rem' }}>
+                <h2 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Boards &amp; Commissions</h2>
+                <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))', gap: '.65rem' }}>
                   {data.boards.map((b) => (
-                    <div key={b.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', background: b.is_vacant ? '#fffbeb' : '#fff' }}>
+                    <li key={b.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', background: b.is_vacant ? '#fffbeb' : '#fff' }}>
                       <div className="between" style={{ gap: '.4rem' }}>
-                        <strong>{b.board_name}</strong>
+                        <h3 style={{ margin: 0, fontSize: '1rem', display: 'inline' }}>{b.board_name}</h3>
                         {b.is_vacant && <span className="badge draft">Vacant Seat</span>}
                       </div>
                       {b.seat_name && <div className="muted" style={{ fontSize: '.84rem' }}>{b.seat_name}</div>}
@@ -249,21 +257,21 @@ export function DirectoryPublicTab({ features = {} }) {
                       {(b.term_start || b.term_end) && (
                         <div className="muted" style={{ fontSize: '.78rem', marginTop: 2 }}>Term: {b.term_start || '—'} – {b.term_end || '—'}</div>
                       )}
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </div>
             )}
 
             {showFaqs && faqGroups.length > 0 && (
               <div>
-                <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Frequently Asked Questions</h3>
+                <h2 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Frequently Asked Questions</h2>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '.65rem' }}>
                   {faqGroups.map((grp) => (
                     <div key={grp.category} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', background: '#fff' }}>
-                      <h4 style={{ margin: '0 0 .4rem', fontSize: '.8rem', fontWeight: 700, textTransform: 'uppercase', color: '#475569' }}>
+                      <h3 style={{ margin: '0 0 .4rem', fontSize: '.8rem', fontWeight: 700, textTransform: 'uppercase', color: '#475569' }}>
                         {grp.category}
-                      </h4>
+                      </h3>
                       {grp.items.map((fq) => (
                         <details key={fq.id} style={{ borderTop: '1px solid #f1f5f9', padding: '.4rem 0' }}>
                           <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: '.92rem' }}>{fq.question}</summary>
@@ -289,6 +297,7 @@ export function DirectoryPublicTab({ features = {} }) {
 export function NoticesPublicTab({ me = null, features = {}, initialItemId = '', onItemChange }) {
   const initialContact = loadKnownContact(me);
   const [companionIds, setCompanionIds] = useState(() => new Set());
+  const [updatingIds, setUpdatingIds] = useState(() => new Set());
   const [cat, setCat] = useState('');
   const [q, setQ] = useState('');
   const [expandedId, setExpandedId] = useState(() => (initialItemId ? Number(initialItemId) || null : null));
@@ -306,7 +315,7 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
     }
   }, [me?.email]);
   const [respMsg, setRespMsg] = useState('');
-  const [respErr, setRespErr] = useState('');
+  const [respErr, setRespErr] = useState(null);
   const [responding, setResponding] = useState(false);
 
   const loadPage = useCallback(async (offset) => {
@@ -320,11 +329,16 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
   }, [cat, q]);
   const list = usePagedList(loadPage, { pageSize: NOTICES_PAGE_SIZE, delay: q ? 150 : 0 });
   const { items } = list;
+  useResultAnnouncement(`${cat}|${q}`, list.loading ? null : countFound(items.length, 'notice'));
+  usePageTitle(items.find((n) => n.id === expandedId)?.title);
 
   useEffect(() => {
     fetch('/api/pdf/public/companions?source_type=notice')
       .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((d) => setCompanionIds(new Set((d.items || []).map((c) => Number(c.source_id)))))
+      .then((d) => {
+        setCompanionIds(new Set((d.items || []).map((c) => Number(c.source_id))));
+        setUpdatingIds(new Set((d.updating || []).map((c) => Number(c.source_id))));
+      })
       .catch(() => setCompanionIds(new Set()));
   }, []);
 
@@ -394,9 +408,12 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
                       {n.deadline_at ? ` · Deadline: ${n.deadline_at}` : ''}
                     </span>
                   </div>
-                  <h3 style={{ margin: '0 0 .3rem', fontSize: '1.05rem' }}>{n.title}</h3>
+                  <h2 style={{ margin: '0 0 .3rem', fontSize: '1.05rem' }}>{n.title}</h2>
                   {n.summary && <p style={{ margin: '0 0 .45rem', color: '#334e68', fontSize: '.92rem' }}>{n.summary}</p>}
-                  {(n.body || n.contact_info || n.attachment_url || companionIds.has(n.id)) && (
+                  {n.attachment_url && n.attachment_alt && (
+                    <p className="muted" style={{ margin: '0 0 .45rem', fontSize: '.85rem' }}>Attached picture: {n.attachment_alt}</p>
+                  )}
+                  {(n.body || n.contact_info || n.attachment_url || companionIds.has(n.id) || updatingIds.has(n.id)) && (
                     <div>
                       <button
                         type="button"
@@ -433,6 +450,9 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
                           Accessible HTML
                         <span className="sr-only"> for {n.title} (opens in new tab)</span></a>
                       )}
+                      {updatingIds.has(n.id) && (
+                        <span className="muted" style={{ marginLeft: '.4rem', fontSize: '.82rem' }}>Accessible version being updated</span>
+                      )}
                       {(n.category === 'job' || n.category === 'bid') && (
                         <button
                           type="button"
@@ -442,7 +462,7 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
                           style={{ marginLeft: '.4rem' }}
                           onClick={() => {
                             setRespMsg('');
-                            setRespErr('');
+                            setRespErr(null);
                             setRespondId(respondId === n.id ? null : n.id);
                           }}
                         >
@@ -456,7 +476,7 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
                             e.preventDefault();
                             if (responding) return;
                             setRespMsg('');
-                            setRespErr('');
+                            setRespErr(null);
                             setResponding(true);
                             try {
                               await publicFetch(`/api/notices/public/${n.id}/respond`, { body: respForm, fallback: 'Submission failed' });
@@ -467,9 +487,11 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
                                 organization: respForm.organization,
                               });
                               setRespForm((f) => ({ ...f, cover_note: '' }));
-                              setRespMsg(n.category === 'job' ? 'Application submitted!' : 'Plan-holder registration recorded!');
+                              const thanks = n.category === 'job' ? 'Application submitted!' : 'Plan-holder registration recorded!';
+                              setRespMsg(thanks);
+                              announce(thanks);
                             } catch (err2) {
-                              setRespErr(err2.message || 'Submission failed');
+                              setRespErr(err2.message ? err2 : 'Submission failed');
                             } finally {
                               setResponding(false);
                             }
@@ -477,20 +499,45 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
                         >
                           <strong>{n.category === 'job' ? 'Online Job Application' : 'Vendor / Plan-Holder Registration'}</strong>
                           <div className="row" style={{ gap: '.5rem' }}>
-                            <input required autoComplete="name" aria-label="Full name" placeholder="Full Name *" value={respForm.applicant_name} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_name: value })); }} style={{ flex: 1 }} />
-                            <input type="email" autoComplete="email" aria-label="Email address" placeholder="Email" value={respForm.applicant_email} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_email: value })); }} style={{ flex: 1 }} />
-                            <input type="tel" autoComplete="tel" aria-label="Phone number" placeholder="Phone" value={respForm.applicant_phone} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_phone: value })); }} style={{ flex: 1 }} />
+                            <label style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
+                              <span>Full Name *</span>
+                              <input name="applicant_name" required autoComplete="name" value={respForm.applicant_name} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_name: value })); }} />
+                            </label>
+                            <label style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
+                              <span>Email</span>
+                              <input name="applicant_email" type="email" autoComplete="email" value={respForm.applicant_email} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_email: value })); }} />
+                            </label>
+                            <label style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
+                              <span>Phone</span>
+                              <input name="applicant_phone" type="tel" autoComplete="tel" value={respForm.applicant_phone} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_phone: value })); }} />
+                            </label>
                           </div>
                           {n.category === 'bid' && (
-                            <input autoComplete="organization" aria-label="Company or organization" placeholder="Company / Organization" value={respForm.organization} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, organization: value })); }} />
+                            <label>
+                              <span>Company / Organization</span>
+                              <input name="organization" autoComplete="organization" value={respForm.organization} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, organization: value })); }} />
+                            </label>
                           )}
-                          <textarea rows={2} aria-label={n.category === 'job' ? 'Qualifications or cover note' : 'Notes or trade categories'} placeholder={n.category === 'job' ? 'Qualifications / cover note…' : 'Notes or trade categories…'} value={respForm.cover_note} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, cover_note: value })); }} />
+                          <label>
+                            <span>{n.category === 'job' ? 'Qualifications or cover note' : 'Notes or trade categories'}</span>
+                            <textarea name="cover_note" rows={2} value={respForm.cover_note} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, cover_note: value })); }} />
+                          </label>
                           <div className="actions">
-                            <button type="submit" className="btn sm primary" disabled={responding}>{responding ? 'Submitting…' : 'Submit'}</button>
-                            {respMsg && <span role="status" className="muted" style={{ fontSize: '.86rem' }}>{respMsg}</span>}
+                            <BusyButton type="submit" className="btn sm primary" busy={responding}>{responding ? 'Submitting…' : 'Submit'}</BusyButton>
+                            {respMsg && <span className="muted" style={{ fontSize: '.86rem' }}>{respMsg}</span>}
                           </div>
-                          {respErr && <div className="error-msg" role="alert">{respErr}</div>}
+                          <FormError error={respErr} />
                         </form>
+                      )}
+                      {(n.attachment_url || companionIds.has(n.id) || updatingIds.has(n.id)) && (
+                        <span style={{ marginLeft: '.4rem' }}>
+                          <RequestAccessibleVersionButton
+                            documentTitle={n.title}
+                            documentUrl={`/notices/${n.id}`}
+                            sourceType="notice"
+                            sourceId={n.id}
+                          />
+                        </span>
                       )}
                       {isOpen && (
                         <div style={{ marginTop: '.65rem', paddingTop: '.6rem', borderTop: '1px solid #e2e8f0', fontSize: '.9rem', lineHeight: 1.55 }}>

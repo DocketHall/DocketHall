@@ -40,7 +40,7 @@ This checklist covers **every page, route, tab, modal, drawer, and React-constru
 - [ ] **Forgot Password & Reset Token View (`/?reset=<token>`):** Verify form fields, validation errors, and keyboard submission.
 
 ### 1.3 Floating & Embedded AI Assistant (`PublicAiAssistant`)
-- [x] **Floating Drawer ("Ask City Hall"):** Open with keyboard, verify `role="dialog"` / focus moves into drawer, submit a question, verify streaming/markdown response and table scroll regions, press `Escape` to close and restore focus.
+- [ ] **Floating Drawer ("Ask City Hall"):** Open with keyboard, verify `role="dialog"` / focus moves into drawer, submit a question, verify streaming/markdown response and table scroll regions, press `Escape` to close and restore focus. *(Unchecked 2026-12-21: review found failures; code fixed, needs re-verification.)*
 - [x] **Embedded Tab (`/assistant`):** Navigate to AI Assistant tab and verify all controls work without a modal trap.
 
 ### 1.4 Public Tabs & React-Constructed Nested Views (on `/`)
@@ -59,8 +59,8 @@ Each of these is rendered dynamically in React via tab selection or direct URL (
 - [ ] **Calendar & Programs (`/calendar` — `CalendarPublicTab` & `ProgramsPublicSection`):**
   - [ ] Switch between **Calendar Events**, **Reserve Facility** form, and **Programs** (select a program → React-constructed registration form heading receives focus).
 - [x] **Notices (`/notices` — `NoticesPublicTab`):** Browse notices list → click a notice to open **React-constructed Notice Detail view** and navigate back.
-- [x] **Blog / News (`/blog` — `BlogPublicTab`):** Filter by category, search posts → open a post (**React-constructed Post Detail view**) → submit a comment (if enabled).
-- [x] **Gallery (`/gallery` — `GalleryPublicTab`):** Browse albums → open an album (**React-constructed Album Detail view**) → open a photo (**React-constructed Photo Lightbox modal**), test Next/Prev/Close (`Escape`).
+- [ ] **Blog / News (`/blog` — `BlogPublicTab`):** Filter by category, search posts → open a post (**React-constructed Post Detail view**) → submit a comment (if enabled). *(Unchecked 2026-12-21: review found failures; code fixed, needs re-verification.)*
+- [ ] **Gallery (`/gallery` — `GalleryPublicTab`):** Browse albums → open an album (**React-constructed Album Detail view**) → open a photo (**React-constructed Photo Lightbox modal**), test Next/Prev/Close (`Escape`). *(Unchecked 2026-12-21: review found failures; code fixed, needs re-verification.)*
 - [x] **Directory (`/directory` — `DirectoryPublicTab`):** Switch sub-views (Contacts, Resources, Boards & Commissions, Locations, FAQs) and search/expand items.
 - [x] **Forms (`/forms` — `FormsPublicTab`):** Browse forms list → select a form (**React-constructed Active Form view**, verify `#pub-active-form-title` receives focus) → fill custom fields and submit.
 - [x] **Pages (`/pages` — `PagesPublicTab`):** Browse custom CMS pages → open a page (**React-constructed Page Reader view**).
@@ -237,10 +237,10 @@ Automated tools (`axe-core`, Vitest, static checks) catch roughly 30–40% of is
 - [ ] **1.4.1 Use of Color (A):**
   - [ ] Color is never the *only* indicator for status badges (`Pending`, `Approved`, `Overdue`), required fields, form errors, calendar event types (`CalendarPublicTab`), or chart series (`PermitsReportsPage`) — each pairs color with text, an icon, or a pattern.
 - [x] **1.4.3 Contrast (Minimum) (AA):**
-  - [x] Text and placeholders achieve **≥ 4.5:1** (normal text) and **≥ 3:1** (large text ≥ 18pt / 14pt bold), including text over **Hero Images** on `/` and custom **Theme** colors configured in `GeneralPrefsPage`.
+  - [ ] Text and placeholders achieve **≥ 4.5:1** (normal text) and **≥ 3:1** (large text ≥ 18pt / 14pt bold), including text over **Hero Images** on `/` and custom **Theme** colors configured in `GeneralPrefsPage`. *(Unchecked 2026-12-21: review found failures; code fixed, needs re-verification.)*
 - [ ] **1.4.4 Resize Text (AA) & 1.4.10 Reflow (AA — *WCAG 2.1*):**
   - [x] At **320px CSS width** (or 1280px at **400% zoom**) and **200% text zoom**, verify **zero horizontal page-level scroll** across `/`, `/portal`, `/code`, and `/app` forms.
-  - [x] Grid form inputs (`.input`, `ParcelAutocompleteInput`, and **Linked Permits → Relationship `<select>`** in `PermitDetailWorkspace`) are not clipped and placeholders/selected values remain readable.
+  - [ ] Grid form inputs (`.input`, `ParcelAutocompleteInput`, and **Linked Permits → Relationship `<select>`** in `PermitDetailWorkspace`) are not clipped and placeholders/selected values remain readable. *(Unchecked 2026-12-21: review found failures; code fixed, needs re-verification.)*
 - [ ] **1.4.5 Images of Text (AA):**
   - [ ] No rasterized images of text are used where real styled text can be rendered (city logos exempt).
 - [ ] **1.4.11 Non-text Contrast (AA — *WCAG 2.1*):**
@@ -271,7 +271,7 @@ Automated tools (`axe-core`, Vitest, static checks) catch roughly 30–40% of is
   - [x] Skip link works on `/`, `/portal`, `/code`, and `/app`.
   - [x] Landmark regions (`<header>`, `<nav>`, `<main>`, `<footer>`, `<aside>`) are uniquely labeled when multiple exist (e.g., sidebar nav vs. breadcrumb nav vs. pagination nav).
 - [x] **2.4.2 Page Titled (A):**
-  - [x] `document.title` updates uniquely and descriptively on every route and tab change (`/agendas`, `/app/permits-review/<id>`, `/code`, etc.).
+  - [ ] `document.title` updates uniquely and descriptively on every route and tab change (`/agendas`, `/app/permits-review/<id>`, `/code`, etc.). *(Unchecked 2026-12-21: review found failures; code fixed, needs re-verification.)*
 - [ ] **2.4.3 Focus Order (A):**
   - [ ] Focus moves logically on route transitions (e.g., `#pub-active-form-title` in `FormsPublicTab`, Agenda Detail heading, Back buttons returning focus to list triggers) and inside all modals/drawers.
 - [ ] **2.4.4 Link Purpose (In Context) (A):**
@@ -281,7 +281,7 @@ Automated tools (`axe-core`, Vitest, static checks) catch roughly 30–40% of is
 - [ ] **2.4.6 Headings and Labels (AA):**
   - [ ] Every section heading and form `<label>` clearly describes its topic or expected input (avoid generic labels like `"Value"` or `"Input"` without context).
 - [x] **2.4.7 Focus Visible (AA) & *(WCAG 2.2 Bonus: 2.4.11 Focus Not Obscured)*:**
-  - [x] Focus rings are clearly visible on all controls in both default and custom themes.
+  - [ ] Focus rings are clearly visible on all controls in both default and custom themes. *(Unchecked 2026-12-21: review found failures; code fixed, needs re-verification.)*
   - [x] Tabbing through sticky headers, footers, and scrollable containers never hides the focused element behind a sticky header/banner or clips it via `overflow: hidden`.
   - [x] **Toast vs. Floating "Ask City Hall" Overlap:** Toast notifications do not cover or get covered by the floating "Ask City Hall" button (desktop & mobile), and the dismiss button remains clickable/focusable.
 

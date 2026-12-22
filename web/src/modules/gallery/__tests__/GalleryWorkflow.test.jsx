@@ -41,7 +41,7 @@ describe('Photo Gallery workflow & Blog photo picker', () => {
       expect(screen.getByText(/Albums \(0\)/i)).toBeInTheDocument();
     });
 
-    fireEvent.change(screen.getByLabelText(/Album Title \*/i), {
+    fireEvent.change(screen.getByLabelText(/Album Title \(required\)/i), {
       target: { value: 'Parks & Trails' },
     });
     fireEvent.click(screen.getByRole('button', { name: /\+ Create Album/i }));

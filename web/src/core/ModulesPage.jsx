@@ -20,6 +20,8 @@ import { api } from './api.js';
 import { confirmAction } from './ConfirmDialog.jsx';
 import ServiceIcon from './ServiceIcon.jsx';
 import { useToast } from './toast.jsx';
+import BusyButton from './BusyButton.jsx';
+import FormError from './FormError.jsx';
 
 export default function ModulesPage({ onModulesChanged }) {
   const [modules, setModules] = useState([]);
@@ -28,6 +30,7 @@ export default function ModulesPage({ onModulesChanged }) {
   const [busyIds, setBusyIds] = useState(() => new Set());
   const [loadError, setLoadError] = useState('');
   const [busyPreset, setBusyPreset] = useState('');
+  const [saveError, setSaveError] = useState(null);
   const showToast = useToast();
 
   const loadAll = useCallback(async () => {
@@ -73,6 +76,7 @@ export default function ModulesPage({ onModulesChanged }) {
       danger: true,
     }))) return;
     setBusy(mod.id, true);
+    setSaveError(null);
     try {
       const updated = await api(`/api/modules/admin/${mod.id}`, {
         method: 'PATCH',
@@ -82,7 +86,7 @@ export default function ModulesPage({ onModulesChanged }) {
       showToast(`${mod.name} ${!mod.enabled ? 'enabled' : 'disabled'}`, 'ok');
       await onModulesChanged?.();
     } catch (err) {
-      showToast(err.message, 'error');
+      setSaveError(new Error(`${mod.name} was not changed. ${err.message}`));
     } finally {
       setBusy(mod.id, false);
     }
@@ -91,6 +95,7 @@ export default function ModulesPage({ onModulesChanged }) {
   const handleFeatureToggle = async (mod, feat) => {
     const key = `${mod.id}:${feat.key}`;
     setBusy(key, true);
+    setSaveError(null);
     try {
       const updated = await api(`/api/modules/admin/${mod.id}`, {
         method: 'PATCH',
@@ -106,7 +111,7 @@ export default function ModulesPage({ onModulesChanged }) {
       showToast(`${feat.label} ${!feat.enabled ? 'enabled' : 'disabled'}`, 'ok');
       await onModulesChanged?.();
     } catch (err) {
-      showToast(err.message, 'error');
+      setSaveError(new Error(`${feat.label} was not changed. ${err.message}`));
     } finally {
       setBusy(key, false);
     }
@@ -120,6 +125,7 @@ export default function ModulesPage({ onModulesChanged }) {
       danger: true,
     }))) return;
     setBusyPreset(preset.id);
+    setSaveError(null);
     try {
       const updated = await api('/api/modules/admin/preset', {
         method: 'POST',
@@ -129,7 +135,7 @@ export default function ModulesPage({ onModulesChanged }) {
       showToast(`Applied "${preset.label}" profile`, 'ok');
       await onModulesChanged?.();
     } catch (err) {
-      showToast(err.message, 'error');
+      setSaveError(new Error(`"${preset.label}" was not applied. ${err.message}`));
     } finally {
       setBusyPreset('');
     }
@@ -138,6 +144,7 @@ export default function ModulesPage({ onModulesChanged }) {
   return (
     <section id="section-modules">
       <h1>Manage Modules</h1>
+      <FormError error={saveError} />
       {loadError && (
         <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
           {loadError} <button type="button" className="btn sm" onClick={reload}>Try again</button>
@@ -171,14 +178,14 @@ export default function ModulesPage({ onModulesChanged }) {
                     {p.enabled_modules.length} modules active
                   </div>
                 </div>
-                <button
+                <BusyButton
                   type="button"
                   className="btn sm primary"
-                  disabled={!!busyPreset}
+                  busy={!!busyPreset}
                   onClick={() => handleApplyPreset(p)}
                 >
                   {busyPreset === p.id ? 'Applying…' : `Apply ${p.label}`}
-                </button>
+                </BusyButton>
               </div>
             ))}
           </div>
@@ -240,15 +247,15 @@ export default function ModulesPage({ onModulesChanged }) {
                       </span>
                     </td>
                     <td data-label="Action">
-                      <button
+                      <BusyButton
                         type="button"
                         className={`btn sm${m.enabled ? ' danger' : ' primary'}`}
                         aria-label={`${m.enabled ? 'Disable' : 'Enable'} ${m.name}`}
-                        disabled={busyIds.has(m.id)}
+                        busy={busyIds.has(m.id)}
                         onClick={() => handleToggle(m)}
                       >
                         {m.enabled ? 'Disable' : 'Enable'}
-                      </button>
+                      </BusyButton>
                     </td>
                   </tr>
                   {isOpen && feats.length > 0 && (

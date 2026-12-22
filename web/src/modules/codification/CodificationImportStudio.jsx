@@ -23,6 +23,7 @@ import { useToast } from '../../core/toast.jsx';
 import ImportProblems from './ImportProblems.jsx';
 import { emptySyncResult, syncLinkedPdfs } from './linkedPdfSync.js';
 import { PreviewTreeNode } from './SectionEditor.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
 
 // A batch is one request, and the web server refuses bodies over 100 MB
 const MAX_BATCH_FILES = 3;
@@ -620,12 +621,12 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
                 onChange={queueFromInput}
               />
               <div className="actions" style={{ justifyContent: 'center' }}>
-                <button type="button" className="btn sm" disabled={importBusy} onClick={() => document.getElementById('codification-bulk-files')?.click()}>
+                <BusyButton type="button" className="btn sm" busy={importBusy} onClick={() => document.getElementById('codification-bulk-files')?.click()}>
                   Select PDF / .zip Files
-                </button>
-                <button type="button" className="btn sm" disabled={importBusy} onClick={() => document.getElementById('codification-bulk-folder')?.click()}>
+                </BusyButton>
+                <BusyButton type="button" className="btn sm" busy={importBusy} onClick={() => document.getElementById('codification-bulk-folder')?.click()}>
                   Select Folder
-                </button>
+                </BusyButton>
               </div>
             </div>
 
@@ -637,15 +638,15 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
                   {importFiles.length > 3 ? ` + ${importFiles.length - 3} more` : ''}
                 </span>
                 <div className="actions">
-                  <button type="button" className="btn sm" disabled={importBusy} onClick={() => { setImportFiles([]); setImportPreview(null); }}>
+                  <BusyButton type="button" className="btn sm" busy={importBusy} onClick={() => { setImportFiles([]); setImportPreview(null); }}>
                     Clear
-                  </button>
-                  <button type="button" className="btn sm" disabled={importBusy} onClick={() => runBatchedPdfImport(false)}>
+                  </BusyButton>
+                  <BusyButton type="button" className="btn sm" busy={importBusy} onClick={() => runBatchedPdfImport(false)}>
                     Analyze &amp; Preview Tree
-                  </button>
-                  <button type="button" className="btn sm primary" disabled={importBusy} onClick={() => runBatchedPdfImport(true)}>
+                  </BusyButton>
+                  <BusyButton type="button" className="btn sm primary" busy={importBusy} onClick={() => runBatchedPdfImport(true)}>
                     Bulk Import &amp; Codify Now
-                  </button>
+                  </BusyButton>
                 </div>
               </div>
             )}
@@ -666,14 +667,14 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
                   onChange={(e) => setCrawlPageUrl(e.target.value)}
                 />
               </div>
-              <button
+              <BusyButton
                 type="button"
                 className="btn sm primary"
-                disabled={importBusy || !crawlPageUrl.trim()}
+                busy={importBusy || !crawlPageUrl.trim()}
                 onClick={() => runDiscoverUrls('page')}
               >
                 Scan Webpage for PDFs
-              </button>
+              </BusyButton>
             </div>
 
             <details style={{ marginBottom: '.75rem' }}>
@@ -688,14 +689,14 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
                   onChange={(e) => setCrawlUrlsText(e.target.value)}
                 />
                 <div style={{ marginTop: '.35rem' }}>
-                  <button
+                  <BusyButton
                     type="button"
                     className="btn sm"
-                    disabled={importBusy || !crawlUrlsText.trim()}
+                    busy={importBusy || !crawlUrlsText.trim()}
                     onClick={() => runDiscoverUrls('list')}
                   >
                     Load URL List
-                  </button>
+                  </BusyButton>
                 </div>
               </div>
             </details>
@@ -724,12 +725,12 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
                     <button type="button" className="btn sm" onClick={() => setSelectedUrls(new Set())}>
                       None
                     </button>
-                    <button type="button" className="btn sm" disabled={importBusy || !selectedUrls.size} onClick={() => runBatchedUrlImport(false)}>
+                    <BusyButton type="button" className="btn sm" busy={importBusy || !selectedUrls.size} onClick={() => runBatchedUrlImport(false)}>
                       Analyze Selected ({selectedUrls.size})
-                    </button>
-                    <button type="button" className="btn sm primary" disabled={importBusy || !selectedUrls.size} onClick={() => runBatchedUrlImport(true)}>
+                    </BusyButton>
+                    <BusyButton type="button" className="btn sm primary" busy={importBusy || !selectedUrls.size} onClick={() => runBatchedUrlImport(true)}>
                       Import &amp; Codify Selected ({selectedUrls.size})
-                    </button>
+                    </BusyButton>
                   </div>
                 </div>
                 <div role="region" tabIndex={0} aria-label="City Code import preview" style={{ maxHeight: 260, overflowY: 'auto', overflowX: 'auto', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6 }}>
@@ -782,9 +783,9 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
                 <span>Split &amp; reformat existing sections</span>
               </label>
             </div>
-            <button type="button" className="btn sm primary" disabled={importBusy || !chapters.length} onClick={() => runBulkLinkedImport(null)}>
+            <BusyButton type="button" className="btn sm primary" busy={importBusy || !chapters.length} onClick={() => runBulkLinkedImport(null)}>
               Auto-Import All Linked PDFs &amp; Split Sections
-            </button>
+            </BusyButton>
           </div>
         )}
 
@@ -813,10 +814,10 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
                 {importPreview.ocr_files ? ` · OCR used on ${importPreview.ocr_files} PDF(s) (${importPreview.ocr_pages} pages)` : ''}
               </strong>
               <div className="actions">
-                <button type="button" className="btn sm" disabled={importBusy} onClick={() => setImportPreview(null)}>Dismiss</button>
-                <button type="button" className="btn sm primary" disabled={importBusy} onClick={commitEditedPreview}>
+                <BusyButton type="button" className="btn sm" busy={importBusy} onClick={() => setImportPreview(null)}>Dismiss</BusyButton>
+                <BusyButton type="button" className="btn sm primary" busy={importBusy} onClick={commitEditedPreview}>
                   {importBusy ? 'Saving…' : 'Commit Preview Into City Code'}
-                </button>
+                </BusyButton>
               </div>
             </div>
             <ImportProblems failed={importPreview.failed} warnings={importPreview.warnings} />

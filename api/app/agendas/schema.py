@@ -83,6 +83,11 @@ ALTER TABLE agendas ADD COLUMN IF NOT EXISTS minutes_attendance TEXT NOT NULL DE
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS minutes_notes TEXT NOT NULL DEFAULT '';
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS media_url TEXT NOT NULL DEFAULT '';
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS media_type TEXT NOT NULL DEFAULT '';
+-- Text alternatives for the meeting recording. "confirmed" means staff checked them for this recording.
+ALTER TABLE agendas ADD COLUMN IF NOT EXISTS media_transcript TEXT NOT NULL DEFAULT '';
+ALTER TABLE agendas ADD COLUMN IF NOT EXISTS media_captions_vtt TEXT NOT NULL DEFAULT '';
+ALTER TABLE agendas ADD COLUMN IF NOT EXISTS media_captions_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE agendas ADD COLUMN IF NOT EXISTS media_captions_confirmed BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS minutes_status TEXT NOT NULL DEFAULT 'draft';
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS amended_at TIMESTAMPTZ;
 ALTER TABLE agendas ADD COLUMN IF NOT EXISTS uploaded_packet_key TEXT NOT NULL DEFAULT '';
@@ -219,6 +224,7 @@ CREATE TABLE IF NOT EXISTS agenda_documents (
     uploaded_by     BIGINT REFERENCES users(id) ON DELETE SET NULL,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE agenda_documents ADD COLUMN IF NOT EXISTS alt_text TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS agenda_docs_item_idx ON agenda_documents(agenda_item_id, position);
 CREATE TABLE IF NOT EXISTS council_submissions (
     id                 BIGSERIAL PRIMARY KEY,

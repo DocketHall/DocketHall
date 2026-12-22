@@ -25,6 +25,7 @@ from fastapi import HTTPException, Request
 from psycopg import sql
 
 from ..auth import current_user, has_permission
+from ..pdf_ua import is_placeholder_alt
 from .models import *  # noqa: F401,F403
 from .schema import (
     ALLOWED_DOCS,
@@ -167,6 +168,53 @@ def _validate_doc(filename: str, data: bytes) -> tuple[str, str]:
     return safe, ALLOWED_DOCS[ext]
 
 
+def _require_image_descriptions(conn, agenda_id: int) -> None:
+    """Block publishing while an attached picture has no description to use as its alt text."""
+    rows = conn.execute(
+        "SELECT i.position, d.title, d.alt_text FROM agenda_documents d "
+        "JOIN agenda_items i ON i.id = d.agenda_item_id "
+        "WHERE i.agenda_id = %s AND LOWER(d.filename) ~ '\\.(png|jpe?g)$' ORDER BY i.position, d.position",
+        (agenda_id,),
+    ).fetchall()
+    missing = [f"item {pos} \"{title}\"" for pos, title, alt in rows if is_placeholder_alt(alt)]
+    if missing:
+        raise HTTPException(
+            status_code=400,
+            detail="Add an image description before publishing: " + ", ".join(missing[:10]),
+        )
+
+
+def _media_text_problem(media_url: str, media_type: str, transcript: str, confirmed: bool) -> str:
+    """Why this recording is not ready for the public, or "" if it is (WCAG 1.2.1, 1.2.2)."""
+    if not media_url:
+        return ""
+    if media_type == "audio":
+        if transcript.strip() and confirmed:
+            return ""
+        return "Add a transcript of the audio recording and confirm that you have checked it, before publishing."
+    if confirmed:
+        return ""
+    return (
+        "Confirm that the video recording has accurate captions that you have reviewed "
+        "(automatic captions that nobody has checked are not enough), before publishing."
+    )
+
+
+def _media_row(conn, agenda_id: int) -> tuple[str, str, str, bool]:
+    row = conn.execute(
+        "SELECT media_url, media_type, media_transcript, media_captions_confirmed FROM agendas WHERE id = %s",
+        (agenda_id,),
+    ).fetchone()
+    return (row[0] or "", row[1] or "", row[2] or "", bool(row[3])) if row else ("", "", "", False)
+
+
+def _require_media_accessibility(conn, agenda_id: int) -> None:
+    """Block publishing a recording without reviewed captions or a transcript."""
+    problem = _media_text_problem(*_media_row(conn, agenda_id))
+    if problem:
+        raise HTTPException(status_code=400, detail=problem)
+
+
 def _renumber_items(conn, agenda_id: int) -> None:
     rows = conn.execute(
         "SELECT id FROM agenda_items WHERE agenda_id = %s ORDER BY position, id",
@@ -222,7 +270,8 @@ def _load_agenda(conn, agenda_id: int) -> dict | None:
         "       created_at, updated_at, minutes_attendance, minutes_notes, "
         "       media_url, media_type, minutes_status, amended_at, "
         "       uploaded_packet_key, uploaded_packet_name, "
-        "       uploaded_minutes_key, uploaded_minutes_name, live_item_id, live_board_active "
+        "       uploaded_minutes_key, uploaded_minutes_name, live_item_id, live_board_active, "
+        "       media_transcript, media_captions_name, media_captions_confirmed "
         "FROM agendas WHERE id = %s",
         (agenda_id,),
     ).fetchone()
@@ -239,7 +288,7 @@ def _load_agenda(conn, agenda_id: int) -> dict | None:
     ).fetchall()
     doc_rows = conn.execute(
         "SELECT d.id, d.agenda_item_id, d.position, d.title, d.filename, "
-        "       d.content_type, d.size_bytes, d.sha256, d.created_at, d.object_key "
+        "       d.content_type, d.size_bytes, d.sha256, d.created_at, d.object_key, d.alt_text "
         "FROM agenda_documents d "
         "JOIN agenda_items i ON i.id = d.agenda_item_id "
         "WHERE i.agenda_id = %s ORDER BY d.position, d.id",
@@ -276,6 +325,7 @@ def _load_agenda(conn, agenda_id: int) -> dict | None:
             "sha256": d[7],
             "created_at": d[8].isoformat() if d[8] else None,
             "object_key": d[9],
+            "alt_text": d[10],
         })
 
     log_rows = conn.execute(
@@ -321,6 +371,11 @@ def _load_agenda(conn, agenda_id: int) -> dict | None:
         "minutes_notes": row[10],
         "media_url": row[11],
         "media_type": row[12],
+        "media_transcript": row[21],
+        "media_captions_name": row[22],
+        "media_captions_confirmed": bool(row[23]),
+        "has_transcript": bool(row[23] and row[21]),
+        "has_captions": bool(row[23] and row[22]),
         "minutes_status": row[13],
         "amended_at": row[14].isoformat() if row[14] else None,
         "has_uploaded_packet": bool(row[15]),

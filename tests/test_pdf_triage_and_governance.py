@@ -101,9 +101,9 @@ class TestPdfTriageAndGovernance(unittest.TestCase):
         conn = MagicMock()
         conn.execute.side_effect = [
             _FakeResult(("strict", 5, "admin", None)),
-            _FakeResult(("approved",)),
+            _FakeResult(("approved", "abc")),
         ]
-        res = check_pdf_publish_policy(conn, {"role": "clerk"}, "notice", 7, is_tagged=False)
+        res = check_pdf_publish_policy(conn, {"role": "clerk"}, "notice", 7, is_tagged=False, source_sha256="abc")
         self.assertTrue(res["allowed"])
         self.assertEqual(res["reason"], "companion_approved")
 
@@ -112,9 +112,9 @@ class TestPdfTriageAndGovernance(unittest.TestCase):
         conn.execute.side_effect = [
             _FakeResult(("strict", 5, "admin", None)),
             _FakeResult(None),
-            _FakeResult(("archived_exempt", "Historical pre-deadline reference")),
+            _FakeResult(("archived_exempt", "Historical pre-deadline reference", "abc")),
         ]
-        res = check_pdf_publish_policy(conn, {"role": "clerk"}, "record", 9, is_tagged=False)
+        res = check_pdf_publish_policy(conn, {"role": "clerk"}, "record", 9, is_tagged=False, source_sha256="abc")
         self.assertTrue(res["allowed"])
         self.assertEqual(res["reason"], "archived_exempt")
 

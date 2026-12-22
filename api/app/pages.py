@@ -15,9 +15,10 @@
 
 """Custom City Info Pages & Quick Links module."""
 from datetime import date
+import hashlib
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from psycopg.errors import UniqueViolation
+from psycopg.errors import UndefinedTable, UniqueViolation
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
@@ -119,6 +120,7 @@ def bootstrap() -> None:
                     "VALUES (%s, %s, %s, %s, %s, %s, 'system') ON CONFLICT (slug) DO NOTHING",
                     (p["slug"], p["title"], p["category"], p["summary"], p["body"], p["sort_order"]),
                 )
+        _upgrade_generated_statement(conn)
         if conn.execute("SELECT COUNT(*) FROM city_quick_links").fetchone()[0] == 0:
             for l in _SEED_LINKS:
                 conn.execute(
@@ -223,8 +225,11 @@ def get_public_pages(q: str = Query("", max_length=200)):
             "SELECT id, label, description, url, sort_order, is_public, created_at "
             "FROM city_quick_links WHERE is_public = TRUE ORDER BY sort_order ASC, id ASC LIMIT 200"
         ).fetchall()
+    public_pages = [_row_to_page(r, public_only=True) for r in p_rows]
+    with pool.connection() as conn:
+        _fill_statement_tokens(conn, public_pages)
     return {
-        "pages": [_row_to_page(r, public_only=True) for r in p_rows],
+        "pages": public_pages,
         "quick_links": [_row_to_link(r) for r in l_rows],
     }
 
@@ -328,47 +333,30 @@ LEGAL_TEMPLATES: list[dict[str, str]] = [
         "slug": "accessibility-statement",
         "title": "Accessibility Statement",
         "category": "Legal & Compliance",
-        "summary": "WCAG 2.1/2.2 Level AA and ADA Title II digital accessibility statement, shared responsibilities, and feedback channel.",
+        "summary": "Where this site does not yet meet WCAG 2.1 Level AA, what is being done, and how to get help.",
         "body": (
             "# Accessibility Statement\n\n"
-            "Our municipality is committed to ensuring equal digital access for all residents, applicants, and visitors "
-            "with disabilities in accordance with **Title II of the Americans with Disabilities Act (ADA, 28 CFR Part 35, Subpart H)** "
-            "and the **Web Content Accessibility Guidelines (WCAG) 2.1/2.2 Level AA**.\n\n"
-            "## Conformance Status\n\n"
-            "This public portal is **designed and actively tested to conform to WCAG 2.1/2.2 Level AA and ADA Title II requirements**. "
-            "All active public services—including agendas and minutes, city code, public records and FOIA requests, permit applications, "
-            "utility and citation payments, calendar reservations, and online forms—are built with semantic HTML, keyboard operability, "
-            "and automated regression checks.\n\n"
-            "## Accessibility Measures & Verification\n\n"
-            "We work to maintain conformance through automated and manual verification:\n\n"
-            "- **Automated Auditing:** Continuous `axe-core` WCAG 2.1/2.2 AA checks across public and staff routes.\n"
-            "- **Keyboard-Only Operability:** Full keyboard navigation, skip-to-main-content links, logical tab order, "
-            "focus trapping and restoration in modals and drawers, and clearly visible focus indicators.\n"
-            "- **Screen Reader Support:** Semantic HTML landmarks, descriptive heading hierarchy, explicit form labels and "
-            "error suggestions, and ARIA live regions for status updates and alerts.\n"
-            "- **Reflow, Zoom & Motion:** Zero horizontal scrolling at 320px viewport width (400% zoom), contrast checks for "
-            "municipal branding colors, and support for `prefers-reduced-motion`.\n"
-            "- **Accessible Documents:** Tagged PDF/UA-1 generation via WeasyPrint, a strict-by-default PDF accessibility publish gate, "
-            "and approved Accessible HTML companions surfaced alongside public PDFs.\n\n"
-            "## Platform vs. Content Responsibility\n\n"
-            "Under ADA Title II, digital accessibility is a shared responsibility between the software platform and published municipal content:\n\n"
-            "- **Platform:** Templates, navigation, forms, generated PDFs, contrast warnings, and upload guardrails are maintained by the platform.\n"
-            "- **Municipal Content:** City staff are responsible for alt text on uploaded images, accessible Word/Excel/PowerPoint source exports, "
-            "video captions and transcripts, custom brand color contrast, and documenting any `archived_exempt` historical PDF justifications.\n\n"
-            "## Known Limitations\n\n"
-            "- **Third-Party Uploaded PDFs:** Legacy or externally prepared PDFs merged into packets or uploaded directly may not meet PDF/UA-1 "
-            "until remediated upstream or paired with an approved Accessible HTML companion.\n"
-            "- **Third-Party Embeds & External Services:** Optional payment processors, embedded maps, and external video platforms are governed "
-            "by their respective providers' accessibility statements.\n"
-            "- **Independent Audit:** A formal third-party VPAT 2.5 / Accessibility Conformance Report (ACR) is scheduled separately from internal testing.\n\n"
-            "## Feedback, Accommodations & Response SLA\n\n"
-            "*(Replace placeholders below before publishing.)*\n\n"
-            "- **ADA Coordinator / City Clerk:** `[Name / Title]`\n"
-            "- **Email:** `[accessibility@yourcity.gov]`\n"
-            "- **Phone:** `[Phone Number]`\n"
-            "- **Response SLA:** We aim to acknowledge accessibility feedback and accommodation requests within **2 business days**.\n"
-            "- **Last Reviewed:** `[Month Year]`\n\n"
-            "Formal ADA Title II grievances may be filed with the City Clerk's Office."
+            "We want everyone, including people with disabilities, to be able to use this site and the documents on it. "
+            "Our goal is to meet the **Web Content Accessibility Guidelines (WCAG) 2.1, Level AA**, "
+            "as required by Title II of the Americans with Disabilities Act.\n\n"
+            "## Conformance status\n\n"
+            "This site **partially conforms** to WCAG 2.1 Level AA. Some content does not yet meet it.\n\n"
+            "## What does not conform\n\n"
+            "- **Older PDF files:** many lack headings, table headers, image descriptions, a title or a language.\n"
+            "- **Scanned agenda packets and other scans:** some pages are pictures that screen readers cannot read.\n"
+            "- **Word, Excel and PowerPoint files:** some lack headings, table headers or image descriptions.\n"
+            "- **Material from others:** documents from applicants and vendors, and outside services such as payment, "
+            "map and video sites, may not conform.\n\n"
+            "## What we are doing\n\n"
+            "- New uploads are checked automatically, and staff are warned or stopped when a file fails. "
+            "Automatic checks cannot find every problem.\n"
+            "- We are replacing documents with web pages where we can, and repairing files people need.\n\n"
+            "{{accessibility_timeline}}\n\n"
+            "## Get help or report a problem\n\n"
+            "Ask for any document or information in a form you can use. Use the request button beside a document, "
+            "or contact us:\n\n"
+            "{{accessibility_contact}}\n\n"
+            "You may also file a formal ADA grievance with the City Clerk's Office."
         ),
     },
     {
@@ -404,6 +392,67 @@ LEGAL_TEMPLATES: list[dict[str, str]] = [
 ]
 
 
+# SHA-256 of the accessibility statement text earlier versions generated. A stored page that still matches
+# one of them was never edited by staff, so it can be brought up to date; any other text is left alone.
+_OLD_STATEMENT_HASHES = frozenset({
+    "221d9bbba9d68fd063d2eab89f89e14cc77c230a87873ad071dd9b1438a476c9",
+    "a299d496dbe1eaf0ab16fcf9a8f015dee6781fb711ddc584acde8541d86b4739",
+    "a7520ccc9a04bfad93a714410dffe8f358c96ddea82670e16c80f829d014fcb0",
+})
+
+
+def _statement_template() -> dict[str, str]:
+    return next(t for t in LEGAL_TEMPLATES if t["slug"] == "accessibility-statement")
+
+
+def _upgrade_generated_statement(conn) -> bool:
+    row = conn.execute("SELECT id, body FROM city_pages WHERE slug = 'accessibility-statement' FOR UPDATE").fetchone()
+    if not row or hashlib.sha256((row[1] or "").strip().encode()).hexdigest() not in _OLD_STATEMENT_HASHES:
+        return False
+    tpl = _statement_template()
+    conn.execute(
+        "UPDATE city_pages SET body = %s, summary = %s, updated_by = 'system:statement-update', updated_at = now() "
+        "WHERE id = %s",
+        (tpl["body"], tpl["summary"], row[0]),
+    )
+    record_audit(
+        "system", "pages.statement_updated", "city_pages", str(row[0]),
+        "Replaced the unedited generated accessibility statement, which overstated conformance", conn=conn,
+    )
+    return True
+
+
+def _fill_statement_tokens(conn, pages: list[dict]) -> None:
+    """Show the configured contact and target date where a page asks for them."""
+    wanted = [p for p in pages if "{{accessibility_" in p["body"]]
+    if not wanted:
+        return
+    from .pdf_companions import get_accessibility_contact
+
+    try:
+        with conn.transaction():
+            contact = get_accessibility_contact(conn)
+    except UndefinedTable:
+        contact = {}
+    lines = []
+    who = ", ".join(x for x in (contact.get("contact_name"), contact.get("contact_title")) if x)
+    if who:
+        lines.append(f"- **Contact:** {who}")
+    if contact.get("contact_phone"):
+        lines.append(f"- **Phone:** {contact['contact_phone']}")
+    if contact.get("contact_email"):
+        lines.append(f"- **Email:** {contact['contact_email']}")
+    if not (contact.get("contact_phone") or contact.get("contact_email")):
+        lines.append("A direct phone number and email have not been published yet. Please contact City Hall.")
+    else:
+        lines.append(f"- We aim to answer within **{contact.get('response_business_days', 5)} business days** (Monday to Friday).")
+    target = contact.get("remediation_target")
+    timeline = f"**Target:** {target}" if target else "We have not yet set a date for fixing older documents."
+    for page in wanted:
+        page["body"] = page["body"].replace("{{accessibility_contact}}", "\n".join(lines))
+        page["body"] = page["body"].replace("{{accessibility_timeline}}", timeline)
+
+
 @router.get("/legal-templates")
 def list_legal_templates(_: dict = Depends(require_permission("pages.manage"))):
     return LEGAL_TEMPLATES
@@ -430,6 +479,28 @@ def seed_legal_templates(user: dict = Depends(require_permission("pages.manage")
     if created:
         record_audit(user["username"], "pages.seed_legal_templates", "city_pages", "legal_templates", f"Created {', '.join(created)}")
     return {"created": created, "skipped": skipped}
+
+
+@router.post("/accessibility-statement/use-current-template")
+def use_current_accessibility_statement(user: dict = Depends(require_permission("pages.manage"))):
+    """Replace the statement's text with the current template, at a person's explicit request."""
+    require_not_demo_mode("Updating the accessibility statement")
+    tpl = _statement_template()
+    with pool.connection() as conn:
+        row = conn.execute("SELECT id, body FROM city_pages WHERE slug = 'accessibility-statement' FOR UPDATE").fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="There is no accessibility statement page yet")
+        conn.execute(
+            "UPDATE city_pages SET body = %s, summary = %s, updated_by = %s, updated_at = now() WHERE id = %s",
+            (tpl["body"], tpl["summary"], user["username"], row[0]),
+        )
+        # The replaced text is kept in the audit log so it can be recovered
+        record_audit(
+            user["username"], "pages.statement_replaced", "city_pages", str(row[0]),
+            f"Replaced the accessibility statement with the current template. Previous text: {(row[1] or '')[:4000]}",
+            conn=conn,
+        )
+    return {"updated": True, "id": row[0]}
 
 
 @router.get("/quick-links")

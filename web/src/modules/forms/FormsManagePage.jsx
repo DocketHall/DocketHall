@@ -25,6 +25,12 @@ import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import FormError from '../../core/FormError.jsx';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { usePageTitle } from '../../core/pageTitle.js';
+import { announce } from '../../core/announce.js';
 
 const FORM_TABS = ['list', 'create', 'notifications'];
 
@@ -76,9 +82,13 @@ function draftPayload(draft) {
 }
 
 export default function FormsManagePage({ initialTab = '', initialFormId = null, initialView = '' }) {
+  const keepRef = useKeepFocus();
   const [forms, setForms] = useState([]);
   const [formsError, setFormsError] = useState('');
   const [editingId, setEditingId] = useState(null);
+  const editHeadingRef = useViewFocus(editingId);
+  const [saveError, setSaveError] = useState(null);
+  useEffect(() => { setSaveError(null); }, [editingId]);
   const [editingForm, setEditingForm] = useState(null);
   const [tab, setTab] = useUrlTab('forms-manage', FORM_TABS, 'list', initialTab);
   const [formDraft, setFormDraft] = useState({ ...EMPTY_FORM });
@@ -102,6 +112,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
 
   // Submissions viewer
   const [selectedForm, setSelectedForm] = useState(null);
+  const responsesHeadingRef = useViewFocus(selectedForm?.id);
   const [submissions, setSubmissions] = useState([]);
   const [subsLoading, setSubsLoading] = useState(false);
   const [subsError, setSubsError] = useState('');
@@ -247,6 +258,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
     // The question being edited moves up when an earlier one is removed.
     else if (editingFieldIdx !== null && idx < editingFieldIdx) setEditingFieldIdx(editingFieldIdx - 1);
     setFormDraft((d) => ({ ...d, fields: d.fields.filter((_, i) => i !== idx) }));
+    announce('Question removed');
   };
 
   const closeEditor = () => {
@@ -259,11 +271,12 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
 
   const saveForm = async (e) => {
     e.preventDefault();
+    setSaveError(null);
     if (busy) return;
     if (!formDraft.title.trim()) return;
     const hasPendingOptions = fOptionList.some((s) => s.trim().length > 0);
     if (!fLabel.trim() && (fType === 'select' || fType === 'radio') && hasPendingOptions) {
-      showToast('Please enter a Question / Field Label for your options before saving.', 'error');
+      setSaveError('Please enter a Question / Field Label for your options before saving.');
       return;
     }
     let nextFields = Array.isArray(formDraft.fields) ? [...formDraft.fields] : [];
@@ -288,14 +301,16 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
       closeEditor();
       await loadForms();
     } catch (err) {
-      showToast(err.message, 'error');
+      setSaveError(err);
     } finally {
       setBusy(false);
     }
   };
 
+  usePageTitle(selectedForm ? `Responses: ${selectedForm.title}` : editingForm && tab === 'create' ? `Editing: ${editingForm.title}` : { list: 'Forms', create: 'Form Builder', notifications: 'Notifications' }[tab]);
+
   return (
-    <section id="section-forms-manage">
+    <section ref={keepRef} id="section-forms-manage">
       <div className="between" style={{ marginBottom: '1rem' }}>
         <h1 style={{ margin: 0 }}>Forms &amp; Opinion Polls</h1>
         <a href="/forms" target="_blank" rel="noreferrer" className="btn sm">View Public Forms &amp; Polls<span className="sr-only"> (opens in new tab)</span></a>
@@ -327,11 +342,12 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
 
       {tab === 'create' && (
       <div className="card">
-        <h2>{editingId ? 'Edit Form / Poll' : 'Create New Form or Opinion Poll'}</h2>
+        <h2 ref={editHeadingRef} tabIndex={-1}>{editingId ? 'Edit Form / Poll' : 'Create New Form or Opinion Poll'}</h2>
         <form onSubmit={saveForm}>
+          <FormError error={saveError} fields={{ title: 'frm-title', form_kind: 'frm-kind', closes_at: 'frm-closes', description: 'frm-desc', forward_emails: 'frm-forward' }} />
           <div className="row" style={{ marginBottom: '.75rem' }}>
             <div className="field" style={{ flex: 2, minWidth: 220 }}>
-              <label htmlFor="frm-title">Title *</label>
+              <label htmlFor="frm-title">Title (required)</label>
               <input id="frm-title" required value={formDraft.title} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, title: value })); }} />
             </div>
             <div className="field" style={{ flex: 1, minWidth: 150 }}>
@@ -394,7 +410,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                       )}
                     </div>
                     <div className="actions" style={{ gap: '.35rem' }}>
-                      <button type="button" className="btn sm" aria-describedby={`frm-question-${idx}`} onClick={() => startEditField(f, idx)}>
+                      <button aria-label={`Edit field: ${f.label}`} type="button" className="btn sm" aria-describedby={`frm-question-${idx}`} onClick={() => startEditField(f, idx)}>
                         Edit
                       </button>
                       <button
@@ -483,9 +499,9 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
           </div>
 
           <div className="actions">
-            <button type="submit" className="btn primary" disabled={busy}>
+            <BusyButton type="submit" className="btn primary" busy={busy}>
               {busy ? 'Saving…' : (editingId ? 'Save Form' : 'Create Form')}
-            </button>
+            </BusyButton>
             {editingId && (
               <button type="button" className="btn" onClick={closeEditor}>
                 Cancel
@@ -564,7 +580,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
       {selectedForm && (
         <div className="card">
           <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-            <h2 style={{ margin: 0 }}>Responses: {selectedForm.title} ({submissions.length})</h2>
+            <h2 ref={responsesHeadingRef} tabIndex={-1} style={{ margin: 0 }}>Responses: {selectedForm.title} ({submissions.length})</h2>
             <div className="actions">
               <a className="btn sm" href={`/api/forms/${selectedForm.id}/submissions.csv`} target="_blank" rel="noreferrer">Export CSV<span className="sr-only"> (opens in new tab)</span></a>
               <button
@@ -590,6 +606,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
             <p className="muted">No submissions yet.</p>
           ) : (
             <>
+            <p id="forms-autosave-hint" className="muted">A response's status saves as soon as you change it.</p>
             <div role="region" tabIndex={0} aria-label={`Responses for ${selectedForm.title}`} style={{ overflowX: 'auto' }}>
             <table aria-label={`Responses for ${selectedForm.title}`}>
               <thead>
@@ -612,7 +629,8 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                       ))}
                     </td>
                     <td>
-                      <select aria-label="Status"
+                      <select aria-label={`Status of response #${s.id}`}
+                        aria-describedby="forms-autosave-hint"
                         value={s.status}
                         style={{ width: 'auto', fontSize: '.82rem', padding: '2px 6px' }}
                         onChange={(e) => updateSubmission(s.id, { status: e.target.value })}
@@ -631,7 +649,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                         PDF
                       <span className="sr-only"> (opens in new tab)</span></a>
                       <div style={{ marginTop: '.35rem' }}>
-                        <input aria-label="Staff notes"
+                        <input aria-label={`Staff notes for response #${s.id}`}
                           style={{ fontSize: '.78rem', padding: '3px 6px', width: 170 }}
                           placeholder="Staff notes…"
                           defaultValue={s.staff_notes || ''}

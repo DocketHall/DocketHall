@@ -1,0 +1,199 @@
+"""Made-up agenda, attachments, code book and certificate for exercising the real PDF builders.
+
+Used by scripts/generate_pdf_ua_samples.py and tests/test_generated_pdf_structure.py.
+"""
+from __future__ import annotations
+
+import io
+import zipfile
+
+from openpyxl import Workbook
+from PIL import Image
+
+_W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+_R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+_A = "http://schemas.openxmlformats.org/drawingml/2006/main"
+_P = "http://schemas.openxmlformats.org/presentationml/2006/main"
+_WP = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+_REL = "http://schemas.openxmlformats.org/package/2006/relationships"
+
+DOCX_IMAGE_ALT = "Site plan showing a setback of 12 feet from Lake Street"
+PPTX_IMAGE_ALT = "Photo of the flooded culvert on Oak Road"
+AGENDA_IMAGE_ALT = "Map of the proposed trail from City Hall to the lake"
+
+
+def png_bytes() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (120, 80), "#2563eb").save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _zip(members: dict[str, str | bytes]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, data in members.items():
+            zf.writestr(name, data)
+    return buf.getvalue()
+
+
+def _rels(*entries: tuple[str, str]) -> str:
+    body = "".join(f'<Relationship Id="{i}" Type="t" Target="{t}"/>' for i, t in entries)
+    return f'<Relationships xmlns="{_REL}">{body}</Relationships>'
+
+
+def docx_bytes() -> bytes:
+    """Two heading levels, a bulleted and a numbered list, a table and an image with alt text."""
+    def para(text: str, style: str = "", num: str = "") -> str:
+        props = f'<w:pStyle w:val="{style}"/>' if style else ""
+        if num:
+            props += f'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="{num}"/></w:numPr>'
+        return f"<w:p><w:pPr>{props}</w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>"
+
+    def row(*cells: str) -> str:
+        return "<w:tr>" + "".join(f"<w:tc>{para(c)}</w:tc>" for c in cells) + "</w:tr>"
+
+    image = (
+        f'<w:p><w:r><w:drawing><wp:inline><wp:docPr id="1" name="Picture 1" descr="{DOCX_IMAGE_ALT}"/>'
+        '<a:graphic><a:graphicData><a:blip r:embed="rId1"/></a:graphicData></a:graphic>'
+        "</wp:inline></w:drawing></w:r></w:p>"
+    )
+    body = (
+        para("Staff Report", "Heading1")
+        + para("Background", "Heading2")
+        + para("The applicant asks for a variance.")
+        + para("Lake Street frontage", num="1")
+        + para("First condition", num="2")
+        + para("Second condition", num="2")
+        + f"<w:tbl>{row('Fee', 'Amount')}{row('Permit', '$100')}{row('Appeal', '$125')}</w:tbl>"
+        + image
+    )
+    document = f'<w:document xmlns:w="{_W}" xmlns:r="{_R}" xmlns:a="{_A}" xmlns:wp="{_WP}"><w:body>{body}</w:body></w:document>'
+    levels = "".join(
+        f'<w:abstractNum w:abstractNumId="{i}"><w:lvl w:ilvl="0"><w:numFmt w:val="{fmt}"/>'
+        f'<w:lvlText w:val="{text}"/></w:lvl></w:abstractNum>'
+        for i, (fmt, text) in enumerate((("bullet", "•"), ("lowerLetter", "(%1)")), start=1)
+    )
+    nums = "".join(f'<w:num w:numId="{i}"><w:abstractNumId w:val="{i}"/></w:num>' for i in (1, 2))
+    return _zip({
+        "word/document.xml": document,
+        "word/numbering.xml": f'<w:numbering xmlns:w="{_W}">{levels}{nums}</w:numbering>',
+        "word/_rels/document.xml.rels": _rels(("rId1", "media/image1.png")),
+        "word/media/image1.png": png_bytes(),
+    })
+
+
+def pptx_bytes() -> bytes:
+    def shape(text: str, ph: str) -> str:
+        return (
+            f'<p:sp><p:nvSpPr><p:nvPr><p:ph type="{ph}"/></p:nvPr></p:nvSpPr>'
+            f"<p:txBody><a:p><a:r><a:t>{text}</a:t></a:r></a:p></p:txBody></p:sp>"
+        )
+
+    picture = (
+        f'<p:pic><p:nvPicPr><p:cNvPr id="3" name="Picture" descr="{PPTX_IMAGE_ALT}"/></p:nvPicPr>'
+        '<p:blipFill><a:blip r:embed="rId1"/></p:blipFill></p:pic>'
+    )
+    slide = (
+        f'<p:sld xmlns:p="{_P}" xmlns:a="{_A}" xmlns:r="{_R}"><p:cSld><p:spTree>'
+        f'{shape("Drainage project", "title")}{shape("Replace the culvert", "body")}{picture}'
+        "</p:spTree></p:cSld></p:sld>"
+    )
+    return _zip({
+        "ppt/slides/slide1.xml": slide,
+        "ppt/slides/_rels/slide1.xml.rels": _rels(("rId1", "../media/image1.png")),
+        "ppt/media/image1.png": png_bytes(),
+    })
+
+
+def xlsx_bytes(columns: int = 14) -> bytes:
+    """A report title above the real header row, and more columns than fit across one page."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Budget"
+    ws.append(["Annual budget report"])
+    ws.append([f"Column {i}" for i in range(1, columns + 1)])
+    ws.append([f"value-{i}" for i in range(1, columns + 1)])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def tagged_pdf_bytes() -> bytes:
+    from weasyprint import HTML
+
+    return HTML(string='<html lang="en"><head><title>Plan</title></head><body><h1>Plan</h1><p>Text</p></body></html>').write_pdf(
+        pdf_variant="pdf/ua-1"
+    )
+
+
+def sample_agenda(finalized: bool = True) -> tuple[dict, dict[str, bytes]]:
+    """An agenda with one attachment of every supported kind, and the bytes behind each object key."""
+    kinds = [
+        ("PDF", "plan.pdf", "Comprehensive plan", tagged_pdf_bytes()),
+        ("DOCX", "report.docx", "Staff report", docx_bytes()),
+        ("PPTX", "slides.pptx", "Drainage slides", pptx_bytes()),
+        ("XLSX", "budget.xlsx", "Budget", xlsx_bytes()),
+        ("CSV", "fees.csv", "Fees", b"Fee,Amount\nPermit,100\n"),
+        ("TEXT", "note.txt", "Note", b"A short note."),
+        ("PNG", "trail.png", "Trail map", png_bytes()),
+    ]
+    documents = [
+        {
+            "id": n, "position": n, "title": title, "filename": filename, "doc_type": dtype,
+            "object_key": filename, "sha256": str(n), "alt_text": AGENDA_IMAGE_ALT if dtype == "PNG" else "",
+        }
+        for n, (dtype, filename, title, _) in enumerate(kinds, start=1)
+    ]
+    agenda = {
+        "id": 7, "title": "City Council Regular Meeting", "body": "City Council", "meeting_date": "2027-03-01",
+        "meeting_time": "18:30", "status": "Finalized Agendas" if finalized else "In-Progress Agendas",
+        "finalized_at": "2027-02-20T12:00:00" if finalized else None,
+        "minutes_status": "approved", "minutes_attendance": "All members present.", "minutes_notes": "",
+        "items": [
+            {
+                "id": 1, "position": 1, "title": "Variance request", "section": "New Business",
+                "description": "Lake Street variance.", "presenter": "Planner", "recommended_motion": "Approve.",
+                "fiscal_impact": "None", "revision_status": "", "minutes_action": "Approved",
+                "documents": documents,
+            },
+        ],
+    }
+    return agenda, {filename: data for _, filename, _, data in kinds}
+
+
+def sample_code_chapters() -> tuple[list[dict], dict[int, str], dict[str, bytes]]:
+    body = (
+        "1. General rule.\na. First case.\nb. Second case.\n(1) Detail.\nContinuation of the detail.\n\n"
+        "| Fee | Amount |\n|---|---|\n| Permit | $100 |"
+    )
+
+    def section(sec_id: int, number: str, title: str, text: str, children: list) -> dict:
+        return {
+            "id": sec_id, "node_type": "section", "section_number": number, "title": title,
+            "article": "", "summary": "", "body": text, "ordinance_ref": "", "effective_date": "",
+            "children": children,
+        }
+
+    chapters = [{
+        "id": 1, "code_prefix": "Chapter 1", "title": "General Provisions", "description": "",
+        "sections": [
+            section(1, "101", "Title", body, [
+                section(2, "101.1", "Scope", "Applies citywide.", [section(3, "101.1.1", "Limits", "None.", [])]),
+            ]),
+            section(4, "102", "Floodplain", "", []),
+        ],
+    }]
+    return chapters, {4: "flood.pdf"}, {"flood.pdf": tagged_pdf_bytes()}
+
+
+SAMPLE_COMPLIANCE_PROGRAM = {
+    "id": 3, "program_type": "rental", "property_address": "100 Main St", "parcel_id": "P-1", "unit_count": 2,
+    "owner_name": "Owner", "local_agent_name": "", "local_agent_phone": "", "last_inspected_date": "2027-01-05",
+    "last_result": "passed", "inspector": "Inspector", "next_inspection_date": "2028-01-05", "status": "active",
+    "certificate_number": "CMP-2027-0003",
+}
+
+SAMPLE_UTILITY_BILL = {
+    "account_number": "UTIL-1001", "amount_due": "$84.50", "due_date": "2027-03-15", "bill_type": "utility",
+    "statement_meta": {"utility_name": "City Utilities", "billing_phone": "555-0100"},
+}

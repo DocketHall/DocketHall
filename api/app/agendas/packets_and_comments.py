@@ -32,15 +32,19 @@ from psycopg import sql
 from pydantic import BaseModel, Field
 
 from ..agenda_pdf import build_agenda_packet_pdf, build_minutes_pdf
-from ..agenda_pdf.packet_and_minutes import MINUTES_DRAFT_END
+from ..agenda_pdf.packet_and_minutes import (
+    MINUTES_DRAFT_END,
+    PDF_RENDERER_VERSION,
+    _resolve_minutes_base_url,
+)
 from ..audit import record_audit
 from ..auth import current_user, has_permission, require_not_demo_mode
 from ..db import pool
-from ..storage import staged_object
+from ..storage import safe_inline_media_type, staged_object
 from ..integrations import send_notification_email
 from ..public_names import comment_display_name, public_author_name
 from ..pdf_check import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER, check_pdf_compliance
-from ..registry import require_public_card_enabled
+from ..registry import is_module_enabled, is_public_card_enabled, require_public_card_enabled
 from ..render_limits import render_gate
 from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context, tenant_object_key
 from .models import *  # noqa: F401,F403
@@ -127,8 +131,39 @@ def _agenda_pdf_cache_key(agenda: dict, prefs: dict, kind: str) -> str:
         ],
         "prefs": prefs,
     }
+    # Approved minutes are the official record and are not re-rendered when templates change (an open
+    # legal question), so their key stays exactly as it was. Everything else picks up template fixes.
+    if kind != "minutes" or agenda.get("minutes_status") != "approved":
+        payload["renderer"] = PDF_RENDERER_VERSION
+    if kind == "packet":
+        payload["base_url"] = _resolve_minutes_base_url()  # attachment links are absolute
+        payload["attachments"] = [
+            [d.get("id"), d.get("alt_text") or "", d.get("accessible_url") or ""]
+            for it in (agenda.get("items") or [])
+            for d in (it.get("documents") or [])
+        ]
     fp = hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:24]
     return tenant_object_key(f"agendas/{agenda.get('id')}/pdf_cache/{kind}_{fp}.pdf")
+
+
+def _add_accessible_urls(agenda: dict) -> None:
+    """Note which PDF attachments have an approved web version, so the packet can link to it."""
+    pdf_docs = {
+        d["id"]: d
+        for it in (agenda.get("items") or [])
+        for d in (it.get("documents") or [])
+        if d.get("doc_type") == "PDF"
+    }
+    if not pdf_docs:
+        return
+    with pool.connection() as conn:
+        rows = conn.execute(
+            "SELECT source_id FROM accessible_html_companions "
+            "WHERE source_type = 'agenda_document' AND status = 'approved' AND source_id = ANY(%s)",
+            (list(pdf_docs),),
+        ).fetchall()
+    for (doc_id,) in rows:
+        pdf_docs[doc_id]["accessible_url"] = f"/api/pdf/public/companions/agenda_document/{doc_id}"
 
 
 def _cached_or_rendered_pdf(
@@ -167,6 +202,9 @@ def _get_or_render_packet_bytes(agenda: dict, prefs: dict, summary: bool, *, pub
     uploaded_key = (agenda.get("uploaded_packet_key") or "").strip()
     if not summary and uploaded_key:
         return _fetch_storage_bytes(uploaded_key)
+
+    if not summary:
+        _add_accessible_urls(agenda)  # before the cache key, which covers what the packet links to
 
     def render() -> bytes:
         return build_agenda_packet_pdf(
@@ -509,6 +547,50 @@ def generate_public_minutes_pdf(
     return _build_minutes_response(agenda, prefs, agenda_id, download, public_cache=True)
 
 
+@router.get("/public/{agenda_id}/documents/{doc_id}/file")
+def get_packet_attachment_file(agenda_id: int, doc_id: int, request: Request):
+    """One PDF attachment, as linked from the packet, visible to exactly those who can see that packet.
+
+    Anonymous readers: finalized agendas whose packet is the assembled one. An uploaded packet replaces
+    the assembled one (and may leave attachments out), so its attachments are not published this way.
+    """
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT d.filename, d.object_key, a.uploaded_packet_key "
+            "FROM agenda_documents d JOIN agenda_items i ON i.id = d.agenda_item_id "
+            "JOIN agendas a ON a.id = i.agenda_id WHERE d.id = %s AND a.id = %s",
+            (doc_id, agenda_id),
+        ).fetchone()
+        finalized = bool(row) and _is_council_finalized(conn, agenda_id)
+    public = (
+        finalized
+        and not (row[2] or "").strip()
+        and is_module_enabled("agendas")
+        and is_public_card_enabled("agendas")
+    )
+    if not public:
+        user = current_user(request)
+        allowed = bool(user) and (
+            has_permission(user, "agendas.manage")
+            or (finalized and has_permission(user, "agendas.submit"))
+        )
+        if not allowed:
+            raise HTTPException(status_code=404, detail="Attachment not found")
+    if not row or not (row[0] or "").lower().endswith(".pdf"):
+        raise HTTPException(status_code=404, detail="Attachment not found")
+    data = _fetch_storage_bytes(row[1])
+    media_type, disposition = safe_inline_media_type(data, "application/pdf")
+    name = _SAFE_NAME_RE.sub("_", os.path.basename(row[0])).strip("._") or f"attachment-{doc_id}.pdf"
+    headers = {
+        "Content-Disposition": f'{disposition}; filename="{name}"',
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "public, max-age=60" if public else "private, no-store",
+    }
+    if public:
+        headers["Vary"] = "Host"
+    return Response(content=data, media_type=media_type, headers=headers)
+
+
 @router.get("/{agenda_id}/packet.pdf")
 def generate_agenda_pdf(
     agenda_id: int,
@@ -580,15 +662,12 @@ def check_agenda_packet_pdf_compliance(
             raise HTTPException(status_code=403, detail="Access restricted to finalized agendas")
         prefs = _load_preferences(conn)
     suffix = "Summary" if summary else "Packet"
-    has_merged_binary = (not summary) and any(
-        d.get("doc_type") == "PDF"
-        for item in agenda.get("items", [])
-        for d in item.get("documents", [])
-    )
     note = (
-        "Reason: This combined packet merges external PDF attachments, which strips PDF/UA tags during page merging. "
-        "For 100% tagged output, publish the Summary PDF (or HTML agenda) and check individual attachments separately."
-        if has_merged_binary else ""
+        "PDF attachments are linked from the packet, not merged into it. Check each attachment separately."
+        if not summary and any(
+            d.get("doc_type") == "PDF" for item in agenda.get("items", []) for d in item.get("documents", [])
+        )
+        else ""
     )
     def _run():
         resp = _build_packet_response(agenda, prefs, agenda_id, summary, False)
@@ -651,6 +730,10 @@ def get_public_agenda_detail(agenda_id: int, response: Response):
         "meeting_time": agenda["meeting_time"],
         "media_url": agenda["media_url"],
         "media_type": agenda["media_type"],
+        # Unreviewed text is not shown to residents.
+        "media_transcript": agenda["media_transcript"] if agenda["media_captions_confirmed"] else "",
+        "has_transcript": agenda["has_transcript"],
+        "has_captions": agenda["has_captions"],
         "minutes_status": agenda["minutes_status"],
         "items": [
             {
@@ -678,6 +761,67 @@ def get_public_agenda_detail(agenda_id: int, response: Response):
             for r in c_rows
         ],
     }
+
+
+_MAX_CAPTION_BYTES = 2 * 1024 * 1024
+
+
+@router.post("/{agenda_id}/captions")
+def upload_media_captions(agenda_id: int, file: UploadFile = File(...), user: dict = Depends(get_staff_user)):
+    """Attach a WebVTT caption file to the meeting recording."""
+    require_not_demo_mode("Uploading caption files")
+    raw = file.file.read(_MAX_CAPTION_BYTES + 1)
+    if len(raw) > _MAX_CAPTION_BYTES:
+        raise HTTPException(status_code=413, detail="Caption files cannot exceed 2 MB")
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=400, detail="Caption files must be UTF-8 text") from None
+    if not re.match(r"WEBVTT(\s|$)", text) or "-->" not in text or "\x00" in text:
+        raise HTTPException(status_code=400, detail="Upload a WebVTT (.vtt) caption file with timed captions")
+    name = os.path.basename(file.filename or "captions.vtt")[:200]
+    with pool.connection() as conn, conn.transaction():
+        # On an unpublished agenda the new file still has to be checked.
+        row = conn.execute(
+            "UPDATE agendas SET media_captions_vtt = %s, media_captions_name = %s, "
+            "media_captions_confirmed = media_captions_confirmed AND finalized_at IS NOT NULL, updated_at = now() "
+            "WHERE id = %s AND media_url <> '' RETURNING id",
+            (text, name, agenda_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=400, detail="Save the meeting media URL before uploading captions")
+        loaded = _load_agenda(conn, agenda_id)
+    record_audit(user["username"], "agenda.captions_uploaded", "agendas", str(agenda_id), f"Uploaded captions {name}")
+    return loaded
+
+
+@router.delete("/{agenda_id}/captions")
+def delete_media_captions(agenda_id: int, user: dict = Depends(get_staff_user)):
+    require_not_demo_mode("Removing caption files")
+    with pool.connection() as conn, conn.transaction():
+        row = conn.execute(
+            "UPDATE agendas SET media_captions_vtt = '', media_captions_name = '', updated_at = now() "
+            "WHERE id = %s RETURNING id",
+            (agenda_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        loaded = _load_agenda(conn, agenda_id)
+    record_audit(user["username"], "agenda.captions_removed", "agendas", str(agenda_id), "Removed caption file")
+    return loaded
+
+
+@router.get("/public/{agenda_id}/captions.vtt", dependencies=[Depends(require_public_card_enabled("agendas"))])
+def get_public_media_captions(agenda_id: int):
+    with pool.connection() as conn:
+        row = None
+        if _is_council_finalized(conn, agenda_id):
+            row = conn.execute(
+                "SELECT media_captions_vtt FROM agendas WHERE id = %s AND media_captions_confirmed", (agenda_id,)
+            ).fetchone()
+    if not row or not row[0]:
+        raise HTTPException(status_code=404, detail="Captions not found")
+    return Response(content=row[0], media_type="text/vtt; charset=utf-8", headers={"Cache-Control": "public, max-age=60"})
 
 
 _MAX_PUBLIC_COMMENTS_PER_AGENDA = 200

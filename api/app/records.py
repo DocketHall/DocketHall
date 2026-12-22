@@ -25,14 +25,14 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response
+from fastapi.responses import RedirectResponse, Response
 from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
 
 from .agendas import _bucket, _storage, _remove_storage_objects
 from .audit import record_audit
 from .blog_utils import validate_optional_email
-from .pdf_check import check_pdf_compliance
+from .pdf_check import check_office_compliance, check_pdf_compliance
 from .auth import has_permission, require_not_demo_mode, require_permission
 from .civic_time import city_today
 from .db import pool
@@ -257,6 +257,15 @@ def _is_publicly_visible(rec: dict, today: date | None = None) -> bool:
 
 
 # ------------------------------------------------------------------ public endpoints
+def _delete_originals(conn, file_ids: list[int]) -> list[str]:
+    """Forget the kept earlier versions of deleted files and return their storage keys."""
+    rows = conn.execute(
+        "DELETE FROM pdf_original_versions WHERE source_type = 'record' AND source_id = ANY(%s) RETURNING object_key",
+        (file_ids,),
+    ).fetchall()
+    return [r[0] for r in rows]
+
+
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("records"))])
 def list_public_records(
     q: str = Query("", max_length=120),
@@ -302,6 +311,12 @@ def list_public_records(
             params,
         ).fetchall()
         items = _hydrate_records(conn, rows, include_internal=False)
+        from .pdf_companions import public_file_states
+
+        states = public_file_states(conn, "record", [f["id"] for x in items for f in x.get("files") or []])
+        for item in items:
+            for f in item.get("files") or []:
+                f.update(states.get(f["id"], {}))
     return [x for x in items if _is_publicly_visible(x, today)]
 
 
@@ -319,6 +334,12 @@ def download_public_file(file_id: int):
             city_today(conn),
         ):
             raise HTTPException(status_code=404, detail="File not found")
+        from .pdf_companions import web_only_url
+
+        page = web_only_url(conn, "record", file_id)
+    if page:
+        # The PDF has been retired in favour of a web page; staff still have it, and it is given on request
+        return RedirectResponse(page, status_code=303, headers={"Cache-Control": "no-store"})
     obj = get_object_or_404(_bucket(), row[2], detail="File not found")
     try:
         data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="File exceeds size limit")
@@ -851,6 +872,8 @@ def delete_record(doc_id: int, user: dict = Depends(require_permission("records.
             r[0]
             for r in conn.execute("SELECT object_key FROM repository_files WHERE document_id = %s", (doc_id,)).fetchall()
         ]
+        file_ids = [r[0] for r in conn.execute("SELECT id FROM repository_files WHERE document_id = %s", (doc_id,)).fetchall()]
+        keys += _delete_originals(conn, file_ids)
         conn.execute("DELETE FROM repository_documents WHERE id = %s", (doc_id,))
         record_audit(user["username"], "records.deleted", "repository_documents", doc_id, f"Deleted record {parent[1]}: {parent[2]}", conn=conn)
     _remove_storage_objects(keys)
@@ -880,17 +903,17 @@ async def upload_record_file(
     def _store_record_file() -> dict:
         orig_name = (file.filename or "document").strip() or "document"
         ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
-        if ctype == "application/pdf":
-            with pool.connection() as conn:
-                from .pdf_companions import enforce_pdf_upload_policy
+        from .pdf_companions import enforce_document_upload_policy, enforce_pdf_upload_policy
+
+        # A new file has no approval or exemption yet, so no file id is passed
+        with pool.connection() as conn:
+            if ctype == "application/pdf":
                 enforce_pdf_upload_policy(
-                    conn,
-                    user,
-                    "record",
-                    doc_id,
-                    raw,
-                    filename=orig_name,
-                    override_reason=override_reason,
+                    conn, user, "record", 0, raw, filename=orig_name, override_reason=override_reason,
+                )
+            else:
+                enforce_document_upload_policy(
+                    conn, user, "record", 0, raw, filename=orig_name, override_reason=override_reason,
                 )
         safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "document"
         obj_key = tenant_object_key(f"records/{doc_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
@@ -974,7 +997,10 @@ def check_record_file_compliance(
             finally:
                 obj.close()
                 obj.release_conn()
-            return check_pdf_compliance(data, row[0] or f"file_{file_id}.pdf")
+            name = row[0] or f"file_{file_id}.pdf"
+            if name.lower().endswith((".docx", ".xlsx", ".pptx")):
+                return check_office_compliance(data, name)
+            return check_pdf_compliance(data, name)
         finally:
             _PDF_CHECK_SEMAPHORE.release()
     finally:
@@ -995,9 +1021,11 @@ def delete_record_file(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="File not found")
+        originals = _delete_originals(conn, [file_id])
         record_audit(user["username"], "records.file_deleted", "repository_documents", doc_id, f"Deleted file '{row[1]}' from record #{doc_id}", conn=conn)
         rec = _get_record_or_404(conn, doc_id)
     _remove_storage_objects([row[0]])
+    _remove_storage_objects(originals)
     return rec
 
 

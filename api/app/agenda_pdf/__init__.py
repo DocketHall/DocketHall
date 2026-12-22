@@ -15,7 +15,6 @@
 
 """Generate a combined PDF agenda packet (Table of Contents + items + supporting docs)."""
 
-from .doc_renderers import apply_pdf_accessibility_metadata
 from .packet_and_minutes import (
     build_agenda_packet_pdf,
     build_minutes_pdf,
@@ -24,7 +23,6 @@ from .packet_and_minutes import (
 )
 
 __all__ = [
-    "apply_pdf_accessibility_metadata",
     "build_agenda_packet_pdf",
     "build_minutes_pdf",
     "render_legislative_document_pdf",

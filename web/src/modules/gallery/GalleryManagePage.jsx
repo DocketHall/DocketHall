@@ -22,6 +22,11 @@ import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { changedFields, toDatetimeLocalValue } from '../../core/formFields.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { useToast } from '../../core/toast.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import FormError from '../../core/FormError.jsx';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { usePageTitle } from '../../core/pageTitle.js';
 
 const EMPTY_ALBUM = {
   title: '',
@@ -84,10 +89,14 @@ function photoStatus(p) {
 }
 
 export default function GalleryManagePage() {
+  const keepRef = useKeepFocus();
   const showToast = useToast();
   const { askConfirm, confirmDialog } = useConfirmDialog();
   const [albums, setAlbums] = useState([]);
   const [selectedAlbumId, setSelectedAlbumId] = useState(null);
+  const photosHeadingRef = useViewFocus(selectedAlbumId, { ready: Boolean(selectedAlbumId) });
+  const [uploadError, setUploadError] = useState(null);
+  useEffect(() => { setUploadError(null); }, [selectedAlbumId]);
   const [photos, setPhotos] = useState([]);
   const photosPg = usePagination(photos, 50);
   const [albumsError, setAlbumsError] = useState('');
@@ -97,6 +106,9 @@ export default function GalleryManagePage() {
 
   // Album create/edit
   const [editingAlbumId, setEditingAlbumId] = useState(null);
+  const albumHeadingRef = useViewFocus(editingAlbumId);
+  const [albumError, setAlbumError] = useState(null);
+  useEffect(() => { setAlbumError(null); }, [editingAlbumId]);
   const [editingAlbum, setEditingAlbum] = useState(null);
   const [albumForm, setAlbumForm] = useState({ ...EMPTY_ALBUM });
 
@@ -107,6 +119,9 @@ export default function GalleryManagePage() {
 
   // Photo edit
   const [editingPhoto, setEditingPhoto] = useState(null);
+  const photoHeadingRef = useViewFocus(editingPhoto?.id);
+  const [photoError, setPhotoError] = useState(null);
+  useEffect(() => { setPhotoError(null); }, [editingPhoto]);
 
   const loadAlbums = useCallback(async () => {
     setLoading(true);
@@ -158,8 +173,9 @@ export default function GalleryManagePage() {
 
   const saveAlbum = async (e) => {
     e.preventDefault();
+    setAlbumError(null);
     if (!albumForm.title.trim()) {
-      showToast('Album title is required', 'error');
+      setAlbumError({ message: 'Album title is required', detail: [{ loc: ['title'], msg: 'Album title is required' }] });
       return;
     }
     setBusy(true);
@@ -183,7 +199,7 @@ export default function GalleryManagePage() {
       setAlbumForm({ ...EMPTY_ALBUM });
       await loadAlbums();
     } catch (err) {
-      showToast(err.message || 'Failed to save album', 'error');
+      setAlbumError(err);
     } finally {
       setBusy(false);
     }
@@ -206,12 +222,13 @@ export default function GalleryManagePage() {
 
   const uploadPhoto = async (e) => {
     e.preventDefault();
+    setUploadError(null);
     if (!selectedAlbumId || !photoFile) {
-      showToast('Please choose an image file to upload', 'error');
+      setUploadError({ message: 'Please choose an image file to upload', detail: [{ loc: ['file'], msg: 'Please choose an image file to upload' }] });
       return;
     }
     if (!photoForm.alt_text.trim()) {
-      showToast('Alternative (Alt) Text is required for WCAG accessibility', 'error');
+      setUploadError({ message: 'Alternative (Alt) Text is required for WCAG accessibility', detail: [{ loc: ['alt_text'], msg: 'Alternative (Alt) Text is required for WCAG accessibility' }] });
       return;
     }
     setBusy(true);
@@ -236,7 +253,7 @@ export default function GalleryManagePage() {
       setPhotoForm({ ...EMPTY_PHOTO_FORM });
       await Promise.all([loadPhotos(selectedAlbumId), loadAlbums()]);
     } catch (err) {
-      showToast(err.message || 'Failed to upload photo', 'error');
+      setUploadError(err);
     } finally {
       setBusy(false);
     }
@@ -244,9 +261,10 @@ export default function GalleryManagePage() {
 
   const savePhotoEdit = async (e) => {
     e.preventDefault();
+    setPhotoError(null);
     if (!editingPhoto) return;
     if (!editingPhoto.alt_text.trim()) {
-      showToast('Alternative (Alt) Text cannot be empty', 'error');
+      setPhotoError({ message: 'Alternative (Alt) Text cannot be empty', detail: [{ loc: ['alt_text'], msg: 'Alternative (Alt) Text cannot be empty' }] });
       return;
     }
     setBusy(true);
@@ -259,7 +277,7 @@ export default function GalleryManagePage() {
       setEditingPhoto(null);
       await Promise.all([loadPhotos(selectedAlbumId), loadAlbums()]);
     } catch (err) {
-      showToast(err.message || 'Failed to update photo', 'error');
+      setPhotoError(err);
     } finally {
       setBusy(false);
     }
@@ -307,8 +325,10 @@ export default function GalleryManagePage() {
     }
   };
 
+  usePageTitle(selectedAlbum ? `Album: ${selectedAlbum.title}` : null);
+
   return (
-    <section id="section-gallery-manage">
+    <section ref={keepRef} id="section-gallery-manage">
       <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
         <div>
           <h1 style={{ margin: 0 }}>Photo Gallery</h1>
@@ -322,11 +342,12 @@ export default function GalleryManagePage() {
       </div>
 
       <div className="card" style={{ marginBottom: '1rem' }}>
-        <h2 style={{ marginTop: 0 }}>{editingAlbumId ? 'Edit Album' : 'Create Photo Album'}</h2>
+        <h2 ref={albumHeadingRef} tabIndex={-1} style={{ marginTop: 0 }}>{editingAlbumId ? 'Edit Album' : 'Create Photo Album'}</h2>
         <form onSubmit={saveAlbum}>
+          <FormError error={albumError} fields={{ title: 'gal-album-title', sort_order: 'gal-album-sort', description: 'gal-album-desc' }} />
           <div className="row">
             <div className="field" style={{ flex: 2, minWidth: 220 }}>
-              <label htmlFor="gal-album-title">Album Title *</label>
+              <label htmlFor="gal-album-title">Album Title (required)</label>
               <input
                 id="gal-album-title"
                 required
@@ -375,9 +396,9 @@ export default function GalleryManagePage() {
             </label>
           </div>
           <div className="actions">
-            <button type="submit" className="btn primary" disabled={busy}>
+            <BusyButton type="submit" className="btn primary" busy={busy}>
               {editingAlbumId ? 'Save Album' : '+ Create Album'}
-            </button>
+            </BusyButton>
             {editingAlbumId && (
               <button
                 type="button"
@@ -434,7 +455,7 @@ export default function GalleryManagePage() {
                   {alb.is_public ? 'Public' : 'Hidden'} · {alb.allow_likes ? 'Thumbs-up enabled' : 'Likes off'}
                 </div>
                 <div className="actions" style={{ marginTop: 'auto' }}>
-                  <button
+                  <button aria-pressed={selectedAlbumId === alb.id}
                     type="button"
                     className={`btn sm${selectedAlbumId === alb.id ? ' primary' : ''}`}
                     aria-label={`${selectedAlbumId === alb.id ? 'Managing Photos' : 'Manage Photos'}: ${alb.title}`}
@@ -472,8 +493,9 @@ export default function GalleryManagePage() {
 
       {selectedAlbum && (
         <div className="card">
-          <h2 style={{ marginTop: 0 }}>Photos in &ldquo;{selectedAlbum.title}&rdquo;</h2>
+          <h2 ref={photosHeadingRef} tabIndex={-1} style={{ marginTop: 0 }}>Photos in &ldquo;{selectedAlbum.title}&rdquo;</h2>
           <form onSubmit={uploadPhoto} style={{ padding: '.85rem', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0', marginBottom: '1rem' }}>
+            <FormError error={uploadError} fields={{ title: 'gal-photo-title', alt_text: 'gal-photo-alt', caption: 'gal-photo-caption', credit: 'gal-photo-credit', publish_at: 'gal-photo-start', expires_at: 'gal-photo-stop', file: 'gal-photo-file' }} />
             <h3 style={{ margin: '0 0 .55rem', fontSize: '1rem' }}>Upload Picture</h3>
             <div className="row">
               <div className="field" style={{ flex: 1, minWidth: 220 }}>
@@ -497,7 +519,7 @@ export default function GalleryManagePage() {
               </div>
             </div>
             <div className="field">
-              <label htmlFor="gal-photo-alt">Alternative (Alt) Text * (Required for screen readers &amp; WCAG 2.1 AA)</label>
+              <label htmlFor="gal-photo-alt">Alternative (Alt) Text * (Required for screen readers &amp; WCAG 2.1 AA) (required)</label>
               <input
                 id="gal-photo-alt"
                 required
@@ -566,14 +588,15 @@ export default function GalleryManagePage() {
                 Set as Album Cover
               </label>
             </div>
-            <button type="submit" className="btn primary" disabled={busy}>
+            <BusyButton type="submit" className="btn primary" busy={busy}>
               {busy ? 'Uploading…' : '+ Upload Photo'}
-            </button>
+            </BusyButton>
           </form>
 
           {editingPhoto && (
             <form onSubmit={savePhotoEdit} style={{ padding: '.85rem', background: '#eff6ff', borderRadius: 8, border: '1px solid var(--cd-primary)', marginBottom: '1rem' }}>
-              <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Edit Photo: {editingPhoto.title}</h3>
+              <FormError error={photoError} fields={{ title: 'edit-photo-title', credit: 'edit-photo-credit', alt_text: 'edit-photo-alt', caption: 'edit-photo-caption', publish_at: 'edit-photo-start', expires_at: 'edit-photo-stop' }} />
+              <h3 ref={photoHeadingRef} tabIndex={-1} style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Edit Photo: {editingPhoto.title}</h3>
               <div className="row">
                 <div className="field" style={{ flex: 1 }}>
                   <label htmlFor="edit-photo-title">Photo Name</label>
@@ -593,7 +616,7 @@ export default function GalleryManagePage() {
                 </div>
               </div>
               <div className="field">
-                <label htmlFor="edit-photo-alt">Alt Text *</label>
+                <label htmlFor="edit-photo-alt">Alt Text (required)</label>
                 <input
                   id="edit-photo-alt"
                   required
@@ -639,7 +662,7 @@ export default function GalleryManagePage() {
                 Show This Photo to the Public
               </label>
               <div className="actions">
-                <button type="submit" className="btn sm primary" disabled={busy}>Save Photo</button>
+                <BusyButton type="submit" className="btn sm primary" busy={busy}>Save Photo</BusyButton>
                 <button type="button" className="btn sm" onClick={() => setEditingPhoto(null)}>Cancel</button>
               </div>
             </form>
@@ -676,11 +699,11 @@ export default function GalleryManagePage() {
                     </div>
                     <div className="actions" style={{ marginTop: 'auto', flexWrap: 'wrap' }}>
                       {!isCover && (
-                        <button type="button" className="btn sm" aria-label={`Set ${p.title || 'photo'} as album cover`} onClick={() => setAlbumCover(p.id)}>
+                        <button type="button" className="btn sm" aria-label={`Set Cover: ${p.title || 'photo'}`} onClick={() => setAlbumCover(p.id)}>
                           Set Cover
                         </button>
                       )}
-                      <button type="button" className="btn sm" aria-label={`Copy ${p.title || 'photo'} for blog`} onClick={() => copyMarkdown(p)}>
+                      <button type="button" className="btn sm" aria-label={`Copy for Blog: ${p.title || 'photo'}`} onClick={() => copyMarkdown(p)}>
                         Copy for Blog
                       </button>
                       <button type="button" className="btn sm" aria-label={`Edit photo ${p.title || p.id}`} onClick={() => setEditingPhoto({ ...photoToForm(p), original: p })}>

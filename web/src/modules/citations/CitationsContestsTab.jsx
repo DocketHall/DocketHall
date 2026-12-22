@@ -20,6 +20,11 @@ import { api } from '../../core/api.js';
 import { amountToCents, centsToAmount } from '../../core/billPayments.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import FormError from '../../core/FormError.jsx';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { usePageTitle } from '../../core/pageTitle.js';
 
 const CITATION_NOTIFICATION_EVENTS = [
   {
@@ -32,6 +37,7 @@ const CITATION_NOTIFICATION_EVENTS = [
 const PAGE_SIZE = 200;
 
 export default function CitationsContestsTab() {
+  const keepRef = useKeepFocus();
   const showToast = useToast();
   const [citations, setCitations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -42,6 +48,9 @@ export default function CitationsContestsTab() {
   const [resolutionNotes, setResolutionNotes] = useState('');
   const [adjustedAmount, setAdjustedAmount] = useState('');
   const [saving, setSaving] = useState(false);
+  const [resolveError, setResolveError] = useState(null);
+  const reviewHeadingRef = useViewFocus(reviewing?.id);
+  usePageTitle(reviewing ? `Hearing Review: ${reviewing.reference_number}` : null);
 
   const seqRef = useRef(0);
 
@@ -74,6 +83,7 @@ export default function CitationsContestsTab() {
 
   function openReview(c) {
     setReviewing(c);
+    setResolveError(null);
     setResolutionNotes(c.dispute_notes || '');
     setAdjustedAmount(centsToAmount(amountToCents(c.amount_due)));
   }
@@ -81,6 +91,7 @@ export default function CitationsContestsTab() {
   async function resolveContest(outcome) {
     if (!reviewing) return;
     setSaving(true);
+    setResolveError(null);
     try {
       const payload = {
         dispute_status: outcome,
@@ -104,14 +115,14 @@ export default function CitationsContestsTab() {
       setReviewing(null);
       await loadCitations();
     } catch (err) {
-      showToast(err.message || 'Failed to update citation hearing outcome', 'error');
+      setResolveError(err);
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <div style={{ display: 'grid', gap: '1rem' }}>
+    <div ref={keepRef} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
       <div>
         <h1 style={{ margin: 0 }}>Contested Citations &amp; Hearings</h1>
         <p className="muted" style={{ margin: '.25rem 0 0' }}>
@@ -127,9 +138,9 @@ export default function CitationsContestsTab() {
               <option value="resolved">Resolved (Upheld / Dismissed)</option>
               <option value="all">All Dispute Activity</option>
             </select>
-            <button type="button" className="btn sm" onClick={() => loadCitations()} disabled={loading}>
+            <BusyButton type="button" className="btn sm" onClick={() => loadCitations()} busy={loading}>
               Refresh
-            </button>
+            </BusyButton>
           </div>
         </div>
 
@@ -195,16 +206,18 @@ export default function CitationsContestsTab() {
       {reviewing && (
         <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem', border: '1px solid var(--border-strong, #cbd5e1)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ margin: 0 }}>
+            <h2 ref={reviewHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.17em' }}>
               Hearing Review: {reviewing.reference_number} ({reviewing.payer_name})
-            </h3>
+            </h2>
             <button type="button" className="btn sm" onClick={() => setReviewing(null)}>
               Close
             </button>
           </div>
+          <FormError error={resolveError} fields={{ amount_due: 'contest-amount', dispute_notes: 'contest-notes' }} />
           <label>
             Adjusted Fine Amount ($)
             <input
+              id="contest-amount"
               type="number"
               step="0.01"
               value={adjustedAmount}
@@ -214,6 +227,7 @@ export default function CitationsContestsTab() {
           <label>
             Hearing Decision &amp; Notes
             <textarea
+              id="contest-notes"
               rows={3}
               value={resolutionNotes}
               onChange={(e) => setResolutionNotes(e.target.value)}
@@ -221,22 +235,22 @@ export default function CitationsContestsTab() {
             />
           </label>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-            <button
+            <BusyButton
               type="button"
               className="btn primary sm"
-              disabled={saving}
+              busy={saving}
               onClick={() => resolveContest('upheld')}
             >
               {saving ? 'Saving…' : 'Uphold Citation'}
-            </button>
-            <button
+            </BusyButton>
+            <BusyButton
               type="button"
               className="btn sm"
-              disabled={saving}
+              busy={saving}
               onClick={() => resolveContest('dismissed')}
             >
               Dismiss &amp; Waive Citation
-            </button>
+            </BusyButton>
           </div>
         </div>
       )}

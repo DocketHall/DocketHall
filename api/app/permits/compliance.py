@@ -267,62 +267,28 @@ def record_compliance_inspection(
 
 
 def _qr_verification_html(label: str, verify_url: str) -> str:
-    from ..pdf_ua import esc
+    """Attestation box with a QR code. Flex, not a table, so it is not announced as a data table."""
+    from ..pdf_ua import esc, qr_img_html
 
-    qr_svg = ""
-    try:
-        from reportlab.graphics import renderSVG
-        from reportlab.graphics.barcode import qr as _rl_qr
-        from reportlab.graphics.shapes import Drawing
-
-        w = _rl_qr.QrCodeWidget(verify_url)
-        b = w.getBounds()
-        bw = max(1.0, b[2] - b[0])
-        bh = max(1.0, b[3] - b[1])
-        d = Drawing(64, 64, transform=[64.0 / bw, 0, 0, 64.0 / bh, 0, 0])
-        d.add(w)
-        qr_svg = renderSVG.drawToString(d)
-        if isinstance(qr_svg, bytes):
-            qr_svg = qr_svg.decode("utf-8", errors="ignore")
-    except Exception:
-        qr_svg = ""
-
-    qr_cell = (
-        f'<td style="width:76pt;text-align:center;vertical-align:middle;">'
-        f'<figure role="img" aria-label="QR code to verify {esc(label)}" style="margin:0;">{qr_svg}</figure>'
-        f"</td>"
-        if qr_svg
-        else ""
-    )
+    qr_img = qr_img_html(verify_url, f"QR code: verify {label} at {verify_url}")
     return (
-        '<table style="margin-top:16pt;background:#f8fafc;"><tbody><tr>'
-        '<td style="vertical-align:middle;">'
+        '<div style="margin-top:16pt;background:#f8fafc;border:0.5pt solid #cbd5e1;padding:6pt 8pt;'
+        'display:flex;justify-content:space-between;align-items:center;gap:12pt;">'
+        '<div style="font-size:8.5pt;">'
         "<strong>Official Verification</strong><br/>"
         f"{esc(label)}<br/>"
         "Authorized Official: ___________________________<br/>"
         f"Verify: {esc(verify_url)}"
-        "</td>"
-        f"{qr_cell}"
-        "</tr></tbody></table>"
+        "</div>"
+        f"{qr_img}"
+        "</div>"
     )
 
 
-@router.get("/compliance-programs/{prog_id}/certificate")
-def get_compliance_certificate_pdf(
-    prog_id: int,
-    _: dict = Depends(require_permission("permits.manage")),
-):
+def _render_certificate_pdf(p: dict, base_url: str) -> bytes:
+    """Build the tagged PDF certificate for one compliance program row."""
     from ..pdf_ua import esc, kv_table_html, render_pdf_ua
-    from ..tenancy import resolve_tenant_base_url
 
-    with pool.connection() as conn:
-        row = conn.execute(
-            sql.SQL("SELECT {} FROM recurring_compliance_programs WHERE id = %s").format(sql.SQL(_COMP_COLS)),
-            (prog_id,),
-        ).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Compliance program not found")
-    p = _row_to_comp_program(row)
     cert_num = p["certificate_number"] or f"PROG-{p['id']}"
     tbl_rows = [
         ("Program Type", p["program_type"]),
@@ -335,7 +301,6 @@ def get_compliance_certificate_pdf(
         ("Next Inspection Due", p["next_inspection_date"] or "—"),
         ("Status", p["status"].replace("_", " ").title()),
     ]
-    base_url = resolve_tenant_base_url()
     verify_url = f"{base_url}/app/compliance-programs" if base_url else "/app/compliance-programs"
     verify_label = f"Compliance Certificate {cert_num} — {p['property_address']}"
     body = (
@@ -344,7 +309,24 @@ def get_compliance_certificate_pdf(
         f"{kv_table_html(tbl_rows, caption='Compliance Program Details')}"
         f"{_qr_verification_html(verify_label, verify_url)}"
     )
-    pdf_bytes = render_pdf_ua(f"Compliance Certificate {cert_num}", body)
+    return render_pdf_ua(f"Compliance Certificate {cert_num}", body)
+
+
+@router.get("/compliance-programs/{prog_id}/certificate")
+def get_compliance_certificate_pdf(
+    prog_id: int,
+    _: dict = Depends(require_permission("permits.manage")),
+):
+    from ..tenancy import resolve_tenant_base_url
+
+    with pool.connection() as conn:
+        row = conn.execute(
+            sql.SQL("SELECT {} FROM recurring_compliance_programs WHERE id = %s").format(sql.SQL(_COMP_COLS)),
+            (prog_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Compliance program not found")
+    pdf_bytes = _render_certificate_pdf(_row_to_comp_program(row), resolve_tenant_base_url())
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

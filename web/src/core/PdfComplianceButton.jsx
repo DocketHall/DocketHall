@@ -17,6 +17,7 @@
 
 import React, { useId, useState } from 'react';
 import { api } from './api.js';
+import BusyButton from './BusyButton.jsx';
 import ModalDialog from './ModalDialog.jsx';
 import PdfExportChecklist from './PdfExportChecklist.jsx';
 import RequestAccessibleVersionButton from './RequestAccessibleVersionButton.jsx';
@@ -62,17 +63,16 @@ export default function PdfComplianceButton({
 
   return (
     <>
-      <button
-        type="button"
+      <BusyButton
         className={className}
         style={style}
-        disabled={busy}
+        busy={busy}
         onClick={runCheck}
-        aria-label={`Check WCAG 2.1 AA compliance for ${title}`}
-        title={`Check PDF accessibility compliance (${title})`}
+        aria-label={`${label}: ${title}`}
+        title={`Run automatic accessibility checks (${title})`}
       >
         {busy ? 'Checking…' : label}
-      </button>
+      </BusyButton>
 
       {result && (
         <ModalDialog
@@ -83,14 +83,17 @@ export default function PdfComplianceButton({
           <div className="modal-card md">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.75rem', marginBottom: '.75rem' }}>
               <h2 id={titleId} style={{ margin: 0 }}>PDF Accessibility Check</h2>
-              <span className={`badge ${result.summary === 'Compliant' ? 'active' : (result.summary === 'Needs Attention' ? 'draft' : 'disabled')}`}>
-                {result.summary} ({result.score}%)
+              <span className={`badge ${result.summary === 'Non-Compliant' ? 'disabled' : 'draft'}`}>
+                {result.summary}
               </span>
             </div>
             <div className="muted" style={{ fontSize: '.86rem', marginBottom: '.85rem' }}>
               <strong>{result.filename || title}</strong> &middot; {result.page_count} page(s)
             </div>
-            <div style={{ display: 'grid', gap: '.5rem', maxHeight: '55vh', overflowY: 'auto' }}>
+            <p style={{ fontSize: '.84rem', margin: '0 0 .6rem' }}>
+              Automatic checks cannot prove a document is accessible. A person still has to review it.
+            </p>
+            <div role="region" aria-label="Check results" tabIndex={0} style={{ display: 'grid', gap: '.5rem', maxHeight: '55vh', overflowY: 'auto' }}>
               {(result.checks || []).map((c) => {
                 const borderLeft = c.status === 'fail' ? '4px solid #dc2626' : (c.status === 'warn' ? '4px solid #d97706' : '4px solid #16a34a');
                 const bg = c.status === 'fail' ? '#fef2f2' : (c.status === 'warn' ? '#fffbeb' : '#f8fafc');

@@ -31,7 +31,13 @@ import { changedFields, rebaseEdit } from './shared/editDiff.js';
 import { LoadError, LoadMore } from './shared/ListStatus.jsx';
 import { useDetailFromUrl } from './shared/useDetailFromUrl.js';
 import { usePagedList } from './shared/usePagedList.js';
+import { warnPdf } from '../agendas/warnPdf.js';
 import { usePdfUpload } from './shared/usePdfUpload.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useKeepFocus } from './shared/useKeepFocus.js';
+import FormError from '../../core/FormError.jsx';
+import { usePageTitle } from '../../core/pageTitle.js';
+import { useViewFocus } from '../../core/useViewFocus.js';
 
 const PAGE_SIZE = 200;
 
@@ -114,9 +120,12 @@ function ExpiryBadge({ flag }) {
 }
 
 export default function RecordsPage({ me, initialTab = '', initialId = null }) {
+  const keepRef = useKeepFocus();
   const showToast = useToast();
   const canManage = hasPermission(me, 'records.manage');
 
+  const [editError, setEditError] = useState(null);
+  const [createError, setCreateError] = useState(null);
   const [expiringCount, setExpiringCount] = useState(0);
 
   const [q, setQ] = useState('');
@@ -129,6 +138,8 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
   const [savingNew, setSavingNew] = useState(false);
 
   const [selected, setSelected] = useState(null);
+  const recordHeadingRef = useViewFocus(selected?.id);
+  useEffect(() => { setEditError(null); }, [selected?.id]);
   // The open record's form plus the values it was opened with, so a save sends only edits.
   const [edit, setEdit] = useState(null);
   const editForm = edit?.form;
@@ -219,8 +230,9 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
 
   async function handleCreate(e) {
     e.preventDefault();
+    setCreateError(null);
     if (!newForm.title.trim()) {
-      showToast('Title is required', 'error');
+      setCreateError({ message: 'Title is required', detail: [{ loc: ['title'], msg: 'Title is required' }] });
       return;
     }
     setSavingNew(true);
@@ -237,7 +249,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
       openDetail(created);
       await loadRecords();
     } catch (err) {
-      showToast(err.message || 'Failed to create record', 'error');
+      setCreateError(err);
     } finally {
       setSavingNew(false);
     }
@@ -245,6 +257,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
 
   async function handleSaveEdit(e) {
     e.preventDefault();
+    setEditError(null);
     if (!selected || !edit) return;
     const changes = changedFields(edit.base, edit.form);
     if (!Object.keys(changes).length) {
@@ -265,7 +278,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
       applyRecord(updated, changes);
       await loadRecords();
     } catch (err) {
-      showToast(err.message || 'Failed to update record', 'error');
+      setEditError(err);
     } finally {
       setSavingEdit(false);
     }
@@ -288,6 +301,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
     setUploading(true);
     try {
       for (const file of Array.from(fileList)) {
+        await warnPdf(file, showToast);
         applyRecord(await uploadFile(`/api/records/${selected.id}/files`, file, { title: file.name }));
       }
       showToast('File(s) uploaded', 'ok');
@@ -314,8 +328,10 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
     }
   }
 
+  usePageTitle(selected ? selected.title : { repository: 'Repository', foia: 'FOIA Requests', add: 'New Record', notifications: 'Notifications' }[tab]);
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div ref={keepRef} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
         <h1 style={{ margin: 0 }}>Contracts, Resolutions &amp; Document Repository</h1>
         <p className="muted" style={{ margin: '4px 0 0' }}>
@@ -348,6 +364,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
 
       {tab === 'add' && canManage && (
         <form className="card" onSubmit={handleCreate} style={{ display: 'grid', gap: 12 }}>
+          <FormError error={createError} />
           <h2 style={{ margin: 0 }}>New Repository Record</h2>
           <div
             style={{
@@ -360,6 +377,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               <div className="muted" style={{ fontSize: 12 }}>Document #</div>
               <input
                 className="input"
+                name="doc_number"
                 value={newForm.doc_number}
                 onChange={(e) => setNewForm({ ...newForm, doc_number: e.target.value })}
                 placeholder="e.g. RES-2026-014"
@@ -369,6 +387,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               <div className="muted" style={{ fontSize: 12 }}>Category</div>
               <select
                 className="input"
+                name="category"
                 value={newForm.category}
                 onChange={(e) => setNewForm({ ...newForm, category: e.target.value })}
               >
@@ -381,6 +400,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               <div className="muted" style={{ fontSize: 12 }}>Status</div>
               <select
                 className="input"
+                name="status"
                 value={newForm.status}
                 onChange={(e) => setNewForm({ ...newForm, status: e.target.value })}
               >
@@ -390,10 +410,11 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               </select>
             </label>
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Title *</div>
+              <div className="muted" style={{ fontSize: 12 }}>Title (required)</div>
               <input
                 className="input"
                 required
+                name="title"
                 value={newForm.title}
                 onChange={(e) => setNewForm({ ...newForm, title: e.target.value })}
                 placeholder="Document title"
@@ -403,6 +424,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               <div className="muted" style={{ fontSize: 12 }}>Counterparty / Vendor</div>
               <input
                 className="input"
+                name="counterparty"
                 value={newForm.counterparty}
                 onChange={(e) => setNewForm({ ...newForm, counterparty: e.target.value })}
                 placeholder="Vendor or organization"
@@ -413,6 +435,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               <input
                 type="date"
                 className="input"
+                name="effective_date"
                 value={newForm.effective_date}
                 onChange={(e) => setNewForm({ ...newForm, effective_date: e.target.value })}
               />
@@ -422,6 +445,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               <input
                 type="date"
                 className="input"
+                name="expiration_date"
                 value={newForm.expiration_date}
                 onChange={(e) => setNewForm({ ...newForm, expiration_date: e.target.value })}
               />
@@ -432,6 +456,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                 type="number"
                 min="0"
                 className="input"
+                name="renewal_notice_days"
                 value={newForm.renewal_notice_days}
                 onChange={(e) =>
                   setNewForm({ ...newForm, renewal_notice_days: e.target.value })
@@ -442,6 +467,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               <div className="muted" style={{ fontSize: 12 }}>Tags</div>
               <input
                 className="input"
+                name="tags"
                 value={newForm.tags}
                 onChange={(e) => setNewForm({ ...newForm, tags: e.target.value })}
                 placeholder="comma-separated tags"
@@ -453,6 +479,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
             <textarea
               className="input"
               rows={2}
+              name="notes"
               value={newForm.notes}
               onChange={(e) => setNewForm({ ...newForm, notes: e.target.value })}
             />
@@ -461,6 +488,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
             <input
               type="checkbox"
               style={{ width: 'auto', flexShrink: 0 }}
+              name="is_public"
               checked={newForm.is_public}
               onChange={(e) => setNewForm({ ...newForm, is_public: e.target.checked })}
             />
@@ -470,15 +498,16 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
             <input
               type="checkbox"
               style={{ width: 'auto', flexShrink: 0 }}
+              name="auto_unpublish_on_expire"
               checked={newForm.auto_unpublish_on_expire}
               onChange={(e) => setNewForm({ ...newForm, auto_unpublish_on_expire: e.target.checked })}
             />
             <span>Auto-unpublish from Public Portal after Expiration Date</span>
           </label>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button type="submit" className="btn primary" disabled={savingNew}>
+            <BusyButton type="submit" className="btn primary" busy={savingNew}>
               {savingNew ? 'Saving...' : 'Save Record'}
-            </button>
+            </BusyButton>
             <button
               type="button"
               className="btn"
@@ -604,7 +633,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                         {rec.doc_number || '—'}
                       </td>
                       <td style={{ padding: '8px 6px' }}>
-                        <button type="button" className="link-btn" onClick={(e) => { e.stopPropagation(); openDetail(rec); }}>
+                        <button type="button" className="link-btn" aria-current={isSel || undefined} onClick={(e) => { e.stopPropagation(); openDetail(rec); }}>
                           {rec.title}
                         </button>
                         <ExpiryBadge flag={rec.expiry_flag} />
@@ -643,7 +672,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
         {selected && editForm && (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ margin: 0 }}>{selected.title}</h2>
+              <h2 ref={recordHeadingRef} tabIndex={-1} style={{ margin: 0 }}>{selected.title}</h2>
               <button
                 type="button"
                 className="btn sm"
@@ -654,12 +683,14 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
             </div>
 
             <form onSubmit={handleSaveEdit} style={{ display: 'grid', gap: 10 }}>
+              <FormError error={editError} />
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
                 <label>
                   <div className="muted" style={{ fontSize: 12 }}>Doc #</div>
                   <input
                     className="input"
                     disabled={!canManage}
+                    name="doc_number"
                     value={editForm.doc_number}
                     onChange={(e) => setEditForm({ ...editForm, doc_number: e.target.value })}
                   />
@@ -669,6 +700,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                   <select
                     className="input"
                     disabled={!canManage}
+                    name="category"
                     value={editForm.category}
                     onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
                   >
@@ -682,6 +714,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                   <select
                     className="input"
                     disabled={!canManage}
+                    name="status"
                     value={editForm.status}
                     onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
                   >
@@ -697,6 +730,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                     min="0"
                     className="input"
                     disabled={!canManage}
+                    name="renewal_notice_days"
                     value={editForm.renewal_notice_days}
                     onChange={(e) =>
                       setEditForm({ ...editForm, renewal_notice_days: e.target.value })
@@ -709,6 +743,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                     type="date"
                     className="input"
                     disabled={!canManage}
+                    name="effective_date"
                     value={editForm.effective_date}
                     onChange={(e) =>
                       setEditForm({ ...editForm, effective_date: e.target.value })
@@ -721,6 +756,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                     type="date"
                     className="input"
                     disabled={!canManage}
+                    name="expiration_date"
                     value={editForm.expiration_date}
                     onChange={(e) =>
                       setEditForm({ ...editForm, expiration_date: e.target.value })
@@ -733,6 +769,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                 <input
                   className="input"
                   disabled={!canManage}
+                  name="title"
                   value={editForm.title}
                   onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
                 />
@@ -742,6 +779,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                 <input
                   className="input"
                   disabled={!canManage}
+                  name="counterparty"
                   value={editForm.counterparty}
                   onChange={(e) => setEditForm({ ...editForm, counterparty: e.target.value })}
                 />
@@ -751,6 +789,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                 <input
                   className="input"
                   disabled={!canManage}
+                  name="tags"
                   value={editForm.tags}
                   onChange={(e) => setEditForm({ ...editForm, tags: e.target.value })}
                 />
@@ -761,6 +800,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                   className="input"
                   rows={2}
                   disabled={!canManage}
+                  name="notes"
                   value={editForm.notes}
                   onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
                 />
@@ -770,6 +810,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                   type="checkbox"
                   style={{ width: 'auto', flexShrink: 0 }}
                   disabled={!canManage}
+                  name="is_public"
                   checked={editForm.is_public}
                   onChange={(e) => setEditForm({ ...editForm, is_public: e.target.checked })}
                 />
@@ -780,6 +821,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                   type="checkbox"
                   style={{ width: 'auto', flexShrink: 0 }}
                   disabled={!canManage}
+                  name="auto_unpublish_on_expire"
                   checked={editForm.auto_unpublish_on_expire}
                   onChange={(e) => setEditForm({ ...editForm, auto_unpublish_on_expire: e.target.checked })}
                 />
@@ -788,9 +830,9 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
 
               {canManage && (
                 <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
-                  <button type="submit" className="btn primary" disabled={savingEdit}>
+                  <BusyButton type="submit" className="btn primary" busy={savingEdit}>
                     {savingEdit ? 'Saving...' : 'Save Changes'}
-                  </button>
+                  </BusyButton>
                   <button
                     type="button"
                     className="btn danger"
@@ -832,8 +874,9 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                     type="file"
                     aria-label="Upload record files"
                     multiple
-                    disabled={uploading}
+                    aria-disabled={uploading || undefined}
                     onChange={(e) => {
+                      if (uploading) return;
                       uploadFiles(Array.from(e.target.files || []));
                       e.target.value = '';
                     }}
@@ -958,8 +1001,8 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                 <textarea id="foia-edit-notes" rows={3} value={editingFoia.response_notes} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, response_notes: value })); }} />
               </div>
               <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                <button type="button" className="btn" disabled={savingFoia} onClick={() => setEditingFoia(null)}>Cancel</button>
-                <button type="submit" className="btn primary" disabled={savingFoia}>{savingFoia ? 'Saving…' : 'Save Details'}</button>
+                <BusyButton type="button" className="btn" busy={savingFoia} onClick={() => setEditingFoia(null)}>Cancel</BusyButton>
+                <BusyButton type="submit" className="btn primary" busy={savingFoia}>{savingFoia ? 'Saving…' : 'Save Details'}</BusyButton>
               </div>
             </form>
           </div>

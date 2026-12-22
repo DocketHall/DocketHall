@@ -33,9 +33,21 @@ import PermitWorkflowTab, { outstandingReviewTags } from './tabs/PermitWorkflowT
 import PermitDocumentsTab from './tabs/PermitDocumentsTab.jsx';
 import PermitPlanningTab from './tabs/PermitPlanningTab.jsx';
 import PermitInspectionsTab from './tabs/PermitInspectionsTab.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { usePageTitle } from '../../core/pageTitle.js';
+import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import FormError from '../../core/FormError.jsx';
 
 export default function PermitDetailWorkspace({ permit, isManager = false, inspectionsEnabled = true, onUpdated, onBack }) {
+  const [linkError, setLinkError] = useState(null);
+  const [reviewError, setReviewError] = useState(null);
+  const [detailsError, setDetailsError] = useState(null);
+  const [sendError, setSendError] = useState(null);
   const [tab, setTab] = useState('overview');
+  const headingRef = useViewFocus(permit.id, { focusOnMount: true });
+  const keepRef = useKeepFocus();
+  usePageTitle(`${permit.permit_number}: ${tab.charAt(0).toUpperCase()}${tab.slice(1)}`);
   const review = useRecordForm(permit.id, {
     status: permit.status,
     fee_amount: permit.fee_amount || '',
@@ -290,11 +302,11 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
   }
 
   return (
-    <div>
+    <div ref={keepRef}>
       <div className="between" style={{ marginBottom: '.75rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', flexWrap: 'wrap' }}>
           <button type="button" className="btn sm" onClick={onBack}>&larr; Back to List</button>
-          <h2 style={{ margin: 0 }}>{permit.permit_number} — {permit.permit_type_name}: {permit.permit_use_name}</h2>
+          <h1 ref={headingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.5em' }}>{permit.permit_number} — {permit.permit_type_name}: {permit.permit_use_name}{permit.property_address ? ` at ${permit.property_address}` : ''}</h1>
           <span className={permitStatusBadge(permit.status)}>{permit.status.replace('_', ' ')}</span>
           {outstandingTags.map((t) => (
             <span
@@ -391,9 +403,9 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
               <strong>{fmtUsd(paid)}</strong>
             </div>
             {balance > 0 && paymentsEnabled ? (
-              <button
+              <BusyButton
                 type="button"
-                disabled={busy}
+                busy={busy}
                 onClick={startPermitCheckout}
                 style={{
                   margin: 0,
@@ -411,7 +423,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                 <span style={{ marginLeft: '.4rem', color: '#b45309', fontWeight: 600 }}>
                   {busy ? 'Redirecting…' : '· Pay Now →'}
                 </span>
-              </button>
+              </BusyButton>
             ) : balance > 0 && externalPayUrl ? (
               <a
                 href={buildPermitPaymentUrl(externalPayUrl, permit)}
@@ -466,6 +478,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
           style={{ marginBottom: '.75rem', background: '#f8fafc', border: '1px solid #bfdbfe' }}
           onSubmit={async (e) => {
             e.preventDefault();
+            setSendError(null);
             if (!sendUserIds.length) return;
             setSendBusy(true);
             try {
@@ -479,12 +492,13 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
               onUpdated(updated);
               showToast('Permit sent for review', 'ok');
             } catch (err) {
-              showToast(err.message || 'Failed to send permit for review', 'error');
+              setSendError(err);
             } finally {
               setSendBusy(false);
             }
           }}
         >
+          <FormError error={sendError} />
           <div className="between" style={{ marginBottom: '.5rem' }}>
             <strong style={{ fontSize: '.95rem' }}>Send Permit for Staff Review</strong>
             <button type="button" className="btn sm" onClick={() => setSendReviewOpen(false)}>Cancel</button>
@@ -551,9 +565,9 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                 onChange={(e) => setSendMsg(e.target.value)}
               />
             </div>
-            <button type="submit" className="btn sm primary" disabled={sendBusy || !sendUserIds.length}>
+            <BusyButton type="submit" className="btn sm primary" busy={sendBusy || !sendUserIds.length}>
               {sendBusy ? 'Sending…' : `Send & Notify${sendUserIds.length > 1 ? ` (${sendUserIds.length})` : ''}`}
-            </button>
+            </BusyButton>
           </div>
         </form>
       )}
@@ -601,10 +615,10 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
               <span> (Note: ${escrowBalance.toFixed(2)} remaining in escrow.)</span>
             )}
           </div>
-          <button
+          <BusyButton
             type="button"
             className="btn sm primary"
-            disabled={busy || (permit.requires_as_built && permit.as_built_status !== 'approved')}
+            busy={busy || (permit.requires_as_built && permit.as_built_status !== 'approved')}
             title={permit.requires_as_built && permit.as_built_status !== 'approved' ? 'Waiting on approved As-Built drawing.' : undefined}
             onClick={async () => {
               setBusy(true);
@@ -623,7 +637,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
             }}
           >
             Mark Permit Closed
-          </button>
+          </BusyButton>
         </div>
       )}
 
@@ -679,14 +693,14 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                     }
                   }}
                 />
-                <button
+                <BusyButton
                   type="button"
                   className="btn sm primary"
-                  disabled={busy}
+                  busy={busy}
                   onClick={() => document.getElementById(`as-built-upload-${permit.id}`)?.click()}
                 >
                   Upload As-Built Drawing
-                </button>
+                </BusyButton>
               </div>
             )}
             {isManager && permit.as_built_status !== 'approved' && (
@@ -697,10 +711,10 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   onChange={(e) => setAsBuiltNote(e.target.value)}
                   style={{ minWidth: 160 }}
                 />
-                <button
+                <BusyButton
                   type="button"
                   className="btn sm primary"
-                  disabled={busy}
+                  busy={busy}
                   onClick={async () => {
                     setBusy(true);
                     try {
@@ -719,11 +733,11 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   }}
                 >
                   Approve As-Built
-                </button>
-                <button
+                </BusyButton>
+                <BusyButton
                   type="button"
                   className="btn sm"
-                  disabled={busy}
+                  busy={busy}
                   onClick={async () => {
                     setBusy(true);
                     try {
@@ -742,7 +756,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   }}
                 >
                   Request Revisions
-                </button>
+                </BusyButton>
               </div>
             )}
           </div>
@@ -771,9 +785,9 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
           <div className="row" style={{ marginBottom: '.85rem', alignItems: 'flex-start' }}>
             <div style={{ flex: 1, minWidth: '240px' }}>
               <div className="between" style={{ marginBottom: '.4rem' }}>
-                <h3 style={{ margin: 0, fontSize: '.95rem' }}>
+                <h2 style={{ margin: 0, fontSize: '.95rem' }}>
                   {permit.permit_kind === 'annual_license' ? 'License & Applicant Details' : 'Property & Applicant'}
-                </h3>
+                </h2>
                 {isManager && (
                   <button
                     type="button"
@@ -793,6 +807,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   style={{ display: 'grid', gap: '.55rem' }}
                   onSubmit={async (e) => {
                     e.preventDefault();
+                    setDetailsError(null);
                     const changed = detailsForm.changes();
                     if (!Object.keys(changed).length) {
                       setEditingDetails(false);
@@ -810,14 +825,15 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                       setEditingDetails(false);
                       onUpdated(updated);
                     } catch (err) {
-                      showToast(err.message, 'error');
+                      setDetailsError(err);
                     } finally {
                       setBusy(false);
                     }
                   }}
                 >
+                  <FormError error={detailsError} fields={{ applicant_name: 'permitdetailworkspace-applicant-name', applicant_email: 'permitdetailworkspace-email', applicant_phone: 'permitdetailworkspace-phone', property_address: 'permitdetailworkspace-permit-permit-kind-annual-li', building_name: 'permitdetailworkspace-permit-permit-kind-annual-li-2', suite_name: 'permitdetailworkspace-permit-permit-kind-annual-li-3', parcel_id: 'permitdetailworkspace-parcel-id', owner_name: 'permitdetailworkspace-owner-name', contractor_id: 'permitdetailworkspace-registered-contractor', contractor_name: 'permitdetailworkspace-contractor-name', contractor_license: 'permitdetailworkspace-contractor-license', estimated_value: 'permitdetailworkspace-estimated-value', project_name: 'permitdetailworkspace-project-name', project_description: 'permitdetailworkspace-permit-permit-kind-annual-li-4' }} />
                   <div className="field">
-                    <label htmlFor="permitdetailworkspace-applicant-name">Applicant Name *</label>
+                    <label htmlFor="permitdetailworkspace-applicant-name">Applicant Name (required)</label>
                     <input id="permitdetailworkspace-applicant-name" required value={details.applicant_name} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, applicant_name: value })); }} />
                   </div>
                   <div className="row">
@@ -906,7 +922,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                     <textarea id="permitdetailworkspace-permit-permit-kind-annual-li-4" rows={3} value={details.project_description} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, project_description: value })); }} />
                   </div>
                   <div className="actions">
-                    <button type="submit" className="btn sm primary" disabled={busy}>Save Details</button>
+                    <BusyButton type="submit" className="btn sm primary" busy={busy}>Save Details</BusyButton>
                   </div>
                 </form>
               ) : (
@@ -1000,12 +1016,13 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
             </div>
 
             <div style={{ flex: 1, minWidth: '260px' }}>
-              <h3 style={{ margin: '0 0 .4rem', fontSize: '.95rem' }}>Review &amp; Fee Status</h3>
+              <h2 style={{ margin: '0 0 .4rem', fontSize: '.95rem' }}>Review &amp; Fee Status</h2>
               {isManager ? (
                 <>
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
+                    setReviewError(null);
                     const changed = review.changes();
                     if (!Object.keys(changed).length) {
                       showToast('No changes to save');
@@ -1025,16 +1042,17 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                       showToast(`Updated ${permit.permit_number}`, 'ok');
                       onUpdated(updated);
                     } catch (err) {
-                      showToast(err.message, 'error');
+                      setReviewError(err);
                     } finally {
                       setBusy(false);
                     }
                   }}
                 >
+                  <FormError error={reviewError} />
                   <div className="row" style={{ marginBottom: '.6rem' }}>
                     <div className="field" style={{ flex: 1 }}>
                       <label htmlFor="permitdetailworkspace-status">Status</label>
-                      <select id="permitdetailworkspace-status" value={status} onChange={setReview('status')}>
+                      <select id="permitdetailworkspace-status" name="status" value={status} onChange={setReview('status')}>
                         {permit.status === 'draft' && <option value="draft">Draft</option>}
                         <option value="submitted">Submitted</option>
                         <option value="under_review">Under Review</option>
@@ -1070,11 +1088,11 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   <div className="row" style={{ marginBottom: '.6rem' }}>
                     <div className="field" style={{ flex: 1 }}>
                       <label htmlFor="permitdetailworkspace-assessed-fee">Assessed Fee</label>
-                      <input id="permitdetailworkspace-assessed-fee" placeholder="e.g. $150.00" value={fee} onChange={setReview('fee_amount')} />
+                      <input id="permitdetailworkspace-assessed-fee" placeholder="e.g. $150.00" name="fee_amount" value={fee} onChange={setReview('fee_amount')} />
                     </div>
                     <div className="field" style={{ flex: 1 }}>
                       <label htmlFor="permitdetailworkspace-payment-status">Payment Status</label>
-                      <select id="permitdetailworkspace-payment-status" value={payStatus} onChange={setReview('payment_status')}>
+                      <select id="permitdetailworkspace-payment-status" name="payment_status" value={payStatus} onChange={setReview('payment_status')}>
                         <option value="unpaid">Unpaid</option>
                         <option value="paid">Paid</option>
                         <option value="waived">Waived</option>
@@ -1084,7 +1102,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   <div className="row" style={{ marginBottom: '.6rem' }}>
                     <div className="field" style={{ flex: 1 }}>
                       <label htmlFor="permitdetailworkspace-expiration-date-optional">Expiration Date (optional)</label>
-                      <input id="permitdetailworkspace-expiration-date-optional" type="date" value={expiresAt} onChange={setReview('expires_at')} />
+                      <input id="permitdetailworkspace-expiration-date-optional" type="date" name="expires_at" value={expiresAt} onChange={setReview('expires_at')} />
                     </div>
                     <div className="field" style={{ flex: 1 }}>
                       <label htmlFor="permitdetailworkspace-assessment-final-date">Assessment Final Date</label>
@@ -1094,7 +1112,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   </div>
                   <div className="field" style={{ marginBottom: '.65rem' }}>
                     <label htmlFor="permitdetailworkspace-review-notes-visible-to-appl">Review Notes (visible to applicant)</label>
-                    <textarea id="permitdetailworkspace-review-notes-visible-to-appl" rows={3} value={notes} onChange={setReview('review_notes')} />
+                    <textarea id="permitdetailworkspace-review-notes-visible-to-appl" rows={3} name="review_notes" value={notes} onChange={setReview('review_notes')} />
                   </div>
                   {issuanceIssues.length > 0 && (
                     <div
@@ -1152,11 +1170,11 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                       </div>
                     </div>
                   )}
-                  <button
+                  <BusyButton
                     type="submit"
                     className="btn primary"
                     title={status === 'closed' && permit.requires_as_built && permit.as_built_status !== 'approved' ? 'Waiting on approved As-Built drawing.' : undefined}
-                    disabled={
+                    busy={
                       busy
                       || (issuanceIssues.length > 0 && !overrideChecks)
                       || (status === 'closed' && Number((permit.fee_summary || {}).balance_due_cents || 0) > 0 && !overrideUnpaidBalance)
@@ -1164,7 +1182,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                     }
                   >
                     Save Review
-                  </button>
+                  </BusyButton>
                 </form>
                 <details open={watcherIds.length > 0} style={{ marginTop: '.9rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
                   <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: '.9rem', marginBottom: '.25rem' }}>
@@ -1195,10 +1213,10 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                           );
                         })}
                       </div>
-                      <button
+                      <BusyButton
                         type="button"
                         className="btn sm"
-                        disabled={watchersBusy}
+                        busy={watchersBusy}
                         onClick={async () => {
                           setWatchersBusy(true);
                           try {
@@ -1217,7 +1235,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                         }}
                       >
                         {watchersBusy ? 'Saving…' : 'Save Watchers'}
-                      </button>
+                      </BusyButton>
                     </>
                   )}
                 </details>
@@ -1228,14 +1246,14 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   <div><strong>Fee:</strong> {permit.fee_amount || 'TBD'} ({permit.payment_status})</div>
                   {paymentsEnabled && amountDue && (
                     <div style={{ margin: '.45rem 0' }}>
-                      <button
+                      <BusyButton
                         type="button"
                         className="btn sm primary"
-                        disabled={busy}
+                        busy={busy}
                         onClick={startPermitCheckout}
                       >
                         Pay Fee Online ({amountDue})
-                      </button>
+                      </BusyButton>
                     </div>
                   )}
                   {!paymentsEnabled && externalPayUrl && amountDue && (
@@ -1275,17 +1293,17 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
             <div style={{ marginTop: '1.25rem', borderTop: '1px solid #e2e8f0', paddingTop: '1rem' }}>
               <div className="between" style={{ marginBottom: '.5rem', flexWrap: 'wrap', gap: '.5rem' }}>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '1rem' }}>AI Permit Review (On-Demand)</h3>
+                  <h2 style={{ margin: 0, fontSize: '1rem' }}>AI Permit Review (On-Demand)</h2>
                   <div className="muted" style={{ fontSize: '.8rem', marginTop: '.15rem' }}>
                     Advisory only — AI may make mistakes or omit details. Always verify findings against the City Code.
                   </div>
                 </div>
                 <div className="actions">
                   {aiState.checks?.completeness !== false && (
-                  <button
+                  <BusyButton
                     type="button"
                     className="btn sm"
-                    disabled={!!aiBusy || !aiState.configured || !!aiState.up_to_date?.completeness}
+                    busy={!!aiBusy || !aiState.configured || !!aiState.up_to_date?.completeness}
                     onClick={() => runAiEvaluation('completeness')}
                     title={
                       !aiState.configured
@@ -1300,13 +1318,13 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                       : aiState.up_to_date?.completeness
                         ? 'Completeness Check (Up to Date)'
                         : 'Run Completeness Check'}
-                  </button>
+                  </BusyButton>
                   )}
                   {aiState.checks?.code_check !== false && (
-                  <button
+                  <BusyButton
                     type="button"
                     className="btn sm"
-                    disabled={!!aiBusy || !aiState.configured || !!aiState.up_to_date?.code_check}
+                    busy={!!aiBusy || !aiState.configured || !!aiState.up_to_date?.code_check}
                     onClick={() => runAiEvaluation('code_check')}
                     title={
                       !aiState.configured
@@ -1321,7 +1339,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                       : aiState.up_to_date?.code_check
                         ? 'City Code Check (Up to Date)'
                         : 'Run City Code Check'}
-                  </button>
+                  </BusyButton>
                   )}
                 </div>
               </div>
@@ -1379,12 +1397,12 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
           {(customFieldDefs.length > 0 || Object.keys(customData || {}).length > 0) && (
             <div style={{ marginTop: '1.25rem', borderTop: '1px solid #e2e8f0', paddingTop: '1rem' }}>
               <div className="between" style={{ marginBottom: '.65rem' }}>
-                <h3 style={{ margin: 0, fontSize: '1rem' }}>Supplemental Application Form</h3>
+                <h2 style={{ margin: 0, fontSize: '1rem' }}>Supplemental Application Form</h2>
                 {isManager && (
-                  <button
+                  <BusyButton
                     type="button"
                     className="btn sm primary"
-                    disabled={busy}
+                    busy={busy}
                     onClick={async () => {
                       setBusy(true);
                       try {
@@ -1403,7 +1421,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                     }}
                   >
                     Save Form Responses
-                  </button>
+                  </BusyButton>
                 )}
               </div>
               <CustomFieldsRenderer
@@ -1460,10 +1478,10 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                         <span className={permitStatusBadge(lp.status)}>{lp.status.replace('_', ' ')}</span>
                         {lp.project_name && <span className="muted"> · {lp.project_name}</span>}
                       </div>
-                      <button
+                      <BusyButton
                         type="button"
                         className="btn sm danger"
-                        disabled={busy}
+                        busy={busy}
                         aria-label={`Unlink permit ${lp.permit_number}`}
                         onClick={async () => {
                           if (!(await confirmAction({ message: `Remove the link to ${lp.permit_number}?`, confirmLabel: 'Unlink', danger: true }))) return;
@@ -1480,7 +1498,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                         }}
                       >
                         Unlink
-                      </button>
+                      </BusyButton>
                     </div>
                   );
                 })}
@@ -1492,6 +1510,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
               style={{ alignItems: 'flex-end', gap: '.5rem' }}
               onSubmit={async (e) => {
                 e.preventDefault();
+                setLinkError(null);
                 if (!linkTargetId) return;
                 setBusy(true);
                 try {
@@ -1506,15 +1525,16 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   onUpdated?.(updated);
                   showToast('Permits linked', 'ok');
                 } catch (err) {
-                  showToast(err.message, 'error');
+                  setLinkError(err);
                 } finally {
                   setBusy(false);
                 }
               }}
             >
+              <FormError error={linkError} />
               <div className="field" style={{ flex: '1 1 340px', minWidth: 0 }}>
                 <label htmlFor="permitdetailworkspace-relationship">Relationship</label>
-                <select id="permitdetailworkspace-relationship" value={linkRel} onChange={(e) => setLinkRel(e.target.value)}>
+                <select id="permitdetailworkspace-relationship" name="relationship" value={linkRel} onChange={(e) => setLinkRel(e.target.value)}>
                   <option value="enabled_by">Requires Prerequisite Permit (e.g. Variance)</option>
                   <option value="enables">Enables Follow-Up Permit (e.g. Building Permit)</option>
                   <option value="related">Related Project Permit</option>
@@ -1522,7 +1542,7 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
               </div>
               <div className="field" style={{ flex: '1 1 260px', minWidth: 0 }}>
                 <label htmlFor="permitdetailworkspace-select-permit">Select Permit</label>
-                <select id="permitdetailworkspace-select-permit" value={linkTargetId} onChange={(e) => setLinkTargetId(e.target.value)}>
+                <select id="permitdetailworkspace-select-permit" name="related_permit_id" value={linkTargetId} onChange={(e) => setLinkTargetId(e.target.value)}>
                   <option value="">Choose a permit...</option>
                   {linkCandidates.map((c) => (
                     <option key={c.id} value={String(c.id)}>
@@ -1531,9 +1551,9 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                   ))}
                 </select>
               </div>
-              <button type="submit" className="btn sm primary" disabled={busy || !linkTargetId}>
+              <BusyButton type="submit" className="btn sm primary" busy={busy || !linkTargetId}>
                 + Link Permit
-              </button>
+              </BusyButton>
             </form>
           </details>
         </div>

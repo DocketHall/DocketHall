@@ -16,7 +16,9 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { formatApiError } from '../core/api.js';
+import { formatApiError, ApiError } from '../core/api.js';
+import BusyButton from '../core/BusyButton.jsx';
+import FormError from '../core/FormError.jsx';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 
 const STANCE_LABELS = {
@@ -58,6 +60,7 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (submitting || !speakerName.trim()) return;
     setSubmitting(true);
     setErr('');
     setMsg('');
@@ -75,13 +78,13 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(formatApiError(d, 'Could not submit speaker sign-up'));
+      if (!r.ok) throw new ApiError(formatApiError(d, 'Could not submit speaker sign-up'), r.status, d?.detail);
       saveKnownContact({ name: speakerName, email, organization });
       setMsg(`Signed up! You are #${d.queue_order} in the speaker queue.`);
       setTopicNote('');
       await loadSpeakers();
     } catch (ex) {
-      setErr(ex.message || 'Sign-up failed');
+      setErr(ex.message ? ex : 'Sign-up failed');
     } finally {
       setSubmitting(false);
     }
@@ -89,7 +92,7 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
 
   return (
     <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
-      <h4 style={{ margin: '0 0 .5rem' }}>Public Speaker Sign-Up ({speakers.length})</h4>
+      <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Public Speaker Sign-Up ({speakers.length})</h3>
       {loadErr && (
         <p role="alert" style={{ color: '#b91c1c', fontSize: '.85rem', margin: '0 0 .5rem' }}>
           The speaker list could not be loaded.{' '}
@@ -128,64 +131,74 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
       )}
 
       <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '.5rem' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '.5rem' }}>
-          <input
-            className="input"
-            required
-            autoComplete="name"
-            aria-label="Speaker name"
-            aria-invalid={Boolean(err)}
-            aria-describedby={err ? 'speaker-signup-err' : undefined}
-            placeholder="Your Name *"
-            value={speakerName}
-            onChange={(e) => setSpeakerName(e.target.value)}
-          />
-          <input
-            className="input"
-            autoComplete="organization"
-            aria-label="Organization or neighborhood (optional)"
-            placeholder="Organization / Neighborhood (optional)"
-            value={organization}
-            onChange={(e) => setOrganization(e.target.value)}
-          />
-          <input
-            className="input"
-            type="email"
-            autoComplete="email"
-            aria-label="Speaker email (optional)"
-            aria-invalid={Boolean(err)}
-            aria-describedby={err ? 'speaker-signup-err' : undefined}
-            placeholder="Email (optional)"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '.5rem', alignItems: 'end' }}>
+          <label>
+            <span>Your Name *</span>
+            <input
+              className="input"
+              name="speaker_name"
+              required
+              autoComplete="name"
+              value={speakerName}
+              onChange={(e) => setSpeakerName(e.target.value)}
+            />
+          </label>
+          <label>
+            <span>Organization / Neighborhood (optional)</span>
+            <input
+              className="input"
+              name="organization"
+              autoComplete="organization"
+              value={organization}
+              onChange={(e) => setOrganization(e.target.value)}
+            />
+          </label>
+          <label>
+            <span>Email (optional)</span>
+            <input
+              className="input"
+              name="email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </label>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '.5rem' }}>
-          <select className="input" value={itemId} onChange={(e) => setItemId(e.target.value)} aria-label="Speaker agenda item">
-            <option value="">General Public Comment</option>
-            {items.map((it) => (
-              <option key={it.id} value={it.id}>{it.position}. {it.title}</option>
-            ))}
-          </select>
-          <select className="input" value={stance} onChange={(e) => setStance(e.target.value)} aria-label="Speaker stance">
-            <option value="neutral">Neutral / Informational</option>
-            <option value="in_favor">In Favor</option>
-            <option value="opposed">Opposed</option>
-          </select>
-          <input
-            className="input"
-            aria-label="Topic or comment summary (optional)"
-            placeholder="Topic / Comment summary (optional)"
-            value={topicNote}
-            onChange={(e) => setTopicNote(e.target.value)}
-          />
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '.5rem', alignItems: 'end' }}>
+          <label>
+            <span>Agenda item</span>
+            <select className="input" name="agenda_item_id" value={itemId} onChange={(e) => setItemId(e.target.value)}>
+              <option value="">General Public Comment</option>
+              {items.map((it) => (
+                <option key={it.id} value={it.id}>{it.position}. {it.title}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Your stance</span>
+            <select className="input" name="stance" value={stance} onChange={(e) => setStance(e.target.value)}>
+              <option value="neutral">Neutral / Informational</option>
+              <option value="in_favor">In Favor</option>
+              <option value="opposed">Opposed</option>
+            </select>
+          </label>
+          <label>
+            <span>Topic / Comment summary (optional)</span>
+            <input
+              className="input"
+              name="topic_note"
+              value={topicNote}
+              onChange={(e) => setTopicNote(e.target.value)}
+            />
+          </label>
         </div>
-        {err && <div id="speaker-signup-err" role="alert" style={{ color: '#b91c1c', fontSize: '.85rem' }}>{err}</div>}
+        <FormError error={err} />
         {msg && <div role="status" style={{ color: '#15803d', fontSize: '.85rem' }}>{msg}</div>}
         <div>
-          <button type="submit" className="btn sm primary" disabled={submitting || !speakerName.trim()}>
+          <BusyButton type="submit" className="btn sm primary" busy={submitting}>
             {submitting ? 'Submitting…' : 'Sign Up to Speak'}
-          </button>
+          </BusyButton>
         </div>
       </form>
     </div>

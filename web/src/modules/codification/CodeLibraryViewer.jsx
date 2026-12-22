@@ -16,6 +16,9 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { announce } from '../../core/announce.js';
+import { usePageTitle } from '../../core/pageTitle.js';
+import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
 import { formatDate } from '../../core/api.js';
 import { scrollBehavior } from '../../core/a11y.js';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
@@ -78,6 +81,7 @@ function TocNode({
         <button
           type="button"
           className={`code-lib-toc-sec-btn${isSecActive ? ' active' : ''}`}
+          aria-current={isSecActive && !activeAnchorId ? 'true' : undefined}
           onClick={() => {
             if (hasChildren) {
               setExpandedSections((prev) => ({ ...prev, [sec.id]: true }));
@@ -118,6 +122,7 @@ function TocNode({
               key={sub.id}
               type="button"
               className={`code-lib-toc-sub-btn${isSecActive && activeAnchorId === sub.id ? ' active' : ''}`}
+              aria-current={isSecActive && activeAnchorId === sub.id ? 'true' : undefined}
               onClick={() => onSelectSection(enriched, sub.id)}
             >
               <span>{sub.number}</span> {sub.label}
@@ -137,7 +142,7 @@ function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedKey, cop
   return (
     <article key={sec.id} className={`code-lib-section-article${depth > 0 ? ' code-lib-section-nested' : ''}`}>
       {sec.article && depth === 0 && <div className="code-lib-section-kicker">{sec.article}</div>}
-      <div className="between" style={{ alignItems: 'flex-start', gap: 8 }}>
+      <div className="between" style={{ alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
         <h2 style={{ margin: 0, fontSize: depth === 0 ? '1.18rem' : '1.04rem' }}>
           <button
             type="button"
@@ -150,7 +155,7 @@ function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedKey, cop
               : `Sec. ${sec.section_number}. — ${sec.title}`}
           </button>
         </h2>
-        <div className="actions code-lib-no-print" style={{ flexShrink: 0 }}>
+        <div className="actions code-lib-no-print" style={{ flexWrap: 'wrap', minWidth: 0 }}>
           <button type="button" className="btn sm" onClick={() => copySectionLink(sec.section_number)}>
             {copiedKey === token ? 'Copied!' : 'Share'}
           </button>
@@ -162,6 +167,12 @@ function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedKey, cop
               Accessible HTML
             <span className="sr-only"> for Section {sec.section_number} (opens in new tab)</span></a>
           )}
+          <RequestAccessibleVersionButton
+            documentTitle={`City Code Section ${sec.section_number}`}
+            documentUrl={`/code?sec=${encodeURIComponent(sec.section_number)}`}
+            sourceType="codification"
+            sourceId={sec.id}
+          />
         </div>
       </div>
       {(sec.ordinance_ref || sec.effective_date) && (
@@ -179,6 +190,7 @@ function renderContinuousSection(sec, chapter, allSectionsMap, q, copiedKey, cop
           text={sec.body}
           sectionMap={allSectionsMap}
           currentSectionId={sec.id}
+          tableContext={`Sec. ${sec.section_number} ${sec.title}`}
           onSelectSection={openSection}
           query={q}
           onCopyAnchor={(aid) => copySectionLink(sec.section_number, aid)}
@@ -509,6 +521,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
       await navigator.clipboard.writeText(base);
       const token = `${secNum}:${anchorId}`;
       setCopiedKey(token);
+      announce('Link copied');
       setTimeout(() => setCopiedKey((cur) => (cur === token ? '' : cur)), 2000);
     } catch {
       /* clipboard blocked */
@@ -547,6 +560,20 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
     () => flatSearchHitsByChapter.reduce((acc, g) => acc + g.hits.length, 0),
     [flatSearchHitsByChapter],
   );
+
+  usePageTitle(
+    viewMode === 'section' && activeSection
+      ? `Sec. ${activeSection.section_number} ${activeSection.title}`
+      : viewMode === 'chapter' && activeChapter
+        ? `${activeChapter.code_prefix} ${activeChapter.title}`
+        : null,
+  );
+
+  useEffect(() => {
+    if (!q.trim() || searchResults === null) return;
+    // The delay outlasts the search debounce, so typing is not read letter by letter.
+    announce(`${searchMatchCount} matching section${searchMatchCount === 1 ? '' : 's'}`, { delay: 600 });
+  }, [q, searchResults, searchMatchCount]);
 
   const tocChapters = searchResults && q.trim() ? searchResults : fullChapters;
 
@@ -598,6 +625,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
           <button type="button" className="btn sm" onClick={() => window.print()}>
             Print
           </button>
+          <RequestAccessibleVersionButton documentTitle="the full City Code" documentUrl="/code" sourceType="codification" />
           {!standalone && (
             <a className="btn sm primary" href="/code" target="_blank" rel="noreferrer">
               Full-Screen Reader
@@ -628,6 +656,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
             <button
               type="button"
               className={`code-lib-toc-root${viewMode === 'overview' ? ' active' : ''}`}
+              aria-current={viewMode === 'overview' ? 'true' : undefined}
               onClick={openOverview}
             >
               Code of Ordinances
@@ -659,6 +688,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                         <button
                           type="button"
                           className={`code-lib-toc-chap-btn${isChActive ? ' active' : ''}`}
+                          aria-current={isChActive ? 'true' : undefined}
                           onClick={() => openChapter(ch)}
                         >
                           <span
@@ -925,7 +955,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
           {/* MODE 4: FOCUSED SECTION / SERIES VIEW */}
           {viewMode === 'section' && activeSection && (
             <div>
-              <div className="between" style={{ alignItems: 'flex-start', borderBottom: '2px solid #cbd5e1', paddingBottom: '.75rem', marginBottom: '.85rem', gap: 10 }}>
+              <div className="between" style={{ alignItems: 'flex-start', borderBottom: '2px solid #cbd5e1', paddingBottom: '.75rem', marginBottom: '.85rem', gap: 10, flexWrap: 'wrap' }}>
                 <div>
                   <div className="muted" style={{ fontSize: '.84rem' }}>
                     {activeSection.chapter_prefix} — {activeSection.chapter_title}
@@ -937,7 +967,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                       : `Sec. ${activeSection.section_number}. — ${activeSection.title}`}
                   </ReaderHeading>
                 </div>
-                <div className="actions code-lib-no-print" style={{ flexShrink: 0 }}>
+                <div className="actions code-lib-no-print" style={{ flexWrap: 'wrap', minWidth: 0 }}>
                   <button
                     type="button"
                     className="btn sm"
@@ -956,6 +986,12 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                   >
                     Section PDF
                   <span className="sr-only"> (opens in new tab)</span></a>
+                  <RequestAccessibleVersionButton
+                    documentTitle={`City Code Section ${activeSection.section_number}`}
+                    documentUrl={`/code?sec=${encodeURIComponent(activeSection.section_number)}`}
+                    sourceType="codification"
+                    sourceId={activeSection.id}
+                  />
                   {companionIds.has(activeSection.id) && (
                     <a
                       className="btn sm"
@@ -1008,6 +1044,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
                   text={activeSection.body}
                   sectionMap={allSectionsMap}
                   currentSectionId={activeSection.id}
+                  tableContext={`Sec. ${activeSection.section_number} ${activeSection.title}`}
                   onSelectSection={openSection}
                   query={q}
                   onCopyAnchor={(aid) => copySectionLink(activeSection.section_number, aid)}

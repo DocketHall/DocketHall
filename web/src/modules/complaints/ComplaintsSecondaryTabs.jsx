@@ -21,11 +21,15 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import { LoadError } from '../records/shared/ListStatus.jsx';
 import { useOrdinancePresets } from './useOrdinancePresets.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import { holdFocus } from '../agendas/holdFocus.js';
 
 export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast }) {
   return (
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>Public Works &amp; 311 Work Orders ({woList.length})</h3>
+          <h2 style={{ marginTop: 0, fontSize: '1.1rem' }}>Public Works &amp; 311 Work Orders ({woList.length})</h2>
+          <p className="muted" style={{ marginTop: 0, fontSize: '.84rem' }}>Changing a work order&rsquo;s status saves at once.</p>
           {list.error && <LoadError message={list.error} onRetry={list.reload} />}
           {list.loading && !woList.length ? (
             <p className="muted" role="status" style={{ margin: 0 }}>Loading work orders…</p>
@@ -54,6 +58,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
                       <select
                         className="input"
                         aria-label={`Status for work order ${wo.work_order_number}`}
+                        title="Saves when changed"
                         style={{ width: 'auto' }}
                         value={wo.status}
                         onChange={async (e) => {
@@ -92,11 +97,14 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
                           type="button"
                           className="btn sm danger"
                           aria-label={`Delete work order ${wo.work_order_number}`}
-                          onClick={async () => {
+                          data-focus-group="work-order"
+                          onClick={async (e) => {
+                            const restore = holdFocus(e.currentTarget);
                             if (!(await confirmAction(`Delete work order ${wo.work_order_number}?`))) return;
                             await api(`/api/complaints/work-orders/${wo.id}`, { method: 'DELETE' });
                             setWoList((prev) => prev.filter((x) => x.id !== wo.id));
                             showToast('Work order deleted', 'ok');
+                            restore();
                           }}
                         >
                           Delete
@@ -117,7 +125,7 @@ export function ReinspectionQueueTab({ list, onOpen }) {
   const reinspQueue = list.items;
   return (
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>Reinspection &amp; NOV Compliance Queue</h3>
+          <h2 style={{ marginTop: 0, fontSize: '1.1rem' }}>Reinspection &amp; NOV Compliance Queue</h2>
           {list.error && <LoadError message={list.error} onRetry={list.reload} />}
           {list.loading && !reinspQueue.length ? (
             <p className="muted" role="status" style={{ margin: 0 }}>Loading the reinspection queue…</p>
@@ -167,16 +175,17 @@ export function ReinspectionQueueTab({ list, onOpen }) {
   );
 }
 
-export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving }) {
+export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, error }) {
   const presets = useOrdinancePresets();
   return (
         <form className="card" onSubmit={handleLogOral} style={{ display: 'grid', gap: 10 }}>
-          <h3 style={{ margin: 0 }}>Log Oral, Anonymous, or Written Complaint</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+          <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Log Oral, Anonymous, or Written Complaint</h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 10 }}>
             <label>
               <div className="muted" style={{ fontSize: 12 }}>Intake Channel</div>
               <select
                 className="input"
+                data-field="intake_channel"
                 value={oralForm.intake_channel}
                 onChange={(e) => setOralForm({ ...oralForm, intake_channel: e.target.value })}
               >
@@ -189,6 +198,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving }) 
               <div className="muted" style={{ fontSize: 12 }}>Complainant Name (Confidential)</div>
               <input
                 className="input"
+                data-field="complainant_name"
                 value={oralForm.complainant_name}
                 onChange={(e) => setOralForm({ ...oralForm, complainant_name: e.target.value })}
               />
@@ -197,6 +207,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving }) 
               <div className="muted" style={{ fontSize: 12 }}>Complainant Phone (Confidential)</div>
               <input
                 className="input"
+                data-field="complainant_phone"
                 value={oralForm.complainant_phone}
                 onChange={(e) => setOralForm({ ...oralForm, complainant_phone: e.target.value })}
               />
@@ -205,6 +216,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving }) 
               <div className="muted" style={{ fontSize: 12 }}>Property / Location</div>
               <input
                 className="input"
+                data-field="subject_property_address"
                 value={oralForm.subject_property_address}
                 onChange={(e) => setOralForm({ ...oralForm, subject_property_address: e.target.value })}
               />
@@ -214,6 +226,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving }) 
               <input
                 className="input"
                 list="staff-ordinance-presets"
+                data-field="ordinance_section"
                 value={oralForm.ordinance_section}
                 onChange={(e) => setOralForm({ ...oralForm, ordinance_section: e.target.value })}
               />
@@ -223,17 +236,19 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving }) 
             </label>
           </div>
           <label>
-            <div className="muted" style={{ fontSize: 12 }}>Conduct Description *</div>
+            <div className="muted" style={{ fontSize: 12 }}>Conduct Description (required)</div>
             <textarea
               className="input"
               rows={3}
               required
-              value={oralForm.conduct_description}
+              data-field="conduct_description"
+                value={oralForm.conduct_description}
               onChange={(e) => setOralForm({ ...oralForm, conduct_description: e.target.value })}
             />
           </label>
+          <FormError error={error} />
           <div style={{ display: 'flex', gap: 8 }}>
-            <button type="submit" className="btn primary" disabled={saving}>{saving ? 'Saving…' : 'Save Complaint'}</button>
+            <BusyButton type="submit" className="btn primary" busy={saving}>{saving ? 'Saving…' : 'Save Complaint'}</BusyButton>
           </div>
         </form>
   );

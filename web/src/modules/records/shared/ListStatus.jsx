@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import BusyButton from '../../../core/BusyButton.jsx';
 
 /** A failed load, never to be confused with an empty list. */
 export function LoadError({ message, onRetry }) {
@@ -35,9 +36,9 @@ export function LoadMore({ list, noun }) {
       <span className="muted" role="status">
         The first {list.items.length} {noun} are loaded. There may be more.
       </span>
-      <button type="button" className="btn sm" disabled={list.loading} onClick={list.loadMore}>
+      <BusyButton type="button" className="btn sm" busy={list.loading} onClick={list.loadMore}>
         {list.loading ? 'Loading…' : `Load more ${noun}`}
-      </button>
+      </BusyButton>
     </div>
   );
 }

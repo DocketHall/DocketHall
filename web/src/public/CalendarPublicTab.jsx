@@ -17,11 +17,17 @@
 
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import BusyButton from '../core/BusyButton.jsx';
+import FormError from '../core/FormError.jsx';
+import { useResultAnnouncement } from './useResultAnnouncement.js';
 import { formatDateOnly, formatTime12h } from '../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import ProgramsPublicSection from './ProgramsPublicSection.jsx';
 import SpotsPublicSection from './SpotsPublicSection.jsx';
 import { hasFee, publicJson, startCheckout } from './publicJson.js';
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const kindLabel = (it) => (it.kind === 'meeting' ? 'Mtg' : it.kind === 'reservation' ? 'Booked' : 'Event');
 
 export default function CalendarPublicTab({ me = null, features = {} }) {
   const initialContact = loadKnownContact(me);
@@ -114,6 +120,10 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
   const firstDow = new Date(yr, mo - 1, 1).getDay();
   const daysInMonth = new Date(yr, mo, 0).getDate();
   const monthLabel = new Date(yr, mo - 1, 1).toLocaleString(undefined, { month: 'long', year: 'numeric' });
+  const cells = [...Array(firstDow).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(null);
+  const weeks = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
+  useResultAnnouncement(month, loading || loadError ? null : `Showing ${monthLabel}`);
   const itemsByDay = useMemo(() => {
     const m = {};
     for (const it of data.items || []) {
@@ -140,6 +150,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
 
   async function handleReserve(e) {
     e.preventDefault();
+    if (busy || dateBooked) return;
     setMsg({ text: '', isError: false });
     setBusy(true);
     try {
@@ -171,7 +182,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
       setEvTitle('');
       setReqNotes('');
     } catch (err) {
-      setMsg({ text: err.message, isError: true });
+      setMsg({ text: err.message, isError: true, error: err });
     } finally {
       setBusy(false);
     }
@@ -210,96 +221,76 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca', fontWeight: 600 }}>Booked: Reservation</span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', fontWeight: 600 }}>Event: City Event</span>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4 }}>
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-              <div key={d} style={{ fontSize: '.78rem', fontWeight: 700, color: '#475569', textAlign: 'center', paddingBottom: 4 }}>
-                {d}
-              </div>
-            ))}
-            {Array.from({ length: firstDow }).map((_, i) => (
-              <div key={`pad-${i}`} style={{ minHeight: 74, background: '#f8fafc', borderRadius: 4 }} />
-            ))}
-            {Array.from({ length: daysInMonth }).map((_, idx) => {
-              const dayNum = idx + 1;
-              const iso = `${month}-${String(dayNum).padStart(2, '0')}`;
-              const dayItems = itemsByDay[iso] || [];
-              return (
-                <div
-                  key={iso}
-                  onClick={() => setEvDate(iso)}
-                  style={{
-                    minHeight: 74,
-                    border: evDate === iso ? '2px solid #1d4ed8' : '1px solid #e2e8f0',
-                    borderRadius: 4,
-                    padding: 4,
-                    background: '#fff',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 3,
-                  }}
-                >
-                  <button
-                    type="button"
-                    aria-pressed={evDate === iso}
-                    aria-label={`${dayNum} — ${iso}${dayItems.length ? `, ${dayItems.length} event(s)` : ''}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setEvDate(iso);
-                    }}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      padding: '2px 4px',
-                      minWidth: 24,
-                      minHeight: 24,
-                      margin: 0,
-                      width: 'auto',
-                      textAlign: 'left',
-                      fontSize: '.78rem',
-                      fontWeight: 700,
-                      color: '#334155',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {dayNum}
-                  </button>
-                  {dayItems.map((it) => {
-                    const kindPrefix = it.kind === 'meeting' ? 'Mtg' : (it.kind === 'reservation' ? 'Booked' : 'Event');
+          <div role="region" aria-label="Calendar month" tabIndex={0}>
+          <table className="cal-grid">
+            <caption className="sr-only">{`Events in ${monthLabel}`}</caption>
+            <thead>
+              <tr>
+                {WEEKDAYS.map((d) => (
+                  <th key={d} scope="col"><span aria-hidden="true">{d.slice(0, 3)}</span><span className="sr-only">{d}</span></th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {weeks.map((week, w) => (
+                <tr key={`${month}-w${w}`}>
+                  {week.map((dayNum, i) => {
+                    if (!dayNum) return <td key={`pad-${w}-${i}`} className="cal-pad" />;
+                    const iso = `${month}-${String(dayNum).padStart(2, '0')}`;
+                    const dayItems = itemsByDay[iso] || [];
                     return (
-                    <div
-                      key={it.uid}
-                      title={`${it.category}: ${it.title}${it.start_time ? ` (${formatTime12h(it.start_time)})` : ''}`}
-                      style={{
-                        fontSize: '.72rem',
-                        lineHeight: 1.25,
-                        padding: '2px 4px',
-                        borderRadius: 3,
-                        background:
-                          it.kind === 'meeting'
-                            ? '#eff6ff'
-                            : it.kind === 'reservation'
-                              ? '#fef2f2'
-                              : '#ecfdf5',
-                        color:
-                          it.kind === 'meeting'
-                            ? '#1d4ed8'
-                            : it.kind === 'reservation'
-                              ? '#991b1b'
-                              : '#065f46',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      <strong>{kindPrefix}:</strong> {it.title}
-                    </div>
+                      <td key={iso} className={evDate === iso ? 'cal-selected' : undefined} onClick={() => setEvDate(iso)}>
+                        <button
+                          type="button"
+                          className="cal-day"
+                          aria-pressed={evDate === iso}
+                          aria-label={`${dayNum} ${WEEKDAYS[i]} — ${iso}${dayItems.length ? `, ${dayItems.length} event(s)` : ''}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEvDate(iso);
+                          }}
+                        >
+                          {dayNum}
+                          <span className="cal-weekday" aria-hidden="true"> {WEEKDAYS[i]}</span>
+                        </button>
+                        {dayItems.length > 0 && (
+                          <ul>
+                            {dayItems.map((it) => (
+                              <li key={it.uid} className={`cal-event cal-${it.kind === 'meeting' || it.kind === 'reservation' ? it.kind : 'event'}`}>
+                                <strong>{kindLabel(it)}:</strong> <span>{it.title}</span>
+                                {it.start_time ? ` (${formatTime12h(it.start_time)})` : ''}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </td>
                     );
                   })}
-                </div>
-              );
-            })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
           </div>
+          {evDate && evDate.startsWith(month) && (
+            <section aria-labelledby="cal-day-heading" style={{ marginTop: '.85rem' }}>
+              <h3 id="cal-day-heading" style={{ margin: '0 0 .35rem', fontSize: '1rem' }}>
+                {new Date(`${evDate}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+              </h3>
+              {(itemsByDay[evDate] || []).length === 0 ? (
+                <p className="muted" style={{ margin: 0 }}>Nothing is scheduled on this day.</p>
+              ) : (
+                <ul style={{ margin: 0, paddingLeft: '1.2rem' }}>
+                  {itemsByDay[evDate].map((it) => (
+                    <li key={it.uid}>
+                      <strong>{kindLabel(it)}:</strong> {it.title}
+                      {it.category ? ` — ${it.category}` : ''}
+                      {it.start_time ? `, ${formatTime12h(it.start_time)}` : ''}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
           </>
         )}
 
@@ -359,9 +350,11 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
                       <button
                         type="button"
                         className={`btn sm${String(facId) === String(f.id) ? ' primary' : ''}`}
+                        aria-pressed={String(facId) === String(f.id)}
                         onClick={() => setFacId(String(f.id))}
                       >
                         {String(facId) === String(f.id) ? 'Selected' : 'Select'}
+                        {' '}<span className="sr-only">{f.name}</span>
                       </button>
                     </td>
                   </tr>
@@ -374,7 +367,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
           </p>
           <form onSubmit={handleReserve} style={{ display: 'grid', gap: '.75rem' }}>
             <div className="row">
-              <div className="field" style={{ flex: 2, minWidth: 220 }}>
+              <div className="field" style={{ flex: 2, minWidth: 'min(100%, 220px)' }}>
                 <label htmlFor="res-facility">Facility *</label>
                 <select aria-required="true" id="res-facility" value={facId} onChange={(e) => setFacId(e.target.value)}>
                   {data.facilities.map((f) => (
@@ -384,12 +377,12 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
                   ))}
                 </select>
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 160 }}>
+              <div className="field" style={{ flex: 1, minWidth: 'min(100%, 160px)' }}>
                 <label htmlFor="res-date">Event Date *</label>
                 <input id="res-date" type="date" required aria-invalid={dateBooked || undefined} aria-describedby={dateBooked ? 'res-date-booked-err' : undefined} value={evDate} onChange={(e) => setEvDate(e.target.value)} />
               </div>
               {hasHourly && (
-                <div className="field" style={{ flex: 1, minWidth: 220 }}>
+                <div className="field" style={{ flex: 1, minWidth: 'min(100%, 220px)' }}>
                   <label htmlFor="res-mode">Rental Type</label>
                   <select id="res-mode" value={effectiveMode} onChange={(e) => setRentalMode(e.target.value)}>
                     <option value="full_day">Full Day / 24hrs ({selectedFac.daily_fee})</option>
@@ -400,11 +393,11 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
             </div>
             {effectiveMode === 'hourly' && (
               <div className="row">
-                <div className="field" style={{ minWidth: 150 }}>
+                <div className="field" style={{ minWidth: 'min(100%, 150px)' }}>
                   <label htmlFor="res-start">Start Time *</label>
                   <input id="res-start" type="time" required value={startTime} onChange={(e) => setStartTime(e.target.value)} />
                 </div>
-                <div className="field" style={{ minWidth: 150 }}>
+                <div className="field" style={{ minWidth: 'min(100%, 150px)' }}>
                   <label htmlFor="res-end">End Time *</label>
                   <input id="res-end" type="time" required value={endTime} onChange={(e) => setEndTime(e.target.value)} />
                 </div>
@@ -428,43 +421,53 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
               </div>
             )}
             <div className="row">
-              <div className="field" style={{ flex: 1, minWidth: 180 }}>
+              <div className="field" style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
                 <label htmlFor="res-name">Your Name *</label>
-                <input id="res-name" autoComplete="name" required aria-invalid={msg.isError || undefined} aria-describedby={msg.isError ? 'res-form-msg' : undefined} value={reqName} onChange={(e) => setReqName(e.target.value)} />
+                <input id="res-name" autoComplete="name" required value={reqName} onChange={(e) => setReqName(e.target.value)} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 180 }}>
+              <div className="field" style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
                 <label htmlFor="res-email">Email</label>
                 <input id="res-email" type="email" autoComplete="email" value={reqEmail} onChange={(e) => setReqEmail(e.target.value)} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 160 }}>
+              <div className="field" style={{ flex: 1, minWidth: 'min(100%, 160px)' }}>
                 <label htmlFor="res-phone">Phone</label>
                 <input id="res-phone" type="tel" autoComplete="tel" value={reqPhone} onChange={(e) => setReqPhone(e.target.value)} />
               </div>
             </div>
             <div className="row">
-              <div className="field" style={{ flex: 1, minWidth: 200 }}>
+              <div className="field" style={{ flex: 1, minWidth: 'min(100%, 200px)' }}>
                 <label htmlFor="res-title">Event Type / Title (optional)</label>
                 <input id="res-title" placeholder="e.g. Family Reunion, Birthday Party" value={evTitle} onChange={(e) => setEvTitle(e.target.value)} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 220 }}>
+              <div className="field" style={{ flex: 1, minWidth: 'min(100%, 220px)' }}>
                 <label htmlFor="res-notes">Notes (optional)</label>
                 <input id="res-notes" value={reqNotes} onChange={(e) => setReqNotes(e.target.value)} />
               </div>
             </div>
             <div className="actions">
-              <button type="submit" className="btn primary" disabled={busy || dateBooked}>
+              <BusyButton type="submit" className="btn primary" busy={busy} unavailable={dateBooked}>
                 {busy ? 'Submitting…' : 'Submit Reservation Request'}
-              </button>
+              </BusyButton>
             </div>
-            {msg.text && (
-              <div id="res-form-msg" className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>
-                {msg.text}
-              </div>
-            )}
+            <FormError
+              error={msg.isError ? msg.error : null}
+              fields={{
+                requester_name: 'res-name',
+                requester_email: 'res-email',
+                requester_phone: 'res-phone',
+                event_date: 'res-date',
+                start_time: 'res-start',
+                end_time: 'res-end',
+                facility_id: 'res-facility',
+                event_title: 'res-title',
+                notes: 'res-notes',
+              }}
+            />
+            {msg.text && !msg.isError && <div className="ok-msg" role="status">{msg.text}</div>}
           </form>
 
           <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0', maxWidth: 680 }}>
-            <h4 style={{ fontSize: '.92rem', margin: '0 0 .4rem' }}>Check Existing Reservation Status</h4>
+            <h3 style={{ fontSize: '.92rem', margin: '0 0 .4rem' }}>Check Existing Reservation Status</h3>
             <form
               className="row"
               style={{ gap: '.5rem' }}
@@ -487,7 +490,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
               }}
             >
               <input
-                aria-label="Reservation number"
+                aria-label="Reservation number (required)"
                 required
                 aria-invalid={Boolean(resLookupErr) || undefined}
                 aria-describedby={resLookupErr ? 'res-lookup-err' : undefined}
@@ -496,7 +499,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
                 onChange={(e) => setResLookupNum(e.target.value)}
                 style={{ flex: 1 }}
               />
-              <button type="submit" className="btn sm" disabled={resLookupBusy}>{resLookupBusy ? 'Checking…' : 'Check Status'}</button>
+              <BusyButton type="submit" className="btn sm" busy={resLookupBusy}>{resLookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
             </form>
             {resLookupErr && <div id="res-lookup-err" className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{resLookupErr}</div>}
             {resLookupRes && (
@@ -508,10 +511,9 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
                 {paymentsEnabled && resLookupRes.id && resLookupRes.status === 'approved'
                   && resLookupRes.payment_status === 'unpaid' && hasFee(resLookupRes.fee_amount) && (
                   <div style={{ marginTop: '.5rem' }}>
-                    <button
-                      type="button"
+                    <BusyButton
                       className="btn sm primary"
-                      disabled={busy}
+                      busy={busy}
                       onClick={async () => {
                         setBusy(true);
                         setResLookupErr('');
@@ -524,7 +526,7 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
                       }}
                     >
                       {busy ? 'Please wait…' : `Pay Rental Fee Online (${resLookupRes.fee_amount})`}
-                    </button>
+                    </BusyButton>
                   </div>
                 )}
               </div>

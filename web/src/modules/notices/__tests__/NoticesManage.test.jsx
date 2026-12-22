@@ -53,7 +53,7 @@ describe('NoticesManagePage', () => {
     choose();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Edit notice Notice 2' }));
-    fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'Renamed' } });
+    fireEvent.change(screen.getByLabelText('Title (required)'), { target: { value: 'Renamed' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     await screen.findByRole('button', { name: 'Edit notice Notice 2' });
     expect(writes()).toEqual([['PATCH /api/notices/2', { title: 'Renamed' }]]);
@@ -70,7 +70,7 @@ describe('NoticesManagePage', () => {
     render(<NoticesManagePage me={{ role: 'admin_staff' }} />);
     await screen.findByText('Notice 1');
     fireEvent.click(screen.getByRole('tab', { name: '+ Create Post' }));
-    fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'Paving bid' } });
+    fireEvent.change(screen.getByLabelText('Title (required)'), { target: { value: 'Paving bid' } });
     choose();
     fireEvent.click(screen.getByRole('button', { name: 'Publish Post' }));
     const save = await screen.findByRole('button', { name: 'Save Changes' });
@@ -92,7 +92,7 @@ describe('NoticesManagePage', () => {
     expect(window.location.pathname).toBe('/app/notices-manage');
     rerender(<NoticesManagePage initialNoticeId={null} />);
     await act(async () => { window.dispatchEvent(new Event('dockethall:ai-action')); });
-    expect(screen.queryByLabelText('Title *')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Title (required)')).not.toBeInTheDocument();
   });
 
   it('reports a failed load', async () => {

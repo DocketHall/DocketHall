@@ -21,6 +21,13 @@ import { api, formatApiError, formatDate, formatDateOnly, formatTime12h } from '
 import { safeHttpUrl } from '../core/safeUrl.js';
 import { loadKnownContact } from '../core/contactPrefill.js';
 import { scrollBehavior } from '../core/a11y.js';
+import { announce } from '../core/announce.js';
+import BusyButton from '../core/BusyButton.jsx';
+import FormError from '../core/FormError.jsx';
+import { usePageTitle } from '../core/pageTitle.js';
+import RequestAccessibleVersionButton from '../core/RequestAccessibleVersionButton.jsx';
+import { useViewFocus } from '../core/useViewFocus.js';
+import { countFound, useResultAnnouncement } from './useResultAnnouncement.js';
 import Pagination, { usePagination } from '../core/Pagination.jsx';
 import LiveVotingBoardModal from './LiveVotingBoardModal.jsx';
 import SpeakerSignupSection from './SpeakerSignupSection.jsx';
@@ -48,11 +55,38 @@ function toEmbedUrl(raw, startSeconds = 0) {
 }
 
 
+const VIDEO_FILE_RE = /\.(mp4|m4v|webm|ogv)(\?[^#]*)?$/i;
+
+/** "Read transcript" beside the player. Fetches the text unless the record already has it. */
+function MediaTranscript({ media }) {
+  const [text, setText] = useState(media.media_transcript || '');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (media.media_transcript) return undefined;
+    let cancelled = false;
+    api(`/api/agendas/public/${media.id}`)
+      .then((d) => { if (!cancelled) setText(d?.media_transcript || ''); })
+      .catch(() => { if (!cancelled) setError('The transcript could not be loaded. Close the recording and open it again.'); });
+    return () => { cancelled = true; };
+  }, [media.id, media.media_transcript]);
+
+  return (
+    <details style={{ marginTop: '.6rem' }}>
+      <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Read transcript</summary>
+      {error
+        ? <p role="alert" className="muted">{error}</p>
+        : <div style={{ whiteSpace: 'pre-wrap', maxHeight: 360, overflow: 'auto', marginTop: '.4rem' }} tabIndex={0} role="region" aria-label={`Transcript of ${media.title}`}>{text || 'Loading transcript…'}</div>}
+    </details>
+  );
+}
+
 export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = '', onItemChange }) {
   const [activeMedia, setActiveMedia] = useState(null);
   const [mediaStartSec, setMediaStartSec] = useState(0);
   const [agendas, setAgendas] = useState([]);
   const [companionKeys, setCompanionKeys] = useState(() => new Set());
+  const [updatingKeys, setUpdatingKeys] = useState(() => new Set());
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState('');
   const [q, setQ] = useState('');
@@ -72,8 +106,11 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
   const [liveBoardOpen, setLiveBoardOpen] = useState(false);
   const knownName = useMemo(() => loadKnownContact(me).name, [me]);
   const commentName = typedCommentName ?? (knownName.includes('@') ? '' : knownName);
-  const detailHeadingRef = React.useRef(null);
   const listHeadingRef = React.useRef(null);
+  // Opening focuses the heading; closing returns to the button that opened it.
+  const detailHeadingRef = useViewFocus(selectedAgendaId, { fallbackRef: listHeadingRef, focusOnMount: true });
+  const mediaHeadingRef = useViewFocus(activeMedia ? `${activeMedia.id}:${mediaStartSec}` : null);
+  usePageTitle(selectedAgendaId ? agendaDetail?.title : null);
 
   const openAgendaDetail = useCallback(async (agendaId) => {
     const request = ++detailRequestRef.current;
@@ -85,7 +122,6 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
     setCommentErr('');
     setCommentMsg('');
     window.scrollTo?.({ top: 0, behavior: scrollBehavior() });
-    requestAnimationFrame(() => detailHeadingRef.current?.focus?.());
     try {
       const d = await api(`/api/agendas/public/${agendaId}`);
       if (request === detailRequestRef.current) setAgendaDetail(d);
@@ -136,12 +172,13 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
       });
       setCommentBody('');
       setCommentMsg('Your public comment has been submitted.');
+      announce('Your public comment has been submitted.');
       setAgendaDetail((prev) => (prev?.id === agendaId ? {
         ...prev,
         public_comments: [created, ...(prev.public_comments || [])],
       } : prev));
     } catch (err) {
-      setCommentErr(err.message || 'Failed to submit comment.');
+      setCommentErr(err.message ? err : 'Failed to submit comment.');
     } finally {
       setCommentSubmitting(false);
     }
@@ -166,7 +203,11 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
     loadAgendas();
     fetch('/api/pdf/public/companions?source_type=agenda_packet,agenda_minutes')
       .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((d) => setCompanionKeys(new Set((d.items || []).map((c) => `${c.source_type}:${c.source_id}`))))
+      .then((d) => {
+        const keys = (list) => new Set((list || []).map((c) => `${c.source_type}:${c.source_id}`));
+        setCompanionKeys(keys(d.items));
+        setUpdatingKeys(keys(d.updating));
+      })
       .catch(() => setCompanionKeys(new Set()));
   }, [loadAgendas]);
 
@@ -197,6 +238,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
     });
   }, [agendas, q, bodyFilter, yearFilter]);
   const pg = usePagination(filtered, 25);
+  useResultAnnouncement(`${q}|${bodyFilter}|${yearFilter}`, loading ? null : countFound(filtered.length, 'meeting'));
 
   return (
     <div className="card">
@@ -206,8 +248,8 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
             <p ref={listHeadingRef} tabIndex={-1} className="muted" style={{ margin: 0 }}>
               Finalized meeting agendas, packets, and approved minutes.
             </p>
-            <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-              <select aria-label="Filter by Board" value={bodyFilter} onChange={(e) => setBodyFilter(e.target.value)} style={{ width: 'auto' }}>
+            <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center', minWidth: 0, maxWidth: '100%' }}>
+              <select aria-label="Filter by Board" value={bodyFilter} onChange={(e) => setBodyFilter(e.target.value)} style={{ width: 'auto', minWidth: 0, maxWidth: '100%' }}>
                 <option value="">All Boards</option>
                 {bodyOptions.map((b) => <option key={b} value={b}>{b}</option>)}
               </select>
@@ -268,6 +310,9 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                     {companionKeys.has(`agenda_minutes:${a.id}`) && (
                       <a className="btn sm" href={`/api/pdf/public/companions/agenda_minutes/${a.id}`} target="_blank" rel="noreferrer">Accessible HTML (Minutes)<span className="sr-only"> for {a.title} (opens in new tab)</span></a>
                     )}
+                    {(updatingKeys.has(`agenda_packet:${a.id}`) || updatingKeys.has(`agenda_minutes:${a.id}`)) && (
+                      <span className="muted" style={{ fontSize: '.82rem' }}>Accessible version being updated</span>
+                    )}
                     {a.media_url && (
                       <button
                         type="button"
@@ -282,6 +327,12 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                         {a.media_type === 'audio' ? 'Listen Audio' : 'Watch Video'}
                       </button>
                     )}
+                    <RequestAccessibleVersionButton
+                      documentTitle={`${a.title}${a.meeting_date ? ` (${a.meeting_date})` : ''} meeting documents`}
+                      documentUrl={`/agendas/${a.id}`}
+                      sourceType="agenda_packet"
+                      sourceId={a.id}
+                    />
                     <button
                       type="button"
                       className="btn sm"
@@ -321,7 +372,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
       {activeMedia && (
         <div style={{ marginTop: '1rem', padding: '.85rem', border: '1px solid #cbd5e1', borderRadius: 8, background: '#f8fafc' }}>
           <div className="between" style={{ marginBottom: '.6rem', flexWrap: 'wrap', gap: '.5rem' }}>
-            <strong>{activeMedia.title} — Meeting Recording</strong>
+            <h2 ref={mediaHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1rem' }}>{activeMedia.title} — Meeting Recording</h2>
             <div className="actions">
               <a className="btn sm" href={safeHttpUrl(activeMedia.media_url) || '#'} target="_blank" rel="noreferrer">Open in New Tab<span className="sr-only"> (opens in new tab)</span></a>
               <button type="button" className="btn sm" onClick={() => setActiveMedia(null)}>Close</button>
@@ -338,6 +389,17 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
             );
           })() : (() => {
             const embed = toEmbedUrl(activeMedia.media_url, mediaStartSec);
+            const videoFile = safeHttpUrl(activeMedia.media_url);
+            if (!embed && videoFile && VIDEO_FILE_RE.test(videoFile)) {
+              const src = mediaStartSec ? `${videoFile}#t=${mediaStartSec}` : videoFile;
+              return (
+                <video key={src} controls preload="metadata" style={{ width: '100%', borderRadius: 6 }} src={src}>
+                  {activeMedia.has_captions && (
+                    <track default kind="captions" srcLang="en" label="English captions" src={`/api/agendas/public/${activeMedia.id}/captions.vtt`} />
+                  )}
+                </video>
+              );
+            }
             return embed ? (
               <div style={{ position: 'relative', paddingBottom: '56.25%', height: 0, overflow: 'hidden', borderRadius: 6 }}>
                 <iframe
@@ -357,6 +419,12 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
               </p>
             );
           })()}
+          {activeMedia.has_captions && (
+            <p style={{ margin: '.5rem 0 0' }}>
+              <a href={`/api/agendas/public/${activeMedia.id}/captions.vtt`} download={`meeting-${activeMedia.id}-captions.vtt`}>Download caption file</a>
+            </p>
+          )}
+          {activeMedia.has_transcript && <MediaTranscript key={activeMedia.id} media={activeMedia} />}
         </div>
       )}
 
@@ -370,7 +438,6 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                 onClick={() => {
                   setSelectedAgendaId(null);
                   onItemChange?.('');
-                  requestAnimationFrame(() => listHeadingRef.current?.focus?.());
                 }}
               >
                 <span aria-hidden="true">←</span> Back to All Agendas
@@ -384,12 +451,22 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                 )}
               </div>
             </div>
-            <button type="button" className="btn sm primary" onClick={() => setLiveBoardOpen(true)}>
-              Live Voting Board
-            </button>
+            <div className="actions">
+              {agendaDetail && (
+                <RequestAccessibleVersionButton
+                  documentTitle={`${agendaDetail.title} meeting documents`}
+                  documentUrl={`/agendas/${selectedAgendaId}`}
+                  sourceType="agenda_packet"
+                  sourceId={selectedAgendaId}
+                />
+              )}
+              <button type="button" className="btn sm primary" onClick={() => setLiveBoardOpen(true)}>
+                Live Voting Board
+              </button>
+            </div>
           </div>
           {detailLoading ? (
-            <p className="muted">Loading agenda items…</p>
+            <p className="muted" role="status">Loading agenda items…</p>
           ) : !agendaDetail ? (
             <div role="alert">
               <p style={{ color: '#b91c1c', margin: '0 0 .5rem' }}>{detailErr || 'Unable to load agenda.'}</p>
@@ -503,12 +580,12 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                       onChange={(e) => setCommentBody(e.target.value)}
                       required
                     />
-                    {commentErr && <div role="alert" style={{ color: '#b91c1c', fontSize: '.86rem' }}>{commentErr}</div>}
-                    {commentMsg && <div role="status" style={{ color: '#15803d', fontSize: '.86rem' }}>{commentMsg}</div>}
+                    <FormError error={commentErr} />
+                    {commentMsg && <div style={{ color: '#15803d', fontSize: '.86rem' }}>{commentMsg}</div>}
                     <div>
-                      <button type="submit" className="btn sm primary" disabled={commentSubmitting || !commentBody.trim() || !commentName.trim()}>
+                      <BusyButton type="submit" className="btn sm primary" busy={commentSubmitting} disabled={!commentName.trim()}>
                         {commentSubmitting ? 'Submitting…' : 'Submit Public Comment'}
-                      </button>
+                      </BusyButton>
                     </div>
                   </form>
                 )}

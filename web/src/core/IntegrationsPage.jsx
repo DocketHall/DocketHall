@@ -17,7 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { confirmAction } from './ConfirmDialog.jsx';
-import { handleTabListKeyDown } from './a11y.js';
+import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from './a11y.js';
 import { api, formatDate } from './api.js';
 import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
@@ -25,6 +25,13 @@ import Pagination, { usePagination } from './Pagination.jsx';
 
 import { BulletinComposer, PrintMailCard, StripePaymentsCard } from './IntegrationsCards.jsx';
 import WebhooksTab from './WebhooksTab.jsx';
+import BusyButton from './BusyButton.jsx';
+import RequiredMark from './RequiredMark.jsx';
+import FormError from './FormError.jsx';
+import { usePageTitle } from './pageTitle.js';
+
+/** A message about one field, in the shape FormError reads from the server. */
+const fieldMessage = (message, field) => Object.assign(new Error(message), { detail: [{ loc: ['body', field], msg: message }] });
 
 const INTEGRATIONS_TABS = ['email', 'subscribers', 'payments', 'print_mail', 'webhooks', 'google', 'gemini', 'o365'];
 
@@ -33,11 +40,15 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
   const isManagedLocked = user?.can_manage_infra === false;
   const showToast = useToast();
   const [tab, setTab] = useUrlTab('integrations', INTEGRATIONS_TABS, 'email', initialTab);
+  usePageTitle({ email: 'Outgoing Email', subscribers: 'Subscribers', payments: 'Payments', print_mail: 'Print & Mail', webhooks: 'Webhooks', o365: 'Microsoft 365', google: 'Google Cloud', gemini: 'AI Assistant' }[tab]);
   const [cfg, setCfg] = useState(null);
   const [apiKey, setApiKey] = useState('');
   const [projectId, setProjectId] = useState('');
   const [enabled, setEnabled] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [googleError, setGoogleError] = useState(null);
+  const [geminiError, setGeminiError] = useState(null);
+  const [o365Error, setO365Error] = useState(null);
   const [statusMsg, setStatusMsg] = useState({ text: '', isError: false });
 
   // Outgoing SMTP Email Server state
@@ -51,6 +62,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
   const [emailEnabled, setEmailEnabled] = useState(true);
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailMsg, setEmailMsg] = useState({ text: '', isError: false });
+  const [emailSaveError, setEmailSaveError] = useState(null);
   const [subData, setSubData] = useState({ topics: [], counts: {}, subscribers: [], total: 0 });
   const [loadingSubs, setLoadingSubs] = useState(false);
   // Sections whose saved settings could not be read. Saving one would overwrite what is stored.
@@ -184,13 +196,14 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
     }))) return;
     setO365Busy(true);
     setO365Msg({ text: '', isError: false });
+    setO365Error(null);
     try {
       await api('/api/integrations/o365', { method: 'DELETE' });
       setO365Secret('');
       await loadConfig();
       setO365Msg({ text: 'Microsoft 365 SSO configuration removed.', isError: false });
     } catch (err) {
-      setO365Msg({ text: err.message || 'Could not remove the configuration.', isError: true });
+      setO365Error(err);
     } finally {
       setO365Busy(false);
     }
@@ -199,8 +212,9 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
   async function handleSave(e) {
     e.preventDefault();
     setStatusMsg({ text: '', isError: false });
+    setGoogleError(null);
     if (!cfg?.has_api_key && !apiKey.trim()) {
-      setStatusMsg({ text: 'Please enter a Google Cloud API key to link.', isError: true });
+      setGoogleError(fieldMessage('Please enter a Google Cloud API key to link.', 'api_key'));
       return;
     }
     setBusy(true);
@@ -225,7 +239,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
       });
       showToast('Google Cloud settings saved', 'ok');
     } catch (err) {
-      setStatusMsg({ text: err.message, isError: true });
+      setGoogleError(err);
     } finally {
       setBusy(false);
     }
@@ -233,6 +247,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
 
   async function handleTest() {
     setStatusMsg({ text: 'Validating API key with Google Cloud…', isError: false });
+    setGoogleError(null);
     setBusy(true);
     try {
       const res = await api('/api/integrations/google-cloud/validate', {
@@ -240,10 +255,12 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
         body: JSON.stringify({ api_key: apiKey.trim() || null }),
       });
       if (res.config) setCfg(res.config);
-      setStatusMsg({ text: res.message, isError: !res.valid });
+      setStatusMsg({ text: res.valid ? res.message : '', isError: false });
+      if (!res.valid) setGoogleError(fieldMessage(res.message, 'api_key'));
       showToast(res.valid ? 'Google Cloud API key is valid' : 'Google Cloud API key validation failed', res.valid ? 'ok' : 'error');
     } catch (err) {
-      setStatusMsg({ text: err.message, isError: true });
+      setStatusMsg({ text: '', isError: false });
+      setGoogleError(err);
     } finally {
       setBusy(false);
     }
@@ -253,6 +270,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
     if (!(await confirmAction('Remove the stored Google Cloud API key and disable this integration?'))) return;
     setBusy(true);
     setStatusMsg({ text: '', isError: false });
+    setGoogleError(null);
     try {
       const updated = await api('/api/integrations/google-cloud', { method: 'DELETE' });
       setCfg(updated);
@@ -262,7 +280,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
       setStatusMsg({ text: 'Google Cloud account unlinked.', isError: false });
       showToast('Google Cloud API key removed', 'ok');
     } catch (err) {
-      setStatusMsg({ text: err.message, isError: true });
+      setGoogleError(err);
     } finally {
       setBusy(false);
     }
@@ -292,39 +310,40 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
         </div>
       )}
       <div className="tabs" role="tablist" aria-label="Integrations sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'email'} tabIndex={tab === 'email' ? 0 : -1} type="button" className={`btn sm${tab === 'email' ? ' active' : ''}`} onClick={() => setTab('email')}>
+        <button role="tab" aria-selected={tab === 'email'} {...tabAttrs('integrations', 'email', tab)} tabIndex={tab === 'email' ? 0 : -1} type="button" className={`btn sm${tab === 'email' ? ' active' : ''}`} onClick={() => setTab('email')}>
           Outgoing Email (SMTP)
         </button>
-        <button role="tab" aria-selected={tab === 'subscribers'} tabIndex={tab === 'subscribers' ? 0 : -1} type="button" className={`btn sm${tab === 'subscribers' ? ' active' : ''}`} onClick={() => setTab('subscribers')}>
+        <button role="tab" aria-selected={tab === 'subscribers'} {...tabAttrs('integrations', 'subscribers', tab)} tabIndex={tab === 'subscribers' ? 0 : -1} type="button" className={`btn sm${tab === 'subscribers' ? ' active' : ''}`} onClick={() => setTab('subscribers')}>
           Subscribers &amp; Bulletins ({subTotal})
         </button>
-        <button role="tab" aria-selected={tab === 'payments'} tabIndex={tab === 'payments' ? 0 : -1} type="button" className={`btn sm${tab === 'payments' ? ' active' : ''}`} onClick={() => setTab('payments')}>
+        <button role="tab" aria-selected={tab === 'payments'} {...tabAttrs('integrations', 'payments', tab)} tabIndex={tab === 'payments' ? 0 : -1} type="button" className={`btn sm${tab === 'payments' ? ' active' : ''}`} onClick={() => setTab('payments')}>
           Payments (Stripe)
         </button>
         {!isManagedLocked && (
-          <button role="tab" aria-selected={tab === 'print_mail'} tabIndex={tab === 'print_mail' ? 0 : -1} type="button" className={`btn sm${tab === 'print_mail' ? ' active' : ''}`} onClick={() => setTab('print_mail')}>
+          <button role="tab" aria-selected={tab === 'print_mail'} {...tabAttrs('integrations', 'print_mail', tab)} tabIndex={tab === 'print_mail' ? 0 : -1} type="button" className={`btn sm${tab === 'print_mail' ? ' active' : ''}`} onClick={() => setTab('print_mail')}>
             Print &amp; Mail
           </button>
         )}
         {!isManagedLocked && (
-          <button role="tab" aria-selected={tab === 'webhooks'} tabIndex={tab === 'webhooks' ? 0 : -1} type="button" className={`btn sm${tab === 'webhooks' ? ' active' : ''}`} onClick={() => setTab('webhooks')}>
+          <button role="tab" aria-selected={tab === 'webhooks'} {...tabAttrs('integrations', 'webhooks', tab)} tabIndex={tab === 'webhooks' ? 0 : -1} type="button" className={`btn sm${tab === 'webhooks' ? ' active' : ''}`} onClick={() => setTab('webhooks')}>
             Webhooks
           </button>
         )}
-        <button role="tab" aria-selected={tab === 'o365'} tabIndex={tab === 'o365' ? 0 : -1} type="button" className={`btn sm${tab === 'o365' ? ' active' : ''}`} onClick={() => setTab('o365')}>
+        <button role="tab" aria-selected={tab === 'o365'} {...tabAttrs('integrations', 'o365', tab)} tabIndex={tab === 'o365' ? 0 : -1} type="button" className={`btn sm${tab === 'o365' ? ' active' : ''}`} onClick={() => setTab('o365')}>
           Microsoft 365 SSO
         </button>
         {!isManagedLocked && (
           <>
-            <button role="tab" aria-selected={tab === 'google'} tabIndex={tab === 'google' ? 0 : -1} type="button" className={`btn sm${tab === 'google' ? ' active' : ''}`} onClick={() => setTab('google')}>
+            <button role="tab" aria-selected={tab === 'google'} {...tabAttrs('integrations', 'google', tab)} tabIndex={tab === 'google' ? 0 : -1} type="button" className={`btn sm${tab === 'google' ? ' active' : ''}`} onClick={() => setTab('google')}>
               Google Cloud
             </button>
-            <button role="tab" aria-selected={tab === 'gemini'} tabIndex={tab === 'gemini' ? 0 : -1} type="button" className={`btn sm${tab === 'gemini' ? ' active' : ''}`} onClick={() => setTab('gemini')}>
+            <button role="tab" aria-selected={tab === 'gemini'} {...tabAttrs('integrations', 'gemini', tab)} tabIndex={tab === 'gemini' ? 0 : -1} type="button" className={`btn sm${tab === 'gemini' ? ' active' : ''}`} onClick={() => setTab('gemini')}>
               AI Assistant
             </button>
           </>
         )}
       </div>
+      <div {...tabPanelAttrs('integrations', tab)}>
 
       {loadErrors[tab] && (
         <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
@@ -356,6 +375,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
               e.preventDefault();
               setO365Busy(true);
               setO365Msg({ text: '', isError: false });
+              setO365Error(null);
               try {
                 const updated = await api('/api/integrations/o365', {
                   method: 'PUT',
@@ -373,13 +393,14 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
                 setO365Secret('');
                 setO365Msg({ text: 'Microsoft 365 SSO settings saved.', isError: false });
               } catch (err) {
-                setO365Msg({ text: err.message || 'Failed to save Microsoft 365 SSO settings', isError: true });
+                setO365Error(err);
               } finally {
                 setO365Busy(false);
               }
             }}
             style={{ display: 'grid', gap: '.75rem', maxWidth: 560 }}
           >
+            <FormError error={o365Error} fields={{ tenant_id: 'o365-tid', client_id: 'o365-cid', client_secret: 'o365-sec', allowed_domains: 'o365-dom', default_role: 'o365-role' }} />
             <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', cursor: 'pointer' }}>
               <input type="checkbox" style={{ width: 'auto' }} checked={o365Enabled} onChange={(e) => setO365Enabled(e.target.checked)} />
               <span>Enable &ldquo;Sign in with Microsoft&rdquo; on login screen</span>
@@ -417,18 +438,18 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
               </div>
             )}
             <div className="actions">
-              <button type="submit" className="btn primary" disabled={o365Busy || !o365Cfg}>{o365Busy ? 'Saving…' : 'Save Microsoft 365 SSO'}</button>
+              <BusyButton type="submit" className="btn primary" busy={o365Busy || !o365Cfg}>{o365Busy ? 'Saving…' : 'Save Microsoft 365 SSO'}</BusyButton>
               {o365Cfg?.has_client_secret && (
-                <button
+                <BusyButton
                   type="button"
                   className="btn danger"
-                  disabled={o365Busy}
+                  busy={o365Busy}
                   onClick={removeO365}
                 >
                   Remove
-                </button>
+                </BusyButton>
               )}
-              {o365Msg.text && <span role={o365Msg.isError ? 'alert' : 'status'} className={o365Msg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>{o365Msg.text}</span>}
+              {o365Msg.text && <span role="status" className="ok-msg" style={{ margin: 0 }}>{o365Msg.text}</span>}
             </div>
           </form>
         </div>
@@ -478,13 +499,14 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
           onSubmit={async (e) => {
             e.preventDefault();
             setGeminiMsg({ text: '', isError: false });
+            setGeminiError(null);
             const isMuse = geminiModel.startsWith('muse-');
             if (isMuse && !geminiCfg?.meta_configured && !metaKey.trim()) {
-              setGeminiMsg({ text: `Please enter a Meta AI API key for ${geminiModel}.`, isError: true });
+              setGeminiError(fieldMessage(`Please enter a Meta AI API key for ${geminiModel}.`, 'meta_api_key'));
               return;
             }
             if (!isMuse && !geminiCfg?.gemini_configured && !geminiCfg?.configured && !geminiKey.trim()) {
-              setGeminiMsg({ text: 'Please enter a Gemini API key.', isError: true });
+              setGeminiError(fieldMessage('Please enter a Gemini API key.', 'api_key'));
               return;
             }
             setGeminiBusy(true);
@@ -518,13 +540,14 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
               showToast(`Saved AI settings (${res.model})`, 'ok');
               window.dispatchEvent(new CustomEvent('dockethall:ai-config-changed'));
             } catch (err) {
-              setGeminiMsg({ text: err.message || 'Failed to verify AI API key.', isError: true });
+              setGeminiError(err);
             } finally {
               setGeminiBusy(false);
             }
           }}
           style={{ display: 'grid', gap: '.9rem', maxWidth: 560 }}
         >
+          <FormError error={geminiError} fields={{ model: 'gemini-model', daily_spend_limit_usd: 'gemini-daily-cap', api_key: 'gemini-api-key', meta_api_key: 'meta-api-key' }} />
           <div className="field">
             <label htmlFor="gemini-model">AI Model</label>
             <select
@@ -629,18 +652,19 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
           </div>
 
           <div className="actions">
-            <button type="submit" className="btn primary" disabled={geminiBusy || !geminiCfg}>
+            <BusyButton type="submit" className="btn primary" busy={geminiBusy || !geminiCfg}>
               {geminiBusy ? 'Verifying…' : 'Verify & Save'}
-            </button>
+            </BusyButton>
             {geminiCfg?.configured && geminiCfg?.source !== 'env' && (
-              <button
+              <BusyButton
                 type="button"
                 className="btn danger"
-                disabled={geminiBusy}
+                busy={geminiBusy}
                 onClick={async () => {
                   if (!(await confirmAction('Remove the stored AI API keys?'))) return;
                   setGeminiBusy(true);
                   setGeminiMsg({ text: '', isError: false });
+                  setGeminiError(null);
                   try {
                     const res = await api('/api/ai/config', { method: 'DELETE' });
                     setGeminiCfg((prev) => ({
@@ -657,19 +681,19 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
                     showToast('AI API keys removed', 'ok');
                     window.dispatchEvent(new CustomEvent('dockethall:ai-config-changed'));
                   } catch (err) {
-                    setGeminiMsg({ text: err.message, isError: true });
+                    setGeminiError(err);
                   } finally {
                     setGeminiBusy(false);
                   }
                 }}
               >
                 Remove Keys
-              </button>
+              </BusyButton>
             )}
           </div>
 
           {geminiMsg.text && (
-            <p role={geminiMsg.isError ? 'alert' : 'status'} className={geminiMsg.isError ? 'error-msg' : 'ok-msg'} style={{ margin: 0 }}>
+            <p role="status" className="ok-msg" style={{ margin: 0 }}>
               {geminiMsg.text}
             </p>
           )}
@@ -714,6 +738,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
         )}
 
         <form onSubmit={handleSave} style={{ display: 'grid', gap: '.9rem', maxWidth: 560 }}>
+          <FormError error={googleError} fields={{ api_key: 'gc-api-key', project_id: 'gc-project-id' }} />
           <div className="field">
             <label htmlFor="gc-api-key">
               {cfg?.has_api_key ? 'Replace Google Cloud API Key (leave blank to keep current key)' : 'Google Cloud API Key'}
@@ -749,26 +774,26 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
           </label>
 
           <div className="actions">
-            <button type="submit" className="btn primary" disabled={busy || !cfg}>
+            <BusyButton type="submit" className="btn primary" busy={busy || !cfg}>
               {busy ? 'Validating…' : 'Validate & Save'}
-            </button>
-            <button
+            </BusyButton>
+            <BusyButton
               type="button"
               className="btn"
-              disabled={busy || (!apiKey.trim() && !cfg?.has_api_key)}
+              busy={busy || (!apiKey.trim() && !cfg?.has_api_key)}
               onClick={handleTest}
             >
               Test Connection
-            </button>
+            </BusyButton>
             {cfg?.has_api_key && (
-              <button type="button" className="btn danger" disabled={busy} onClick={handleDisconnect}>
+              <BusyButton type="button" className="btn danger" busy={busy} onClick={handleDisconnect}>
                 Unlink Key
-              </button>
+              </BusyButton>
             )}
           </div>
 
           {statusMsg.text && (
-            <div className={statusMsg.isError ? 'error-msg' : 'ok-msg'} role={statusMsg.isError ? 'alert' : 'status'}>
+            <div className="ok-msg" role="status">
               {statusMsg.text}
             </div>
           )}
@@ -819,6 +844,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
+            setEmailSaveError(null);
             setEmailMsg({ text: '', isError: false });
             setEmailBusy(true);
             try {
@@ -839,18 +865,19 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
               setEmailMsg({ text: 'Outgoing SMTP settings saved.', isError: false });
               showToast('Email settings saved', 'ok');
             } catch (err) {
-              setEmailMsg({ text: err.message, isError: true });
+              setEmailSaveError(err);
             } finally {
               setEmailBusy(false);
             }
           }}
           style={{ display: 'grid', gap: '.9rem', maxWidth: 560 }}
         >
+          <FormError error={emailSaveError} fields={{ smtp_host: 'em-host', smtp_port: 'em-port', sender_email: 'em-sender', smtp_username: 'em-user', username: 'em-user' }} />
           {!isManagedLocked && (
             <>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '.75rem' }}>
             <div className="field">
-              <label htmlFor="em-host">SMTP Host</label>
+              <label htmlFor="em-host">SMTP Host<RequiredMark /></label>
               <input
                 id="em-host"
                 required
@@ -860,7 +887,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
               />
             </div>
             <div className="field">
-              <label htmlFor="em-port">SMTP Port</label>
+              <label htmlFor="em-port">SMTP Port<RequiredMark /></label>
               <input
                 id="em-port"
                 type="number"
@@ -874,7 +901,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
           </div>
 
           <div className="field">
-            <label htmlFor="em-sender">Sender Email (From Address)</label>
+            <label htmlFor="em-sender">Sender Email (From Address)<RequiredMark /></label>
             <input
               id="em-sender"
               type="email"
@@ -951,15 +978,15 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
 
           <div className="actions">
             {!isManagedLocked && (
-              <button type="submit" className="btn primary" disabled={emailBusy || !emailCfg}>
+              <BusyButton type="submit" className="btn primary" busy={emailBusy || !emailCfg}>
                 {emailBusy ? 'Saving…' : 'Save Email Settings'}
-              </button>
+              </BusyButton>
             )}
             {!isManagedLocked && (
-              <button
+              <BusyButton
                 type="button"
                 className="btn"
-                disabled={emailBusy || !emailCfg?.has_password || !testRecipient.trim()}
+                busy={emailBusy || !emailCfg?.has_password || !testRecipient.trim()}
                 onClick={async () => {
                   setEmailMsg({ text: 'Sending test email…', isError: false });
                   setEmailBusy(true);
@@ -979,13 +1006,13 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
                 }}
               >
                 Send Test Email
-              </button>
+              </BusyButton>
             )}
             {!isManagedLocked && emailCfg?.has_password && (
-              <button
+              <BusyButton
                 type="button"
                 className="btn danger"
-                disabled={emailBusy}
+                busy={emailBusy}
                 onClick={async () => {
                   if (!(await confirmAction('Remove stored SMTP password and disable email notifications?'))) return;
                   setEmailBusy(true);
@@ -1008,7 +1035,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
                 }}
               >
                 Remove Email Config
-              </button>
+              </BusyButton>
             )}
           </div>
 
@@ -1086,9 +1113,9 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
           />
           {subData.subscribers.length < subTotal && (
             <div className="actions" style={{ marginTop: '.6rem' }}>
-              <button type="button" className="btn sm" disabled={loadingSubs} onClick={loadMoreSubscribers}>
+              <BusyButton type="button" className="btn sm" busy={loadingSubs} onClick={loadMoreSubscribers}>
                 {loadingSubs ? 'Loading…' : 'Load more subscribers'}
-              </button>
+              </BusyButton>
               <span className="muted" style={{ fontSize: '.85rem' }}>
                 Showing {subData.subscribers.length} of {subTotal} subscriptions.
               </span>
@@ -1102,6 +1129,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
       {tab === 'payments' && <StripePaymentsCard showToast={showToast} />}
       {tab === 'print_mail' && !isManagedLocked && <PrintMailCard showToast={showToast} />}
       {tab === 'webhooks' && !isManagedLocked && <WebhooksTab />}
+      </div>
     </section>
   );
 }

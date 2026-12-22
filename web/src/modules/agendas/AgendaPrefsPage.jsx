@@ -22,6 +22,12 @@ import { api, formatTime12h, toTimeInputValue } from '../../core/api.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import LoadError from './LoadError.jsx';
+import { announce } from '../../core/announce.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import { usePageTitle } from '../../core/pageTitle.js';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { holdFocus } from './holdFocus.js';
 
 const AGENDA_PREF_TABS = ['cover', 'structure', 'templates', 'notifications'];
 
@@ -91,6 +97,8 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
   const [saving, setSaving] = useState(false);
   const [storedTime, setStoredTime] = useState('');
   const [tplErr, setTplErr] = useState('');
+
+  usePageTitle({ cover: 'Cover Sheet & Timing', structure: 'Bodies, Sections & Categories', templates: 'Meeting Templates', notifications: 'Email Notifications' }[tab]);
 
   const loadTemplates = useCallback(async () => {
     setTplLoading(true);
@@ -164,8 +172,9 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
     try {
       fillForm(await api('/api/agendas/preferences', { method: 'PUT', body: JSON.stringify(changed) }));
       setMsg({ text: 'Preferences saved.', isError: false });
+      announce('Preferences saved');
     } catch (err) {
-      setMsg({ text: err.message, isError: true });
+      setMsg({ text: err.message, isError: true, error: err });
     } finally {
       setSaving(false);
     }
@@ -268,7 +277,8 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
                     type="button"
                     aria-label={`Remove ${b}`}
                     style={{ border: 0, background: 'transparent', cursor: 'pointer', fontWeight: 700, minWidth: 24, minHeight: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, lineHeight: 1 }}
-                    onClick={() => setBodies(prev => prev.filter((_, i) => i !== idx))}
+                    data-focus-group="pref-body"
+                    onClick={(e) => { const restore = holdFocus(e.currentTarget); setBodies(prev => prev.filter((_, i) => i !== idx)); restore(); }}
                   >
                     &times;
                   </button>
@@ -317,7 +327,8 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
                   type="button"
                   aria-label={`Remove ${s}`}
                   style={{ border: 0, background: 'transparent', cursor: 'pointer', fontWeight: 700, minWidth: 24, minHeight: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, lineHeight: 1 }}
-                  onClick={() => setSections(prev => prev.filter((_, i) => i !== idx))}
+                  data-focus-group="pref-section"
+                    onClick={(e) => { const restore = holdFocus(e.currentTarget); setSections(prev => prev.filter((_, i) => i !== idx)); restore(); }}
                 >
                   &times;
                 </button>
@@ -378,7 +389,8 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
                     type="button"
                     className="btn sm danger"
                     aria-label={`Remove ${cat.name || `category ${idx + 1}`}`}
-                    onClick={() => setCategories(prev => prev.filter((_, i) => i !== idx))}
+                    data-focus-group="pref-category"
+                    onClick={(e) => { const restore = holdFocus(e.currentTarget); setCategories(prev => prev.filter((_, i) => i !== idx)); restore(); }}
                   >
                     Remove
                   </button>
@@ -427,8 +439,12 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
           </>
           )}
 
-          <button type="submit" className="btn primary" disabled={saving}>Save Preferences</button>
-          {msg.text && <div className={msg.isError ? 'error-msg' : 'ok-msg'} role={msg.isError ? 'alert' : 'status'}>{msg.text}</div>}
+          <BusyButton type="submit" className="btn primary" busy={saving}>Save Preferences</BusyButton>
+          {msg.text && !msg.isError && <div className="ok-msg" role="status">{msg.text}</div>}
+          <FormError
+            error={msg.isError ? (msg.error || msg.text) : null}
+            fields={{ city_name: 'pref-city-name', meeting_location: 'pref-meeting-location', meeting_time: 'pref-meeting-time', other_notes: 'pref-other-notes', footer_disclosures: 'pref-footer-disclosures', posting_notice_hours: 'pref-notice-hours' }}
+          />
         </form>
       </div>
       )}
@@ -440,7 +456,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
         <p className="muted" style={{ marginTop: 0 }}>
           Reusable templates available when creating a new agenda. You can also save any agenda as a template from its detail page.
         </p>
-        {tplLoading ? (
+        {tplLoading && !templates.length ? (
           <div role="status" aria-live="polite" className="muted">Loading…</div>
         ) : tplErr ? (
           <LoadError message={tplErr} onRetry={loadTemplates} />
@@ -464,10 +480,14 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
                       type="button"
                       className="btn sm danger"
                       aria-label={`Delete template ${t.name}`}
-                      onClick={async () => {
+                      data-focus-group="meeting-template"
+                      onClick={async (e) => {
+                        const restore = holdFocus(e.currentTarget);
                         if (!(await confirmAction(`Delete template "${t.name}"?`))) return;
                         await api(`/api/agendas/templates/${t.id}`, { method: 'DELETE' });
                         await loadTemplates();
+                        announce(`Deleted template ${t.name}`);
+                        restore();
                       }}
                     >
                       Delete
@@ -504,6 +524,8 @@ function DocumentTemplatesCard() {
   const [newBody, setNewBody] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [createErr, setCreateErr] = useState(null);
+  const editHeadingRef = useViewFocus(editing?.id);
 
   async function load() {
     setLoading(true);
@@ -527,7 +549,7 @@ function DocumentTemplatesCard() {
         Customize boilerplate templates for Resolutions, Ordinances, Proclamations, and Staff Memos.
         Supported placeholders: <code>{'{{city_name}}'}</code>, <code>{'{{doc_number}}'}</code>, <code>{'{{title}}'}</code>, <code>{'{{meeting_date}}'}</code>, <code>{'{{effective_date}}'}</code>.
       </p>
-      {loading ? (
+      {loading && !docTemplates.length ? (
         <div role="status" aria-live="polite" className="muted">Loading…</div>
       ) : (
         <div className="stack" style={{ gap: '.75rem', marginBottom: '1rem' }}>
@@ -551,15 +573,17 @@ function DocumentTemplatesCard() {
                       });
                       setEditing(null);
                       setMsg(`Saved "${editing.name}".`);
+                      announce(`Saved template ${editing.name}`);
                       await load();
                     } catch (error) {
-                      setErr(error.message);
+                      setErr(error);
                     }
                   }}
                 >
+                  <h3 ref={editHeadingRef} tabIndex={-1} style={{ marginTop: 0, fontSize: '1rem' }}>Edit {t.name}</h3>
                   <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
                     <div className="field" style={{ flex: 2 }}>
-                      <label htmlFor="agendaprefspage-name">Name</label>
+                      <label htmlFor="agendaprefspage-name">Name (required)</label>
                       <input id="agendaprefspage-name" required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
                     </div>
                     <div className="field" style={{ flex: 1 }}>
@@ -573,13 +597,14 @@ function DocumentTemplatesCard() {
                     </div>
                   </div>
                   <div className="field" style={{ marginBottom: '.5rem' }}>
-                    <label htmlFor="agendaprefspage-template-body">Template Body</label>
+                    <label htmlFor="agendaprefspage-template-body">Template Body (required)</label>
                     <textarea id="agendaprefspage-template-body" rows={6} required value={editing.body_template} onChange={(e) => setEditing({ ...editing, body_template: e.target.value })} />
                   </div>
                   <div className="actions">
                     <button type="submit" className="btn sm primary">Save Template</button>
                     <button type="button" className="btn sm" onClick={() => setEditing(null)}>Cancel</button>
                   </div>
+                  <FormError error={err} fields={{ name: 'agendaprefspage-name', doc_kind: 'agendaprefspage-kind', body_template: 'agendaprefspage-template-body' }} />
                 </form>
               ) : (
                 <div className="between" style={{ alignItems: 'flex-start', gap: '1rem' }}>
@@ -588,16 +613,20 @@ function DocumentTemplatesCard() {
                     {t.description && <div className="muted" style={{ fontSize: '.85rem', marginTop: '.2rem' }}>{t.description}</div>}
                   </div>
                   <div className="actions">
-                    <button type="button" className="btn sm" aria-label={`Edit ${t.name}`} onClick={() => setEditing({ ...t })}>Edit</button>
+                    <button type="button" className="btn sm" aria-label={`Edit ${t.name}`} data-focus-key={`doctpl-edit-${t.id}`} onClick={() => setEditing({ ...t })}>Edit</button>
                     {!t.is_system && (
                       <button
                         type="button"
                         className="btn sm danger"
                         aria-label={`Delete ${t.name}`}
-                        onClick={async () => {
+                        data-focus-group="doc-template"
+                        onClick={async (e) => {
+                          const restore = holdFocus(e.currentTarget);
                           if (!(await confirmAction(`Delete document template "${t.name}"?`))) return;
                           await api(`/api/agendas/doc-templates/${t.id}`, { method: 'DELETE' });
                           await load();
+                          announce(`Deleted template ${t.name}`);
+                          restore();
                         }}
                       >
                         Delete
@@ -617,7 +646,7 @@ function DocumentTemplatesCard() {
           style={{ marginTop: '.6rem' }}
           onSubmit={async (e) => {
             e.preventDefault();
-            setErr('');
+            setCreateErr(null);
             setMsg('');
             try {
               await api('/api/agendas/doc-templates', {
@@ -629,13 +658,13 @@ function DocumentTemplatesCard() {
               setMsg('Created document template.');
               await load();
             } catch (error) {
-              setErr(error.message);
+              setCreateErr(error);
             }
           }}
         >
           <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
             <div className="field" style={{ flex: 2 }}>
-              <label htmlFor="agendaprefspage-template-name">Template Name</label>
+              <label htmlFor="agendaprefspage-template-name">Template Name (required)</label>
               <input id="agendaprefspage-template-name" required placeholder="e.g. Budget Amendment Resolution" value={newName} onChange={(e) => setNewName(e.target.value)} />
             </div>
             <div className="field" style={{ flex: 1 }}>
@@ -649,14 +678,15 @@ function DocumentTemplatesCard() {
             </div>
           </div>
           <div className="field" style={{ marginBottom: '.5rem' }}>
-            <label htmlFor="agendaprefspage-template-body-2">Template Body</label>
+            <label htmlFor="agendaprefspage-template-body-2">Template Body (required)</label>
             <textarea id="agendaprefspage-template-body-2" rows={5} required placeholder="WHEREAS, ..." value={newBody} onChange={(e) => setNewBody(e.target.value)} />
           </div>
           <button type="submit" className="btn sm primary">Create Template</button>
+          <FormError error={createErr} fields={{ name: 'agendaprefspage-template-name', doc_kind: 'agendaprefspage-kind-2', body_template: 'agendaprefspage-template-body-2' }} />
         </form>
       </details>
       {msg && <div role="status" className="ok-msg" style={{ marginTop: '.5rem' }}>{msg}</div>}
-      {err && <div role="alert" className="error-msg" style={{ marginTop: '.5rem' }}>{err}</div>}
+      {err && !editing && <div role="alert" className="error-msg" style={{ marginTop: '.5rem' }}>{typeof err === 'string' ? err : err.message}</div>}
     </div>
   );
 }

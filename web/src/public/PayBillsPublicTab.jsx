@@ -16,7 +16,11 @@
  */
 
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
+import { announce } from '../core/announce.js';
+import BusyButton from '../core/BusyButton.jsx';
+import FormError from '../core/FormError.jsx';
+import { countFound } from './useResultAnnouncement.js';
 import ModalDialog from '../core/ModalDialog.jsx';
 import { formatApiError, formatDateOnly } from '../core/api.js';
 import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, amountToCents, centsToAmount, remainingCents } from '../core/billPayments.js';
@@ -39,6 +43,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
   const [contestReason, setContestReason] = useState('');
   const [contesting, setContesting] = useState(false);
   const [contestErr, setContestErr] = useState('');
+  const payMsgRef = useRef(null);
 
   useEffect(() => {
     fetch('/api/payments/config')
@@ -76,9 +81,11 @@ export default function PayBillsPublicTab({ billType = '' }) {
 
   const lookup = async (e) => {
     e.preventDefault();
+    if (loading) return;
     const term = query.trim();
     if (term.length < 3) {
-      setErr('Please enter at least 3 characters (Account # or Citation/Reference #).');
+      const text = 'Please enter at least 3 characters (Account # or Citation/Reference #).';
+      setErr({ message: text, detail: [{ loc: ['query', 'q'], msg: text }] });
       return;
     }
     setErr('');
@@ -93,7 +100,9 @@ export default function PayBillsPublicTab({ billType = '' }) {
       }
       const list = await r.json();
       setSearched({ term, proof: proof.trim() });
-      setResults(billType ? (Array.isArray(list) ? list.filter((b) => b.bill_type === billType) : []) : list);
+      const found = billType ? (Array.isArray(list) ? list.filter((b) => b.bill_type === billType) : []) : list;
+      setResults(found);
+      announce(found.length ? countFound(found.length, 'bill') : `No matching bills, citations, or fees found for "${term}".`);
     } catch (ex) {
       setErr(ex.message || 'Lookup failed');
       setResults(null);
@@ -138,15 +147,13 @@ export default function PayBillsPublicTab({ billType = '' }) {
       <p className="muted" style={{ marginTop: 0 }}>
         Look up water/sewer utility statements, municipal or parking citations, license renewals, or other city fees by Reference / Citation # or Account #, together with one more detail from your bill.
       </p>
-      {payMsg && <div className="ok-msg" role="status" style={{ marginBottom: '.75rem' }}>{payMsg}</div>}
+      {payMsg && <div ref={payMsgRef} tabIndex={-1} className="ok-msg" role="status" style={{ marginBottom: '.75rem' }}>{payMsg}</div>}
       {payErr && <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>{payErr}</div>}
       <form onSubmit={lookup} className="row" style={{ gap: '.5rem', marginBottom: '1rem', alignItems: 'flex-end' }}>
         <div className="field" style={{ flex: 1, minWidth: 'min(100%, 260px)' }}>
           <label htmlFor="pay-lookup-q">Account # or Reference / Citation # *</label>
           <input
             id="pay-lookup-q"
-            aria-invalid={Boolean(err)}
-            aria-describedby={err ? 'pay-lookup-err' : undefined}
             placeholder="Enter Account # (e.g. ACCT-1042) or Reference # printed on your bill…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -165,14 +172,16 @@ export default function PayBillsPublicTab({ billType = '' }) {
             With an Account #: a Reference # or the amount of a recent bill. With a Reference #: your Account #, street number, last name (for a business, its full name), or the utility bill amount. Not needed for your own bills when you are signed in with a verified email.
           </span>
         </div>
-        <button type="submit" className="btn primary" disabled={loading}>
+        <BusyButton type="submit" className="btn primary" busy={loading}>
           {loading ? 'Searching…' : 'Look Up Balance'}
-        </button>
+        </BusyButton>
       </form>
-      {err && <div id="pay-lookup-err" className="error-msg" role="alert">{err}</div>}
+      <div>
+        <FormError error={err || null} fields={{ q: 'pay-lookup-q', verify: 'pay-lookup-verify' }} />
+      </div>
       {Array.isArray(results) && (
         results.length === 0 ? (
-          <p className="muted" role="status">
+          <p className="muted">
             No matching utility bills, citations, or fees found for "{searched.term}".{' '}
             {searched.proof
               ? 'Check that both details match your bill. With an Account #, the second detail must be a Reference # or a recent bill amount.'
@@ -231,15 +240,14 @@ export default function PayBillsPublicTab({ billType = '' }) {
                         {OPEN_BILL_STATUSES.includes(b.payment_status) && (
                           <>
                             {paymentsEnabled ? (
-                              <button
-                                type="button"
+                              <BusyButton
                                 className="btn sm primary"
                                 aria-label={payingId === b.id ? `Redirecting to pay bill ${b.reference_number}` : `Pay Online for bill ${b.reference_number}`}
-                                disabled={payingId === b.id}
+                                busy={payingId === b.id}
                                 onClick={() => startPay(b)}
                               >
                                 {payingId === b.id ? 'Redirecting…' : 'Pay Online'}
-                              </button>
+                              </BusyButton>
                             ) : externalPaymentUrl ? (
                               <a
                                 className="btn sm primary"
@@ -296,7 +304,7 @@ export default function PayBillsPublicTab({ billType = '' }) {
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                if (!contestReason.trim()) return;
+                if (contesting || !contestReason.trim()) return;
                 setContesting(true);
                 setContestErr('');
                 try {
@@ -310,6 +318,8 @@ export default function PayBillsPublicTab({ billType = '' }) {
                   setResults((prev) => (prev || []).map((x) => (x.id === contestBill.id ? updated : x)));
                   setPayMsg(`Hearing/contest request submitted for ${contestBill.reference_number}.`);
                   setContestBill(null);
+                  // The Contest button that opened this dialog no longer exists.
+                  setTimeout(() => payMsgRef.current?.focus(), 0);
                 } catch (e2) {
                   setContestErr(e2.message || 'Failed to submit contest request.');
                 } finally {
@@ -331,8 +341,8 @@ export default function PayBillsPublicTab({ billType = '' }) {
                 />
               </div>
               <div className="actions" style={{ justifyContent: 'flex-end' }}>
-                <button type="button" className="btn" disabled={contesting} onClick={() => setContestBill(null)}>Cancel</button>
-                <button type="submit" className="btn primary" disabled={contesting}>{contesting ? 'Submitting…' : 'Submit Request'}</button>
+                <BusyButton className="btn" busy={contesting} onClick={() => setContestBill(null)}>Cancel</BusyButton>
+                <BusyButton type="submit" className="btn primary" busy={contesting}>{contesting ? 'Submitting…' : 'Submit Request'}</BusyButton>
               </div>
             </form>
           </div>

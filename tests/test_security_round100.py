@@ -75,7 +75,7 @@ class SecurityRound100Tests(unittest.TestCase):
             node for node in ast.walk(tree)
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "record_audit"
         ]
-        self.assertEqual(len(calls), 7)
+        self.assertEqual(len(calls), 9)
         for call in calls:
             self.assertGreaterEqual(len(call.args), 5)
 

@@ -8,6 +8,16 @@ export function computeImperviousChange(existingVal, proposedVal) {
   return Number.isInteger(diff) ? String(diff) : diff.toFixed(1);
 }
 
+// Single fields are announced as required by the control itself; a group or table is not.
+function RequiredMark({ spoken = false }) {
+  return (
+    <>
+      <span aria-hidden="true" style={{ color: '#dc2626', marginLeft: 4 }}>*</span>
+      {spoken && <span className="sr-only"> (required)</span>}
+    </>
+  );
+}
+
 export default function CustomFieldsRenderer({
   fields = [],
   value = {},
@@ -52,33 +62,37 @@ export default function CustomFieldsRenderer({
             gap: '.75rem',
           }}
         >
-          <div style={{ fontSize: '.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: '#475569', borderBottom: '1px solid #e2e8f0', paddingBottom: '.35rem' }}>
+          <h3 style={{ margin: 0, fontSize: '.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: '#475569', borderBottom: '1px solid #e2e8f0', paddingBottom: '.35rem' }}>
             {sec.title}
-          </div>
+          </h3>
           {sec.items.map((f) => {
             const key = f.key;
             const ftype = f.type || 'text';
             const fval = data[key];
+            const helpId = f.help_text ? `${uid}-cf-${key}-help` : undefined;
+            const needed = Boolean(f.required) && !readOnly;
 
             if (ftype === 'yes_no_explain') {
               const obj = fval && typeof fval === 'object' ? fval : { answer: '', explanation: '' };
               const answer = obj.answer || '';
               const explanation = obj.explanation || '';
               return (
-                <fieldset key={key} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '.45rem' }}>
+                <fieldset key={key} aria-describedby={helpId} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '.45rem' }}>
                   <legend style={{ fontSize: '.9rem', fontWeight: 600, padding: '0 .25rem' }}>
                     {f.label}
-                    {f.required && <span style={{ color: '#dc2626', marginLeft: 4 }}>*</span>}
+                    {f.required && <RequiredMark spoken />}
                   </legend>
-                  {f.help_text && <div className="muted" style={{ fontSize: '.8rem' }}>{f.help_text}</div>}
+                  {f.help_text && <div id={helpId} className="muted" style={{ fontSize: '.8rem' }}>{f.help_text}</div>}
                   <div style={{ display: 'flex', gap: '.75rem', alignItems: 'center' }}>
-                    {['yes', 'no'].map((opt) => (
+                    {['yes', 'no'].map((opt, optIdx) => (
                       <label key={opt} style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.86rem', cursor: readOnly ? 'default' : 'pointer' }}>
                         <input
                           type="radio"
                           style={{ width: 'auto', flexShrink: 0 }}
                           name={`cf-${key}`}
                           value={opt}
+                          data-field={optIdx === 0 ? key : undefined}
+                          required={needed}
                           disabled={readOnly}
                           checked={answer === opt}
                           onChange={() => updateField(key, { ...obj, answer: opt })}
@@ -91,6 +105,8 @@ export default function CustomFieldsRenderer({
                     rows={2}
                     readOnly={readOnly}
                     aria-label={`${f.label} explanation`}
+                    aria-describedby={helpId}
+                    required={needed}
                     value={explanation}
                     onChange={(e) => updateField(key, { ...obj, explanation: e.target.value })}
                     placeholder="Why or why not? Provide details..."
@@ -102,20 +118,22 @@ export default function CustomFieldsRenderer({
             if (ftype === 'radio') {
               const opts = Array.isArray(f.options) ? f.options : [];
               return (
-                <fieldset key={key} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '.4rem' }}>
+                <fieldset key={key} aria-describedby={helpId} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '.4rem' }}>
                   <legend style={{ fontSize: '.9rem', fontWeight: 600, padding: '0 .25rem' }}>
                     {f.label}
-                    {f.required && <span style={{ color: '#dc2626', marginLeft: 4 }}>*</span>}
+                    {f.required && <RequiredMark spoken />}
                   </legend>
-                  {f.help_text && <div className="muted" style={{ fontSize: '.8rem' }}>{f.help_text}</div>}
+                  {f.help_text && <div id={helpId} className="muted" style={{ fontSize: '.8rem' }}>{f.help_text}</div>}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem', marginTop: '.2rem' }}>
-                    {opts.map((opt) => (
+                    {opts.map((opt, optIdx) => (
                       <label key={opt} style={{ display: 'flex', alignItems: 'center', gap: '.45rem', fontSize: '.9rem', cursor: readOnly ? 'default' : 'pointer' }}>
                         <input
                           type="radio"
                           style={{ width: 'auto', flexShrink: 0 }}
                           name={`cf-${key}`}
                           value={opt}
+                          data-field={optIdx === 0 ? key : undefined}
+                          required={needed}
                           disabled={readOnly}
                           checked={fval === opt}
                           onChange={() => updateField(key, opt)}
@@ -134,11 +152,13 @@ export default function CustomFieldsRenderer({
                 <div key={key} className="field">
                   <label htmlFor={`${uid}-cf-${key}`}>
                     {f.label}
-                    {f.required && <span style={{ color: '#dc2626', marginLeft: 4 }}>*</span>}
+                    {f.required && <RequiredMark />}
                   </label>
-                  {f.help_text && <div className="muted" style={{ fontSize: '.8rem', marginBottom: 3 }}>{f.help_text}</div>}
+                  {f.help_text && <div id={helpId} className="muted" style={{ fontSize: '.8rem', marginBottom: 3 }}>{f.help_text}</div>}
                   <select
                     id={`${uid}-cf-${key}`}
+                    data-field={key}
+                    aria-describedby={helpId}
                     required={Boolean(f.required) && !readOnly}
                     aria-required={f.required ? 'true' : undefined}
                     disabled={readOnly}
@@ -181,11 +201,11 @@ export default function CustomFieldsRenderer({
                 <div key={key} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem' }}>
                   <div style={{ fontSize: '.9rem', fontWeight: 600, marginBottom: '.25rem' }}>
                     {f.label}
-                    {f.required && <span style={{ color: '#dc2626', marginLeft: 4 }}>*</span>}
+                    {f.required && <RequiredMark spoken />}
                   </div>
-                  {f.help_text && <div className="muted" style={{ fontSize: '.8rem', marginBottom: '.4rem' }}>{f.help_text}</div>}
+                  {f.help_text && <div id={helpId} className="muted" style={{ fontSize: '.8rem', marginBottom: '.4rem' }}>{f.help_text}</div>}
                   <div role="region" aria-label={f.label || 'Custom field table'} tabIndex={0} style={{ overflowX: 'auto' }}>
-                    <table aria-label={f.label || 'Custom field table'} style={{ fontSize: '.82rem' }}>
+                    <table aria-label={f.label || 'Custom field table'} aria-describedby={helpId} style={{ fontSize: '.82rem' }}>
                       <thead>
                         <tr>
                           <th scope="col">Surface</th>
@@ -195,15 +215,16 @@ export default function CustomFieldsRenderer({
                         </tr>
                       </thead>
                       <tbody>
-                        {rowLabels.map((rname) => {
+                        {rowLabels.map((rname, rowIdx) => {
                           const rv = tableVal[rname] && typeof tableVal[rname] === 'object' ? tableVal[rname] : {};
                           return (
                             <tr key={rname}>
-                              <td><strong>{rname}</strong></td>
+                              <th scope="row" style={{ textAlign: 'left' }}>{rname}</th>
                               {['existing', 'proposed', 'change'].map((col) => (
                                 <td key={col}>
                                   <input
                                     type="text"
+                                    data-field={rowIdx === 0 && col === 'existing' ? key : undefined}
                                     readOnly={readOnly}
                                     aria-label={`${rname} ${col} (sq ft)`}
                                     value={rv[col] || ''}
@@ -228,11 +249,13 @@ export default function CustomFieldsRenderer({
                 <div key={key} className="field">
                   <label htmlFor={`${uid}-cf-${key}`}>
                     {f.label}
-                    {f.required && <span style={{ color: '#dc2626', marginLeft: 4 }}>*</span>}
+                    {f.required && <RequiredMark />}
                   </label>
-                  {f.help_text && <div className="muted" style={{ fontSize: '.8rem', marginBottom: 3 }}>{f.help_text}</div>}
+                  {f.help_text && <div id={helpId} className="muted" style={{ fontSize: '.8rem', marginBottom: 3 }}>{f.help_text}</div>}
                   <textarea
                     id={`${uid}-cf-${key}`}
+                    data-field={key}
+                    aria-describedby={helpId}
                     required={Boolean(f.required) && !readOnly}
                     aria-required={f.required ? 'true' : undefined}
                     rows={3}
@@ -248,11 +271,13 @@ export default function CustomFieldsRenderer({
               <div key={key} className="field">
                 <label htmlFor={`${uid}-cf-${key}`}>
                   {f.label}
-                  {f.required && <span style={{ color: '#dc2626', marginLeft: 4 }}>*</span>}
+                  {f.required && <RequiredMark />}
                 </label>
-                {f.help_text && <div className="muted" style={{ fontSize: '.8rem', marginBottom: 3 }}>{f.help_text}</div>}
+                {f.help_text && <div id={helpId} className="muted" style={{ fontSize: '.8rem', marginBottom: 3 }}>{f.help_text}</div>}
                 <input
                   id={`${uid}-cf-${key}`}
+                  data-field={key}
+                  aria-describedby={helpId}
                   required={Boolean(f.required) && !readOnly}
                   aria-required={f.required ? 'true' : undefined}
                   type={ftype === 'number' ? 'number' : ftype === 'date' ? 'date' : 'text'}
