@@ -482,6 +482,27 @@ def test_applicant_text_in_lists_is_marked_untrusted(admin_client, run):
     assert insp["property_address"].startswith("<untrusted_document_content>")
 
 
+# ---------------------------------------------------------------- approved minutes
+
+
+def test_only_an_administrator_changes_items_once_minutes_are_approved(run):
+    agenda = run("create_agenda", title="Minutes", meeting_date="2027-03-02")["agenda_id"]
+    first, second = (run("add_agenda_item", agenda_id=agenda, title=t)["item_id"] for t in ("One", "Two"))
+    _sql("UPDATE agendas SET minutes_status = 'approved' WHERE id = %s", (agenda,))
+    clerk = _staff("agendas.manage")
+    for tool, args in (
+        ("add_agenda_item", {"title": "Three"}),
+        ("update_agenda_item", {"item_id": first, "title": "Changed"}),
+        ("merge_agenda_items", {"keep_item_id": first, "remove_item_id": second, "title": "Changed"}),
+        ("delete_agenda_item", {"item_id": second}),
+    ):
+        res, _ = ai_assistant._execute_tool(tool, {"agenda_id": agenda, **args}, clerk)
+        assert res["ok"] is False and "approved minutes" in res["error"], (tool, res)
+    titles = _sql("SELECT title FROM agenda_items WHERE agenda_id = %s ORDER BY id", (agenda,))
+    assert titles == [("One",), ("Two",)]
+    assert run("update_agenda_item", agenda_id=agenda, item_id=first, title="Corrected")["ok"]
+
+
 # ---------------------------------------------------------------- webhooks
 
 

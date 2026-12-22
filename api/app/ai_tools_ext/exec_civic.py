@@ -19,12 +19,13 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 from psycopg import sql
 
-def _check_agenda_mutable(conn, agenda_id: int) -> str | None:
+def _check_agenda_mutable(conn, agenda_id: int, user: dict) -> str | None:
     from fastapi import HTTPException
-    from ..agendas.helpers import _require_agenda_not_finalized
+    from ..agendas.helpers import _require_agenda_not_finalized, _require_minutes_editable
 
     try:
         _require_agenda_not_finalized(conn, agenda_id, f"Agenda #{agenda_id} not found")
+        _require_minutes_editable(conn, agenda_id, user)
     except HTTPException as exc:
         return str(exc.detail)
     return None
@@ -43,7 +44,7 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     ag_id, item_id = int(args["agenda_id"]), int(args["item_id"])
     keys: list[str] = []
     with pool.connection() as conn, conn.transaction():
-        err = _check_agenda_mutable(conn, ag_id)
+        err = _check_agenda_mutable(conn, ag_id, user)
         if err:
             return {"ok": False, "error": err}, None
         keys = [
@@ -95,7 +96,7 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         if is_demo_mode():
             return {"ok": False, "error": "Merging agenda items is disabled in demo mode"}, None
         ag_id = int(args["agenda_id"])
-        err = _check_agenda_mutable(conn, ag_id)
+        err = _check_agenda_mutable(conn, ag_id, user)
         if err:
             return {"ok": False, "error": err}, None
         keep_id = int(args["keep_item_id"])
@@ -313,7 +314,7 @@ def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: st
         p = conn.execute("SELECT id, permit_type_name, property_address, applicant_name FROM permits WHERE permit_number = %s", (pnum,)).fetchone()
         if not p:
             return {"ok": False, "error": f"Permit {pnum} not found"}, None
-        err = _check_agenda_mutable(conn, ag_id)
+        err = _check_agenda_mutable(conn, ag_id, user)
         if err:
             return {"ok": False, "error": err}, None
         next_pos = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s", (ag_id,)).fetchone()[0]

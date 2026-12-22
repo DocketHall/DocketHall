@@ -20,6 +20,7 @@ from datetime import date
 
 from psycopg import sql
 
+from ..agendas.helpers import _require_minutes_editable
 from ..auth import has_permission
 from ..civic_time import CITY_TODAY_SQL
 from .declarations import *  # noqa: F401,F403
@@ -117,6 +118,7 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
                 "ok": False,
                 "error": f"Agenda #{ag_id} ('{ag_exists[1]}') is finalized and cannot be modified.",
             }, None
+        _require_minutes_editable(conn, ag_id, user)
         title = str(args.get("title") or "").strip()
         section_name = str(args.get("section_name") or "New Business").strip()
         desc = str(args.get("description") or "").strip()
@@ -169,6 +171,7 @@ def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: 
                 "ok": False,
                 "error": f"Agenda #{ag_id} ('{ag_exists[1]}') is finalized and cannot be modified.",
             }, None
+        _require_minutes_editable(conn, ag_id, user)
         it_row = conn.execute(
             "SELECT id, title FROM agenda_items WHERE id = %s AND agenda_id = %s",
             (item_id, ag_id),
