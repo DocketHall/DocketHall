@@ -15,9 +15,11 @@
 
 """Generate a combined PDF agenda packet (Table of Contents + items + supporting docs)."""
 import base64
+from collections.abc import Iterable, Iterator
 import csv
 import html
 import io
+from itertools import islice
 import logging
 import re
 import zipfile
@@ -43,6 +45,12 @@ _MAX_PPTX_SLIDES = 150
 _MAX_SPREADSHEET_SHEETS = 10
 _MAX_TABLE_ROWS = 1000
 _MAX_CELL_CHARS = 1000
+_MAX_TABLE_COLS = 10  # keeps columns readable on letter width
+_MAX_SCANNED_ROWS = 5000  # blank rows count too
+_MAX_TEXT_CHARS = 300_000
+_MAX_TEXT_LINES = 10_000
+_MAX_XML_NODES = 2_000_000
+_SHORTENED_NOTE = "(Shortened here. Open the original attachment to read all of it.)"
 
 
 def _read_zip_xml(zf: zipfile.ZipFile, name: str) -> bytes:
@@ -88,14 +96,66 @@ def _extract_docx_paragraphs(data: bytes) -> list[str]:
     _validate_zip_archive_budget(data)
     with zipfile.ZipFile(io.BytesIO(data)) as zf:
         xml_bytes = _read_zip_xml(zf, "word/document.xml")
-    root = ET.fromstring(xml_bytes)
-    paragraphs: list[str] = []
-    for p in root.iter(f"{_W_NS}p"):
-        texts = [t.text for t in p.iter(f"{_W_NS}t") if t.text]
+    return _limit_text(_xml_paragraphs(ET.fromstring(xml_bytes), _W_NS))
+
+
+def _xml_paragraphs(root, ns: str) -> Iterator[str]:
+    """Text of each paragraph. Nested paragraphs are read again inside their parent, so the work is counted."""
+    visited = 0
+    for p in root.iter(f"{ns}p"):
+        texts = []
+        for node in p.iter():
+            visited += 1
+            if visited > _MAX_XML_NODES:
+                raise ValueError("Document structure is too complex")
+            if node.tag == f"{ns}t" and node.text:
+                texts.append(node.text)
         line = "".join(texts).strip()
         if line:
-            paragraphs.append(line)
-    return paragraphs
+            yield line
+
+
+def _limit_text(blocks: Iterable[str]) -> list[str]:
+    """Keep blocks of text up to the length and line limits, and say so when some of it is left out."""
+    kept: list[str] = []
+    chars = lines = 0
+    for block in blocks:
+        room = _MAX_TEXT_CHARS - chars
+        block_lines = block.splitlines()
+        if len(block) > room or lines + len(block_lines) > _MAX_TEXT_LINES:
+            part = "\n".join(block[:room].splitlines()[:_MAX_TEXT_LINES - lines]).strip()
+            if part:
+                kept.append(part)
+            kept.append(_SHORTENED_NOTE)
+            break
+        kept.append(block)
+        chars += len(block)
+        lines += max(1, len(block_lines))
+    return kept
+
+
+def _text_blocks(data: bytes) -> list[str]:
+    """Paragraphs of a plain-text attachment, separated by blank lines."""
+    text = data.decode("utf-8", errors="replace")
+    return _limit_text(b.strip() for b in text.split("\n\n") if b.strip())
+
+
+def _row_cells(row: Iterable) -> list[str]:
+    return [str(c if c is not None else "")[:_MAX_CELL_CHARS] for c in islice(row, _MAX_TABLE_COLS)]
+
+
+def _collect_table_rows(rows: Iterable[Iterable]) -> tuple[list[list[str]], bool]:
+    """Rows with content, reading a limited number of them. The flag tells whether reading stopped early."""
+    kept: list[list[str]] = []
+    for scanned, row in enumerate(rows):
+        if scanned >= _MAX_SCANNED_ROWS:
+            return kept, True
+        cells = _row_cells(row)
+        if any(c.strip() for c in cells):
+            if len(kept) >= _MAX_TABLE_ROWS:
+                return kept, True
+            kept.append(cells)
+    return kept, False
 
 
 def _esc(text: str) -> str:
@@ -307,8 +367,7 @@ def _render_docx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
 
 
 def _render_text_pdf(item: dict, doc: dict, data: bytes) -> bytes:
-    text = data.decode("utf-8", errors="replace")
-    blocks = [b.strip() for b in text.split("\n\n") if b.strip()]
+    blocks = _text_blocks(data)
     parts = [f'<h1>{item["position"]}.{doc["position"]} {_esc(doc["title"])}</h1>']
     if not blocks:
         parts.append("<p>(Empty text attachment)</p>")
@@ -325,13 +384,14 @@ def _render_table_html(rows: list[list[str]], empty_msg: str, *, truncated: bool
     if len(trimmed) > _MAX_TABLE_ROWS:
         trimmed = trimmed[:_MAX_TABLE_ROWS]
         truncated = True
-    max_cols = min(max(len(r) for r in trimmed), 10)  # keep columns readable on letter width
-    header = list(trimmed[0][:max_cols]) + [""] * max(0, max_cols - len(trimmed[0]))
-    thead = "".join(f'<th scope="col">{_esc(str(c if c is not None else "")[:_MAX_CELL_CHARS])}</th>' for c in header)
+    trimmed = [_row_cells(r) for r in trimmed]
+    max_cols = max(len(r) for r in trimmed)
+    header = trimmed[0] + [""] * (max_cols - len(trimmed[0]))
+    thead = "".join(f'<th scope="col">{_esc(c)}</th>' for c in header)
     body_rows = []
     for row in trimmed[1:]:
-        padded = list(row[:max_cols]) + [""] * max(0, max_cols - len(row))
-        cells = "".join(f'<td>{_esc(str(c if c is not None else "")[:_MAX_CELL_CHARS])}</td>' for c in padded)
+        padded = row + [""] * (max_cols - len(row))
+        cells = "".join(f'<td>{_esc(c)}</td>' for c in padded)
         body_rows.append(f"<tr>{cells}</tr>")
     tbl = (
         '<table style="border-collapse:collapse;width:100%;margin:6pt 0;font-size:8pt;">'
@@ -340,7 +400,7 @@ def _render_table_html(rows: list[list[str]], empty_msg: str, *, truncated: bool
         "</table>"
     )
     if truncated:
-        tbl += f"<p>(Table truncated to first {_MAX_TABLE_ROWS} rows)</p>"
+        tbl += f"<p>(Table truncated to first {len(trimmed)} rows)</p>"
     return tbl
 
 
@@ -356,14 +416,10 @@ def _render_xlsx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
             for sheet_name in sheet_names[:_MAX_SPREADSHEET_SHEETS]:
                 parts.append(f"<{tag}>{_esc(sheet_name)}</{tag}>")
                 ws = wb[sheet_name]
-                rows = []
-                rows_truncated = False
-                for r in ws.iter_rows(values_only=True):
-                    if any(str(c or "").strip() for c in r):
-                        if len(rows) >= _MAX_TABLE_ROWS:
-                            rows_truncated = True
-                            break
-                        rows.append(list(r))
+                # Without these limits openpyxl fills in every missing row and column of a sparse sheet
+                rows, rows_truncated = _collect_table_rows(
+                    ws.iter_rows(max_row=_MAX_SCANNED_ROWS + 1, max_col=_MAX_TABLE_COLS, values_only=True)
+                )
                 parts.append(_render_table_html(rows, "(Empty sheet)", truncated=rows_truncated))
             if sheets_truncated:
                 parts.append(f"<p>(Workbook truncated to first {_MAX_SPREADSHEET_SHEETS} sheets)</p>")
@@ -386,14 +442,7 @@ def _render_xlsx_pdf(item: dict, doc: dict, data: bytes) -> bytes:
 
 def _render_csv_body_html(data: bytes) -> str:
     text = data.decode("utf-8", errors="replace")
-    rows = []
-    rows_truncated = False
-    for r in csv.reader(io.StringIO(text)):
-        if any(str(c or "").strip() for c in r):
-            if len(rows) >= _MAX_TABLE_ROWS:
-                rows_truncated = True
-                break
-            rows.append(r)
+    rows, rows_truncated = _collect_table_rows(csv.reader(io.StringIO(text)))
     return _render_table_html(rows, "(Empty CSV)", truncated=rows_truncated)
 
 
@@ -424,11 +473,7 @@ def _render_pptx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
             for idx, name in enumerate(slides, start=1):
                 parts.append(f"<{tag}>Slide {idx}</{tag}>")
                 root = ET.fromstring(_read_zip_xml(zf, name))
-                lines = []
-                for p in root.iter(f"{_A_NS}p"):
-                    txt = "".join(t.text for t in p.iter(f"{_A_NS}t") if t.text).strip()
-                    if txt:
-                        lines.append(txt)
+                lines = _limit_text(_xml_paragraphs(root, _A_NS))
                 if not lines:
                     parts.append("<p>(No text on slide)</p>")
                 else:

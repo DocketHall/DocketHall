@@ -22,6 +22,7 @@ import io
 import logging
 import os
 import threading
+import time
 from typing import Any
 import uuid
 
@@ -509,6 +510,7 @@ async def convert_uploaded_pdf_to_html(
 
 
 _MAX_AUDIT_TOTAL_BYTES = 100 * 1024 * 1024  # 100 MiB aggregate per audit request
+_MAX_AUDIT_SECONDS = 45  # the page asks for the rest in its next request
 
 
 _RESIDENT_FACING_TYPES = frozenset({"notice", "agenda_packet", "codification", "record"})
@@ -597,8 +599,9 @@ def audit_stored_pdfs(
                 "non_compliant": "Non-Compliant",
             }
             want_summary = status_map.get(status)
+            deadline = time.monotonic() + _MAX_AUDIT_SECONDS
             for t in targets:
-                if bytes_read >= _MAX_AUDIT_TOTAL_BYTES:
+                if bytes_read >= _MAX_AUDIT_TOTAL_BYTES or time.monotonic() > deadline:
                     truncated = True
                     break
                 if len(items) >= limit:
