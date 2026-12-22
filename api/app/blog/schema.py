@@ -21,6 +21,7 @@ import re
 from psycopg.types.json import Jsonb
 
 from ..db import pool
+from ..auth import is_demo_mode
 
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -144,12 +145,12 @@ _SEED_POST = {
 
 
 def bootstrap() -> None:
-    """Create blog tables and seed initial categories and starter post when empty."""
+    """Create blog tables. Demo sites also get sample categories and a starter post."""
     with pool.connection() as conn:
         from ..locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.BLOG_SCHEMA,))
         conn.execute(SCHEMA)
-        if conn.execute("SELECT COUNT(*) FROM blog_categories").fetchone()[0] == 0:
+        if is_demo_mode() and conn.execute("SELECT COUNT(*) FROM blog_categories").fetchone()[0] == 0:
             cat_ids: dict[str, int] = {}
             for cat in _SEED_CATEGORIES:
                 row = conn.execute(

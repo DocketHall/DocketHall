@@ -512,30 +512,31 @@ def bootstrap() -> None:
                     _DEFAULT_PORTAL_SETTINGS["payment_url"],
                 ),
             )
-        for t_idx, (t_name, t_desc, uses) in enumerate(_SEED_CATALOG):
-            conn.execute(
-                "INSERT INTO permit_types (name, description, sort_order) "
-                "VALUES (%s, %s, %s) ON CONFLICT (name) DO NOTHING",
-                (t_name, t_desc, t_idx + 1),
-            )
-            t_id = conn.execute(
-                "SELECT id FROM permit_types WHERE name = %s", (t_name,)
-            ).fetchone()[0]
-            for u_idx, (u_name, req_plans, _req_coi, req_survey) in enumerate(uses):
-                conn.execute(
-                    "INSERT INTO permit_uses "
-                    "(permit_type_id, name, requires_plans, requires_coi, requires_survey, sort_order) "
-                    "VALUES (%s, %s, %s, FALSE, %s, %s) "
-                    "ON CONFLICT (permit_type_id, name) DO NOTHING",
-                    (t_id, u_name, req_plans, req_survey, u_idx + 1),
-                )
-
-        # Fictional sample records: demo sites only, so that a real city never bills or emails them.
+        # Sample records are for demo sites only. A real city starts empty, and a restart never puts
+        # back what it removed.
         from ..auth import is_demo_mode
 
         seed_samples = is_demo_mode()
-        # An example annual non-zoning permit type. Few cities rent boat racks, so demo sites only.
         if seed_samples:
+            for t_idx, (t_name, t_desc, uses) in enumerate(_SEED_CATALOG):
+                conn.execute(
+                    "INSERT INTO permit_types (name, description, sort_order) "
+                    "VALUES (%s, %s, %s) ON CONFLICT (name) DO NOTHING",
+                    (t_name, t_desc, t_idx + 1),
+                )
+                t_id = conn.execute(
+                    "SELECT id FROM permit_types WHERE name = %s", (t_name,)
+                ).fetchone()[0]
+                for u_idx, (u_name, req_plans, _req_coi, req_survey) in enumerate(uses):
+                    conn.execute(
+                        "INSERT INTO permit_uses "
+                        "(permit_type_id, name, requires_plans, requires_coi, requires_survey, sort_order) "
+                        "VALUES (%s, %s, %s, FALSE, %s, %s) "
+                        "ON CONFLICT (permit_type_id, name) DO NOTHING",
+                        (t_id, u_name, req_plans, req_survey, u_idx + 1),
+                    )
+
+            # Seed an example annual non-zoning permit type if not already present
             conn.execute(
                 "INSERT INTO permit_types (name, description, sort_order, kind, expiration_rule, required_fields) "
                 "VALUES ('Small Craft Permits', 'Annual beach kayak/canoe rack & small craft permits.', %s, 'annual_license', 'calendar_year', '[\"applicant_email\", \"applicant_phone\"]'::jsonb) "
@@ -626,19 +627,6 @@ def bootstrap() -> None:
                     "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                     row,
                 )
-
-        # Clean up initial pre-expansion sample uses if no permits reference them
-        conn.execute(
-            "DELETE FROM permit_uses u WHERE u.name = ANY(%s) "
-            "AND NOT EXISTS (SELECT 1 FROM permits p WHERE p.permit_use_id = u.id)",
-            ([
-                "Deck / Porch",
-                "Fence",
-                "Re-roofing / Siding / Windows",
-                "Addition / Remodel",
-                "Tub, Dishwasher, Garbage Disposal, Shower, Roof Drain, etc.",
-            ],),
-        )
 
         # Counter payments used to be stored as unpaid, although the money had been received.
         conn.execute(

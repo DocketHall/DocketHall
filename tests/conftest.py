@@ -99,6 +99,18 @@ def _isolated_database(request):
 
 
 @pytest.fixture()
+def sample_city(api_client, monkeypatch):
+    """Adds the permit types, uses and locations that a demo site starts with."""
+    from app import directory
+    from app.permits import schema as permits
+
+    with monkeypatch.context() as demo:
+        demo.setenv("DEMO_MODE", "true")
+        permits.bootstrap()
+        directory.bootstrap()
+
+
+@pytest.fixture()
 def admin_client(api_client, api_app):
     """Authenticated TestClient logged in as the seeded admin user."""
     from fastapi.testclient import TestClient  # noqa: WPS433

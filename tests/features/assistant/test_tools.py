@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 
 def test_ai_blog_notice_page_publish_without_duplication(admin_client):
     from app import ai_assistant
@@ -664,6 +666,7 @@ def test_ai_revise_council_submission_updates_without_duplicating(admin_client):
     assert matches[0]["description"] == "Deep, dark, and dangerous pit."
 
 
+@pytest.mark.usefixtures("sample_city")
 def test_permit_document_reading_feature_toggle_and_extraction(admin_client, applicant_client):
     """read_permit_document is gated by ai_assistant.permit_document_reading and extracts uploaded text/PDFs."""
     from app import ai_assistant

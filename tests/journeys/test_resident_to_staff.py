@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 import uuid
 from datetime import date, timedelta
 
@@ -337,6 +339,7 @@ def test_agenda_amend_and_contractor_compliance_workflows(admin_client):
     assert cert.content[:4] == b"%PDF"
 
 
+@pytest.mark.usefixtures("sample_city")
 def test_cross_user_isolation_and_rbac_boundaries(admin_client, applicant_client, anon_client):
     """Applicant cannot access another user's permit or staff-only endpoints."""
     catalog = admin_client.get("/api/permits/catalog").json()
@@ -372,6 +375,7 @@ def test_cross_user_isolation_and_rbac_boundaries(admin_client, applicant_client
         assert client.get("/api/forms").status_code in (401, 403)
 
 
+@pytest.mark.usefixtures("sample_city")
 def test_permit_full_lifecycle_resident_to_co(admin_client, applicant_client, anon_client):
     """Resident submits permit -> staff reviews, approves, issues -> inspections -> final & CO PDF."""
     catalog = admin_client.get("/api/permits/catalog").json()
@@ -501,6 +505,7 @@ def test_permit_full_lifecycle_resident_to_co(admin_client, applicant_client, an
     assert "applicant_email" not in matches[0]
 
 
+@pytest.mark.usefixtures("sample_city")
 def test_permit_renewal_workflow(admin_client, applicant_client):
     """Issued permit/license can be renewed into a fresh submitted application linked to the original."""
     catalog = admin_client.get("/api/permits/catalog").json()
