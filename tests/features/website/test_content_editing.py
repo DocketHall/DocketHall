@@ -175,6 +175,34 @@ def test_poll_results_name_their_questions(admin_client, anon_client):
     assert res.json()["poll_results"]["labels"] == {key: "Which park?"}
 
 
+def test_poll_answers_are_counted_by_the_database(admin_client, anon_client):
+    from app import forms
+    from app.db import pool
+
+    form = _form(admin_client)
+    for answer in ["North"] * 3 + ["South"]:
+        anon_client.post(f"/api/forms/public/{form['id']}/submit", json={"responses": {"q1": answer}})
+    fetched = []
+
+    class Watched:
+        def __init__(self, conn):
+            self.conn = conn
+
+        def execute(self, *args):
+            rows = self.conn.execute(*args).fetchall()
+            fetched.extend(rows)
+            return type("Result", (), {"fetchone": lambda _: rows[0], "fetchall": lambda _: rows})()
+
+    with pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO city_form_submissions (form_id, responses) VALUES (%s, '{\"q1\": \"Elsewhere\"}'), (%s, '[]')",
+            (form["id"], form["id"]),
+        )
+        out = forms._compute_poll_results(Watched(conn), form["id"], form["fields"])
+    assert (out["total_votes"], out["tallies"]) == (6, {"q1": {"North": 3, "South": 1}})
+    assert len(fetched) == 4  # the total, and one row for each different answer
+
+
 def test_form_closing_date_follows_the_city_and_can_be_cleared(admin_client, anon_client):
     form = _form(admin_client, closes_at="2030-01-10")
 
