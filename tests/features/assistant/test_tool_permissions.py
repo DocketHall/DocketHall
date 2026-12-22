@@ -51,7 +51,7 @@ RULES = [
     ([("communications", ["pages.manage"])], "create_page list_pages update_page"),
     ([("communications", ["directory.manage"])], "create_directory_entry create_faq update_directory_entry update_faq"),
     ([("communications", ["forms.manage"])], "list_form_submissions update_form"),
-    ([("communications", ["agendas.manage", "settings.manage"])], "update_urgent_alert"),
+    ([("communications", ["settings.manage"])], "update_urgent_alert"),
     ([("communications", EVERYONE)], "search_portal_info search_directory list_forms list_faqs"),
     ([("complaints", ["complaints.manage"])], "create_work_order list_work_orders update_complaint update_work_order"),
     ([("complaints", ["complaints.manage", "complaints.submit"])], "create_complaint"),

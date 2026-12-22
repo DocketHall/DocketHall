@@ -477,7 +477,7 @@ function PublicHomePage() {
   }, [enabledModules, publicFeatures, hiddenCards]);
 
   const canEditHomeText = Boolean(
-    me && Array.isArray(me.permissions) && ['*', 'settings.manage', 'pages.manage', 'blog.manage', 'agendas.manage'].some((p) => me.permissions.includes(p))
+    me && Array.isArray(me.permissions) && ['*', 'settings.manage', 'pages.manage', 'blog.manage'].some((p) => me.permissions.includes(p))
   );
 
   function openAuth(nextUrl = '/app', register = false, reason = '') {

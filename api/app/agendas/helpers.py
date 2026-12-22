@@ -39,7 +39,7 @@ from .schema import (
 
 
 def _is_agenda_staff(user: dict) -> bool:
-    return has_permission(user, "agendas.manage") or has_permission(user, "settings.manage")
+    return has_permission(user, "agendas.manage")
 
 
 def get_staff_user(request: Request) -> dict:
