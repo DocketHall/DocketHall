@@ -38,6 +38,7 @@ logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from .helpers import *  # noqa: F401,F403
 from .helpers import (
+    QUOTED_FEE_DESCRIPTION,
     _build_payment_context,
     _check_permit_access,
     _compute_valuation_fee,
@@ -379,6 +380,43 @@ class FeeCalculateIn(BaseModel):
     add_to_ledger: bool = False
 
 
+def _remove_superseded_fees(conn, permit_id: int, username: str) -> None:
+    """Remove the fee lines a new calculation stands in for: the upfront base fee and earlier calculations.
+
+    Waived lines, the state surcharge, and fees staff entered by hand are kept. Money already received
+    stays in the ledger as payments, so only the difference is billed.
+    """
+    rows = conn.execute(
+        "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s",
+        (permit_id,),
+    ).fetchall()
+    received = sum(int(r[1] or 0) for r in rows if r[0] == "payment")
+    marked_paid = sum(int(r[1] or 0) for r in rows if r[0] == "fee" and r[2] == "paid")
+    removed = conn.execute(
+        "DELETE FROM permit_fee_entries e USING permits p "
+        "WHERE p.id = e.permit_id AND p.id = %s AND e.entry_type = 'fee' AND e.status <> 'waived' AND ("
+        " (e.category = 'base_permit' AND (e.description = p.permit_type_name || ' Base Fee' OR e.description = %s))"
+        " OR e.description LIKE 'Calculated Permit Fee (%%' OR e.description LIKE 'Plan Review Fee (%%') "
+        "RETURNING e.description, e.amount_cents",
+        (permit_id, QUOTED_FEE_DESCRIPTION),
+    ).fetchall()
+    if not removed:
+        return
+    # A fee can be marked paid without its own payment row; keep that money on record.
+    if marked_paid > received:
+        conn.execute(
+            "INSERT INTO permit_fee_entries "
+            "(permit_id, entry_type, description, amount_cents, payment_method, recorded_by, status, paid_at) "
+            "VALUES (%s, 'payment', 'Payment for replaced fees', %s, 'counter', %s, 'paid', now())",
+            (permit_id, marked_paid - received, username),
+        )
+    conn.execute(
+        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+        "VALUES (%s, 'Fees Replaced', %s, %s)",
+        (permit_id, username, "; ".join(f"{d} (${c / 100:,.2f})" for d, c in removed)),
+    )
+
+
 @router.post("/{permit_id}/fees/calculate")
 def calculate_permit_fees(
     permit_id: int,
@@ -415,9 +453,10 @@ def calculate_permit_fees(
 
     with pool.connection() as conn, conn.transaction():
         _lock_mutable_permit(conn, permit_id)
+        _remove_superseded_fees(conn, permit_id, user["username"])
         conn.execute(
-            "INSERT INTO permit_fee_entries (permit_id, entry_type, description, amount_cents, recorded_by) "
-            "VALUES (%s, 'fee', %s, %s, %s)",
+            "INSERT INTO permit_fee_entries (permit_id, entry_type, category, description, amount_cents, recorded_by) "
+            "VALUES (%s, 'fee', 'base_permit', %s, %s, %s)",
             (permit_id, f"Calculated Permit Fee ({basis_label})", int(round(base_fee * 100)), user["username"]),
         )
         if plan_review_fee > 0:
