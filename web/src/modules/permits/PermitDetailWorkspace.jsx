@@ -41,9 +41,10 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
     fee_amount: permit.fee_amount || '',
     payment_status: permit.payment_status || 'unpaid',
     expires_at: permit.expires_at || '',
+    assessment_final_date: permit.assessment_final_date || '',
     review_notes: permit.review_notes || '',
   });
-  const { status, fee_amount: fee, payment_status: payStatus, expires_at: expiresAt, review_notes: notes } = review.form;
+  const { status, fee_amount: fee, payment_status: payStatus, expires_at: expiresAt, assessment_final_date: finalDate, review_notes: notes } = review.form;
   const setReview = (key) => (e) => {
     const { value } = e.target;
     review.setForm((f) => ({ ...f, [key]: value }));
@@ -1057,6 +1058,11 @@ export default function PermitDetailWorkspace({ permit, isManager = false, inspe
                     <div className="field" style={{ flex: 1 }}>
                       <label htmlFor="permitdetailworkspace-expiration-date-optional">Expiration Date (optional)</label>
                       <input id="permitdetailworkspace-expiration-date-optional" type="date" value={expiresAt} onChange={setReview('expires_at')} />
+                    </div>
+                    <div className="field" style={{ flex: 1 }}>
+                      <label htmlFor="permitdetailworkspace-assessment-final-date">Assessment Final Date</label>
+                      <input id="permitdetailworkspace-assessment-final-date" type="date" value={finalDate} onChange={setReview('assessment_final_date')} />
+                      <span className="muted" style={{ fontSize: '.78rem' }}>Sets the tax year for the property improvement.</span>
                     </div>
                   </div>
                   <div className="field" style={{ marginBottom: '.65rem' }}>

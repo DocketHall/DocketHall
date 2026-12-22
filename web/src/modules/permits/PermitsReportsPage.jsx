@@ -589,7 +589,7 @@ export default function PermitsReportsPage({ onNavigate }) {
           <div>
             <h2 style={{ margin: 0 }}>Assessor Permit Log</h2>
             <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.84rem' }}>
-              Permit log matching the assessor spreadsheet format with File Date, Status, Closed Date, Permit Type, Permit Date, Owner, Address, Project Value, Proposed Changes, and Expected Completion Date.
+              Permit log matching the assessor spreadsheet format with File Date, Status, Closed Date, Permit Type, Permit Date, Owner, Address, Project Value, Proposed Changes, and Assessment Final Date.
             </p>
           </div>
           <div className="actions">
@@ -651,7 +651,7 @@ export default function PermitsReportsPage({ onNavigate }) {
                   <th scope="col">Owner Address</th>
                   <th scope="col" style={{ textAlign: 'right' }}>Project Value</th>
                   <th scope="col">Current Use Proposed Changes</th>
-                  <th scope="col">Expected Completion Date</th>
+                  <th scope="col">Assessment Final Date</th>
                 </tr>
               </thead>
               <tbody>
@@ -667,7 +667,7 @@ export default function PermitsReportsPage({ onNavigate }) {
                     <td>{r.owner_address || r.property_address || '—'}</td>
                     <td style={{ textAlign: 'right' }}>${Number(r.project_value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                     <td>{r.project_description || '—'}</td>
-                    <td>{r.expected_completion_date || '—'}</td>
+                    <td>{r.assessment_final_date || '—'}</td>
                   </tr>
                 ))}
               </tbody>

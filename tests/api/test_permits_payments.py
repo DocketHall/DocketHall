@@ -880,7 +880,7 @@ def test_assessor_and_inspector_summary_reports(admin_client, applicant_client):
     assert a_csv.status_code == 200
     assert a_csv.content.startswith(b"\xef\xbb\xbf")
     assert b"Permit Log for" in a_csv.content
-    assert b"Permit Number,File Date,Status,Closed Date,Permit Type,Permit Date,Owner Name,Owner Address,Project Value,Current Use Proposed Changes,Expected Completion Date" in a_csv.content
+    assert b"Permit Number,File Date,Status,Closed Date,Permit Type,Permit Date,Owner Name,Owner Address,Project Value,Current Use Proposed Changes,Assessment Final Date" in a_csv.content
 
     a_pdf = admin_client.get("/api/permits/reports/assessor.pdf?status=issued")
     assert a_pdf.status_code == 200

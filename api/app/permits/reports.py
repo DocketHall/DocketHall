@@ -789,7 +789,7 @@ def _build_assessor_rows(
             "SELECT p.permit_number, p.parcel_id, p.property_address, p.owner_name, "
             "       p.permit_type_name, p.permit_use_name, p.project_description, "
             "       p.estimated_value, p.created_at, p.issued_at, p.closed_at, "
-            "       p.expires_at, p.status "
+            "       p.assessment_final_date, p.status "
             "FROM permits p WHERE {} "
             "ORDER BY COALESCE(p.issued_at, p.created_at) DESC, p.id DESC "
             "LIMIT 10000"
@@ -808,7 +808,7 @@ def _build_assessor_rows(
             "owner_address": r[2] or "",
             "project_value": round(_parse_money_val(r[7]), 2),
             "project_description": r[6] or "",
-            "expected_completion_date": r[11].isoformat() if r[11] else "",
+            "assessment_final_date": r[11].isoformat() if r[11] else "",
             # Compatibility fields
             "parcel_id": r[1] or "",
             "property_address": r[2] or "",
@@ -871,7 +871,7 @@ def export_assessor_report_csv(
         "Owner Address",
         "Project Value",
         "Current Use Proposed Changes",
-        "Expected Completion Date",
+        "Assessment Final Date",
     ])
     for r in rows:
         w.writerow([
@@ -885,7 +885,7 @@ def export_assessor_report_csv(
             r["owner_address"],
             f"{r['project_value']:.2f}",
             r["project_description"],
-            _fmt_mdy(r["expected_completion_date"]),
+            _fmt_mdy(r["assessment_final_date"]),
         ])
     w.writerow(["Total", "", "", "", "", "", "", "", f"{total_val:.2f}", "", ""])
     csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
@@ -943,7 +943,7 @@ def export_assessor_report_pdf(
             r["owner_address"],
             f"${r['project_value']:,.2f}",
             r["project_description"][:140],
-            _fmt_mdy(r["expected_completion_date"]),
+            _fmt_mdy(r["assessment_final_date"]),
         ]
         for r in rows
     ]
@@ -955,7 +955,7 @@ def export_assessor_report_pdf(
         [
             "Permit Number", "File Date", "Status", "Closed Date", "Permit Type",
             "Permit Date", "Owner Name", "Owner Address", "Project Value",
-            "Current Use Proposed Changes", "Expected Completion Date",
+            "Current Use Proposed Changes", "Assessment Final Date",
         ],
         pdf_rows,
         [56, 48, 46, 48, 66, 48, 72, 86, 56, 160, 50],

@@ -610,6 +610,7 @@ class PermitPatchIn(BaseModel):
     review_notes: str | None = Field(default=None, max_length=20000)
     assigned_to: str | None = Field(default=None, max_length=500)
     expires_at: str | None = Field(default=None, max_length=64)
+    assessment_final_date: str | None = Field(default=None, max_length=64)
     applicant_name: str | None = Field(default=None, max_length=500)
     applicant_email: str | None = Field(default=None, max_length=254)
     applicant_phone: str | None = Field(default=None, max_length=40)

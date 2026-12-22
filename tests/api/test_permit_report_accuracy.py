@@ -96,3 +96,26 @@ def test_evening_filing_keeps_the_city_date(admin_client):
     res = admin_client.get("/api/permits/reports/assessor?date_field=filed&start_date=2034-12-31&end_date=2034-12-31")
     row = next(r for r in res.json()["rows"] if r["owner_address"] == address)
     assert row["file_date"] == row["permit_date"] == "2034-12-31"
+
+
+def test_assessment_final_date_is_saved_and_reported(admin_client):
+    address = "5 Assessment Way"
+    pid = _issued_permit(admin_client, address, "100.00")
+
+    def reported() -> str:
+        rows = admin_client.get("/api/permits/reports/assessor").json()["rows"]
+        return next(r for r in rows if r["owner_address"] == address)["assessment_final_date"]
+
+    # Issuing sets an expiration date, which must not stand in for the assessment date.
+    assert reported() == ""
+    res = admin_client.patch(f"/api/permits/{pid}", json={"assessment_final_date": "2031-03-15"})
+    assert res.status_code == 200, res.text
+    assert res.json()["assessment_final_date"] == "2031-03-15"
+    assert reported() == "2031-03-15"
+    # An unrelated edit keeps it.
+    assert admin_client.patch(f"/api/permits/{pid}", json={"review_notes": "ok"}).status_code == 200
+    assert reported() == "2031-03-15"
+    bad = admin_client.patch(f"/api/permits/{pid}", json={"assessment_final_date": "soon"})
+    assert bad.status_code == 400
+    assert admin_client.patch(f"/api/permits/{pid}", json={"assessment_final_date": ""}).status_code == 200
+    assert reported() == ""
