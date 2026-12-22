@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { attachErrorListeners } from '../fixtures/assertions.js';
 import { loginAsAdmin } from '../fixtures/auth.js';
+import { ensureBlogCategory, ensureForm, ensurePermitUse } from '../fixtures/cityRecords.js';
 
 /**
  * Whole tasks done only by clicking and typing, as a resident and as city staff.
@@ -16,6 +17,13 @@ const daysFromNow = (days) => {
   const d = new Date(Date.now() + days * 86_400_000);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+
+const HOUSE_WATCH_FIELDS = [
+  { key: 'property_address', label: 'Property Address', type: 'text', required: true },
+  { key: 'departure_date', label: 'Departure Date', type: 'date', required: true },
+  { key: 'return_date', label: 'Return Date', type: 'date', required: true },
+  { key: 'emergency_contact', label: 'Local emergency contact (name & phone)', type: 'text', required: true },
+];
 
 test.describe('Whole tasks by clicking', () => {
   let resident;
@@ -70,6 +78,7 @@ test.describe('Whole tasks by clicking', () => {
   });
 
   test('a resident signs up and applies for a permit, and staff approve it', async () => {
+    await ensurePermitUse(staff, 'Conditional Use Permit', 'Home occupation');
     const id = tag();
     await resident.goto('/');
     await button(resident, 'Sign In').first().click();
@@ -132,6 +141,7 @@ test.describe('Whole tasks by clicking', () => {
 
   test('a blog post is published, and residents can read it', async () => {
     const title = `Leaf pickup ${tag()}`;
+    await ensureBlogCategory(staff, 'City News');
     await staff.goto('/app/blog-manage');
     await button(staff, 'New Post').click();
     await staff.getByLabel(/^Post Title/).fill(title);
@@ -152,6 +162,7 @@ test.describe('Whole tasks by clicking', () => {
   });
 
   test('a resident answers a form, and staff read the answer', async () => {
+    await ensureForm(staff, 'Vacation / House Watch Request', HOUSE_WATCH_FIELDS);
     const address = `1 Birch Ln ${tag()}`;
     await resident.goto('/forms');
     await button(resident, /^Open Form: Vacation/).click();
@@ -160,7 +171,7 @@ test.describe('Whole tasks by clicking', () => {
     await resident.getByLabel(/^Return Date/).fill(daysFromNow(9));
     await resident.getByLabel(/^Local emergency contact/).fill('Sam, 555-0100');
     await button(resident, 'Submit Form').click();
-    await expect(resident.getByText('Your form has been submitted')).toBeVisible();
+    await expect(resident.locator('main').getByText('Your form has been submitted')).toBeVisible();
 
     await staff.goto('/app/forms-manage');
     await button(staff, /^Responses for Vacation/).click();
