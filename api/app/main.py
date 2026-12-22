@@ -23,6 +23,8 @@ import uuid
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from . import ai_assistant, audit, auth, backup, blog, body_guard, branding, docs, integrations, job_runs, migrations, my_account, notices, notifications, observability, payments, pdf_check, pdf_companions, permits, rate_limit, registry, search, sla, sso, storage, subscriptions, tenancy, updates, users
@@ -210,6 +212,16 @@ _DEMO_BLOCKED_MUTATION_PREFIXES = (
     "/api/ai/config",
     "/api/payments/admin",
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def refuse_invalid_request(request: Request, exc: RequestValidationError):
+    try:
+        return await request_validation_exception_handler(request, exc)
+    except ValueError:
+        # The answer repeats what was sent, and JSON cannot hold NaN or Infinity.
+        detail = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
+        return JSONResponse(status_code=422, content={"detail": detail})
 
 
 @app.middleware("http")
