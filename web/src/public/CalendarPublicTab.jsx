@@ -160,7 +160,9 @@ export default function CalendarPublicTab({ me = null, features = {} }) {
       }, 'Reservation request failed');
       saveKnownContact({ name: reqName, email: reqEmail, phone: reqPhone });
       setMsg({
-        text: `Request ${res.reservation_number} submitted for ${res.facility_name} on ${formatDateOnly(res.event_date)}. Staff will confirm shortly.${
+        text: res.needs_email_confirmation
+          ? `Request ${res.reservation_number} is not finished yet. We sent an email to ${reqEmail.trim()}. Open the link in it within 24 hours to send your request to staff. The date is not held for you until then.`
+          : `Request ${res.reservation_number} submitted for ${res.facility_name} on ${formatDateOnly(res.event_date)}. Staff will confirm shortly.${
           paymentsEnabled && hasFee(res.fee_amount) ? ' Once it is approved, look it up below by its number to pay online.' : ''
         }`,
         isError: false,

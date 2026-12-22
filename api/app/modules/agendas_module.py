@@ -67,7 +67,7 @@ AGENDAS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         [
             "id", "agenda_id", "agenda_item_id", "speaker_name", "organization",
             "email", "phone", "stance", "topic_note", "queue_order", "status",
-            "speaking_seconds", "created_at", "updated_at",
+            "speaking_seconds", "created_at", "updated_at", "client_key",
         ],
         set(),
         True,

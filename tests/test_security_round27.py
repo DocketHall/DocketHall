@@ -100,9 +100,12 @@ class TestRound27SecurityStaticTests(unittest.TestCase):
         self.assertIn("load: true", wf)
         self.assertIn("push: false", wf)
 
-        trivy_idx = wf.index("aquasec/trivy:0.58.2")
+        # Both images are built, scanned and tested together before either is pushed.
         push_idx = wf.index("docker push")
-        self.assertLess(trivy_idx, push_idx, "Trivy image scan must run before docker push")
+        self.assertEqual(wf[:push_idx].count("load: true"), 2)
+        self.assertEqual(wf[:push_idx].count("aquasec/trivy:0.58.2"), 2)
+        self.assertLess(wf.index("Smoke-test built api + web containers"), push_idx)
+        self.assertNotIn("aquasec/trivy", wf[push_idx:])
 
     def test_security_guard_catches_round27_regressions(self) -> None:
         # Check 16: unbounded dict/list on BaseModel and same-file subclass

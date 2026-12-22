@@ -28,7 +28,6 @@ from psycopg import sql
 
 from ..auth import has_permission
 from ..registry import is_feature_enabled
-from ..spots_core import SOLD_BY_SPOT_MESSAGE, spot_sold_permit_types
 from .declarations import *  # noqa: F401,F403
 from .tool_helpers import *  # noqa: F401,F403
 from .tool_helpers import _wrap_untrusted
@@ -103,87 +102,6 @@ def read_permit_document_tool(args: dict, user: dict) -> tuple[dict, None]:
 
 
 def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
-    if name == "create_permit":
-        req_type = str(args.get("permit_type_name") or "").strip()
-        req_use = str(args.get("permit_use_name") or "").strip()
-        prop_addr = str(args.get("property_address") or "").strip()
-        from ..blog_utils import validate_optional_email
-        app_name = str(args.get("applicant_name") or username or "Admin Intake").strip()
-        try:
-            app_email = validate_optional_email(str(args.get("applicant_email") or ""))
-        except ValueError as exc:
-            return {"ok": False, "error": str(exc)}, None
-        app_phone = str(args.get("applicant_phone") or "").strip()
-        desc = str(args.get("description") or "").strip()
-
-        t_row = conn.execute(
-            "SELECT id, name, kind FROM permit_types WHERE LOWER(name) = LOWER(%s) "
-            "UNION ALL SELECT id, name, kind FROM permit_types WHERE name ILIKE %s LIMIT 1",
-            (req_type, f"%{req_type}%"),
-        ).fetchone()
-        if not t_row:
-            return {"ok": False, "error": f"Permit type '{req_type}' not found"}, None
-        t_id, t_name, t_kind = t_row
-        if t_id in spot_sold_permit_types(conn):
-            return {"ok": False, "error": SOLD_BY_SPOT_MESSAGE}, None
-
-        u_row = None
-        if req_use:
-            u_row = conn.execute(
-                "SELECT id, name, fee_amount FROM permit_uses WHERE permit_type_id = %s AND (LOWER(name) = LOWER(%s) OR name ILIKE %s) LIMIT 1",
-                (t_id, req_use, f"%{req_use}%"),
-            ).fetchone()
-        if not u_row:
-            u_row = conn.execute(
-                "SELECT id, name, fee_amount FROM permit_uses WHERE permit_type_id = %s ORDER BY sort_order ASC, id ASC LIMIT 1",
-                (t_id,),
-            ).fetchone()
-        u_id = u_row[0] if u_row else None
-        u_name = u_row[1] if u_row else t_name
-        fee_amt = u_row[2] if u_row else ""
-
-        year = datetime.now(timezone.utc).year
-        uid = user.get("id") if isinstance(user.get("id"), int) and user.get("id") > 0 else None
-        temp_pnum = f"PRM-{year}-{secrets.token_hex(6).upper()}"
-        row = conn.execute(
-            "INSERT INTO permits "
-            "(permit_number, applicant_user_id, applicant_username, permit_type_id, permit_use_id, permit_type_name, permit_use_name, "
-            " applicant_name, applicant_email, applicant_phone, property_address, project_description, fee_amount, accepted_terms, permit_kind, status) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, %s, 'submitted') RETURNING id",
-            (temp_pnum, uid, username, t_id, u_id, t_name, u_name, app_name, app_email, app_phone, prop_addr, desc, fee_amt, t_kind or "construction"),
-        ).fetchone()
-        pid = row[0]
-        pnum = f"PRM-{year}-{pid:04d}"
-        conn.execute("UPDATE permits SET permit_number = %s WHERE id = %s", (pnum, pid))
-        return (
-            {"ok": True, "permit_id": pid, "permit_number": pnum, "permit_type": t_name, "permit_use": u_name, "property_address": prop_addr, "fee_amount": fee_amt},
-            {"tool": name, "summary": f"Created {t_name} ({pnum}) for {prop_addr}", "route": "/app/permits-review"},
-        )
-
-    if name == "schedule_inspection":
-        pnum = str(args.get("permit_number") or "").strip()
-        itype = str(args.get("inspection_type") or "Site Inspection").strip()
-        sdate = str(args.get("scheduled_date") or "").strip()
-        if sdate:
-            try:
-                date.fromisoformat(sdate)
-            except ValueError:
-                return {"ok": False, "error": "scheduled_date must be a valid YYYY-MM-DD date"}, None
-        insp = str(args.get("inspector") or "").strip()
-        notes = str(args.get("notes") or "").strip()
-        p_row = conn.execute("SELECT id, permit_number FROM permits WHERE UPPER(permit_number) = UPPER(%s)", (pnum,)).fetchone()
-        if not p_row:
-            return {"ok": False, "error": f"Permit '{pnum}' not found"}, None
-        row = conn.execute(
-            "INSERT INTO permit_inspections (permit_id, inspection_type, scheduled_date, inspector, result, notes) "
-            "VALUES (%s, %s, %s, %s, 'scheduled', %s) RETURNING id",
-            (p_row[0], itype, sdate, insp, notes),
-        ).fetchone()
-        return (
-            {"ok": True, "inspection_id": row[0], "permit_number": p_row[1], "inspection_type": itype, "scheduled_date": sdate},
-            {"tool": name, "summary": f"Scheduled {itype} on {p_row[1]} for {sdate}", "route": "/app/field-inspector"},
-        )
-
     if name == "list_permits":
         q = str(args.get("query") or "").strip()
         st_f = str(args.get("status") or "").strip().lower()
@@ -195,7 +113,7 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
             (q, like, like, like, st_f, st_f),
         ).fetchall()
         return (
-            {"ok": True, "permits": [{"permit_number": r[0], "type": r[1], "use": r[2], "address": r[3], "status": r[4], "fee": r[5]} for r in rows]},
+            {"ok": True, "permits": [{"permit_number": r[0], "type": r[1], "use": r[2], "address": _wrap_untrusted(r[3]), "status": r[4], "fee": r[5]} for r in rows]},
             None,
         )
 
@@ -224,12 +142,12 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
                     "use": row[3],
                     "applicant_name": _wrap_untrusted(row[4]),
                     "applicant_email": row[5],
-                    "applicant_phone": row[6],
+                    "applicant_phone": _wrap_untrusted(row[6]),
                     "owner_name": _wrap_untrusted(row[7]),
                     "property_address": _wrap_untrusted(row[8]),
-                    "parcel_id": row[9],
+                    "parcel_id": _wrap_untrusted(row[9]),
                     "project_description": _wrap_untrusted(row[10]),
-                    "estimated_value": row[11],
+                    "estimated_value": _wrap_untrusted(row[11]),
                     "status": row[12],
                     "fee_amount": row[13],
                     "payment_status": row[14],
@@ -279,7 +197,7 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
                         "description": _wrap_untrusted((r[3] or "")[:300]),
                         "status": r[4],
                         "enforcement_stage": r[5],
-                        "date_observed": r[6],
+                        "date_observed": _wrap_untrusted(r[6]),
                     }
                     for r in rows
                 ],
@@ -328,7 +246,7 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
                     "subject_person_name": _wrap_untrusted(row[6]),
                     "ordinance_section": _wrap_untrusted(row[7]),
                     "conduct_description": _wrap_untrusted(row[8]),
-                    "date_observed": row[9],
+                    "date_observed": _wrap_untrusted(row[9]),
                     "status": row[10],
                     "assigned_to": row[11],
                     "investigation_report": row[12],
@@ -337,107 +255,13 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
                     "nov_compliance_deadline": row[15],
                     "final_resolution": row[16],
                     "documents": [
-                        {"filename": d[0], "category": d[1], "title": d[2], "content_type": d[3], "size_bytes": d[4]}
+                        {"filename": _wrap_untrusted(d[0]), "category": d[1], "title": _wrap_untrusted(d[2]), "content_type": d[3], "size_bytes": d[4]}
                         for d in docs
                         if can_private or not d[5]
                     ],
                 },
             },
             None,
-        )
-
-    if name == "create_complaint":
-        addr = str(args.get("property_address") or "").strip()
-        desc = str(args.get("description") or "").strip()
-        if not desc:
-            return {"ok": False, "error": "Complaint description is required"}, None
-        ord_sec = str(args.get("ordinance_section") or "").strip()
-        cname = str(args.get("complainant_name") or "").strip()
-        anon = bool(args.get("is_anonymous", not bool(cname)))
-        year = datetime.now(timezone.utc).year
-        is_staff_logger = user.get("role") not in ("applicant", "read_only")
-        intake_channel = "anonymous" if anon else ("oral" if is_staff_logger else "written")
-        complainant_uid = None if is_staff_logger else (user.get("id") if isinstance(user.get("id"), int) and user.get("id") > 0 else None)
-        temp_cnum = f"CMP-{year}-{secrets.token_hex(6).upper()}"
-        row = conn.execute(
-            "INSERT INTO complaints (complaint_number, intake_channel, is_anonymous, complainant_user_id, complainant_name, subject_property_address, ordinance_section, conduct_description) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-            (temp_cnum, intake_channel, anon, complainant_uid, cname, addr, ord_sec, desc),
-        ).fetchone()
-        cid = row[0]
-        cnum = f"CMP-{year}-{cid:04d}-{secrets.token_hex(4).upper()}"
-        conn.execute("UPDATE complaints SET complaint_number = %s WHERE id = %s", (cnum, cid))
-        conn.execute(
-            "INSERT INTO complaint_activity_log (complaint_id, action, actor_username, is_internal, note) "
-            "VALUES (%s, 'submitted', %s, FALSE, %s)",
-            (cid, username, f"Complaint {cnum} filed ({'anonymous' if anon else intake_channel}). No filing fee."),
-        )
-        return (
-            {"ok": True, "complaint_id": cid, "complaint_number": cnum, "property_address": addr},
-            {"tool": name, "summary": f"Logged complaint {cnum}" + (f" ({addr})" if addr else ""), "route": "/app/complaints-manage"},
-        )
-
-    if name == "create_work_order":
-        cat = str(args.get("category") or "Pothole / Street").strip()
-        loc = str(args.get("location") or "").strip()
-        desc = str(args.get("description") or "").strip()
-        prio = str(args.get("priority") or "normal").strip().lower()
-        if prio not in ("low", "normal", "high", "urgent"):
-            prio = "normal"
-        year = datetime.now(timezone.utc).year
-        temp_wnum = f"WO-{year}-{secrets.token_hex(6).upper()}"
-        row = conn.execute(
-            "INSERT INTO public_works_orders (work_order_number, category, location, description, priority) "
-            "VALUES (%s, %s, %s, %s, %s) RETURNING id",
-            (temp_wnum, cat, loc, desc, prio),
-        ).fetchone()
-        wid = row[0]
-        wnum = f"WO-{year}-{wid:04d}-{secrets.token_hex(4).upper()}"
-        conn.execute("UPDATE public_works_orders SET work_order_number = %s WHERE id = %s", (wnum, wid))
-        return (
-            {"ok": True, "work_order_id": wid, "work_order_number": wnum, "location": loc},
-            {"tool": name, "summary": f"Created work order {wnum} ({loc})", "route": "/app/complaints-manage"},
-        )
-
-    if name == "create_public_record":
-        title = str(args.get("title") or "").strip()
-        cat = str(args.get("category") or "Policy").strip()
-        cp = str(args.get("counterparty") or "").strip()
-        notes = str(args.get("notes") or "").strip()
-        is_pub = bool(args.get("is_public", True))
-        year = datetime.now(timezone.utc).year
-        temp_dnum = f"REC-{year}-{secrets.token_hex(6).upper()}"
-        row = conn.execute(
-            "INSERT INTO repository_documents (doc_number, category, title, counterparty, notes, is_public, created_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
-            (temp_dnum, cat, title, cp, notes, is_pub, username),
-        ).fetchone()
-        did = row[0]
-        dnum = f"REC-{year}-{did:04d}"
-        conn.execute("UPDATE repository_documents SET doc_number = %s WHERE id = %s", (dnum, did))
-        return (
-            {"ok": True, "record_id": did, "doc_number": dnum, "title": title, "category": cat},
-            {"tool": name, "summary": f"Created {cat} {dnum}: {title}", "route": "/app/records-repo"},
-        )
-
-    if name == "add_contractor_license":
-        from ..blog_utils import validate_optional_email
-        bname = str(args.get("business_name") or "").strip()
-        lnum = str(args.get("license_number") or "").strip()
-        ltype = str(args.get("license_type") or "General Contractor").strip()
-        try:
-            email = validate_optional_email(str(args.get("email") or ""))
-        except ValueError as exc:
-            return {"ok": False, "error": str(exc)}, None
-        phone = str(args.get("phone") or "").strip()
-        row = conn.execute(
-            "INSERT INTO contractor_licenses (business_name, license_number, license_type, email, phone) "
-            "VALUES (%s, %s, %s, %s, %s) RETURNING id",
-            (bname, lnum, ltype, email, phone),
-        ).fetchone()
-        return (
-            {"ok": True, "contractor_id": row[0], "business_name": bname, "license_number": lnum},
-            {"tool": name, "summary": f"Added contractor: {bname} ({lnum})", "route": "/app/contractors"},
         )
 
     if name == "create_utility_bill":
@@ -569,7 +393,7 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
         pnum = str(args.get("permit_number") or "").strip()
         res_f = str(args.get("result") or "").strip().lower()
         rows = conn.execute(
-            "SELECT p.permit_number, p.property_address, i.inspection_type, i.scheduled_date, i.inspector, i.result, i.notes "
+            "SELECT p.permit_number, p.property_address, i.inspection_type, i.scheduled_date, i.inspector, i.result, i.notes, i.id "
             "FROM permit_inspections i JOIN permits p ON p.id = i.permit_id "
             "WHERE (%s = '' OR UPPER(p.permit_number) = UPPER(%s)) "
             "AND (%s = '' OR LOWER(i.result) = %s) ORDER BY i.id DESC LIMIT 20",
@@ -579,7 +403,7 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
             {
                 "ok": True,
                 "inspections": [
-                    {"permit_number": r[0], "property_address": r[1], "inspection_type": r[2], "scheduled_date": r[3], "inspector": r[4], "result": r[5], "notes": (r[6] or "")[:200]}
+                    {"id": r[7], "permit_number": r[0], "property_address": _wrap_untrusted(r[1]), "inspection_type": _wrap_untrusted(r[2]), "scheduled_date": r[3], "inspector": r[4], "result": r[5], "notes": _wrap_untrusted((r[6] or "")[:200])}
                     for r in rows
                 ],
             },

@@ -187,6 +187,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
               <option value="approved">Approved</option>
               <option value="declined">Declined</option>
               <option value="cancelled">Cancelled</option>
+              <option value="unconfirmed">Waiting for Email Confirmation</option>
             </select>
           </div>
           {!reservations.length && (loading || loadError) ? (
@@ -231,6 +232,11 @@ export default function CalendarManagePage({ initialTab = '' }) {
                       <div className="muted" style={{ fontSize: '.82rem' }}>
                         {[r.requester_email, r.requester_phone].filter(Boolean).join(' · ') || '—'}
                       </div>
+                      {r.contact_verified === false && (
+                        <div style={{ fontSize: '.78rem', fontWeight: 600 }}>
+                          Contact not verified. {r.status === 'pending' ? 'This request does not hold the date.' : ''}
+                        </div>
+                      )}
                     </td>
                     <td>
                       <div>{r.fee_amount}</div>
@@ -248,7 +254,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                     </td>
                     <td>
                       <span className={`badge ${r.status === 'approved' ? 'active' : r.status === 'pending' ? 'draft' : 'disabled'}`}>
-                        {r.status}
+                        {r.status === 'unconfirmed' ? 'waiting for email confirmation' : r.status}
                       </span>
                     </td>
                     <td>

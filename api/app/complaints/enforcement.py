@@ -197,7 +197,11 @@ async def upload_complaint_document(
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
 
     def _store(raw: bytes) -> dict:
-        uploader = user["username"] if user else "public"
+        if user and (is_staff or is_owner):
+            uploader = user["username"]
+        else:
+            # Someone who filed signed out and has since signed in still filed anonymously.
+            uploader = "resident" if user else "public"
         safe_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "attachment")).strip("._") or "attachment"
         ctype = validate_document_upload(safe_name, raw)
         ext = os.path.splitext(safe_name)[1].lower()

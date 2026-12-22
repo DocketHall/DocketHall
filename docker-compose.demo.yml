@@ -62,7 +62,7 @@ services:
       - no-new-privileges:true
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:size=128m
     depends_on:
       db:
         condition: service_healthy

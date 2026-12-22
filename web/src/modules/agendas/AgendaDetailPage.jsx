@@ -103,6 +103,9 @@ function AgendaCommentsPanel({ agendaId }) {
               <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap', marginBottom: '.25rem' }}>
                 <div>
                   <strong>{c.author_name || c.author_email || 'Resident'}</strong>
+                  {c.author_username && c.author_username !== c.author_name && (
+                    <span className="muted" style={{ marginLeft: '.5rem', fontSize: '.84rem' }}>Account: {c.author_username}</span>
+                  )}
                   {c.item_title && <span className="muted" style={{ marginLeft: '.5rem', fontSize: '.84rem' }}>Re: {c.item_title}</span>}
                   <span className={`badge ${c.status === 'hidden' ? 'draft' : 'final'}`} style={{ marginLeft: '.5rem' }}>
                     {c.status}

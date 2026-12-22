@@ -658,6 +658,7 @@ def update_my_contractor_profile(
         bond_exp = _parse_optional_date(body.bond_expires_at, "Bond expiration date") if body.bond_expires_at is not None else cur[13]
         compliance_changed = any([
             body.license_number is not None and body.license_number.strip() != (cur[1] or ""),
+            body.business_name is not None and body.business_name.strip() != (cur[2] or ""),
             body.license_type is not None and body.license_type.strip() != (cur[3] or ""),
             body.license_expires_at is not None and lic_exp != cur[8],
             body.insurance_carrier is not None and body.insurance_carrier.strip() != (cur[9] or ""),

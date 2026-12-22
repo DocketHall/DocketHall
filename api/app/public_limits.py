@@ -1,0 +1,35 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Per-visitor request limits for public actions that need a tighter rule than the path-based ones."""
+from fastapi import HTTPException
+
+from .rate_limit import get_client_ip, is_rate_limiting_enabled, rate_limiter
+
+
+def within_limit(rule: str, who: str, limit: int, window_sec: int) -> bool:
+    """Count one use of ``rule`` by ``who`` in the current city and say whether it is within the limit."""
+    if not is_rate_limiting_enabled():
+        return True
+    from .tenancy import get_current_tenant_slug
+
+    tenant = (get_current_tenant_slug() or "default").lower().strip()
+    allowed, _, _ = rate_limiter.check(rule, f"{tenant}:{who}", limit, window_sec)
+    return allowed
+
+
+def enforce_visitor_limit(request, rule: str, limit: int, window_sec: int) -> None:
+    if not within_limit(rule, get_client_ip(request), limit, window_sec):
+        raise HTTPException(status_code=429, detail="Too many requests. Please wait a while and try again.")

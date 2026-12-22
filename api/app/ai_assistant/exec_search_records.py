@@ -384,9 +384,9 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         phone = str(args.get("phone") or "").strip()
         elected = bool(args.get("is_elected", False))
         row = conn.execute(
-            "INSERT INTO city_directory_entries (name, title_role, department, email, phone, is_elected) "
-            "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
-            (entry_name, role, dept, email, phone, elected),
+            "INSERT INTO city_directory_entries (name, title_role, department, email, phone, is_elected, is_public) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            (entry_name, role, dept, email, phone, elected, bool(args.get("is_public"))),
         ).fetchone()
         return (
             {"ok": True, "entry_id": row[0], "name": entry_name},
@@ -398,8 +398,8 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         a = str(args.get("answer") or "").strip()
         cat = str(args.get("category") or "General").strip()
         row = conn.execute(
-            "INSERT INTO city_faqs (question, answer, category) VALUES (%s, %s, %s) RETURNING id",
-            (q, a, cat),
+            "INSERT INTO city_faqs (question, answer, category, is_public) VALUES (%s, %s, %s, %s) RETURNING id",
+            (q, a, cat, bool(args.get("is_public"))),
         ).fetchone()
         return (
             {"ok": True, "faq_id": row[0], "question": q},
@@ -410,25 +410,13 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         title = str(args.get("title") or "").strip()
         summary = str(args.get("summary") or "").strip()
         body_txt = str(args.get("body") or "").strip()
-        is_pub = bool(args.get("is_public", True))
+        is_pub = bool(args.get("is_public"))
         slug = _slugify(title, "page")
         existing = conn.execute(
             "SELECT id, is_public, slug FROM city_pages WHERE slug = %s OR LOWER(trim(title)) = LOWER(%s) ORDER BY id DESC LIMIT 1",
             (slug, title),
         ).fetchone()
         if existing:
-            if not existing[1] and is_pub:
-                conn.execute(
-                    "UPDATE city_pages SET "
-                    "summary = COALESCE(NULLIF(%s, ''), summary), "
-                    "body = COALESCE(NULLIF(%s, ''), body), "
-                    "is_public = TRUE, updated_by = %s, updated_at = now() WHERE id = %s",
-                    (summary, body_txt, username, existing[0]),
-                )
-                return (
-                    {"ok": True, "page_id": existing[0], "slug": existing[2], "title": title, "is_public": True, "updated_existing": True},
-                    {"tool": name, "summary": f"Published existing page: {title}", "route": "/app/pages-manage"},
-                )
             return (
                 {"ok": False, "error": f"A page titled '{title}' already exists (page_id={existing[0]}, slug={existing[2]}). Use update_page to modify or publish/unpublish it."},
                 None,
@@ -635,7 +623,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         like = f"%{q}%"
         dir_pub = "" if has_permission(user, "directory.manage") else " AND is_public = TRUE"
         rows = conn.execute(
-            "SELECT name, title_role, department, email, phone, office_hours, is_elected "
+            "SELECT name, title_role, department, email, phone, office_hours, is_elected, id "
             "FROM city_directory_entries "
             f"WHERE (%s = '' OR name ILIKE %s OR title_role ILIKE %s OR department ILIKE %s){dir_pub} "
             "ORDER BY is_elected DESC, sort_order ASC, id ASC LIMIT 20",
@@ -645,7 +633,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
             {
                 "ok": True,
                 "contacts": [
-                    {"name": r[0], "title_role": r[1], "department": r[2], "email": r[3], "phone": r[4], "office_hours": r[5], "is_elected": r[6]}
+                    {"id": r[7], "name": r[0], "title_role": r[1], "department": r[2], "email": r[3], "phone": r[4], "office_hours": r[5], "is_elected": r[6]}
                     for r in rows
                 ],
             },
@@ -690,10 +678,10 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         st_f = str(args.get("status") or "").strip().lower()
         like = f"%{q}%"
         rows = conn.execute(
-            "SELECT reservation_number, facility_name, event_date, start_time, end_time, event_title, requester_name, status, payment_status, fee_amount "
+            "SELECT reservation_number, facility_name, event_date, start_time, end_time, event_title, requester_name, status, payment_status, fee_amount, id, contact_verified "
             "FROM facility_reservations "
             "WHERE (%s = '' OR reservation_number ILIKE %s OR facility_name ILIKE %s OR event_title ILIKE %s OR requester_name ILIKE %s) "
-            "AND (%s = '' OR LOWER(status) = %s) ORDER BY event_date DESC, id DESC LIMIT 20",
+            "AND ((%s = '' AND status <> 'unconfirmed') OR LOWER(status) = %s) ORDER BY event_date DESC, id DESC LIMIT 20",
             (q, like, like, like, like, st_f, st_f),
         ).fetchall()
         return (
@@ -701,7 +689,9 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
                 "ok": True,
                 "reservations": [
                     {
+                        "id": r[10],
                         "reservation_number": r[0],
+                        "contact_verified": r[11],
                         "facility_name": r[1],
                         "event_date": r[2].isoformat() if r[2] else None,
                         "start_time": r[3],
@@ -751,11 +741,10 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         cap = str(args.get("capacity") or "").strip()
         existing = conn.execute("SELECT id, name FROM reservable_facilities WHERE LOWER(name) = LOWER(%s)", (fac_name,)).fetchone()
         if existing:
-            conn.execute("UPDATE reservable_facilities SET is_active = TRUE WHERE id = %s", (existing[0],))
-            return (
-                {"ok": True, "facility_id": existing[0], "name": existing[1]},
-                {"tool": name, "summary": f"Activated facility '{existing[1]}'", "route": "/app/preferences-calendar"},
-            )
+            return {
+                "ok": False,
+                "error": f"A facility named '{existing[1]}' already exists. Change it, or make it active again, in Calendar Settings.",
+            }, None
         row = conn.execute(
             "INSERT INTO reservable_facilities (name, description, daily_fee, hourly_fee, capacity, is_active) "
             "VALUES (%s, %s, %s, %s, %s, TRUE) RETURNING id",

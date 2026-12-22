@@ -103,7 +103,8 @@ export default function UtilityAccountsTab() {
       try {
         await api(url, { method: 'POST' });
       } catch (err) {
-        if (err?.status !== 409 || !/unpaid balance/i.test(err.message || '')) throw err;
+        const unpaid = /unpaid balance/i.test(err.message || '');
+        if (err?.status !== 409 || !(unpaid || /will close active account/i.test(err.message || ''))) throw err;
         const ok = await confirmAction({
           title: 'Close the prior account?',
           message: err.message,
@@ -111,7 +112,7 @@ export default function UtilityAccountsTab() {
           danger: true,
         });
         if (!ok) return;
-        await api(`${url}?force_close_with_balance=true`, { method: 'POST' });
+        await api(`${url}?${unpaid ? 'force_close_with_balance' : 'confirm_close_existing'}=true`, { method: 'POST' });
       }
       showToast(`Approved ${acct.account_number}`, 'ok');
       await load();

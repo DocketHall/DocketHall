@@ -45,13 +45,21 @@ async function run(mode, action) {
   });
 }
 
+// Public pages look for old photos too, and must not create the database just by looking.
+async function exists() {
+  if (typeof indexedDB === 'undefined') return false;
+  if (typeof indexedDB.databases !== 'function') return true;
+  return (await indexedDB.databases()).some((d) => d.name === DB_NAME);
+}
+
 /**
  * Field photos waiting to be uploaded, kept on the device until the server has them.
- * Each photo is `{ id, scope, inspectionId, permitId, name, blob }`; `scope` separates
+ * Each photo is `{ id, scope, inspectionId, permitId, name, blob, savedAt }`; `scope` separates
  * staff members who share a device.
  */
 export const fieldPhotoStore = {
   put: (photo) => run('readwrite', (s) => s.put(photo)),
   remove: (id) => run('readwrite', (s) => s.delete(id)),
-  list: async (scope) => (await run('readonly', (s) => s.getAll())).filter((p) => p.scope === scope),
+  listAll: async () => (await exists() ? run('readonly', (s) => s.getAll()) : []),
+  list: async (scope) => (await fieldPhotoStore.listAll()).filter((p) => p.scope === scope),
 };

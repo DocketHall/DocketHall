@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: mirror.gcr.io/library/postgres:16-alpine
+        image: mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
         env:
           POSTGRES_DB: civicdesk_test
           POSTGRES_USER: civicdesk
@@ -40,7 +40,9 @@ jobs:
           cache: pip
           cache-dependency-path: api/requirements*.txt
       - name: Install API & dev test dependencies
-        run: pip install -r api/requirements-dev.txt
+        run: pip install --require-hashes -r api/requirements-dev.txt
+      - name: Check that pinned actions match their version comments
+        run: python scripts/check_action_pins.py
       - name: Run static security guard & Ruff SAST
         run: |
           python scripts/security_guard.py
@@ -48,7 +50,7 @@ jobs:
       - name: Audit Python dependencies
         # Temporary: CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), a crash in Pillow's ImageMath divide/modulo.
         # No fixed release yet and our code does not call ImageMath. Remove once Pillow ships a fix.
-        run: pip-audit -r api/requirements.txt --ignore-vuln CVE-2026-137940
+        run: pip-audit -r api/requirements.txt --require-hashes --disable-pip --ignore-vuln CVE-2026-137940
       - name: Run Python unit & static tests
         run: python -m unittest discover -s tests -v
       - name: Run API + Postgres integration tests
@@ -131,7 +133,7 @@ jobs:
           docker network create ci-net
           docker run -d --name db --network ci-net \
             -e POSTGRES_DB=civicdesk -e POSTGRES_USER=civicdesk -e POSTGRES_PASSWORD=testpassword \
-            mirror.gcr.io/library/postgres:16-alpine
+            mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
           for i in $(seq 1 30); do docker exec db pg_isready -U civicdesk >/dev/null 2>&1 && break; sleep 1; done
           docker run -d --name api --network ci-net \
             -e POSTGRES_HOST=db -e POSTGRES_PORT=5432 -e POSTGRES_DB=civicdesk \
@@ -181,11 +183,10 @@ jobs:
           cache-dependency-path: api/requirements*.txt
       - name: Generate representative PDF/UA-1 documents via WeasyPrint
         run: |
-          pip install "weasyprint>=70.0,<71"
+          pip install --require-hashes -r api/requirements.txt
           python scripts/generate_pdf_ua_samples.py /tmp/pdf_ua_samples
       - name: Validate representative PDF/UA-1 tag trees
         run: |
-          pip install "pypdf>=7.3.1,<8"
           python scripts/validate_pdf_ua_tree.py /tmp/pdf_ua_samples/*.pdf --json /tmp/pdf_ua_tree_report.json
       - name: Validate representative PDF/UA-1 documents with veraPDF
         run: |

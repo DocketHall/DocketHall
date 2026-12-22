@@ -12,6 +12,8 @@ export function hasControlChars(s) {
  */
 export function safeAppRedirectPath(raw, fallback = '/app') {
   const candidate = safeHttpUrl(raw);
+  // The home page's email confirmation, which resumes after sign-in.
+  if (/^\/\?verify_email=[A-Za-z0-9_-]{16,256}$/.test(candidate)) return candidate;
   if (!candidate || !/^\/(?:app|portal|code)(?:$|[/?#])/.test(candidate)) {
     return fallback;
   }

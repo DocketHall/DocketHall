@@ -3,13 +3,14 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 let calls;
 let modules;
+let me;
 
 async function openHome(url) {
   history.replaceState(null, '', url);
@@ -22,12 +23,14 @@ async function openHome(url) {
 
 beforeEach(() => {
   calls = [];
+  me = () => json({ detail: 'Not authenticated' }, 401);
   modules = () => json({ enabled: ['utilities', 'citations', 'calendar', 'agendas'], features: {} });
   vi.stubGlobal('fetch', vi.fn(async (path, opts) => {
     const p = String(path);
     calls.push([p, opts?.body]);
     if (p === '/api/modules/public') return modules();
-    if (p === '/api/me') return json({ detail: 'Not authenticated' }, 401);
+    if (p === '/api/me') return me();
+    if (p === '/api/email-verification/confirm') return json({ ok: true, email: 'pat@example.com' });
     if (p === '/api/payments/verify-session') return json({ paid: true, item_type: 'bill', item_id: 1 });
     if (p.startsWith('/api/calendar/public')) return json({ month: '2026-12', facilities: [], items: [], booked_slots: [] });
     if (p === '/api/branding') return json({ city_title: 'Testville' });
@@ -49,6 +52,24 @@ describe('public entry page', () => {
       expect(verify && JSON.parse(verify[1])).toEqual({ session_id: 'cs_test_1' });
     }, { timeout: 5000 });
     expect(location.pathname).toBe(`/${tab}`);
+  });
+
+  it('verifies an email address only when the signed-in owner confirms', async () => {
+    me = () => json({ id: 5, username: 'pat', email: 'pat@example.com', role: 'applicant', permissions: [] });
+    await openHome('/?verify_email=abcdefghijklmnop1234');
+    const button = await screen.findByRole('button', { name: 'Confirm email address' });
+    expect(calls.some(([p]) => p === '/api/email-verification/confirm')).toBe(false);
+    fireEvent.click(button);
+    expect(await screen.findByText(/verified successfully/)).toBeInTheDocument();
+    const sent = calls.find(([p]) => p === '/api/email-verification/confirm');
+    expect(JSON.parse(sent[1])).toEqual({ token: 'abcdefghijklmnop1234' });
+  });
+
+  it('asks a signed-out visitor to sign in before verifying an email address', async () => {
+    await openHome('/?verify_email=abcdefghijklmnop1234');
+    expect(await screen.findByText(/sign in to the account you created/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirm email address' })).toBeNull();
+    expect(calls.some(([p]) => p === '/api/email-verification/confirm')).toBe(false);
   });
 
   it('does not offer services that are turned off', async () => {

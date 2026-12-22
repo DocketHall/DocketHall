@@ -52,7 +52,9 @@ class TestRound28SecurityStaticTests(unittest.TestCase):
         self.assertIn("CIVICDESK_VERIFY_GIT_SIG", install)
 
         upgrade = (ROOT / "scripts" / "upgrade.sh").read_text(encoding="utf-8")
-        self.assertIn("GNUPGHOME=/etc/civicdesk/gnupg", upgrade)
+        self.assertIn("use_installed_release_key", upgrade)
+        release_tag = (ROOT / "scripts" / "release-tag.sh").read_text(encoding="utf-8")
+        self.assertIn("${RELEASE_GNUPGHOME:-/etc/civicdesk/gnupg}", release_tag)
 
     def test_updates_status_write_uses_o_nofollow(self) -> None:
         updates_src = (ROOT / "api" / "app" / "updates.py").read_text(encoding="utf-8")

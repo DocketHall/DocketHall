@@ -17,7 +17,7 @@
 
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg import sql
 
 from ..auth import has_permission
@@ -26,7 +26,14 @@ from ..db import pool
 from ..registry import is_module_enabled, is_public_card_enabled
 
 
-from .bills import _BILL_COLS, _allowed_bill_types, _require_bill_type_permission, _require_billing_staff, _row_to_bill
+from .bills import (
+    _BILL_COLS,
+    _allowed_bill_types,
+    _require_bill_type_permission,
+    _require_billing_staff,
+    _row_to_bill,
+    load_verified_public_bill,
+)
 from .schema import _parse_cents
 
 router = APIRouter()
@@ -66,6 +73,7 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False) -> 
             ("Billing Date", meta.get("billing_date") or ""),
             ("Due Date", _display_date(bill.get("due_date") or meta.get("due_date") or "")),
             ("Account Number", bill.get("account_number") or meta.get("account_number") or ""),
+            ("Reference Number", bill.get("reference_number") or ""),
             ("Billing Cycle", str(meta.get("billing_cycle") or "")),
             ("Service Address", bill.get("service_address") or meta.get("service_address") or ""),
             ("Service Period", meta.get("service_period") or ""),
@@ -216,19 +224,11 @@ def download_staff_bill_pdf(bill_id: int, user: dict = Depends(_require_billing_
 
 
 @router.get("/public/bills/{reference_number}/receipt.pdf")
-def download_public_bill_pdf(reference_number: str):
+def download_public_bill_pdf(reference_number: str, request: Request, verify: str = Query("", max_length=64)):
     import re
     from fastapi.responses import Response
     with pool.connection() as conn:
-        r = conn.execute(
-            sql.SQL("SELECT {} FROM municipal_bills WHERE UPPER(reference_number) = UPPER(%s)").format(
-                sql.SQL(_BILL_COLS)
-            ),
-            (reference_number.strip(),),
-        ).fetchone()
-        if not r:
-            raise HTTPException(status_code=404, detail="Bill not found")
-        bill = _row_to_bill(r, include_private=False)
+        bill = _row_to_bill(load_verified_public_bill(conn, reference_number, verify, request), include_private=False)
     if (
         bill["bill_type"] not in ("utility", "citation")
         or (bill["bill_type"] == "utility" and not is_public_card_enabled("utilities"))

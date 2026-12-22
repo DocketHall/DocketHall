@@ -137,7 +137,7 @@ MAX_IMAGE_DIMENSION = 10_000
 
 
 def strip_image_metadata(raw: bytes, ext: str, *, strict: bool = False) -> bytes:
-    """Strip EXIF/GPS/camera metadata from uploaded images while preserving orientation."""
+    """Strip EXIF/GPS/camera metadata and embedded comments from uploaded images while preserving orientation."""
     import io
 
     try:
@@ -163,6 +163,8 @@ def strip_image_metadata(raw: bytes, ext: str, *, strict: bool = False) -> bytes
                     raise ValueError("Animated images are not permitted")
                 return raw
             transposed = ImageOps.exif_transpose(img)
+            # Pillow writes JPEG and GIF comments back out from here unless they are removed.
+            transposed.info.pop("comment", None)
             out = io.BytesIO()
             fmt_ext = ext.lower().lstrip(".")
             if fmt_ext in ("jpg", "jpeg"):

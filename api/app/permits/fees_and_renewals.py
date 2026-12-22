@@ -626,7 +626,7 @@ def _collect_upcoming_renewals(conn, days_ahead: int = 60) -> list[dict]:
             "bill_reference": f"REN-LIC-{r[0]}-{yr}",
             "bill_type": "license",
             "entity_name": r[4] or r[2] or "License Holder",
-            "email": (r[5] or "").strip(),
+            "email": _resolve_applicant_email(conn, {"id": r[0], "applicant_email": r[5]}),
             "address": r[6] or "",
             "description": f"Annual Renewal: {r[2] or r[1]}",
             "suggested_fee": (r[7] or "").strip(),

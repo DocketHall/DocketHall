@@ -103,15 +103,14 @@ class SecurityAuditRound16StaticGuards(unittest.TestCase):
         """AI admin/civic tool executors must validate numeric amounts and enums, and update fee_estimate."""
         admin_src = self._func_src("api/app/ai_tools_ext/exec_admin.py", "execute_admin_ext_tool")
         self.assertIn("math.isfinite(amt_val)", admin_src)
-        self.assertIn("math.isfinite(due_val)", admin_src)
         self.assertIn("valid_methods", admin_src)
-        self.assertIn("valid_disputes", admin_src)
 
         civic_src = self._func_src("api/app/ai_tools_ext/exec_civic.py", "execute_civic_ext_tool")
         self.assertIn("valid_todo_statuses", civic_src)
-        self.assertIn("CONTRACTOR_STATUSES", civic_src)
-        self.assertIn("WO_STATUSES", civic_src)
-        self.assertIn("WO_PRIORITIES", civic_src)
+        # The REST functions check these values.
+        rest_src = self._read("api/app/ai_assistant/rest_actions.py")
+        for call in ("update_bill(found[0]", "update_contractor(int(", "update_work_order(wo_id"):
+            self.assertIn(call, rest_src)
         foia_src = self._func_src("api/app/ai_assistant/rest_actions.py", "_update_foia_request")
         self.assertIn("FOIA_STATUSES", foia_src)
         self.assertIn('fields["fee_estimate"]', foia_src)
@@ -200,31 +199,29 @@ class SecurityAuditRound16RuntimeTests(unittest.TestCase):
 
         # record_bill_payment: invalid payment_method
         conn = _DummyConn(select_row=(10, "utility"))
-        res, _ = execute_admin_ext_tool(
-            conn, "record_bill_payment",
-            {"reference_number": "UTIL-0001", "amount_paid": "$125.50", "payment_method": "bitcoin"},
-            admin_user, "admin",
-        )
+        with mock.patch("app.registry.is_module_enabled", return_value=True):
+            res, _ = execute_admin_ext_tool(
+                conn, "record_bill_payment",
+                {"reference_number": "UTIL-0001", "amount_paid": "$125.50", "payment_method": "bitcoin"},
+                admin_user, "admin",
+            )
         self.assertFalse(res["ok"])
         self.assertIn("payment_method", res["error"])
 
         # update_bill: invalid amount_due and dispute_status
-        conn = _DummyConn(select_row=(10, "citation"))
-        res, _ = execute_admin_ext_tool(
-            conn, "update_bill",
-            {"reference_number": "CITE-0001", "amount_due": "-10"},
-            admin_user, "admin",
-        )
-        self.assertFalse(res["ok"])
+        from app.ai_assistant import rest_actions
 
-        conn = _DummyConn(select_row=(10, "citation"))
-        res, _ = execute_admin_ext_tool(
-            conn, "update_bill",
-            {"reference_number": "CITE-0001", "dispute_status": "bogus_status"},
-            admin_user, "admin",
-        )
-        self.assertFalse(res["ok"])
-        self.assertIn("dispute_status", res["error"])
+        for bad in ({"amount_due": "-10"}, {"dispute_status": "bogus_status"}):
+            with mock.patch.object(rest_actions, "pool") as fake_pool, mock.patch.object(
+                rest_actions, "is_module_enabled", return_value=True
+            ):
+                conn = fake_pool.connection.return_value.__enter__.return_value
+                conn.execute.return_value.fetchone.return_value = (10, "citation")
+                res, _ = rest_actions.run_rest_action(
+                    "update_bill", {"reference_number": "CITE-0001", **bad}, admin_user
+                )
+            self.assertFalse(res["ok"])
+            self.assertIn(next(iter(bad)), res["error"])
 
     @unittest.skipUnless(_HAS_FASTAPI and _HAS_PSYCOPG, "fastapi/psycopg not installed in test env")
     def test_ai_civic_tools_reject_invalid_enums_and_use_fee_estimate(self):
@@ -240,32 +237,20 @@ class SecurityAuditRound16RuntimeTests(unittest.TestCase):
         self.assertFalse(res["ok"])
         self.assertEqual(len(conn.executed), 0)
 
-        # update_contractor_license invalid status
-        conn = _DummyConn()
-        res, _ = execute_civic_ext_tool(
-            conn, "update_contractor_license", {"contractor_id": 1, "status": "super_active"}, admin_user, "admin"
-        )
-        self.assertFalse(res["ok"])
-        self.assertEqual(len(conn.executed), 0)
-
-        # update_work_order invalid status and priority
-        conn = _DummyConn()
-        res, _ = execute_civic_ext_tool(
-            conn, "update_work_order", {"work_order_number": "WO-1", "status": "bogus"}, admin_user, "admin"
-        )
-        self.assertFalse(res["ok"])
-        self.assertEqual(len(conn.executed), 0)
-
-        conn = _DummyConn()
-        res, _ = execute_civic_ext_tool(
-            conn, "update_work_order", {"work_order_number": "WO-1", "priority": "critical_max"}, admin_user, "admin"
-        )
-        self.assertFalse(res["ok"])
-        self.assertEqual(len(conn.executed), 0)
-
-        # update_foia_request refuses an invalid status before touching the database
+        # Contractor and work order updates with an invalid value are refused by the REST function
         from app.ai_assistant import rest_actions
 
+        for tool, args in (
+            ("update_contractor_license", {"contractor_id": 1, "status": "super_active"}),
+            ("update_work_order", {"work_order_number": "WO-1", "status": "bogus"}),
+            ("update_work_order", {"work_order_number": "WO-1", "priority": "critical_max"}),
+        ):
+            with mock.patch.object(rest_actions, "_id_by_number", return_value=1):
+                res, _ = rest_actions.run_rest_action(tool, args, admin_user)
+            self.assertFalse(res["ok"])
+            self.assertIn("Invalid", res["error"])
+
+        # update_foia_request refuses an invalid status before touching the database
         with mock.patch.object(rest_actions, "pool") as fake_pool:
             res, _ = rest_actions.run_rest_action(
                 "update_foia_request", {"request_number": "FOIA-1", "status": "secret_state"}, admin_user

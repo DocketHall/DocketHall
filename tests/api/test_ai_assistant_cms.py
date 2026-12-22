@@ -3,7 +3,6 @@
 
 def test_ai_blog_notice_page_publish_without_duplication(admin_client):
     from app import ai_assistant
-    from app.db import pool
 
     admin_client.put("/api/modules/admin/communications", json={"enabled": True})
     user = admin_client.get("/api/me").json()
@@ -40,26 +39,22 @@ def test_ai_blog_notice_page_publish_without_duplication(admin_client):
     )
     assert res_dup["ok"] is False
 
-    # 2. Blog post draft -> calling create_blog_post(is_published=True) publishes in place
-    draft2_title = "Spring Street Sweeping Schedule"
+    # 2. Blog post draft -> create_blog_post(is_published=True) must not publish or change it
+    draft2_title = "Street Sweeping Schedule Change"
     d2, _ = ai_assistant._execute_tool(
         "create_blog_post",
         {"title": draft2_title, "body": "Sweeping starts Monday.", "is_published": False},
         user,
     )
-    assert d2["ok"] is True
     p2, _ = ai_assistant._execute_tool(
         "create_blog_post",
-        {"title": draft2_title, "body": "Sweeping starts Monday.", "is_published": True},
+        {"title": draft2_title, "body": "Sweeping starts Tuesday.", "is_published": True},
         user,
     )
-    assert p2["ok"] is True
-    assert p2["post_id"] == d2["post_id"]
-    assert p2["is_published"] is True
-
-    with pool.connection() as conn:
-        cnt = conn.execute("SELECT COUNT(*) FROM blog_posts WHERE title = %s", (title,)).fetchone()[0]
-        assert cnt == 1
+    assert p2["ok"] is False
+    assert "update_blog_post" in p2["error"] and str(d2["post_id"]) in p2["error"]
+    listed2, _ = ai_assistant._execute_tool("list_blog_posts", {"search": draft2_title}, user)
+    assert [p["is_published"] for p in listed2["posts"]] == [False]
 
     # 3. Notice: create draft -> update_notice publishes same row
     n_draft, _ = ai_assistant._execute_tool(
@@ -635,20 +630,19 @@ def test_ai_revise_council_submission_updates_without_duplicating(admin_client):
     assert res2["submission_id"] == sid
     assert act2["tool"] == "update_council_submission"
 
-    # Even if propose_agenda_item is called again with the same title, it updates the pending one
+    # Proposing the same title again points to the pending proposal instead of overwriting it
     res3, _ = ai_assistant._execute_tool(
         "propose_agenda_item",
         {"title": title, "description": "Elaborated pit rationale.", "section": "New Business"},
         user,
     )
-    assert res3["ok"] is True
-    assert res3["submission_id"] == sid
-    assert res3.get("updated") is True
+    assert res3["ok"] is False
+    assert str(sid) in res3["error"]
 
     listed, _ = ai_assistant._execute_tool("list_council_submissions", {"status": "pending", "limit": 25}, user)
     matches = [s for s in listed["submissions"] if s["title"] == title]
     assert len(matches) == 1
-    assert matches[0]["description"] == "Elaborated pit rationale."
+    assert matches[0]["description"] == "Deep, dark, and dangerous pit."
 
 
 def test_permit_document_reading_feature_toggle_and_extraction(admin_client, applicant_client):

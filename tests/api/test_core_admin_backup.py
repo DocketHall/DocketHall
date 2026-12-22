@@ -341,6 +341,7 @@ def test_backup_covers_all_persistent_tables_and_columns(admin_client):
         "email_verification_tokens",
         "ai_consumed_confirm_tokens",
         "oidc_states",
+        "subscription_confirm_tokens",
         "rate_limit_hits",
         "login_lockout_state",
     }

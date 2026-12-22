@@ -282,7 +282,9 @@ def test_copy_moves_a_period_one_year_and_leaves_it_off(admin_client):
 
 def test_abandoned_holds_do_not_block_deletion(admin_client, anon_client, stripe_calls):
     map_id, period_id, spots = _setup(admin_client)
-    order = _hold(anon_client, period_id, [spots["1"]]).json()
+    held = _hold(anon_client, period_id, [next(iter(spots.values()))])
+    assert held.status_code == 201, held.text
+    order = held.json()
     assert admin_client.delete(f"/api/calendar/spots/maps/{map_id}").status_code == 409
     anon_client.delete(f"/api/calendar/spots/public/orders/{order['order_number']}")
     assert admin_client.delete(f"/api/calendar/spots/periods/{period_id}").status_code == 200
@@ -356,3 +358,41 @@ def test_a_spot_permit_cannot_be_applied_for_or_renewed_without_a_spot(admin_cli
     # Turning the map off gives the ordinary application back.
     assert admin_client.patch(f"/api/calendar/spots/maps/{map_id}", json={"is_active": False}).status_code == 200
     assert admin_client.post("/api/permits", json=application).status_code == 201
+
+
+def test_buyer_without_an_account_can_attach_a_large_file(admin_client, anon_client, stripe_calls):
+    _, period_id, spots = _setup(admin_client)
+    held = _hold(anon_client, period_id, [next(iter(spots.values()))])
+    assert held.status_code == 201, held.text
+    order = held.json()
+    payload = {
+        "address": "1 Main St", "waiver_accepted": True,
+        "answers": {str(b["id"]): {"color": "red"} for b in order["bookings"]},
+    }
+
+    def send(size):
+        return anon_client.post(
+            f"/api/calendar/spots/public/orders/{order['order_number']}/details",
+            data={"payload": json.dumps(payload)},
+            files={"file": ("proof.pdf", b"%PDF-1.4 " + b"x" * size, "application/pdf")},
+        )
+
+    assert send(5 * 1024 * 1024).status_code == 200
+    assert send(8 * 1024 * 1024 + 1).status_code == 413
+    assert send(10 * 1024 * 1024).status_code == 413
+
+
+def test_assistant_does_not_offer_a_permit_sold_by_spot(admin_client):
+    from fastapi import HTTPException
+
+    from app.ai_assistant.rest_actions import find_permit_choice
+    from app.db import pool
+
+    map_id, _, _ = _setup(admin_client)
+    with pool.connection() as conn:
+        name = conn.execute(
+            "SELECT t.name FROM permit_types t JOIN spot_maps m ON m.permit_type_id = t.id WHERE m.id = %s", (map_id,)
+        ).fetchone()[0]
+    with pytest.raises(HTTPException) as refused:
+        find_permit_choice({"permit_type_name": name})
+    assert refused.value.status_code == 409

@@ -19,7 +19,9 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import { createRoot } from 'react-dom/client';
 import '../app.css';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
-import { formatApiError, signOut } from './core/api.js';
+import { formatApiError } from './core/api.js';
+import { ConfirmDialogHost } from './core/ConfirmDialog.jsx';
+import { expireFieldWork, signOutWithFieldWork } from './core/fieldWork.js';
 import { saveKnownContact } from './core/contactPrefill.js';
 import { safeAppRedirectPath, safeHttpUrl } from './core/safeUrl.js';
 import ServiceIcon from './core/ServiceIcon.jsx';
@@ -259,7 +261,8 @@ function PublicHomePage() {
   const [enabledModules, setEnabledModules] = useState(null);
   const [publicFeatures, setPublicFeatures] = useState({});
   const [serviceCategory, setServiceCategory] = useState('all');
-  const [me, setMe] = useState(null);
+  // undefined until /api/me answers, then the signed-in user or null.
+  const [me, setMe] = useState(undefined);
   const [catalogState, setCatalogState] = useState('loading');
   const [signOutError, setSignOutError] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
@@ -280,6 +283,8 @@ function PublicHomePage() {
   const [homeEditErr, setHomeEditErr] = useState('');
 
   const [verifyBanner, setVerifyBanner] = useState(null);
+  const [verifyToken, setVerifyToken] = useState('');
+  const [verifyBusy, setVerifyBusy] = useState(false);
   const [authModal, setAuthModal] = useState(() => {
     const rawNext = params.get('next') || '/app';
     const nextQs = new URLSearchParams(rawNext.includes('?') ? rawNext.split('?')[1] : '');
@@ -311,6 +316,29 @@ function PublicHomePage() {
     };
   });
 
+  async function confirmEmail() {
+    setVerifyBusy(true);
+    try {
+      const r = await fetch('/api/email-verification/confirm', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
+        body: JSON.stringify({ token: verifyToken }),
+      });
+      const payload = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(formatApiError(payload, 'Email verification link is invalid or expired.'));
+      setVerifyBanner({
+        ok: true,
+        text: `Email address ${payload?.email ? `(${payload.email}) ` : ''}verified successfully.`,
+      });
+    } catch (err) {
+      setVerifyBanner({ ok: false, text: err?.message || 'Email verification link is invalid or expired.' });
+    } finally {
+      setVerifyToken('');
+      setVerifyBusy(false);
+    }
+  }
+
   useEffect(() => {
     const cancelBranding = fetchBrandingWithRetry((b) => {
       setBranding(b);
@@ -320,6 +348,7 @@ function PublicHomePage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((user) => {
         setMe(user);
+        expireFieldWork(user);
         if (user?.email) saveKnownContact({ email: user.email });
         if (user && params.has('next')) {
           const candidate = safeAppRedirectPath(params.get('next'), '');
@@ -336,28 +365,7 @@ function PublicHomePage() {
       nextParams.delete('verify_email');
       const qs = nextParams.toString();
       history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash || ''}`);
-      fetch('/api/email-verification/confirm', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-        body: JSON.stringify({ token: verifyTok }),
-      })
-        .then(async (r) => {
-          const payload = await r.json().catch(() => ({}));
-          if (!r.ok) {
-            throw new Error(formatApiError(payload, 'Email verification link is invalid or expired.'));
-          }
-          setVerifyBanner({
-            ok: true,
-            text: `Email address ${payload?.email ? `(${payload.email}) ` : ''}verified successfully.`,
-          });
-        })
-        .catch((err) => {
-          setVerifyBanner({
-            ok: false,
-            text: err?.message || 'Email verification link is invalid or expired.',
-          });
-        });
+      setVerifyToken(verifyTok);
     }
 
     fetch('/api/modules/public')
@@ -563,10 +571,11 @@ function PublicHomePage() {
         onSignIn={() => openAuth('/app', false, '')}
         onRegister={() => openAuth('/app', true, 'Create an applicant account to submit and track permit applications or complaints.')}
         onSignOut={async () => {
-          if (await signOut()) {
+          const outcome = await signOutWithFieldWork(me);
+          if (outcome === 'signed-out') {
             setMe(null);
             setSignOutError('');
-          } else {
+          } else if (outcome === 'failed') {
             setSignOutError('Sign-out failed. You are still signed in. Please try again.');
           }
         }}
@@ -587,6 +596,53 @@ function PublicHomePage() {
         {routeAnnouncement}
       </div>
       <main id="main-content" ref={mainRef} tabIndex={-1} className="portal-main-flush">
+        {verifyToken && me !== undefined && (
+          <section
+            aria-label="Confirm your email address"
+            style={{
+              maxWidth: 1180,
+              margin: '1rem auto 0',
+              padding: '.75rem 1rem',
+              borderRadius: 8,
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '.75rem',
+              background: '#eff6ff',
+              color: '#1e3a8a',
+              border: '1px solid #93c5fd',
+            }}
+          >
+            <span>
+              {me
+                ? <>Confirm {me.email ? <strong>{me.email}</strong> : 'your email address'} for the account <strong>{me.username}</strong>? Only confirm if this is your account.</>
+                : 'To confirm your email address, sign in to the account you created. If you did not create one, you can ignore the email.'}
+            </span>
+            <span style={{ display: 'flex', gap: '.5rem' }}>
+              {me ? (
+                <button type="button" className="btn sm primary" disabled={verifyBusy} onClick={confirmEmail}>
+                  {verifyBusy ? 'Confirming…' : 'Confirm email address'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn sm primary"
+                  onClick={() => setAuthModal({
+                    open: true,
+                    register: false,
+                    resetToken: '',
+                    nextUrl: `/?verify_email=${encodeURIComponent(verifyToken)}`,
+                    reason: 'Sign in to confirm your email address.',
+                  })}
+                >
+                  Sign in
+                </button>
+              )}
+              <button type="button" className="btn sm" onClick={() => setVerifyToken('')}>Not now</button>
+            </span>
+          </section>
+        )}
         {verifyBanner && (
           <div
             role={verifyBanner.ok ? 'status' : 'alert'}
@@ -1119,6 +1175,7 @@ createRoot(document.getElementById('home-root')).render(
   <React.StrictMode>
     <ErrorBoundary>
       <PublicHomePage />
+      <ConfirmDialogHost />
     </ErrorBoundary>
   </React.StrictMode>,
 );

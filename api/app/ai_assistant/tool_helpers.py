@@ -51,6 +51,20 @@ def _check_public_ai_rate_limit(request: Request, limit: int = 20, window_sec: i
 _SECONDARY_TOOL_ACCESS: dict[str, tuple[str, tuple[str, ...]]] = {
     "push_permit_to_agenda": ("agendas", ("agendas.manage",)),
     "archive_item_to_records": ("records", ("records.manage",)),
+    # The contractor and compliance pages use the permits API, which needs permits.manage.
+    "list_contractor_licenses": ("permits", ("permits.manage",)),
+    "add_contractor_license": ("permits", ("permits.manage",)),
+    "update_contractor_license": ("permits", ("permits.manage",)),
+    "list_compliance_programs": ("permits", ("permits.manage",)),
+    "create_compliance_program": ("permits", ("permits.manage",)),
+    "record_compliance_inspection": ("permits", ("permits.manage",)),
+}
+
+# As in the permits API: staff can read the inspection queue while either feature is on.
+_INSPECTION_TOOL_FEATURES: dict[str, tuple[str, ...]] = {
+    "list_inspections": ("inspections", "field_inspector"),
+    "schedule_inspection": ("inspections",),
+    "update_inspection": ("inspections",),
 }
 
 
@@ -137,6 +151,9 @@ def _check_tool_access(name: str, user: dict) -> str | None:
         return f"The '{mod_id}' module is currently disabled."
     if name == "read_permit_document" and not is_feature_enabled("ai_assistant", "permit_document_reading"):
         return "Permit attachment reading is disabled in Modules -> Ask City Hall (AI)."
+    features = _INSPECTION_TOOL_FEATURES.get(name)
+    if features and not any(is_feature_enabled("permits", f) for f in features):
+        return "Permit inspections are disabled in Modules -> City Permitting."
     if user.get("role") == "public":
         if name not in _PUBLIC_TOOL_NAMES:
             return "This tool is not available on the public portal."
@@ -169,55 +186,45 @@ def _allowed_tools_for_user(user: dict) -> list[dict]:
     ]
 
 
-def _find_active_facility(conn, fname_req: str):
-    """Look up an active reservable facility by exact name or search terms."""
-    fac = conn.execute(
-        "SELECT id, name, daily_fee, hourly_fee, deposit_amount FROM reservable_facilities WHERE is_active = TRUE AND LOWER(name) = LOWER(%s)",
-        (fname_req,),
+def _find_active_facility(conn, name: str):
+    """Look up an active reservable facility by its exact name; a near match could book the wrong place."""
+    return conn.execute(
+        "SELECT id, name, daily_fee, hourly_fee, deposit_amount FROM reservable_facilities "
+        "WHERE is_active = TRUE AND LOWER(trim(name)) = LOWER(trim(%s)) ORDER BY id LIMIT 1",
+        (name,),
     ).fetchone()
-    if not fac:
-        terms = _extract_search_terms(fname_req)
-        if terms:
-            conds = sql.SQL(" AND ").join(sql.SQL("name ILIKE %s") for _ in terms)
-            fac = conn.execute(
-                sql.SQL("SELECT id, name, daily_fee, hourly_fee, deposit_amount FROM reservable_facilities WHERE is_active = TRUE AND ({}) ORDER BY id ASC LIMIT 1").format(conds),
-                tuple(f"%{t}%" for t in terms),
-            ).fetchone()
-    return fac
 
 
 def _find_cms_record(conn, table: str, rec_id, title_match: str, *, has_slug: bool = True):
-    """Find a CMS row (blog_posts, city_notices, city_pages) by ID, exact slug/title, or fuzzy title."""
+    """Find a CMS row (blog_posts, city_notices, city_pages) by ID, or by its exact title or slug.
+
+    An ID that does not exist finds nothing, and a title shared by several records is refused:
+    the assistant must never change a record other than the one that was named.
+    """
     tbl = sql.Identifier(table)
     if rec_id is not None:
         try:
             rid = int(rec_id)
-            row = conn.execute(sql.SQL("SELECT id, title FROM {} WHERE id = %s").format(tbl), (rid,)).fetchone()
-            if row:
-                return row
         except (TypeError, ValueError):
-            pass
+            return None
+        return conn.execute(sql.SQL("SELECT id, title FROM {} WHERE id = %s").format(tbl), (rid,)).fetchone()
     match = (title_match or "").strip()
     if not match:
         return None
-    if has_slug:
-        slug_guess = _slugify(match, "")
-        if slug_guess:
-            row = conn.execute(
-                sql.SQL("SELECT id, title FROM {} WHERE slug = %s ORDER BY id DESC LIMIT 1").format(tbl),
-                (slug_guess,),
-            ).fetchone()
-            if row:
-                return row
-    row = conn.execute(
-        sql.SQL("SELECT id, title FROM {} WHERE LOWER(trim(title)) = LOWER(%s) ORDER BY id DESC LIMIT 1").format(tbl),
+    rows = conn.execute(
+        sql.SQL("SELECT id, title FROM {} WHERE LOWER(trim(title)) = LOWER(%s) ORDER BY id DESC LIMIT 5").format(tbl),
         (match,),
-    ).fetchone()
-    if row:
-        return row
+    ).fetchall()
+    if len(rows) > 1:
+        ids = ", ".join(str(r[0]) for r in rows)
+        raise HTTPException(status_code=409, detail=f"Several records are titled '{match}' (IDs {ids}). Use the ID.")
+    if rows:
+        return rows[0]
+    slug_guess = _slugify(match, "") if has_slug else ""
+    if not slug_guess:
+        return None
     return conn.execute(
-        sql.SQL("SELECT id, title FROM {} WHERE title ILIKE %s ORDER BY id DESC LIMIT 1").format(tbl),
-        (f"%{match}%",),
+        sql.SQL("SELECT id, title FROM {} WHERE slug = %s").format(tbl), (slug_guess,)
     ).fetchone()
 
 

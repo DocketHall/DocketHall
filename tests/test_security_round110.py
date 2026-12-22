@@ -32,7 +32,7 @@ class Round110WorkflowAndGuardTests(unittest.TestCase):
 
         self.assertIn("concurrency:", rel)
         self.assertIn("persist-credentials: false", rel)
-        self.assertIn("pip-audit==2.10.1", rel)
+        self.assertIn("pip install --require-hashes -r api/requirements-dev.txt", rel)
         self.assertIn("verify:\n", rel)
         self.assertIn("needs: verify", rel)
         self.assertNotIn("npm install -g npm@latest", rel)

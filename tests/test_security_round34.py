@@ -6,10 +6,10 @@
 from __future__ import annotations
 
 import ast
-from datetime import date, timedelta
 import pathlib
 import sys
 import unittest
+from unittest.mock import patch
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 APP_ROOT = REPO_ROOT / "api" / "app"
@@ -117,7 +117,7 @@ class TestRound34StripeStateTransitionsAndDemoGuard(unittest.TestCase):
             "Both SELECT FOR UPDATE and UPDATE for reservation and program_registration must guard against cancelled/declined and non-unpaid states",
         )
         self.assertEqual(
-            fn_src.count("payment_status NOT IN ('paid', 'waived', 'rolled_over', 'certified_to_tax')"),
+            fn_src.count("payment_status NOT IN ('paid', 'waived', 'refunded', 'rolled_over', 'certified_to_tax')"),
             2,
             "Both SELECT FOR UPDATE and UPDATE for municipal_bills must exclude terminal statuses",
         )
@@ -155,14 +155,10 @@ class TestRound34AIToolValidationParity(unittest.TestCase):
         )
         self.assertEqual(fn_src.count('amt = f"{amt_val:.2f}"'), 2)
 
-    def test_record_compliance_inspection_validates_result_static(self):
-        src, tree = _parse_file("ai_tools_ext/exec_civic.py")
-        fn = _find_func(tree, "execute_civic_ext_tool")
-        fn_src = ast.get_source_segment(src, fn) or ""
-        self.assertIn('if res not in ("passed", "failed", "conditional"):', fn_src)
-        self.assertIn("next_inspection_date = %s", fn_src)
-        self.assertIn("non_compliant", fn_src)
-        self.assertIn("_add_months(insp_d, cycle_months)", fn_src)
+    def test_record_compliance_inspection_uses_the_rest_function(self):
+        src, tree = _parse_file("ai_assistant/rest_actions.py")
+        fn_src = ast.get_source_segment(src, _find_func(tree, "_record_compliance_inspection")) or ""
+        self.assertIn("record_compliance_inspection(", fn_src)
 
     @unittest.skipUnless(_HAS_API_DEPS, "API dependencies (psycopg/fastapi) not installed in host Python")
     def test_bill_and_citation_ai_tools_reject_invalid_amounts(self):
@@ -189,56 +185,19 @@ class TestRound34AIToolValidationParity(unittest.TestCase):
                     self.assertIsNone(action)
 
     @unittest.skipUnless(_HAS_API_DEPS, "API dependencies (psycopg/fastapi) not installed in host Python")
-    def test_record_compliance_inspection_validates_result_and_updates_status(self):
+    def test_record_compliance_inspection_rejects_an_unknown_result(self):
         if str(API_ROOT) not in sys.path:
             sys.path.insert(0, str(API_ROOT))
-        from app.ai_tools_ext.exec_civic import execute_civic_ext_tool
+        from app.ai_assistant import rest_actions
+        from app.permits import compliance
 
-        class _FakeResult:
-            def __init__(self, row):
-                self._row = row
-
-            def fetchone(self):
-                return self._row
-
-        class _FakeConn:
-            def __init__(self):
-                self.queries = []
-
-            def execute(self, q, params=()):
-                self.queries.append((q, params))
-                if q.startswith("SELECT cycle_months"):
-                    return _FakeResult((12, "", "active"))
-                if q.startswith("UPDATE recurring_compliance_programs"):
-                    return _FakeResult((7, "Rental Housing", "123 Main St"))
-                return _FakeResult(None)
-
-        # Invalid result rejected without hitting DB
-        bad_conn = _FakeConn()
-        res_bad, act_bad = execute_civic_ext_tool(
-            bad_conn,
-            "record_compliance_inspection",
-            {"program_id": 7, "result": "bogus_status"},
-            {"id": 1, "role": "admin"},
-            "admin",
-        )
-        self.assertFalse(res_bad["ok"])
-        self.assertIsNone(act_bad)
-        self.assertEqual(bad_conn.queries, [])
-
-        # Failed result sets status=non_compliant and next_inspection_date=+30 days
-        fail_conn = _FakeConn()
-        res_fail, act_fail = execute_civic_ext_tool(
-            fail_conn,
-            "record_compliance_inspection",
-            {"program_id": 7, "result": "failed", "notes": "Missing smoke detector"},
-            {"id": 1, "role": "admin"},
-            "admin",
-        )
-        self.assertTrue(res_fail["ok"])
-        self.assertEqual(res_fail["status"], "non_compliant")
-        self.assertEqual(res_fail["next_inspection_date"], (date.today() + timedelta(days=30)).isoformat())
-        self.assertIsNotNone(act_fail)
+        with patch.object(compliance, "pool") as fake_pool:
+            res, action = rest_actions.run_rest_action(
+                "record_compliance_inspection", {"program_id": 7, "result": "bogus_status"}, {"id": 1, "username": "admin"}
+            )
+        self.assertFalse(res["ok"])
+        self.assertIsNone(action)
+        fake_pool.connection.assert_not_called()
 
 
 class TestRound34ConsistencyAndResourceBounds(unittest.TestCase):

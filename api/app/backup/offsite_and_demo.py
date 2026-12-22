@@ -524,7 +524,10 @@ def run_retention_policies(actor_username: str = "system", force: bool = False) 
 
 
 @router.post("/run-offsite")
-def trigger_offsite_backup(user: dict = Depends(require_infra_admin)):
+def trigger_offsite_backup(
+    user: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+):
     require_not_demo_mode("Running offsite backups")
     try:
         res = run_scheduled_offsite_backup(actor_username=user["username"], force=True)

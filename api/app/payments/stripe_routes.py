@@ -259,7 +259,7 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
         prev = conn.execute(
             "SELECT fee_amount FROM permits "
             "WHERE id = %s AND payment_status = 'unpaid' "
-            "AND status NOT IN ('denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
+            "AND status NOT IN ('draft', 'denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
             "FOR UPDATE",
             (item_id,),
         ).fetchone()
@@ -281,20 +281,19 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
             row = conn.execute(
                 "UPDATE permits SET payment_status = 'paid', updated_at = now() "
                 "WHERE id = %s AND payment_status = 'unpaid' "
-                "AND status NOT IN ('denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
+                "AND status NOT IN ('draft', 'denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
                 "RETURNING permit_number",
                 (item_id,),
             ).fetchone()
             if row:
-                if not has_fee_entries and bal_cents > 0 and recorded_cents > bal_cents:
+                if not has_fee_entries and bal_cents > 0:
                     conn.execute(
                         "INSERT INTO permit_fee_entries "
                         "(permit_id, entry_type, description, amount_cents, recorded_by, status, paid_at) "
                         "VALUES (%s, 'fee', 'Assessed permit fee', %s, 'system', 'paid', now())",
                         (item_id, bal_cents),
                     )
-                    has_fee_entries = True
-                if has_fee_entries and recorded_cents > 0:
+                if recorded_cents > 0:
                     conn.execute(
                         "INSERT INTO permit_fee_entries "
                         "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
@@ -318,7 +317,7 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
             row = conn.execute(
                 "UPDATE permits SET updated_at = now() "
                 "WHERE id = %s AND payment_status = 'unpaid' "
-                "AND status NOT IN ('denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
+                "AND status NOT IN ('draft', 'denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed') "
                 "RETURNING permit_number",
                 (item_id,),
             ).fetchone()
@@ -402,7 +401,7 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
     elif item_type == "bill":
         prev = conn.execute(
             "SELECT amount_due, amount_paid FROM municipal_bills "
-            "WHERE id = %s AND payment_status NOT IN ('paid', 'waived', 'rolled_over', 'certified_to_tax') "
+            "WHERE id = %s AND payment_status NOT IN ('paid', 'waived', 'refunded', 'rolled_over', 'certified_to_tax') "
             "FOR UPDATE",
             (item_id,),
         ).fetchone()
@@ -421,7 +420,7 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
             "UPDATE municipal_bills SET payment_status = %s, amount_paid = %s, "
             "paid_at = CASE WHEN %s = 'paid' THEN COALESCE(paid_at, now()) ELSE paid_at END, "
             "payment_method = 'stripe', payment_ref = %s, updated_at = now() "
-            "WHERE id = %s AND payment_status NOT IN ('paid', 'waived', 'rolled_over', 'certified_to_tax') "
+            "WHERE id = %s AND payment_status NOT IN ('paid', 'waived', 'refunded', 'rolled_over', 'certified_to_tax') "
             "RETURNING reference_number, bill_type, account_number",
             (next_status, f"${new_paid_cents / 100:.2f}", next_status, session_id, item_id),
         ).fetchone()
@@ -459,6 +458,10 @@ def _hold_unapplied_payment(
         reference, status, _, _, _ = _load_payable_item(conn, item_type, item_id)
     except HTTPException:
         reference, status = "", "no longer on file"
+    if not reason and item_type == "permit":
+        draft = conn.execute("SELECT 1 FROM permits WHERE id = %s AND status = 'draft'", (item_id,)).fetchone()
+        if draft:
+            reason = "permit application has not been submitted"
     reason = reason or f"{item_type.replace('_', ' ')} is {status}"
     bill_type = ""
     if item_type == "bill":
@@ -634,6 +637,8 @@ def create_checkout_session(
                 raise HTTPException(status_code=400, detail="This permit fee has been waived")
             if row[5] != "unpaid":
                 raise HTTPException(status_code=400, detail=f"Cannot pay a permit with payment status '{row[5]}'")
+            if (row[7] or "").strip().lower() == "draft":
+                raise HTTPException(status_code=400, detail="Submit this permit application before paying its fee")
             if (row[7] or "").strip().lower() in _TERMINAL_PERMIT_STATUSES:
                 raise HTTPException(status_code=400, detail=f"Cannot pay a {row[7]} permit")
             cents = _compute_permit_balance_cents(conn, body.item_id, row[4])

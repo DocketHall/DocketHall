@@ -105,6 +105,7 @@ services:
       DAILY_DIGEST_ENABLED: "${DAILY_DIGEST_ENABLED:-true}"
       PLATFORM_SUPPORT_USERNAME: "${PLATFORM_SUPPORT_USERNAME:-}"
       PLATFORM_SUPPORT_PASSWORD_FILE: "${PLATFORM_SUPPORT_PASSWORD_FILE:-/run/secrets/platform_support_password}"
+      PLATFORM_SUPPORT_TOTP_SECRET_FILE: /run/secrets/platform_support_totp_secret
       # Object storage: "s3" (SeaweedFS default) or "local" (uses LOCAL_RECORDS_DIR)
       STORAGE_BACKEND: "${STORAGE_BACKEND:-s3}"
       S3_ENDPOINT: seaweedfs:8333
@@ -125,13 +126,16 @@ services:
       - smtp_password
       - gemini_api_key
       - platform_support_password
+      - platform_support_totp_secret
     volumes:
       - records_data:/data/records
       - ${CIVICDESK_UPGRADE_SOURCE:-upgrade_data}:/upgrade
+      # Counts toward the memory limit below. Uploads in progress go to the records volume instead.
       - type: tmpfs
         target: /tmp
         tmpfs:
           mode: 01777
+          size: 268435456
     cap_drop: [ALL]
     read_only: true
     networks: [frontend, backend]
@@ -277,3 +281,6 @@ secrets:
   platform_support_password:
     external: true
     name: ${CIVICDESK_SECRET_PREFIX:-}platform_support_password
+  platform_support_totp_secret:
+    external: true
+    name: ${CIVICDESK_SECRET_PREFIX:-}platform_support_totp_secret

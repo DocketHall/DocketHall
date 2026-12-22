@@ -207,6 +207,8 @@ def _send_single_delivery(
         "X-DocketHall-Timestamp": ts,
     }
     if secret:
+        # Receivers should verify V2, which signs the time as well, and refuse old timestamps so a captured
+        # delivery cannot be sent again. The first header covers only the body; it stays for existing receivers.
         sig = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
         headers["X-DocketHall-Signature"] = f"sha256={sig}"
         ts_sig = hmac.new(
@@ -449,6 +451,7 @@ def delete_webhook(
 def test_webhook(
     webhook_id: int,
     admin: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
 ):
     require_not_demo_mode("Testing webhooks")
     with pool.connection() as conn:

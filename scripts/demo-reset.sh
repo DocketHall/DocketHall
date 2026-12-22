@@ -23,27 +23,21 @@ CODE_UPDATED=0
 # Move the checkout to the newest verified code. Unverified code is never used;
 # any problem here only means the reset continues on the code already installed.
 update_checkout() {
-  local target="origin/main" release_tag
+  local target="refs/remotes/origin/main"
   # shellcheck source=scripts/release-tag.sh
   . "$ROOT/scripts/release-tag.sh"
   if ! fetch_branch_and_release_tags main; then
     echo "WARNING: git fetch failed; continuing with existing code" >&2
     return 0
   fi
-  if [ -d /etc/civicdesk/gnupg ]; then
-    export GNUPGHOME=/etc/civicdesk/gnupg
-  fi
   if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
-    if ! gpg --batch --list-keys --with-colons 2>/dev/null | grep -q '^pub:'; then
-      echo "WARNING: no GPG release signing keys are imported in ${GNUPGHOME:-~/.gnupg}; continuing with existing code" >&2
+    if ! use_installed_release_key; then
+      echo "WARNING: the release signing key could not be loaded from the installed version; continuing with existing code" >&2
       return 0
     fi
-    if ! git verify-commit "$target"; then
-      if ! release_tag="$(newest_signed_release_tag)"; then
-        echo "WARNING: ${target} is not signed with a release key and no newer signed release exists; continuing with existing code" >&2
-        return 0
-      fi
-      target="refs/tags/${release_tag}"
+    if ! target="$(verified_release_ref main HEAD)"; then
+      echo "WARNING: origin/main is not signed with the release key and no newer signed release exists; continuing with existing code" >&2
+      return 0
     fi
   fi
   if [ "$(git rev-parse HEAD)" = "$(git rev-parse "${target}^{commit}")" ]; then

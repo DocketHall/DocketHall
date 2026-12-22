@@ -107,7 +107,7 @@ COMMUNICATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     ),
     (
         "city_form_submissions",
-        ["id", "form_id", "submitter_name", "submitter_email", "responses", "status", "staff_notes", "created_at"],
+        ["id", "form_id", "submitter_name", "submitter_email", "responses", "status", "staff_notes", "created_at", "voter_user_key", "voter_email_key"],
         {"responses"},
         True,
     ),

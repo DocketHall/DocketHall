@@ -15,6 +15,8 @@
 
 """Postgres connection pool with schema-per-tenant search_path isolation."""
 from contextlib import contextmanager
+import hashlib
+import hmac
 import logging
 import os
 import time
@@ -34,6 +36,84 @@ def _read_secret(path_env: str, fallback_env: str) -> str:
     return os.environ.get(fallback_env, "")
 
 
+# The login the application works as. It owns the application's tables but is not a superuser.
+APP_ROLE = "dockethall_app"
+_use_app_role = False
+
+
+def _app_role_password() -> str:
+    """Derived from the configured password, so there is no second secret to create or rotate."""
+    configured = _read_secret("POSTGRES_PASSWORD_FILE", "POSTGRES_PASSWORD")
+    return hmac.new(configured.encode("utf-8"), b"dockethall-app-role-v1", hashlib.sha256).hexdigest()
+
+
+def _pool_conninfo() -> str:
+    if not _use_app_role:
+        return conninfo()
+    return psycopg.conninfo.make_conninfo(conninfo(), user=APP_ROLE, password=_app_role_password())
+
+
+# Everything the application creates, in the public schema and each tenant's schema.
+_OWNERSHIP_SQL = """
+SELECT format('ALTER SCHEMA %%I OWNER TO %%I', n.nspname, %(role)s::text)
+  FROM pg_namespace n
+ WHERE (n.nspname = 'public' OR n.nspname LIKE 'tenant\\_%%') AND pg_get_userbyid(n.nspowner) <> %(role)s::text
+UNION ALL
+SELECT format('ALTER %%s %%I.%%I OWNER TO %%I',
+              CASE c.relkind WHEN 'S' THEN 'SEQUENCE' WHEN 'v' THEN 'VIEW'
+                             WHEN 'm' THEN 'MATERIALIZED VIEW' ELSE 'TABLE' END,
+              n.nspname, c.relname, %(role)s::text)
+  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+ WHERE (n.nspname = 'public' OR n.nspname LIKE 'tenant\\_%%')
+   AND c.relkind IN ('r', 'p', 'v', 'm', 'S') AND pg_get_userbyid(c.relowner) <> %(role)s::text
+   -- A serial column's sequence follows its table.
+   AND NOT EXISTS (SELECT 1 FROM pg_depend d
+                    WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype IN ('a', 'i', 'e')
+                      AND (c.relkind = 'S' OR d.deptype = 'e'))
+UNION ALL
+SELECT format('ALTER ROUTINE %%s OWNER TO %%I', p.oid::regprocedure, %(role)s::text)
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+ WHERE (n.nspname = 'public' OR n.nspname LIKE 'tenant\\_%%') AND pg_get_userbyid(p.proowner) <> %(role)s::text
+   AND NOT EXISTS (SELECT 1 FROM pg_depend d
+                    WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')
+"""
+
+
+def _prepare_app_role() -> None:
+    """Create or refresh the restricted login, then switch the pool to it.
+
+    The official Postgres image makes POSTGRES_USER a superuser. Running at every start also covers
+    a database restored from a dump, whose objects belong to that superuser. When the configured
+    login is not a superuser (a managed database), it is used as it is.
+    """
+    global _use_app_role
+    _use_app_role = False
+    if os.environ.get("POSTGRES_USE_APP_ROLE", "true").strip().lower() in ("0", "false", "no"):
+        return
+    with psycopg.connect(conninfo()) as conn:
+        if not conn.execute("SELECT rolsuper FROM pg_roles WHERE rolname = current_user").fetchone()[0]:
+            return
+        conn.execute("SET LOCAL statement_timeout = 0")
+        conn.execute("SELECT pg_advisory_xact_lock(hashtext('dockethall_app_role'))")
+        role = sql.Identifier(APP_ROLE)
+        if not conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (APP_ROLE,)).fetchone():
+            conn.execute(sql.SQL("CREATE ROLE {}").format(role))
+        conn.execute(
+            sql.SQL(
+                "ALTER ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD {}"
+            ).format(role, sql.Literal(_app_role_password()))
+        )
+        # CREATE lets it add a schema for each new tenant.
+        conn.execute(
+            sql.SQL("GRANT CONNECT, CREATE, TEMPORARY ON DATABASE {} TO {}").format(
+                sql.Identifier(conn.info.dbname), role
+            )
+        )
+        for (statement,) in conn.execute(_OWNERSHIP_SQL, {"role": APP_ROLE}).fetchall():
+            conn.execute(statement)
+    _use_app_role = True
+
+
 def conninfo() -> str:
     stmt_timeout_ms = int(os.environ.get("DB_STATEMENT_TIMEOUT_MS", "30000"))
     return psycopg.conninfo.make_conninfo(
@@ -47,7 +127,7 @@ def conninfo() -> str:
 
 
 _raw_pool = ConnectionPool(
-    conninfo(),
+    _pool_conninfo,
     min_size=int(os.environ.get("DB_POOL_MIN_SIZE", "1")),
     max_size=int(os.environ.get("DB_POOL_MAX_SIZE", "10")),
     timeout=float(os.environ.get("DB_POOL_TIMEOUT", "10.0")),
@@ -124,6 +204,13 @@ def open_pool(timeout_s: int = 60) -> None:
     deadline = time.monotonic() + timeout_s
     while True:
         try:
+            try:
+                _prepare_app_role()
+            except psycopg.OperationalError:
+                raise  # not up yet
+            except psycopg.Error:
+                # Keep the site running on the configured login, as before this role existed.
+                logger.exception("Could not prepare the restricted database login; using the configured one")
             _raw_pool.open(wait=True, timeout=5)
             return
         except Exception:

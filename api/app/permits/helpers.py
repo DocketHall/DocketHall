@@ -26,7 +26,7 @@ from fastapi import HTTPException, Request
 from psycopg import sql
 
 from ..audit import record_audit
-from ..auth import has_permission
+from ..auth import effective_permissions, has_permission
 from ..civic_time import city_today
 from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
@@ -316,7 +316,7 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "permit_id": w[1],
             "step_name": w[2],
             "department": w[3],
-            "assigned_to": w[4],
+            "assigned_to": w[4] if include_internal else "",
             "status": w[5],
             "notes": w[6] if include_internal else "",
             "completed_at": w[7].isoformat() if w[7] else None,
@@ -398,8 +398,8 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "amount_cents": fe[4],
             "payment_method": fe[5] or "",
             "reference_number": fe[6] or "",
-            "recorded_by": fe[7] or "",
-            "notes": fe[8] or "",
+            "recorded_by": (fe[7] or "") if include_internal else "",
+            "notes": (fe[8] or "") if include_internal else "",
             "category": fe[9] or "other",
             "status": fe[10] or "unpaid",
             "invoice_ref": fe[11] or "",
@@ -479,7 +479,7 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "payment_status": r[23],
             "review_notes": r[24],
             "reviewed_by": r[25] if include_internal else "",
-            "assigned_to": r[26],
+            "assigned_to": r[26] if include_internal else "",
             "created_at": r[27].isoformat() if r[27] else None,
             "updated_at": r[28].isoformat() if r[28] else None,
             "issued_at": r[29].isoformat() if r[29] else None,
@@ -489,12 +489,13 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "renewed_from_id": r[33],
             "project_name": r[34] or "",
             "custom_data": dict(r[35]) if isinstance(r[35], dict) else {},
-            "planning_data": dict(r[36]) if len(r) > 36 and isinstance(r[36], dict) else {},
+            "planning_data": _visible_planning_data(r[36] if len(r) > 36 else None, include_internal),
             "contractor_id": r[37] if len(r) > 37 else None,
             "as_built_status": (r[38] if len(r) > 38 and r[38] else "not_required"),
             "as_built_approved_by": (r[39] if len(r) > 39 and r[39] else ""),
             "as_built_approved_at": r[40].isoformat() if len(r) > 40 and r[40] else None,
-            "assessment_final_date": r[41].isoformat() if len(r) > 41 and r[41] else None,
+            "parcel_verified": bool(len(r) > 41 and r[41]),
+            "assessment_final_date": r[42].isoformat() if len(r) > 42 and r[42] else None,
             "requires_as_built": bool(t_info.get("requires_as_built", False)),
             "as_built_requirements_text": t_info.get("as_built_requirements_text", ""),
             "as_built_approver_role": t_info.get("as_built_approver_role", "city_engineer"),
@@ -511,6 +512,15 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "watchers": watchers_by_permit.get(r[0], []) if include_internal else [],
         })
     return out
+
+
+def _visible_planning_data(raw: Any, include_internal: bool) -> dict:
+    """Planning data for the reader. Neighbors' details and agenda bookkeeping are for staff only."""
+    data = dict(raw) if isinstance(raw, dict) else {}
+    if not include_internal:
+        for key in ("abutting_owners", "agenda_backlog_id"):
+            data.pop(key, None)
+    return data
 
 
 def _compute_statutory_clock(planning_data: dict | None, status: str = "") -> dict:
@@ -591,7 +601,8 @@ _PERMIT_COLS = (
     "accepted_terms, status, fee_amount, payment_status, review_notes, reviewed_by, "
     "assigned_to, created_at, updated_at, issued_at, closed_at, expires_at, "
     "permit_kind, renewed_from_id, project_name, custom_data, planning_data, contractor_id, "
-    "as_built_status, as_built_approved_by, as_built_approved_at, assessment_final_date"
+    "as_built_status, as_built_approved_by, as_built_approved_at, parcel_verified_by, "
+    "assessment_final_date"
 )
 
 
@@ -752,7 +763,8 @@ def _resolve_contractor_link(
     contractor_name: str,
     contractor_license: str,
 ) -> tuple[int | None, str, str]:
-    """Resolve contractor_id and auto-populate name/license from contractor_licenses when matched."""
+    """Resolve contractor_id. A matched registration supplies the name and license, so a permit always
+    shows the contractor whose license and insurance are checked."""
     name = (contractor_name or "").strip()
     lic = (contractor_license or "").strip()
     if contractor_id is not None:
@@ -762,14 +774,14 @@ def _resolve_contractor_link(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=400, detail="Selected contractor registration not found")
-        return row[0], name or (row[1] or "").strip(), lic or (row[2] or "").strip()
+        return row[0], (row[1] or "").strip() or name, (row[2] or "").strip() or lic
     if lic:
         row = conn.execute(
             "SELECT id, business_name, license_number FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)",
             (lic,),
         ).fetchone()
         if row:
-            return row[0], name or (row[1] or "").strip(), (row[2] or "").strip() or lic
+            return row[0], (row[1] or "").strip() or name, (row[2] or "").strip() or lic
     return None, name, lic
 
 
@@ -857,15 +869,106 @@ def _sync_contractor_active_coi(conn, contractor_id: int) -> None:
 # ------------------------------------------------------------------ itemized fee ledger, escrow & receipts
 
 def _resolve_applicant_email(conn, permit: dict) -> str:
-    em = (permit.get("applicant_email") or "").strip()
-    if em and "@" in em:
-        return em
-    uid = permit.get("applicant_user_id")
-    if uid:
-        row = conn.execute("SELECT email FROM users WHERE id = %s", (uid,)).fetchone()
-        if row and row[0] and "@" in row[0]:
-            return row[0].strip()
-    return ""
+    """Address for notices to the applicant, or "" when there is none that may be used.
+
+    An address typed by an applicant is unproven, so notices go to the verified address of the
+    applicant's account. An address entered by staff is used as entered.
+    """
+    typed = (permit.get("applicant_email") or "").strip()
+    row = conn.execute(
+        "SELECT p.applicant_email_set_by, p.applicant_user_id, p.applicant_username, "
+        "u.email, COALESCE(u.email_verified, FALSE), u.role, u.permissions "
+        "FROM permits p LEFT JOIN users u ON u.id = p.applicant_user_id WHERE p.id = %s",
+        (permit["id"],),
+    ).fetchone()
+    if not row:
+        return ""
+    set_by, user_id, username, account_email, verified, role, grants = row
+    is_staff = bool(role) and has_permission(
+        {"permissions": effective_permissions(role, grants if isinstance(grants, list) else None)}, "permits.manage"
+    )
+    # Imported records have no applicant account at all.
+    entered_by_staff = bool(set_by) or is_staff or (user_id is None and not username)
+    account = (account_email or "").strip() if verified or is_staff else ""
+    email = (typed if entered_by_staff else "") or account
+    return email if "@" in email else ""
+
+
+def _applicant_notice_allowed(email: str) -> bool:
+    """Limit the notices an applicant's own actions can send to one address."""
+    from ..rate_limit import is_rate_limiting_enabled, rate_limiter
+    from ..tenancy import get_current_tenant_slug
+
+    if not is_rate_limiting_enabled():
+        return True
+    tenant = (get_current_tenant_slug() or "default").lower().strip()
+    allowed, _, _ = rate_limiter.check("permit_applicant_email", f"{tenant}:{email.strip().lower()}", 10, 3600)
+    return allowed
+
+
+_AS_BUILT_ROLE_LABELS = {
+    "building_inspector": "Building Inspector",
+    "city_engineer": "City Engineer",
+    "zoning_admin": "Zoning Admin",
+    "clerk": "clerk",
+}
+
+
+def _as_built_approver_filter(approver_role: str) -> tuple[str, tuple]:
+    """SQL condition and parameters selecting the staff who hold an as-built approver role."""
+    key = (approver_role or "city_engineer").strip().lower()
+    return (
+        "(LOWER(title) LIKE %s OR (%s = 'clerk' AND role IN ('admin', 'admin_staff')))",
+        (f"%{key.replace('_', ' ')}%", key),
+    )
+
+
+def _require_as_built_approver(conn, permit: dict, user: dict) -> None:
+    """Only the permit type's as-built approver, or an administrator, may decide on the drawing."""
+    if user.get("role") == "admin":
+        return
+    role = permit.get("as_built_approver_role") or "city_engineer"
+    condition, params = _as_built_approver_filter(role)
+    if not conn.execute(f"SELECT 1 FROM users WHERE id = %s AND is_active = TRUE AND {condition}", (user["id"], *params)).fetchone():
+        raise HTTPException(
+            status_code=403,
+            detail=f"As-built drawings for this permit type are reviewed by the {_AS_BUILT_ROLE_LABELS.get(role, role)} or an administrator",
+        )
+
+
+def _permit_payment_received(conn, permit: dict) -> bool:
+    """True once any money has been recorded for the permit."""
+    if permit.get("payment_status") == "paid":
+        return True
+    return bool(
+        conn.execute(
+            "SELECT 1 FROM permit_fee_entries WHERE permit_id = %s "
+            "AND (entry_type IN ('payment', 'refund', 'escrow_deposit') OR (entry_type = 'fee' AND status = 'paid')) LIMIT 1",
+            (permit["id"],),
+        ).fetchone()
+    )
+
+
+def _carry_draft_payment(conn, permit_id: int, recorded_by: str, *, replaces_quote: bool) -> bool:
+    """Keep money recorded on a draft when it is submitted, so the applicant is billed only the difference.
+
+    `replaces_quote` is set when the permit type's own fees are about to be added in place of the quote.
+    """
+    paid = conn.execute("SELECT 1 FROM permits WHERE id = %s AND payment_status = 'paid'", (permit_id,)).fetchone()
+    added = bool(paid) and _ensure_quoted_fee_entry(conn, permit_id, recorded_by)
+    if replaces_quote:
+        conn.execute(
+            "DELETE FROM permit_fee_entries WHERE permit_id = %s AND entry_type = 'fee' AND description = %s",
+            (permit_id, QUOTED_FEE_DESCRIPTION),
+        )
+    if added:
+        conn.execute(
+            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+            "SELECT id, 'Payment Carried Over', %s, 'Marked paid at ' || fee_amount || ' before submission. "
+            "Confirm the amount received before issuing.' FROM permits WHERE id = %s",
+            (recorded_by, permit_id),
+        )
+    return added
 
 
 def _notify_permit_staff(
@@ -1096,6 +1199,9 @@ def _with_quoted_fee(entries: list[dict], fee_amount: str, payment_status: str) 
     return [*entries, {"entry_type": "fee", "amount_cents": cents, "status": status}]
 
 
+QUOTED_FEE_DESCRIPTION = "Assessed permit fee"
+
+
 def _ensure_quoted_fee_entry(conn, permit_id: int, recorded_by: str) -> bool:
     """Move a quoted `permits.fee_amount` into the ledger before any payment, waiver, or escrow entry.
 
@@ -1117,8 +1223,8 @@ def _ensure_quoted_fee_entry(conn, permit_id: int, recorded_by: str) -> bool:
     conn.execute(
         "INSERT INTO permit_fee_entries "
         "(permit_id, entry_type, category, description, amount_cents, status, recorded_by, paid_at) "
-        "VALUES (%s, 'fee', 'base_permit', 'Assessed permit fee', %s, %s, %s, CASE WHEN %s = 'paid' THEN now() ELSE NULL END)",
-        (permit_id, cents, status, recorded_by, status),
+        "VALUES (%s, 'fee', 'base_permit', %s, %s, %s, %s, CASE WHEN %s = 'paid' THEN now() ELSE NULL END)",
+        (permit_id, QUOTED_FEE_DESCRIPTION, cents, status, recorded_by, status),
     )
     if status == "paid" and not row[3]:
         conn.execute(
@@ -1260,6 +1366,7 @@ def apply_permit_status_change(
             "closed_at = CASE WHEN %s THEN COALESCE(closed_at, now()) ELSE closed_at END, "
             "expires_at = COALESCE(%s::date, expires_at), "
             "review_notes = COALESCE(%s, review_notes), "
+            "parcel_verified_by = CASE WHEN %s AND parcel_verified_by = '' THEN %s ELSE parcel_verified_by END, "
             "reviewed_by = %s, updated_at = now() WHERE id = %s",
             (
                 new_status,
@@ -1267,6 +1374,8 @@ def apply_permit_status_change(
                 changed and new_status == "closed",
                 new_exp,
                 notes,
+                changed and new_status in ("approved", "issued"),
+                user["username"],
                 user["username"],
                 permit_id,
             ),

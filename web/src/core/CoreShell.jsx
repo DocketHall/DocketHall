@@ -16,7 +16,8 @@
  */
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ROLE_LABELS, api, downloadBackupArchive, hasPermission, signOut, todayIso } from './api.js';
+import { ROLE_LABELS, api, downloadBackupArchive, hasPermission, todayIso } from './api.js';
+import { expireFieldWork, signOutWithFieldWork } from './fieldWork.js';
 import { APP_NAVIGATED_EVENT } from './useUrlTab.js';
 import { saveKnownContact } from './contactPrefill.js';
 import { loadEnabledFrontendModules } from './registry.js';
@@ -262,6 +263,7 @@ export default function CoreShell() {
         api('/api/branding').catch(() => ({ city_title: '', has_city_logo: false })),
       ]);
       setMe(user);
+      expireFieldWork(user);
       const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(' ');
       if (fullName || user?.email) saveKnownContact({ name: fullName, email: user?.email || '' });
       if (user?.session_expires_at) setSessionExpiresAt(user.session_expires_at);
@@ -709,8 +711,9 @@ export default function CoreShell() {
             type="button"
             className="btn sm"
             onClick={async () => {
-              if (await signOut()) location.replace('/');
-              else showToast('Sign-out failed. You are still signed in. Please try again.', 'error');
+              const outcome = await signOutWithFieldWork(me);
+              if (outcome === 'signed-out') location.replace('/');
+              else if (outcome === 'failed') showToast('Sign-out failed. You are still signed in. Please try again.', 'error');
             }}
           >
             Sign out

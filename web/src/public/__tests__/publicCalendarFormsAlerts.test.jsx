@@ -64,6 +64,18 @@ describe('CalendarPublicTab', () => {
     expect(screen.queryByRole('button', { name: /Pay Rental Fee/ })).toBeNull();
   });
 
+  it('confirms a held program spot only when asked', async () => {
+    history.replaceState(null, '', '/?program=4&confirm_registration=tok');
+    routes['/api/calendar/programs/4/register'] = reply({ registration_number: 'REG-1', program_title: 'Camp', status: 'confirmed' }, 201);
+    render(<CalendarPublicTab />);
+    const button = await screen.findByRole('button', { name: 'Confirm My Spot' });
+    expect(requests('/api/calendar/programs/4/register')).toEqual([]);
+    fireEvent.click(button);
+    expect(await screen.findByText('REG-1: your spot in Camp is confirmed.')).toBeInTheDocument();
+    expect(JSON.parse(requests('/api/calendar/programs/4/register')[0][1].body)).toEqual({ confirm_token: 'tok' });
+    expect(location.search).toBe('');
+  });
+
   it('explains a rejected request in words', async () => {
     routes['/api/calendar/reservations/public'] = validation;
     render(<CalendarPublicTab />);
@@ -72,6 +84,15 @@ describe('CalendarPublicTab', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Field required');
     expect(alert).not.toHaveTextContent('[object Object]');
+  });
+
+  it('tells the resident to open the emailed link before the request counts', async () => {
+    routes['/api/calendar/reservations/public'] = reply({ reservation_number: 'RES-1', facility_name: 'Hall', event_date: '2099-02-03', needs_email_confirmation: true }, 201);
+    render(<CalendarPublicTab />);
+    const email = await screen.findByLabelText('Email');
+    fireEvent.change(email, { target: { value: 'resident@example.com' } });
+    fireEvent.submit(email.closest('form'));
+    expect(await screen.findByText(/We sent an email to resident@example.com/)).toHaveTextContent('The date is not held for you until then.');
   });
 
   it('says when the calendar cannot be loaded', async () => {
@@ -106,6 +127,20 @@ describe('FormsPublicTab', () => {
     routes['/api/forms/public'] = reply([poll]);
     render(<FormsPublicTab initialItemId="1" />);
     expect(await screen.findByRole('heading', { name: 'Build a new park?' })).toBeInTheDocument();
+  });
+
+  it('labels informal polls and asks for sign-in on the others', async () => {
+    routes['/api/forms/public'] = reply([poll, { ...poll, id: 3, title: 'Budget poll', allow_anonymous: false }]);
+    const { unmount } = render(<FormsPublicTab initialItemId="1" />);
+    expect(await screen.findByText(/This is an informal poll/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Submit Vote' })).toBeEnabled();
+    unmount();
+    const second = render(<FormsPublicTab initialItemId="3" />);
+    expect(await screen.findByText(/Each person can vote once\. Sign in/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Submit Vote' })).toBeDisabled();
+    second.unmount();
+    render(<FormsPublicTab me={{ username: 'resident' }} initialItemId="3" />);
+    expect(await screen.findByRole('button', { name: 'Submit Vote' })).toBeEnabled();
   });
 
   it('submits once and then puts the form away', async () => {

@@ -134,6 +134,12 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
 
   const subTotal = subData.total ?? (subData.subscribers || []).length;
 
+  const smtpNeedsPassword = Boolean(emailCfg?.has_password) && (
+    (smtpHost.trim() || 'smtp.gmail.com').toLowerCase() !== (emailCfg.smtp_host || 'smtp.gmail.com').toLowerCase()
+    || (Number(smtpPort) || 587) !== Number(emailCfg.smtp_port || 587)
+    || smtpUsername.trim() !== (emailCfg.smtp_username || '')
+  );
+
   async function loadMoreSubscribers() {
     setLoadingSubs(true);
     try {
@@ -391,7 +397,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
               <input id="o365-sec" type="password" autoComplete="off" value={o365Secret} onChange={(e) => setO365Secret(e.target.value)} />
             </div>
             <div className="field">
-              <label htmlFor="o365-dom">Allowed Email Domains (comma-separated, optional)</label>
+              <label htmlFor="o365-dom">Allowed Email Domains (comma-separated; required to create accounts automatically)</label>
               <input id="o365-dom" placeholder="e.g. cityofmillbrook.gov" value={o365Domains} onChange={(e) => setO365Domains(e.target.value)} />
             </div>
             <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', cursor: 'pointer' }}>
@@ -894,16 +900,27 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
 
           <div className="field">
             <label htmlFor="em-pass">
-              {emailCfg?.has_password ? 'Replace SMTP Password / App Password (leave blank to keep current)' : 'SMTP Password / App Password'}
+              {!emailCfg?.has_password
+                ? 'SMTP Password / App Password'
+                : smtpNeedsPassword
+                  ? 'SMTP Password / App Password (enter it again)'
+                  : 'Replace SMTP Password / App Password (leave blank to keep current)'}
             </label>
             <input
               id="em-pass"
               type="password"
               autoComplete="off"
-              placeholder={emailCfg?.has_password ? 'Enter new password to replace…' : 'Enter SMTP password or App Password'}
+              required={smtpNeedsPassword}
+              aria-describedby={smtpNeedsPassword ? 'em-pass-note' : undefined}
+              placeholder={emailCfg?.has_password && !smtpNeedsPassword ? 'Enter new password to replace…' : 'Enter SMTP password or App Password'}
               value={appPassword}
               onChange={(e) => setAppPassword(e.target.value)}
             />
+            {smtpNeedsPassword && (
+              <p id="em-pass-note" role="status" style={{ margin: '.25rem 0 0', fontSize: '.85rem' }}>
+                You changed the SMTP server, port, or username. Enter the SMTP password again so the saved one is not sent to a different server.
+              </p>
+            )}
           </div>
 
           <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', fontSize: '.9rem' }}>

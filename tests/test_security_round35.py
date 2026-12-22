@@ -128,7 +128,7 @@ class TestRound35PaymentAndBillStateIntegrity(unittest.TestCase):
     def test_permit_checkout_and_mark_paid_block_waived_and_terminal_permits(self):
         src, tree = _parse_file("payments/stripe_routes.py")
         mark_src = ast.get_source_segment(src, _find_func(tree, "_mark_item_paid")) or ""
-        self.assertIn("AND status NOT IN ('denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed')", mark_src)
+        self.assertIn("AND status NOT IN ('draft', 'denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed')", mark_src)
 
         chk_src = ast.get_source_segment(src, _find_func(tree, "create_checkout_session")) or ""
         self.assertIn('if row[5] == "waived":', chk_src)
@@ -139,7 +139,7 @@ class TestRound35PaymentAndBillStateIntegrity(unittest.TestCase):
         src, tree = _parse_file("payments/bills.py")
 
         pay_src = ast.get_source_segment(src, _find_func(tree, "apply_bill_payment")) or ""
-        self.assertIn('("paid", "waived", "rolled_over", "certified_to_tax")', pay_src)
+        self.assertIn('("paid", "waived", "refunded", "rolled_over", "certified_to_tax")', pay_src)
 
         ref_src = ast.get_source_segment(src, _find_func(tree, "record_bill_refund")) or ""
         self.assertIn('== "certified_to_tax"', ref_src)
@@ -151,8 +151,10 @@ class TestRound35PaymentAndBillStateIntegrity(unittest.TestCase):
     def test_ai_billing_tools_block_terminal_mutations(self):
         src, tree = _parse_file("ai_tools_ext/exec_admin.py")
         fn_src = ast.get_source_segment(src, _find_func(tree, "execute_admin_ext_tool")) or ""
-        self.assertIn('if cur_status in ("paid", "certified_to_tax", "rolled_over") and args.get("amount_due") is not None:', fn_src)
         self.assertIn("except HTTPException as exc:", fn_src)
+        rest_src, rest_tree = _parse_file("ai_assistant/rest_actions.py")
+        upd_src = ast.get_source_segment(rest_src, _find_func(rest_tree, "_update_bill")) or ""
+        self.assertIn("update_bill(found[0], BillPatchIn(**fields), user)", upd_src)
 
 
 class TestRound35ContractorSelfResetAndDemoGuard(unittest.TestCase):

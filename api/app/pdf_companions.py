@@ -16,6 +16,8 @@
 """Persistence and human-review workflow for Accessible HTML Companions alongside PDFs."""
 from __future__ import annotations
 
+from collections import Counter
+from functools import lru_cache
 import hashlib
 import html
 from html.parser import HTMLParser
@@ -49,7 +51,7 @@ _VALID_METHODS = ("ocr_deterministic", "ai_draft", "manual")
 _VALID_TRIAGE_STATUSES = ("active", "archive_candidate", "archived_exempt")
 _VALID_REQUEST_STATUSES = ("open", "in_progress", "fulfilled", "declined")
 _VALID_POLICIES = ("advisory", "strict")
-_MAX_HTML_BYTES = 2 * 1024 * 1024  # 2 MiB per companion
+_MAX_HTML_BYTES = 1024 * 1024  # 1 MiB per companion
 _REQUIRED_CHECKLIST_KEYS = (
     "numbers_dates_checked",
     "headings_tables_order_checked",
@@ -226,7 +228,7 @@ _ALLOWED_A11Y_TAGS = frozenset({
 _VOID_A11Y_TAGS = frozenset({"br", "hr"})
 _DROP_CONTENT_TAGS = frozenset({"script", "style", "iframe", "object", "embed", "svg", "math"})
 _ALLOWED_A11Y_ATTRS = frozenset({"scope", "colspan", "rowspan", "aria-label", "lang", "class", "href"})
-_TAG_STRIP_RE = re.compile(r"<[^>]+>")
+_TAG_STRIP_RE = re.compile(r"<[^<>]+>")
 
 
 class _SemanticHtmlSanitizer(HTMLParser):
@@ -235,6 +237,7 @@ class _SemanticHtmlSanitizer(HTMLParser):
         self._out: list[str] = []
         self._skip_depth = 0
         self._open_stack: list[str] = []
+        self._open_counts: Counter[str] = Counter()  # so a stray end tag does not search the whole stack
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         t = (tag or "").lower()
@@ -263,6 +266,7 @@ class _SemanticHtmlSanitizer(HTMLParser):
         else:
             self._out.append(f"<{t}{''.join(clean_attrs)}>")
             self._open_stack.append(t)
+            self._open_counts[t] += 1
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.handle_starttag(tag, attrs)
@@ -277,9 +281,10 @@ class _SemanticHtmlSanitizer(HTMLParser):
             return
         if self._skip_depth or t not in _ALLOWED_A11Y_TAGS or t in _VOID_A11Y_TAGS:
             return
-        if t in self._open_stack:
+        if self._open_counts[t]:
             while self._open_stack:
                 top = self._open_stack.pop()
+                self._open_counts[top] -= 1
                 self._out.append(f"</{top}>")
                 if top == t:
                     break
@@ -543,7 +548,7 @@ def upsert_companion_draft(
     if not safe_html:
         raise HTTPException(status_code=400, detail="Accessible HTML content is empty after sanitization")
     if len(safe_html.encode("utf-8")) > _MAX_HTML_BYTES:
-        raise HTTPException(status_code=413, detail="Accessible HTML exceeds 2 MB limit")
+        raise HTTPException(status_code=413, detail="Accessible HTML exceeds 1 MB limit")
     plain = html_to_plain_text(safe_html)
     notes = [str(n).strip()[:500] for n in body.review_notes if str(n).strip()][:50]
     source_key, source_hash = _current_source(st, source_id)
@@ -1023,23 +1028,21 @@ _LEADING_H1_RE = re.compile(r"^\s*<h1[^>]*>(.*?)</h1>\s*", re.I | re.S)
 _BR_SPLIT_RE = re.compile(r"<br\s*/?>", re.I)
 _BULLET_MARKERS = frozenset({"▪", "•", "●", "■", "‣", "⁃"})
 _SUB_BULLET_MARKERS = frozenset({"o", "◦", "○", "▫", "□"})
-_P_BLOCK_RE = re.compile(r"<p[^>]*>(.*?)</p>", re.I | re.S)
+_P_TAG_RE = re.compile(r"<(/?)p(?=[\s>])[^<>]*>", re.I)
 
 
 def _norm_text(raw: str) -> str:
     return " ".join(html.unescape(_TAG_STRIP_RE.sub(" ", raw or "")).split()).lower()
 
 
-def _is_continuation_line(prev_plain: str, cur_plain: str) -> bool:
+def _is_continuation_line(prev_plain: str, cur_plain: str, open_parens: int) -> bool:
     if not prev_plain or not cur_plain:
         return False
     if cur_plain in _BULLET_MARKERS or cur_plain in _SUB_BULLET_MARKERS:
         return False
     if prev_plain.endswith((",", "-", "–", "—")):
         return True
-    if prev_plain.count("(") > prev_plain.count(")"):
-        return True
-    return False
+    return open_parens > 0
 
 
 def _format_br_paragraph(inner_html: str) -> str:
@@ -1047,29 +1050,36 @@ def _format_br_paragraph(inner_html: str) -> str:
         return f"<p>{inner_html}</p>"
     raw_lines = [ln.strip() for ln in _BR_SPLIT_RE.split(inner_html)]
     # Step 1: collapse dangling punctuation lines (e.g., "Email" / ":")
-    lines: list[str] = []
+    line_parts: list[list[str]] = []
     for ln in raw_lines:
         if not ln:
             continue
-        if ln in (":", ";", ",", ".") and lines:
-            lines[-1] = f"{lines[-1]}{ln}"
+        if ln in (":", ";", ",", ".") and line_parts:
+            line_parts[-1].append(ln)
         else:
-            lines.append(ln)
+            line_parts.append([ln])
 
-    # Step 2: merge wrapped continuation lines (unclosed parens, trailing commas)
-    merged: list[str] = []
-    for ln in lines:
+    # Step 2: merge wrapped continuation lines (unclosed parens, trailing commas). Lines are collected and
+    # joined once, with the open-parenthesis count carried along, so a long list is not re-read per line.
+    merged_parts: list[list[str]] = []
+    prev_plain = ""
+    open_parens = 0
+    for parts in line_parts:
+        ln = "".join(parts)
         plain = html.unescape(_TAG_STRIP_RE.sub("", ln)).strip()
-        if merged:
-            prev_plain = html.unescape(_TAG_STRIP_RE.sub("", merged[-1])).strip()
-            if (
-                prev_plain not in _BULLET_MARKERS
-                and prev_plain not in _SUB_BULLET_MARKERS
-                and _is_continuation_line(prev_plain, plain)
-            ):
-                merged[-1] = f"{merged[-1]} {ln}"
-                continue
-        merged.append(ln)
+        if (
+            merged_parts
+            and prev_plain not in _BULLET_MARKERS
+            and prev_plain not in _SUB_BULLET_MARKERS
+            and _is_continuation_line(prev_plain, plain, open_parens)
+        ):
+            merged_parts[-1].append(ln)
+        else:
+            merged_parts.append([ln])
+            open_parens = 0
+        prev_plain = plain
+        open_parens += plain.count("(") - plain.count(")")
+    merged = [" ".join(parts) for parts in merged_parts]
 
     out: list[str] = []
     para_buf: list[str] = []
@@ -1151,6 +1161,28 @@ def _format_br_paragraph(inner_html: str) -> str:
     return "\n".join(out)
 
 
+def _rewrite_paragraphs(body: str) -> str:
+    """Reformat each <p> block of sanitized HTML in one pass. Other tags starting with "p", like <pre>, are kept."""
+    out: list[str] = []
+    copied = 0
+    inner_start: int | None = None
+    for tag in _P_TAG_RE.finditer(body):
+        if not tag.group(1):
+            if inner_start is None:
+                out.append(body[copied:tag.start()])
+                inner_start = tag.end()
+        elif inner_start is not None:
+            out.append(_format_br_paragraph(body[inner_start:tag.start()]))
+            copied = tag.end()
+            inner_start = None
+    if inner_start is None:
+        out.append(body[copied:])
+    else:
+        out.append(f"<p>{body[inner_start:]}")
+    return "".join(out)
+
+
+@lru_cache(maxsize=16)
 def _clean_companion_body_html(raw_body: str, page_title: str) -> str:
     body = sanitize_accessible_html(raw_body)
     m_art = _OUTER_ARTICLE_RE.match(body)
@@ -1159,8 +1191,7 @@ def _clean_companion_body_html(raw_body: str, page_title: str) -> str:
     m_h1 = _LEADING_H1_RE.match(body)
     if m_h1 and _norm_text(m_h1.group(1)) == _norm_text(page_title):
         body = body[m_h1.end():].strip()
-    body = _P_BLOCK_RE.sub(lambda m: _format_br_paragraph(m.group(1)), body)
-    return body
+    return _rewrite_paragraphs(body)
 
 
 def _render_companion_html_page(payload: dict[str, Any]) -> str:

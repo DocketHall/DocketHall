@@ -53,6 +53,7 @@ from .declarations import *  # noqa: F401,F403
 from .providers import _stream_gemini_or_meta
 from .tool_helpers import *  # noqa: F401,F403
 from .executor import _execute_tool
+from .proposals import action_details, resolve_action
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/ai", tags=["ai"])
@@ -355,7 +356,7 @@ def _proposed_action_title(name: str, args: dict) -> str:
         due = f" (due {a['due_date']})" if a.get("due_date") else ""
         return f"Add backlog todo '{a.get('title', '')}'{due}"
     if name == "create_notice":
-        return f"Post notice '{a.get('title', '')}' ({a.get('category') or 'general'})"
+        return f"{'Publish' if a.get('is_public') else 'Create draft'} notice '{a.get('title', '')}' ({a.get('category') or 'general'})"
     if name == "update_notice":
         verb = "Publish" if a.get("is_public") is True else ("Unpublish" if a.get("is_public") is False else "Update")
         return f"{verb} notice {a.get('title') or a.get('title_match') or '#' + str(a.get('notice_id', ''))}"
@@ -375,7 +376,8 @@ def _proposed_action_title(name: str, args: dict) -> str:
     if name == "update_urgent_alert":
         return f"{'Enable' if a.get('enabled') else 'Clear'} urgent alert banner" + (f": {a.get('message')}" if a.get("enabled") and a.get("message") else "")
     if name == "create_permit":
-        return f"Create {a.get('permit_type_name', 'permit')} application for {a.get('property_address', '')}"
+        verb = "Submit" if a.get("accepted_terms") else "Save draft"
+        return f"{verb} {a.get('permit_type_name', 'permit')} application for {a.get('property_address', '')}"
     if name == "update_permit_status":
         return f"Update permit {a.get('permit_number', '')} status to '{a.get('status', '')}'"
     if name == "schedule_inspection":
@@ -409,6 +411,32 @@ def _proposed_action_title(name: str, args: dict) -> str:
     if ext_desc is not None:
         return ext_desc
     return f"Execute {name}"
+
+
+def _propose_action(name: str, args: dict, user: dict, pending_actions: list[dict]) -> dict:
+    """Queue a write action for the user to confirm, and return what the model is told about it."""
+    planned = frozenset(
+        str(p["args"].get("name") or "").strip().lower() for p in pending_actions if p["tool"] == "create_facility"
+    )
+    try:
+        final_args, record, visibility = resolve_action(name, args, planned_facilities=planned)
+    except HTTPException as exc:
+        return {"ok": False, "error": str(exc.detail)}
+    except (TypeError, ValueError):
+        return {"ok": False, "error": f"Invalid arguments for {name}"}
+    title = _proposed_action_title(name, final_args)
+    if record:
+        title = f"{title} (currently '{record}')"
+    pending_actions.append({
+        "tool": name,
+        "args": final_args,
+        "summary": _describe_proposed_action(name, final_args),
+        "title": title,
+        "visibility": visibility,
+        "details": action_details(final_args),
+        "confirm_token": _sign_pending_action(name, final_args, user),
+    })
+    return {"ok": True, "status": "pending_confirmation", "proposed": title, "visibility": visibility}
 
 
 def _run_ai_command(
@@ -476,6 +504,7 @@ def _run_ai_command(
             "choose the next upcoming occurrence relative to today). When asked to PUBLISH, UNPUBLISH, or EDIT an existing "
             "blog post, notice, or info page, ALWAYS use list_blog_posts / list_notices / list_pages to find it and call "
             "update_blog_post / update_notice / update_page—NEVER call create_* to publish or edit an existing item. "
+            "New items are private unless the user asked for them to be public or published: only then set is_public / is_published to true. "
             "When asked to attach a memo, summary, or city code note to an agenda or agenda item, use add_agenda_item_attachment "
             "(after searching city code/records if needed). When asked to MERGE or CONSOLIDATE two agenda items into a single item, "
             "use merge_agenda_items (or BOTH update_agenda_item and delete_agenda_item) so the merged-away item is actually removed. "
@@ -538,13 +567,19 @@ def _run_ai_command(
         if on_event is None:
             return _pkg_fn("_call_gemini", _call_gemini)(api_key, model, model_payload)
         resp_data: dict = {"candidates": []}
-        for ev in _pkg_fn("_stream_gemini_or_meta", _stream_gemini_or_meta)(api_key, model, model_payload):
-            if cancel_event is not None and cancel_event.is_set():
-                break
-            if ev.get("type") == "text_delta":
-                on_event("delta", {"text": ev.get("text") or ""})
-            elif ev.get("type") == "response":
-                resp_data = ev.get("data") or resp_data
+        stream = _pkg_fn("_stream_gemini_or_meta", _stream_gemini_or_meta)(api_key, model, model_payload)
+        try:
+            for ev in stream:
+                if cancel_event is not None and cancel_event.is_set():
+                    break
+                if ev.get("type") == "text_delta":
+                    on_event("delta", {"text": ev.get("text") or ""})
+                elif ev.get("type") == "response":
+                    resp_data = ev.get("data") or resp_data
+        finally:
+            # A stream left early is charged when it closes, which must happen for this city, now.
+            if hasattr(stream, "close"):
+                stream.close()
         return resp_data
 
     for _ in range(8):
@@ -597,38 +632,8 @@ def _run_ai_command(
                     result_obj = {"ok": False, "error": denied}
                 elif public_mode:
                     result_obj = {"ok": False, "error": "Write actions are not available on the public portal."}
-                elif fname == "create_facility_reservation" and not any(p["tool"] == "create_facility" for p in pending_actions):
-                    fname_req = str(fargs.get("facility_name") or "").strip()
-                    with pool.connection() as conn:
-                        fac = _find_active_facility(conn, fname_req)
-                        avail = [r[0] for r in conn.execute("SELECT name FROM reservable_facilities WHERE is_active = TRUE ORDER BY sort_order, id").fetchall()]
-                    if not fac:
-                        result_obj = {
-                            "ok": False,
-                            "error": (
-                                f"Active reservable facility '{fname_req}' does not exist yet. "
-                                f"Available facilities: {avail or 'none'}. "
-                                f"Ask the user whether they would like to create '{fname_req}' as a new reservable facility first."
-                            ),
-                        }
-                    else:
-                        summary = _describe_proposed_action(fname, fargs)
-                        pending_actions.append({
-                            "tool": fname,
-                            "args": fargs,
-                            "summary": summary,
-                            "confirm_token": _sign_pending_action(fname, fargs, user),
-                        })
-                        result_obj = {"ok": True, "status": "pending_confirmation", "proposed": summary}
                 else:
-                    summary = _describe_proposed_action(fname, fargs)
-                    pending_actions.append({
-                        "tool": fname,
-                        "args": fargs,
-                        "summary": summary,
-                        "confirm_token": _sign_pending_action(fname, fargs, user),
-                    })
-                    result_obj = {"ok": True, "status": "pending_confirmation", "proposed": summary}
+                    result_obj = _propose_action(fname, fargs, user, pending_actions)
             fn_resp_obj = {
                 "name": fname,
                 "response": result_obj,
@@ -657,7 +662,7 @@ def _run_ai_command(
                 final_text = "\n".join(text_parts).strip()
 
     if not final_text and pending_actions:
-        final_text = "Proposed change (please confirm): " + "; ".join(p["summary"] for p in pending_actions)
+        final_text = "Proposed change (please confirm): " + "; ".join(p["title"] for p in pending_actions)
     elif not final_text and actions:
         final_text = "Done: " + "; ".join(a["summary"] for a in actions)
     if final_text and ("get_permit_details" in used_tools or "get_complaint_details" in used_tools):
@@ -1020,7 +1025,7 @@ def _run_and_save_permit_evaluation(permit_id: int, check_type: str, user: dict)
     with pool.connection() as conn:
         _ensure_permit_ai_reviews_table(conn)
         p = conn.execute(
-            "SELECT permit_number, permit_type_name, permit_use_name, property_address FROM permits WHERE id = %s",
+            "SELECT permit_number FROM permits WHERE id = %s",
             (permit_id,),
         ).fetchone()
         if not p:
@@ -1045,8 +1050,9 @@ def _run_and_save_permit_evaluation(permit_id: int, check_type: str, user: dict)
                     "is_current": True,
                 },
             }
-    pnum, ptype, puse, addr = p[0], p[1] or "Permit", p[2] or "", p[3] or "no address"
-    label = f"{ptype}{f' - {puse}' if puse else ''}, {addr}"
+    # Only the number goes in the prompt. What the applicant wrote reaches the model through
+    # get_permit_details, which marks it as untrusted.
+    pnum = p[0]
     doc_reading_enabled = is_feature_enabled("ai_assistant", "permit_document_reading")
     doc_clause = (
         " If the permit has attached documents, call read_permit_document to inspect their extracted text."
@@ -1055,13 +1061,13 @@ def _run_and_save_permit_evaluation(permit_id: int, check_type: str, user: dict)
     )
     if check_type == "completeness":
         prompt = (
-            f"Evaluate permit {pnum} ({label}) for application completeness against the Municipal City Code: "
+            f"Evaluate permit {pnum} for application completeness against the Municipal City Code: "
             "use get_permit_details and search_city_code to list every required item, document, fee, and form field, "
             "what is currently provided, and what is missing." + doc_clause
         )
     else:
         prompt = (
-            f"Evaluate permit {pnum} ({label}) substantively against the Municipal City Code "
+            f"Evaluate permit {pnum} substantively against the Municipal City Code "
             "(regardless of whether the application is complete or incomplete): use get_permit_details and "
             "search_city_code to check zoning, setbacks, lot/impervious coverage, use rules, and approval standards, "
             "and identify any compliance issues, required variances, or conditions." + doc_clause

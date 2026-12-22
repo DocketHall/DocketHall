@@ -121,14 +121,14 @@ class TestRound36AIRandomReferenceNumbersAndConflictCheck(unittest.TestCase):
 
         op_src, op_tree = _parse_file("ai_assistant/exec_ops_permits.py")
         op_fn = ast.get_source_segment(op_src, _find_func(op_tree, "execute_ops_permits_tool")) or ""
-        for prefix in ("CMP", "WO", "UTL", "CIT"):
+        for prefix in ("UTL", "CIT"):
             self.assertIn(
                 f'f"{prefix}-{{year}}-{{',
                 op_fn,
                 f"Expected {prefix} reference format in exec_ops_permits.py",
             )
-        self.assertGreaterEqual(op_fn.count("secrets.token_hex(4).upper()"), 4)
-        self.assertGreaterEqual(op_fn.count("secrets.token_hex(6).upper()"), 4)
+        self.assertGreaterEqual(op_fn.count("secrets.token_hex(4).upper()"), 2)
+        self.assertGreaterEqual(op_fn.count("secrets.token_hex(6).upper()"), 2)
 
     @unittest.skipUnless(_HAS_API_DEPS, "API dependencies not installed in host Python")
     def test_create_facility_reservation_rejects_conflict_and_uses_random_suffix(self):

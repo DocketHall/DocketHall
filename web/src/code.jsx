@@ -18,7 +18,8 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../app.css';
-import { signOut } from './core/api.js';
+import { ConfirmDialogHost } from './core/ConfirmDialog.jsx';
+import { signOutWithFieldWork } from './core/fieldWork.js';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
 import { DemoBanner, HeaderSearchOverlay, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
 import { fetchBrandingWithRetry, loadCachedBranding } from './core/theme.js';
@@ -44,10 +45,11 @@ function PublicCityCode() {
 
   const [signOutError, setSignOutError] = useState('');
   const handleSignOut = async () => {
-    if (await signOut()) {
+    const outcome = await signOutWithFieldWork(me);
+    if (outcome === 'signed-out') {
       setMe(null);
       setSignOutError('');
-    } else {
+    } else if (outcome === 'failed') {
       setSignOutError('Sign-out failed. You are still signed in. Please try again.');
     }
   };
@@ -94,6 +96,7 @@ createRoot(document.getElementById('code-root')).render(
   <React.StrictMode>
     <ErrorBoundary>
       <PublicCityCode />
+      <ConfirmDialogHost />
     </ErrorBoundary>
   </React.StrictMode>,
 );

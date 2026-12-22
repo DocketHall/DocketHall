@@ -297,7 +297,7 @@ def test_complaint_nov_reinspection_resolution_lifecycle(admin_client, anon_clie
 
 
 def test_facility_reservation_conflict_and_approval_lifecycle(admin_client, anon_client):
-    """Staff creates facility -> resident books -> conflicting booking rejected -> staff approves."""
+    """Staff creates facility -> known requester books -> conflicting booking rejected -> staff approves."""
     fac_name = f"Community Pavilion {uuid.uuid4().hex[:6]}"
     fac = admin_client.post(
         "/api/calendar/facilities",
@@ -316,8 +316,8 @@ def test_facility_reservation_conflict_and_approval_lifecycle(admin_client, anon
 
     ev_date = (date.today() + timedelta(days=21)).isoformat()
 
-    # 1. Resident 1 books 10:00 - 12:00
-    res1 = anon_client.post(
+    # 1. A request from someone we know holds 10:00 - 12:00
+    res1 = admin_client.post(
         "/api/calendar/reservations/public",
         json={
             "facility_id": fid,

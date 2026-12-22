@@ -205,7 +205,8 @@ def _pin_botocore_client_to_ip(boto_client, pinned_ip: str) -> None:
 
     manager = getattr(getattr(getattr(boto_client, "_endpoint", None), "http_session", None), "_manager", None)
     if manager is None or not hasattr(manager, "pool_classes_by_scheme"):
-        return
+        # Connecting anyway would skip the address check this exists for.
+        raise RuntimeError("This botocore version does not support connecting to a checked address")
 
     class _PinnedHTTPConnection(u3_conn.HTTPConnection):
         def _new_conn(self):

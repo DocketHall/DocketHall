@@ -31,6 +31,10 @@ from .db import pool, raw_connection
 
 SESSION_COOKIE = "cg_session"
 SESSION_TTL = timedelta(hours=int(os.environ.get("SESSION_TTL_HOURS", "8")))
+# However often it is extended, a session ends this long after sign-in.
+SESSION_MAX_LIFETIME = max(SESSION_TTL, timedelta(hours=int(os.environ.get("SESSION_MAX_HOURS", "24"))))
+DEVICE_COOKIE = "cg_device"
+DEVICE_COOKIE_TTL = timedelta(days=180)
 _env_cookie_secure = os.environ.get("COOKIE_SECURE", "").strip().lower()
 if _env_cookie_secure in ("true", "1", "yes"):
     COOKIE_SECURE = True
@@ -73,6 +77,61 @@ def _platform_support_creds() -> tuple[str, str]:
     user = _read_env_or_file("PLATFORM_SUPPORT_USERNAME")
     pw = _read_env_or_file("PLATFORM_SUPPORT_PASSWORD")
     return user, pw
+
+
+def _verify_platform_totp(code: str) -> str:
+    """Check the support account's second factor: "" when accepted or not configured, else the problem."""
+    secret = _read_env_or_file("PLATFORM_SUPPORT_TOTP_SECRET")
+    if not secret:
+        return ""
+    if not (code or "").strip():
+        return "TOTP verification code required"
+    step = verify_totp_step(secret, code)
+    if step is None:
+        return "Invalid TOTP verification code"
+    # Each code works once, on any tenant.
+    with raw_connection() as rconn:
+        fresh = rconn.execute(
+            "INSERT INTO public.revoked_platform_tokens (token_hash, expires_at) "
+            "VALUES (%s, now() + interval '10 minutes') ON CONFLICT (token_hash) DO NOTHING RETURNING token_hash",
+            (_token_hash(f"platform-totp:{step}"),),
+        ).fetchone()
+    return "" if fresh else "Invalid TOTP verification code"
+
+
+def _check_platform_password(password: str) -> bool:
+    _, support_pw = _platform_support_creds()
+    # Spend the same time as a normal sign-in, so timing does not reveal the support username.
+    verify_password(password, _DUMMY_HASH)
+    return bool(support_pw) and _constant_time_equal(password, support_pw)
+
+
+def _raise_platform_totp(problem: str) -> None:
+    required = problem.endswith("required")
+    raise HTTPException(status_code=401, detail=problem, headers={"X-TOTP-Required": "true"} if required else None)
+
+
+def _device_signature(account: str, nonce: str) -> str:
+    from .tenancy import get_current_tenant_slug
+
+    slug = (get_current_tenant_slug() or "default").strip().lower()
+    msg = f"device:{slug}:{account.strip().lower()}:{nonce}"
+    return hmac.new(_platform_signing_key(), msg.encode("utf-8", "surrogatepass"), hashlib.sha256).hexdigest()
+
+
+def _is_known_device(request: Request, account: str) -> bool:
+    """Whether this browser has signed in to `account` before (see LoginAttemptTracker.is_locked)."""
+    nonce, _, sig = (request.cookies.get(DEVICE_COOKIE) or "").partition(".")
+    return bool(nonce and sig) and _constant_time_equal(sig, _device_signature(account, nonce))
+
+
+def _remember_device(response: Response, account: str) -> None:
+    nonce = secrets.token_hex(16)
+    response.set_cookie(
+        DEVICE_COOKIE, f"{nonce}.{_device_signature(account, nonce)}",
+        max_age=int(DEVICE_COOKIE_TTL.total_seconds()),
+        httponly=True, secure=COOKIE_SECURE, samesite="strict", path="/api",
+    )
 
 
 _PROCESS_FALLBACK_SIGNING_SECRET = secrets.token_hex(32)
@@ -118,9 +177,10 @@ def _issue_platform_token(tenant_slug: str | None = None, auth_time: int | None 
     from .tenancy import get_current_tenant_slug
     slug = (tenant_slug or get_current_tenant_slug() or "default").strip().lower()
     now = int(_time.time())
-    exp = now + int(SESSION_TTL.total_seconds())
+    started = now if auth_time is None else int(auth_time)
+    exp = min(now + int(SESSION_TTL.total_seconds()), started + int(SESSION_MAX_LIFETIME.total_seconds()))
     nonce = secrets.token_urlsafe(16)
-    payload = f"ps.{slug}.{exp}.{now if auth_time is None else int(auth_time)}.{nonce}"
+    payload = f"ps.{slug}.{exp}.{started}.{nonce}"
     sig = hmac.new(_platform_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
     return f"{payload}.{sig}"
 
@@ -668,8 +728,20 @@ def login(body: LoginIn, request: Request, response: Response):
 
     client_ip = get_client_ip(request)
     rl_on = is_rate_limiting_enabled()
+    # Count failures against the account, whether it was named by username or by email.
+    account = body.username.strip()
+    if not is_reserved_platform_username(account):
+        with pool.connection() as conn:
+            named = conn.execute(
+                "SELECT username FROM users WHERE is_active "
+                "AND (LOWER(username) = LOWER(%s) OR (email <> '' AND LOWER(email) = LOWER(%s))) "
+                "ORDER BY CASE WHEN LOWER(username) = LOWER(%s) THEN 0 ELSE 1 END LIMIT 1",
+                (account, account, account),
+            ).fetchone()
+        if named:
+            account = named[0]
     if rl_on:
-        locked_for = login_tracker.is_locked(body.username, client_ip)
+        locked_for = login_tracker.is_locked(account, client_ip, known_device=_is_known_device(request, account))
         if locked_for > 0:
             raise HTTPException(
                 status_code=429,
@@ -684,9 +756,14 @@ def login(body: LoginIn, request: Request, response: Response):
             and support_pw
             and _constant_time_equal(body.username.strip().lower(), support_user.lower())
         ):
-            if _constant_time_equal(body.password, support_pw):
+            if _check_platform_password(body.password):
+                totp_problem = _verify_platform_totp(body.totp_code)
+                if totp_problem:
+                    if rl_on:
+                        login_tracker.record_failure(account, client_ip)
+                    _raise_platform_totp(totp_problem)
                 if rl_on:
-                    login_tracker.clear(body.username, client_ip)
+                    login_tracker.clear(account, client_ip)
                 ps_token = _issue_platform_token()
                 from .audit import record_audit
                 record_audit(support_user, "auth.login", "user", "platform_support", "Platform support logged in", conn=conn)
@@ -695,9 +772,10 @@ def login(body: LoginIn, request: Request, response: Response):
                     max_age=int(SESSION_TTL.total_seconds()),
                     httponly=True, secure=COOKIE_SECURE, samesite="strict", path="/",
                 )
+                _remember_device(response, support_user)
                 return {"username": support_user, "is_platform_support": True}
             if rl_on:
-                login_tracker.record_failure(body.username, client_ip)
+                login_tracker.record_failure(account, client_ip)
             raise HTTPException(status_code=401, detail="Invalid username or password")
 
         ident = body.username.strip()
@@ -712,14 +790,14 @@ def login(body: LoginIn, request: Request, response: Response):
         ok = verify_password(body.password, row[2] if row else _DUMMY_HASH)
         if not (row and ok):
             if rl_on:
-                login_tracker.record_failure(body.username, client_ip)
+                login_tracker.record_failure(account, client_ip)
             raise HTTPException(status_code=401, detail="Invalid username or password")
 
         matched_step: int | None = None
         if row[3] and row[4]:
             if not (body.totp_code or "").strip():
                 if rl_on:
-                    login_tracker.record_failure(body.username, client_ip)
+                    login_tracker.record_failure(account, client_ip)
                 raise HTTPException(
                     status_code=401,
                     detail="TOTP verification code required",
@@ -728,11 +806,11 @@ def login(body: LoginIn, request: Request, response: Response):
             matched_step = verify_totp_step(row[4], body.totp_code, min_step=int(row[5] or 0))
             if matched_step is None:
                 if rl_on:
-                    login_tracker.record_failure(body.username, client_ip)
+                    login_tracker.record_failure(account, client_ip)
                 raise HTTPException(status_code=401, detail="Invalid TOTP verification code")
 
         if rl_on:
-            login_tracker.clear(body.username, client_ip)
+            login_tracker.clear(account, client_ip)
         token = secrets.token_urlsafe(32)
         conn.execute(
             "INSERT INTO sessions (token_hash, user_id, expires_at) "
@@ -755,6 +833,7 @@ def login(body: LoginIn, request: Request, response: Response):
         max_age=int(SESSION_TTL.total_seconds()),
         httponly=True, secure=COOKIE_SECURE, samesite="strict", path="/",
     )
+    _remember_device(response, canonical_username)
     return {"username": canonical_username}
 
 
@@ -871,6 +950,23 @@ def register(body: RegisterIn, response: Response, request: Request = None):
 
     base_url = get_app_base_url(request, require_configured=True) if clean_email else ""
     pending_verify_email: tuple[list[str], str, str] | None = None
+
+    def _reject_taken(detail: str) -> None:
+        """Answer "already registered" only a few times per client, so it cannot be used to test a list."""
+        from .rate_limit import get_client_ip, is_rate_limiting_enabled, rate_limiter
+        from .tenancy import get_current_tenant_slug
+
+        if request is not None and is_rate_limiting_enabled():
+            rule = f"{(get_current_tenant_slug() or 'default').lower()}:register_conflict"
+            allowed, _, retry_after = rate_limiter.check(rule, get_client_ip(request), 5, 3600)
+            if not allowed:
+                raise HTTPException(
+                    status_code=429,
+                    detail="Too many registration attempts. Please try again later.",
+                    headers={"Retry-After": str(retry_after)},
+                )
+        raise HTTPException(status_code=409, detail=detail)
+
     try:
         with pool.connection() as conn:
             dup_user = conn.execute(
@@ -878,14 +974,14 @@ def register(body: RegisterIn, response: Response, request: Request = None):
                 (username,),
             ).fetchone()
             if dup_user:
-                raise HTTPException(status_code=409, detail="Username is already taken")
+                _reject_taken("Username is already taken")
             if clean_email:
                 dup = conn.execute(
                     "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND email <> ''",
                     (clean_email,),
                 ).fetchone()
                 if dup:
-                    raise HTTPException(status_code=409, detail="Email address is already registered")
+                    _reject_taken("Email address is already registered")
             row = conn.execute(
                 "INSERT INTO users (username, email, password_hash, role, email_verified) "
                 "VALUES (%s, %s, %s, 'applicant', FALSE) RETURNING id",
@@ -960,10 +1056,15 @@ def reauthenticate_session(body: ReauthIn, request: Request, response: Response,
             )
     if user.get("is_platform_support"):
         support_user, support_pw = _platform_support_creds()
-        if not (support_user and support_pw and _constant_time_equal(body.password, support_pw)):
+        if not (support_user and support_pw and _check_platform_password(body.password)):
             if rl_on:
                 login_tracker.record_failure(user["username"], client_ip)
             raise HTTPException(status_code=401, detail="Invalid password")
+        totp_problem = _verify_platform_totp(body.totp_code)
+        if totp_problem:
+            if rl_on:
+                login_tracker.record_failure(user["username"], client_ip)
+            _raise_platform_totp(totp_problem)
         if rl_on:
             login_tracker.clear(user["username"], client_ip)
         _revoke_platform_token(token)
@@ -1154,6 +1255,7 @@ def extend_session(request: Request, response: Response, user: dict = Depends(re
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
     if user.get("is_platform_support"):
+        # The confirmation time also bounds the session: confirming the password again starts a new one.
         new_ps = _issue_platform_token(auth_time=_platform_token_auth_time(token))
         _revoke_platform_token(token)
         response.set_cookie(
@@ -1165,9 +1267,9 @@ def extend_session(request: Request, response: Response, user: dict = Depends(re
         return {"ok": True, "session_expires_at": exp_iso}
     with pool.connection() as conn:
         row = conn.execute(
-            "UPDATE sessions SET expires_at = now() + %s "
+            "UPDATE sessions SET expires_at = GREATEST(expires_at, LEAST(now() + %s, created_at + %s)) "
             "WHERE token_hash = %s AND expires_at > now() RETURNING expires_at",
-            (SESSION_TTL, _token_hash(token)),
+            (SESSION_TTL, SESSION_MAX_LIFETIME, _token_hash(token)),
         ).fetchone()
     if not row:
         raise HTTPException(status_code=401, detail="Session expired")
@@ -1282,15 +1384,19 @@ def issue_email_verification_token(
         (
             f"Hello {username},\n\n"
             "Please confirm this email address for your DocketHall account.\n"
-            f"Open this link within 24 hours to verify your email:\n{verify_url}\n\n"
-            "If you did not request this verification, you can safely ignore this email."
+            f"Open this link within 24 hours, sign in as {username}, and choose Confirm:\n{verify_url}\n\n"
+            "If you did not create this account, do not confirm it. You can safely ignore this email."
         ),
     )
 
 
 @router.post("/email-verification/confirm")
-def confirm_email_verification(body: EmailVerificationConfirmIn):
-    """Redeem a one-time email verification token and mark the user's matching email as verified."""
+def confirm_email_verification(body: EmailVerificationConfirmIn, user: dict = Depends(require_authenticated)):
+    """Redeem a one-time email verification token for the signed-in user's own account.
+
+    Opening the link is not enough: whoever controls the mailbox must also hold the account, or a
+    stranger could register someone else's address and have its owner verify it for them.
+    """
     require_not_demo_mode("Email verification")
     raw_token = (body.token or "").strip()
     if not raw_token:
@@ -1309,6 +1415,11 @@ def confirm_email_verification(body: EmailVerificationConfirmIn):
         if not trow:
             raise HTTPException(status_code=400, detail="Invalid or expired email verification link")
         uid, tok_email, uname, cur_email = trow[0], (trow[1] or "").strip(), trow[2], (trow[3] or "").strip()
+        if uid != user["id"]:
+            raise HTTPException(
+                status_code=403,
+                detail="This link belongs to a different account. Sign in to that account, then open the link again.",
+            )
         if not cur_email or not tok_email or cur_email.lower() != tok_email.lower():
             raise HTTPException(status_code=400, detail="Email address has changed since this verification link was sent")
         claimed = conn.execute(

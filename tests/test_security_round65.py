@@ -40,7 +40,7 @@ class SecurityRound65Tests(unittest.TestCase):
         offsite_src = (ROOT / "api" / "app" / "backup" / "offsite_and_demo.py").read_text(encoding="utf-8")
         storage_src = (ROOT / "api" / "app" / "backup" / "storage_admin.py").read_text(encoding="utf-8")
 
-        self.assertIn("if include_users:\n        require_recent_reauth(request)", archive_src)
+        self.assertIn('require_not_demo_mode("Backup export")\n    require_recent_reauth(request)', archive_src)
         self.assertIn("Archive users.json must contain at least one active admin user", archive_src)
         self.assertIn("Depends(require_recent_reauth)", offsite_src)
         self.assertIn("if force:\n        require_recent_reauth(request)", storage_src)

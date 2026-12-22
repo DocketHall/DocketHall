@@ -15,28 +15,35 @@
 
 """City Calendar & Configurable Facility Reservations module."""
 from datetime import date, datetime, timedelta, timezone
+import hashlib
 import math
 import re
 import secrets
 from typing import Literal
+from urllib.parse import urlencode
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import Response
+from fastapi.responses import HTMLResponse, Response
 from psycopg import sql
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field, field_validator
 
 from .audit import record_audit
-from .auth import require_not_demo_mode, require_permission
+from .auth import current_user, has_permission, is_demo_mode, require_not_demo_mode, require_permission
 from .blog_utils import validate_optional_email
 from .civic_time import city_timezone, city_today
+from .confirm_pages import email_link_page
 from .db import pool
+from .public_limits import enforce_visitor_limit
+from .rate_limit import check_public_confirm_email_rate_limit
 from .registry import is_public_card_enabled, require_public_card_enabled
-from .integrations import send_direct_email, send_notification_email
+from .integrations import get_app_base_url, send_direct_email, send_notification_email
+from .subscriptions import _get_smtp_config
 
 router = APIRouter(prefix="/api/calendar", tags=["calendar"])
 
+# Statuses staff can set. A request waiting for its email link is "unconfirmed" until the requester opens it.
 RESERVATION_STATUSES = ("pending", "approved", "declined", "cancelled")
 PAYMENT_STATUSES = ("unpaid", "paid", "waived")
 EVENT_CATEGORIES = ("Community Event", "Holiday / Closure", "Public Works", "Public Hearing", "Other")
@@ -82,6 +89,9 @@ CREATE TABLE IF NOT EXISTS facility_reservations (
 ALTER TABLE facility_reservations ADD COLUMN IF NOT EXISTS rental_mode TEXT NOT NULL DEFAULT 'full_day';
 ALTER TABLE facility_reservations ADD COLUMN IF NOT EXISTS start_time TEXT NOT NULL DEFAULT '';
 ALTER TABLE facility_reservations ADD COLUMN IF NOT EXISTS end_time TEXT NOT NULL DEFAULT '';
+ALTER TABLE facility_reservations ADD COLUMN IF NOT EXISTS contact_verified BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE facility_reservations ADD COLUMN IF NOT EXISTS confirm_token_hash TEXT NOT NULL DEFAULT '';
+ALTER TABLE facility_reservations ADD COLUMN IF NOT EXISTS confirm_expires_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS facility_res_date_idx ON facility_reservations(facility_id, event_date, status);
 CREATE TABLE IF NOT EXISTS calendar_events (
     id          BIGSERIAL PRIMARY KEY,
@@ -149,6 +159,7 @@ def _row_to_reservation(r) -> dict:
         "reviewed_by": r[17],
         "created_at": r[18].isoformat() if r[18] else None,
         "updated_at": r[19].isoformat() if r[19] else None,
+        "contact_verified": bool(r[20]),
     }
 
 
@@ -174,7 +185,7 @@ _RES_COLS = (
     "id, reservation_number, facility_id, facility_name, event_date, "
     "rental_mode, start_time, end_time, event_title, "
     "requester_name, requester_email, requester_phone, notes, fee_amount, "
-    "payment_status, status, staff_notes, reviewed_by, created_at, updated_at"
+    "payment_status, status, staff_notes, reviewed_by, created_at, updated_at, contact_verified"
 )
 
 
@@ -300,7 +311,7 @@ def get_public_calendar(month: str = Query("", max_length=16)):
         ).fetchall()
 
         res_rows = conn.execute(
-            "SELECT id, facility_id, facility_name, event_date, event_title, rental_mode, start_time, end_time "
+            "SELECT id, facility_id, facility_name, event_date, rental_mode, start_time, end_time "
             "FROM facility_reservations "
             "WHERE status = 'approved' AND event_date >= %s AND event_date < %s "
             "ORDER BY event_date ASC, start_time ASC, id ASC",
@@ -346,9 +357,9 @@ def get_public_calendar(month: str = Query("", max_length=16)):
         })
     booked_slots: list[dict] = []
     for r in res_rows:
-        r_mode = r[5] or "full_day"
-        r_start = r[6] or ""
-        r_end = r[7] or ""
+        r_mode = r[4] or "full_day"
+        r_start = r[5] or ""
+        r_end = r[6] or ""
         booked_slots.append({
             "facility_id": r[1],
             "facility_name": r[2],
@@ -361,7 +372,7 @@ def get_public_calendar(month: str = Query("", max_length=16)):
         items.append({
             "uid": f"res-{r[0]}",
             "kind": "reservation",
-            "title": f"{r[2]} — Reserved" + (f" ({r[4]})" if r[4] else ""),
+            "title": f"{r[2]} — Reserved",
             "event_date": r[3].isoformat(),
             "start_time": time_label,
             "location": r[2],
@@ -417,11 +428,15 @@ def _find_reservation_conflict(
     include_pending: bool = False,
     include_number: bool = True,
 ) -> tuple[str, str] | None:
-    """Return (reservation_number, detail_suffix) if an existing reservation conflicts, else None."""
+    """Return (reservation_number, detail_suffix) if an existing reservation conflicts, else None.
+
+    A pending request blocks the slot only when we know who sent it (``contact_verified``).
+    """
     statuses = ("approved", "pending") if include_pending else ("approved",)
     sql = (
         "SELECT id, reservation_number, rental_mode, start_time, end_time FROM facility_reservations "
-        "WHERE facility_id = %s AND event_date = %s AND status = ANY(%s)"
+        "WHERE facility_id = %s AND event_date = %s AND status = ANY(%s) "
+        "AND (status = 'approved' OR contact_verified)"
     )
     params: list = [facility_id, ev_date, list(statuses)]
     if exclude_id is not None:
@@ -572,6 +587,83 @@ def lookup_public_reservation(reservation_number: str = Query("", max_length=64)
     }
 
 
+_CONFIRM_LINK_HOURS = 24
+_MAX_PENDING_PER_FACILITY = 25
+_MAX_PENDING_PER_REQUESTER = 3
+
+
+def _hash_confirm_token(token: str) -> str:
+    return hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
+
+
+def _require_slot_available(
+    conn, facility_id: int, facility_name: str, ev_date, rental_mode: str, start_time: str, end_time: str, email: str, phone: str
+) -> None:
+    """Raise unless a new request may wait for review. Lock the facility row first. Only verified requests use up capacity."""
+    fac_pending = conn.execute(
+        "SELECT COUNT(*) FROM facility_reservations WHERE facility_id = %s AND status = 'pending' AND contact_verified",
+        (facility_id,),
+    ).fetchone()[0]
+    if fac_pending >= _MAX_PENDING_PER_FACILITY:
+        raise HTTPException(status_code=429, detail="Too many pending reservation requests for this facility; please try again later")
+    if email.strip():
+        who = sql.SQL("contact_verified AND LOWER(requester_email) = LOWER(%s)")
+    else:
+        who = sql.SQL("requester_phone = %s")
+    req_pending = conn.execute(
+        sql.SQL("SELECT COUNT(*) FROM facility_reservations WHERE status = 'pending' AND {}").format(who),
+        (email.strip() or phone.strip(),),
+    ).fetchone()[0]
+    if req_pending >= _MAX_PENDING_PER_REQUESTER:
+        raise HTTPException(status_code=429, detail="You already have the maximum number of pending reservation requests")
+    conflict = _find_reservation_conflict(
+        conn, facility_id, ev_date, rental_mode, start_time, end_time, include_pending=True, include_number=False
+    )
+    if conflict:
+        raise HTTPException(status_code=409, detail=f"{facility_name} {conflict[1]}")
+
+
+def _is_known_requester(user: dict | None, email: str) -> bool:
+    """Staff who manage the calendar, or a resident using the verified email address of their own account."""
+    if not user:
+        return False
+    if has_permission(user, "calendar.manage"):
+        return True
+    own = (user.get("email") or "").strip().lower()
+    return bool(user.get("email_verified") and own and own == email.strip().lower())
+
+
+def _reservation_when(res: dict) -> str:
+    if res["rental_mode"] == "hourly":
+        return f"{res['event_date']} ({res['start_time']}–{res['end_time']})"
+    return f"{res['event_date']} (Full Day / 24hrs)"
+
+
+def _announce_reservation_request(res: dict, request: Request) -> None:
+    unverified = "" if res["contact_verified"] else (
+        "\nThe requester's contact details have not been verified, so this request does not hold the date."
+    )
+    send_notification_email(
+        "calendar_reservation_requested",
+        f"[DocketHall] New Facility Reservation Request {res['reservation_number']}: {res['facility_name']}",
+        f"{res['requester_name']} requested to reserve {res['facility_name']} on {_reservation_when(res)} "
+        f"(Fee: {res['fee_amount']}).{unverified}",
+        link_path="/app#calendar-manage",
+        request=request,
+    )
+
+
+def _send_reservation_received(res: dict, request: Request) -> None:
+    send_direct_email(
+        [res["requester_email"]],
+        f"[DocketHall] Reservation Request Received: {res['reservation_number']}",
+        f"We received your request ({res['reservation_number']}) to reserve {res['facility_name']} on {_reservation_when(res)} "
+        f"(Fee: {res['fee_amount']}). City staff will review and confirm your reservation.",
+        link_path="/#calendar",
+        request=request,
+    )
+
+
 @router.post("/reservations/public", status_code=201, dependencies=[Depends(require_public_card_enabled("calendar"))])
 def create_public_reservation(body: PublicReservationIn, request: Request):
     name = body.requester_name.strip()
@@ -604,6 +696,17 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
         start_time = ""
         end_time = ""
 
+    email = body.requester_email.strip()
+    known = _is_known_requester(current_user(request), email)
+    base = "" if (known or is_demo_mode()) else get_app_base_url(request, require_configured=True)
+    with pool.connection() as conn:
+        can_mail = bool(email and base and _get_smtp_config(conn))
+    confirm_by_email = can_mail and not known
+    if not known and not confirm_by_email:
+        # Nothing proves who sent this, so staff see it but it does not hold the date.
+        enforce_visitor_limit(request, "reservation_unverified", 5, 3600)
+    token = secrets.token_urlsafe(32)
+
     with pool.connection() as conn, conn.transaction():
         fac = conn.execute(
             "SELECT id, name, daily_fee, hourly_fee, deposit_amount, is_active "
@@ -615,35 +718,17 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
         if rental_mode == "hourly" and not (fac[3] or "").strip():
             raise HTTPException(status_code=400, detail=f"{fac[1]} only supports full-day rentals")
 
-        fac_pending = conn.execute(
-            "SELECT COUNT(*) FROM facility_reservations WHERE facility_id = %s AND status = 'pending'",
-            (body.facility_id,),
-        ).fetchone()[0]
-        if fac_pending >= 25:
-            raise HTTPException(status_code=429, detail="Too many pending reservation requests for this facility; please try again later")
-
-        req_email_clean = body.requester_email.strip().lower()
-        req_phone_clean = body.requester_phone.strip()
-        req_pending = conn.execute(
-            "SELECT COUNT(*) FROM facility_reservations "
-            "WHERE status = 'pending' AND ("
-            "  (%s <> '' AND LOWER(requester_email) = %s) "
-            "  OR (%s <> '' AND requester_phone = %s)"
-            ")",
-            (req_email_clean, req_email_clean, req_phone_clean, req_phone_clean),
-        ).fetchone()[0]
-        if req_pending >= 3:
-            raise HTTPException(status_code=429, detail="You already have the maximum number of pending reservation requests")
-
-        conflict = _find_reservation_conflict(
-            conn, body.facility_id, ev_date, rental_mode, start_time, end_time, include_pending=True, include_number=False
+        # Requests nobody confirmed in time are dropped rather than kept as personal data.
+        conn.execute("DELETE FROM facility_reservations WHERE status = 'unconfirmed' AND confirm_expires_at < now()")
+        _require_slot_available(
+            conn, fac[0], fac[1], ev_date, rental_mode, start_time, end_time, body.requester_email, body.requester_phone
         )
-        if conflict:
-            raise HTTPException(
-                status_code=409,
-                detail=f"{fac[1]} {conflict[1]}",
-            )
 
+        if confirm_by_email and not check_public_confirm_email_rate_limit(email):
+            raise HTTPException(
+                status_code=429,
+                detail=f"We already sent several confirmation emails to {email}. Check your inbox and spam folder, or try again in an hour.",
+            )
         fee_str = _compute_reservation_fee(rental_mode, start_min, end_min, fac[2], fac[3], fac[4])
         year = datetime.now(timezone.utc).year
         temp_num = f"RES-{year}-{uuid.uuid4().hex[:8].upper()}"
@@ -652,8 +737,9 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
                 "INSERT INTO facility_reservations "
                 "(reservation_number, facility_id, facility_name, event_date, "
                 " rental_mode, start_time, end_time, event_title, "
-                " requester_name, requester_email, requester_phone, notes, fee_amount, status) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending') "
+                " requester_name, requester_email, requester_phone, notes, fee_amount, status, "
+                " contact_verified, confirm_token_hash, confirm_expires_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
                 "RETURNING {}"
             ).format(sql.SQL(_RES_COLS)),
             (
@@ -670,6 +756,10 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
                 body.requester_phone.strip(),
                 body.notes.strip(),
                 fee_str,
+                "unconfirmed" if confirm_by_email else "pending",
+                known,
+                _hash_confirm_token(token) if confirm_by_email else "",
+                datetime.now(timezone.utc) + timedelta(hours=_CONFIRM_LINK_HOURS) if confirm_by_email else None,
             ),
         ).fetchone()
         res_id = row[0]
@@ -682,26 +772,111 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
         ).fetchone()
         res = _row_to_reservation(row)
 
-    when_desc = f"{ev_date.isoformat()} ({start_time}–{end_time})" if rental_mode == "hourly" else f"{ev_date.isoformat()} (Full Day / 24hrs)"
-    send_notification_email(
-        "calendar_reservation_requested",
-        f"[DocketHall] New Facility Reservation Request {final_num}: {fac[1]}",
-        f"{name} requested to reserve {fac[1]} on {when_desc} (Fee: {fee_str}).",
-        link_path="/app#calendar-manage",
-        request=request,
+    if confirm_by_email:
+        queued = send_direct_email(
+            [email],
+            f"[DocketHall] Confirm Your Reservation Request: {final_num}",
+            f"Someone used this address to ask to reserve {res['facility_name']} on {_reservation_when(res)} (Fee: {fee_str}).\n\n"
+            f"To send the request to city staff, open this link and press Confirm: "
+            f"{base}/api/calendar/reservations/public/confirm?{urlencode({'token': token})}\n\n"
+            f"The date is not held until you confirm. The link expires in {_CONFIRM_LINK_HOURS} hours. "
+            "If you did not ask for this, ignore this email.",
+            request=request,
+        )
+        if queued:
+            return {**res, "needs_email_confirmation": True}
+        # The mail queue is full: hand the request to staff as unverified instead of losing it.
+        with pool.connection() as conn:
+            row = conn.execute(
+                sql.SQL(
+                    "UPDATE facility_reservations SET status = 'pending', confirm_token_hash = '', confirm_expires_at = NULL "
+                    "WHERE id = %s AND status = 'unconfirmed' RETURNING {}"
+                ).format(sql.SQL(_RES_COLS)),
+                (res_id,),
+            ).fetchone()
+        res = _row_to_reservation(row) if row else res
+
+    _announce_reservation_request(res, request)
+    if known and email and check_public_confirm_email_rate_limit(email):
+        _send_reservation_received(res, request)
+    return {**res, "needs_email_confirmation": False}
+
+
+def _confirm_link_invalid():
+    return email_link_page(
+        "Confirmation Link Invalid",
+        "This link has expired or was already used. If you still need the reservation, check its status on the city calendar page or send a new request.",
+        status_code=404,
     )
-    if res["requester_email"]:
-        from .rate_limit import check_public_confirm_email_rate_limit
-        if check_public_confirm_email_rate_limit(res["requester_email"]):
-            send_direct_email(
-                [res["requester_email"]],
-                f"[DocketHall] Reservation Request Received: {final_num}",
-                f"We received your request ({final_num}) to reserve {fac[1]} on {when_desc} (Fee: {fee_str}). "
-                f"City staff will review and confirm your reservation.",
-                link_path="/#calendar",
-                request=request,
+
+
+_CONFIRM_WHERE = sql.SQL("confirm_token_hash = %s AND status = 'unconfirmed' AND confirm_expires_at > now()")
+
+
+@router.get(
+    "/reservations/public/confirm", response_class=HTMLResponse, dependencies=[Depends(require_public_card_enabled("calendar"))]
+)
+def confirm_reservation_page(token: str = Query(..., min_length=8, max_length=128)):
+    with pool.connection() as conn:
+        row = conn.execute(
+            sql.SQL("SELECT {} FROM facility_reservations WHERE {}").format(sql.SQL(_RES_COLS), _CONFIRM_WHERE),
+            (_hash_confirm_token(token),),
+        ).fetchone()
+    if not row:
+        return _confirm_link_invalid()
+    res = _row_to_reservation(row)
+    return email_link_page(
+        "Confirm Reservation Request",
+        f"Send your request to reserve {res['facility_name']} on {_reservation_when(res)} (Fee: {res['fee_amount']}) to city staff?",
+        action=f"/api/calendar/reservations/public/confirm?{urlencode({'token': token.strip()})}",
+        button="Confirm Request",
+    )
+
+
+@router.post(
+    "/reservations/public/confirm", response_class=HTMLResponse, dependencies=[Depends(require_public_card_enabled("calendar"))]
+)
+def confirm_reservation(request: Request, token: str = Query(..., min_length=8, max_length=128)):
+    token_hash = _hash_confirm_token(token)
+    try:
+        with pool.connection() as conn, conn.transaction():
+            fac = conn.execute(
+                sql.SQL(
+                    "SELECT id, name, is_active FROM reservable_facilities "
+                    "WHERE id = (SELECT facility_id FROM facility_reservations WHERE {}) FOR UPDATE"
+                ).format(_CONFIRM_WHERE),
+                (token_hash,),
+            ).fetchone()
+            row = conn.execute(
+                sql.SQL("SELECT {} FROM facility_reservations WHERE {} FOR UPDATE").format(sql.SQL(_RES_COLS), _CONFIRM_WHERE),
+                (token_hash,),
+            ).fetchone() if fac else None
+            if not row:
+                return _confirm_link_invalid()
+            res = _row_to_reservation(row)
+            if not fac[2] or row[4] < city_today(conn):
+                raise HTTPException(status_code=409, detail=f"{fac[1]} is no longer available on that date")
+            _require_slot_available(
+                conn, fac[0], fac[1], row[4], res["rental_mode"], res["start_time"], res["end_time"],
+                res["requester_email"], res["requester_phone"],
             )
-    return res
+            row = conn.execute(
+                sql.SQL(
+                    "UPDATE facility_reservations SET status = 'pending', contact_verified = TRUE, "
+                    "confirm_token_hash = '', confirm_expires_at = NULL, updated_at = now() WHERE id = %s RETURNING {}"
+                ).format(sql.SQL(_RES_COLS)),
+                (res["id"],),
+            ).fetchone()
+            res = _row_to_reservation(row)
+    except HTTPException as exc:
+        return email_link_page("Request Not Sent", f"{exc.detail}.", status_code=exc.status_code)
+    _announce_reservation_request(res, request)
+    _send_reservation_received(res, request)
+    return email_link_page(
+        "Request Sent",
+        f"City staff will review your request to reserve {res['facility_name']} on {_reservation_when(res)}. "
+        f"Your reservation number is {res['reservation_number']}.",
+    )
 
 
 # ------------------------------------------------------------------ staff endpoints
@@ -829,9 +1004,9 @@ def list_reservations(
     _: dict = Depends(require_permission("calendar.manage")),
 ):
     params: list = []
-    where = sql.SQL("")
+    where = sql.SQL("WHERE status <> 'unconfirmed' ")
     if status and status != "all":
-        where = sql.SQL("WHERE status = %s ")
+        where = sql.SQL("WHERE status = %s AND (status <> 'unconfirmed' OR confirm_expires_at > now()) ")
         params.append(status)
     params.extend([limit, offset])
     query = sql.SQL("SELECT {} FROM facility_reservations {}ORDER BY event_date ASC, id DESC LIMIT %s OFFSET %s").format(
@@ -891,6 +1066,8 @@ def update_reservation(
                 "payment_status = COALESCE(%s, payment_status), "
                 "fee_amount = COALESCE(%s, fee_amount), "
                 "staff_notes = COALESCE(%s, staff_notes), "
+                "contact_verified = contact_verified OR COALESCE(%s, '') = 'approved', "
+                "confirm_token_hash = CASE WHEN %s::text IS NULL THEN confirm_token_hash ELSE '' END, "
                 "reviewed_by = %s, "
                 "updated_at = now() "
                 "WHERE id = %s RETURNING {}"
@@ -900,6 +1077,8 @@ def update_reservation(
                 body.payment_status,
                 body.fee_amount.strip() if body.fee_amount is not None else None,
                 body.staff_notes.strip() if body.staff_notes is not None else None,
+                body.status,
+                body.status,
                 user["username"],
                 res_id,
             ),

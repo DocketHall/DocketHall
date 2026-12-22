@@ -220,8 +220,8 @@ def _slugify(text: str) -> str:
     return s[:64] or "guide"
 
 
-def _row_to_dict(r) -> dict:
-    return {
+def _row_to_dict(r, public_only: bool = False) -> dict:
+    out = {
         "id": r[0],
         "slug": r[1],
         "title": r[2],
@@ -230,10 +230,12 @@ def _row_to_dict(r) -> dict:
         "sort_order": r[5],
         "body": r[6],
         "is_published": bool(r[7]),
-        "updated_by": r[8],
         "created_at": r[9].isoformat() if r[9] else None,
         "updated_at": r[10].isoformat() if r[10] else None,
     }
+    if not public_only:
+        out["updated_by"] = r[8]
+    return out
 
 
 def _allowed_audiences_for_user(user: dict) -> tuple[str, ...]:
@@ -257,7 +259,7 @@ def list_public_docs():
             "WHERE is_published = TRUE AND audience IN ('all', 'public') "
             "ORDER BY sort_order ASC, id ASC LIMIT 200"
         ).fetchall()
-    return [_row_to_dict(r) for r in rows]
+    return [_row_to_dict(r, public_only=True) for r in rows]
 
 
 @router.get("")

@@ -146,6 +146,9 @@ export default function WebhooksTab() {
         <p className="muted" style={{ fontSize: '.88rem' }}>
           Send signed JSON event payloads (<code>X-DocketHall-Signature: sha256=…</code>) to Zapier, n8n, GIS, accounting, or custom endpoints whenever municipal events occur.
         </p>
+        <p className="muted" style={{ fontSize: '.88rem' }}>
+          Receivers should check <code>X-DocketHall-Signature-V2: t=…,v1=…</code>. It is the HMAC-SHA256 of <code>timestamp.body</code> with your signing secret. Refuse a request whose <code>t</code> is more than five minutes old. The older <code>X-DocketHall-Signature</code> header has no time in it, so it cannot show that a request is being repeated. It is still sent for receivers already set up to use it.
+        </p>
 
         {createdSecret && (
           <div

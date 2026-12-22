@@ -166,6 +166,7 @@ create_secret "${CIVICDESK_SECRET_PREFIX}platform_admin_token" "${PLATFORM_ADMIN
 create_secret "${CIVICDESK_SECRET_PREFIX}smtp_password"       "${SMTP_PASSWORD:-$'\n'}"
 create_secret "${CIVICDESK_SECRET_PREFIX}gemini_api_key"      "${GEMINI_API_KEY:-$'\n'}"
 create_secret "${CIVICDESK_SECRET_PREFIX}platform_support_password" "${PLATFORM_SUPPORT_PASSWORD:-$'\n'}"
+create_secret "${CIVICDESK_SECRET_PREFIX}platform_support_totp_secret" "${PLATFORM_SUPPORT_TOTP_SECRET:-$'\n'}"
 ADMIN_PW_SECRET="${CIVICDESK_SECRET_PREFIX}admin_initial_password"
 if ! docker secret inspect "$ADMIN_PW_SECRET" >/dev/null 2>&1; then
   GENERATED_ADMIN_PW="${ADMIN_INITIAL_PASSWORD:-$(rand)}"
@@ -235,27 +236,33 @@ if [ "$(uname -s)" = "Linux" ] && [ ! -x /usr/local/sbin/dockethall-firewall.sh 
 fi
 
 # 3. Images
+IMAGE_api="${CIVICDESK_REGISTRY}civicdesk-api:${CIVICDESK_TAG}"
+IMAGE_web="${CIVICDESK_REGISTRY}civicdesk-web:${CIVICDESK_TAG}"
+STACK_FILES=(-c docker-stack.yml)
 if [ "$CIVICDESK_PULL_ONLY" = "true" ]; then
   echo "==> Pulling pre-built images (${CIVICDESK_REGISTRY:-local} tag=${CIVICDESK_TAG})"
-  PULL_LIST="api web"
-  for name in $PULL_LIST; do
+  # shellcheck source=scripts/image-signature.sh
+  . scripts/image-signature.sh
+  VERIFY_IMAGES=false
+  if image_verification_enabled; then VERIFY_IMAGES=true; ensure_cosign; fi
+  # Resolve each tag once; that digest is what gets checked and what gets deployed.
+  for name in api web; do
     IMG_REF="${CIVICDESK_REGISTRY}civicdesk-${name}:${CIVICDESK_TAG}"
-    docker pull "$IMG_REF"
-    if [ "${CIVICDESK_VERIFY_IMAGE_SIG:-false}" = "true" ]; then
-      if ! command -v cosign >/dev/null 2>&1; then
-        echo "ERROR: CIVICDESK_VERIFY_IMAGE_SIG=true but cosign is not installed." >&2
-        exit 1
-      fi
-      if [ -n "${CIVICDESK_COSIGN_KEY:-}" ]; then
-        cosign verify --key "$CIVICDESK_COSIGN_KEY" "$IMG_REF"
-      else
-        cosign verify \
-          --certificate-oidc-issuer "${CIVICDESK_COSIGN_OIDC_ISSUER:-https://token.actions.githubusercontent.com}" \
-          --certificate-identity-regexp "${CIVICDESK_COSIGN_IDENTITY_REGEXP:-^https://github.com/DocketHall/DocketHall/}" \
-          "$IMG_REF"
-      fi
+    PULL_OUTPUT="$(docker pull "$IMG_REF")"
+    printf '%s\n' "$PULL_OUTPUT"
+    DIGEST="$(sed -n 's/^Digest: //p' <<<"$PULL_OUTPUT")"
+    if [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+      printf -v "IMAGE_${name}" '%s' "${IMG_REF}@${DIGEST}"
+    elif [ "$VERIFY_IMAGES" = "true" ]; then
+      echo "ERROR: Docker did not report a digest for ${IMG_REF}, so its signature cannot be checked." >&2
+      exit 1
     fi
+    if [ "$VERIFY_IMAGES" = "true" ]; then verify_image "${IMG_REF%:*}@${DIGEST}" "$CIVICDESK_TAG"; fi
   done
+  IMAGE_OVERRIDE="$(mktemp)"
+  trap 'rm -f "$IMAGE_OVERRIDE"' EXIT
+  printf 'services:\n  api:\n    image: "%s"\n  web:\n    image: "%s"\n' "$IMAGE_api" "$IMAGE_web" > "$IMAGE_OVERRIDE"
+  STACK_FILES+=(-c "$IMAGE_OVERRIDE")
 else
   echo "==> Building images (web/Dockerfile compiles frontend in multi-stage build)"
   COMMIT_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
@@ -287,13 +294,14 @@ DEPLOY_FLAGS=()
 if docker stack deploy --help 2>&1 | grep -q -- '--detach'; then
   DEPLOY_FLAGS+=(--detach=true)
 fi
-docker stack deploy "${DEPLOY_FLAGS[@]}" -c docker-stack.yml "$STACK_NAME"
+docker stack deploy "${DEPLOY_FLAGS[@]}" "${STACK_FILES[@]}" "$STACK_NAME"
 
 # Force services onto freshly built/pulled images
 UPDATE_SVCS="api web"
 for svc in $UPDATE_SVCS; do
+  IMAGE_VAR="IMAGE_${svc}"
   docker service update --detach=true --force --quiet \
-    --image "${CIVICDESK_REGISTRY}civicdesk-${svc}:${CIVICDESK_TAG}" \
+    --image "${!IMAGE_VAR}" \
     "${STACK_NAME}_${svc}" >/dev/null
 done
 
