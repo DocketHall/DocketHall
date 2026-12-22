@@ -19,7 +19,7 @@
 import pytest
 
 from tests.support.payments import sql
-from tests.support.platform import nothing_leaves_this_computer  # noqa: F401
+from tests.support.platform import nothing_leaves_this_computer, outside_calls_blocked  # noqa: F401
 
 SECRET = "refused by 10.0.0.7 with key sk-12345"
 

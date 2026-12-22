@@ -18,7 +18,7 @@
 import pytest
 
 from tests.support.platform import browser
-from tests.support.platform import nothing_leaves_this_computer  # noqa: F401
+from tests.support.platform import nothing_leaves_this_computer, outside_calls_blocked  # noqa: F401
 
 
 @pytest.fixture()

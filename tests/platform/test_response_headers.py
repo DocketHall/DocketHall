@@ -21,7 +21,7 @@ import pytest
 from tests.support.agendas import finalize, make_agenda
 from tests.support.payments import ok, sql
 from tests.support.platform import browser, operations
-from tests.support.platform import nothing_leaves_this_computer  # noqa: F401
+from tests.support.platform import nothing_leaves_this_computer, outside_calls_blocked  # noqa: F401
 
 # The only answers to a signed-in reader that a shared cache may keep: the same for everyone.
 SHARED = {"/api/pdf/public/companions", "/api/public/share-card", "/api/branding/logo", "/api/branding/hero", "/api/agendas/preferences/logo"}

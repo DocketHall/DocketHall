@@ -23,7 +23,7 @@ import pytest
 
 from tests.support.payments import ok, sql
 from tests.support.platform import another_city, browser, while_changing
-from tests.support.platform import nothing_leaves_this_computer  # noqa: F401
+from tests.support.platform import nothing_leaves_this_computer, outside_calls_blocked  # noqa: F401
 
 PLATFORM = {"X-Platform-Token": "token"}
 

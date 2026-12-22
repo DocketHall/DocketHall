@@ -110,6 +110,13 @@ class Operation:
         data = {n: self._sample(s, n) for n, s in self._form["properties"].items() if n in self._form.get("required", []) and n not in files}
         return {"files": files or None, "data": data}
 
+    def full_body(self):
+        """The JSON body with its optional fields too."""
+        fields = self._resolve(self._json).get("properties")
+        if not fields:
+            return self._sample(self._json)
+        return {n: v for n, s in fields.items() if (v := self._sample(s, n)) is not None}
+
     def send(self, client, **over):
         """Send it. The client stays signed in as it was, even if the answer signs it out."""
         signed_in = list(client.cookies.jar)
@@ -252,9 +259,9 @@ def while_changing(change, params, *calls):
         return [r.result(timeout=30) for r in results]
 
 
-@pytest.fixture(autouse=True)
-def nothing_leaves_this_computer(monkeypatch):
-    """Import this in a file whose requests could make the app call an outside service: the call is stopped and the test fails."""
+@pytest.fixture()
+def outside_calls_blocked(monkeypatch):
+    """Stops every call to an outside service, and gives the list of hosts the app tried to reach."""
     connect, look_up, tried = socket.socket.connect, socket.getaddrinfo, []
 
     def check(host):
@@ -277,5 +284,11 @@ def nothing_leaves_this_computer(monkeypatch):
 
     monkeypatch.setattr(socket.socket, "connect", nearby_connect)
     monkeypatch.setattr(socket, "getaddrinfo", nearby_look_up)
+    return tried
+
+
+@pytest.fixture(autouse=True)
+def nothing_leaves_this_computer(outside_calls_blocked):
+    """Import both in a file whose requests could make the app call an outside service: the test fails if one does."""
     yield
-    assert tried == []
+    assert outside_calls_blocked == []

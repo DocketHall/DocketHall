@@ -18,7 +18,7 @@
 
 from tests.support.agendas import make_agenda
 from tests.support.payments import make_permit, sql
-from tests.support.platform import nothing_leaves_this_computer  # noqa: F401
+from tests.support.platform import nothing_leaves_this_computer, outside_calls_blocked  # noqa: F401
 
 
 def test_no_renewals_are_billed_in_the_demo(admin_client, monkeypatch):
