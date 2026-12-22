@@ -541,8 +541,11 @@ class EditingAndApprovalTests(unittest.TestCase):
 
 
 def test_a_new_item_joins_its_section_instead_of_going_last(admin_client):
-    agenda = admin_client.post("/api/agendas", json={"title": "Section order", "meeting_date": "2027-01-12"}).json()
-    url = f"/api/agendas/{agenda['id']}/items"
+    created = admin_client.post(
+        "/api/agendas", json={"title": "Section order", "body": "City Council", "meeting_date": "2027-01-12"}
+    )
+    assert created.status_code == 201, created.text
+    url = f"/api/agendas/{created.json()['id']}/items"
     for title, section in [("Call to order", "Opening"), ("Reports", "New Business"), ("Adjournment", "Closing")]:
         assert admin_client.post(url, json={"title": title, "section": section}).status_code == 201
 
