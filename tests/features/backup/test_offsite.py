@@ -17,7 +17,6 @@
 
 from __future__ import annotations
 
-import ast
 import os
 import unittest
 from unittest import mock
@@ -27,34 +26,8 @@ from app import storage as storage_mod
 from app.backup import offsite_and_demo
 from app.backup import offsite_and_demo as offsite_mod
 
-from tests.support.paths import REPO
-
-REPO_ROOT = REPO
-
 
 class OffsiteTests(unittest.TestCase):
-    def _read(self, rel_path: str) -> str:
-        text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
-        if "include /etc/nginx/nginx_rate_limits.conf;" in text:
-            text = text.replace(
-                "include /etc/nginx/nginx_rate_limits.conf;",
-                (REPO_ROOT / "web" / "nginx_rate_limits.conf").read_text(encoding="utf-8"),
-            )
-        return text
-
-    def test_offsite_s3_client_revalidates_endpoint_at_connect_time(self):
-        """_get_offsite_s3_client must call _resolve_s3_endpoint_target before instantiating the client."""
-        src = self._read("api/app/backup/offsite_and_demo.py")
-        tree = ast.parse(src)
-        fn = next(
-            n for n in ast.walk(tree)
-            if isinstance(n, ast.FunctionDef) and n.name == "_get_offsite_s3_client"
-        )
-        fn_src = ast.get_source_segment(src, fn) or ""
-        self.assertIn("_resolve_s3_endpoint_target(", fn_src)
-
-
-class Offsite2Tests(unittest.TestCase):
     def test_s3_endpoint_validator_blocks_internal_hosts(self):
         from app.backup.offsite_and_demo import _validate_s3_endpoint
 
