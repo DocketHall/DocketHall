@@ -16,8 +16,11 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { ApiError } from '../../../core/api.js';
+import { ToastProvider } from '../../../core/toast.jsx';
 import AgendasListPage from '../AgendasListPage.jsx';
 
 const mockApi = vi.fn();
@@ -148,5 +151,228 @@ describe('finalizing, loading and due dates', () => {
     await screen.findByLabelText('Category for March Meeting');
     expect(screen.getByRole('tab', { name: /Backlog & Proposals/ })).toHaveTextContent(/Proposals1$/);
     if (new Date().getTimezoneOffset() > 240) expect(utcDay).toBe('2026-12-21');
+  });
+});
+
+describe('agenda actions', () => {
+  const SUBS = '/api/agendas/council/submissions';
+  const row = (id, title, fields = {}) => ({
+    id, title, body: 'Town Council', meeting_date: '2090-06-01', meeting_time: '18:00', status: 'In-Progress Agendas', finalized_at: null,
+    updated_at: null, item_count: 1, ...fields,
+  });
+  const proposal = (id, title, fields = {}) => ({
+    id, title, description: '', section: '', recommended_motion: '', fiscal_impact: '', submitted_username: 'sam', status: 'pending',
+    target_agenda_id: null, target_agenda_title: null, target_agenda_date: null, target_date: null, target_note: '', documents: [], ...fields,
+  });
+  let agendas;
+  let subs;
+  let routes;
+  let onNavigate;
+
+  beforeEach(() => {
+    mockApi.mockReset();
+    localStorage.clear();
+    window.history.replaceState(null, '', '/');
+    onNavigate = vi.fn();
+    agendas = [
+      row(1, 'June Meeting'),
+      row(2, 'July Meeting', { meeting_date: '2090-07-01' }),
+      row(3, 'Plat Hearing', { body: 'Planning Board', meeting_date: '2090-08-01' }),
+      row(4, 'May Meeting', { meeting_date: '2090-05-01', status: 'Finalized Agendas', finalized_at: '2090-04-20T00:00:00Z' }),
+    ];
+    subs = [
+      proposal(20, 'Fix the park', { target_date: '2090-07-01' }),
+      proposal(21, 'Elm St lights', { status: 'accepted', accepted_agenda_title: 'June Meeting', documents: [{ id: 30, filename: 'lights.pdf', approval_status: 'pending' }] }),
+    ];
+    routes = {
+      '/api/agendas': () => agendas,
+      '/api/agendas/preferences': {
+        bodies: ['Town Council', 'Planning Board'], sections: [], posting_notice_hours: 72, meeting_time: '18:00',
+        categories: [{ name: 'In-Progress Agendas', warn_on_leave: false }, { name: 'Finalized Agendas', warn_on_leave: true }],
+      },
+      '/api/agendas/templates': [{ id: 5, name: 'Hearing', body: 'Planning Board', meeting_time: '19:30', item_count: 4 }],
+      '/api/agendas/backlog': [],
+      [SUBS]: () => subs,
+    };
+    serveApi(mockApi, routes);
+  });
+
+  const button = (name) => screen.getByRole('button', { name });
+  const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const open = async (initialTab, ready) => {
+    render(<ToastProvider><AgendasListPage onNavigate={onNavigate} initialTab={initialTab} /></ToastProvider>);
+    await screen.findByRole('button', { name: ready });
+  };
+  const answer = async (name) => {
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  };
+  const listed = () => screen.queryAllByRole('button', { name: /^Open agenda / }).map((b) => b.getAttribute('aria-label').replace('Open agenda ', ''));
+
+  it('narrows the list by text, body, category and dates, and clears the filters', async () => {
+    await open('agendas', 'Open agenda June Meeting');
+    fill('Search', 'planning');
+    expect(listed()).toEqual(['Plat Hearing']);
+    fireEvent.click(button('Clear Filters'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Planning Board', hidden: true }));
+    expect(listed()).toEqual(['Plat Hearing']);
+    fireEvent.click(button('Clear Filters'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Finalized Agendas', hidden: true }));
+    expect(listed()).toEqual(['May Meeting']);
+    fireEvent.click(button('Clear Filters'));
+    fill('From Date', '2090-06-01');
+    fill('To Date', '2090-07-01');
+    expect(listed()).toEqual(['June Meeting', 'July Meeting']);
+    fireEvent.click(button('Clear Filters'));
+    expect(listed()).toHaveLength(4);
+  });
+
+  it('clones an agenda and opens the copy, or says why not', async () => {
+    routes['POST /api/agendas/1/clone'] = new ApiError('Agenda not found', 404);
+    await open('agendas', 'Open agenda June Meeting');
+    fireEvent.click(button('Clone agenda June Meeting'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Agenda not found');
+    expect(onNavigate).not.toHaveBeenCalled();
+    routes['POST /api/agendas/1/clone'] = { id: 9 };
+    fireEvent.click(button('Clone agenda June Meeting'));
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('#agendas/9'));
+  });
+
+  it('deletes an agenda only after confirmation and says where its items went', async () => {
+    routes['DELETE /api/agendas/1'] = () => { agendas = agendas.slice(1); return { moved_to_backlog: 2, folder: 'From: June Meeting' }; };
+    await open('agendas', 'Open agenda June Meeting');
+    fireEvent.click(button('Delete agenda June Meeting'));
+    await answer('Cancel');
+    expect(apiCalls(mockApi, 'DELETE', '/api/agendas/1')).toHaveLength(0);
+    await waitFor(() => expect(button('Delete agenda June Meeting')).not.toHaveAttribute('aria-disabled'));
+    fireEvent.click(button('Delete agenda June Meeting'));
+    await answer('Delete');
+    expect(await screen.findByText('Removed agenda; moved 2 unique item(s) to Backlog folder "From: June Meeting"')).toBeInTheDocument();
+    await waitFor(() => expect(listed()).not.toContain('June Meeting'));
+  });
+
+  it('shows that only an administrator may delete a finalized agenda', async () => {
+    routes['DELETE /api/agendas/4'] = new ApiError('Only an administrator can delete a finalized agenda or approved minutes', 403);
+    await open('agendas', 'Open agenda May Meeting');
+    fireEvent.click(button('Delete agenda May Meeting'));
+    await answer('Delete');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Only an administrator can delete a finalized agenda');
+    expect(listed()).toContain('May Meeting');
+  });
+
+  it('shows why an agenda was not moved to another category', async () => {
+    routes['PATCH /api/agendas/4'] = new ApiError('Only an administrator can un-finalize a finalized agenda', 403);
+    await open('agendas', 'Open agenda May Meeting');
+    fill('Category for May Meeting', 'In-Progress Agendas');
+    fireEvent.submit((await screen.findByRole('dialog')).querySelector('form'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('May Meeting was not moved. Only an administrator can un-finalize');
+    expect(screen.getByLabelText('Category for May Meeting')).toHaveValue('Finalized Agendas');
+  });
+
+  describe('a new agenda', () => {
+    const start = async () => {
+      await open('create', 'Create Agenda');
+      fill('Meeting Name (required)', ' Plat Hearing ');
+      fill('Meeting Date (required)', '2090-09-01');
+    };
+
+    it('takes the body and time of the template and opens the new agenda', async () => {
+      routes['POST /api/agendas'] = { id: 12 };
+      await start();
+      expect(screen.getByLabelText('Meeting Time')).toHaveValue('18:00');
+      fill('Start From Template', '5');
+      fireEvent.click(button('Create Agenda'));
+      await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('#agendas/12'));
+      expect(sentBodies(mockApi, 'POST', '/api/agendas')).toEqual([{
+        title: 'Plat Hearing', body: 'Planning Board', meeting_date: '2090-09-01', meeting_time: '19:30', template_id: 5,
+      }]);
+    });
+
+    it('keeps what was typed when the server refuses', async () => {
+      routes['POST /api/agendas'] = new ApiError('Body must be one of the configured agenda bodies', 400);
+      await start();
+      fireEvent.click(button('Create Agenda'));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Body must be one of the configured agenda bodies');
+      expect(screen.getByLabelText('Meeting Name (required)')).toHaveValue(' Plat Hearing ');
+      expect(sentBodies(mockApi, 'POST', '/api/agendas')[0].template_id).toBeNull();
+      expect(onNavigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('council proposals', () => {
+    const ACCEPT = 'Accept & Add: Fix the park';
+    const target = 'Assign agenda for Fix the park';
+
+    it('suggests the agenda of the requested date and offers only open council agendas', async () => {
+      await open('queue', ACCEPT);
+      const select = screen.getByLabelText(target);
+      expect(select).toHaveValue('2');
+      expect(within(select).getAllByRole('option').map((o) => o.value)).toEqual(['1', '2', '__new__']);
+    });
+
+    it('adds the proposal to the chosen agenda', async () => {
+      routes[`POST ${SUBS}/20/accept`] = () => { subs = subs.slice(1); return {}; };
+      await open('queue', ACCEPT);
+      fill(target, '1');
+      fireEvent.click(button(ACCEPT));
+      expect(await screen.findByText('Added "Fix the park" to agenda')).toBeInTheDocument();
+      expect(sentBodies(mockApi, 'POST', `${SUBS}/20/accept`)).toEqual([{ agenda_id: 1 }]);
+      await waitFor(() => expect(screen.queryByRole('button', { name: ACCEPT })).not.toBeInTheDocument());
+    });
+
+    it('can create a new agenda for the proposal, and keeps the choice when refused', async () => {
+      routes[`POST ${SUBS}/20/accept`] = new ApiError('Submission has already been reviewed', 400);
+      await open('queue', ACCEPT);
+      fill(target, '__new__');
+      fill('New agenda title for Fix the park', ' Special Meeting ');
+      fill('New agenda date for Fix the park', '2090-07-15');
+      fireEvent.click(button(ACCEPT));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Submission has already been reviewed');
+      expect(sentBodies(mockApi, 'POST', `${SUBS}/20/accept`)).toEqual([{ new_agenda_title: 'Special Meeting', new_agenda_date: '2090-07-15' }]);
+      expect(screen.getByLabelText('New agenda title for Fix the park')).toHaveValue(' Special Meeting ');
+    });
+
+    it.each([
+      ['Decline Fix the park', `${SUBS}/20/decline`],
+      ['Decline lights.pdf', `${SUBS}/21/documents/30/decline`],
+    ])('asks before "%s"', async (name, path) => {
+      routes[`POST ${path}`] = () => { subs = []; return {}; };
+      await open('queue', name);
+      fireEvent.click(button(name));
+      await answer('Cancel');
+      expect(apiCalls(mockApi, 'POST', path)).toHaveLength(0);
+      await waitFor(() => expect(button(name)).not.toHaveAttribute('aria-disabled'));
+      fireEvent.click(button(name));
+      await answer('Decline');
+      expect(await screen.findByText('No pending council or staff proposals.')).toBeInTheDocument();
+      expect(apiCalls(mockApi, 'POST', path)).toHaveLength(1);
+    });
+
+    it('approves an attachment of an accepted proposal', async () => {
+      const path = `${SUBS}/21/documents/30/approve`;
+      routes[`POST ${path}`] = () => { subs = subs.slice(0, 1); return {}; };
+      await open('queue', 'Approve lights.pdf');
+      expect(screen.getByText('On June Meeting')).toBeInTheDocument();
+      fireEvent.click(button('Approve lights.pdf'));
+      expect(await screen.findByText('Approved "lights.pdf"')).toBeInTheDocument();
+      expect(apiCalls(mockApi, 'POST', path)).toHaveLength(1);
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Approve lights.pdf' })).not.toBeInTheDocument());
+    });
+
+    it('shows why the proposals did not load and tries again', async () => {
+      routes[SUBS] = new Error('Proposals offline');
+      render(<ToastProvider><AgendasListPage onNavigate={onNavigate} initialTab="queue" /></ToastProvider>);
+      const alert = (await screen.findByText('Proposals offline')).closest('[role="alert"]');
+      routes[SUBS] = subs;
+      fireEvent.click(within(alert).getByRole('button', { name: 'Try Again' }));
+      expect(await screen.findByRole('button', { name: ACCEPT })).toBeInTheDocument();
+    });
+  });
+
+  it('keeps the getting started card dismissed', async () => {
+    await open('agendas', 'Open agenda June Meeting');
+    fireEvent.click(button('Dismiss getting started'));
+    expect(screen.queryByText('Getting Started with Agenda Management')).not.toBeInTheDocument();
+    expect(localStorage.getItem('dockethall.agendasQuickStartDismissed')).toBe('1');
   });
 });

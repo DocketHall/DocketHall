@@ -16,8 +16,12 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { browserRejections } from '../../../test/unhandled.js';
+import { ApiError } from '../../../core/api.js';
+import { ToastProvider } from '../../../core/toast.jsx';
 import AgendaPrefsPage from '../AgendaPrefsPage.jsx';
 
 const mockApi = vi.fn();
@@ -67,5 +71,231 @@ describe('agenda preferences', () => {
     render(<AgendaPrefsPage />);
     expect(await screen.findByText('Preferences offline')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save Preferences' })).not.toBeInTheDocument();
+  });
+});
+
+describe('changing agenda settings', () => {
+  const PREFS = '/api/agendas/preferences';
+  const TEMPLATES = '/api/agendas/templates';
+  const DOC_TEMPLATES = '/api/agendas/doc-templates';
+  const saved = {
+    include_item_cover_sheets: true, include_page_numbers: false, city_name: 'Oakridge', meeting_location: 'Town Hall', meeting_time: '18:00',
+    other_notes: '', footer_disclosures: '', bodies: ['Town Council', 'Planning Board'], sections: ['Consent', 'New Business'],
+    categories: [{ name: 'In-Progress Agendas', warn_on_leave: false }, { name: 'Finalized Agendas', warn_on_leave: true }], posting_notice_hours: 72,
+  };
+  let meetingTemplates;
+  let docTemplates;
+  let table;
+  let restore;
+
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/');
+    restore = browserRejections();
+    meetingTemplates = [{ id: 1, name: 'Regular', body: 'Town Council', meeting_time: '18:00', items: [], item_count: 4 }];
+    docTemplates = [
+      { id: 1, name: 'Plain resolution', doc_kind: 'resolution', description: 'Built in', body_template: 'WHEREAS', is_system: true },
+      { id: 2, name: 'Street ordinance', doc_kind: 'ordinance', description: '', body_template: 'BE IT ORDAINED', is_system: false },
+    ];
+    table = {
+      [PREFS]: saved,
+      [TEMPLATES]: () => meetingTemplates,
+      [DOC_TEMPLATES]: () => docTemplates,
+      [`PUT ${PREFS}`]: ({ body }) => ({ ...saved, ...JSON.parse(body) }),
+    };
+    serveApi(mockApi, table);
+  });
+  afterEach(() => restore());
+
+  const button = (name) => screen.getByRole('button', { name });
+  const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const open = async (initialTab, ready) => {
+    render(<ToastProvider><AgendaPrefsPage initialTab={initialTab} /></ToastProvider>);
+    await screen.findByRole('button', { name: ready });
+  };
+  const save = () => fireEvent.click(button('Save Preferences'));
+  const answer = async (name) => {
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  };
+
+  it('loads the settings on Try Again', async () => {
+    table[PREFS] = new Error('Preferences offline');
+    render(<AgendaPrefsPage />);
+    await screen.findByText('Preferences offline');
+    table[PREFS] = saved;
+    fireEvent.click(button('Try Again'));
+    expect(await screen.findByLabelText('City Name')).toHaveValue('Oakridge');
+  });
+
+  it('sends nothing when nothing changed', async () => {
+    await open('cover', 'Save Preferences');
+    save();
+    expect(await screen.findByText('No changes to save.')).toBeInTheDocument();
+    expect(sentBodies(mockApi, 'PUT', PREFS)).toEqual([]);
+  });
+
+  it('saves the cover sheet, page number, time and notice settings', async () => {
+    await open('cover', 'Save Preferences');
+    fireEvent.click(screen.getByRole('checkbox', { name: /Include a cover sheet/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Add agenda page numbers/ }));
+    fill('Meeting Location', ' Library ');
+    fill('Meeting Time', '19:30');
+    fill('Other Notes / Standing Information', 'Three minutes each');
+    fill('Page Footer / Accessibility & Legal Disclosures', 'Ask for aids');
+    fill('Open-Meeting Posting Notice Window (hours, 0 disables)', '0');
+    save();
+    expect(await screen.findByText('Preferences saved.')).toBeInTheDocument();
+    expect(sentBodies(mockApi, 'PUT', PREFS)).toEqual([{
+      include_item_cover_sheets: false, include_page_numbers: true, meeting_location: 'Library', meeting_time: '19:30',
+      other_notes: 'Three minutes each', footer_disclosures: 'Ask for aids', posting_notice_hours: 0,
+    }]);
+    save();
+    expect(await screen.findByText('No changes to save.')).toBeInTheDocument();
+  });
+
+  it('adds and removes bodies, sections and categories, and ignores duplicates', async () => {
+    await open('structure', 'Save Preferences');
+    fill('Add governing body (e.g. Finance Committee)', ' Parks Board ');
+    fireEvent.click(button('Add Body'));
+    fill('Add governing body (e.g. Finance Committee)', 'Town Council');
+    fireEvent.keyDown(screen.getByLabelText('Add governing body (e.g. Finance Committee)'), { key: 'Enter' });
+    fireEvent.click(button('Remove Planning Board'));
+    fill('Add section (e.g. Executive Session)', 'Closed Session');
+    fireEvent.keyDown(screen.getByLabelText('Add section (e.g. Executive Session)'), { key: 'Enter' });
+    fill('Add section (e.g. Executive Session)', 'New Business');
+    fireEvent.click(button('Add Section'));
+    fireEvent.click(button('Remove Consent'));
+    fill('Add category (e.g. Archived Agendas)', 'Posted');
+    fireEvent.click(screen.getByLabelText('Warn when removing new category'));
+    fireEvent.click(button('Add Category'));
+    fireEvent.click(screen.getByLabelText('Warn when removing In-Progress Agendas'));
+    fireEvent.click(button('Remove Finalized Agendas'));
+    expect(screen.getByLabelText('Warn when removing new category')).not.toBeChecked();
+    expect(sentBodies(mockApi, 'PUT', PREFS)).toEqual([]);
+    save();
+    await screen.findByText('Preferences saved.');
+    expect(sentBodies(mockApi, 'PUT', PREFS)).toEqual([{
+      bodies: ['Town Council', 'Parks Board'],
+      sections: ['New Business', 'Closed Session'],
+      categories: [{ name: 'In-Progress Agendas', warn_on_leave: true }, { name: 'Posted', warn_on_leave: true }],
+    }]);
+  });
+
+  it('does not offer to remove the last body or category', async () => {
+    table[PREFS] = { ...saved, bodies: ['Town Council'], categories: [saved.categories[0]] };
+    await open('structure', 'Save Preferences');
+    expect(screen.queryByRole('button', { name: 'Remove Town Council' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove In-Progress Agendas' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the changes when the server refuses to remove a category in use', async () => {
+    const refusal = 'Cannot remove category "Finalized Agendas" while 2 agenda(s) are assigned to it';
+    table[`PUT ${PREFS}`] = new ApiError(refusal, 400);
+    await open('structure', 'Save Preferences');
+    fill('Add section (e.g. Executive Session)', 'Closed Session');
+    fireEvent.click(button('Add Section'));
+    fireEvent.click(button('Remove Finalized Agendas'));
+    save();
+    expect(await screen.findByRole('alert')).toHaveTextContent(refusal);
+    expect(button('Remove Closed Session')).toBeInTheDocument();
+    expect(screen.queryByText('Preferences saved.')).not.toBeInTheDocument();
+  });
+
+  describe('meeting templates', () => {
+    const DELETE = 'Delete template Regular';
+
+    it('lists templates and deletes one only after confirmation', async () => {
+      table[`DELETE ${TEMPLATES}/1`] = () => { meetingTemplates = []; return { deleted: true, id: 1 }; };
+      await open('templates', DELETE);
+      expect(within(screen.getByRole('table', { name: 'Meeting Templates' })).getByRole('cell', { name: '4' })).toBeInTheDocument();
+      fireEvent.click(button(DELETE));
+      await answer('Cancel');
+      expect(apiCalls(mockApi, 'DELETE', `${TEMPLATES}/1`)).toHaveLength(0);
+      fireEvent.click(button(DELETE));
+      await answer('Delete');
+      expect(await screen.findByText('No saved meeting templates.')).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Meeting Templates (0)' })).toBeInTheDocument();
+    });
+
+    it('shows a refused delete and keeps the template', async () => {
+      table[`DELETE ${TEMPLATES}/1`] = new ApiError('Not available in the demo', 403);
+      await open('templates', DELETE);
+      fireEvent.click(button(DELETE));
+      await answer('Delete');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Not available in the demo');
+      expect(button(DELETE)).toBeInTheDocument();
+    });
+
+    it('shows why the templates did not load and tries again', async () => {
+      table[TEMPLATES] = new Error('Templates offline');
+      render(<AgendaPrefsPage initialTab="templates" />);
+      expect(await screen.findByText('Templates offline')).toBeInTheDocument();
+      expect(screen.queryByText('No saved meeting templates.')).not.toBeInTheDocument();
+      table[TEMPLATES] = meetingTemplates;
+      fireEvent.click(button('Try Again'));
+      expect(await screen.findByRole('button', { name: DELETE })).toBeInTheDocument();
+    });
+  });
+
+  describe('document templates', () => {
+    const DELETE = 'Delete Street ordinance';
+
+    it('never offers to delete a built-in template', async () => {
+      await open('templates', 'Edit Plain resolution');
+      expect(screen.queryByRole('button', { name: 'Delete Plain resolution' })).not.toBeInTheDocument();
+      expect(button(DELETE)).toBeInTheDocument();
+    });
+
+    it('saves an edited template, and keeps the edit when refused', async () => {
+      table[`PATCH ${DOC_TEMPLATES}/2`] = new ApiError('Template name and body cannot be empty', 400);
+      await open('templates', 'Edit Street ordinance');
+      fireEvent.click(button('Edit Street ordinance'));
+      fill('Name (required)', 'Road ordinance');
+      fireEvent.change(document.getElementById('agendaprefspage-kind'), { target: { value: 'memo' } });
+      fireEvent.click(button('Save Template'));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Template name and body cannot be empty');
+      expect(screen.getByLabelText('Name (required)')).toHaveValue('Road ordinance');
+      table[`PATCH ${DOC_TEMPLATES}/2`] = ({ body }) => { docTemplates = [docTemplates[0], { ...docTemplates[1], ...JSON.parse(body) }]; return docTemplates[1]; };
+      fireEvent.click(button('Save Template'));
+      expect(await screen.findByText('Saved "Road ordinance".')).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: 'Edit Road ordinance' })).toBeInTheDocument();
+      expect(sentBodies(mockApi, 'PATCH', `${DOC_TEMPLATES}/2`)[1]).toEqual({ name: 'Road ordinance', doc_kind: 'memo', description: '', body_template: 'BE IT ORDAINED' });
+    });
+
+    it('drops an edit that is cancelled', async () => {
+      await open('templates', 'Edit Street ordinance');
+      fireEvent.click(button('Edit Street ordinance'));
+      fill('Name (required)', 'Road ordinance');
+      fireEvent.click(button('Cancel'));
+      expect(button('Edit Street ordinance')).toBeInTheDocument();
+      expect(apiCalls(mockApi, 'PATCH', `${DOC_TEMPLATES}/2`)).toHaveLength(0);
+    });
+
+    it('creates a template, and keeps the text when refused', async () => {
+      table[`POST ${DOC_TEMPLATES}`] = new ApiError('Template name and body are required', 400);
+      await open('templates', 'Edit Street ordinance');
+      fill('Template Name (required)', ' Budget ');
+      fireEvent.change(document.getElementById('agendaprefspage-kind-2'), { target: { value: 'memo' } });
+      fill('Template Body (required)', 'To: Council');
+      fireEvent.click(screen.getByText('Create Template'));
+      expect(await screen.findByText('Template name and body are required')).toBeInTheDocument();
+      expect(screen.getByLabelText('Template Body (required)')).toHaveValue('To: Council');
+      table[`POST ${DOC_TEMPLATES}`] = () => { docTemplates = [...docTemplates, { ...docTemplates[1], id: 3, name: 'Budget' }]; return docTemplates[2]; };
+      fireEvent.click(screen.getByText('Create Template'));
+      expect(await screen.findByRole('button', { name: 'Edit Budget' })).toBeInTheDocument();
+      expect(sentBodies(mockApi, 'POST', DOC_TEMPLATES)[1]).toEqual({ name: 'Budget', doc_kind: 'memo', body_template: 'To: Council' });
+      expect(screen.getByLabelText('Template Name (required)')).toHaveValue('');
+    });
+
+    it('deletes a template only after confirmation', async () => {
+      table[`DELETE ${DOC_TEMPLATES}/2`] = () => { docTemplates = docTemplates.slice(0, 1); return { deleted: true, id: 2 }; };
+      await open('templates', DELETE);
+      fireEvent.click(button(DELETE));
+      await answer('Cancel');
+      expect(apiCalls(mockApi, 'DELETE', `${DOC_TEMPLATES}/2`)).toHaveLength(0);
+      fireEvent.click(button(DELETE));
+      await answer('Delete');
+      await waitFor(() => expect(screen.queryByRole('button', { name: DELETE })).not.toBeInTheDocument());
+    });
   });
 });
