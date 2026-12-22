@@ -367,7 +367,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
 
           <h2 style={{ margin: '1rem 0 .4rem', fontSize: '1rem' }}>Agenda Categories</h2>
           <p className="muted" style={{ margin: '0 0 .6rem' }}>
-            Categories shown in Manage Agendas. Enable &ldquo;Warn when removing&rdquo; to require confirmation before moving an agenda out of that category.
+            Categories shown in Manage Agendas. Moving an agenda into a category marked &ldquo;Final&rdquo; finalizes and publishes it: its items can no longer be changed, and only an administrator can move it out again.
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem', marginBottom: '.65rem' }}>
             {categories.map((cat, idx) => (
@@ -377,12 +377,12 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
                   <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.85rem', cursor: 'pointer' }}>
                     <input
                       type="checkbox"
-                      aria-label={`Warn when removing ${cat.name}`}
+                      aria-label={`Final: ${cat.name}`}
                       style={{ width: 'auto' }}
                       checked={!!cat.warn_on_leave}
                       onChange={(e) => { const { checked } = e.target; setCategories(prev => prev.map((c, i) => (i === idx ? { ...c, warn_on_leave: checked } : c))); }}
                     />
-                    <span>Warn when removing</span>
+                    <span>Final</span>
                   </label>
                 </div>
                 {categories.length > 1 && (
@@ -419,8 +419,8 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
               />
             </div>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontSize: '.88rem', cursor: 'pointer' }}>
-              <input type="checkbox" aria-label="Warn when removing new category" style={{ width: 'auto' }} checked={newCatWarn} onChange={(e) => setNewCatWarn(e.target.checked)} />
-              <span>Warn when removing</span>
+              <input type="checkbox" aria-label="Final: new category" style={{ width: 'auto' }} checked={newCatWarn} onChange={(e) => setNewCatWarn(e.target.checked)} />
+              <span>Final</span>
             </label>
             <button
               type="button"
@@ -525,6 +525,7 @@ function DocumentTemplatesCard() {
   const [newBody, setNewBody] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [loadErr, setLoadErr] = useState('');
   const [createErr, setCreateErr] = useState(null);
   const editHeadingRef = useViewFocus(editing?.id);
 
@@ -532,8 +533,9 @@ function DocumentTemplatesCard() {
     setLoading(true);
     try {
       setDocTemplates(await api('/api/agendas/doc-templates'));
+      setLoadErr('');
     } catch (e) {
-      setErr(e.message);
+      setLoadErr(e.message);
     } finally {
       setLoading(false);
     }
@@ -686,6 +688,7 @@ function DocumentTemplatesCard() {
           <FormError error={createErr} fields={{ name: 'agendaprefspage-template-name', doc_kind: 'agendaprefspage-kind-2', body_template: 'agendaprefspage-template-body-2' }} />
         </form>
       </details>
+      {loadErr && <LoadError message={loadErr} onRetry={load} />}
       {msg && <div role="status" className="ok-msg" style={{ marginTop: '.5rem' }}>{msg}</div>}
       {err && !editing && <div role="alert" className="error-msg" style={{ marginTop: '.5rem' }}>{typeof err === 'string' ? err : err.message}</div>}
     </div>

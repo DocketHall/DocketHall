@@ -153,6 +153,12 @@ describe('changing agenda settings', () => {
     expect(await screen.findByText('No changes to save.')).toBeInTheDocument();
   });
 
+  it('says that a final category publishes the agenda', async () => {
+    await open('structure', 'Save Preferences');
+    expect(screen.getByText(/Moving an agenda into a category marked .Final. finalizes and publishes it/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Final: Finalized Agendas')).toBeChecked();
+  });
+
   it('adds and removes bodies, sections and categories, and ignores duplicates', async () => {
     await open('structure', 'Save Preferences');
     fill('Add governing body (e.g. Finance Committee)', ' Parks Board ');
@@ -166,11 +172,11 @@ describe('changing agenda settings', () => {
     fireEvent.click(button('Add Section'));
     fireEvent.click(button('Remove Consent'));
     fill('Add category (e.g. Archived Agendas)', 'Posted');
-    fireEvent.click(screen.getByLabelText('Warn when removing new category'));
+    fireEvent.click(screen.getByLabelText('Final: new category'));
     fireEvent.click(button('Add Category'));
-    fireEvent.click(screen.getByLabelText('Warn when removing In-Progress Agendas'));
+    fireEvent.click(screen.getByLabelText('Final: In-Progress Agendas'));
     fireEvent.click(button('Remove Finalized Agendas'));
-    expect(screen.getByLabelText('Warn when removing new category')).not.toBeChecked();
+    expect(screen.getByLabelText('Final: new category')).not.toBeChecked();
     expect(sentBodies(mockApi, 'PUT', PREFS)).toEqual([]);
     save();
     await screen.findByText('Preferences saved.');
@@ -244,6 +250,17 @@ describe('changing agenda settings', () => {
       await open('templates', 'Edit Plain resolution');
       expect(screen.queryByRole('button', { name: 'Delete Plain resolution' })).not.toBeInTheDocument();
       expect(button(DELETE)).toBeInTheDocument();
+    });
+
+    it('loads the templates on Try Again', async () => {
+      const saved = table[DOC_TEMPLATES];
+      table[DOC_TEMPLATES] = new Error('Templates offline');
+      render(<AgendaPrefsPage initialTab="templates" />);
+      const problem = (await screen.findByText('Templates offline')).closest('[role="alert"]');
+      table[DOC_TEMPLATES] = saved;
+      fireEvent.click(within(problem).getByRole('button', { name: 'Try Again' }));
+      expect(await screen.findByRole('button', { name: DELETE })).toBeInTheDocument();
+      expect(screen.queryByText('Templates offline')).not.toBeInTheDocument();
     });
 
     it('saves an edited template, and keeps the edit when refused', async () => {

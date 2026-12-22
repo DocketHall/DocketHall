@@ -304,11 +304,11 @@ describe('putting an item on an agenda', () => {
   });
 
   it('shows why the agenda refused the item', async () => {
-    routes[`POST ${assign}`] = new Error('Finalized agendas cannot have new items added');
+    routes[`POST ${assign}`] = new Error('This agenda is finalized and cannot be changed. An administrator can reopen it.');
     await open();
     fill('Assign Repair the bridge to agenda', 'move:7');
     await answer('Add');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Finalized agendas cannot have new items added');
+    expect(await screen.findByRole('alert')).toHaveTextContent('This agenda is finalized and cannot be changed. An administrator can reopen it.');
     expect(titles()).toContain('Repair the bridge');
     await waitFor(() => expect(screen.getByLabelText('Assign Repair the bridge to agenda')).toHaveValue(''));
   });
@@ -414,5 +414,8 @@ describe('labels', () => {
     expect(isAgendaFinalized({ status: 'In-Progress Agendas', finalized_at: null })).toBe(false);
     expect(isAgendaFinalized({ status: 'In-Progress Agendas', finalized_at: '2030-05-01T00:00:00Z' })).toBe(true);
     expect(isAgendaFinalized({ status: 'Finalized Agendas', finalized_at: null })).toBe(true);
+    const categories = [{ name: 'Posted', warn_on_leave: true }, { name: 'Draft', warn_on_leave: false }];
+    expect(isAgendaFinalized({ status: 'Posted', finalized_at: null }, categories)).toBe(true);
+    expect(isAgendaFinalized({ status: 'Draft', finalized_at: null }, categories)).toBe(false);
   });
 });

@@ -53,7 +53,7 @@ export function isAgendaFinalized(agenda, categories = []) {
   if (agenda.finalized_at) return true;
   const st = String(agenda.status || '').trim();
   if (st.toLowerCase().startsWith('finalized')) return true;
-  return Array.isArray(categories) && categories.some(c => c && c.is_final && c.name === st);
+  return Array.isArray(categories) && categories.some(c => c && (c.warn_on_leave || c.is_final) && c.name === st);
 }
 
 export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {

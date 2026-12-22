@@ -155,14 +155,16 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
   const councilAgendas = editableAgendas.filter(a => (a.body || '').toLowerCase().includes('council'));
   const targetOptions = councilAgendas.length ? councilAgendas : editableAgendas;
 
-  let defaultSel = sub.target_agenda_id ? String(sub.target_agenda_id) : '';
+  // The requested agenda may have been finalized since; then it is no longer in the list.
+  let defaultSel = targetOptions.some(a => a.id === sub.target_agenda_id) ? String(sub.target_agenda_id) : '';
   if (!defaultSel && sub.target_date) {
     const m = targetOptions.find(a => a.meeting_date === sub.target_date);
     if (m) defaultSel = String(m.id);
   }
   if (!defaultSel) defaultSel = targetOptions.length ? String(targetOptions[0].id) : '__new__';
 
-  const [selAgenda, setSelAgenda] = useState(defaultSel);
+  const [chosenAgenda, setSelAgenda] = useState(defaultSel);
+  const selAgenda = chosenAgenda === '__new__' || targetOptions.some(a => String(a.id) === chosenAgenda) ? chosenAgenda : defaultSel;
   const [newTitle, setNewTitle] = useState('Regular Meeting');
   const [newDate, setNewDate] = useState(sub.target_date || '');
   const [busy, setBusy] = useState(false);
