@@ -254,6 +254,7 @@ describe('filling in an application', () => {
   const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
   const sent = () => sentBodies(mockApi, 'POST', PERMITS);
+  const submitWithoutDocuments = async () => fireEvent.click(await screen.findByRole('button', { name: 'Submit Without Documents' }));
 
   beforeEach(() => {
     mockApi.mockReset();
@@ -277,6 +278,7 @@ describe('filling in an application', () => {
     type(/^Depth/, '4 ft');
     fireEvent.click(screen.getByRole('checkbox', { name: /^I certify/ }));
     click('Submit Permit Application');
+    await submitWithoutDocuments();
     await message('Permit PRM-88 submitted');
     expect(sent()).toEqual([{
       permit_type_id: 1, permit_use_id: 11, ...Object.fromEntries(values.map(([, key, value]) => [key, value])), contractor_id: null,
@@ -290,6 +292,7 @@ describe('filling in an application', () => {
     type(/^Applicant Full Name/, 'Pat');
     type(/^Land Address/, '5 Elm St');
     fireEvent.submit(screen.getByLabelText(/^Land Address/).closest('form'));
+    await submitWithoutDocuments();
     expect(await screen.findByRole('alert')).toHaveTextContent('You must accept the terms');
     expect(screen.getByLabelText(/^Land Address/)).toHaveValue('5 Elm St');
     expect(onNavigate).not.toHaveBeenCalled();
@@ -323,6 +326,7 @@ describe('filling in an application', () => {
     expect(screen.getByLabelText(/^Project Description/)).toHaveValue('New shed');
     type(/^Project Description/, 'Bigger shed');
     click('Submit Permit Application');
+    await submitWithoutDocuments();
     await message('Permit PRM-88 submitted');
     expect(sentBodies(mockApi, 'PATCH', `${PERMITS}/88/draft`)).toEqual([expect.objectContaining({
       permit_type_id: 1, permit_use_id: 12, applicant_name: 'Pat', property_address: '5 Elm St', project_description: 'Bigger shed', custom_data: { depth: '4 ft' }, accepted_terms: true,
