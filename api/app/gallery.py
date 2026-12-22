@@ -31,10 +31,12 @@ from pydantic import BaseModel, Field
 
 from .agendas import _bucket, _storage
 from .audit import record_audit
-from .auth import current_user, has_permission, require_not_demo_mode, require_permission
+from .auth import current_user, db_user_id, has_permission, require_not_demo_mode, require_permission
 from .blog_utils import detect_safe_image_type, strip_image_metadata
 from .civic_time import CITY_TODAY_SQL
 from .db import pool
+from .public_limits import within_limit
+from .rate_limit import get_client_ip
 from .registry import require_public_card_enabled
 from .storage import get_object_or_404, read_object_limited, staged_object
 from .tenancy import tenant_object_key
@@ -131,9 +133,9 @@ def _parse_optional_date(val: str | None) -> date | None:
         raise HTTPException(status_code=400, detail=f"Invalid date format '{s}'; expected YYYY-MM-DD") from exc
 
 
-def _photo_dict(r, album_title: str = "") -> dict:
+def _photo_dict(r, album_title: str = "", *, public_only: bool = False) -> dict:
     pid = r[0]
-    return {
+    out = {
         "id": pid,
         "album_id": r[1],
         "album_title": album_title,
@@ -149,11 +151,13 @@ def _photo_dict(r, album_title: str = "") -> dict:
         "expires_at": r[11].isoformat() if r[11] else None,
         "sort_order": r[12],
         "likes_count": r[13],
-        "uploaded_by": r[14],
         "created_at": r[15].isoformat() if r[15] else None,
         "updated_at": r[16].isoformat() if r[16] else None,
         "image_url": f"/api/gallery/public/photos/{pid}/image",
     }
+    if not public_only:
+        out["uploaded_by"] = r[14]
+    return out
 
 
 _PHOTO_COLS = (
@@ -217,7 +221,7 @@ def _album_dict(conn, r, *, public_only: bool = False, photo_count: int | None =
         resolved_first = count_row[1] if count_row else None
     # Public queries already resolve a cover that visitors are allowed to see.
     effective_cover = resolved_first if public_only else (cover_id or resolved_first)
-    return {
+    out = {
         "id": aid,
         "slug": r[1],
         "title": r[2],
@@ -227,11 +231,13 @@ def _album_dict(conn, r, *, public_only: bool = False, photo_count: int | None =
         "sort_order": r[5],
         "is_public": bool(r[6]),
         "allow_likes": bool(r[7]),
-        "created_by": r[8],
         "created_at": r[9].isoformat() if r[9] else None,
         "updated_at": r[10].isoformat() if r[10] else None,
         "photo_count": resolved_count,
     }
+    if not public_only:
+        out["created_by"] = r[8]
+    return out
 
 
 _ALBUM_COLS = (
@@ -303,7 +309,7 @@ def get_public_album(album_ref: str, offset: int = Query(0, ge=0)):
             ).format(sql.SQL(_PHOTO_COLS)),
             (row[0], offset),
         ).fetchall()
-        album["photos"] = [_photo_dict(p, album["title"]) for p in photos]
+        album["photos"] = [_photo_dict(p, album["title"], public_only=True) for p in photos]
         return album
 
 
@@ -362,16 +368,20 @@ def get_photo_image(photo_id: int, request: Request):
 
 
 @router.post("/public/photos/{photo_id}/like", dependencies=[Depends(require_public_card_enabled("gallery"))])
-def like_public_photo(photo_id: int):
+def like_public_photo(photo_id: int, request: Request):
+    uid = db_user_id(current_user(request))
+    who = f"user:{uid}" if uid else f"ip:{get_client_ip(request)}"
+    # A repeat like from the same person gets the current count back and is not added to it.
+    counted = within_limit(f"gallery_like:{photo_id}", who, 1, 3600)
     with pool.connection() as conn:
         row = conn.execute(
-            "UPDATE photo_items p SET likes_count = p.likes_count + 1 "
+            "UPDATE photo_items p SET likes_count = p.likes_count + %s "
             "FROM photo_albums a "
             "WHERE p.id = %s AND p.album_id = a.id AND a.is_public = TRUE AND a.allow_likes = TRUE "
             "AND p.is_published = TRUE AND p.publish_at <= now() "
             f"AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) "
             "RETURNING p.id, p.likes_count",
-            (photo_id,),
+            (1 if counted else 0, photo_id),
         ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Photo not found or likes disabled")

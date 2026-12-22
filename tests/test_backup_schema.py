@@ -31,6 +31,7 @@ EPHEMERAL_TABLES = {
     "sessions",
     "password_reset_tokens",
     "email_verification_tokens",
+    "subscription_confirm_tokens",
     "revoked_platform_tokens",
     "ai_consumed_confirm_tokens",
     "oidc_states",

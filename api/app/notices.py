@@ -173,8 +173,8 @@ def _parse_optional_ts(val: str | None):
         raise HTTPException(status_code=400, detail="publish_at must be an ISO-8601 date/time")
 
 
-def _row_to_notice(r) -> dict:
-    return {
+def _row_to_notice(r, public_only: bool = False) -> dict:
+    out = {
         "id": r[0],
         "title": r[1],
         "category": r[2],
@@ -188,10 +188,12 @@ def _row_to_notice(r) -> dict:
         "deadline_at": r[10].isoformat() if r[10] else None,
         "is_pinned": bool(r[11]),
         "is_published": bool(r[12]),
-        "created_by": r[13],
         "created_at": r[14].isoformat() if r[14] else None,
         "updated_at": r[15].isoformat() if r[15] else None,
     }
+    if not public_only:
+        out["created_by"] = r[13]
+    return out
 
 
 _COLS = (
@@ -229,7 +231,7 @@ def list_public_notices(
             ).format(sql.SQL(_COLS), where),
             (*params, limit, offset),
         ).fetchall()
-    return [_row_to_notice(r) for r in rows]
+    return [_row_to_notice(r, public_only=True) for r in rows]
 
 
 @router.get("")

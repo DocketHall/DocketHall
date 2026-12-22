@@ -1,0 +1,62 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Small standalone HTML pages behind links in outgoing email.
+
+Mail scanners and link previews open every link in a message, so a link must never change anything by
+being opened. These pages show a button; the change happens when the button sends a POST.
+"""
+from html import escape
+
+from fastapi.responses import HTMLResponse
+
+# same-origin, not no-referrer: browsers send "Origin: null" from a no-referrer page, which the CSRF check refuses.
+_HEADERS = {
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "same-origin",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": (
+        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+    ),
+}
+
+
+def email_link_page(
+    title: str,
+    message: str,
+    *,
+    action: str = "",
+    button: str = "",
+    status_code: int = 200,
+) -> HTMLResponse:
+    """Render a page with plain-text ``message`` and, when ``action`` is given, one button that POSTs to it."""
+    form = (
+        f"<form method='post' action='{escape(action, quote=True)}'>"
+        "<button type='submit' style='font-size:1rem;padding:0.75rem 1.25rem;cursor:pointer;'>"
+        f"{escape(button)}</button></form>"
+        if action
+        else ""
+    )
+    return HTMLResponse(
+        "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+        "<meta name='robots' content='noindex'>"
+        f"<title>{escape(title)} — DocketHall</title></head>"
+        "<body style='font-family:sans-serif;max-width:520px;margin:3rem auto;padding:1rem;'>"
+        f"<main><h1>{escape(title)}</h1><p>{escape(message)}</p>{form}"
+        "<p><a href='/'>Return to DocketHall</a></p></main></body></html>",
+        status_code=status_code,
+        headers=_HEADERS,
+    )

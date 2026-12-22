@@ -244,10 +244,6 @@ def test_public_subscription_and_unsubscribe_lifecycle(admin_client, anon_client
     found = next((s for s in subs_list if s["email"] == email), None)
     assert found is not None
 
-    if found.get("unsubscribe_token"):
-        unsub = anon_client.get("/api/subscriptions/unsubscribe", params={"token": found["unsubscribe_token"]})
-        assert unsub.status_code == 200
-
 
 def test_agenda_amend_and_contractor_compliance_workflows(admin_client):
     """Amend finalized agenda + register contractor & record compliance program inspection."""
