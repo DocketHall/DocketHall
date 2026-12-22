@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HeaderSearchOverlay, PublicFooter, searchResultHref } from '../PublicChrome.jsx';
+import { contrastRatio, footerColor } from '../theme.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -53,5 +54,23 @@ describe('PublicFooter', () => {
   it('links the document archive in the footer', () => {
     render(<PublicFooter branding={{}} />);
     expect(screen.getByRole('link', { name: 'Document Archive' })).toHaveAttribute('href', '/api/pdf/public/archive?format=html');
+  });
+
+  it('lists 911 and the city numbers, dialling only plain phone numbers', () => {
+    render(<PublicFooter branding={{ footer_important_numbers: 'Water | 651-426-9386\nClerk | 555-0100 ext 4\n\n' }} />);
+    expect(screen.getByRole('link', { name: '911' })).toHaveAttribute('href', 'tel:911');
+    expect(screen.getByRole('link', { name: '651-426-9386' })).toHaveAttribute('href', 'tel:6514269386');
+    expect(screen.queryByRole('link', { name: '555-0100 ext 4' })).toBeNull();
+    expect(screen.getByText('555-0100 ext 4')).toBeInTheDocument();
+  });
+});
+
+describe('footerColor', () => {
+  it('uses the chosen color, else a dark shade of the primary that carries white text', () => {
+    expect(footerColor({ theme_footer_bg: '#123456', theme_primary: '#2d4a2d' })).toBe('#123456');
+    expect(footerColor({ theme_primary: '#2d4a2d' })).toBe('#2d4a2d');
+    for (const primary of ['#1d4ed8', '#fde047', '#fff']) {
+      expect(contrastRatio(footerColor({ theme_primary: primary }), '#ffffff')).toBeGreaterThanOrEqual(9.5);
+    }
   });
 });

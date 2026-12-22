@@ -22,6 +22,8 @@ export const DEFAULT_THEME = {
   theme_bg: '#f3f5f8',
   theme_surface: '#ffffff',
   theme_header_bg: '#ffffff',
+  // Blank: a dark shade of the primary color.
+  theme_footer_bg: '',
 };
 
 export const THEME_PRESETS = [
@@ -40,6 +42,7 @@ export const THEME_PRESETS = [
       theme_bg: '#f3f5f8',
       theme_surface: '#ffffff',
       theme_header_bg: '#ffffff',
+      theme_footer_bg: '',
     },
   },
   {
@@ -52,6 +55,7 @@ export const THEME_PRESETS = [
       theme_bg: '#f4f7f4',
       theme_surface: '#ffffff',
       theme_header_bg: '#ffffff',
+      theme_footer_bg: '',
     },
   },
 ];
@@ -147,6 +151,20 @@ export function readableAccent(color, backgrounds) {
   return color;
 }
 
+/** The footer color a city chose, or a dark shade of its primary color when it chose none. */
+export function footerColor(theme = {}) {
+  const chosen = sanitizeHexColor(theme.theme_footer_bg, '');
+  if (chosen) return chosen;
+  let shade = sanitizeHexColor(theme.theme_primary, DEFAULT_THEME.theme_primary);
+  if (shade.length === 4) shade = `#${[...shade.slice(1)].map((c) => c + c).join('')}`;
+  const rgb = [1, 3, 5].map((i) => parseInt(shade.slice(i, i + 2), 16));
+  for (let keep = 100; keep > 0; keep -= 2) {
+    const hex = `#${rgb.map((c) => Math.round((c * keep) / 100).toString(16).padStart(2, '0')).join('')}`;
+    if (contrastRatio(hex, '#ffffff') >= 9.5) return hex;
+  }
+  return shade;
+}
+
 export function sanitizeHexColor(raw, fallback) {
   const s = String(raw || '').trim();
   return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(s) ? s : fallback;
@@ -174,6 +192,10 @@ export function applyTheme(theme = {}) {
   root.setProperty('--cd-header-text', darkHeader ? '#ffffff' : '#18181c');
   root.setProperty('--cd-header-muted', darkHeader ? 'rgba(255, 255, 255, 0.85)' : '#52606d');
   root.setProperty('--cd-header-focus', darkHeader ? '#93c5fd' : secondary);
+  const footerBg = footerColor(theme);
+  root.setProperty('--cd-footer-bg', footerBg);
+  // White or black, whichever a chosen colour can carry at 4.5:1.
+  root.setProperty('--cd-footer-text', (contrastRatio(footerBg, '#ffffff') ?? 21) >= 4.5 ? '#ffffff' : '#000000');
   root.setProperty('--cd-border', `color-mix(in srgb, ${secondary} 28%, #d9e2ec)`);
 }
 

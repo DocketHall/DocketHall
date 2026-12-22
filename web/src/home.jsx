@@ -290,11 +290,11 @@ const SERVICE_CATEGORY_MAP = {
 };
 
 const SERVICE_CATEGORIES = [
-  { id: 'all', label: 'All Services' },
+  { id: 'city_info', label: 'City Info' },
   { id: 'services', label: 'Permits & Reservations' },
   { id: 'meetings', label: 'Meetings & Code' },
   { id: 'pay_report', label: 'Pay & Report' },
-  { id: 'city_info', label: 'City Info' },
+  { id: 'all', label: 'All Services' },
 ];
 
 function PublicHomePage() {
@@ -304,7 +304,8 @@ function PublicHomePage() {
   const [branding, setBranding] = useState(() => loadCachedBranding());
   const [enabledModules, setEnabledModules] = useState(null);
   const [publicFeatures, setPublicFeatures] = useState({});
-  const [serviceCategory, setServiceCategory] = useState('all');
+  // null until the visitor picks a filter.
+  const [pickedCategory, setServiceCategory] = useState(null);
   // undefined until /api/me answers, then the signed-in user or null.
   // A module that is turned off reports no switches, so say its switches are off.
   const switches = useMemo(() => (
@@ -531,6 +532,10 @@ function PublicHomePage() {
     return out;
   }, [enabledModules, publicFeatures, hiddenCards, switches]);
 
+  // A city with no City Info services would otherwise open on an empty grid.
+  const serviceCategory = pickedCategory
+    ?? (visibleTabs.some((vt) => SERVICE_CATEGORY_MAP[vt.id] === 'city_info') ? 'city_info' : 'all');
+
   const canEditHomeText = Boolean(
     me && Array.isArray(me.permissions) && ['*', 'settings.manage', 'pages.manage', 'blog.manage'].some((p) => me.permissions.includes(p))
   );
@@ -628,7 +633,6 @@ function PublicHomePage() {
           e.preventDefault();
           selectTab('overview');
         }}
-        subtitle="DocketHall"
         logoHeight={44}
         activeId={activeTab === 'overview' ? '' : activeTab}
         me={me}
@@ -940,7 +944,7 @@ function PublicHomePage() {
               />
             )}
 
-            <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
+            <div className="between section-band" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
               <h2 style={{ margin: 0, fontSize: '1.15rem' }}>City Services</h2>
               <div className="category-chip-bar" role="group" aria-label="Filter city services by category" style={{ marginBottom: 0 }}>
                 {SERVICE_CATEGORIES.map((cat) => (

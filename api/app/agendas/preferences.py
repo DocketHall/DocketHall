@@ -74,6 +74,7 @@ def get_preferences_branding():
         "alert_link_url": prefs.get("alert_link_url", ""),
         "alert_link_label": prefs.get("alert_link_label", ""),
         "footer_text": prefs.get("footer_text", ""),
+        "footer_important_numbers": prefs.get("footer_important_numbers", ""),
         "city_website_url": prefs.get("city_website_url", ""),
         "city_website_label": prefs.get("city_website_label", ""),
         "directory_url": prefs.get("directory_url", ""),
@@ -94,6 +95,7 @@ def get_preferences_branding():
         "theme_bg": prefs.get("theme_bg", DEFAULT_THEME_COLORS["theme_bg"]),
         "theme_surface": prefs.get("theme_surface", DEFAULT_THEME_COLORS["theme_surface"]),
         "theme_header_bg": prefs.get("theme_header_bg", DEFAULT_THEME_COLORS["theme_header_bg"]),
+        "theme_footer_bg": prefs.get("theme_footer_bg", ""),
     }
 
 
@@ -129,7 +131,7 @@ def _clean_timezone(value: str) -> str:
 
 
 _GENERAL_TEXT_FIELDS = (
-    "city_title", "alert_title", "alert_message", "alert_link_label", "footer_text",
+    "city_title", "alert_title", "alert_message", "alert_link_label", "footer_text", "footer_important_numbers",
     "city_website_label", "directory_label", "home_heading", "home_intro_body", "home_blog_heading",
 )
 _GENERAL_URL_FIELDS = {
@@ -144,6 +146,7 @@ _GENERAL_COLOR_FIELDS = {
     "theme_bg": "Page background color",
     "theme_surface": "Card & sidebar color",
     "theme_header_bg": "Header background color",
+    "theme_footer_bg": "Footer background color",
 }
 
 

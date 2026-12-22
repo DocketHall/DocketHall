@@ -315,6 +315,9 @@ ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS theme_tint TEXT NOT NULL
 ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS theme_bg TEXT NOT NULL DEFAULT '#f3f5f8';
 ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS theme_surface TEXT NOT NULL DEFAULT '#ffffff';
 ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS theme_header_bg TEXT NOT NULL DEFAULT '#ffffff';
+-- Blank means the footer takes a dark shade of the primary color.
+ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS theme_footer_bg TEXT NOT NULL DEFAULT '';
+ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS footer_important_numbers TEXT NOT NULL DEFAULT '';
 ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS home_heading TEXT NOT NULL DEFAULT '';
 ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS home_intro_body TEXT NOT NULL DEFAULT '';
 ALTER TABLE agenda_preferences ADD COLUMN IF NOT EXISTS home_blog_enabled BOOLEAN NOT NULL DEFAULT TRUE;

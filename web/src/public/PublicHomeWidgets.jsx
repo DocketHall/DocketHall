@@ -193,7 +193,7 @@ export function TransparencySnapshotBar({ onSelectTab }) {
   if (!metrics.length) return null;
   return (
     <div className="card" style={{ marginBottom: 0 }}>
-      <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="between card-band" style={{ flexWrap: 'wrap', gap: '.5rem' }}>
         <div>
           <h2 style={{ margin: 0, fontSize: '.95rem', display: 'inline' }}>City Transparency Snapshot</h2>
           <span className="muted" style={{ fontSize: '.8rem', marginLeft: '.5rem' }}>Live public counts (YTD &amp; upcoming)</span>
@@ -283,12 +283,12 @@ export function NotifyMeCard({ t = (k) => k }) {
 
   return (
     <div className="card">
+      <div className="card-band" style={{ display: 'flex', alignItems: 'center', gap: '.65rem' }}>
+        <ServiceIcon id="alerts" size={20} badge />
+        <h2 style={{ fontSize: '1.1rem' }}>{t('Public Email Alerts')}</h2>
+      </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
         <div style={{ flex: 1, minWidth: 'min(100%, 260px)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', marginBottom: '.35rem' }}>
-            <ServiceIcon id="alerts" size={20} badge />
-            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>{t('Public Email Alerts')}</h2>
-          </div>
           <p className="muted" style={{ margin: '0 0 .75rem', fontSize: '.9rem' }}>
             {t('Subscribe to receive automatic email alerts whenever new city agendas, code updates, notices, or public records are published.')}
           </p>
@@ -357,7 +357,7 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
 
   return (
     <div className="card" style={{ marginBottom: 0 }}>
-      <div className="between" style={{ marginBottom: '.65rem' }}>
+      <div className="between card-band">
         <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
           <ServiceIcon id="blog" size={18} badge />
           <span>{sectionTitle}</span>

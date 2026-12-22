@@ -19,7 +19,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from './ConfirmDialog.jsx';
 import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from './a11y.js';
 import { api } from './api.js';
-import { DEFAULT_THEME, THEME_PRESETS, applyTheme, getThemeContrastWarnings } from './theme.js';
+import { DEFAULT_THEME, THEME_PRESETS, applyTheme, getThemeContrastWarnings, footerColor } from './theme.js';
 import RichTextEditor from './RichTextEditor.jsx';
 import TimezoneSelect from './TimezoneSelect.jsx';
 import { useUrlTab } from './useUrlTab.js';
@@ -36,11 +36,12 @@ const COLOR_FIELDS = [
   { key: 'theme_bg', label: 'Page Background' },
   { key: 'theme_surface', label: 'Card & Sidebar Surface' },
   { key: 'theme_header_bg', label: 'Header Background' },
+  { key: 'theme_footer_bg', label: 'Footer Background (blank matches the primary accent)' },
 ];
 
 const THEME_KEYS = COLOR_FIELDS.map((f) => f.key);
 const TEXT_KEYS = [
-  'city_title', 'city_timezone', 'alert_title', 'alert_message', 'alert_link_url', 'alert_link_label', 'footer_text',
+  'city_title', 'city_timezone', 'alert_title', 'alert_message', 'alert_link_url', 'alert_link_label', 'footer_text', 'footer_important_numbers',
   'city_website_url', 'city_website_label', 'directory_url', 'directory_label', 'home_heading', 'home_intro_body',
 ];
 
@@ -391,6 +392,18 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                     onChange={(e) => setField('footer_text', e.target.value)}
                   />
                 </div>
+                <div className="field" style={{ marginBottom: '.75rem' }}>
+                  <label htmlFor="pref-footer-numbers">Important Numbers (one per line: name | phone number)</label>
+                  <textarea
+                    id="pref-footer-numbers"
+                    rows={4}
+                    maxLength={2000}
+                    placeholder={'Water Emergency | 555-123-4567\nSewer Emergency | 555-123-4568'}
+                    value={form.footer_important_numbers}
+                    onChange={(e) => setField('footer_important_numbers', e.target.value)}
+                  />
+                  <div className="muted" style={{ fontSize: '.78rem', marginTop: '.25rem' }}>911 is always listed first.</div>
+                </div>
                 <div className="row" style={{ marginBottom: '1.1rem' }}>
                   <div className="field" style={{ flex: 2, minWidth: 220 }}>
                     <label htmlFor="pref-city-website-url">Main City Website URL (optional)</label>
@@ -561,7 +574,9 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                 >
                   {COLOR_FIELDS.map(({ key, label }) => {
                     const val = form[key] || DEFAULT_THEME[key];
-                    const pickerVal = /^#[0-9a-f]{6}$/i.test(val) ? val : DEFAULT_THEME[key];
+                    // A blank footer color is automatic, so the picker shows what the site will use.
+                    const shown = key === 'theme_footer_bg' ? footerColor(themeOf(form)) : val;
+                    const pickerVal = /^#[0-9a-f]{6}$/i.test(shown) ? shown : DEFAULT_THEME[key];
                     return (
                       <div key={key} className="field">
                         <label htmlFor={`pref-${key}`}>{label}</label>
@@ -580,6 +595,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                           <input
                             id={`pref-${key}`}
                             value={val}
+                            placeholder={key === 'theme_footer_bg' ? 'Automatic' : undefined}
                             maxLength={7}
                             onChange={(e) => {
                               const next = { ...themeOf(form), [key]: e.target.value };

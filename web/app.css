@@ -26,6 +26,8 @@
   --cd-header-muted: #52606d;
   --cd-border: #d9e2ec;
   --cd-border-interactive: #64748b;
+  --cd-footer-bg: #193fae;
+  --cd-footer-text: #ffffff;
   --cd-container-max: 1200px;
   --cd-reader-max: 1440px;
 }
@@ -152,6 +154,7 @@ h1 { margin: 0 0 1.25rem; font-size: clamp(1.35rem, 2.2vw, 1.75rem); font-weight
   background: #fff;
   transition: background .15s ease, border-color .15s ease, box-shadow .18s ease, transform .18s ease;
 }
+.card.service-tile { border-top: 4px solid var(--cd-primary); }
 .card.service-tile:hover,
 .card.service-tile:focus-within {
   background: var(--cd-tint);
@@ -170,6 +173,17 @@ h1 { margin: 0 0 1.25rem; font-size: clamp(1.35rem, 2.2vw, 1.75rem); font-weight
   position: absolute;
   inset: 0;
 }
+/* Tinted title bars that set sections apart from the page. */
+.card > .card-band {
+  margin: -1.35rem -1.5rem 1rem; padding: .75rem 1.5rem; background: var(--cd-tint);
+  border-bottom: 1px solid var(--cd-border); border-radius: 11px 11px 0 0;
+}
+.card > .card-band h2 { margin-bottom: 0; }
+.section-band {
+  background: var(--cd-tint); border: 1px solid var(--cd-border); border-left: 5px solid var(--cd-primary);
+  border-radius: 10px; padding: .6rem 1rem;
+}
+header.global-header:not(.workspace-header) { border-bottom: 3px solid var(--cd-primary); }
 .card h2 { margin: 0 0 .9rem; font-size: 1.08rem; font-weight: 700; letter-spacing: -.01em; }
 .row { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; }
 .between { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
@@ -1572,28 +1586,28 @@ header.global-header {
 /* ------------------------------------------- Doormat Multi-Column Footer */
 .doormat-footer {
   margin-top: auto;
-  border-top: 1px solid #e2e8f0;
-  background: #f8fafc;
-  padding: 2rem 1.25rem 4.5rem;
+  background: var(--cd-footer-bg);
+  color: var(--cd-footer-text);
+  padding: 2.5rem 1.25rem 4.5rem;
   font-size: .88rem;
-  color: #475569;
 }
 .doormat-grid {
   max-width: var(--cd-container-max, 1200px);
-  margin: 0 auto 1.5rem;
+  margin: 0 auto 2rem;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 1.75rem 1.5rem;
 }
 .doormat-col h2 {
   margin: 0 0 .65rem;
-  font-size: .8rem;
+  padding-bottom: .65rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  font-size: .82rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .05em;
-  color: #0f172a;
 }
-.doormat-col ul {
+.doormat-col ul, .doormat-legal ul {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -1601,19 +1615,32 @@ header.global-header {
   flex-direction: column;
   gap: .4rem;
 }
-.doormat-col a {
-  color: #334155;
+.doormat-footer a {
+  color: inherit;
   text-decoration: none;
-  font-weight: 500;
-  font-size: .86rem;
   display: inline-flex;
   align-items: center;
   min-height: 24px;
 }
-.doormat-col a:hover {
-  color: var(--cd-primary);
-  text-decoration: underline;
+.doormat-footer a:hover { text-decoration: underline; }
+.doormat-numbers li + li {
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  padding-top: .4rem;
 }
+.doormat-numbers strong { display: block; font-size: 1.2rem; }
+.doormat-numbers span, .doormat-numbers a { display: block; overflow-wrap: anywhere; }
+.doormat-legal {
+  max-width: var(--cd-container-max, 1200px);
+  margin: 0 auto;
+  padding-top: 1.25rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1.5rem;
+  flex-wrap: wrap;
+}
+.doormat-legal ul { flex-direction: row; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; }
 
 /* Spot reservation diagrams */
 .spot-scroll { overflow-x: auto; max-width: 100%; padding: .25rem; }
@@ -1691,7 +1718,8 @@ label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-heig
 select, input:not([type="checkbox"]):not([type="radio"]) { min-height: 24px; }
 
 /* Its own class so that an inline shadow does not replace the focus ring. */
-.ai-launcher { box-shadow: 0 8px 24px rgba(15, 41, 66, .28); }
+/* The white edge keeps the button apart from a footer of the same colour. */
+.ai-launcher { box-shadow: 0 0 0 2px #fff, 0 8px 24px rgba(15, 41, 66, .28); }
 .ai-launcher:focus-visible { box-shadow: 0 0 0 4px #0f172a; }
 /* Tab strips scroll, which clips anything drawn outside a tab: ring the inside instead. */
 .tabs button:focus-visible, .tabs .btn:focus-visible { outline: 2px solid #0f172a; outline-offset: -2px; box-shadow: inset 0 0 0 4px #fff !important; }
