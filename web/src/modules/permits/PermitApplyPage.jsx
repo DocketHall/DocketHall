@@ -218,7 +218,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
         if (pf.prerequisite_permit_id) setPrerequisitePermitId(String(pf.prerequisite_permit_id));
       }
     } catch {}
-  }, [initialTypeId, initialUseId, showToast, forSomeoneElse]);
+  }, [initialTypeId, initialUseId, showToast, forSomeoneElse, contractorsOn]);
 
   useEffect(() => {
     if (me?.email && !forSomeoneElse) {
