@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 import unittest
 import uuid
 from datetime import date, timedelta
@@ -24,6 +26,7 @@ from datetime import date, timedelta
 from app.db import pool
 
 
+@pytest.mark.usefixtures("sample_city")
 def test_permit_contractor_id_link_and_reverse_lookup(admin_client, applicant_client):
     cat = admin_client.get("/api/permits/catalog").json()
     ptype_id = cat["types"][0]["id"]

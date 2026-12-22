@@ -239,10 +239,12 @@ def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_aud
         assert obj_row is not None and f"tenants/{slug_b}/" in obj_row[0]
 
         # City B creates a permit
-        cat_b = client_b.get("/api/permits/public/catalog").json()
-        use_b = cat_b["uses"][0]
-        use_b_id = use_b["id"]
-        type_b_id = use_b.get("permit_type_id") or cat_b["types"][0]["id"]
+        type_b = client_b.post("/api/permits/admin/types", json={"name": "City B Permit"})
+        assert type_b.status_code == 201, type_b.text
+        type_b_id = type_b.json()["id"]
+        use_b = client_b.post("/api/permits/admin/uses", json={"permit_type_id": type_b_id, "name": "City B Use"})
+        assert use_b.status_code == 201, use_b.text
+        use_b_id = use_b.json()["id"]
         perm_b = client_b.post(
             "/api/permits",
             json={

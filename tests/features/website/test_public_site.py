@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 import unittest
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -104,6 +106,7 @@ def test_admin_cms_reads_and_rbac(anon_client, applicant_client, admin_client):
         assert res.status_code == 200, f"admin failed on {path}: {res.status_code} {res.text}"
 
 
+@pytest.mark.usefixtures("sample_city")
 def test_directory_locations_crud_and_public(admin_client, anon_client):
     pub_before = anon_client.get("/api/directory/locations/public")
     assert pub_before.status_code == 200

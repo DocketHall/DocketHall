@@ -38,7 +38,8 @@ def test_a_name_that_is_taken_is_refused(admin_client, kind):
 
 def test_a_use_needs_a_permit_type_that_exists(admin_client):
     url = "/api/permits/admin/uses"
-    use = ok(admin_client.post(url, json={"name": "Garden", "permit_type_id": 1}), 201)["id"]
+    kind = ok(admin_client.post("/api/permits/admin/types", json={"name": "Yard Work"}), 201)["id"]
+    use = ok(admin_client.post(url, json={"name": "Garden", "permit_type_id": kind}), 201)["id"]
     for res in (admin_client.post(url, json={"name": "Garage", "permit_type_id": 999999}),
                 admin_client.patch(f"{url}/{use}", json={"permit_type_id": 999999})):
         assert res.status_code == 404, res.text

@@ -22,6 +22,7 @@ from datetime import date
 
 
 from ..db import pool
+from ..auth import is_demo_mode
 
 
 MAX_COMPLAINT_DOC_BYTES = 25 * 1024 * 1024
@@ -264,7 +265,7 @@ def bootstrap() -> None:
             from ..locks import AdvisoryLock
             conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.COMPLAINTS_SCHEMA,))
             conn.execute(SCHEMA)
-            if conn.execute("SELECT COUNT(*) FROM public_works_orders").fetchone()[0] == 0:
+            if is_demo_mode() and conn.execute("SELECT COUNT(*) FROM public_works_orders").fetchone()[0] == 0:
                 yr = date.today().year
                 for _idx, wo in enumerate((
                     (f"WO-{yr}-0001", "Pothole / Street", "STR-MAIN-200", "200 Block Main Street", "Large pothole near storm drain inlet; patch crew scheduled.", "high", "assigned", "Streets Crew A"),

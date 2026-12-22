@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 import sys
 import unittest
 from unittest.mock import MagicMock, patch
@@ -40,6 +42,7 @@ class _FakeConnBase:
         return self
 
 
+@pytest.mark.usefixtures("sample_city")
 def test_configurable_valuation_brackets(admin_client):
     cat_res = admin_client.get("/api/permits/admin/catalog")
     assert cat_res.status_code == 200

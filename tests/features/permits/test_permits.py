@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 import asyncio
 import os
 import sys
@@ -143,6 +145,7 @@ def test_payments_bills_and_gl_reconciliation(anon_client, applicant_client, adm
     assert "text/csv" in rec_csv.headers.get("content-type", "")
 
 
+@pytest.mark.usefixtures("sample_city")
 def test_doli_quarterly_and_annual_permit_report(admin_client, applicant_client):
     yr = city_now().year
     catalog = applicant_client.get("/api/permits/public/catalog")
@@ -443,6 +446,7 @@ def test_permit_configurable_workflow_and_revision_loop(admin_client, applicant_
     assert p3["workflow_steps"][1]["status"] == "in_progress"
 
 
+@pytest.mark.usefixtures("sample_city")
 def test_user_title_and_send_permit_for_review(admin_client, applicant_client, monkeypatch):
     """Creating a staff user with a title and sending a permit for review logs message, workflow step, and emails link."""
     sent_emails = []
@@ -531,6 +535,7 @@ def test_user_title_and_send_permit_for_review(admin_client, applicant_client, m
     )
 
 
+@pytest.mark.usefixtures("sample_city")
 def test_issuance_blocked_by_unmet_prerequisite_unless_overridden(admin_client, applicant_client):
     cat = admin_client.get("/api/permits/catalog").json()
     ptype_id = cat["types"][0]["id"]
@@ -817,6 +822,7 @@ def test_as_built_requirement_and_signoff_workflow(admin_client, applicant_clien
     assert closed.json()["status"] == "closed"
 
 
+@pytest.mark.usefixtures("sample_city")
 def test_property_survey_history_log_and_lookup(admin_client, applicant_client):
     cat = admin_client.get("/api/permits/catalog").json()
     ptype_id = cat["types"][0]["id"]
@@ -897,6 +903,7 @@ def test_property_survey_history_log_and_lookup(admin_client, applicant_client):
     assert hist.json()["surveyor_name"] == "Legacy Surveyors"
 
 
+@pytest.mark.usefixtures("sample_city")
 def test_assessor_and_inspector_summary_reports(admin_client, applicant_client):
     cat = admin_client.get("/api/permits/catalog").json()
     ptype_id = cat["types"][0]["id"]

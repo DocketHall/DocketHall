@@ -241,7 +241,7 @@ def bootstrap() -> None:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.FORMS_SCHEMA,))
         conn.execute(SCHEMA)
         existing_cnt = conn.execute("SELECT COUNT(*) FROM city_forms").fetchone()[0]
-        if existing_cnt == 0:
+        if is_demo_mode() and existing_cnt == 0:
             for item in _SEED_FORMS:
                 _insert_seed_form(conn, item)
 

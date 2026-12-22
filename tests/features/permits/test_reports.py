@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 import csv
 import io
 
@@ -57,6 +59,7 @@ def _row(client, year: int, address: str) -> dict:
     return next(r for r in rows if r["project_address"] == address)
 
 
+@pytest.mark.usefixtures("sample_city")
 def test_totals_row_lines_up_with_headers(admin_client):
     pid = _issued_permit(admin_client, "1 Totals Way", "100.00")
     _set_times(pid, "2031-06-15 12:00:00+00")
@@ -72,6 +75,7 @@ def test_totals_row_lines_up_with_headers(admin_client):
         assert totals[headers.index("City Fee")] == "100.00"
 
 
+@pytest.mark.usefixtures("sample_city")
 def test_paid_mark_needs_a_zero_balance(admin_client):
     address = "2 Partial Way"
     pid = _issued_permit(admin_client, address, "500.00")
@@ -91,6 +95,7 @@ def test_paid_mark_needs_a_zero_balance(admin_client):
     assert _row(admin_client, 2032, address)["paid_mark"] == "x"
 
 
+@pytest.mark.usefixtures("sample_city")
 def test_zero_surcharge_rate_adds_no_minimum(admin_client):
     address = "3 Surcharge Way"
     pid = _issued_permit(admin_client, address, "100.00")
@@ -106,6 +111,7 @@ def test_assessor_title_without_dates(admin_client):
     assert "Permit Log for All Dates" in text.splitlines()[0]
 
 
+@pytest.mark.usefixtures("sample_city")
 def test_evening_filing_keeps_the_city_date(admin_client):
     address = "4 Midnight Way"
     pid = _issued_permit(admin_client, address, "100.00")
@@ -117,6 +123,7 @@ def test_evening_filing_keeps_the_city_date(admin_client):
     assert row["file_date"] == row["permit_date"] == "2034-12-31"
 
 
+@pytest.mark.usefixtures("sample_city")
 def test_assessment_final_date_is_saved_and_reported(admin_client):
     address = "5 Assessment Way"
     pid = _issued_permit(admin_client, address, "100.00")

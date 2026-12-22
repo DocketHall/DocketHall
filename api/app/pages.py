@@ -22,7 +22,7 @@ from psycopg.errors import UndefinedTable, UniqueViolation
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import require_not_demo_mode, require_permission
+from .auth import is_demo_mode, require_not_demo_mode, require_permission
 from .db import pool
 from .registry import require_public_card_enabled
 
@@ -113,7 +113,7 @@ def bootstrap() -> None:
         from .locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PAGES_SCHEMA,))
         conn.execute(SCHEMA)
-        if conn.execute("SELECT COUNT(*) FROM city_pages").fetchone()[0] == 0:
+        if is_demo_mode() and conn.execute("SELECT COUNT(*) FROM city_pages").fetchone()[0] == 0:
             for p in _SEED_PAGES:
                 conn.execute(
                     "INSERT INTO city_pages (slug, title, category, summary, body, sort_order, updated_by) "
@@ -121,7 +121,7 @@ def bootstrap() -> None:
                     (p["slug"], p["title"], p["category"], p["summary"], p["body"], p["sort_order"]),
                 )
         _upgrade_generated_statement(conn)
-        if conn.execute("SELECT COUNT(*) FROM city_quick_links").fetchone()[0] == 0:
+        if is_demo_mode() and conn.execute("SELECT COUNT(*) FROM city_quick_links").fetchone()[0] == 0:
             for l in _SEED_LINKS:
                 conn.execute(
                     "INSERT INTO city_quick_links (label, description, url, sort_order) "
