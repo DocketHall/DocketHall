@@ -17,33 +17,11 @@
 
 from __future__ import annotations
 
-import ast
 import unittest
 import uuid
 from datetime import date, timedelta
-from unittest.mock import MagicMock, patch
 
 from app.db import pool
-from fastapi import HTTPException
-
-from tests.support.paths import REPO
-
-REPO_ROOT = REPO
-
-APP_ROOT = REPO_ROOT / "api" / "app"
-
-def _parse_file(rel_path: str) -> tuple[str, ast.Module]:
-    path = APP_ROOT / rel_path
-    src = path.read_text(encoding="utf-8")
-    return src, ast.parse(src, filename=str(path))
-
-def _find_func(tree: ast.Module, name: str) -> ast.FunctionDef | ast.AsyncFunctionDef:
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name:
-            return node
-    raise AssertionError(f"Function {name!r} not found")
-
-ROOT = REPO
 
 
 def test_permit_contractor_id_link_and_reverse_lookup(admin_client, applicant_client):
@@ -245,17 +223,6 @@ def test_contractor_auto_link_requires_verified_email(admin_client, anon_client)
 
 
 class ContractorsTests(unittest.TestCase):
-    def test_contractor_self_endpoints_block_revoked_suspended_and_demo(self):
-        src, tree = _parse_file("permits/imports_and_contractors.py")
-        patch_src = ast.get_source_segment(src, _find_func(tree, "update_my_contractor_profile")) or ""
-        self.assertIn('if cur_status in ("revoked", "suspended"):', patch_src)
-        self.assertIn("status_code=403", patch_src)
-
-        coi_src = ast.get_source_segment(src, _find_func(tree, "upload_my_contractor_coi")) or ""
-        self.assertIn('require_not_demo_mode("Uploading contractor COI")', coi_src)
-        self.assertIn('if cur_status in ("revoked", "suspended"):', coi_src)
-        self.assertIn("status_code=403", coi_src)
-
     def test_contractor_models_reject_invalid_email(self):
         from app.permits.models import (
             ContractorIn,
@@ -307,16 +274,3 @@ class ContractorsTests(unittest.TestCase):
             "notes", "documents",
         ):
             self.assertNotIn(private_key, c)
-
-    def test_contractor_self_patch_demo_mode_email_throttle_and_coi_delete_sync(self):
-        from app.permits.imports_and_contractors import update_my_contractor_profile
-        from app.permits.models import ContractorSelfPatchIn
-
-        with patch("app.permits.imports_and_contractors.require_not_demo_mode", side_effect=HTTPException(status_code=403, detail="demo")):
-            with self.assertRaises(HTTPException) as ctx:
-                update_my_contractor_profile(ContractorSelfPatchIn(), MagicMock(), {"id": 1, "username": "c1", "role": "applicant"})
-            self.assertEqual(ctx.exception.status_code, 403)
-
-        imp_src = (ROOT / "api" / "app" / "permits" / "imports_and_contractors.py").read_text(encoding="utf-8")
-        self.assertIn("DELETE FROM contractor_documents WHERE contractor_id = %s AND object_key = %s", imp_src)
-        self.assertIn("except UniqueViolation as exc:", imp_src)

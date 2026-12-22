@@ -21,13 +21,29 @@ import sys
 import unittest
 from unittest.mock import patch
 
+import pytest
 from pydantic import ValidationError
 
 from tests.support.paths import REPO
+from tests.support.payments import ok, sql
 
 REPO_ROOT = REPO
 
 API_ROOT = REPO_ROOT / "api"
+
+
+@pytest.mark.parametrize(("result", "status", "next_due"), [("passed", "active", 365), ("failed", "non_compliant", 30)])
+def test_the_assistant_records_an_inspection_like_staff_do(admin_client, result, status, next_due):
+    from app.ai_assistant.rest_actions import run_rest_action
+
+    program = ok(admin_client.post("/api/permits/compliance-programs", json={"property_address": "1 Main St"}), 201)["id"]
+    done, _ = run_rest_action("record_compliance_inspection", {"program_id": program, "result": result}, {"id": 1, "username": "admin"})
+    assert done["ok"], done
+    row = sql("SELECT last_result, status, next_inspection_date::date - last_inspected_date::date, certificate_number <> '' "
+              "FROM recurring_compliance_programs WHERE id = %s", program)
+    assert row[:2] == (result, status) and abs(row[2] - next_due) <= 1 and row[3] == (result == "passed")
+    assert sql("SELECT summary FROM core_audit_log WHERE action = 'permits.compliance_inspect' AND target_id = %s",
+               str(program)) == (f"Program #{program} -> {result}",)
 
 
 class ComplianceProgramsTests(unittest.TestCase):
