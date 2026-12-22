@@ -30,5 +30,5 @@ def test_every_test_file_is_in_a_folder_the_readme_describes():
 
 
 def test_files_are_named_for_behavior_not_for_a_review():
-    named = [str(p) for p in FILES if re.search(r"round|audit_\d|regressions|hardening|\d{2,}", p.stem)]
+    named = [str(p) for p in FILES if re.search(r"round_?\d|audit_\d|regressions|hardening|\d{2,}", p.stem)]
     assert not named, f"Name these for what they cover, see tests/README.md: {named}"

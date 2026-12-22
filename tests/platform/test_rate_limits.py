@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 import re
 import sys
 import unittest
@@ -138,6 +140,7 @@ def test_public_heavy_endpoints_rate_limited_and_search_q_bounded(anon_client):
         assert r.status_code == 422, f"Expected 422 for {url}, got {r.status_code}"
 
 
+@pytest.mark.usefixtures("api_client")
 def test_shared_postgres_rate_limiter_and_lockout(monkeypatch):
     from app import rate_limit
 

@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -36,6 +38,7 @@ class ModulesTests(unittest.TestCase):
                     fn()
                 self.assertEqual(ctx.exception.status_code, 503)
 
+    @pytest.mark.usefixtures("api_app")  # loads the modules
     def test_toggle_module_admin_audits_only_valid_applied_keys(self):
         fake_conn = MagicMock()
         fake_conn.execute.return_value.fetchone.return_value = (True, {})

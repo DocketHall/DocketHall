@@ -156,7 +156,7 @@ class SourceChecksTests(unittest.TestCase):
         self.assertIn("apply_bill_payment(conn, existing[0], pay_cents, method, pref, username, notes=notes)", pay_block)
 
         rest = (ROOT / "api" / "app" / "ai_assistant" / "rest_actions.py").read_text(encoding="utf-8")
-        self.assertIn("from ..payments.bills import BillPatchIn, bill_ledger_route, update_bill", rest)
+        self.assertIn("from ..payments.bills import BillPatchIn, update_bill", rest)
 
     def test_apply_for_utility_account_checks_demo_mode(self):
         src, tree = _parse_file("utilities.py")

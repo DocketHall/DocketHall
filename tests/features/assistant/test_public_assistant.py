@@ -54,7 +54,7 @@ class PublicAssistantTests(unittest.TestCase):
         class _CityConn:
             def execute(self, q, params=None):
                 res = MagicMock()
-                res.fetchone.return_value = ("Birchwood",)
+                res.fetchone.return_value = ("Oakridge",)
                 return res
 
         @contextmanager

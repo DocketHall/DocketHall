@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 import ast
 import os
 import re
@@ -164,6 +166,7 @@ def test_unknown_tenant_header_handled_cleanly(anon_client):
         assert res.status_code == 200
 
 
+@pytest.mark.usefixtures("api_client")
 def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_audited(monkeypatch):
     """Verify schema-per-tenant isolation for records, permits, SeaweedFS keys, agendas, and audit logs."""
     token = "test-platform-token-isolation"
@@ -596,7 +599,7 @@ class Tenancy2Tests(unittest.TestCase):
         self.assertEqual(validate(""), "")
         self.assertEqual(validate("   "), "")
         self.assertEqual(validate("city.example.gov"), "city.example.gov")
-        self.assertEqual(validate("  Portal.Birchwood-MN.gov  "), "portal.birchwood-mn.gov")
+        self.assertEqual(validate("  Portal.Example-City.gov  "), "portal.example-city.gov")
 
         invalid_inputs = [
             "https://city.example.gov",
