@@ -17,7 +17,7 @@
 """Every file the city stores: what is accepted, how it is given back, and that nothing is lost or left behind."""
 
 import pytest
-from psycopg.errors import ForeignKeyViolation, RaiseException
+from psycopg.errors import RaiseException
 
 from tests.support.agendas import make_agenda
 from tests.support.payments import make_permit, ok, sql, uid
@@ -214,13 +214,10 @@ def test_a_file_for_something_deleted_during_the_upload_is_not_kept(kind, admin_
     parent, before = kind.parent(admin_client), stored()
 
     def upload():
-        try:
-            return kind.send(admin_client, parent).status_code
-        except ForeignKeyViolation:
-            return 500
+        return kind.send(admin_client, parent).status_code
 
     status, = while_changing(f"DELETE FROM {kind.parents} WHERE id = %s", (_row_id(parent),), upload)
-    assert status == (500 if kind is KINDS["parcel survey"] else 404)
+    assert status == 404
     assert stored() == before
 
 

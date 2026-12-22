@@ -644,8 +644,8 @@ def _should_send_notice_response_notification(notice_id: int) -> bool:
     now = time.monotonic()
     key = (get_current_tenant_slug() or "default", notice_id)
     with _NOTICE_RESPONSE_NOTIFY_LOCK:
-        last = _NOTICE_RESPONSE_NOTIFY_LAST.get(key, 0.0)
-        if now - last < _NOTICE_RESPONSE_NOTIFY_COOLDOWN_SECONDS:
+        last = _NOTICE_RESPONSE_NOTIFY_LAST.get(key)
+        if last is not None and now - last < _NOTICE_RESPONSE_NOTIFY_COOLDOWN_SECONDS:
             return False
         _NOTICE_RESPONSE_NOTIFY_LAST[key] = now
         return True

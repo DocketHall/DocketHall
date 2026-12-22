@@ -66,8 +66,8 @@ def send_error_alert(exc_type: str, message: str, path: str = "", request_id: st
     now = time.monotonic()
     key = (exc_type, path)
     with _ALERT_LOCK:
-        last = _LAST_ALERT_AT.get(key, 0.0)
-        if now - last < _ALERT_COOLDOWN_SEC:
+        last = _LAST_ALERT_AT.get(key)
+        if last is not None and now - last < _ALERT_COOLDOWN_SEC:
             return
         if key not in _LAST_ALERT_AT and len(_LAST_ALERT_AT) >= _MAX_ALERT_KEYS:
             expired = [k for k, ts in _LAST_ALERT_AT.items() if now - ts >= _ALERT_COOLDOWN_SEC]
