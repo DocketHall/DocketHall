@@ -36,6 +36,7 @@ npx vitest run --sequence.shuffle     # random order, to find tests that depend 
 |---|---|
 | `fetch.js` | Build responses (`jsonResponse`, `reply`) and replace `fetch()` (`stubFetch`, `serveFetch`) |
 | `api.js` | Answer calls to a mocked `api()` (`serveApi`) and read what was sent (`apiCalls`, `sentBodies`) |
+| `unhandled.js` | Show refusals that only `ToastProvider` reports (`browserRejections`) |
 | `sourceFiles.js` | Read source files for the checks in `rules/` |
 
 `setup.js` removes rendered components after each test. `useToast()` does nothing without a `ToastProvider`, so mock it only to check a message.
