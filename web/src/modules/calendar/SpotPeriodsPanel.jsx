@@ -80,7 +80,7 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }) {
       await onChange();
       return true;
     } catch (err) {
-      showToast(err.message, true);
+      showToast(err.message, 'error');
       return false;
     } finally {
       setBusy(false);

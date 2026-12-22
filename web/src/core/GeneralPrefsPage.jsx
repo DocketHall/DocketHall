@@ -120,6 +120,11 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [loadBranding]);
 
+  // A previewed theme that was not saved ends with the page.
+  useEffect(() => () => {
+    if (latest.current.saved) applyTheme(themeOf(latest.current.saved));
+  }, []);
+
   const uploadLogoFile = async (file) => {
     if (!file) return;
     setMsg({ text: 'Uploading logo...', isError: false });

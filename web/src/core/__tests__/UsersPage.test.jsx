@@ -61,6 +61,16 @@ describe('UsersPage', () => {
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.stringContaining('Not allowed'), 'error'));
   });
 
+  it('does not say that nobody matches while the list is loading', async () => {
+    let finish;
+    serve({ '/api/users': () => new Promise((resolve) => { finish = resolve; }) });
+    render(<UsersPage me={me} permissionsCatalog={[]} />);
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+    expect(screen.queryByText('No users match your search or filter.')).not.toBeInTheDocument();
+    finish([]);
+    expect(await screen.findByText('No users match your search or filter.')).toBeInTheDocument();
+  });
+
   it('shows a failed load with a way to retry', async () => {
     serve({ '/api/users': new Error('Server unavailable') });
     render(<UsersPage me={me} permissionsCatalog={[]} />);
@@ -401,6 +411,7 @@ describe('temporary passwords', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Copy' }));
     await settle();
     expect(writeText).toHaveBeenCalledTimes(1);
+    expect(mockToast).toHaveBeenCalledWith('The password could not be copied. Select it and copy it yourself.', 'error');
     expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
     expect(screen.getByText('Tmp#4821abcd')).toBeInTheDocument();
   });
@@ -439,6 +450,16 @@ describe('the Add User form', () => {
     expect(screen.getByLabelText(/^Email/)).toHaveValue('');
     expect(screen.getByLabelText('User Type')).toHaveValue('council_member');
     expect(screen.getByLabelText('Review permits')).not.toBeChecked();
+  });
+
+  it('does not blame the form when the new user was made but the list did not load', async () => {
+    const routes = await openUsers([adminRow]);
+    routes['POST /api/users'] = () => { routes['/api/users'] = new Error('List offline'); return { ...pat, generated_password: 'New#7733wxyz' }; };
+    fill();
+    expect(await screen.findByText('New#7733wxyz')).toBeInTheDocument();
+    expect(await screen.findByText(/Could not load users: List offline/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: '+ Add User' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('keeps what was typed when the server refuses, and marks the field it named', async () => {

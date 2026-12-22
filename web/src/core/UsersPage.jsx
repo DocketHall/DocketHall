@@ -62,6 +62,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
   const [title, setTitle] = useState('');
   const [role, setRole] = useState('council_member');
   const [newPerms, setNewPerms] = useState([]);
+  const [loaded, setLoaded] = useState(false);
   const [err, setErr] = useState(null);
   const [pwBanner, setPwBanner] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -106,6 +107,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
       const list = await api('/api/users');
       setUsers(Array.isArray(list) ? list : []);
       setLoadError('');
+      setLoaded(true);
     } catch (error) {
       setLoadError(error.message);
       throw error;
@@ -150,7 +152,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
       setPwBanner({ username: created.username, password: created.generated_password });
       setCopied(false);
       setTab('directory');
-      await loadUsers();
+      await loadUsers().catch(() => {}); // the directory says so itself
     } catch (error) {
       setErr(error);
     }
@@ -219,12 +221,11 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
               className="btn sm"
               onClick={async () => {
                 try {
-                  if (navigator.clipboard?.writeText) {
-                    await navigator.clipboard.writeText(pwBanner.password);
-                    setCopied(true);
-                  }
+                  await navigator.clipboard.writeText(pwBanner.password);
+                  setCopied(true);
                 } catch {
-                  // Clipboard access may be blocked in non-HTTPS or restricted contexts
+                  // The clipboard is missing or blocked in non-HTTPS or restricted contexts.
+                  showToast('The password could not be copied. Select it and copy it yourself.', 'error');
                 }
               }}
             >
@@ -400,7 +401,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                 </td>
               </tr>
             ) : filteredUsers.length === 0 ? (
-              <tr><td colSpan={6} className="muted">No users match your search or filter.</td></tr>
+              <tr><td colSpan={6} className="muted">{loaded ? 'No users match your search or filter.' : 'Loading…'}</td></tr>
             ) : filteredUsers.map(u => {
               const isSelf = me && u.id === me.id;
               const explicit = Array.isArray(u.permissions) ? u.permissions : [];

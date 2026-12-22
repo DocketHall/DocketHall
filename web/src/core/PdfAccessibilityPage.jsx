@@ -504,6 +504,7 @@ export default function PdfAccessibilityPage() {
       return;
     }
     setUploadBusy(true);
+    setUploadError(null);
     try {
       const fd = new FormData();
       fd.append('file', f);
@@ -580,7 +581,7 @@ export default function PdfAccessibilityPage() {
     try {
       await api('/api/pages/accessibility-statement/use-current-template', { method: 'POST' });
       showToast('Accessibility statement replaced with the current template', 'ok');
-      await loadSettings();
+      setWarnings((await api('/api/pdf/settings')).warnings || []); // only the warnings, so edits on this form stay
     } catch (err) {
       showToast(err.message || 'Failed to replace the statement', 'error');
     }

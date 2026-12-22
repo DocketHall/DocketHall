@@ -93,7 +93,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
   const [o365Busy, setO365Busy] = useState(false);
   const [o365Msg, setO365Msg] = useState({ text: '', isError: false });
 
-  const loadConfig = useCallback(async () => {
+  const loadConfig = useCallback(async (only = null) => {
     const paths = {
       google: '/api/integrations/google-cloud',
       email: '/api/integrations/email',
@@ -101,7 +101,8 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
       gemini: '/api/ai/status',
       o365: '/api/integrations/o365',
     };
-    const keys = Object.keys(paths);
+    // Reading one section again leaves what is typed in the others alone.
+    const keys = only || Object.keys(paths);
     const results = await Promise.allSettled(keys.map((k) => api(paths[k])));
     const data = {};
     const errors = {};
@@ -109,7 +110,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
       if (res.status === 'fulfilled') data[keys[i]] = res.value;
       else errors[keys[i]] = res.reason?.message || 'Could not load these settings.';
     });
-    setLoadErrors(errors);
+    setLoadErrors((prev) => ({ ...Object.fromEntries(Object.entries(prev).filter(([k]) => !keys.includes(k))), ...errors }));
     const { google, email: em, subscribers: subs, gemini: ai, o365 } = data;
     if (o365) {
       setO365Cfg(o365);
@@ -181,6 +182,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
       setSubData((prev) => ({
         ...prev,
         total: Math.max(0, (prev.total ?? prev.subscribers.length) - 1),
+        counts: { ...prev.counts, [sub.topic]: Math.max(0, (prev.counts?.[sub.topic] ?? 0) - 1) },
         subscribers: prev.subscribers.filter((x) => x.id !== sub.id),
       }));
       showToast('Subscriber removed', 'ok');
@@ -202,7 +204,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
     try {
       await api('/api/integrations/o365', { method: 'DELETE' });
       setO365Secret('');
-      await loadConfig();
+      await loadConfig(['o365']);
       setO365Msg({ text: 'Microsoft 365 SSO configuration removed.', isError: false });
     } catch (err) {
       setO365Error(err);
@@ -350,7 +352,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
       {loadErrors[tab] && (
         <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
           The saved settings could not be loaded, so they cannot be changed yet. {loadErrors[tab]}{' '}
-          <button type="button" className="btn sm" onClick={loadConfig}>Try again</button>
+          <button type="button" className="btn sm" onClick={() => loadConfig([tab])}>Try again</button>
         </div>
       )}
 
@@ -511,12 +513,16 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
               setGeminiError(fieldMessage('Please enter a Gemini API key.', 'api_key'));
               return;
             }
+            const parsedCap = Number.parseFloat(geminiDailyCap);
+            if (!Number.isFinite(parsedCap) || parsedCap < 0) {
+              setGeminiError(fieldMessage('Enter a daily spend cap, or 0 for unlimited.', 'daily_spend_limit_usd'));
+              return;
+            }
             setGeminiBusy(true);
             try {
-              const parsedCap = Number.parseFloat(geminiDailyCap);
               const payload = {
                 model: geminiModel,
-                daily_spend_limit_usd: Number.isFinite(parsedCap) && parsedCap >= 0 ? parsedCap : 1.0,
+                daily_spend_limit_usd: parsedCap,
                 external_search_urls: externalUrls.map((u) => u.trim()).filter(Boolean),
               };
               if (geminiKey.trim()) payload.api_key = geminiKey.trim();
@@ -663,7 +669,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
                 className="btn danger"
                 busy={geminiBusy}
                 onClick={async () => {
-                  if (!(await confirmAction('Remove the stored AI API keys?'))) return;
+                  if (!(await confirmAction('Remove the stored AI API keys? The model, spend cap and external websites are kept.'))) return;
                   setGeminiBusy(true);
                   setGeminiMsg({ text: '', isError: false });
                   setGeminiError(null);
