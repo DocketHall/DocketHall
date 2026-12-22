@@ -420,9 +420,9 @@ describe('filling in an application', () => {
     expect(summary.queryByRole('listitem')).toBeNull();
   });
 
-  it('sends applicants to the calendar for permits sold by spot', async () => {
+  it('sends applicants to the reservation pages for permits sold by spot', async () => {
     await show({}, { initialTypeId: 3, initialUseId: 31 });
-    expect(screen.getByRole('link', { name: 'Choose your spot' })).toHaveAttribute('href', '/calendar');
+    expect(screen.getByRole('link', { name: 'Choose your spot' })).toHaveAttribute('href', '/reserve');
     for (const name of ['Submit Permit Application', 'Save Draft']) expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
     click('Save Draft');
     await act(async () => {});
