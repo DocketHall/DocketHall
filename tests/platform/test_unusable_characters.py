@@ -23,7 +23,7 @@ NUL = "a\x00b"
     ("POST", "/api/login", {"json": {"username": NUL, "password": "x"}}),
     ("GET", "/api/public/search", {"params": {"q": NUL}}),
     ("GET", "/api/blog/public/posts/a%00b", {}),
-    ("POST", "/api/agendas", {"json": {"title": NUL, "body": "", "meeting_date": "2027-03-01"}}),
+    ("POST", "/api/agendas", {"json": {"title": NUL, "body": "City Council", "meeting_date": "2027-03-01"}}),
     ("POST", "/api/forms", {"json": {"title": "Contact", "fields": [{"id": "a", "label": NUL, "type": "text"}]}}),  # stored as JSON
 ])
 def test_text_the_database_cannot_hold_is_refused(admin_client, method, path, sent):
