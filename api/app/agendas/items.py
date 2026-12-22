@@ -39,6 +39,7 @@ from .helpers import (
     _clear_item_minutes,
     _load_agenda,
     _log_agenda_event,
+    _next_item_position,
     _renumber_items,
     _require_agenda_not_finalized,
     _require_minutes_editable,
@@ -58,10 +59,7 @@ def add_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_staff_user))
     with pool.connection() as conn:
         _require_agenda_not_finalized(conn, agenda_id)
         _require_minutes_editable(conn, agenda_id, user)
-        next_pos = conn.execute(
-            "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
-            (agenda_id,),
-        ).fetchone()[0]
+        next_pos = _next_item_position(conn, agenda_id, body.section.strip())
         conn.execute(
             "INSERT INTO agenda_items "
             "(agenda_id, position, title, description, section, presenter, recommended_motion, fiscal_impact, revision_status) "

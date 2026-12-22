@@ -538,3 +538,17 @@ class EditingAndApprovalTests(unittest.TestCase):
         r_upd, _ = execute_agendas_cms_tool(conn, "update_agenda_item", {"agenda_id": 1, "item_id": 10, "title": "Edited"}, staff, "clerk")
         self.assertFalse(r_upd["ok"])
         self.assertIn("finalized", r_upd["error"].lower())
+
+
+def test_a_new_item_joins_its_section_instead_of_going_last(admin_client):
+    agenda = admin_client.post("/api/agendas", json={"title": "Section order", "meeting_date": "2027-01-12"}).json()
+    url = f"/api/agendas/{agenda['id']}/items"
+    for title, section in [("Call to order", "Opening"), ("Reports", "New Business"), ("Adjournment", "Closing")]:
+        assert admin_client.post(url, json={"title": title, "section": section}).status_code == 201
+
+    res = admin_client.post(url, json={"title": "Salt contract", "section": "New Business"})
+
+    assert res.status_code == 201, res.text
+    items = res.json()["items"]
+    assert [i["title"] for i in items] == ["Call to order", "Reports", "Salt contract", "Adjournment"]
+    assert [i["position"] for i in items] == [1, 2, 3, 4]

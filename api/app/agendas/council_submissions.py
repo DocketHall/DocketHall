@@ -43,6 +43,7 @@ from .schema import (
 )
 from .helpers import *  # noqa: F401,F403
 from .helpers import (
+    _next_item_position,
     _final_category_names,
     _load_preferences,
     _log_agenda_event,
@@ -603,10 +604,7 @@ def accept_council_submission(
                 _require_agenda_not_finalized(conn, agenda_id, "Target agenda not found")
                 _require_minutes_editable(conn, agenda_id, user)
 
-            pos = conn.execute(
-                "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
-                (agenda_id,),
-            ).fetchone()[0]
+            pos = _next_item_position(conn, agenda_id, sub[3])
             irow = conn.execute(
                 "INSERT INTO agenda_items "
                 "(agenda_id, position, title, description, section, presenter, recommended_motion, fiscal_impact) "

@@ -44,6 +44,7 @@ from .schema import (
 )
 from .helpers import *  # noqa: F401,F403
 from .helpers import (
+    _next_item_position,
     _add_months,
     _advance_due_date,
     _clear_item_minutes,
@@ -549,10 +550,8 @@ def _place_backlog_item(
         raise HTTPException(status_code=404, detail="Backlog item not found")
     if (copy or locked[0] != "none") and prepared is None:
         raise HTTPException(status_code=409, detail="Backlog item changed concurrently; please retry")
-    next_pos = conn.execute(
-        "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s",
-        (target_agenda_id,),
-    ).fetchone()[0]
+    own_section = conn.execute("SELECT section FROM agenda_items WHERE id = %s", (item_id,)).fetchone()[0]
+    next_pos = _next_item_position(conn, target_agenda_id, section or own_section)
     if prepared is not None:
         src, new_docs = prepared[0]
         placed_id = _insert_copied_item(conn, src, new_docs, target_agenda_id, next_pos)
