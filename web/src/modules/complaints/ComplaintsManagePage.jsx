@@ -23,7 +23,7 @@ import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
-import { api, formatDate, formatSize, hasPermission, formatDateOnly } from '../../core/api.js';
+import { api, formatDate, formatSize, hasPermission, formatDateOnly, formatLocalDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
@@ -569,7 +569,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                         {c.complaint_number}
                       </button>
                     </td>
-                    {!selected && <td style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>{formatDateOnly(c.created_at)}</td>}
+                    {!selected && <td style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>{formatLocalDate(c.created_at)}</td>}
                     <td style={{ padding: '8px 6px' }}>{c.subject_property_address || '—'}</td>
                     {!selected && <td style={{ padding: '8px 6px' }}>{c.ordinance_section || '—'}</td>}
                     <td style={{ padding: '8px 6px' }}><StatusBadge status={c.status} /></td>

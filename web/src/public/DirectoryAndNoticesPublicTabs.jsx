@@ -26,7 +26,7 @@ import { countFound, useResultAnnouncement } from './useResultAnnouncement.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
 import LoadingSkeleton from '../core/LoadingSkeleton.jsx';
 import EmptyState from '../core/EmptyState.jsx';
-import { formatDateOnly } from '../core/api.js';
+import { formatDateOnly, formatLocalDate } from '../core/api.js';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import { LoadError, LoadMore } from '../modules/records/shared/ListStatus.jsx';
 import { publicFetch } from '../modules/records/shared/publicFetch.js';
@@ -407,7 +407,7 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
                       {n.department && <span className="muted" style={{ fontSize: '.82rem' }}>{n.department}</span>}
                     </div>
                     <span className="muted" style={{ fontSize: '.82rem' }}>
-                      Posted {formatDateOnly(n.publish_at)}
+                      Posted {formatLocalDate(n.publish_at)}
                       {n.deadline_at ? ` · Deadline: ${formatDateOnly(n.deadline_at)}` : ''}
                     </span>
                   </div>
