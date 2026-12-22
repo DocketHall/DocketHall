@@ -228,7 +228,7 @@ def download_offsite_snapshot(
 ):
     """Download an offsite backup snapshot .zip by object key."""
     require_not_demo_mode("Downloading offsite backup snapshots")
-    if any(ord(c) < 32 or c == "\x7f" for c in key) or "\\" in key:
+    if any(ord(c) < 32 or c == "\x7f" for c in key) or "\\" in key or ".." in key.strip().split("/"):
         raise HTTPException(status_code=400, detail="Invalid snapshot key")
     with pool.connection() as conn:
         cfg, secret = _load_backup_policy(conn)
@@ -237,7 +237,6 @@ def download_offsite_snapshot(
     stripped_key = strip_tenant_prefix(clean_key)
     if (
         (not clean_key.startswith(full_prefix) and not stripped_key.startswith(full_prefix))
-        or ".." in clean_key.split("/")
         or not clean_key.lower().endswith(".zip")
     ):
         raise HTTPException(status_code=400, detail="Invalid snapshot key")
