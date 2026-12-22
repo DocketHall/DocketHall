@@ -70,7 +70,10 @@ def _baseline(api_client):
     """The database as the app leaves it after first start."""
     from tests.support.database import Baseline
 
-    return Baseline()
+    baseline = Baseline()
+    yield baseline
+    # So a run on the same database later does not take the last test's rows for the installed state.
+    baseline.restore()
 
 
 _started = None
