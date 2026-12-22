@@ -289,7 +289,7 @@ def test_repeat_like_is_not_counted(admin_client, anon_client, monkeypatch):
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     album = _sql("INSERT INTO photo_albums (slug, title) VALUES (%s, 'A') RETURNING id", (uuid.uuid4().hex,))[0][0]
     photo = _sql(
-        "INSERT INTO photo_items (album_id, title, alt_text, object_key, uploaded_by) VALUES (%s, 'P', 'P', 'k', 'staffer') RETURNING id",
+        "INSERT INTO photo_items (album_id, title, alt_text, object_key, uploaded_by) VALUES (%s, 'P', 'P', '', 'staffer') RETURNING id",
         (album,),
     )[0][0]
     url = f"/api/gallery/public/photos/{photo}/like"
@@ -302,7 +302,7 @@ def test_public_lists_do_not_name_staff(admin_client, anon_client):
         "INSERT INTO photo_albums (slug, title, created_by) VALUES (%s, 'A', 'staffer') RETURNING id", (uuid.uuid4().hex,)
     )[0][0]
     _sql(
-        "INSERT INTO photo_items (album_id, title, alt_text, object_key, uploaded_by) VALUES (%s, 'P', 'P', 'k', 'staffer')",
+        "INSERT INTO photo_items (album_id, title, alt_text, object_key, uploaded_by) VALUES (%s, 'P', 'P', '', 'staffer')",
         (album,),
     )
     assert admin_client.post("/api/notices", json={"title": "Hydrant flushing", "is_published": True}).status_code == 201
