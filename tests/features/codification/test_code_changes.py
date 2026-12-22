@@ -59,6 +59,16 @@ def test_a_link_to_the_original_must_be_a_web_address(admin_client, link):
     assert sql("SELECT array_agg(source_pdf_url) FROM code_sections WHERE chapter_id = %s", chapter) == (["https://example.com/a.pdf"],)
 
 
+def test_an_imported_link_has_at_most_2000_characters(admin_client):
+    chapter = make_chapter(admin_client)
+    link = "https://example.com/".ljust(2000, "a")
+    for url, status in ((link + "a", 400), (link, 200)):
+        section = {"section_number": "2-2", "title": "Fences", "source_pdf_url": url}
+        res = admin_client.post(f"{URL}/import-tree", json={"target_chapter_id": chapter, "chapters": [{"sections": [section]}]})
+        assert res.status_code == status, res.text
+    assert sql("SELECT array_agg(source_pdf_url) FROM code_sections WHERE chapter_id = %s", chapter) == ([link],)
+
+
 def test_every_change_is_logged(admin_client):
     chapter = make_chapter(admin_client)
     ok(admin_client.patch(f"{URL}/chapters/{chapter}", json={"title": "New zoning"}))
