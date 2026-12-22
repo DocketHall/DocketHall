@@ -233,7 +233,8 @@ test.describe('Public & Authenticated Route Crawler + A11y Sanity', () => {
     const staffAiLauncher = page.getByRole('button', { name: /Staff Assistant/i }).first();
     if (await staffAiLauncher.isVisible()) {
       await staffAiLauncher.click();
-      await expect(page.getByRole('dialog')).toBeVisible();
+      // A docked panel beside the page, not a modal dialog.
+      await expect(page.getByRole('region', { name: 'Staff Assistant' })).toBeVisible();
       await page.keyboard.press('Escape');
     }
     errors.assertClean('wcag22-target-and-reflow');
