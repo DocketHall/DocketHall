@@ -51,7 +51,7 @@ LAYERS = {
     """,
     "app": """
         ai_assistant audit_routes background backup city_modules main main_models middleware modules
-        my_account notifications search search_models sign_in sso sso_models startup updates users worker
+        my_account notifications search search_models sign_in sso sso_models startup updates upgrade_check users worker
     """,
 }
 LAYER_OF = {name: rank for rank, names in enumerate(LAYERS.values()) for name in names.split()}

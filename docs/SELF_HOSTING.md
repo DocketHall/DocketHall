@@ -35,6 +35,11 @@ Settings are saved in `/etc/civicdesk/upgrade.env` (and `/etc/civicdesk/stacks/<
 
 The host updater installs only code signed with the DocketHall release key (`F920545F4D322CD95D01A0E766BE10D892319828`): the tip of `main` when that commit is signed, otherwise the newest signed `vX.Y.Z` release tag that is newer than the installed version. If neither exists, the upgrade is refused and the site keeps running as it is. The update is reported as successful only after Docker has put the new containers of every stack into service. Details are in `/var/log/civicdesk/upgrade.log`.
 
+Before it changes anything, the updater:
+
+1. **Backs up every stack**, with the settings of the nightly job in `/etc/civicdesk/backup.env`. If a backup fails, the upgrade stops and the site keeps running. To upgrade anyway, for example while the off-site storage is down, add `CIVICDESK_BACKUP_BEFORE_UPGRADE=false` to `/etc/civicdesk/upgrade.env` and remove it afterwards. A server without `backup.env` is upgraded without a backup.
+2. **Checks the stored records** of every city against the new version. The database refuses impossible values, such as an unknown status or a reference to a record that is gone, and one such row left from an older version would keep the new one from starting. The log lists each one by table and id. Correct them, then upgrade again. `scripts/deploy.sh` makes the same check whenever it replaces a running site.
+
 Servers installed before the release key was introduced need [two upgrades](RELEASE_PROCESS.md#servers-that-still-trust-githubs-key) to move to it. If such a server uses a `CIVICDESK_PORT` other than `8080`, also run the installer once more: it replaces a firewall rule that did not cover custom ports.
 
 ### Image signatures
