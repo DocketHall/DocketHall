@@ -307,8 +307,15 @@ def finalize_agenda(
     return loaded, True
 
 
-def notify_agenda_finalized(agenda: dict, user: dict, request: Request | None = None) -> None:
-    """Tell staff, public subscribers and webhooks about a newly finalized agenda. Call after commit."""
+def prewarm_agenda_pdfs(agenda_id: int) -> None:
+    """Render the packet and minutes ahead of the first reader. Call after commit."""
+    from .packets_and_comments import prewarm_finalized_agenda_pdfs_async
+
+    prewarm_finalized_agenda_pdfs_async(agenda_id)
+
+
+def notify_agenda_finalized(agenda: dict, user: dict, request: Request | None = None, *, conn=None) -> None:
+    """Queue mail and webhooks about a newly finalized agenda. Call inside the transaction that finalized it."""
     agenda_id = agenda["id"]
     send_notification_email(
         "agendas_finalized",
@@ -316,6 +323,7 @@ def notify_agenda_finalized(agenda: dict, user: dict, request: Request | None = 
         f"Agenda '{agenda['title']}' ({agenda['body']}, {agenda['meeting_date']}) was finalized by {user['username']}.",
         link_path=f"/app#agendas/{agenda_id}",
         request=request,
+        conn=conn,
     )
     notify_topic_subscribers(
         "agendas",
@@ -323,11 +331,10 @@ def notify_agenda_finalized(agenda: dict, user: dict, request: Request | None = 
         f"A finalized agenda for {agenda['body']} ({agenda['title']}, {agenda['meeting_date']}) has been published.",
         link_path="/#agendas",
         request=request,
+        conn=conn,
     )
-    from .packets_and_comments import prewarm_finalized_agenda_pdfs_async
-    prewarm_finalized_agenda_pdfs_async(agenda_id)
     from ..webhooks import dispatch_webhook_event
-    dispatch_webhook_event("agenda.finalized", {"agenda_id": agenda_id, "status": "finalized"})
+    dispatch_webhook_event("agenda.finalized", {"agenda_id": agenda_id, "status": "finalized"}, conn=conn)
 
 
 @router.patch("/{agenda_id}")
@@ -479,8 +486,10 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
             action = f"moved to {next_status}" if next_status else f"removed from {prev_status}"
             _log_agenda_event(conn, agenda_id, action, user["username"])
         loaded = _load_agenda(conn, agenda_id)
+        if set_finalized:
+            notify_agenda_finalized(loaded, user, request, conn=conn)
     if set_finalized:
-        notify_agenda_finalized(loaded, user, request)
+        prewarm_agenda_pdfs(agenda_id)
     if clear_finalized:
         record_audit(user["username"], "agenda.unfinalized", "agendas", agenda_id, f"Un-finalized agenda '{loaded['title']}'")
     if body.minutes_status is not None and body.minutes_status != prev_minutes_status:
@@ -514,8 +523,10 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
                 conn.execute(
                     "UPDATE agendas SET finalized_at = now(), scheduled_publish_at = NULL WHERE id = %s", (agenda_id,)
                 )
+        for agenda in published:
+            notify_agenda_finalized(agenda, system, request, conn=conn)
     for agenda in published:
-        notify_agenda_finalized(agenda, system, request)
+        prewarm_agenda_pdfs(agenda["id"])
     return len(due)
 
 

@@ -174,18 +174,16 @@ def update_complaint(
                 conn=conn,
             )
             result = _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
-    if status_changed and row[8]:
-        try:
-            from ..integrations import send_direct_email
-            send_direct_email(
-                [row[8]],
-                f"[DocketHall] Code Complaint {row[1]} Status Updated: {row[16]}",
-                f"Your complaint {row[1]} status has been updated to: {row[16]}.\n\n{row[28] or ''}".strip(),
-                link_path="/app#my-complaints" if row[5] else "/#complaints",
-                request=request,
-            )
-        except Exception:
-            pass
+            if status_changed and row[8]:
+                from ..integrations import send_direct_email
+                send_direct_email(
+                    [row[8]],
+                    f"[DocketHall] Code Complaint {row[1]} Status Updated: {row[16]}",
+                    f"Your complaint {row[1]} status has been updated to: {row[16]}.\n\n{row[28] or ''}".strip(),
+                    link_path="/app#my-complaints" if row[5] else "/#complaints",
+                    request=request,
+                    conn=conn,
+                )
     return result
 
 

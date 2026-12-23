@@ -223,14 +223,15 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
             ),
         ).fetchone()
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row[0],)).fetchone()
-    if _should_send_speaker_notification(agenda_id):
-        send_notification_email(
-            "agendas_speaker_signup",
-            f"[DocketHall] New Speaker Sign-up: {name}",
-            f"Agenda #{agenda_id}\nSpeaker: {name}\nStance: {body.stance}\nTopic: {body.topic_note.strip() or 'General'}",
-            link_path=f"/app#agendas/{agenda_id}/live",
-            request=request,
-        )
+        if _should_send_speaker_notification(agenda_id):
+            send_notification_email(
+                "agendas_speaker_signup",
+                f"[DocketHall] New Speaker Sign-up: {name}",
+                f"Agenda #{agenda_id}\nSpeaker: {name}\nStance: {body.stance}\nTopic: {body.topic_note.strip() or 'General'}",
+                link_path=f"/app#agendas/{agenda_id}/live",
+                request=request,
+                conn=conn,
+            )
     return _row_to_speaker(full, include_contact=False)
 
 

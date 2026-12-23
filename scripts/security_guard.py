@@ -486,6 +486,9 @@ def check_file(path: Path) -> list[str]:
         ):
             for sub in _iter_same_scope_calls(node):
                 cname = _call_name(sub)
+                # With conn=, send_direct_email only saves the message in that transaction; nothing leaves yet.
+                if cname == "send_direct_email" and any(k.arg == "conn" for k in sub.keywords):
+                    continue
                 if cname in _IN_POOL_FORBIDDEN_CALLS or (
                     isinstance(sub.func, ast.Attribute) and sub.func.attr in ("copy_object", "remove_object")
                 ):

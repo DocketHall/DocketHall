@@ -21,7 +21,8 @@ import FormError from '../core/FormError.jsx';
 import { formatDateOnly, formatDate } from '../core/api.js';
 import StatusBadge from '../core/StatusBadge.jsx';
 import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
-import { hasFee, publicJson, startCheckout } from './publicJson.js';
+import { hasPayableFee } from '../core/money.js';
+import { publicJson, startCheckout } from './publicJson.js';
 
 const EMPTY_REG = {
   participant_name: '',
@@ -37,7 +38,7 @@ const EMPTY_REG = {
 function holdText(reg) {
   if (!reg?.hold_expires_at) return '';
   const until = formatDate(reg.hold_expires_at);
-  if (hasFee(reg.fee_amount)) return `Your spot is held until ${until}. Pay the fee online or at City Hall to keep it.`;
+  if (hasPayableFee(reg.fee_amount)) return `Your spot is held until ${until}. Pay the fee online or at City Hall to keep it.`;
   if (reg.confirmation_emailed) return `Your spot is held until ${until}. Open the link we emailed you to confirm it.`;
   return `Your spot is held until ${until}. Confirm it from the link in your email, or contact the city.`;
 }
@@ -176,7 +177,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
     }
   }
 
-  const canPay = (reg) => stripeEnabled && reg?.id && reg.status === 'confirmed' && reg.payment_status === 'unpaid' && hasFee(reg.fee_amount);
+  const canPay = (reg) => stripeEnabled && reg?.id && reg.status === 'confirmed' && reg.payment_status === 'unpaid' && hasPayableFee(reg.fee_amount);
 
   return (
     <div className="card" style={{ marginTop: '1rem' }}>

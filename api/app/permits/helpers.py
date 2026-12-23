@@ -30,7 +30,8 @@ from ..auth import effective_permissions, has_permission
 from ..civic_time import city_today
 from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
-from ..payments.schema import _load_stripe_row, _parse_cents
+from ..money import parse_fee_cents
+from ..payments.schema import _load_stripe_row
 from .models import *  # noqa: F401,F403
 from .schema import (
     DEFAULT_LICENSE_WORKFLOW_TEMPLATE,
@@ -467,6 +468,7 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
     insured = _contractors_with_insurance(conn, sorted({r[37] for r in rows if len(r) > 37 and r[37]}))
 
     out = []
+    today = city_today(conn)
     for r in rows:
         t_info = type_meta.get(r[4], {})
         on_file = " ".join(d["doc_category"].lower() for d in docs_by_permit.get(r[0], []) if not d["is_superseded"])
@@ -534,7 +536,7 @@ def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> 
             "requires_as_built": bool(t_info.get("requires_as_built", False)),
             "as_built_requirements_text": t_info.get("as_built_requirements_text", ""),
             "as_built_approver_role": t_info.get("as_built_approver_role", "city_engineer"),
-            "statutory_clock": _compute_statutory_clock(r[36] if len(r) > 36 else {}, r[21]),
+            "statutory_clock": _compute_statutory_clock(r[36] if len(r) > 36 else {}, r[21], today),
             "linked_permits": permit_links,
             "unmet_prerequisites": unmet_prereqs,
             "documents": docs_by_permit.get(r[0], []),
@@ -559,7 +561,7 @@ def _visible_planning_data(raw: Any, include_internal: bool) -> dict:
     return data
 
 
-def _compute_statutory_clock(planning_data: dict | None, status: str = "") -> dict:
+def _compute_statutory_clock(planning_data: dict | None, status: str, today: date) -> dict:
     pd = planning_data if isinstance(planning_data, dict) else {}
     comp_raw = str(pd.get("complete_date") or "").strip()
     if not comp_raw:
@@ -572,7 +574,7 @@ def _compute_statutory_clock(planning_data: dict | None, status: str = "") -> di
     stat_days = 120 if extended else 60
     deadline = comp_d + timedelta(days=stat_days)
     is_final = status in ("issued", "denied", "closed")
-    days_rem = (deadline - date.today()).days
+    days_rem = (deadline - today).days
     if is_final:
         urgency = "completed"
     elif days_rem < 0:
@@ -684,8 +686,7 @@ def _parse_optional_date(raw: str | None, label: str) -> date | None:
         raise HTTPException(status_code=400, detail=f"{label} must be YYYY-MM-DD")
 
 
-def _row_to_contractor(r) -> dict:
-    today = date.today()
+def _row_to_contractor(r, today: date) -> dict:
     issues: list[str] = []
     status = r[14] or "active"
     lic_exp = r[8]
@@ -769,7 +770,7 @@ def _check_contractor_compliance(
             "message": "Not found in local city contractor registry (will be verified by staff during review).",
             "contractor": None,
         }
-    c = _row_to_contractor(row)
+    c = _row_to_contractor(row, city_today(conn))
     if include_private:
         _attach_contractor_documents(conn, [c])
         contractor_out = c
@@ -1036,8 +1037,19 @@ def _notify_permit_staff(
     actor: str,
     *,
     request: Request | None = None,
+    conn=None,
 ) -> None:
-    """Send a staff group notification and per-permit watcher emails with a direct link to the permit."""
+    """Queue a staff group notification and per-permit watcher emails with a direct link to the permit.
+
+    With ``conn`` they are saved in the caller's transaction. Without it, this is best effort.
+    """
+    if conn is None:
+        try:
+            with pool.connection() as own, own.transaction():
+                _notify_permit_staff(event_key, permit, action_label, details, actor, request=request, conn=own)
+        except Exception:
+            logger.warning("Failed notifying staff about permit %s", permit.get("id"), exc_info=True)
+        return
     pnum = permit.get("permit_number") or f"#{permit.get('id')}"
     addr = permit.get("property_address") or ""
     header = f"Permit {pnum} ({addr})" if addr else f"Permit {pnum}"
@@ -1053,32 +1065,28 @@ def _notify_permit_staff(
         body_text,
         link_path=link,
         request=request,
+        conn=conn,
     )
-    try:
-        from ..integrations import _resolve_event_recipients
-        with pool.connection() as conn:
-            group_emails = {e.lower() for e in _resolve_event_recipients(conn, event_key)}
-            w_rows = conn.execute(
-                "SELECT u.email FROM permit_watchers pw "
-                "JOIN users u ON u.id = pw.user_id "
-                "WHERE pw.permit_id = %s AND u.is_active = TRUE AND u.email <> '' "
-                "AND u.role NOT IN ('applicant', 'read_only')",
-                (permit["id"],),
-            ).fetchall()
-        watcher_emails = [
-            r[0].strip() for r in w_rows
-            if r[0] and r[0].strip().lower() not in group_emails
-        ]
-        if watcher_emails:
-            send_direct_email(
-                watcher_emails,
-                subject,
-                body_text,
-                link_path=link,
-                request=request,
-            )
-    except Exception:
-        logger.warning("Failed notifying per-permit watchers for permit %s", permit.get("id"), exc_info=True)
+    from ..integrations import _resolve_event_recipients
+
+    group_emails = {e.lower() for e in _resolve_event_recipients(conn, event_key)}
+    w_rows = conn.execute(
+        "SELECT u.email FROM permit_watchers pw "
+        "JOIN users u ON u.id = pw.user_id "
+        "WHERE pw.permit_id = %s AND u.is_active = TRUE AND u.email <> '' "
+        "AND u.role NOT IN ('applicant', 'read_only')",
+        (permit["id"],),
+    ).fetchall()
+    watcher_emails = [r[0].strip() for r in w_rows if r[0] and r[0].strip().lower() not in group_emails]
+    if watcher_emails:
+        send_direct_email(
+            watcher_emails,
+            subject,
+            body_text,
+            link_path=link,
+            request=request,
+            conn=conn,
+        )
 
 
 def build_external_payment_url(base_url: str, permit: dict) -> str:
@@ -1133,7 +1141,7 @@ def _has_payable_fee(permit: dict) -> bool:
     summary = permit.get("fee_summary") or {}
     if summary.get("fees_assessed_cents"):
         return int(summary.get("balance_due_cents") or 0) > 0
-    return _parse_cents(permit.get("fee_amount") or "") > 0
+    return parse_fee_cents(permit.get("fee_amount") or "") > 0
 
 
 def _build_payment_context(conn, permit: dict) -> dict:
@@ -1191,6 +1199,7 @@ def _send_permit_payment_request(
     *,
     request: Request | None = None,
     balance_due_text: str = "",
+    conn=None,
 ) -> None:
     """Email a payment request to the applicant when a payable fee is set."""
     if not applicant_email or not pay_ctx.get("payable"):
@@ -1209,6 +1218,7 @@ def _send_permit_payment_request(
         "\n\n".join(lines),
         link_path="/app#my-permits",
         request=request,
+        conn=conn,
     )
 
 
@@ -1274,7 +1284,7 @@ def _with_quoted_fee(entries: list[dict], fee_amount: str, payment_status: str) 
     """Add the fee held only in `permits.fee_amount` when the ledger has no fee entry yet."""
     if any((e.get("entry_type") or "") == "fee" for e in entries):
         return entries
-    cents = _parse_cents(fee_amount or "")
+    cents = parse_fee_cents(fee_amount or "")
     if cents <= 0:
         return entries
     status = payment_status if payment_status in ("paid", "waived") else "unpaid"
@@ -1311,7 +1321,7 @@ def _ensure_quoted_fee_entry(conn, permit_id: int, recorded_by: str) -> bool:
     ).fetchone()
     if not row or row[2]:
         return False
-    cents = _parse_cents(row[0] or "")
+    cents = parse_fee_cents(row[0] or "")
     if cents <= 0:
         return False
     status = row[1] if row[1] in ("paid", "waived") else "unpaid"
@@ -1343,7 +1353,7 @@ def _override_assessed_fee(conn, permit_id: int, status: str, new_fee: str, user
     ).fetchall()
     if not any(r[0] == "fee" for r in rows):
         return False
-    target = _parse_cents(new_fee)
+    target = parse_fee_cents(new_fee)
     assessed = compute_permit_ledger_cents([r[:3] for r in rows])["fees_assessed_cents"]
     if target == assessed:
         return True
@@ -1545,7 +1555,7 @@ def apply_permit_status_change(
     }
 
 
-def notify_permit_status_change(change: dict, *, request: Request | None = None, payment_text: str = "") -> None:
+def notify_permit_status_change(change: dict, *, request: Request | None = None, payment_text: str = "", conn=None) -> None:
     """Send the webhook and applicant email for a committed `apply_permit_status_change` result."""
     if not change.get("changed"):
         return
@@ -1554,6 +1564,7 @@ def notify_permit_status_change(change: dict, *, request: Request | None = None,
     dispatch_webhook_event(
         "permit.status_changed",
         {"id": change["id"], "permit_number": change["permit_number"], "status": change["status"]},
+        conn=conn,
     )
     if change.get("applicant_email"):
         label = change["status"].replace("_", " ")
@@ -1570,6 +1581,7 @@ def notify_permit_status_change(change: dict, *, request: Request | None = None,
             "\n\n".join(paragraphs),
             link_path="/app#my-permits",
             request=request,
+            conn=conn,
         )
 
 

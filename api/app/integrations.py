@@ -14,16 +14,14 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Optional external integrations (e.g. Google Cloud API key configuration & validation)."""
-from concurrent.futures import ThreadPoolExecutor
-import contextvars
 import json
 import logging
 import os
 import re
 import smtplib
-import threading
 import urllib.error
 import urllib.request
+from datetime import timedelta
 from email.message import EmailMessage
 from urllib.parse import urlparse
 
@@ -44,34 +42,10 @@ from .auth import (
 from .crypto import decrypt_config_secrets, decrypt_secret, encrypt_config_secrets, encrypt_secret
 from .blog_utils import validate_optional_email
 from .db import pool
+from . import outbox
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 logger = logging.getLogger(__name__)
-_EMAIL_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="smtp-mail")
-_MAX_PENDING_EMAIL_TASKS = 64
-_EMAIL_QUEUE_SEM = threading.BoundedSemaphore(_MAX_PENDING_EMAIL_TASKS)
-
-
-def _submit_background_email(fn, label: str) -> bool:
-    """Queue `fn`. Returns False when the queue is full and the email was dropped."""
-    if not _EMAIL_QUEUE_SEM.acquire(blocking=False):
-        logger.warning("Email background queue full (%d pending); dropping %s", _MAX_PENDING_EMAIL_TASKS, label)
-        return False
-    ctx = contextvars.copy_context()
-
-    def _worker() -> None:
-        try:
-            fn()
-        finally:
-            _EMAIL_QUEUE_SEM.release()
-
-    try:
-        _EMAIL_EXECUTOR.submit(ctx.run, _worker)
-    except Exception:
-        _EMAIL_QUEUE_SEM.release()
-        raise
-    return True
-
 GOOGLE_DISCOVERY_URL = "https://www.googleapis.com/discovery/v1/apis?fields=kind"
 
 SCHEMA = """
@@ -700,6 +674,44 @@ def get_app_base_url(request: Request | None = None, *, require_configured: bool
     return "http://localhost:8080"
 
 
+# Notification events whose module is certain. A waiting message is not sent once its module is off.
+_EVENT_MODULES = (
+    ("agendas_", "agendas"),
+    ("complaints_", "complaints"),
+    ("records_", "records"),
+    ("notices_", "communications"),
+    ("blog_", "communications"),
+    ("calendar_reservation_", "reservations"),
+)
+
+
+def _with_link(body: str, link_path: str, request: Request | None) -> str:
+    base = get_app_base_url(request, require_configured=True) if link_path else ""
+    if not base:
+        return body
+    path = link_path if link_path.startswith("/") else f"/{link_path}"
+    return f"{body}\n\nOpen in DocketHall (login required if not signed in): {base}{path}"
+
+
+def _queue_email(conn, recipients, subject: str, body: str, *, label: str, expires_in: timedelta | None = None) -> int:
+    """Save one message on ``conn`` if outgoing email is set up and there is someone to send it to."""
+    from .subscriptions import _get_smtp_config
+
+    if not recipients or not _get_smtp_config(conn):
+        return 0
+    outbox.enqueue(
+        conn,
+        "email",
+        {"to": recipients, "subject": subject, "body": body},
+        label=label,
+        recipient=", ".join(recipients),
+        subject=subject,
+        module_id=next((m for prefix, m in _EVENT_MODULES if label.startswith(prefix)), ""),
+        expires_in=expires_in,
+    )
+    return len(recipients)
+
+
 def send_notification_email(
     event_key: str,
     subject: str,
@@ -707,47 +719,23 @@ def send_notification_email(
     *,
     link_path: str = "",
     request: Request | None = None,
+    conn=None,
 ) -> int:
-    """Best-effort background email notification routed per-module/event to selected users & emails.
+    """Queue an email notification routed per-module/event to selected users & emails.
 
-    Returns how many recipients it was queued for (0 when email is off or nobody is selected).
+    With ``conn`` the message is saved in the caller's transaction and any error is raised.
+    Without it, this is best effort. Returns how many recipients it was queued for
+    (0 when email is off or nobody is selected).
     """
-    if link_path:
-        base = get_app_base_url(request, require_configured=True)
-        if base:
-            path = link_path if link_path.startswith("/") else f"/{link_path}"
-            body = f"{body}\n\nOpen in DocketHall (login required if not signed in): {base}{path}"
+    body = _with_link(body, link_path, request)
+    if conn is not None:
+        return _queue_email(conn, _resolve_event_recipients(conn, event_key), subject, body, label=event_key)
     try:
-        with pool.connection() as conn:
-            row = conn.execute(
-                "SELECT enabled, api_key, project_id, config "
-                "FROM core_integrations WHERE provider = 'gmail_smtp'"
-            ).fetchone()
-            if not row or not row[0]:
-                return 0
-            app_pw = decrypt_secret((row[1] or "").strip())
-            sender = (row[2] or "").strip()
-            cfg = row[3] if isinstance(row[3], dict) else {}
-            if not sender or not app_pw:
-                return 0
-            smtp_host = (cfg.get("smtp_host") or "smtp.gmail.com").strip()
-            smtp_port = int(cfg.get("smtp_port") or 587)
-            smtp_user = (cfg.get("smtp_username") or "").strip()
-            recipients = _resolve_event_recipients(conn, event_key)
+        with pool.connection() as own:
+            return _queue_email(own, _resolve_event_recipients(own, event_key), subject, body, label=event_key)
     except Exception:
-        logger.warning("Failed loading SMTP config for notification event %s", event_key, exc_info=True)
+        logger.warning("Could not queue notification email for event %s", event_key, exc_info=True)
         return 0
-
-    if not recipients:
-        return 0
-
-    def _worker():
-        try:
-            _send_smtp_mail(smtp_host, smtp_port, sender, app_pw, recipients, subject, body, smtp_username=smtp_user)
-        except Exception:
-            logger.warning("Background notification email failed for event %s", event_key, exc_info=True)
-
-    return len(recipients) if _submit_background_email(_worker, f"notification:{event_key}") else 0
 
 
 def send_direct_email(
@@ -757,46 +745,27 @@ def send_direct_email(
     *,
     link_path: str = "",
     request: Request | None = None,
+    conn=None,
+    expires_in: timedelta | None = None,
 ) -> int:
-    """Best-effort background email directly to explicit recipient addresses (e.g. permit applicant).
+    """Queue an email to explicit recipient addresses (e.g. permit applicant).
 
-    Returns how many recipients it was queued for.
+    ``conn`` works as in ``send_notification_email``. ``expires_in`` is how long the message is
+    still worth sending, for one that holds a link that expires. Returns how many recipients it
+    was queued for.
     """
     cleaned = [e.strip() for e in to_emails if e and "@" in e]
     if not cleaned:
         return 0
-    if link_path:
-        base = get_app_base_url(request, require_configured=True)
-        if base:
-            path = link_path if link_path.startswith("/") else f"/{link_path}"
-            body = f"{body}\n\nOpen in DocketHall (login required if not signed in): {base}{path}"
+    body = _with_link(body, link_path, request)
+    if conn is not None:
+        return _queue_email(conn, cleaned, subject, body, label="direct_email", expires_in=expires_in)
     try:
-        with pool.connection() as conn:
-            row = conn.execute(
-                "SELECT enabled, api_key, project_id, config "
-                "FROM core_integrations WHERE provider = 'gmail_smtp'"
-            ).fetchone()
-            if not row or not row[0]:
-                return 0
-            app_pw = decrypt_secret((row[1] or "").strip())
-            sender = (row[2] or "").strip()
-            cfg = row[3] if isinstance(row[3], dict) else {}
-            if not sender or not app_pw:
-                return 0
-            smtp_host = (cfg.get("smtp_host") or "smtp.gmail.com").strip()
-            smtp_port = int(cfg.get("smtp_port") or 587)
-            smtp_user = (cfg.get("smtp_username") or "").strip()
+        with pool.connection() as own:
+            return _queue_email(own, cleaned, subject, body, label="direct_email", expires_in=expires_in)
     except Exception:
-        logger.warning("Failed loading SMTP config for direct email", exc_info=True)
+        logger.warning("Could not queue a direct email", exc_info=True)
         return 0
-
-    def _worker():
-        try:
-            _send_smtp_mail(smtp_host, smtp_port, sender, app_pw, cleaned, subject, body, smtp_username=smtp_user)
-        except Exception:
-            logger.warning("Background direct email failed", exc_info=True)
-
-    return len(cleaned) if _submit_background_email(_worker, "direct_email") else 0
 
 
 class EmailConfigIn(BaseModel):

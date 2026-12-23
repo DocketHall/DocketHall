@@ -196,14 +196,14 @@ class BillsTests(unittest.TestCase):
         self.assertTrue(bills_mod._matches_bill_verify(fake_row, "Doe"))
         self.assertFalse(bills_mod._matches_bill_verify(fake_row, "999"))
 
-    def test_parse_cents_sums_composite_deposit_fees(self):
-        from app.payments.schema import _parse_cents
+    def test_parse_fee_cents_sums_composite_deposit_fees(self):
+        from app.money import parse_fee_cents
 
-        self.assertEqual(_parse_cents("$50.00"), 5000)
-        self.assertEqual(_parse_cents("$50.00 + $100.00 deposit"), 15000)
-        self.assertEqual(_parse_cents("$0.00 + $25.00 deposit"), 2500)
-        self.assertEqual(_parse_cents("$1,250.50 + $250.00 deposit"), 150050)
-        self.assertEqual(_parse_cents("Free"), 0)
+        self.assertEqual(parse_fee_cents("$50.00"), 5000)
+        self.assertEqual(parse_fee_cents("$50.00 + $100.00 deposit"), 15000)
+        self.assertEqual(parse_fee_cents("$0.00 + $25.00 deposit"), 2500)
+        self.assertEqual(parse_fee_cents("$1,250.50 + $250.00 deposit"), 150050)
+        self.assertEqual(parse_fee_cents("Free"), 0)
 
     def test_validate_bill_amount_rejects_negative_and_composite_and_canonicalizes(self):
         from app.payments.bills import _validate_bill_amount
@@ -229,28 +229,28 @@ class BillsTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             BillPatchIn(line_items=[{"label": "Water", "amount": "-10.00"}])
 
-    def test_parse_money_cents_handles_dirty_trailing_text_and_strict_amounts(self):
-        from app.utilities import _parse_money_cents
+    def test_parse_fee_cents_handles_dirty_trailing_text_and_strict_amounts(self):
+        from app.money import parse_fee_cents
 
-        self.assertEqual(_parse_money_cents("$50.00"), 5000)
-        self.assertEqual(_parse_money_cents("1,234.56"), 123456)
-        self.assertEqual(_parse_money_cents("50.00 - water"), 5000)
-        self.assertEqual(_parse_money_cents("-50.00"), 0)
-        self.assertEqual(_parse_money_cents(""), 0)
+        self.assertEqual(parse_fee_cents("$50.00"), 5000)
+        self.assertEqual(parse_fee_cents("1,234.56"), 123456)
+        self.assertEqual(parse_fee_cents("50.00 - water"), 5000)
+        self.assertEqual(parse_fee_cents("-50.00"), 0)
+        self.assertEqual(parse_fee_cents(""), 0)
 
-    def test_h2_parse_cents_prose_and_precision_safety(self) -> None:
-        from app.payments.schema import _parse_cents
+    def test_h2_parse_fee_cents_prose_and_precision_safety(self) -> None:
+        from app.money import parse_fee_cents
 
-        self.assertEqual(_parse_cents("$50.00"), 5000)
-        self.assertEqual(_parse_cents("50.00"), 5000)
-        self.assertEqual(_parse_cents("$50.00 + $100.00 deposit"), 15000)
-        self.assertEqual(_parse_cents("50.00 + 25.00"), 7500)
-        self.assertEqual(_parse_cents("$50.00 for 4 hours"), 5000)
-        self.assertEqual(_parse_cents("$25.00 (ages 6-12)"), 2500)
-        self.assertEqual(_parse_cents("$75.00 (Ord. 12.04)"), 7500)
-        self.assertEqual(_parse_cents("Fee is $50."), 5000)
-        self.assertEqual(_parse_cents("12.345"), 0)
-        self.assertEqual(_parse_cents("$12.345"), 0)
-        self.assertEqual(_parse_cents("-$50.00"), 0)
-        self.assertEqual(_parse_cents("-50.00"), 0)
-        self.assertEqual(_parse_cents("Ages 6+ (12 sessions)"), 0)
+        self.assertEqual(parse_fee_cents("$50.00"), 5000)
+        self.assertEqual(parse_fee_cents("50.00"), 5000)
+        self.assertEqual(parse_fee_cents("$50.00 + $100.00 deposit"), 15000)
+        self.assertEqual(parse_fee_cents("50.00 + 25.00"), 7500)
+        self.assertEqual(parse_fee_cents("$50.00 for 4 hours"), 5000)
+        self.assertEqual(parse_fee_cents("$25.00 (ages 6-12)"), 2500)
+        self.assertEqual(parse_fee_cents("$75.00 (Ord. 12.04)"), 7500)
+        self.assertEqual(parse_fee_cents("Fee is $50."), 5000)
+        self.assertEqual(parse_fee_cents("12.345"), 0)
+        self.assertEqual(parse_fee_cents("$12.345"), 0)
+        self.assertEqual(parse_fee_cents("-$50.00"), 0)
+        self.assertEqual(parse_fee_cents("-50.00"), 0)
+        self.assertEqual(parse_fee_cents("Ages 6+ (12 sessions)"), 0)

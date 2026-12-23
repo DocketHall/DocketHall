@@ -16,7 +16,6 @@
 """AI Assistant FastAPI routes and command loop."""
 from __future__ import annotations
 
-from datetime import date
 import hashlib
 import hmac
 import json
@@ -38,6 +37,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 from psycopg.types.json import Jsonb
 
+from ..civic_time import city_today
 from ..ai_tools_ext import (
     EXT_READ_ONLY_TOOLS,
     describe_action_values,
@@ -468,9 +468,9 @@ def _run_ai_command(
     if not allowed_decls:
         raise HTTPException(status_code=403, detail="Your account does not have permission to use any AI Assistant tools.")
 
-    today_str = date.today().isoformat()
     city_label = "the municipality"
     with pool.connection() as conn:
+        today_str = city_today(conn).isoformat()
         crow = conn.execute(
             "SELECT COALESCE(NULLIF(trim(city_title), ''), NULLIF(trim(city_name), ''), '') FROM agenda_preferences WHERE id = 1"
         ).fetchone()

@@ -38,6 +38,7 @@ from .db import pool
 from .public_limits import within_limit
 from .rate_limit import get_client_ip
 from .registry import require_public_card_enabled
+from .slugs import slugify
 from .storage import get_object_or_404, read_object_limited, staged_object
 from .tenancy import tenant_object_key
 
@@ -45,7 +46,6 @@ router = APIRouter(prefix="/api/gallery", tags=["gallery"])
 
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
-_SLUG_RE = re.compile(r"[^a-z0-9]+")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS photo_albums (
@@ -93,8 +93,7 @@ def bootstrap() -> None:
 
 
 def _slugify(text: str) -> str:
-    base = _SLUG_RE.sub("-", (text or "").lower()).strip("-")
-    return base[:64] or f"album-{uuid.uuid4().hex[:6]}"
+    return slugify(text, max_len=64) or f"album-{uuid.uuid4().hex[:6]}"
 
 
 def _unique_album_slug(conn, title: str, exclude_id: int | None = None) -> str:
@@ -108,7 +107,7 @@ def _unique_album_slug(conn, title: str, exclude_id: int | None = None) -> str:
         ).fetchone()
         if not row or (exclude_id is not None and row[0] == exclude_id):
             return candidate
-        candidate = f"{base[:58]}-{suffix}"
+        candidate = f"{base[:58].rstrip('-')}-{suffix}"
         suffix += 1
 
 
@@ -413,7 +412,7 @@ def create_album(body: AlbumIn, user: dict = Depends(require_permission("gallery
     with pool.connection() as conn:
         row = None
         for attempt in range(5):
-            slug = _unique_album_slug(conn, title) if attempt == 0 else f"{_slugify(title)[:56]}-{uuid.uuid4().hex[:6]}"
+            slug = _unique_album_slug(conn, title) if attempt == 0 else f"{_slugify(title)[:56].rstrip('-')}-{uuid.uuid4().hex[:6]}"
             try:
                 with conn.transaction():
                     row = conn.execute(

@@ -16,7 +16,7 @@
 """AI Assistant tool execution handlers."""
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date
 from decimal import Decimal
 import json
 import logging
@@ -26,6 +26,7 @@ import secrets
 
 from psycopg import sql
 
+from ..civic_time import city_today
 from ..auth import has_permission
 from ..registry import is_feature_enabled
 from .declarations import *  # noqa: F401,F403
@@ -283,7 +284,7 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
             except ValueError:
                 return {"ok": False, "error": "due_date must be a valid YYYY-MM-DD date"}, None
         desc = str(args.get("description") or "Quarterly Utility Bill").strip()
-        year = datetime.now(timezone.utc).year
+        year = city_today(conn).year
         temp_ref = f"UTL-{year}-{secrets.token_hex(6).upper()}"
         row = conn.execute(
             "INSERT INTO municipal_bills (reference_number, bill_type, account_number, payer_name, service_address, description, amount_due, due_date, created_by) "
@@ -323,7 +324,7 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
                 date.fromisoformat(due)
             except ValueError:
                 return {"ok": False, "error": "due_date must be a valid YYYY-MM-DD date"}, None
-        year = datetime.now(timezone.utc).year
+        year = city_today(conn).year
         temp_ref = f"CIT-{year}-{secrets.token_hex(6).upper()}"
         row = conn.execute(
             "INSERT INTO municipal_bills (reference_number, bill_type, payer_name, service_address, description, amount_due, due_date, created_by) "

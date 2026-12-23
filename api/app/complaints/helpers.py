@@ -20,12 +20,12 @@ Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 import hashlib
 import math
 import secrets
-from datetime import date
 
 from fastapi import HTTPException, Request
 from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
 
+from ..civic_time import city_today
 from ..blog_utils import validate_optional_email
 from ..db import pool
 from ..field_errors import field_error
@@ -641,7 +641,7 @@ def _create_complaint_row(
         uid = user["id"]
         uname = user["username"]
 
-    year = date.today().year
+    year = city_today().year
     temp_cnum = f"CMP-{year}-{secrets.token_hex(6)}"
     raw_upload_token = secrets.token_urlsafe(32) if uid is None else ""
     upload_token_hash = _hash_upload_token(raw_upload_token) if raw_upload_token else ""
@@ -703,17 +703,18 @@ def _create_complaint_row(
             )
             docs = _fetch_docs(conn, cid, include_confidential=True)
             act = _fetch_activity(conn, cid, include_internal=False)
-    send_notification_email(
-        "complaints_submitted",
-        f"[DocketHall] New Complaint {cnum}",
-        f"Complaint {cnum} ({'anonymous' if is_anon else channel}) was filed"
-        + (f" regarding {body.subject_property_address.strip()}" if body.subject_property_address.strip() else "")
-        + ".\n\n(Complainant identity is kept confidential in DocketHall per applicable public-records law.)",
-        link_path=f"/app#complaints-manage/{cid}",
-        request=request,
-    )
-    from ..webhooks import dispatch_webhook_event
-    dispatch_webhook_event("complaint.created", {"id": cid, "reference_number": cnum, "status": "submitted", "category": channel})
+            send_notification_email(
+                "complaints_submitted",
+                f"[DocketHall] New Complaint {cnum}",
+                f"Complaint {cnum} ({'anonymous' if is_anon else channel}) was filed"
+                + (f" regarding {body.subject_property_address.strip()}" if body.subject_property_address.strip() else "")
+                + ".\n\n(Complainant identity is kept confidential in DocketHall per applicable public-records law.)",
+                link_path=f"/app#complaints-manage/{cid}",
+                request=request,
+                conn=conn,
+            )
+            from ..webhooks import dispatch_webhook_event
+            dispatch_webhook_event("complaint.created", {"id": cid, "reference_number": cnum, "status": "submitted", "category": channel}, conn=conn)
     out = _serialize_private(row, docs=docs, activity=act, include_internal=False)
     if out.get("complainant_user_id") is None and raw_upload_token:
         out["upload_token"] = raw_upload_token

@@ -171,7 +171,7 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
     base_url = get_app_base_url(request, require_configured=True) if clean_email else ""
     pending_verify_email: tuple[list[str], str, str] | None = None
     try:
-        with pool.connection() as conn:
+        with pool.connection() as conn, conn.transaction():
             if clean_email:
                 dup = conn.execute(
                     "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND email <> ''",
@@ -197,17 +197,14 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
             ).fetchone()
             if clean_email and base_url:
                 pending_verify_email = issue_email_verification_token(conn, row[0], username, clean_email, base_url)
+            if pending_verify_email:
+                send_direct_email(*pending_verify_email, conn=conn)
     except UniqueViolation as exc:
         constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
         if "email" in constraint.lower() or "email" in str(exc).lower():
             raise HTTPException(status_code=409, detail="Email address is already registered") from exc
         raise HTTPException(status_code=409, detail="Username already exists") from exc
 
-    if pending_verify_email:
-        try:
-            send_direct_email(*pending_verify_email)
-        except Exception:
-            pass
 
     user = _row_to_user(row)
     user["generated_password"] = password
@@ -383,7 +380,7 @@ def admin_send_verification_email(
             f"Sent email verification link to '{target[1]}' ({target_email})",
             conn=conn,
         )
-    send_direct_email(*email_msg)
+        send_direct_email(*email_msg, conn=conn)
     return {"ok": True, "already_verified": False, "message": f"Verification link sent to {target_email}."}
 
 

@@ -15,14 +15,12 @@
 
 """Outbound Webhooks & Integration Hub endpoints and event dispatcher."""
 
-from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import hmac
 import json
 import logging
 import os
 import secrets
-import threading
 import time
 import urllib.error
 import urllib.request
@@ -39,7 +37,8 @@ from .crypto import decrypt_secret, encrypt_secret
 from .audit import record_audit
 from .auth import is_demo_mode, is_managed_hosting, require_admin, require_infra_admin, require_not_demo_mode, require_recent_reauth
 from .db import pool
-from .tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context
+from . import outbox
+from .tenancy import get_current_tenant_slug
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -84,9 +83,6 @@ WEBHOOK_EVENTS: list[dict[str, str]] = [
     {"key": "payment.succeeded", "label": "Online Payment Received"},
 ]
 _VALID_WEBHOOK_EVENTS: frozenset[str] = frozenset({"*"} | {e["key"] for e in WEBHOOK_EVENTS})
-_WEBHOOK_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="webhook-dispatch")
-_MAX_PENDING_WEBHOOK_TASKS = 64
-_WEBHOOK_QUEUE_SEM = threading.BoundedSemaphore(_MAX_PENDING_WEBHOOK_TASKS)
 _MAX_WEBHOOKS_PER_TENANT = 25
 _MAX_DELIVERIES_PER_WEBHOOK = 100
 _MAX_DELIVERY_RESP_CHARS = 512
@@ -261,56 +257,48 @@ def _send_single_delivery(
     return _row_to_delivery(row)
 
 
-def dispatch_webhook_event(event_type: str, data: dict) -> None:
-    """Best-effort asynchronous dispatch of an event to matching enabled outbound webhooks."""
+def dispatch_webhook_event(event_type: str, data: dict, *, conn=None) -> None:
+    """Queue an event for each matching enabled outbound webhook.
+
+    With ``conn`` the messages are saved in the caller's transaction and any error is raised.
+    Without it, this is best effort.
+    """
     if is_demo_mode():
         return
-    slug = get_current_tenant_slug() or "default"
-    schema = get_current_tenant_schema() or "public"
+    if conn is not None:
+        _queue_event(conn, event_type, data)
+        return
     try:
-        with pool.connection() as conn:
-            rows = conn.execute(
-                "SELECT id, target_url, secret, events FROM outbound_webhooks WHERE enabled = TRUE"
-            ).fetchall()
+        with pool.connection() as own:
+            _queue_event(own, event_type, data)
     except Exception:
-        logger.debug("Skipping webhook lookup for %s", event_type, exc_info=True)
-        return
+        logger.warning("Could not queue webhook event %s", event_type, exc_info=True)
 
-    matching = []
-    for wid, url, secret, evs in rows:
-        ev_list = evs if isinstance(evs, list) else []
-        if "*" in ev_list or event_type in ev_list:
-            matching.append((wid, url, decrypt_secret(secret)))
-    if not matching:
-        return
 
+# Events whose module is certain. A waiting message is not sent once its module is off.
+_EVENT_MODULES = {"agenda": "agendas", "complaint": "complaints", "work_order": "complaints", "program": "reservations"}
+
+
+def _queue_event(conn, event_type: str, data: dict) -> None:
+    rows = conn.execute("SELECT id, name, events FROM outbound_webhooks WHERE enabled = TRUE").fetchall()
     envelope = {
         "event": event_type,
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        "tenant": slug,
+        "tenant": get_current_tenant_slug() or "default",
         "data": data,
     }
-
-    if not _WEBHOOK_QUEUE_SEM.acquire(blocking=False):
-        logger.warning("Webhook dispatch queue full (%d pending); dropping event %s", _MAX_PENDING_WEBHOOK_TASKS, event_type)
-        return
-
-    def _worker() -> None:
-        try:
-            with tenant_context(slug, schema):
-                for wid, url, secret in matching:
-                    try:
-                        _send_single_delivery(wid, url, secret, event_type, envelope)
-                    except Exception:
-                        logger.warning("Webhook delivery failed for hook #%s", wid, exc_info=True)
-        finally:
-            _WEBHOOK_QUEUE_SEM.release()
-
-    try:
-        _WEBHOOK_EXECUTOR.submit(_worker)
-    except Exception:
-        _WEBHOOK_QUEUE_SEM.release()
-        raise
+    for webhook_id, name, events in rows:
+        wanted = events if isinstance(events, list) else []
+        if "*" in wanted or event_type in wanted:
+            outbox.enqueue(
+                conn,
+                "webhook",
+                {"webhook_id": webhook_id, "event": event_type, "envelope": envelope},
+                label=event_type,
+                recipient=name,
+                subject=event_type,
+                module_id=_EVENT_MODULES.get(event_type.split(".")[0], ""),
+            )
 
 
 class WebhookIn(BaseModel):

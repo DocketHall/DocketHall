@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 from .audit import record_audit
 from .auth import current_user, has_permission, require_not_demo_mode, require_permission
 from .db import pool
+from .slugs import slugify
 
 router = APIRouter(prefix="/api/docs", tags=["docs"])
 
@@ -216,11 +217,6 @@ class DocIn(BaseModel):
     is_published: bool = True
 
 
-def _slugify(text: str) -> str:
-    s = re.sub(r"[^a-z0-9]+", "-", (text or "").strip().lower()).strip("-")
-    return s[:64] or "guide"
-
-
 def _row_to_dict(r, public_only: bool = False) -> dict:
     out = {
         "id": r[0],
@@ -298,7 +294,7 @@ def create_doc(
     title = (body.title or "").strip()
     if not title:
         raise HTTPException(status_code=400, detail="Title is required")
-    slug = _slugify(body.slug or title)
+    slug = slugify(body.slug or title, "guide", 64)
     if not _SLUG_RE.match(slug):
         raise HTTPException(status_code=400, detail="Slug must be 2-64 lowercase letters, digits, or hyphens")
     category = (body.category or "").strip() or "General"
@@ -338,7 +334,9 @@ def update_doc(
         cur = conn.execute("SELECT slug FROM core_help_docs WHERE id = %s AND audience <> %s", (doc_id, _REMOVED_AUDIENCE)).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Documentation page not found")
-        slug = _slugify(body.slug) if (body.slug or "").strip() else cur[0]
+        # The editor sends the saved address back; only a changed one is rebuilt.
+        typed = (body.slug or "").strip()
+        slug = slugify(typed, "guide", 64) if typed and typed != cur[0] else cur[0]
         if not _SLUG_RE.match(slug):
             raise HTTPException(status_code=400, detail="Slug must be 2-64 lowercase letters, digits, or hyphens")
         conflict = conn.execute("SELECT 1 FROM core_help_docs WHERE slug = %s AND id <> %s AND audience <> %s", (slug, doc_id, _REMOVED_AUDIENCE)).fetchone()

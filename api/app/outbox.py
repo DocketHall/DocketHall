@@ -1,0 +1,325 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Email, text message and webhook messages waiting to be sent.
+
+A message is a row in ``core_outbox``, written in the same transaction as the change that caused it.
+A background thread sends it afterwards, so it survives a restart and a mail server that is down.
+
+Delivery is at least once: a process that dies between sending and deleting the row sends it again.
+A sent message is deleted at once. The body is encrypted (it may hold one-time links) and is cleared
+when it expires. SMTP settings and webhook addresses and secrets are read when sending, not stored here.
+The table is left out of backups: restoring one would send old messages again.
+"""
+from concurrent.futures import ThreadPoolExecutor
+import contextvars
+from datetime import timedelta
+import json
+import logging
+import os
+import threading
+import urllib.request
+
+from fastapi import APIRouter, Depends, HTTPException
+
+from .audit import record_audit
+from .auth import is_demo_mode, require_admin, require_not_demo_mode
+from .crypto import decrypt_secret, encrypt_secret
+from .db import pool
+from .registry import is_module_enabled
+from . import tenancy
+
+logger = logging.getLogger(__name__)
+router = APIRouter(prefix="/api/integrations/outbox", tags=["integrations"])
+
+# The wait after each failed attempt. A message is given up on after one more attempt than this.
+_BACKOFF = (timedelta(minutes=1), timedelta(minutes=5), timedelta(minutes=30), timedelta(hours=2), timedelta(hours=6))
+MAX_ATTEMPTS = len(_BACKOFF) + 1
+# How long a dispatcher holds a message before another may take it over. Longer than any one send.
+_LEASE = timedelta(minutes=10)
+DEFAULT_LIFETIME = timedelta(days=3)
+_KEEP_FAILED = timedelta(days=30)
+
+_POLL_SECONDS = 5
+_WORKERS = 4
+_BATCH_PER_WORKER = 25
+
+
+class _SendFailed(Exception):
+    """A reason that is safe to store and show to staff: it never holds a body or a secret."""
+
+
+class _Drop(Exception):
+    """The message must no longer be sent."""
+
+
+def enqueue(
+    conn,
+    kind: str,
+    payload: dict,
+    *,
+    label: str,
+    recipient: str,
+    subject: str = "",
+    module_id: str = "",
+    expires_in: timedelta | None = None,
+) -> None:
+    """Save a message on ``conn``, so it is kept or rolled back with the caller's transaction."""
+    if is_demo_mode():
+        return
+    conn.execute(
+        "INSERT INTO core_outbox (kind, label, module_id, recipient, subject, payload, expires_at) "
+        "VALUES (%s, %s, %s, %s, %s, %s, now() + %s)",
+        (kind, label, module_id, recipient[:1000], subject[:300], encrypt_secret(json.dumps(payload, default=str)),
+         expires_in or DEFAULT_LIFETIME),
+    )
+    _wake.set()
+
+
+# ------------------------------------------------------------------ sending
+
+
+def _send_email(msg: dict) -> None:
+    from . import integrations
+    from .subscriptions import _get_smtp_config
+
+    with pool.connection() as conn:
+        token = msg.get("subscription_token")
+        if token and not conn.execute(
+            "SELECT 1 FROM public_subscriptions WHERE token = %s AND is_active = TRUE", (token,)
+        ).fetchone():
+            raise _Drop
+        smtp = _get_smtp_config(conn)
+    if not smtp:
+        raise _SendFailed("Outgoing email is turned off or incomplete")
+    host, port, sender, password, username = smtp
+    try:
+        integrations._send_smtp_mail(
+            host, port, sender, password, msg["to"], msg["subject"], msg["body"],
+            smtp_username=username, extra_headers=msg.get("headers") or {},
+        )
+    except Exception as exc:
+        code = getattr(exc, "smtp_code", None)
+        raise _SendFailed(
+            f"Mail server refused the message (code {code})" if code
+            else f"Could not send the email ({type(exc).__name__})"
+        ) from exc
+
+
+def _send_sms(msg: dict) -> None:
+    from .external_search import ssrf_safe_urlopen
+
+    url = (os.environ.get("SMS_WEBHOOK_URL") or "").strip()
+    if not url:
+        raise _Drop
+    try:
+        req = urllib.request.Request(
+            url, data=json.dumps(msg).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST"
+        )
+        with ssrf_safe_urlopen(req, timeout=8, max_redirects=0):
+            pass
+    except Exception as exc:
+        raise _SendFailed(f"Could not reach the text message service ({type(exc).__name__})") from exc
+
+
+def _send_webhook(msg: dict) -> None:
+    from . import webhooks
+
+    with pool.connection() as conn:
+        hook = conn.execute(
+            "SELECT target_url, secret FROM outbound_webhooks WHERE id = %s AND enabled = TRUE", (msg["webhook_id"],)
+        ).fetchone()
+    if not hook:
+        raise _Drop
+    delivery = webhooks._send_single_delivery(
+        msg["webhook_id"], hook[0], decrypt_secret(hook[1]), msg["event"], msg["envelope"]
+    )
+    if not delivery["success"]:
+        raise _SendFailed(delivery["error_message"] or f"HTTP {delivery['status_code']}")
+
+
+_SENDERS = {"email": _send_email, "sms": _send_sms, "webhook": _send_webhook}
+
+
+def _tidy(conn) -> None:
+    conn.execute(
+        "UPDATE core_outbox SET status = 'failed', payload = '', "
+        "last_error = CASE WHEN last_error = '' THEN 'Expired before it could be sent' ELSE last_error END "
+        "WHERE id IN (SELECT id FROM core_outbox WHERE payload <> '' AND expires_at <= now() FOR UPDATE SKIP LOCKED)"
+    )
+    conn.execute("DELETE FROM core_outbox WHERE status = 'failed' AND created_at < now() - %s", (_KEEP_FAILED,))
+
+
+def _send_next() -> bool:
+    """Claim one due message and send it. Returns False when nothing is due."""
+    with pool.connection() as conn:
+        # The claim is committed before sending, so no transaction stays open while a server is slow.
+        row = conn.execute(
+            "UPDATE core_outbox SET attempts = attempts + 1, next_attempt_at = now() + %s "
+            "WHERE id = (SELECT id FROM core_outbox WHERE status = 'pending' AND next_attempt_at <= now() "
+            "AND expires_at > now() ORDER BY next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED) "
+            "RETURNING id, kind, module_id, payload, attempts",
+            (_LEASE,),
+        ).fetchone()
+    if not row:
+        return False
+    msg_id, kind, module_id, payload, attempts = row
+    error = ""
+    try:
+        if module_id and not is_module_enabled(module_id):
+            raise _Drop
+        plain = decrypt_secret(payload)
+        if not plain:
+            raise _SendFailed("The saved message cannot be decrypted")
+        _SENDERS[kind](json.loads(plain))
+    except _Drop:
+        pass
+    except _SendFailed as exc:
+        error = str(exc)
+    except Exception as exc:
+        error = f"Could not send ({type(exc).__name__})"
+
+    with pool.connection() as conn:
+        # `attempts` guards against changing a row another dispatcher has since taken over.
+        if not error:
+            conn.execute("DELETE FROM core_outbox WHERE id = %s AND attempts = %s", (msg_id, attempts))
+        else:
+            final = attempts >= MAX_ATTEMPTS
+            logger.warning("Message #%s (%s) failed, attempt %s: %s", msg_id, kind, attempts, error)
+            conn.execute(
+                "UPDATE core_outbox SET status = %s, last_error = %s, next_attempt_at = now() + %s "
+                "WHERE id = %s AND attempts = %s",
+                ("failed" if final else "pending", error[:300],
+                 timedelta(0) if final else _BACKOFF[attempts - 1], msg_id, attempts),
+            )
+    return True
+
+
+def dispatch_due(limit: int = 100) -> int:
+    """Send this city's due messages. Returns how many were taken."""
+    with pool.connection() as conn:
+        if is_demo_mode():
+            conn.execute("DELETE FROM core_outbox")
+            return 0
+        _tidy(conn)
+    done = 0
+    while done < limit and not _stop.is_set() and _send_next():
+        done += 1
+    return done
+
+
+# ------------------------------------------------------------------ background thread
+
+_wake = threading.Event()
+_stop = threading.Event()
+_runner: ThreadPoolExecutor | None = None
+
+
+def _dispatch_all_tenants(workers: ThreadPoolExecutor) -> int:
+    tenants = tenancy.list_active_tenants() if tenancy.is_multi_tenant() else [("default", "public")]
+    total = 0
+    for slug, schema in tenants:
+        try:
+            with tenancy.tenant_context(slug, schema):
+                jobs = [
+                    workers.submit(contextvars.copy_context().run, dispatch_due, _BATCH_PER_WORKER)
+                    for _ in range(_WORKERS)
+                ]
+                total += sum(job.result() for job in jobs)
+        except Exception:
+            logger.exception("Sending saved messages failed for tenant %s", slug)
+    return total
+
+
+def _run() -> None:
+    with ThreadPoolExecutor(max_workers=_WORKERS, thread_name_prefix="outbox") as workers:
+        while not _stop.is_set():
+            _wake.wait(_POLL_SECONDS)
+            _wake.clear()
+            try:
+                while not _stop.is_set() and _dispatch_all_tenants(workers):
+                    pass
+            except Exception:
+                logger.exception("Sending saved messages failed")
+
+
+def start_dispatcher() -> None:
+    global _runner
+    _stop.clear()
+    _runner = ThreadPoolExecutor(max_workers=1, thread_name_prefix="outbox-loop")
+    _runner.submit(_run)
+
+
+def stop_dispatcher() -> None:
+    """Wait for the message being sent, then stop. Anything left stays saved."""
+    global _runner
+    _stop.set()
+    _wake.set()
+    if _runner:
+        _runner.shutdown(wait=True)
+        _runner = None
+    _stop.clear()
+
+
+# ------------------------------------------------------------------ staff
+
+
+@router.get("")
+def list_message_problems(_: dict = Depends(require_admin)):
+    """Messages that have failed at least once, without their bodies."""
+    with pool.connection() as conn:
+        waiting = conn.execute("SELECT count(*) FROM core_outbox WHERE status = 'pending'").fetchone()[0]
+        failed = conn.execute("SELECT count(*) FROM core_outbox WHERE status = 'failed'").fetchone()[0]
+        rows = conn.execute(
+            "SELECT id, kind, recipient, subject, status, attempts, last_error, created_at, next_attempt_at, "
+            "payload <> '' AND expires_at > now() FROM core_outbox "
+            "WHERE status = 'failed' OR (status = 'pending' AND last_error <> '') "
+            "ORDER BY id DESC LIMIT 100"
+        ).fetchall()
+    return {
+        "waiting": waiting,
+        "failed": failed,
+        "messages": [
+            {
+                "id": r[0],
+                "kind": r[1],
+                "recipient": r[2],
+                "subject": r[3],
+                "status": r[4],
+                "attempts": r[5],
+                "last_error": r[6],
+                "created_at": r[7].isoformat(),
+                "next_attempt_at": r[8].isoformat() if r[4] == "pending" else None,
+                "can_retry": bool(r[4] == "failed" and r[9]),
+            }
+            for r in rows
+        ],
+    }
+
+
+@router.post("/{message_id}/retry")
+def retry_message(message_id: int, admin: dict = Depends(require_admin)):
+    require_not_demo_mode("Sending messages again")
+    with pool.connection() as conn:
+        row = conn.execute(
+            "UPDATE core_outbox SET status = 'pending', attempts = 0, next_attempt_at = now() "
+            "WHERE id = %s AND status = 'failed' AND payload <> '' AND expires_at > now() RETURNING kind",
+            (message_id,),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="That message can no longer be sent again")
+    record_audit(admin["username"], "integrations.message_retry", "core_outbox", str(message_id), f"Retried {row[0]} message")
+    _wake.set()
+    return {"queued": True, "id": message_id}

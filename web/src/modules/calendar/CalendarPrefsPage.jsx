@@ -24,7 +24,7 @@ import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
+import FormError, { errorFields } from '../../core/FormError.jsx';
 import { holdFocus } from '../agendas/holdFocus.js';
 import PageLinks from '../../core/PageLinks.jsx';
 import { facilitySlug, reservePath } from '../../core/reservePaths.js';
@@ -57,6 +57,8 @@ export default function CalendarPrefsPage() {
   const [loadError, setLoadError] = useState('');
   const [adding, setAdding] = useState(false);
   const [addErr, setAddErr] = useState(null);
+  // Refused fees in the table, by input id.
+  const [feeErrors, setFeeErrors] = useState({});
 
   const load = useCallback(async () => {
     if (!rentalsOn) return;
@@ -80,16 +82,32 @@ export default function CalendarPrefsPage() {
   const saveFee = async (input, fac, key, label) => {
     const before = fac[key] || '';
     const next = input.value.trim();
+    const cell = `facility-${fac.id}-${key}`;
+    setFeeErrors((errors) => ({ ...errors, [cell]: '' }));
     if (next === before) return;
     try {
       await api(`/api/calendar/facilities/${fac.id}`, { method: 'PATCH', body: JSON.stringify({ [key]: next }) });
       showToast(`Updated ${fac.name} ${label}`, 'ok');
     } catch (err) {
+      // A fee the server cannot read stays in its box, with the reason under it, to be corrected.
+      if (errorFields(err).some((f) => f.name === key)) {
+        setFeeErrors((errors) => ({ ...errors, [cell]: err.message }));
+        return;
+      }
       input.value = before;
       showToast(`${fac.name} ${label} was not changed: ${err.message}`, 'error');
       return;
     }
     await load();
+  };
+
+  const feeErrorProps = (fac, key) => {
+    const cell = `facility-${fac.id}-${key}`;
+    return feeErrors[cell] ? { 'aria-invalid': true, 'aria-describedby': `${cell}-error` } : {};
+  };
+  const feeError = (fac, key) => {
+    const cell = `facility-${fac.id}-${key}`;
+    return feeErrors[cell] ? <div id={`${cell}-error`} className="form-error" role="alert">{feeErrors[cell]}</div> : null;
   };
 
   return (
@@ -184,6 +202,7 @@ export default function CalendarPrefsPage() {
                 <td>
                   <input
                     aria-label={`Daily fee for ${fac.name}`}
+                    {...feeErrorProps(fac, 'daily_fee')}
                     style={{ width: 90, padding: '2px 6px', fontSize: '.85rem' }}
                     defaultValue={fac.daily_fee}
                     onBlur={(e) => {
@@ -191,24 +210,29 @@ export default function CalendarPrefsPage() {
                       saveFee(e.target, fac, 'daily_fee', 'daily fee');
                     }}
                   />
+                  {feeError(fac, 'daily_fee')}
                 </td>
                 <td>
                   <input
                     aria-label={`Hourly fee for ${fac.name}`}
+                    {...feeErrorProps(fac, 'hourly_fee')}
                     style={{ width: 85, padding: '2px 6px', fontSize: '.85rem' }}
                     placeholder="None"
                     defaultValue={fac.hourly_fee || ''}
                     onBlur={(e) => saveFee(e.target, fac, 'hourly_fee', 'hourly fee')}
                   />
+                  {feeError(fac, 'hourly_fee')}
                 </td>
                 <td>
                   <input
                     aria-label={`Deposit for ${fac.name}`}
+                    {...feeErrorProps(fac, 'deposit_amount')}
                     style={{ width: 85, padding: '2px 6px', fontSize: '.85rem' }}
                     placeholder="None"
                     defaultValue={fac.deposit_amount || ''}
                     onBlur={(e) => saveFee(e.target, fac, 'deposit_amount', 'deposit')}
                   />
+                  {feeError(fac, 'deposit_amount')}
                 </td>
                 <td>{fac.capacity || '—'}</td>
                 <td>

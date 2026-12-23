@@ -24,6 +24,7 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException, Request
 from psycopg import sql
 
+from ..civic_time import city_timezone
 from ..auth import current_user, has_permission
 from ..pdf_ua import is_placeholder_alt
 from .models import *  # noqa: F401,F403
@@ -389,6 +390,8 @@ def _load_agenda(conn, agenda_id: int) -> dict | None:
         "meeting_time": row[4],
         "status": row[5],
         "finalized_at": row[6].isoformat() if row[6] else None,
+        # The city's date, for printing.
+        "finalized_date": row[6].astimezone(city_timezone(conn)).date().isoformat() if row[6] else "",
         "created_at": row[7].isoformat() if row[7] else None,
         "updated_at": row[8].isoformat() if row[8] else None,
         "minutes_attendance": row[9],

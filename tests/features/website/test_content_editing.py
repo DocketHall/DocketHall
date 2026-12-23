@@ -262,7 +262,7 @@ def test_subscribe_reports_whether_an_email_was_sent(anon_client, smtp, allowed,
     with (
         patch("app.subscriptions._get_smtp_config", return_value=smtp),
         patch("app.subscriptions.check_public_confirm_email_rate_limit", return_value=allowed),
-        patch("app.subscriptions._submit_subscription_job", return_value=queued),
+        patch("app.subscriptions.send_direct_email", return_value=int(queued)),
     ):
         res = anon_client.post("/api/subscriptions/subscribe", json={"email": "sub@example.com", "topics": ["notices"]})
     assert res.status_code == 200, res.text

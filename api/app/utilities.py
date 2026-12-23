@@ -40,6 +40,7 @@ from .auth import has_permission, is_demo_mode, require_not_demo_mode, require_p
 from .blog_utils import validate_optional_email
 from .csv_utils import safe_csv_writer
 from .db import pool
+from .money import parse_fee_cents
 from .registry import is_public_card_enabled
 from .tenancy import is_multi_tenant
 from .civic_time import city_today
@@ -267,23 +268,6 @@ def _row_to_account(r) -> dict:
     }
 
 
-_STRICT_MONEY_RE = re.compile(r"^\$?\s*(\d[\d,]*(?:\.\d{1,2})?)$")
-_LEADING_MONEY_RE = re.compile(r"^\$?\s*(\d[\d,]*(?:\.\d{1,2})?)\b")
-
-
-def _parse_money_cents(val: str | None) -> int:
-    raw = str(val or "").strip()
-    if not raw:
-        return 0
-    m = _STRICT_MONEY_RE.match(raw) or _LEADING_MONEY_RE.match(raw)
-    if not m:
-        return 0
-    try:
-        return max(0, int((Decimal(m.group(1).replace(",", "")) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP)))
-    except Exception:
-        return 0
-
-
 def lock_utility_accounts(conn, account_numbers=(), *, bill_id: int | None = None) -> None:
     """Lock these utility accounts, and the account of `bill_id`, before locking any of their bills.
 
@@ -320,8 +304,8 @@ def sync_utility_account_balance(conn, account_number: str) -> float | None:
     ).fetchall()
     total_cents = 0
     for due_str, paid_str in rows:
-        due_c = _parse_money_cents(due_str)
-        paid_c = _parse_money_cents(paid_str)
+        due_c = parse_fee_cents(due_str)
+        paid_c = parse_fee_cents(paid_str)
         total_cents += max(0, due_c - paid_c)
     bal = round(total_cents / 100.0, 2)
     conn.execute(
@@ -1993,7 +1977,7 @@ def apply_utility_late_fees(
 
     deferred_emails: list[tuple[str, str, str]] = []
     preview: dict | None = {} if dry_run else None
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
         sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
         settings = _row_to_settings(sr)
@@ -2014,10 +1998,10 @@ def apply_utility_late_fees(
             combine=mode == "both",
             preview=preview,
         )
+        for recipient, subject, body_txt in deferred_emails:
+            send_direct_email([recipient], subject, body_txt, link_path="/#pay", request=request, conn=conn)
     if preview is not None:
         return {"dry_run": True, "mode": mode, **preview}
-    for recipient, subject, body_txt in deferred_emails:
-        send_direct_email([recipient], subject, body_txt, link_path="/#pay", request=request)
     return {"applied": applied, "emailed": emailed, "mode": mode, "late_penalty_pct": pct, "late_fee_flat": flat_cents / 100.0}
 
 

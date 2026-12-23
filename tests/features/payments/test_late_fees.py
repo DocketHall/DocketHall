@@ -284,7 +284,7 @@ class LateFeesTests(unittest.TestCase):
         self.assertEqual(deferred_emails, [])
         email_mock.assert_not_called()
 
-    def test_apply_utility_late_fees_dispatches_email_after_pool_exit(self):
+    def test_apply_utility_late_fees_saves_email_with_the_fees(self):
         from app import integrations, utilities
 
         state = {"in_conn": False}
@@ -312,7 +312,8 @@ class LateFeesTests(unittest.TestCase):
             return 1, 1
 
         def _fake_send(*args, **kwargs):
-            self.assertFalse(state["in_conn"], "send_direct_email must not run while pool.connection() is held")
+            self.assertTrue(state["in_conn"])
+            self.assertIs(kwargs.get("conn"), fake_conn, "the message must be saved in the fees' transaction")
 
         with (
             patch.object(utilities.pool, "connection", side_effect=_fake_pool),

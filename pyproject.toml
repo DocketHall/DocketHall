@@ -11,7 +11,8 @@ target-version = "py312"
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E", "F", "B", "W", "S"]
+# DTZ005/DTZ011: a naive now() or today() is the server's date; use app/civic_time.py.
+select = ["E", "F", "B", "W", "S", "DTZ005", "DTZ011"]
 ignore = [
     "B008",   # FastAPI Depends()/Query()/File() in function defaults
     "B904",   # raise HTTPException(...) without from err
@@ -31,5 +32,5 @@ ignore = [
 "api/app/**/__init__.py" = ["F401"]
 "api/app/auth.py" = ["S105"]
 "api/app/codification_parser/ocr_and_clean.py" = ["S603", "S607"]
-"scripts/**" = ["S603", "S607"]
-"tests/**" = ["S101", "S102", "S104", "S105", "S106", "S108", "S113", "S311", "S314", "S603", "S607"]
+"scripts/**" = ["S603", "S607", "DTZ005", "DTZ011"]
+"tests/**" = ["DTZ005", "DTZ011", "S101", "S102", "S104", "S105", "S106", "S108", "S113", "S311", "S314", "S603", "S607"]

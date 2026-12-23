@@ -314,8 +314,7 @@ def _maybe_notify_on_publish(
     post: dict,
     *,
     send_subscribers: bool,
-    request: Request | None,
-) -> None:
+    request: Request | None, conn=None) -> None:
     if post["computed_status"] != "published" or not post["category_is_public"]:
         return
     link_path = f"/#blog/{post['slug']}"
@@ -326,6 +325,7 @@ def _maybe_notify_on_publish(
         f"A blog article was published in {post['category_name']}: {post['title']}\n\n{summary_text}",
         link_path=link_path,
         request=request,
+        conn=conn,
     )
     if send_subscribers and post["category_allow_subscriptions"]:
         notify_topic_subscribers(
@@ -334,6 +334,7 @@ def _maybe_notify_on_publish(
             f"{post['title']}\n\n{summary_text}",
             link_path=link_path,
             request=request,
+            conn=conn,
         )
 
 
@@ -371,9 +372,9 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
             )
             for post_id, pending in claimed
         ]
-    for post, pending in posts:
-        record_audit("system", "blog.scheduled_publish", "blog_posts", str(post["id"]), f"Scheduled blog post '{post['title']}' went live")
-        _maybe_notify_on_publish(post, send_subscribers=pending == "subscribers", request=request)
+        for post, pending in posts:
+            record_audit("system", "blog.scheduled_publish", "blog_posts", str(post["id"]), f"Scheduled blog post '{post['title']}' went live", conn=conn)
+            _maybe_notify_on_publish(post, send_subscribers=pending == "subscribers", request=request, conn=conn)
     return len(posts)
 
 
@@ -395,7 +396,7 @@ def create_post(
     if body.is_published and pub_dt > datetime.now(timezone.utc):
         pending = "subscribers" if body.notify_subscribers else "staff"
 
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         cat = conn.execute(
             "SELECT id, rss_policy, allow_subscriptions FROM blog_categories WHERE id = %s",
             (body.category_id,),
@@ -439,10 +440,10 @@ def create_post(
             ).format(sql.SQL(_POST_JOIN_COLS), sql.SQL(_POST_COMMENT_COUNTS_JOIN)),
             (row_id,),
         ).fetchone()
+        post = _row_to_post(full_row)
+        _maybe_notify_on_publish(post, send_subscribers=body.notify_subscribers, request=request, conn=conn)
 
-    post = _row_to_post(full_row)
     record_audit(user["username"], "blog.post_create", "blog_posts", str(row_id), f"Created blog post '{title}' ({post['computed_status']})")
-    _maybe_notify_on_publish(post, send_subscribers=body.notify_subscribers, request=request)
     return post
 
 
@@ -549,9 +550,9 @@ def update_post(
         if pending != was_pending:
             conn.execute("UPDATE blog_posts SET pending_announcement = %s WHERE id = %s", (pending, post_id))
             post["notify_on_publish"] = pending == "subscribers"
+        if post["is_published"] and (not was_published or was_pending or body.notify_subscribers):
+            _maybe_notify_on_publish(post, send_subscribers=send_subscribers, request=request, conn=conn)
     record_audit(user["username"], "blog.post_update", "blog_posts", str(post_id), f"Updated blog post #{post_id}")
-    if post["is_published"] and (not was_published or was_pending or body.notify_subscribers):
-        _maybe_notify_on_publish(post, send_subscribers=send_subscribers, request=request)
     return post
 
 

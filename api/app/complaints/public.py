@@ -19,7 +19,6 @@ Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 """
 import math
 import secrets
-from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg import sql
@@ -28,7 +27,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
 from ..blog_utils import validate_optional_email
-from ..civic_time import city_today
+from ..civic_time import CITY_TODAY_SQL, city_today
 from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
 from ..db import pool
 from ..field_errors import field_error
@@ -456,7 +455,7 @@ def _create_work_order_row(conn, body: WorkOrderIn) -> dict:
     prio = body.priority.strip().lower()
     if prio not in WO_PRIORITIES:
         prio = "normal"
-    yr = date.today().year
+    yr = city_today(conn).year
     tmp = f"WO-{yr}-{secrets.token_hex(4).upper()}"
     from psycopg.errors import ForeignKeyViolation
 
@@ -503,11 +502,8 @@ def _create_work_order_row(conn, body: WorkOrderIn) -> dict:
         (final_num, row[0]),
     ).fetchone()
     wo = _row_to_wo(full)
-    try:
-        from ..webhooks import dispatch_webhook_event
-        dispatch_webhook_event("work_order.created", {"id": wo["id"], "work_order_number": wo["work_order_number"], "category": wo["category"], "location": wo["location"]})
-    except Exception:
-        pass
+    from ..webhooks import dispatch_webhook_event
+    dispatch_webhook_event("work_order.created", {"id": wo["id"], "work_order_number": wo["work_order_number"], "category": wo["category"], "location": wo["location"]}, conn=conn)
     return wo
 
 
@@ -545,15 +541,16 @@ def submit_public_311_request(body: PublicWorkOrderIn, request: Request):
         latitude=body.latitude,
         longitude=body.longitude,
     )
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         wo = _create_work_order_row(conn, sanitized)
-    send_notification_email(
-        "complaints_work_order",
-        f"[DocketHall] New 311 Request: {wo['work_order_number']}",
-        f"Category: {wo['category']}\nLocation: {wo['location']}\nDescription: {wo['description']}",
-        link_path="/app#complaints-manage/work_orders",
-        request=request,
-    )
+        send_notification_email(
+            "complaints_work_order",
+            f"[DocketHall] New 311 Request: {wo['work_order_number']}",
+            f"Category: {wo['category']}\nLocation: {wo['location']}\nDescription: {wo['description']}",
+            link_path="/app#complaints-manage/work_orders",
+            request=request,
+            conn=conn,
+        )
     return wo
 
 
@@ -625,7 +622,7 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
     from psycopg.errors import ForeignKeyViolation
 
     comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())") if next_status == "completed" else sql.SQL("")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         if body.asset_record_id is not None:
             if not conn.execute("SELECT id FROM municipal_assets WHERE id = %s", (body.asset_record_id,)).fetchone():
                 raise HTTPException(status_code=400, detail="Referenced municipal asset not found")
@@ -661,9 +658,9 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
         if next_status == "completed" and row[19]:
             conn.execute(
                 "UPDATE municipal_assets SET "
-                "last_maintained_at = CURRENT_DATE, "
+                f"last_maintained_at = {CITY_TODAY_SQL}, "
                 "next_maintenance_due = CASE WHEN maintenance_interval_days > 0 "
-                "  THEN CURRENT_DATE + (maintenance_interval_days * INTERVAL '1 day')::interval "
+                f"  THEN {CITY_TODAY_SQL} + (maintenance_interval_days * INTERVAL '1 day')::interval "
                 "  ELSE next_maintenance_due END, "
                 "updated_at = now() "
                 "WHERE id = %s",
@@ -677,20 +674,18 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
             f"Updated {row[1]} -> {row[8]}",
             conn=conn,
         )
-    if next_status == "completed":
-        try:
+        if next_status == "completed":
             from ..webhooks import dispatch_webhook_event
-            dispatch_webhook_event("work_order.completed", {"id": row[0], "work_order_number": row[1], "category": row[3], "location": row[5]})
-        except Exception:
-            pass
-    if row[12] and "@" in row[12] and next_status in ("in_progress", "completed"):
-        from ..integrations import send_direct_email
-        send_direct_email(
-            [row[12]],
-            f"[DocketHall] 311 Request {row[1]} — {row[8].replace('_', ' ').title()}",
-            f"Hello {row[11] or 'Resident'},\n\nYour 311 service request ({row[1]} at {row[5]}) is now '{row[8]}'.\n\n{row[13] or ''}",
-            link_path="/#complaints",
-        )
+            dispatch_webhook_event("work_order.completed", {"id": row[0], "work_order_number": row[1], "category": row[3], "location": row[5]}, conn=conn)
+        if row[12] and "@" in row[12] and next_status in ("in_progress", "completed"):
+            from ..integrations import send_direct_email
+            send_direct_email(
+                [row[12]],
+                f"[DocketHall] 311 Request {row[1]} — {row[8].replace('_', ' ').title()}",
+                f"Hello {row[11] or 'Resident'},\n\nYour 311 service request ({row[1]} at {row[5]}) is now '{row[8]}'.\n\n{row[13] or ''}",
+                link_path="/#complaints",
+                conn=conn,
+            )
     return _row_to_wo(row)
 
 

@@ -33,6 +33,7 @@ import { saveKnownContact } from './contactPrefill.js';
 import BusyButton from './BusyButton.jsx';
 import FormError from './FormError.jsx';
 import { usePageTitle } from './pageTitle.js';
+import { hasPayableFee } from './money.js';
 
 const ACCOUNT_TABS = ['all', 'permits', 'contractor', 'complaints', 'reservations', 'records', 'bills', 'forms'];
 
@@ -52,11 +53,6 @@ function statusBadge(status) {
 
 // The same rules checkout applies, so everything listed as unpaid can be paid.
 const CLOSED_PERMIT_STATUSES = ['denied', 'withdrawn', 'expired', 'cancelled', 'revoked', 'closed'];
-
-function hasPayableFee(feeText) {
-  const m = String(feeText || '').replace(/,/g, '').match(/([0-9]+(?:\.[0-9]{1,2})?)/);
-  return !!(m && parseFloat(m[1]) > 0);
-}
 
 export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
   const showToast = useToast();

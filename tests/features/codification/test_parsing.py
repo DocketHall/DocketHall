@@ -20,6 +20,7 @@ from __future__ import annotations
 import io
 import os
 import shutil
+import sys
 import unittest
 
 import app.agendas  # noqa: F401, I001 - first, because app.pdf_remediate and app.agendas import each other
@@ -211,6 +212,8 @@ class ParsingTests(unittest.TestCase):
             from PIL import Image, ImageDraw, ImageFont
         except ImportError:
             self.skipTest("PyMuPDF/PIL not installed")
+        if sys.platform != "linux":
+            self.skipTest("OCR output is only checked against the container's Tesseract")
         if not shutil.which("tesseract"):
             self.skipTest("tesseract binary not installed")
 

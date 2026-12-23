@@ -20,6 +20,8 @@ import re
 
 import pytest
 
+from app.civic_time import city_today
+
 from tests.support.complaints import audits, during
 from tests.support.payments import ok, sql
 
@@ -32,7 +34,7 @@ def make_order(admin, **fields):
 
 def test_a_status_counts_however_it_is_typed(admin_client, monkeypatch):
     told = []
-    monkeypatch.setattr("app.webhooks.dispatch_webhook_event", lambda event, data: told.append(event))
+    monkeypatch.setattr("app.webhooks.dispatch_webhook_event", lambda event, data, **_: told.append(event))
     monkeypatch.setattr("app.integrations.send_direct_email", lambda to, *a, **kw: told.append(to))
     asset = ok(admin_client.post("/api/complaints/assets", json={"name": "Hydrant", "maintenance_interval_days": 30}), 201)["id"]
     order = make_order(admin_client, asset_record_id=asset, reporter_email="pat@example.com")
@@ -41,7 +43,7 @@ def test_a_status_counts_however_it_is_typed(admin_client, monkeypatch):
     assert (done["status"], done["priority"]) == ("completed", "high")
     assert done["completed_at"]
     assert told == ["work_order.completed", ["pat@example.com"]]
-    assert sql("SELECT last_maintained_at = CURRENT_DATE FROM municipal_assets WHERE id = %s", asset) == (True,)
+    assert sql("SELECT last_maintained_at FROM municipal_assets WHERE id = %s", asset) == (city_today(),)
 
 
 @pytest.mark.parametrize("change", [{"status": "vanished"}, {"priority": "someday"}, {"asset_record_id": 999999}])

@@ -21,30 +21,61 @@ from __future__ import annotations
 
 import re
 
+from .slugs import slugify
+
 LINK_NAME_MAX = 80
 _LINK_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 # /reserve/facility-3-... and /reserve/program-7-... are taken by those two kinds.
 _RESERVED = re.compile(r"(facility|program)(-[0-9]+(-|$)|$)")
 
 
-def slugify(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")[:LINK_NAME_MAX].rstrip("-")
-
-
 def is_link_name(value: str) -> bool:
     return len(value) <= LINK_NAME_MAX and bool(_LINK_NAME.fullmatch(value)) and not _RESERVED.match(value)
 
 
+def _without_year(period_name: str) -> str:
+    return re.sub(r"\b(19|20)[0-9]{2}\b", " ", period_name or "")
+
+
+def _link_from(period_name: str, to_slug) -> str:
+    slug = to_slug(_without_year(period_name)) or "spots"
+    return slug if is_link_name(slug) else to_slug(f"rent-{slug}")
+
+
 def default_link_name(period_name: str) -> str:
     """A link name from a period's name, without the year, so next year's copy can share it."""
-    slug = slugify(re.sub(r"\b(19|20)[0-9]{2}\b", " ", period_name or "")) or "spots"
-    return slug if is_link_name(slug) else slugify(f"rent-{slug}")
+    return _link_from(period_name, lambda text: slugify(text, max_len=LINK_NAME_MAX))
+
+
+def _first_link_rule(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:LINK_NAME_MAX].rstrip("-")
+
+
+def period_link_name(link_name: str, period_name: str) -> str:
+    """The address of a saved period.
+
+    Periods saved before link names were stored have none. Their address is printed on
+    notices and in emails, so it is still made the way it was then: do not change that rule.
+    """
+    return link_name or _link_from(period_name, _first_link_rule)
+
+
+def new_link_name(conn, period_name: str) -> str:
+    """The link name for a new period: an earlier season's, if it has the same name."""
+    before = period_link_name("", period_name)
+    link = default_link_name(period_name)
+    if before != link:
+        season = " ".join(_without_year(period_name).lower().split())
+        for stored, name in conn.execute("SELECT link_name, name FROM spot_periods").fetchall():
+            if period_link_name(stored, name) == before and " ".join(_without_year(name).lower().split()) == season:
+                return before
+    return link
 
 
 def _item_path(kind: str, item_id: int | None, name: str) -> str:
     if not item_id:
         return "/reserve"
-    slug = slugify(name)
+    slug = slugify(name, max_len=LINK_NAME_MAX, tag_lost=False)
     return f"/reserve/{kind}-{item_id}" + (f"-{slug}" if slug else "")
 
 
@@ -77,4 +108,4 @@ def spot_order_page(conn, order_id: int) -> str:
         "SELECT p.link_name, p.name FROM spot_orders o JOIN spot_periods p ON p.id = o.period_id WHERE o.id = %s",
         (order_id,),
     ).fetchone()
-    return f"/reserve/{row[0] or default_link_name(row[1])}" if row else "/reserve"
+    return f"/reserve/{period_link_name(*row)}" if row else "/reserve"

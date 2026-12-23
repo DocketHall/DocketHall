@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field
 
 from ..audit import record_audit
 from ..auth import has_permission, require_permission
-from ..civic_time import city_now, city_timezone
+from ..civic_time import city_now, city_timezone, city_today
 from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..registry import is_module_enabled
@@ -76,6 +76,8 @@ def _build_operational_report(conn, *, include_code_enforcement: bool | None = N
     total_est_value = 0.0
     stat_overdue = 0
     stat_warning = 0
+    today = city_today(conn)
+    tz = city_timezone(conn)
 
     for pr in p_rows:
         st = pr[1] or "submitted"
@@ -85,13 +87,13 @@ def _build_operational_report(conn, *, include_code_enforcement: bool | None = N
         val = _parse_money_dollars(pr[3])
         total_est_value += val
         if pr[4]:
-            ym = pr[4].strftime("%Y-%m")
+            ym = pr[4].astimezone(tz).strftime("%Y-%m")
             bucket = by_month.setdefault(ym, {"month": ym, "count": 0, "estimated_value": 0.0})
             bucket["count"] += 1
             bucket["estimated_value"] += val
         if pr[4] and pr[5]:
             turnaround_days.append(max(0.0, (pr[5] - pr[4]).total_seconds() / 86400.0))
-        sc = _compute_statutory_clock(pr[6] if isinstance(pr[6], dict) else {}, st)
+        sc = _compute_statutory_clock(pr[6] if isinstance(pr[6], dict) else {}, st, today)
         if sc["urgency"] == "overdue":
             stat_overdue += 1
         elif sc["urgency"] == "warning":
@@ -114,19 +116,19 @@ def _build_operational_report(conn, *, include_code_enforcement: bool | None = N
     ctr_rows = conn.execute(
         sql.SQL("SELECT {} FROM contractor_licenses").format(sql.SQL(_CONTRACTOR_COLS))
     ).fetchall()
-    ctrs = [_row_to_contractor(r) for r in ctr_rows]
+    ctrs = [_row_to_contractor(r, today) for r in ctr_rows]
 
     comp_rows = conn.execute(
         sql.SQL("SELECT {} FROM recurring_compliance_programs").format(sql.SQL(_COMP_COLS))
     ).fetchall()
-    comps = [_row_to_comp_program(r) for r in comp_rows]
+    comps = [_row_to_comp_program(r, today) for r in comp_rows]
 
     code_enf = {"total": 0, "open": 0, "overdue": 0}
     if include_code_enforcement is None:
         include_code_enforcement = is_module_enabled("complaints")
     if include_code_enforcement:
         try:
-            today_s = date.today().isoformat()
+            today_s = today.isoformat()
             ce_rows = conn.execute(
                 "SELECT status, nov_compliance_deadline, reinspection_date FROM complaints"
             ).fetchall()

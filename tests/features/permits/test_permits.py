@@ -452,7 +452,7 @@ def test_user_title_and_send_permit_for_review(admin_client, applicant_client, m
     sent_emails = []
     monkeypatch.setattr(
         "app.permits.workflow_and_inspections.send_direct_email",
-        lambda to, subject, body, link_path="", request=None: sent_emails.append(
+        lambda to, subject, body, link_path="", request=None, conn=None: sent_emails.append(
             {"to": to, "subject": subject, "body": body, "link_path": link_path}
         ),
     )

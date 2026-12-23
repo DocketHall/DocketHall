@@ -13,42 +13,68 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Billing mail goes out after the bills are saved, so a slow mail server never keeps the database waiting."""
+"""Billing mail is saved with the change it reports: neither is kept without the other, and nothing leaves first."""
 
 import pytest
 
+from tests.support.outbox import mail_settings
 from tests.support.payments import make_bill, ok, sql
 
-OPEN = "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND state LIKE 'idle in transaction%'"
+ROWS = ("reference_number,bill_type,payer_name,payer_email,amount_due\n"
+        "C-1,citation,Pat,pat@example.com,10\nC-2,citation,Sam,sam@example.com,10")
 
 
 @pytest.fixture()
-def mail(monkeypatch):
-    """For each message, how many transactions were open when it was sent."""
-    import psycopg
-    from app.db import conninfo
+def mail(api_client, monkeypatch):
+    """Working mail settings. Returns what reached the mail server."""
+    sent = []
+    mail_settings()
+    monkeypatch.setattr("app.integrations._send_smtp_mail", lambda *args, **_: sent.append(args))
+    return sent
 
-    open_then = []
 
-    def send(*_, **__):
-        with psycopg.connect(conninfo(), autocommit=True) as conn:
-            open_then.append(conn.execute(OPEN).fetchone()[0])
-        return 1
+def waiting():
+    return sql("SELECT count(*) FROM core_outbox")[0]
 
-    monkeypatch.setattr("app.integrations.send_direct_email", send)
-    return open_then
+
+def cannot_save(*_, **__):
+    raise RuntimeError("cannot save the message")
+
+
+def import_bills(admin):
+    return admin.post("/api/payments/bills/import-csv", data={"send_emails": "true"},
+                      files={"file": ("b.csv", ROWS, "text/csv")})
 
 
 def test_imported_bills(admin_client, mail):
-    rows = "reference_number,bill_type,payer_name,payer_email,amount_due\nC-1,citation,Pat,pat@example.com,10\nC-2,citation,Sam,sam@example.com,10"
-    ok(admin_client.post("/api/payments/bills/import-csv", data={"send_emails": "true"}, files={"file": ("b.csv", rows, "text/csv")}))
-    assert mail == [0, 0]
+    ok(import_bills(admin_client))
+    assert waiting() == 2 and mail == []
+
+
+def test_no_bill_is_imported_if_its_mail_cannot_be_saved(admin_client, mail, monkeypatch):
+    monkeypatch.setattr("app.outbox.enqueue", cannot_save)
+    with pytest.raises(RuntimeError):
+        import_bills(admin_client)
+    assert sql("SELECT count(*) FROM municipal_bills")[0] == 0
+
+
+def apply_fees(admin):
+    return admin.post("/api/payments/bills/apply-late-fees",
+                      json={"bill_type": "citation", "flat_fee": "5.00", "send_emails": True})
 
 
 def test_late_fees_staff_apply(admin_client, mail):
     make_bill(admin_client, payer_email="pat@example.com", due_date="2020-01-01")
-    ok(admin_client.post("/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "flat_fee": "5.00", "send_emails": True}))
-    assert mail == [0]
+    ok(apply_fees(admin_client))
+    assert waiting() == 1 and mail == []
+
+
+def test_no_fee_is_charged_if_its_mail_cannot_be_saved(admin_client, mail, monkeypatch):
+    bill = make_bill(admin_client, payer_email="pat@example.com", due_date="2020-01-01")
+    monkeypatch.setattr("app.outbox.enqueue", cannot_save)
+    with pytest.raises(RuntimeError):
+        apply_fees(admin_client)
+    assert sql("SELECT late_fee_applied FROM municipal_bills WHERE id = %s", bill["id"])[0] is False
 
 
 def test_the_daily_late_fees_and_reminders(admin_client, mail):
@@ -59,4 +85,4 @@ def test_the_daily_late_fees_and_reminders(admin_client, mail):
         "ON CONFLICT (id) DO UPDATE SET auto_late_fees_enabled = TRUE, send_emails = TRUE")
     done = run_daily_late_fees_and_delinquency()
     assert (done["late_fee_emails"], done["delinquency_notices"]) == (1, 1)
-    assert mail == [0, 0]
+    assert waiting() == 2 and mail == []

@@ -16,7 +16,6 @@
 """City Calendar & Configurable Facility Reservations module."""
 from datetime import date, datetime, timedelta, timezone
 import hashlib
-import math
 import re
 import secrets
 from typing import Literal
@@ -36,6 +35,7 @@ from .civic_time import city_timezone, city_today
 from .confirm_pages import email_link_page
 from .db import pool
 from .field_errors import field_error
+from .money import parse_plain_cents, require_fee, require_plain_amount
 from .public_limits import enforce_visitor_limit
 from .rate_limit import check_public_confirm_email_rate_limit
 from .registry import is_feature_enabled, is_public_card_enabled, require_public_card_enabled
@@ -407,17 +407,11 @@ def _parse_hhmm_minutes(raw: str, label: str) -> int:
     return h * 60 + m
 
 
-def _parse_money_float(raw: str) -> float | None:
-    clean = (raw or "").strip().replace("$", "").replace(",", "")
-    if not clean:
-        return None
-    try:
-        val = float(clean)
-    except ValueError:
-        return None
-    if not math.isfinite(val) or val < 0:
-        return None
-    return val
+_FACILITY_FEE_CHECKS = (
+    ("daily_fee", require_fee),
+    ("hourly_fee", require_plain_amount),
+    ("deposit_amount", require_plain_amount),
+)
 
 
 def _format_money(val: float) -> str:
@@ -467,12 +461,13 @@ def _find_reservation_conflict(
 def _compute_reservation_fee(rental_mode: str, start_min: int, end_min: int, daily_fee: str, hourly_fee: str, deposit_amount: str) -> str:
     if rental_mode == "hourly":
         hours = (end_min - start_min) / 60.0
-        rate = _parse_money_float(hourly_fee)
-        base = _format_money(rate * hours) if rate is not None else (hourly_fee or "$0.00")
+        rate = parse_plain_cents(hourly_fee)
+        # No rate, or "Free", is quoted as written.
+        base = _format_money(rate * hours / 100) if rate else (hourly_fee or "$0.00")
     else:
         base = daily_fee or "$0.00"
     dep = (deposit_amount or "").strip()
-    if dep and _parse_money_float(dep) not in (None, 0.0):
+    if parse_plain_cents(dep):
         return f"{base} + {dep} deposit"
     return base
 
@@ -646,7 +641,7 @@ def _reservation_when(res: dict) -> str:
     return f"{res['event_date']} (Full Day / 24hrs)"
 
 
-def _announce_reservation_request(res: dict, request: Request) -> None:
+def _announce_reservation_request(res: dict, request: Request, *, conn=None) -> None:
     unverified = "" if res["contact_verified"] else (
         "\nThe requester's contact details have not been verified, so this request does not hold the date."
     )
@@ -657,10 +652,11 @@ def _announce_reservation_request(res: dict, request: Request) -> None:
         f"(Fee: {res['fee_amount']}).{unverified}",
         link_path="/app#calendar-manage",
         request=request,
+        conn=conn,
     )
 
 
-def _send_reservation_received(res: dict, request: Request) -> None:
+def _send_reservation_received(res: dict, request: Request, *, conn=None) -> None:
     send_direct_email(
         [res["requester_email"]],
         f"[DocketHall] Reservation Request Received: {res['reservation_number']}",
@@ -668,6 +664,7 @@ def _send_reservation_received(res: dict, request: Request) -> None:
         f"(Fee: {res['fee_amount']}). City staff will review and confirm your reservation.",
         link_path=facility_path(res["facility_id"], res["facility_name"]),
         request=request,
+        conn=conn,
     )
 
 
@@ -738,7 +735,7 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
                 detail=f"We already sent several confirmation emails to {email}. Check your inbox and spam folder, or try again in an hour.",
             )
         fee_str = _compute_reservation_fee(rental_mode, start_min, end_min, fac[2], fac[3], fac[4])
-        year = datetime.now(timezone.utc).year
+        year = city_today(conn).year
         temp_num = f"RES-{year}-{uuid.uuid4().hex[:8].upper()}"
         row = conn.execute(
             sql.SQL(
@@ -779,22 +776,21 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
             (final_num, res_id),
         ).fetchone()
         res = _row_to_reservation(row)
-
-    if confirm_by_email:
-        queued = send_direct_email(
-            [email],
-            f"[DocketHall] Confirm Your Reservation Request: {final_num}",
-            f"Someone used this address to ask to reserve {res['facility_name']} on {_reservation_when(res)} (Fee: {fee_str}).\n\n"
-            f"To send the request to city staff, open this link and press Confirm: "
-            f"{base}/api/calendar/reservations/public/confirm?{urlencode({'token': token})}\n\n"
-            f"The date is not held until you confirm. The link expires in {_CONFIRM_LINK_HOURS} hours. "
-            "If you did not ask for this, ignore this email.",
-            request=request,
-        )
-        if queued:
-            return {**res, "needs_email_confirmation": True}
-        # The mail queue is full: hand the request to staff as unverified instead of losing it.
-        with pool.connection() as conn:
+        if confirm_by_email:
+            queued = send_direct_email(
+                [email],
+                f"[DocketHall] Confirm Your Reservation Request: {final_num}",
+                f"Someone used this address to ask to reserve {res['facility_name']} on {_reservation_when(res)} (Fee: {fee_str}).\n\n"
+                f"To send the request to city staff, open this link and press Confirm: "
+                f"{base}/api/calendar/reservations/public/confirm?{urlencode({'token': token})}\n\n"
+                f"The date is not held until you confirm. The link expires in {_CONFIRM_LINK_HOURS} hours. "
+                "If you did not ask for this, ignore this email.",
+                request=request,
+                conn=conn,
+            )
+            if queued:
+                return {**res, "needs_email_confirmation": True}
+            # Email was switched off meanwhile: hand the request to staff as unverified instead of losing it.
             row = conn.execute(
                 sql.SQL(
                     "UPDATE facility_reservations SET status = 'pending', confirm_token_hash = '', confirm_expires_at = NULL "
@@ -802,11 +798,12 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
                 ).format(sql.SQL(_RES_COLS)),
                 (res_id,),
             ).fetchone()
-        res = _row_to_reservation(row) if row else res
+            res = _row_to_reservation(row) if row else res
 
-    _announce_reservation_request(res, request)
-    if known and email and check_public_confirm_email_rate_limit(email):
-        _send_reservation_received(res, request)
+        _announce_reservation_request(res, request, conn=conn)
+        if known and email and check_public_confirm_email_rate_limit(email):
+            _send_reservation_received(res, request, conn=conn)
+
     return {**res, "needs_email_confirmation": False}
 
 
@@ -876,10 +873,10 @@ def confirm_reservation(request: Request, token: str = Query(..., min_length=8, 
                 (res["id"],),
             ).fetchone()
             res = _row_to_reservation(row)
+            _announce_reservation_request(res, request, conn=conn)
+            _send_reservation_received(res, request, conn=conn)
     except HTTPException as exc:
         return email_link_page("Request Not Sent", f"{exc.detail}.", status_code=exc.status_code)
-    _announce_reservation_request(res, request)
-    _send_reservation_received(res, request)
     return email_link_page(
         "Request Sent",
         f"City staff will review your request to reserve {res['facility_name']} on {_reservation_when(res)}. "
@@ -934,6 +931,8 @@ def create_facility(body: FacilityIn, user: dict = Depends(require_permission("c
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="Facility name is required")
+    for field, check in _FACILITY_FEE_CHECKS:
+        check(getattr(body, field), field)
     with pool.connection() as conn:
         try:
             with conn.transaction():
@@ -972,6 +971,15 @@ def update_facility(fac_id: int, body: FacilityPatch, user: dict = Depends(requi
     with pool.connection() as conn:
         try:
             with conn.transaction():
+                stored = conn.execute(
+                    "SELECT daily_fee, hourly_fee, deposit_amount FROM reservable_facilities WHERE id = %s FOR UPDATE",
+                    (fac_id,),
+                ).fetchone()
+                for (field, check), old in zip(_FACILITY_FEE_CHECKS, stored or (), strict=False):
+                    new = getattr(body, field)
+                    # A fee saved before it was checked must not stop other changes.
+                    if new is not None and new.strip() != old:
+                        check(new, field)
                 row = conn.execute(
                     sql.SQL(
                         "UPDATE reservable_facilities SET "
@@ -1096,6 +1104,8 @@ def update_reservation(
                     status_code=409,
                     detail=f"Cannot approve: {cur['facility_name']} {conflict[1]}",
                 )
+        if body.fee_amount is not None and body.fee_amount.strip() != cur["fee_amount"]:
+            require_fee(body.fee_amount, "fee_amount")
         row = conn.execute(
             sql.SQL(
                 "UPDATE facility_reservations SET "
@@ -1121,6 +1131,23 @@ def update_reservation(
             ),
         ).fetchone()
         updated = _row_to_reservation(row)
+        if body.status and body.status != cur["status"] and updated["requester_email"]:
+            send_direct_email(
+                [updated["requester_email"]],
+                f"[DocketHall] Reservation {updated['reservation_number']} {updated['status'].title()}",
+                f"Your reservation ({updated['reservation_number']}) for {updated['facility_name']} on {updated['event_date']} "
+                f"has been marked '{updated['status']}'.\nFee: {updated['fee_amount']} ({updated['payment_status']})"
+                + (f"\nNote: {updated['staff_notes']}" if updated["staff_notes"] else "")
+                + (
+                    "\n\nTo see whether you can pay online, enter your reservation number under "
+                    "'Check Existing Reservation Status' on the page linked below."
+                    if updated["status"] == "approved" and updated["payment_status"] == "unpaid"
+                    else ""
+                ),
+                link_path=facility_path(updated["facility_id"], updated["facility_name"]),
+                request=request,
+                conn=conn,
+            )
 
     record_audit(
         user["username"],
@@ -1129,22 +1156,6 @@ def update_reservation(
         str(res_id),
         f"Updated reservation {updated['reservation_number']} (status={updated['status']}, payment={updated['payment_status']})",
     )
-    if body.status and body.status != cur["status"] and updated["requester_email"]:
-        send_direct_email(
-            [updated["requester_email"]],
-            f"[DocketHall] Reservation {updated['reservation_number']} {updated['status'].title()}",
-            f"Your reservation ({updated['reservation_number']}) for {updated['facility_name']} on {updated['event_date']} "
-            f"has been marked '{updated['status']}'.\nFee: {updated['fee_amount']} ({updated['payment_status']})"
-            + (f"\nNote: {updated['staff_notes']}" if updated["staff_notes"] else "")
-            + (
-                "\n\nTo see whether you can pay online, enter your reservation number under "
-                "'Check Existing Reservation Status' on the page linked below."
-                if updated["status"] == "approved" and updated["payment_status"] == "unpaid"
-                else ""
-            ),
-            link_path=facility_path(updated["facility_id"], updated["facility_name"]),
-            request=request,
-        )
     return updated
 
 

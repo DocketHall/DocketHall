@@ -14,17 +14,18 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Custom City Info Pages & Quick Links module."""
-from datetime import date
 import hashlib
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg.errors import UndefinedTable, UniqueViolation
 from pydantic import BaseModel, Field
 
+from .civic_time import city_today
 from .audit import record_audit
 from .auth import is_demo_mode, require_not_demo_mode, require_permission
 from .db import pool
 from .registry import require_public_card_enabled
+from .slugs import slugify
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS city_pages (
@@ -131,13 +132,6 @@ def bootstrap() -> None:
 
 
 router = APIRouter(prefix="/api/pages", tags=["pages"])
-
-
-def _slugify(raw: str) -> str:
-    s = "".join(c if c.isalnum() else "-" for c in (raw or "").strip().lower()).strip("-")
-    while "--" in s:
-        s = s.replace("--", "-")
-    return s[:60] or "page"
 
 
 def _row_to_page(r, public_only: bool = False) -> dict:
@@ -250,13 +244,13 @@ def create_page(body: PageIn, user: dict = Depends(require_permission("pages.man
     title = body.title.strip()
     if not title:
         raise HTTPException(status_code=400, detail="Page title is required")
-    base_slug = _slugify(body.slug or title)
+    base_slug = slugify(body.slug or title, "page", 60)
     with pool.connection() as conn:
         slug = base_slug
         row = None
         for _ in range(5):
             if conn.execute("SELECT 1 FROM city_pages WHERE slug = %s", (slug,)).fetchone():
-                dated = f"{base_slug}-{int(date.today().strftime('%m%d'))}"
+                dated = f"{base_slug}-{int(city_today(conn).strftime('%m%d'))}"
                 slug = dated
                 n = 2
                 while conn.execute("SELECT 1 FROM city_pages WHERE slug = %s", (slug,)).fetchone():
@@ -272,7 +266,7 @@ def create_page(body: PageIn, user: dict = Depends(require_permission("pages.man
                     ).fetchone()
                 break
             except UniqueViolation:
-                dated = f"{base_slug}-{int(date.today().strftime('%m%d'))}"
+                dated = f"{base_slug}-{int(city_today(conn).strftime('%m%d'))}"
                 slug = f"{dated}-{n}" if "n" in locals() else dated
         if row is None:
             raise HTTPException(status_code=409, detail="Page slug already exists")
