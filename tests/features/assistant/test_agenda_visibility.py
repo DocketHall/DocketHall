@@ -13,11 +13,12 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The assistant shows unfinished agendas only to agenda managers, and leaves finished ones alone."""
+"""The assistant shows agendas, to-dos and proposals to those the screens show them to, and leaves finished agendas alone."""
 
 import pytest
 
 from tests.support.agendas import finalize, get_agenda, make_agenda
+from tests.support.assistant import ADMIN, PUBLIC, done, refused, staff
 from tests.support.payments import sql
 
 
@@ -50,3 +51,77 @@ def test_an_agenda_in_a_final_category_named_by_the_city_cannot_be_changed(admin
         res = _tool(tool, agenda_id=agenda["id"], **args)
         assert "is finalized and cannot be modified" in res["error"], (tool, res)
     assert [i["title"] for i in get_agenda(admin_client, agenda["id"])["items"]] == ["Budget"]
+
+
+READERS = [staff("agendas.view"), PUBLIC]
+
+
+@pytest.mark.parametrize("reader", READERS, ids=["council", "resident"])
+def test_others_list_and_open_the_agendas_on_the_public_page(admin_client, anon_client, reader):
+    draft = make_agenda(admin_client, "Secret land deal", title="Draft")["id"]
+    finalize(admin_client, make_agenda(admin_client, title="Older", meeting_date="2027-02-01")["id"])
+    newer = finalize(admin_client, make_agenda(admin_client, "Budget", title="Newer")["id"])["id"]
+    public_page = [a["id"] for a in anon_client.get("/api/agendas/public").json()["items"]]
+    assert [a["id"] for a in done("list_agendas", reader)["agendas"]] == public_page
+    assert [a["id"] for a in done("list_agendas", reader, limit=1)["agendas"]] == [newer]
+    assert refused("get_agenda_details", reader, agenda_id=draft) == f"Agenda #{draft} not found"
+    assert done("search_agendas", reader, query="Secret land")["agendas"] == []
+    told, shown = done("get_agenda_details", reader, agenda_id=newer)["agenda"], anon_client.get(f"/api/agendas/public/{newer}").json()
+    assert [i["title"] for i in told["items"]] == ["Budget"]
+    for item, public_item in zip(told["items"], shown["items"], strict=True):
+        assert item == {field: public_item[field] for field in item}
+
+
+def test_managers_list_and_open_drafts(admin_client):
+    draft = make_agenda(admin_client, "Secret land deal", title="Draft", meeting_date="2027-04-01")["id"]
+    final = finalize(admin_client, make_agenda(admin_client)["id"])["id"]
+    assert [a["id"] for a in done("list_agendas")["agendas"]] == [draft, final]
+    assert [i["title"] for i in done("get_agenda_details", agenda_id=draft)["agenda"]["items"]] == ["Secret land deal"]
+    assert [i["title"] for i in done("search_agendas", query="land deal")["agendas"][0]["matched_items"]] == ["Secret land deal"]
+
+
+@pytest.mark.parametrize("reader", READERS, ids=["council", "resident"])
+def test_minutes_are_found_by_others_once_approved(admin_client, reader):
+    agenda = finalize(admin_client, make_agenda(admin_client, "Budget", title="March")["id"])["id"]
+    sql("UPDATE agendas SET uploaded_minutes_name = 'march.pdf', uploaded_minutes_text = 'The zeppelin was discussed' WHERE id = %s", agenda)
+    sql("UPDATE agenda_items SET minutes_notes = 'A walrus objected' WHERE agenda_id = %s", agenda)
+    for word in ("zeppelin", "walrus"):
+        assert done("search_agendas", reader, query=word)["agendas"] == []
+        assert [a["id"] for a in done("search_agendas", ADMIN, query=word)["agendas"]] == [agenda]
+    (found,) = done("search_agendas", reader, query="March")["agendas"]
+    assert (found["uploaded_minutes_name"], found["minutes_excerpt"]) == ("", "")
+    sql("UPDATE agendas SET minutes_status = 'approved' WHERE id = %s", agenda)
+    (found,) = done("search_agendas", reader, query="zeppelin")["agendas"]
+    assert "zeppelin" in found["minutes_excerpt"] and found["matched_items"] == []
+    (found,) = done("search_agendas", reader, query="walrus")["agendas"]
+    assert [i["title"] for i in found["matched_items"]] == ["Budget"] and "walrus" not in str(found)
+
+
+def test_only_agenda_managers_list_todos_and_items_on_an_agenda_are_not_todos(admin_client):
+    make_agenda(admin_client, "Salt contract")
+    done("create_todo", title="Order salt")
+    done("create_todo", title="Call the plow driver", notes="Ask about salt")
+    done("create_todo", title="Paint the hall")
+    assert [t["title"] for t in done("list_backlog_todos", query="SALT", status="Open")["todos"]] == ["Call the plow driver", "Order salt"]
+    assert done("list_backlog_todos", query="salt", status="done")["todos"] == []
+    for reader in (*READERS, staff("agendas.submit")):
+        refused("list_backlog_todos", reader)
+
+
+def test_managers_list_every_proposal_and_members_their_own(admin_client):
+    member = staff("agendas.submit")
+    first = done("propose_agenda_item", member, title="Dog park")["submission_id"]
+    second = done("propose_agenda_item", member, title="Skate park")["submission_id"]
+    sql("UPDATE council_submissions SET submitted_by = NULL WHERE id = %s", first)
+    sql("UPDATE council_submissions SET status = 'declined' WHERE id = %s", second)
+
+    def listed(user, **args):
+        return [s["id"] for s in done("list_council_submissions", user, **args)["submissions"]]
+
+    manager = staff("agendas.manage")
+    assert listed(manager) == [second, first] and listed(manager, limit=1) == [second]
+    assert listed(manager, status="Pending") == [first]
+    assert listed(member) == [second] and listed(member, status="pending") == []
+    assert listed({**member, "id": None}) == []
+    for reader in READERS:
+        refused("list_council_submissions", reader)
