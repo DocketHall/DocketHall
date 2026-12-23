@@ -219,3 +219,17 @@ def test_a_statement_cannot_name_another_account(admin_client):
     assert refused["detail"] == "account_number is not the number of the chosen account"
     assert [stored(b)["payment_status"] for b in owed] == ["unpaid", "unpaid"]
     assert generate(admin_client, made, account_number=" x-1 ", line_items_override=WATER)["amount_due"] == "$40.00"
+
+
+def test_a_credit_on_the_account_is_taken_off_the_statement(admin_client):
+    made = make_account(admin_client, previous_balance=-5)
+    bill = generate(admin_client, made, line_items_override=WATER)
+    assert (bill["amount_due"], bill["statement_meta"]["previous_balance_display"]) == ("$15.00", "$-5.00")
+    assert account(made["id"])["previous_balance"] == 15
+
+
+def test_a_credit_larger_than_the_charges_is_kept(admin_client):
+    made = make_account(admin_client, previous_balance=-50)
+    refused = generate(admin_client, made, status=400, line_items_override=WATER)
+    assert refused["detail"] == "Calculated total due cannot be negative"
+    assert (account(made["id"])["previous_balance"], bills()) == (-50, 0)
