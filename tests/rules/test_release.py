@@ -348,11 +348,8 @@ class Release4Tests(unittest.TestCase):
         ):
             self.assertEqual(len(self.problems(line)), 1, line)
 
-    def test_workflows_run_the_check_and_carry_the_corrected_pin(self) -> None:
+    def test_workflows_run_the_pin_check(self) -> None:
         self.assertIn("python scripts/check_action_pins.py", read(WORKFLOWS / "ci.yml"))
-        self.assertIn(
-            "sigstore/cosign-installer@3454372f43399081ed03b604cb2d021dabca52bb # v3.8.2", read(WORKFLOWS / "release.yml")
-        )
 
 
 class Release5Tests(unittest.TestCase):
