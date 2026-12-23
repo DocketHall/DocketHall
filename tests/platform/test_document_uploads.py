@@ -167,7 +167,8 @@ class DocumentUploadsTests(unittest.TestCase):
             self.assertEqual(ctx.exception.status_code, 400, f"Expected 400 for {spoof_name}")
 
     def test_orphan_cleanup_on_db_failure_across_upload_endpoints(self):  # noqa: C901
-        from app import notices, records
+        from app import notices
+        from app.records import files as record_files, request_routes
         from app.site_settings import images
         from app.blog import routes as blog_routes
         from app.permits import documents as permit_docs
@@ -262,14 +263,14 @@ class DocumentUploadsTests(unittest.TestCase):
         removed_foia = []
         foia_storage = MagicMock()
         foia_storage.remove_object.side_effect = lambda bkt, key: removed_foia.append(key)
-        with patch.object(records, "require_not_demo_mode"), patch.object(
-            records.pool, "connection", side_effect=lambda: _pool_of(_FailFoiaConn())
-        ), patch.object(records, "document_storage", return_value=foia_storage), patch.object(
-            records, "document_bucket", return_value="bkt"
+        with patch.object(request_routes, "require_not_demo_mode"), patch.object(
+            record_files.pool, "connection", side_effect=lambda: _pool_of(_FailFoiaConn())
+        ), patch.object(record_files, "document_storage", return_value=foia_storage), patch.object(
+            record_files, "document_bucket", return_value="bkt"
         ):
             with self.assertRaises(RuntimeError):
                 asyncio.run(
-                    records.upload_foia_fulfillment_file(
+                    request_routes.upload_foia_fulfillment_file(
                         req_id=3,
                         file=_FakeUpload("resp.pdf", b"%PDF-1.4\n%%EOF"),
                         user={"username": "admin"},

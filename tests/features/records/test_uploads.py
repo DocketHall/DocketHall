@@ -81,16 +81,16 @@ def record_file(admin_client):
 
 
 def test_a_deleted_file_leaves_storage_once_the_deletion_is_saved(admin_client, record_file, monkeypatch):
-    from app import records
+    from app.records import files
 
     record, file_id, key = record_file
-    remove, rows_left = records.remove_storage_objects, []
+    remove, rows_left = files.remove_storage_objects, []
 
     def watch(keys):
         rows_left.append(sql("SELECT count(*) FROM repository_files WHERE id = %s", file_id)[0])
         remove(keys)
 
-    monkeypatch.setattr(records, "remove_storage_objects", watch)
+    monkeypatch.setattr(files, "remove_storage_objects", watch)
     assert ok(admin_client.delete(f"/api/records/{record}/files/{file_id}"))["files"] == []
     assert set(rows_left) == {0}
     assert key not in stored()
@@ -98,14 +98,14 @@ def test_a_deleted_file_leaves_storage_once_the_deletion_is_saved(admin_client, 
 
 
 def test_a_file_survives_a_deletion_that_fails(admin_client, record_file, monkeypatch):
-    from app import records
+    from app.records import files
 
     record, file_id, key = record_file
 
     def fail(*_args, **_kwargs):
         raise RuntimeError("database went away")
 
-    monkeypatch.setattr(records, "record_audit", fail)
+    monkeypatch.setattr(files, "record_audit", fail)
     with pytest.raises(RuntimeError):
         admin_client.delete(f"/api/records/{record}/files/{file_id}")
     assert key in stored()

@@ -26,7 +26,7 @@ from datetime import date, datetime, timedelta, UTC
 from unittest.mock import MagicMock, patch
 
 import pytest
-from app import records
+from app.records import document_routes, documents, files, models, request_routes, requests
 from fastapi import HTTPException
 from pydantic import ValidationError
 
@@ -324,7 +324,7 @@ def test_record_expiry_follows_the_city_clock(admin_client, anon_client, monkeyp
     download = f"/api/records/public/files/{up.json()['files'][0]['id']}/download"
 
     def view(city_day):
-        monkeypatch.setattr("app.records.city_today", lambda conn=None: city_day)
+        monkeypatch.setattr("app.records.documents.city_today", lambda conn=None: city_day)
         expiring = admin_client.get("/api/records", params={"q": title, "expiring_only": True}).json()["items"]
         return (
             title in anon_client.get("/api/records/public", params={"q": title}).text,
@@ -413,22 +413,19 @@ class RecordsAndNoticesTests(unittest.TestCase):
             self.assertEqual(ctx.exception.status_code, 400, f"Expected 400 for {bad_name}")
 
     def test_is_publicly_visible_fails_closed_on_malformed_expiration(self):
-        from app import records
         from fastapi import HTTPException
 
         self.assertFalse(
-            records._is_publicly_visible(
+            documents.is_publicly_visible(
                 {"is_public": True, "auto_unpublish_on_expire": True, "expiration_date": "12/01/2025"}
             )
         )
         with self.assertRaises(HTTPException) as ctx:
-            records._validate_optional_iso_date("12/01/2025", "expiration_date")
+            documents.optional_iso_date("12/01/2025", "expiration_date")
         self.assertEqual(ctx.exception.status_code, 400)
 
     def test_upload_record_file_cleans_up_storage_when_db_insert_fails(self):
         import asyncio
-
-        from app import records
 
         fake_storage = MagicMock()
         fake_conn = MagicMock()
@@ -447,20 +444,19 @@ class RecordsAndNoticesTests(unittest.TestCase):
         fake_file.read = _fake_read
 
         with (
-            patch.object(records, "require_not_demo_mode"),
-            patch.object(records, "_get_record_or_404", return_value={"id": 1}),
-            patch.object(records, "validate_document_upload", return_value="application/pdf"),
-            patch.object(records, "document_storage", return_value=fake_storage),
-            patch.object(records, "document_bucket", return_value="bucket"),
-            patch.object(records.pool, "connection", side_effect=_fake_pool),
-            patch(f"{records.__package__}.pdf_accessibility.companions.enforce_pdf_upload_policy"),
+            patch.object(document_routes, "require_not_demo_mode"),
+            patch.object(files, "get_record_or_404", return_value={"id": 1}),
+            patch.object(files, "validate_document_upload", return_value="application/pdf"),
+            patch.object(files, "document_storage", return_value=fake_storage),
+            patch.object(files, "document_bucket", return_value="bucket"),
+            patch.object(files.pool, "connection", side_effect=_fake_pool),
+            patch("app.pdf_accessibility.companions.enforce_pdf_upload_policy"),
         ):
             with self.assertRaises(RuntimeError):
-                asyncio.run(records.upload_record_file(1, fake_file, title="", user={"username": "staff"}))
+                asyncio.run(document_routes.upload_record_file(1, fake_file, title="", user={"username": "staff"}))
             self.assertEqual(fake_storage.remove_object.call_count, 1)
 
     def test_upload_record_file_cleans_up_when_parent_deleted_before_for_share(self):
-        from app import records
         from fastapi import HTTPException
 
         class _VanishedParentConn:
@@ -481,16 +477,16 @@ class RecordsAndNoticesTests(unittest.TestCase):
         removed = []
         rec_storage = MagicMock()
         rec_storage.remove_object.side_effect = lambda bkt, key: removed.append(key)
-        with patch.object(records, "require_not_demo_mode"), patch.object(
-            records, "_get_record_or_404", return_value={"id": 11}
-        ), patch.object(records.pool, "connection", side_effect=_fake_pool), patch.object(
-            records, "document_storage", return_value=rec_storage
-        ), patch.object(records, "document_bucket", return_value="bkt"), patch(
-            f"{records.__package__}.pdf_accessibility.companions.enforce_pdf_upload_policy"
+        with patch.object(document_routes, "require_not_demo_mode"), patch.object(
+            files, "get_record_or_404", return_value={"id": 11}
+        ), patch.object(files.pool, "connection", side_effect=_fake_pool), patch.object(
+            files, "document_storage", return_value=rec_storage
+        ), patch.object(files, "document_bucket", return_value="bkt"), patch(
+            "app.pdf_accessibility.companions.enforce_pdf_upload_policy"
         ):
             with self.assertRaises(HTTPException) as ctx:
                 asyncio.run(
-                    records.upload_record_file(
+                    document_routes.upload_record_file(
                         doc_id=11,
                         file=_FakeUpload("doc.pdf", b"%PDF-1.4\n%%EOF"),
                         title="Doc",
@@ -503,27 +499,31 @@ class RecordsAndNoticesTests(unittest.TestCase):
 
     def test_renewal_notice_days_bounded_and_hydrate_handles_overflow(self):
         with self.assertRaises(ValidationError):
-            records.RecordCreateIn(title="Contract", renewal_notice_days=5000000)
+            models.RecordCreateIn(title="Contract", renewal_notice_days=5000000)
         with self.assertRaises(ValidationError):
-            records.RecordPatchIn(renewal_notice_days=5000000)
+            models.RecordPatchIn(renewal_notice_days=5000000)
 
         now = datetime.now(UTC)
         conn = _FakeConn([[]])  # repository_files query
         rows = [row(id=1, doc_number="REC-1", category="Resolution", title="Overflow Row", counterparty="", effective_date="", expiration_date="2026-12-31", renewal_notice_days=999999999, status="active", tags="", notes="", is_public=False, created_by="admin", created_at=now, updated_at=now, auto_unpublish_on_expire=False)]
-        out = records._hydrate_records(conn, rows)
+        out = documents.record_answers(conn, rows)
         self.assertEqual(len(out), 1)
         self.assertEqual(out[0]["expiry_flag"], "")
 
     def test_records_write_endpoints_enforce_demo_mode(self):
         req = MagicMock()
         user = {"username": "demo"}
-        with patch.object(records, "require_not_demo_mode", side_effect=HTTPException(status_code=403, detail="demo")):
+        refuse = HTTPException(status_code=403, detail="demo")
+        with (
+            patch.object(documents, "require_not_demo_mode", side_effect=refuse),
+            patch.object(requests, "require_not_demo_mode", side_effect=refuse),
+        ):
             with self.assertRaises(HTTPException) as c1:
-                records.create_record(records.RecordCreateIn(title="T"), req, user)
+                document_routes.create_record(models.RecordCreateIn(title="T"), req, user)
             self.assertEqual(c1.exception.status_code, 403)
             with self.assertRaises(HTTPException) as c2:
-                records.update_record(1, records.RecordPatchIn(title="T"), user)
+                document_routes.update_record(1, models.RecordPatchIn(title="T"), user)
             self.assertEqual(c2.exception.status_code, 403)
             with self.assertRaises(HTTPException) as c3:
-                records.update_foia_request(1, records.FoiaRequestPatch(status="in_review"), user)
+                request_routes.update_foia_request(1, models.FoiaRequestPatch(status="in_review"), user)
             self.assertEqual(c3.exception.status_code, 403)

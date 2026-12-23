@@ -1,0 +1,131 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Addresses for requests for public records, from residents and staff."""
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
+
+from ..auth.config import require_not_demo_mode
+from ..auth.sessions import require_permission
+from ..db import pool
+from ..paging import cut_page
+from ..record_queries import find_request, find_request_by_number, matching_requests
+from ..registry import require_public_card_enabled
+from .answers import RecordsRequestReceiptOut, RecordsRequestStatusOut
+from .files import MAX_REPO_FILE_BYTES, send_request_file, store_request_file
+from .models import FoiaRequestIn, FoiaRequestPatch
+from .requests import edit_foia_request, remove_request, request_answer, submit_request
+
+router = APIRouter(prefix="/api/records", tags=["records"])
+
+
+@router.post("/requests/public", status_code=201, dependencies=[Depends(require_public_card_enabled("records"))], response_model=RecordsRequestReceiptOut, response_model_exclude_unset=True)
+def submit_public_foia_request(body: FoiaRequestIn):
+    row = submit_request(body)
+    return {
+        "request_number": row["request_number"],
+        "subject": row["subject"],
+        "status": row["status"],
+        "due_date": row["due_date"],
+        "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+    }
+
+
+@router.get("/requests/public-lookup", dependencies=[Depends(require_public_card_enabled("records"))], response_model=RecordsRequestStatusOut, response_model_exclude_unset=True)
+def lookup_public_foia_request(request_number: str = Query("", max_length=64)):
+    num = request_number.strip().upper()
+    if not num:
+        raise HTTPException(status_code=400, detail="Request number is required")
+    with pool.connection() as conn:
+        row = find_request_by_number(conn, num)
+    if not row:
+        raise HTTPException(status_code=404, detail="Records request not found")
+    return {
+        "request_number": row["request_number"],
+        "subject": row["subject"],
+        "department": row["department"],
+        "status": row["status"],
+        "due_date": row["due_date"],
+        "fee_estimate": row["fee_estimate"],
+        "response_notes": row["response_notes"],
+        "fulfillment_filename": row["fulfillment_filename"] or "",
+        "fulfilled_at": row["fulfilled_at"].isoformat() if row["fulfilled_at"] else None,
+        "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+    }
+
+
+@router.post("/requests/{req_id}/fulfillment-file")
+async def upload_foia_fulfillment_file(
+    req_id: int,
+    file: UploadFile = File(...),
+    user: dict = Depends(require_permission("records.manage")),
+):
+    require_not_demo_mode("Uploading FOIA fulfillment files")
+    raw = await file.read(MAX_REPO_FILE_BYTES + 1)
+    if not raw or len(raw) > MAX_REPO_FILE_BYTES:
+        raise HTTPException(status_code=400, detail="File empty or too large")
+    # audit-exempt: store_request_file calls record_audit()
+    return await run_in_threadpool(store_request_file, req_id, file.filename, raw, user)
+
+
+@router.get("/requests/public-download/{request_number}", dependencies=[Depends(require_public_card_enabled("records"))])
+def download_foia_fulfillment_file(request_number: str):
+    with pool.connection() as conn:
+        row = find_request_by_number(conn, request_number.strip().upper())
+    if not row or row["status"] not in ("ready", "fulfilled"):
+        raise HTTPException(status_code=404, detail="Fulfillment file not available")
+    return send_request_file(row)
+
+
+@router.get("/requests/{req_id}/fulfillment-file")
+def download_foia_fulfillment_file_staff(
+    req_id: int,
+    _: dict = Depends(require_permission("records.view", "records.manage")),
+):
+    """Staff copy of the packet, available whatever the request status or public card settings."""
+    with pool.connection() as conn:
+        row = find_request(conn, req_id)
+    return send_request_file(row)
+
+
+@router.get("/requests")
+def list_foia_requests(
+    response: Response,
+    status: str = Query("", max_length=64),
+    q: str = Query("", max_length=120),
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    _: dict = Depends(require_permission("records.view", "records.manage")),
+):
+    with pool.connection() as conn:
+        rows = matching_requests(conn, status=status.strip().lower(), words=q.strip(), limit=limit + 1, offset=offset)
+    return [request_answer(r) for r in cut_page(response, rows, limit, offset)]
+
+
+@router.patch("/requests/{req_id}")
+def update_foia_request(
+    req_id: int,
+    body: FoiaRequestPatch,
+    user: dict = Depends(require_permission("records.manage")),
+):
+    # audit-exempt: edit_foia_request calls record_audit()
+    return edit_foia_request(req_id, body, user)
+
+
+@router.delete("/requests/{req_id}")
+def delete_foia_request(req_id: int, user: dict = Depends(require_permission("records.manage"))):
+    # audit-exempt: remove_request calls record_audit()
+    remove_request(req_id, user)
+    return {"deleted": True, "id": req_id}

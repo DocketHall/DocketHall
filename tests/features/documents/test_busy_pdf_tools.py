@@ -105,7 +105,7 @@ def test_a_job_is_refused_while_every_place_is_taken(admin_client, name, whose):
 @pytest.mark.parametrize("name", JOBS)
 def test_a_job_gives_its_places_back(admin_client, monkeypatch, name, fails):
     from app.agendas import packets
-    from app import records
+    from app.records import files
     from app.pdf_accessibility import remediate as pdf_remediate
 
     method, url, sent = JOBS[name](admin_client)
@@ -114,7 +114,7 @@ def test_a_job_gives_its_places_back(admin_client, monkeypatch, name, fails):
         def fail(*_, **__):
             raise RuntimeError("worker lost")
 
-        for module in (records, packets):
+        for module in (files, packets):
             monkeypatch.setattr(module, "check_pdf_compliance", fail)
         monkeypatch.setattr(pdf_remediate, "setup_warnings", fail)
         monkeypatch.setattr(pdf_remediate, "remediate_pdf_bytes", fail)

@@ -14,9 +14,10 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Contracts, Resolutions & Document Repository module definition."""
-from .. import records
 from ..module_parts import AlertTopic, RetentionRule, StoredFiles
 from ..record_queries import delete_old_requests
+from ..records import document_routes, request_routes, schema
+from ..records.documents import is_file_public
 from ..registry import CivicModule, StoredPdfKind
 from . import records_parts as parts, records_tools
 
@@ -60,9 +61,9 @@ MODULE = CivicModule(
     public_cards=("records",),
     name="Public Documents & Contracts",
     description="Searchable archive of contracts, resolutions, easements, and insurance certificates with expiration tracking.",
-    routers=[records.router],
-    bootstrap=records.bootstrap,
-    stored_pdfs=[StoredPdfKind("record", "records", is_public=records.is_file_public)],
+    routers=[request_routes.router, document_routes.router],
+    bootstrap=schema.bootstrap,
+    stored_pdfs=[StoredPdfKind("record", "records", is_public=is_file_public)],
     permissions=[
         {"key": "records.manage", "label": "Manage Contracts, Resolutions & Public Documents"},
         {"key": "records.view", "label": "View Internal Contracts & Documents"},

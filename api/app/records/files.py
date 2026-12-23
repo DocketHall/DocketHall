@@ -1,0 +1,229 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The files of records and the answers to records requests: storing, sending, checking and removing them."""
+import hashlib
+import io
+import re
+import uuid
+
+from fastapi import HTTPException
+from fastapi.responses import RedirectResponse, Response
+
+from .. import tenancy
+from ..audit import record_audit
+from ..civic_time import city_today
+from ..db import pool
+from ..env import settings as env_settings
+from ..pdf import check as pdf_check
+from ..pdf.check import _TENANT_CHECK_LIMITER, check_office_compliance, check_pdf_compliance
+from ..pdf_accessibility import companions as pdf_companions
+from ..record_queries import (
+    delete_file_row,
+    find_file,
+    find_public_file,
+    find_request,
+    insert_record_file,
+    lock_request,
+    record_changed,
+    save_request_file,
+    share_lock_record,
+)
+from ..rows import Row
+from ..storage import (
+    ALLOWED_RECORDS_DOCUMENT_EXTS,
+    document_bucket,
+    document_storage,
+    get_object_or_404,
+    read_object_limited,
+    remove_storage_objects,
+    safe_inline_media_type,
+    staged_object,
+    validate_document_upload,
+)
+from .documents import get_record_or_404, is_publicly_visible
+from .requests import email_requester, request_answer
+
+MAX_REPO_FILE_BYTES = env_settings.max_repo_file_bytes
+_SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
+
+
+def _safe_name(filename: str, otherwise: str) -> str:
+    return _SAFE_FILENAME_RE.sub("_", filename or otherwise).strip("._") or otherwise
+
+
+def _read(object_key: str, *, missing: str, too_large: str) -> bytes:
+    obj = get_object_or_404(document_bucket(), object_key, detail=missing)
+    try:
+        return read_object_limited(obj, MAX_REPO_FILE_BYTES, detail=too_large)
+    finally:
+        obj.close()
+        obj.release_conn()
+
+
+def _file_or_404(file_id: int) -> Row:
+    with pool.connection() as conn:
+        row = find_file(conn, file_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="File not found")
+    return row
+
+
+def _send_file(row: Row, cache_control: str) -> Response:
+    data = _read(row["object_key"], missing="File not found", too_large="File exceeds size limit")
+    media_type, disp = safe_inline_media_type(data, row["content_type"])
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'{disp}; filename="{_safe_name(row["filename"], "document")}"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": cache_control,
+        },
+    )
+
+
+def send_public_file(file_id: int) -> Response:
+    with pool.connection() as conn:
+        row = find_public_file(conn, file_id)
+        if not row or not is_publicly_visible({
+            "is_public": row["is_public"],
+            "auto_unpublish_on_expire": row["auto_unpublish_on_expire"],
+            "expiration_date": row["expiration_date"],
+        }, city_today(conn)):
+            raise HTTPException(status_code=404, detail="File not found")
+        page = pdf_companions.web_only_url(conn, "record", file_id)
+    if page:
+        # The PDF has been retired in favour of a web page; staff still have it, and it is given on request
+        return RedirectResponse(page, status_code=303, headers={"Cache-Control": "no-store"})
+    return _send_file(row, "public, max-age=300")
+
+
+def send_staff_file(file_id: int) -> Response:
+    return _send_file(_file_or_404(file_id), "private, no-store")
+
+
+def check_file(file_id: int) -> dict:
+    """What a screen reader would have trouble with in this file. Only a few checks run at once."""
+    row = _file_or_404(file_id)
+    tenant_slug = tenancy.get_current_tenant_slug() or "default"
+    if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
+        raise HTTPException(status_code=429, detail="Too many concurrent PDF compliance checks for this organization. Please retry shortly.")
+    try:
+        if not pdf_check._PDF_CHECK_SEMAPHORE.acquire(blocking=False):
+            raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
+        try:
+            data = _read(row["object_key"], missing="File not found", too_large="File exceeds size limit")
+            name = row["filename"] or f"file_{file_id}.pdf"
+            if name.lower().endswith((".docx", ".xlsx", ".pptx")):
+                return check_office_compliance(data, name)
+            return check_pdf_compliance(data, name)
+        finally:
+            pdf_check._PDF_CHECK_SEMAPHORE.release()
+    finally:
+        _TENANT_CHECK_LIMITER.release(tenant_slug)
+
+
+def check_record_exists(doc_id: int) -> None:
+    with pool.connection() as conn:
+        get_record_or_404(conn, doc_id)
+
+
+def _save_file(doc_id: int, values: dict, user: dict) -> dict:
+    with pool.connection() as conn, conn.transaction():
+        if not share_lock_record(conn, doc_id):
+            raise HTTPException(status_code=404, detail="Repository record not found")
+        insert_record_file(conn, {"document_id": doc_id, **values, "uploaded_by": user["username"]})
+        record_changed(conn, doc_id)
+        record_audit(user["username"], "records.file_uploaded", "repository_documents", doc_id, f"Uploaded file '{values['filename']}' to record #{doc_id}", conn=conn)
+        return get_record_or_404(conn, doc_id)
+
+
+def add_file(doc_id: int, filename: str | None, raw: bytes, *, title: str, override_reason: str, user: dict) -> dict:
+    """Add a file to a record. A PDF or office document must meet the city's accessibility rules, or have a reason not to."""
+    orig_name = (filename or "document").strip() or "document"
+    ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
+    # A new file has no approval or exemption yet, so no file id is passed
+    with pool.connection() as conn:
+        enforce = pdf_companions.enforce_pdf_upload_policy if ctype == "application/pdf" else pdf_companions.enforce_document_upload_policy
+        enforce(conn, user, "record", 0, raw, filename=orig_name, override_reason=override_reason)
+    obj_key = tenancy.tenant_object_key(f"records/{doc_id}/{uuid.uuid4().hex[:12]}_{_safe_name(orig_name, 'document')}")
+    with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
+        return _save_file(doc_id, {
+            "title": title.strip() or orig_name,
+            "filename": orig_name,
+            "content_type": ctype,
+            "size_bytes": len(raw),
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "object_key": obj_key,
+        }, user)
+
+
+def remove_file(doc_id: int, file_id: int, user: dict) -> dict:
+    with pool.connection() as conn, conn.transaction():
+        row = delete_file_row(conn, doc_id, file_id)
+        if not row:
+            raise HTTPException(status_code=404, detail="File not found")
+        originals = pdf_companions.forget_originals(conn, "record", [file_id])
+        record_audit(user["username"], "records.file_deleted", "repository_documents", doc_id, f"Deleted file '{row['filename']}' from record #{doc_id}", conn=conn)
+        rec = get_record_or_404(conn, doc_id)
+    remove_storage_objects([row["object_key"]])
+    remove_storage_objects(originals)
+    return rec
+
+
+def _replace_request_file(req_id: int, object_key: str, filename: str) -> tuple[Row, str]:
+    """The changed request, and where its earlier file is stored."""
+    with pool.connection() as conn, conn.transaction():
+        locked = lock_request(conn, req_id)
+        if not locked:
+            raise HTTPException(status_code=404, detail="Records request not found")
+        row = save_request_file(conn, req_id, object_key, filename)
+        if row["status"] != locked["status"]:
+            email_requester(row, conn=conn)
+        return row, locked["fulfillment_object_key"]
+
+
+def store_request_file(req_id: int, filename: str | None, raw: bytes, user: dict) -> dict:
+    """Keep the answer to a request in place of any earlier one. A request still open becomes ready, and the requester is told."""
+    with pool.connection() as conn:
+        if not find_request(conn, req_id):
+            raise HTTPException(status_code=404, detail="Records request not found")
+    orig_name = (filename or "fulfillment.pdf").strip() or "fulfillment.pdf"
+    ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
+    obj_key = tenancy.tenant_object_key(f"foia/{req_id}/{uuid.uuid4().hex[:12]}_{_safe_name(orig_name, 'fulfillment')}")
+    with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
+        row, old_key = _replace_request_file(req_id, obj_key, orig_name)
+    if old_key and old_key != obj_key:
+        remove_storage_objects([old_key])
+    record_audit(user["username"], "records.foia_upload", "public_records_requests", row["id"], f"{row['request_number']}: {orig_name}")
+    return request_answer(row)
+
+
+def send_request_file(row: Row | None) -> Response:
+    if not row or not row["fulfillment_object_key"]:
+        raise HTTPException(status_code=404, detail="Fulfillment file not available")
+    data = _read(
+        row["fulfillment_object_key"], missing="Fulfillment file not available", too_large="Fulfillment file exceeds size limit"
+    )
+    return Response(
+        content=data,
+        media_type="application/octet-stream",
+        headers={
+            "Content-Disposition": f'attachment; filename="{_safe_name(row["fulfillment_filename"], "records")}"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
