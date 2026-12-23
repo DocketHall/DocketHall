@@ -30,11 +30,11 @@ def get_smtp_config(conn) -> tuple[str, int, str, str, str] | None:
         "SELECT enabled, api_key, project_id, config "
         "FROM core_integrations WHERE provider = 'gmail_smtp'"
     ).fetchone()
-    if not row or not row[0]:
+    if not row or not row["enabled"]:
         return None
-    app_pw = decrypt_secret((row[1] or "").strip())
-    sender = (row[2] or "").strip()
-    cfg = row[3] if isinstance(row[3], dict) else {}
+    app_pw = decrypt_secret((row["api_key"] or "").strip())
+    sender = (row["project_id"] or "").strip()
+    cfg = row["config"] if isinstance(row["config"], dict) else {}
     if not sender or not app_pw:
         return None
     smtp_host = (cfg.get("smtp_host") or "smtp.gmail.com").strip()

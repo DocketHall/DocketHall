@@ -94,12 +94,12 @@ def list_public_blog(
                 "SELECT {}, "
                 "(SELECT COUNT(*) FROM blog_posts bp "
                 " WHERE bp.category_id = blog_categories.id AND bp.is_published = TRUE "
-                f" AND bp.publish_at <= now() AND (bp.expires_at IS NULL OR bp.expires_at >= {CITY_TODAY_SQL})) "
+                f" AND bp.publish_at <= now() AND (bp.expires_at IS NULL OR bp.expires_at >= {CITY_TODAY_SQL})) AS post_count "
                 "FROM blog_categories WHERE is_public = TRUE "
                 "ORDER BY sort_order ASC, name ASC"
             ).format(sql.SQL(_CAT_COLS))
         ).fetchall()
-        categories = [row_to_category(r[:15], post_count=int(r[15] or 0), published_count=int(r[15] or 0)) for r in cat_rows]
+        categories = [row_to_category(r, post_count=int(r["post_count"] or 0), published_count=int(r["post_count"] or 0)) for r in cat_rows]
 
         clauses = [
             sql.SQL("c.is_public = TRUE"),
@@ -189,19 +189,19 @@ def get_public_blog_post(slug_or_id: str, request: Request, preview: int = 0):
         if not post_row:
             raise HTTPException(status_code=404, detail="Blog post not found")
         if not can_preview and not is_post_publicly_visible(
-            bool(post_row[11]), bool(post_row[24]), post_row[12], post_row[13], today=post_row[28]
+            bool(post_row["is_published"]), bool(post_row["is_public"]), post_row["publish_at"], post_row["expires_at"], today=post_row["city_today"]
         ):
             raise HTTPException(status_code=404, detail="Blog post not found")
 
         cat_row = conn.execute(
             sql.SQL("SELECT {} FROM blog_categories WHERE id = %s").format(sql.SQL(_CAT_COLS)),
-            (post_row[1],),
+            (post_row["category_id"],),
         ).fetchone()
         comment_rows = conn.execute(
             "SELECT id, post_id, author_name, body, created_at "
             "FROM blog_comments WHERE post_id = %s AND status = 'approved' "
             "ORDER BY id ASC",
-            (post_row[0],),
+            (post_row["id"],),
         ).fetchall()
 
     return {
@@ -235,15 +235,15 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
             "SELECT p.id, p.title, p.slug, p.is_published, p.publish_at, p.expires_at, "
             "       p.comment_policy_override, c.comment_policy, c.is_public, "
             + CITY_TODAY_SQL +
-            " FROM blog_posts p "
+            " AS city_today FROM blog_posts p "
             "JOIN blog_categories c ON c.id = p.category_id "
             "WHERE p.id = %s FOR UPDATE OF p",
             (post_id,),
         ).fetchone()
-        if not row or not is_post_publicly_visible(bool(row[3]), bool(row[8]), row[4], row[5], today=row[9]):
+        if not row or not is_post_publicly_visible(bool(row["is_published"]), bool(row["is_public"]), row["publish_at"], row["expires_at"], today=row["city_today"]):
             raise HTTPException(status_code=404, detail="Blog post not found")
 
-        policy = effective_comment_policy(row[7], row[6])
+        policy = effective_comment_policy(row["comment_policy"], row["comment_policy_override"])
         if policy == "disabled":
             raise HTTPException(status_code=403, detail="Comments are disabled for this post.")
 
@@ -265,8 +265,8 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
             if _should_send_blog_comment_notification(post_id):
                 send_notification_email(
                     "blog_comment_pending",
-                    f"[DocketHall] Blog Comment Awaiting Moderation: {row[1]}",
-                    f"A new resident comment was submitted by {author_name} on \"{row[1]}\":\n\n{text}",
+                    f"[DocketHall] Blog Comment Awaiting Moderation: {row['title']}",
+                    f"A new resident comment was submitted by {author_name} on \"{row['title']}\":\n\n{text}",
                     link_path="/app#blog-manage",
                     request=request,
                     conn=conn,
@@ -276,12 +276,12 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
             msg = "Your comment has been published."
 
     return {
-        "id": inserted[0],
-        "post_id": inserted[1],
-        "author_name": public_author_name(inserted[2]),
-        "body": inserted[3],
-        "status": inserted[4],
-        "created_at": inserted[5].isoformat() if inserted[5] else None,
+        "id": inserted["id"],
+        "post_id": inserted["post_id"],
+        "author_name": public_author_name(inserted["author_name"]),
+        "body": inserted["body"],
+        "status": inserted["status"],
+        "created_at": inserted["created_at"].isoformat() if inserted["created_at"] else None,
         "message": msg,
     }
 
@@ -324,7 +324,7 @@ def get_category_image(category_id: int, request: Request):
         ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Category not found")
-    return _serve_blog_image(row[0], row[1], bool(row[2]), request)
+    return _serve_blog_image(row["image_key"], row["image_filename"], bool(row["is_public"]), request)
 
 
 @router.get("/public/posts/{post_id}/image", dependencies=[Depends(require_public_card_enabled("blog"))])
@@ -334,13 +334,13 @@ def get_post_image(post_id: int, request: Request):
         row = conn.execute(
             "SELECT p.image_key, p.image_filename, p.is_published, c.is_public, p.publish_at, p.expires_at, "
             + CITY_TODAY_SQL +
-            " FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id WHERE p.id = %s",
+            " AS city_today FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id WHERE p.id = %s",
             (post_id,),
         ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Post not found")
-    visible = is_post_publicly_visible(bool(row[2]), bool(row[3]), row[4], row[5], today=row[6])
-    return _serve_blog_image(row[0], row[1], visible, request)
+    visible = is_post_publicly_visible(bool(row["is_published"]), bool(row["is_public"]), row["publish_at"], row["expires_at"], today=row["city_today"])
+    return _serve_blog_image(row["image_key"], row["image_filename"], visible, request)
 
 
 @router.get("/rss.xml", dependencies=[Depends(require_public_card_enabled("blog"))])
@@ -387,15 +387,15 @@ def get_blog_rss(request: Request, category: str = Query("", max_length=64)):
     channel_link = f"{base}/#blog" if base else "/#blog"
     items = [
         {
-            "title": r[1],
-            "link": f"{base}/#blog/{r[0]}" if base else f"/#blog/{r[0]}",
-            "guid": f"{base}/#blog/{r[0]}" if base else f"/#blog/{r[0]}",
-            "lead_in": r[2],
-            "body": r[3],
-            "tags": r[4] if isinstance(r[4], list) else [],
-            "author": r[5],
-            "pub_date": r[6],
-            "category": r[7],
+            "title": r["title"],
+            "link": f"{base}/#blog/{r['slug']}" if base else f"/#blog/{r['slug']}",
+            "guid": f"{base}/#blog/{r['slug']}" if base else f"/#blog/{r['slug']}",
+            "lead_in": r["lead_in"],
+            "body": r["body"],
+            "tags": r["tags"] if isinstance(r["tags"], list) else [],
+            "author": r["author_name"],
+            "pub_date": r["publish_at"],
+            "category": r["name"],
         }
         for r in rows
     ]

@@ -99,7 +99,7 @@ class AuditLogTests(unittest.TestCase):
 
         sub_audits = []
         with patch.object(subscriptions, "require_not_demo_mode"), patch.object(
-            subscriptions.pool, "connection", side_effect=lambda: _pool_of(_SimpleConn((4, "a@example.com", "agendas")))
+            subscriptions.pool, "connection", side_effect=lambda: _pool_of(_SimpleConn(row(id=4, email="a@example.com", topic="agendas")))
         ), patch.object(subscriptions, "record_audit", side_effect=lambda *a, **kw: sub_audits.append(a)):
             subscriptions.delete_subscriber(4, {"username": "clerk"})
         self.assertEqual(len(sub_audits), 1)

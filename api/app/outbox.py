@@ -139,7 +139,7 @@ def _send_webhook(msg: dict) -> None:
     if not hook:
         raise _Drop
     delivery = webhook_delivery.send_delivery(
-        msg["webhook_id"], hook[0], decrypt_secret(hook[1]), msg["event"], msg["envelope"]
+        msg["webhook_id"], hook["target_url"], decrypt_secret(hook["secret"]), msg["event"], msg["envelope"]
     )
     if not delivery["success"]:
         raise _SendFailed(delivery["error_message"] or f"HTTP {delivery['status_code']}")
@@ -170,7 +170,8 @@ def _send_next() -> bool:
         ).fetchone()
     if not row:
         return False
-    msg_id, kind, module_id, payload, attempts = row
+    msg_id, kind, module_id = row["id"], row["kind"], row["module_id"]
+    payload, attempts = row["payload"], row["attempts"]
     error = ""
     try:
         if module_id and not is_module_enabled(module_id):
@@ -280,7 +281,7 @@ def list_message_problems(_: dict = Depends(require_admin)):
         failed = conn.execute("SELECT count(*) FROM core_outbox WHERE status = 'failed'").fetchone()[0]
         rows = conn.execute(
             "SELECT id, kind, recipient, subject, status, attempts, last_error, created_at, next_attempt_at, "
-            "payload <> '' AND expires_at > now() FROM core_outbox "
+            "payload <> '' AND expires_at > now() AS sendable FROM core_outbox "
             "WHERE status = 'failed' OR (status = 'pending' AND last_error <> '') "
             "ORDER BY id DESC LIMIT 100"
         ).fetchall()
@@ -289,16 +290,16 @@ def list_message_problems(_: dict = Depends(require_admin)):
         "failed": failed,
         "messages": [
             {
-                "id": r[0],
-                "kind": r[1],
-                "recipient": r[2],
-                "subject": r[3],
-                "status": r[4],
-                "attempts": r[5],
-                "last_error": r[6],
-                "created_at": r[7].isoformat(),
-                "next_attempt_at": r[8].isoformat() if r[4] == "pending" else None,
-                "can_retry": bool(r[4] == "failed" and r[9]),
+                "id": r["id"],
+                "kind": r["kind"],
+                "recipient": r["recipient"],
+                "subject": r["subject"],
+                "status": r["status"],
+                "attempts": r["attempts"],
+                "last_error": r["last_error"],
+                "created_at": r["created_at"].isoformat(),
+                "next_attempt_at": r["next_attempt_at"].isoformat() if r["status"] == "pending" else None,
+                "can_retry": bool(r["status"] == "failed" and r["sendable"]),
             }
             for r in rows
         ],

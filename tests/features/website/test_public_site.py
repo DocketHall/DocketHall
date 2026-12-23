@@ -26,6 +26,7 @@ from unittest.mock import patch
 
 from app import pages
 from fastapi import HTTPException
+from tests.support.rows import row
 
 
 class _FakeResult:
@@ -139,7 +140,10 @@ def test_directory_locations_crud_and_public(admin_client, anon_client):
 class PublicSiteTests(unittest.TestCase):
     def test_get_public_pages_omits_updated_by(self):
         now = datetime.now(UTC)
-        page_row = (1, "about", "About Us", "Summary", "Body", "General", 1, True, "internal_staff", now, now)
+        page_row = row(
+            id=1, slug="about", title="About Us", summary="Summary", body="Body", category="General", sort_order=1,
+            is_public=True, updated_by="internal_staff", created_at=now, updated_at=now,
+        )
         self.assertEqual(pages._row_to_page(page_row)["updated_by"], "internal_staff")
         self.assertNotIn("updated_by", pages._row_to_page(page_row, public_only=True))
 

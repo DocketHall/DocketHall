@@ -324,13 +324,14 @@ def _compute_poll_results(conn, form_id: int, fields: list[dict[str, Any]]) -> d
     if total > 0 and tallies:
         keys = list(tallies.keys())
         agg_rows = conn.execute(
-            "SELECT kv.key, BTRIM(COALESCE(kv.value, '')), COUNT(*) "
+            "SELECT kv.key, BTRIM(COALESCE(kv.value, '')) AS answer, COUNT(*) AS votes "
             "FROM city_form_submissions s, LATERAL jsonb_each_text(s.responses) AS kv(key, value) "
             "WHERE s.form_id = %s AND jsonb_typeof(s.responses) = 'object' AND kv.key = ANY(%s) "
             "GROUP BY kv.key, BTRIM(COALESCE(kv.value, ''))",
             (form_id, keys),
         ).fetchall()
-        for k, ans, cnt in agg_rows:
+        for r in agg_rows:
+            k, ans, cnt = r["key"], r["answer"], r["votes"]
             counts = tallies.get(k)
             if counts is not None and ans in counts:
                 counts[ans] = int(cnt)
@@ -339,25 +340,25 @@ def _compute_poll_results(conn, form_id: int, fields: list[dict[str, Any]]) -> d
 
 def _row_to_form(r, sub_count: int = 0, poll_results: dict | None = None, include_staff: bool = False) -> dict:
     out = {
-        "id": r[0],
-        "slug": r[1],
-        "title": r[2],
-        "form_kind": r[3],
-        "description": r[4],
-        "fields": list(r[5]) if isinstance(r[5], list) else [],
-        "allow_anonymous": bool(r[6]),
-        "show_poll_results": bool(r[7]),
-        "closes_at": r[8].isoformat() if r[8] else None,
-        "is_public": bool(r[9]),
-        "sort_order": r[10],
-        "created_at": r[12].isoformat() if r[12] else None,
-        "updated_at": r[13].isoformat() if r[13] else None,
+        "id": r["id"],
+        "slug": r["slug"],
+        "title": r["title"],
+        "form_kind": r["form_kind"],
+        "description": r["description"],
+        "fields": list(r["fields"]) if isinstance(r["fields"], list) else [],
+        "allow_anonymous": bool(r["allow_anonymous"]),
+        "show_poll_results": bool(r["show_poll_results"]),
+        "closes_at": r["closes_at"].isoformat() if r["closes_at"] else None,
+        "is_public": bool(r["is_public"]),
+        "sort_order": r["sort_order"],
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
         "submission_count": sub_count,
         "poll_results": poll_results,
     }
     if include_staff:
-        out["created_by"] = r[11]
-        out["forward_emails"] = r[14] or ""
+        out["created_by"] = r["created_by"]
+        out["forward_emails"] = r["forward_emails"] or ""
     return out
 
 
@@ -469,8 +470,8 @@ def list_public_forms():
         ).fetchall()
         out = []
         for r in rows:
-            fields = list(r[5]) if isinstance(r[5], list) else []
-            poll_res = _compute_poll_results(conn, r[0], fields) if (r[3] == "poll" and r[7]) else None
+            fields = list(r["fields"]) if isinstance(r["fields"], list) else []
+            poll_res = _compute_poll_results(conn, r["id"], fields) if (r["form_kind"] == "poll" and r["show_poll_results"]) else None
             out.append(_row_to_form(r, poll_results=poll_res))
         return out
 
@@ -551,12 +552,12 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):  # n
         ).fetchone()
         if not f_row:
             raise HTTPException(status_code=404, detail="Form or poll not found or closed")
-        fields = list(f_row[5]) if isinstance(f_row[5], list) else []
-        allow_anon = bool(f_row[6])
+        fields = list(f_row["fields"]) if isinstance(f_row["fields"], list) else []
+        allow_anon = bool(f_row["allow_anonymous"])
         sname = body.submitter_name.strip()
         semail = body.submitter_email.strip()
         voter_user_key = voter_email_key = ""
-        if f_row[3] == "poll":
+        if f_row["form_kind"] == "poll":
             voter_user_key, voter_email_key = _check_poll_voter(conn, form_id, allow_anon, user)
         elif not allow_anon and (not sname or not semail):
             missing = [f for f, v in (("submitter_name", sname), ("submitter_email", semail)) if not v]
@@ -613,22 +614,22 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):  # n
             "VALUES (%s, %s, %s, %s::jsonb, %s, %s) RETURNING id, created_at",
             (form_id, sname, semail, serialized_resp, voter_user_key, voter_email_key),
         ).fetchone()
-        poll_res = _compute_poll_results(conn, form_id, fields) if (f_row[3] == "poll" and f_row[7]) else None
+        poll_res = _compute_poll_results(conn, form_id, fields) if (f_row["form_kind"] == "poll" and f_row["show_poll_results"]) else None
         if _should_send_form_notification(form_id):
             send_notification_email(
                 "forms_submitted",
-                f"[DocketHall] New Submission: {f_row[2]}",
-                f"A new response was submitted for '{f_row[2]}' by {sname or 'Anonymous'}.",
+                f"[DocketHall] New Submission: {f_row['title']}",
+                f"A new response was submitted for '{f_row['title']}' by {sname or 'Anonymous'}.",
                 link_path="/app#forms-manage",
                 request=request,
                 conn=conn,
             )
-        fwd_raw = (f_row[14] or "").strip() if len(f_row) > 14 else ""
+        fwd_raw = (f_row["forward_emails"] or "").strip() if len(f_row) > 14 else ""
         fwd_recipients = parse_and_validate_forward_emails(fwd_raw, strict=False)
         if fwd_recipients and check_form_forward_email_rate_limit(form_id):
             lines = [
-                f"Form: {f_row[2]}",
-                f"Submission ID: #{s_row[0]}",
+                f"Form: {f_row['title']}",
+                f"Submission ID: #{s_row['id']}",
                 f"Submitted By: {sname or 'Anonymous'}" + (f" ({semail})" if semail else ""),
                 "",
                 "Responses:",
@@ -638,7 +639,7 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):  # n
                 lines.append(f"- {fld.get('label', fld['key'])}: {val}")
             mail.send_direct_email(
                 fwd_recipients,
-                f"[DocketHall] Form Submission: {f_row[2]} (#{s_row[0]})",
+                f"[DocketHall] Form Submission: {f_row['title']} (#{s_row['id']})",
                 "\n".join(lines),
                 link_path="/app#forms-manage",
                 request=request,
@@ -647,17 +648,17 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):  # n
         if semail and "@" in semail and check_public_confirm_email_rate_limit(semail):
             mail.send_direct_email(
                 [semail],
-                f"[DocketHall] Confirmation: {f_row[2]}",
-                f"Hello,\n\nThank you for submitting '{f_row[2]}'. Your confirmation ID is #{s_row[0]}.",
+                f"[DocketHall] Confirmation: {f_row['title']}",
+                f"Hello,\n\nThank you for submitting '{f_row['title']}'. Your confirmation ID is #{s_row['id']}.",
                 link_path="/#forms",
                 request=request,
                 conn=conn,
             )
 
     return {
-        "id": s_row[0],
+        "id": s_row["id"],
         "form_id": form_id,
-        "created_at": s_row[1].isoformat() if s_row[1] else None,
+        "created_at": s_row["created_at"].isoformat() if s_row["created_at"] else None,
         "poll_results": poll_res,
     }
 
@@ -671,14 +672,14 @@ def list_all_forms(_: dict = Depends(require_permission("forms.manage"))):
             )
         ).fetchall()
         cnt_rows = conn.execute(
-            "SELECT form_id, COUNT(*) FROM city_form_submissions GROUP BY form_id"
+            "SELECT form_id, COUNT(*) AS submissions FROM city_form_submissions GROUP BY form_id"
         ).fetchall()
-        counts = {r[0]: r[1] for r in cnt_rows}
+        counts = {r["form_id"]: r["submissions"] for r in cnt_rows}
         out = []
         for r in rows:
-            fields = list(r[5]) if isinstance(r[5], list) else []
-            poll_res = _compute_poll_results(conn, r[0], fields) if r[3] == "poll" else None
-            out.append(_row_to_form(r, sub_count=counts.get(r[0], 0), poll_results=poll_res, include_staff=True))
+            fields = list(r["fields"]) if isinstance(r["fields"], list) else []
+            poll_res = _compute_poll_results(conn, r["id"], fields) if r["form_kind"] == "poll" else None
+            out.append(_row_to_form(r, sub_count=counts.get(r["id"], 0), poll_results=poll_res, include_staff=True))
         return out
 
 
@@ -723,7 +724,7 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
                 slug = f"{dated}-{n}" if "n" in locals() else dated
         if row is None:
             raise HTTPException(status_code=409, detail="Form slug already exists")
-    record_audit(user["username"], "form.create", "city_forms", row[0], f"Created form '{title}'")
+    record_audit(user["username"], "form.create", "city_forms", row["id"], f"Created form '{title}'")
     return _row_to_form(row, include_staff=True)
 
 
@@ -780,7 +781,7 @@ def delete_form(form_id: int, user: dict = Depends(require_permission("forms.man
         row = conn.execute("DELETE FROM city_forms WHERE id = %s RETURNING id, title", (form_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Form not found")
-    record_audit(user["username"], "form.delete", "city_forms", form_id, f"Deleted form #{form_id}: {row[1]}")
+    record_audit(user["username"], "form.delete", "city_forms", form_id, f"Deleted form #{form_id}: {row['title']}")
     return {"deleted": True, "id": form_id}
 
 
@@ -801,14 +802,14 @@ def list_form_submissions(
         rows = cut_page(response, rows, limit, offset)
     return [
         {
-            "id": r[0],
-            "form_id": r[1],
-            "submitter_name": r[2],
-            "submitter_email": r[3],
-            "responses": dict(r[4]) if isinstance(r[4], dict) else {},
-            "status": r[5],
-            "staff_notes": r[6],
-            "created_at": r[7].isoformat() if r[7] else None,
+            "id": r["id"],
+            "form_id": r["form_id"],
+            "submitter_name": r["submitter_name"],
+            "submitter_email": r["submitter_email"],
+            "responses": dict(r["responses"]) if isinstance(r["responses"], dict) else {},
+            "status": r["status"],
+            "staff_notes": r["staff_notes"],
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         }
         for r in rows
     ]
@@ -827,8 +828,8 @@ def update_submission(sub_id: int, body: SubmissionPatch, user: dict = Depends(r
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Submission not found")
-    record_audit(user["username"], "form.submission_update", "form_submission", str(sub_id), f"Updated submission #{sub_id} (status={row[1]})")
-    return {"id": row[0], "status": row[1], "staff_notes": row[2]}
+    record_audit(user["username"], "form.submission_update", "form_submission", str(sub_id), f"Updated submission #{sub_id} (status={row['status']})")
+    return {"id": row["id"], "status": row["status"], "staff_notes": row["staff_notes"]}
 
 
 @router.get("/{form_id}/submissions.csv")
@@ -837,7 +838,7 @@ def export_submissions_csv(form_id: int, user: dict = Depends(require_permission
         f_row = conn.execute("SELECT title, fields FROM city_forms WHERE id = %s", (form_id,)).fetchone()
         if not f_row:
             raise HTTPException(status_code=404, detail="Form not found")
-        fields = list(f_row[1]) if isinstance(f_row[1], list) else []
+        fields = list(f_row["fields"]) if isinstance(f_row["fields"], list) else []
         rows = conn.execute(
             "SELECT id, submitter_name, submitter_email, responses, status, created_at "
             "FROM city_form_submissions WHERE form_id = %s ORDER BY id DESC LIMIT 10000",
@@ -850,17 +851,17 @@ def export_submissions_csv(form_id: int, user: dict = Depends(require_permission
     w = safe_csv_writer(buf)
     w.writerow(["ID", "Submitted", "Name", "Email", "Status", *[f.get("label", f["key"]) for f in valid_fields]])
     for r in rows:
-        resp = r[3] if isinstance(r[3], dict) else {}
+        resp = r["responses"] if isinstance(r["responses"], dict) else {}
         vals = []
         for k in keys:
             vals.append(_format_response_value(resp.get(k, "")))
-        w.writerow([r[0], r[5].isoformat() if r[5] else "", r[1], r[2], r[4], *vals])
+        w.writerow([r["id"], r["created_at"].isoformat() if r["created_at"] else "", r["submitter_name"], r["submitter_email"], r["status"], *vals])
     record_audit(
         user["username"],
         "form.submissions_export",
         "city_forms",
         str(form_id),
-        f"Exported {len(rows)} submission(s) CSV for '{f_row[0]}'",
+        f"Exported {len(rows)} submission(s) CSV for '{f_row['title']}'",
     )
     return Response(
         content=buf.getvalue().encode("utf-8"),
@@ -884,14 +885,14 @@ def get_submission_pdf(sub_id: int, user: dict = Depends(require_permission("for
         ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Submission not found")
-    resp = dict(row[3]) if isinstance(row[3], dict) else {}
-    fields = list(row[8]) if isinstance(row[8], list) else []
+    resp = dict(row["responses"]) if isinstance(row["responses"], dict) else {}
+    fields = list(row["fields"]) if isinstance(row["fields"], list) else []
     label_map = {f["key"]: f.get("label") or f["key"] for f in fields if isinstance(f, dict) and f.get("key")}
 
     meta_rows = [
-        ("Submitter", row[1] or "Anonymous"),
-        ("Email", row[2] or "—"),
-        ("Submitted At", row[5].isoformat() if row[5] else "—"),
+        ("Submitter", row["submitter_name"] or "Anonymous"),
+        ("Email", row["submitter_email"] or "—"),
+        ("Submitted At", row["created_at"].isoformat() if row["created_at"] else "—"),
     ]
     ordered_keys = [k for k in label_map if k in resp] + [k for k in resp if k not in label_map]
     response_rows = []
@@ -907,19 +908,19 @@ def get_submission_pdf(sub_id: int, user: dict = Depends(require_permission("for
             txt = str(val or "—")
         response_rows.append((str(lbl), txt))
     body = (
-        f"<h1>{esc(row[6])}</h1>"
-        f'<p class="meta">Submission #{sub_id} · Status: <strong>{esc(row[4])}</strong></p>'
+        f"<h1>{esc(row['title'])}</h1>"
+        f'<p class="meta">Submission #{sub_id} · Status: <strong>{esc(row['status'])}</strong></p>'
         f"{kv_table_html(meta_rows, caption='Submission Details')}"
         "<h2>Submitted Responses</h2>"
         f"{kv_table_html(response_rows) if response_rows else '<p>No responses recorded.</p>'}"
     )
-    pdf_bytes = render_pdf_ua(f"{row[6]} — Submission #{sub_id}", body)
+    pdf_bytes = render_pdf_ua(f"{row['title']} — Submission #{sub_id}", body)
     record_audit(
         user["username"],
         "form.submission_pdf",
         "form_submission",
         str(sub_id),
-        f"Exported submission #{sub_id} PDF for '{row[6]}'",
+        f"Exported submission #{sub_id} PDF for '{row['title']}'",
     )
     return Response(
         content=pdf_bytes,
@@ -945,7 +946,9 @@ def form_submission_items(cur) -> list[dict]:
         LIMIT 20
         """
     )
-    for sub_id, fid, ftitle, sname, semail, created_at in cur.fetchall():
+    for r in cur.fetchall():
+        sub_id, fid, ftitle = r["id"], r["form_id"], r["title"]
+        sname, semail, created_at = r["submitter_name"], r["submitter_email"], r["created_at"]
         who = (sname or "").strip() or (semail or "").strip() or "resident"
         items.append({
             "key": f"form-sub-{sub_id}",

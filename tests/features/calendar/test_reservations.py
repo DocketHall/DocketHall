@@ -25,6 +25,7 @@ from unittest.mock import MagicMock, patch
 
 from app.city_calendar import programs as calendar_programs, routes as calendar_routes
 from fastapi import HTTPException
+from tests.support.rows import row
 
 
 class _FakeResult:
@@ -112,13 +113,17 @@ class ReservationsTests(unittest.TestCase):
             self.assertEqual(ctx.exception.status_code, 409)
 
     def test_public_reservation_conflict_omits_reservation_number(self):
-        conn_pub = _FakeConn([[(1, "RES-2026-0001-ABCD1234", "full_day", "", "")]])
+        conn_pub = _FakeConn([[row(
+            id=1, reservation_number="RES-2026-0001-ABCD1234", rental_mode="full_day", start_time="", end_time="",
+        )]])
         _, msg_pub = calendar_routes.find_reservation_conflict(
             conn_pub, 1, date(2026, 7, 4), "full_day", include_pending=True, include_number=False
         )
         self.assertNotIn("RES-2026-0001-ABCD1234", msg_pub)
 
-        conn_staff = _FakeConn([[(1, "RES-2026-0001-ABCD1234", "hourly", "10:00", "12:00")]])
+        conn_staff = _FakeConn([[row(
+            id=1, reservation_number="RES-2026-0001-ABCD1234", rental_mode="hourly", start_time="10:00", end_time="12:00",
+        )]])
         _, msg_staff = calendar_routes.find_reservation_conflict(
             conn_staff, 1, date(2026, 7, 4), "hourly", "11:00", "13:00", include_number=True
         )

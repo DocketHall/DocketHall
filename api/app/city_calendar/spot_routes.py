@@ -213,29 +213,29 @@ _PERIOD_COLS = (
 def _period_dict(conn, row, tz) -> dict:
     now = datetime.now(UTC)
     return {
-        "id": row[0],
-        "name": row[1],
-        "sales_open_at": _wall(row[2], tz),
-        "starts_at": _wall(row[3], tz),
-        "ends_at": _wall(row[4], tz),
-        "price_cents": row[5],
-        "hold_minutes": row[6],
-        "fields": row[7] or [],
-        "waiver_text": row[8],
-        "address_required": row[9],
-        "attachment_required": row[10],
-        "attachment_label": row[11],
-        "is_active": row[12],
-        "pay_later_days": row[13],
-        "pay_later_instructions": row[14],
-        "link_name": period_link_name(row[15], row[1]),
-        "on_sale": bool(row[12]) and row[2] <= now < row[4],
+        "id": row["id"],
+        "name": row["name"],
+        "sales_open_at": _wall(row["sales_open_at"], tz),
+        "starts_at": _wall(row["starts_at"], tz),
+        "ends_at": _wall(row["ends_at"], tz),
+        "price_cents": row["price_cents"],
+        "hold_minutes": row["hold_minutes"],
+        "fields": row["fields"] or [],
+        "waiver_text": row["waiver_text"],
+        "address_required": row["address_required"],
+        "attachment_required": row["attachment_required"],
+        "attachment_label": row["attachment_label"],
+        "is_active": row["is_active"],
+        "pay_later_days": row["pay_later_days"],
+        "pay_later_instructions": row["pay_later_instructions"],
+        "link_name": period_link_name(row["link_name"], row["name"]),
+        "on_sale": bool(row["is_active"]) and row["sales_open_at"] <= now < row["ends_at"],
         "map_ids": [
             r[0]
             for r in conn.execute(
                 "SELECT pm.map_id FROM spot_period_maps pm JOIN spot_maps m ON m.id = pm.map_id "
                 "WHERE pm.period_id = %s ORDER BY m.sort_order, m.name",
-                (row[0],),
+                (row["id"],),
             ).fetchall()
         ],
     }
@@ -262,11 +262,11 @@ def _map_dict(conn, map_id: int) -> dict:
         "WHERE map_id = %s ORDER BY row_num, col_num, id",
         (map_id,),
     ).fetchall():
-        spots.setdefault(s[1], []).append(
-            {"id": s[0], "label": s[2], "row": s[3], "col": s[4], "is_blocked": s[5]}
+        spots.setdefault(s["group_id"], []).append(
+            {"id": s["id"], "label": s["label"], "row": s["row_num"], "col": s["col_num"], "is_blocked": s["is_blocked"]}
         )
     groups = [
-        {"id": g[0], "label": g[1], "pos_row": g[2], "pos_col": g[3], "price_cents": g[4], "spots": spots.get(g[0], [])}
+        {"id": g["id"], "label": g["label"], "pos_row": g["pos_row"], "pos_col": g["pos_col"], "price_cents": g["price_cents"], "spots": spots.get(g["id"], [])}
         for g in conn.execute(
             "SELECT id, label, pos_row, pos_col, price_cents FROM spot_groups "
             "WHERE map_id = %s ORDER BY pos_row, pos_col, id",
@@ -274,21 +274,21 @@ def _map_dict(conn, map_id: int) -> dict:
         ).fetchall()
     ]
     return {
-        "id": m[0], "name": m[1], "description": m[2], "permit_type_id": m[3],
-        "is_active": m[4], "sort_order": m[5], "groups": groups,
-        "scene_above": m[6], "scene_below": m[7], "group_style": m[8],
+        "id": m["id"], "name": m["name"], "description": m["description"], "permit_type_id": m["permit_type_id"],
+        "is_active": m["is_active"], "sort_order": m["sort_order"], "groups": groups,
+        "scene_above": m["scene_above"], "scene_below": m["scene_below"], "group_style": m["group_style"],
     }
 
 
 def _bookings_for_order(conn, order_id: int) -> list[dict]:
     return [
         {
-            "id": r[0], "spot_id": r[1], "spot_label": r[2], "map_id": r[3], "map_name": r[4],
-            "price_cents": r[5], "status": r[6], "answers": r[7] or {}, "tag_number": r[8],
-            "permit_id": r[9], "refunded_cents": r[10],
+            "id": r["id"], "spot_id": r["spot_id"], "spot_label": r["label"], "map_id": r["map_id"], "map_name": r["name"],
+            "price_cents": r["price_cents"], "status": r["status"], "answers": r["answers"] or {}, "tag_number": r["tag_number"],
+            "permit_id": r["permit_id"], "refunded_cents": r["refunded_cents"],
         }
         for r in conn.execute(
-            "SELECT b.id, s.id, s.label, m.id, m.name, b.price_cents, b.status, b.answers, b.tag_number, "
+            "SELECT b.id, s.id AS spot_id, s.label, m.id AS map_id, m.name, b.price_cents, b.status, b.answers, b.tag_number, "
             "       b.permit_id, b.refunded_cents "
             "FROM spot_bookings b JOIN spots s ON s.id = b.spot_id JOIN spot_maps m ON m.id = s.map_id "
             "WHERE b.order_id = %s ORDER BY m.sort_order, m.name, s.id",
@@ -315,13 +315,13 @@ def _create_held_order(conn, body: HoldIn, period, *, hold_until: datetime, crea
     """Insert an order and hold its spots. Raises 409 when any spot is already taken."""
     spot_ids = sorted(set(body.spot_ids))
     rows = conn.execute(
-        "SELECT s.id, s.label, s.is_blocked, COALESCE(g.price_cents, %s), m.is_active "
+        "SELECT s.id, s.label, s.is_blocked, COALESCE(g.price_cents, %s) AS price_cents, m.is_active "
         "FROM spots s JOIN spot_groups g ON g.id = s.group_id JOIN spot_maps m ON m.id = s.map_id "
         "JOIN spot_period_maps pm ON pm.map_id = s.map_id AND pm.period_id = %s "
         "WHERE s.id = ANY(%s) ORDER BY s.id",
-        (period[5], period[0], spot_ids),
+        (period["price_cents"], period["id"], spot_ids),
     ).fetchall()
-    if len(rows) != len(spot_ids) or any(r[2] or not r[4] for r in rows):
+    if len(rows) != len(spot_ids) or any(r["is_blocked"] or not r["is_active"] for r in rows):
         raise HTTPException(status_code=409, detail="One of those spots is not available")
 
     expire_holds(conn)
@@ -332,17 +332,18 @@ def _create_held_order(conn, body: HoldIn, period, *, hold_until: datetime, crea
         "INSERT INTO spot_orders (order_number, period_id, buyer_name, buyer_email, buyer_phone, total_cents, "
         "hold_expires_at, created_by) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
         (
-            number, period[0], body.name.strip(), body.email.strip().lower(), body.phone.strip(),
-            sum(r[3] for r in rows), hold_until, created_by,
+            number, period["id"], body.name.strip(), body.email.strip().lower(), body.phone.strip(),
+            sum(r["price_cents"] for r in rows), hold_until, created_by,
         ),
     ).fetchone()[0]
-    for spot_id, label, _, price, _ in rows:
+    for db_row in rows:
+        spot_id, label, price = db_row["id"], db_row["label"], db_row["price_cents"]
         try:
             with conn.transaction():
                 conn.execute(
                     "INSERT INTO spot_bookings (order_id, spot_id, starts_at, ends_at, price_cents) "
                     "VALUES (%s, %s, %s, %s, %s)",
-                    (order_id, spot_id, period[3], period[4], price),
+                    (order_id, spot_id, period["starts_at"], period["ends_at"], price),
                 )
         except (ExclusionViolation, DeadlockDetected):
             raise HTTPException(status_code=409, detail=f"Spot {label} was just taken") from None
@@ -362,21 +363,21 @@ def _public_order(conn, number: str, *, lock: bool = False):
 
 def _public_order_dict(conn, row) -> dict:
     tz = city_timezone(conn)
-    period = _period_dict(conn, _get_period(conn, row[2]), tz)
+    period = _period_dict(conn, _get_period(conn, row["period_id"]), tz)
     return {
-        "id": row[0],
-        "order_number": row[1],
-        "status": row[3],
-        "payment_status": row[4],
-        "total_cents": row[5],
-        "hold_expires_at": row[6].isoformat() if row[6] else "",
-        "details_complete": row[7] is not None,
-        "buyer_name": row[8],
-        "pay_by": row[6].astimezone(tz).date().isoformat() if row[3] == "awaiting_payment" and row[6] else "",
+        "id": row["id"],
+        "order_number": row["order_number"],
+        "status": row["status"],
+        "payment_status": row["payment_status"],
+        "total_cents": row["total_cents"],
+        "hold_expires_at": row["hold_expires_at"].isoformat() if row["hold_expires_at"] else "",
+        "details_complete": row["details_completed_at"] is not None,
+        "buyer_name": row["buyer_name"],
+        "pay_by": row["hold_expires_at"].astimezone(tz).date().isoformat() if row["status"] == "awaiting_payment" and row["hold_expires_at"] else "",
         "period": period,
         "bookings": [
             {k: b[k] for k in ("id", "spot_id", "spot_label", "map_name", "price_cents", "status", "tag_number")}
-            for b in _bookings_for_order(conn, row[0])
+            for b in _bookings_for_order(conn, row["id"])
         ],
     }
 
@@ -397,7 +398,7 @@ def list_public_periods():
             ).fetchall()
         ]
         maps = {
-            r[0]: {"id": r[0], "name": r[1], "description": r[2]}
+            r["id"]: {"id": r["id"], "name": r["name"], "description": r["description"]}
             for r in conn.execute("SELECT id, name, description FROM spot_maps WHERE is_active").fetchall()
         }
     for p in periods:
@@ -414,7 +415,7 @@ def public_map(period_id: int, map_id: int):
             "SELECT 1 FROM spot_period_maps WHERE period_id = %s AND map_id = %s", (period_id, map_id)
         ).fetchone()
         layout = _map_dict(conn, map_id) if linked else None
-        if not layout or not layout["is_active"] or not period[12] or period[4] <= datetime.now(UTC):
+        if not layout or not layout["is_active"] or not period["is_active"] or period["ends_at"] <= datetime.now(UTC):
             raise HTTPException(status_code=404, detail="Map not found")
         taken = {
             r[0]
@@ -423,7 +424,7 @@ def public_map(period_id: int, map_id: int):
                 "JOIN spots s ON s.id = b.spot_id "
                 "WHERE s.map_id = %s AND tstzrange(b.starts_at, b.ends_at) && tstzrange(%s, %s) "
                 "AND (b.status = 'confirmed' OR (b.status = 'held' AND o.hold_expires_at >= now()))",
-                (map_id, period[3], period[4]),
+                (map_id, period["starts_at"], period["ends_at"]),
             ).fetchall()
         }
     groups = [
@@ -432,7 +433,7 @@ def public_map(period_id: int, map_id: int):
             "spots": [
                 {
                     "id": s["id"], "label": s["label"], "row": s["row"], "col": s["col"],
-                    "price_cents": g["price_cents"] or period[5],
+                    "price_cents": g["price_cents"] or period["price_cents"],
                     "state": "unavailable" if s["is_blocked"] else ("taken" if s["id"] in taken else "open"),
                 }
                 for s in g["spots"]
@@ -455,9 +456,9 @@ def hold_spots(body: HoldIn):
     with pool.connection() as conn, conn.transaction():
         period = _get_period(conn, body.period_id)
         now = datetime.now(UTC)
-        if not period[12] or not (period[2] <= now < period[4]):
+        if not period["is_active"] or not (period["sales_open_at"] <= now < period["ends_at"]):
             raise HTTPException(status_code=409, detail="These spots are not on sale right now")
-        if not card_payments and not period[13]:
+        if not card_payments and not period["pay_later_days"]:
             raise HTTPException(status_code=400, detail="Online reservations are not available. Please contact city hall.")
         expire_holds(conn)
         active = conn.execute(
@@ -466,7 +467,7 @@ def hold_spots(body: HoldIn):
         if active >= MAX_ACTIVE_HOLDS_PER_EMAIL:
             raise HTTPException(status_code=429, detail="Finish or release your other reservations first")
         order_id, number = _create_held_order(
-            conn, body, period, hold_until=now + timedelta(minutes=period[6]), created_by=""
+            conn, body, period, hold_until=now + timedelta(minutes=period["hold_minutes"]), created_by=""
         )
         return _public_order_dict(conn, _public_order(conn, number))
 
@@ -483,10 +484,10 @@ def release_order(order_number: str):  # audit-exempt: a buyer dropping their ow
     require_not_demo_mode("Releasing reservations")
     with pool.connection() as conn, conn.transaction():
         row = _public_order(conn, order_number, lock=True)
-        if row[3] not in UNPAID_STATES:
+        if row["status"] not in UNPAID_STATES:
             raise HTTPException(status_code=409, detail="Only an unpaid reservation can be released")
-        conn.execute("UPDATE spot_orders SET status = 'cancelled' WHERE id = %s", (row[0],))
-        conn.execute("UPDATE spot_bookings SET status = 'cancelled' WHERE order_id = %s", (row[0],))
+        conn.execute("UPDATE spot_orders SET status = 'cancelled' WHERE id = %s", (row["id"],))
+        conn.execute("UPDATE spot_bookings SET status = 'cancelled' WHERE order_id = %s", (row["id"],))
     return {"released": True}
 
 
@@ -523,26 +524,27 @@ def save_order_details(  # noqa: C901
         with pool.connection() as conn, conn.transaction():
             expire_holds(conn)
             row = _public_order(conn, order_number, lock=True)
-            if row[3] != "held":
+            if row["status"] != "held":
                 raise HTTPException(status_code=409, detail="This hold has ended. Please choose your spots again.")
-            period = _get_period(conn, row[2])
-            old_key, old_name = conn.execute(
-                "SELECT attachment_key, attachment_name FROM spot_orders WHERE id = %s", (row[0],)
+            period = _get_period(conn, row["period_id"])
+            found = conn.execute(
+                "SELECT attachment_key, attachment_name FROM spot_orders WHERE id = %s", (row["id"],)
             ).fetchone()
-            if period[9] and not address:
+            old_key, old_name = found["attachment_key"], found["attachment_name"]
+            if period["address_required"] and not address:
                 raise HTTPException(status_code=400, detail="Address is required")
-            if period[8].strip() and not accepted:
+            if period["waiver_text"].strip() and not accepted:
                 raise HTTPException(status_code=400, detail="Please accept the agreement to continue")
-            if period[10] and not key and not old_key:
-                raise HTTPException(status_code=400, detail=f"Please attach: {period[11] or 'the required document'}")
-            for booking in _bookings_for_order(conn, row[0]):
-                clean = _clean_answers(period[7] or [], answers.get(booking["id"], {}), spot_label=booking["spot_label"])
+            if period["attachment_required"] and not key and not old_key:
+                raise HTTPException(status_code=400, detail=f"Please attach: {period['attachment_label'] or 'the required document'}")
+            for booking in _bookings_for_order(conn, row["id"]):
+                clean = _clean_answers(period["fields"] or [], answers.get(booking["id"], {}), spot_label=booking["spot_label"])
                 conn.execute("UPDATE spot_bookings SET answers = %s WHERE id = %s", (Jsonb(clean), booking["id"]))
             conn.execute(
                 "UPDATE spot_orders SET buyer_address = %s, waiver_text = %s, "
                 "waiver_accepted_at = CASE WHEN %s THEN now() END, attachment_key = %s, attachment_name = %s, "
                 "details_completed_at = now() WHERE id = %s",
-                (address, period[8], accepted, key or old_key, name or old_name, row[0]),
+                (address, period["waiver_text"], accepted, key or old_key, name or old_name, row["id"]),
             )
             return _public_order_dict(conn, _public_order(conn, order_number)), old_key if key else ""
 
@@ -566,21 +568,21 @@ def promise_to_pay(order_number: str, request: Request):
     with pool.connection() as conn, conn.transaction():
         expire_holds(conn)
         row = _public_order(conn, order_number, lock=True)
-        if row[3] != "held":
+        if row["status"] != "held":
             raise HTTPException(status_code=409, detail="This hold has ended. Please choose your spots again.")
-        if row[7] is None:
+        if row["details_completed_at"] is None:
             raise HTTPException(status_code=400, detail="Complete the application details first")
-        period = _get_period(conn, row[2])
-        if not period[13]:
+        period = _get_period(conn, row["period_id"])
+        if not period["pay_later_days"]:
             raise HTTPException(status_code=400, detail="Paying later is not offered for these spots")
         tz = city_timezone(conn)
         # The whole of the last day counts, but never past the end of the period.
-        due = datetime.combine(city_today(conn) + timedelta(days=period[13]), time(23, 59), tzinfo=tz)
-        due = min(due, period[4])
+        due = datetime.combine(city_today(conn) + timedelta(days=period["pay_later_days"]), time(23, 59), tzinfo=tz)
+        due = min(due, period["ends_at"])
         conn.execute(
-            "UPDATE spot_orders SET status = 'awaiting_payment', hold_expires_at = %s WHERE id = %s", (due, row[0])
+            "UPDATE spot_orders SET status = 'awaiting_payment', hold_expires_at = %s WHERE id = %s", (due, row["id"])
         )
-        email = conn.execute("SELECT buyer_email FROM spot_orders WHERE id = %s", (row[0],)).fetchone()[0]
+        email = conn.execute("SELECT buyer_email FROM spot_orders WHERE id = %s", (row["id"],)).fetchone()[0]
         result = _public_order_dict(conn, _public_order(conn, order_number))
         spots = ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in result["bookings"])
         owed = f"${result['total_cents'] / 100:.2f}"
@@ -599,8 +601,8 @@ def promise_to_pay(order_number: str, request: Request):
                 [email],
                 f"[DocketHall] Pay by {due_day} to keep your spot: {result['order_number']}",
                 f"{spots}\nPlease pay {owed} by {due_day}, or the spot goes back on sale.\n\n"
-                f"{period[14]}\n\nReference number: {result['order_number']}",
-                link_path=f"/reserve/{period_link_name(period[15], period[1])}",
+                f"{period['pay_later_instructions']}\n\nReference number: {result['order_number']}",
+                link_path=f"/reserve/{period_link_name(period['link_name'], period['name'])}",
                 request=request,
                 conn=conn,
             )
@@ -623,7 +625,7 @@ def list_permit_type_choices(_: dict = Depends(require_permission("calendar.mana
         if not conn.execute("SELECT to_regclass('permit_types')").fetchone()[0]:
             return []
         rows = conn.execute("SELECT id, name FROM permit_types WHERE is_active ORDER BY name").fetchall()
-    return [{"id": r[0], "name": r[1]} for r in rows]
+    return [{"id": r["id"], "name": r["name"]} for r in rows]
 
 
 def _check_permit_type(conn, permit_type_id: int | None) -> None:
@@ -799,7 +801,7 @@ def _write_period(conn, body: PeriodIn, period_id: int | None) -> int:
         )
     if not link_name:
         current = _get_period(conn, period_id) if period_id is not None else None
-        link_name = period_link_name(current[15], current[1]) if current else new_link_name(conn, body.name)
+        link_name = period_link_name(current["link_name"], current["name"]) if current else new_link_name(conn, body.name)
     values = (
         body.name.strip(), opens, starts, ends, body.price_cents, body.hold_minutes,
         Jsonb([f.model_dump() for f in body.fields]), body.waiver_text, body.address_required,
@@ -822,7 +824,7 @@ def _write_period(conn, body: PeriodIn, period_id: int | None) -> int:
             "AND status IN ('held', 'awaiting_payment', 'confirmed') LIMIT 1",
             (period_id,),
         ).fetchone()
-        if sold and (old[3] != starts or old[4] != ends):
+        if sold and (old["starts_at"] != starts or old["ends_at"] != ends):
             raise HTTPException(status_code=409, detail="Dates cannot change once spots are reserved")
         conn.execute(f"UPDATE spot_periods SET ({columns}) = ({marks}) WHERE id = %s", (*values, period_id))
         conn.execute("DELETE FROM spot_period_maps WHERE period_id = %s", (period_id,))
@@ -889,7 +891,7 @@ def copy_period(period_id: int, user: dict = Depends(require_permission("calenda
 def delete_period(period_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting reservation periods")
     with pool.connection() as conn, conn.transaction():
-        name = _get_period(conn, period_id)[1]
+        name = _get_period(conn, period_id)["name"]
         expire_holds(conn)
         conn.execute(
             "DELETE FROM spot_orders WHERE period_id = %s AND payment_status = 'unpaid' "
@@ -908,12 +910,12 @@ def delete_period(period_id: int, user: dict = Depends(require_permission("calen
 
 def _staff_order_dict(conn, row) -> dict:
     return {
-        "id": row[0], "order_number": row[1], "period_id": row[2], "buyer_name": row[3], "buyer_email": row[4],
-        "buyer_phone": row[5], "buyer_address": row[6], "total_cents": row[7], "status": row[8],
-        "payment_status": row[9], "payment_method": row[10], "payment_ref": row[11],
-        "has_attachment": bool(row[12]), "attachment_name": row[13], "created_at": row[14].isoformat(),
-        "pay_by": row[15].astimezone(city_timezone(conn)).date().isoformat() if row[8] == "awaiting_payment" else "",
-        "bookings": _bookings_for_order(conn, row[0]),
+        "id": row["id"], "order_number": row["order_number"], "period_id": row["period_id"], "buyer_name": row["buyer_name"], "buyer_email": row["buyer_email"],
+        "buyer_phone": row["buyer_phone"], "buyer_address": row["buyer_address"], "total_cents": row["total_cents"], "status": row["status"],
+        "payment_status": row["payment_status"], "payment_method": row["payment_method"], "payment_ref": row["payment_ref"],
+        "has_attachment": bool(row["attachment_key"]), "attachment_name": row["attachment_name"], "created_at": row["created_at"].isoformat(),
+        "pay_by": row["hold_expires_at"].astimezone(city_timezone(conn)).date().isoformat() if row["status"] == "awaiting_payment" else "",
+        "bookings": _bookings_for_order(conn, row["id"]),
     }
 
 
@@ -963,12 +965,12 @@ def create_staff_order(body: StaffOrderIn, user: dict = Depends(require_permissi
             hold_until=datetime.now(UTC) + timedelta(minutes=5), created_by=user["username"],
         )
         for booking in _bookings_for_order(conn, order_id):
-            clean = _clean_answers(period[7] or [], body.answers.get(booking["spot_id"], {}), spot_label=booking["spot_label"])
+            clean = _clean_answers(period["fields"] or [], body.answers.get(booking["spot_id"], {}), spot_label=booking["spot_label"])
             conn.execute("UPDATE spot_bookings SET answers = %s WHERE id = %s", (Jsonb(clean), booking["id"]))
         conn.execute(
             "UPDATE spot_orders SET buyer_address = %s, waiver_text = %s, waiver_accepted_at = now(), "
             "details_completed_at = now() WHERE id = %s",
-            (body.address.strip(), period[8], order_id),
+            (body.address.strip(), period["waiver_text"], order_id),
         )
         if not confirm_order(
             conn, order_id, method=body.payment_method, reference=body.payment_ref.strip(), actor=user["username"]
@@ -1034,9 +1036,9 @@ def download_attachment(order_id: int, _: dict = Depends(require_permission("cal
         row = conn.execute(
             "SELECT attachment_key, attachment_name FROM spot_orders WHERE id = %s", (order_id,)
         ).fetchone()
-    if not row or not row[0]:
+    if not row or not row["attachment_key"]:
         raise HTTPException(status_code=404, detail="No attachment")
-    obj = get_object_or_404(_bucket(), row[0])
+    obj = get_object_or_404(_bucket(), row["attachment_key"])
     try:
         data = read_object_limited(obj, MAX_ATTACHMENT_BYTES)
     finally:
@@ -1045,7 +1047,7 @@ def download_attachment(order_id: int, _: dict = Depends(require_permission("cal
         content=data,
         media_type="application/octet-stream",
         headers={
-            "Content-Disposition": f"attachment; filename*=UTF-8''{urllib.parse.quote(row[1] or 'attachment')}",
+            "Content-Disposition": f"attachment; filename*=UTF-8''{urllib.parse.quote(row['attachment_name'] or 'attachment')}",
             "X-Content-Type-Options": "nosniff",
         },
     )
@@ -1093,7 +1095,9 @@ def cancel_booking(booking_id: int, body: CancelIn, user: dict = Depends(require
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Booking not found")
-        status, price, permit_id, order_id, pay_status, method, pay_ref = row
+        status, price, permit_id = row["status"], row["price_cents"], row["permit_id"]
+        order_id, pay_status, method = row["id"], row["payment_status"], row["payment_method"]
+        pay_ref = row["payment_ref"]
         if status != "confirmed":
             raise HTTPException(status_code=409, detail="Only a confirmed reservation can be cancelled")
         refunded, ref = 0, ""
@@ -1113,11 +1117,13 @@ def cancel_booking(booking_id: int, body: CancelIn, user: dict = Depends(require
         cancel_booking_permit(
             conn, permit_id, actor=user["username"], refund_cents=refunded, method=method, reference=ref
         )
-        left, total_refunded, total = conn.execute(
-            "SELECT COUNT(*) FILTER (WHERE b.status = 'confirmed'), SUM(b.refunded_cents), MAX(o.total_cents) "
+        found = conn.execute(
+            "SELECT COUNT(*) FILTER (WHERE b.status = 'confirmed') AS still_booked, SUM(b.refunded_cents) AS refunded, "
+            "MAX(o.total_cents) AS total_cents "
             "FROM spot_bookings b JOIN spot_orders o ON o.id = b.order_id WHERE o.id = %s",
             (order_id,),
         ).fetchone()
+        left, total_refunded, total = found["still_booked"], found["refunded"], found["total_cents"]
         if total_refunded:
             pay_status = "refunded" if total_refunded >= total else "partial_refund"
         conn.execute(

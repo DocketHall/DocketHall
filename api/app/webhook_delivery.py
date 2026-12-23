@@ -69,16 +69,16 @@ def is_allowed_scheme(url: str) -> bool:
 
 def row_to_delivery(r) -> dict:
     return {
-        "id": r[0],
-        "webhook_id": r[1],
-        "event_type": r[2],
-        "payload": r[3] if isinstance(r[3], dict) else {},
-        "status_code": r[4],
-        "response_body": r[5],
-        "success": bool(r[6]),
-        "error_message": r[7],
-        "delivered_at": r[8].isoformat() if r[8] else None,
-        "webhook_name": r[9] if len(r) > 9 else "",
+        "id": r["id"],
+        "webhook_id": r["webhook_id"],
+        "event_type": r["event_type"],
+        "payload": r["payload"] if isinstance(r["payload"], dict) else {},
+        "status_code": r["status_code"],
+        "response_body": r["response_body"],
+        "success": bool(r["success"]),
+        "error_message": r["error_message"],
+        "delivered_at": r["delivered_at"].isoformat() if r["delivered_at"] else None,
+        "webhook_name": r["webhook_name"] if "webhook_name" in r.keys() else "",  # noqa: SIM118
     }
 
 

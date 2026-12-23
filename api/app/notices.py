@@ -179,26 +179,26 @@ def _uploaded_attachment_url(notice_id: int) -> str:
 
 def _row_to_notice(r, public_only: bool = False) -> dict:
     out = {
-        "id": r[0],
-        "title": r[1],
-        "category": r[2],
-        "summary": r[3],
-        "body": r[4],
-        "department": r[5],
-        "contact_info": r[6],
-        "attachment_url": r[7],
-        "publish_at": r[8].isoformat() if r[8] else None,
-        "expires_at": r[9].isoformat() if r[9] else None,
-        "deadline_at": r[10].isoformat() if r[10] else None,
-        "is_pinned": bool(r[11]),
-        "is_published": bool(r[12]),
-        "created_at": r[14].isoformat() if r[14] else None,
-        "updated_at": r[15].isoformat() if r[15] else None,
-        "attachment_alt": r[16],
-        "attachment_filename": r[17],
+        "id": r["id"],
+        "title": r["title"],
+        "category": r["category"],
+        "summary": r["summary"],
+        "body": r["body"],
+        "department": r["department"],
+        "contact_info": r["contact_info"],
+        "attachment_url": r["attachment_url"],
+        "publish_at": r["publish_at"].isoformat() if r["publish_at"] else None,
+        "expires_at": r["expires_at"].isoformat() if r["expires_at"] else None,
+        "deadline_at": r["deadline_at"].isoformat() if r["deadline_at"] else None,
+        "is_pinned": bool(r["is_pinned"]),
+        "is_published": bool(r["is_published"]),
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
+        "attachment_alt": r["attachment_alt"],
+        "attachment_filename": r["attachment_filename"],
     }
     if not public_only:
-        out["created_by"] = r[13]
+        out["created_by"] = r["created_by"]
     return out
 
 
@@ -363,9 +363,9 @@ def update_notice(  # noqa: C901
         ).fetchone()
         if not prev:
             raise HTTPException(status_code=404, detail="Notice not found")
-        was_published = bool(prev[0])
+        was_published = bool(prev["is_published"])
         new_url = _validate_attachment_url(body.attachment_url) if body.attachment_url is not None else None
-        drop_file = bool(prev[2]) and new_url is not None and new_url != _uploaded_attachment_url(notice_id)
+        drop_file = bool(prev["attachment_key"]) and new_url is not None and new_url != _uploaded_attachment_url(notice_id)
         target_published = body.is_published if body.is_published is not None else was_published
         if target_published or clear_pub:
             next_sched = None
@@ -374,11 +374,11 @@ def update_notice(  # noqa: C901
         elif body.is_published is False:
             next_sched = None
         else:
-            next_sched = prev[1]
+            next_sched = prev["scheduled_publish_at"]
         # Checked when staff publish or schedule, not by the scheduler: a legal notice must still post on time.
-        publishing = (target_published and not was_published) or (next_sched is not None and next_sched != prev[1])
-        alt_now = body.attachment_alt if body.attachment_alt is not None else prev[4]
-        if publishing and not drop_file and prev[2] and _is_image_attachment(prev[3]) and is_placeholder_alt(alt_now):
+        publishing = (target_published and not was_published) or (next_sched is not None and next_sched != prev["scheduled_publish_at"])
+        alt_now = body.attachment_alt if body.attachment_alt is not None else prev["attachment_alt"]
+        if publishing and not drop_file and prev["attachment_key"] and _is_image_attachment(prev["attachment_filename"]) and is_placeholder_alt(alt_now):
             raise HTTPException(status_code=400, detail=_ALT_REQUIRED)
         row = conn.execute(
             sql.SQL(
@@ -429,17 +429,17 @@ def update_notice(  # noqa: C901
             raise HTTPException(status_code=404, detail="Notice not found")
         if drop_file:
             mark_companion_stale_if_changed(conn, "notice", notice_id, "removed")
-        if not was_published and row[12]:
+        if not was_published and row["is_published"]:
             send_notification_email(
                 "notices_published",
-                f"[DocketHall] {row[1]}",
-                f"A {row[2].replace('_', ' ')} was published: {row[1]}\n\n{row[3] or ''}",
+                f"[DocketHall] {row['title']}",
+                f"A {row['category'].replace('_', ' ')} was published: {row['title']}\n\n{row['summary'] or ''}",
                 link_path="/#notices",
                 request=request,
                 conn=conn,
             )
     if drop_file:
-        remove_storage_objects([prev[2]])
+        remove_storage_objects([prev["attachment_key"]])
     record_audit(user["username"], "notice.update", "city_notices", str(notice_id), f"Updated notice #{notice_id}")
     return _row_to_notice(row)
 
@@ -460,11 +460,11 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
             ).format(sql.SQL(_COLS))
         ).fetchall()
         for r in rows:
-            record_audit("system", "notice.scheduled_publish", "city_notices", str(r[0]), f"[{r[2]}] {r[1]}", conn=conn)
+            record_audit("system", "notice.scheduled_publish", "city_notices", str(r["id"]), f"[{r['category']}] {r['title']}", conn=conn)
             send_notification_email(
                 "notices_published",
-                f"[DocketHall] {r[1]}",
-                f"A scheduled {r[2].replace('_', ' ')} was published: {r[1]}\n\n{r[3] or ''}",
+                f"[DocketHall] {r['title']}",
+                f"A scheduled {r['category'].replace('_', ' ')} was published: {r['title']}\n\n{r['summary'] or ''}",
                 link_path="/#notices",
                 request=request,
                 conn=conn,
@@ -485,12 +485,12 @@ def delete_notice(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Notice not found")
-    if row[2]:
+    if row["attachment_key"]:
         try:
-            document_storage().remove_object(document_bucket(), row[2])
+            document_storage().remove_object(document_bucket(), row["attachment_key"])
         except Exception:
             logger.warning("Could not delete a stored attachment", exc_info=True)
-    record_audit(user["username"], "notice.delete", "city_notices", str(notice_id), f"Deleted notice #{notice_id}: {row[1]}")
+    record_audit(user["username"], "notice.delete", "city_notices", str(notice_id), f"Deleted notice #{notice_id}: {row['title']}")
     return {"deleted": True, "id": notice_id}
 
 
@@ -583,21 +583,21 @@ def download_notice_attachment(notice_id: int):
             "AND (expires_at IS NULL OR expires_at >= %s) AND NOT (category = ANY(%s))",
             (notice_id, city_today(conn), off_notice_categories()),
         ).fetchone()
-    if not row or not row[0]:
+    if not row or not row["attachment_key"]:
         raise HTTPException(status_code=404, detail="Attachment not found")
 
     with pool.connection() as conn:
         page = web_only_url(conn, "notice", notice_id)
     if page:
         return RedirectResponse(page, status_code=303, headers={"Cache-Control": "no-store"})
-    resp = storage.get_object_or_404(document_bucket(), row[0], detail="Attachment file not found in storage")
+    resp = storage.get_object_or_404(document_bucket(), row["attachment_key"], detail="Attachment file not found in storage")
     try:
         data = storage.read_object_limited(resp, _MAX_NOTICE_BYTES, detail="Attachment exceeds size limit")
     finally:
         resp.close()
         resp.release_conn()
 
-    raw_fname = os.path.basename(row[1] or f"notice-{notice_id}.pdf")
+    raw_fname = os.path.basename(row["attachment_filename"] or f"notice-{notice_id}.pdf")
     fname = re.sub(r"[^A-Za-z0-9._-]+", "_", raw_fname).strip("._") or f"notice-{notice_id}.pdf"
     is_pdf = fname.lower().endswith(".pdf")
     media, disp = safe_inline_media_type(data, "application/pdf" if is_pdf else "application/octet-stream")
@@ -648,17 +648,17 @@ def submit_notice_response(notice_id: int, body: NoticeResponseIn, request: Requ
         today = city_today(conn)
         n = conn.execute(
             "SELECT id, category, is_published, title, "
-            "(publish_at <= now()), (expires_at IS NULL OR expires_at >= %s), "
-            "(deadline_at IS NOT NULL AND deadline_at < %s) "
+            "(publish_at <= now()) AS is_due, (expires_at IS NULL OR expires_at >= %s) AS unexpired, "
+            "(deadline_at IS NOT NULL AND deadline_at < %s) AS deadline_passed "
             "FROM city_notices WHERE id = %s FOR UPDATE",
             (today, today, notice_id),
         ).fetchone()
-        if not n or not n[2] or not n[4] or not n[5]:
+        if not n or not n["is_published"] or not n["is_due"] or not n["unexpired"]:
             raise HTTPException(status_code=404, detail="Posting not found")
-        require_notice_category(n[1])
-        if n[6]:
+        require_notice_category(n["category"])
+        if n["deadline_passed"]:
             raise HTTPException(status_code=400, detail="The response deadline for this posting has passed")
-        if n[1] not in ("job", "bid"):
+        if n["category"] not in ("job", "bid"):
             raise HTTPException(status_code=400, detail="Responses are only enabled for job and bid postings")
         resp_cnt = conn.execute(
             "SELECT COUNT(*) FROM city_notice_responses WHERE notice_id = %s",
@@ -666,7 +666,7 @@ def submit_notice_response(notice_id: int, body: NoticeResponseIn, request: Requ
         ).fetchone()[0]
         if resp_cnt >= _MAX_RESPONSES_PER_NOTICE:
             raise HTTPException(status_code=409, detail="Response limit reached for this posting")
-        rtype = "job_application" if n[1] == "job" else "bid_planholder"
+        rtype = "job_application" if n["category"] == "job" else "bid_planholder"
         row = conn.execute(
             "INSERT INTO city_notice_responses "
             "(notice_id, response_type, applicant_name, applicant_email, applicant_phone, organization, cover_note) "
@@ -685,18 +685,18 @@ def submit_notice_response(notice_id: int, body: NoticeResponseIn, request: Requ
         if _should_send_notice_response_notification(notice_id):
             send_notification_email(
                 "notices_responses",
-                f"[DocketHall] New {'Job Application' if n[1] == 'job' else 'Bid Plan-Holder'}: {n[3]}",
+                f"[DocketHall] New {'Job Application' if n['category'] == 'job' else 'Bid Plan-Holder'}: {n['title']}",
                 f"Submitted by {name} ({body.applicant_email.strip() or body.applicant_phone.strip() or 'no contact'}).",
                 link_path=f"/app#notices-manage/{notice_id}",
                 request=request,
                 conn=conn,
             )
     return {
-        "id": row[0],
-        "notice_id": row[1],
-        "response_type": row[2],
-        "applicant_name": row[3],
-        "created_at": row[8].isoformat() if row[8] else None,
+        "id": row["id"],
+        "notice_id": row["notice_id"],
+        "response_type": row["response_type"],
+        "applicant_name": row["applicant_name"],
+        "created_at": row["created_at"].isoformat() if row["created_at"] else None,
     }
 
 
@@ -718,15 +718,15 @@ def list_notice_responses(
     return {
         "items": [
             {
-                "id": r[0],
-                "notice_id": r[1],
-                "response_type": r[2],
-                "applicant_name": r[3],
-                "applicant_email": r[4],
-                "applicant_phone": r[5],
-                "organization": r[6],
-                "cover_note": r[7],
-                "created_at": r[8].isoformat() if r[8] else None,
+                "id": r["id"],
+                "notice_id": r["notice_id"],
+                "response_type": r["response_type"],
+                "applicant_name": r["applicant_name"],
+                "applicant_email": r["applicant_email"],
+                "applicant_phone": r["applicant_phone"],
+                "organization": r["organization"],
+                "cover_note": r["cover_note"],
+                "created_at": r["created_at"].isoformat() if r["created_at"] else None,
             }
             for r in rows
         ]
@@ -758,7 +758,9 @@ def notice_response_items(cur) -> list[dict]:
         LIMIT 20
         """
     )
-    for rid, nid, ntitle, rtype, aname, created_at in cur.fetchall():
+    for r in cur.fetchall():
+        rid, nid, ntitle = r["id"], r["notice_id"], r["title"]
+        rtype, aname, created_at = r["response_type"], r["applicant_name"], r["created_at"]
         kind = "Job Application" if rtype == "job_application" else "Bid Plan-Holder"
         items.append({
             "key": f"notice-resp-{rid}",

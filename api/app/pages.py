@@ -138,31 +138,31 @@ router = APIRouter(prefix="/api/pages", tags=["pages"])
 
 def _row_to_page(r, public_only: bool = False) -> dict:
     out = {
-        "id": r[0],
-        "slug": r[1],
-        "title": r[2],
-        "summary": r[3],
-        "body": r[4],
-        "category": r[5],
-        "sort_order": r[6],
-        "is_public": bool(r[7]),
-        "created_at": r[9].isoformat() if r[9] else None,
-        "updated_at": r[10].isoformat() if r[10] else None,
+        "id": r["id"],
+        "slug": r["slug"],
+        "title": r["title"],
+        "summary": r["summary"],
+        "body": r["body"],
+        "category": r["category"],
+        "sort_order": r["sort_order"],
+        "is_public": bool(r["is_public"]),
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
     }
     if not public_only:
-        out["updated_by"] = r[8]
+        out["updated_by"] = r["updated_by"]
     return out
 
 
 def _row_to_link(r) -> dict:
     return {
-        "id": r[0],
-        "label": r[1],
-        "description": r[2],
-        "url": r[3],
-        "sort_order": r[4],
-        "is_public": bool(r[5]),
-        "created_at": r[6].isoformat() if r[6] else None,
+        "id": r["id"],
+        "label": r["label"],
+        "description": r["description"],
+        "url": r["url"],
+        "sort_order": r["sort_order"],
+        "is_public": bool(r["is_public"]),
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
     }
 
 
@@ -272,7 +272,7 @@ def create_page(body: PageIn, user: dict = Depends(require_permission("pages.man
                 slug = f"{dated}-{n}" if "n" in locals() else dated
         if row is None:
             raise HTTPException(status_code=409, detail="Page slug already exists")
-    record_audit(user["username"], "pages.create", "city_pages", str(row[0]), f"Created page '{title}'")
+    record_audit(user["username"], "pages.create", "city_pages", str(row["id"]), f"Created page '{title}'")
     return _row_to_page(row)
 
 
@@ -320,7 +320,7 @@ def delete_page(page_id: int, user: dict = Depends(require_permission("pages.man
         row = conn.execute("DELETE FROM city_pages WHERE id = %s RETURNING id, title", (page_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Page not found")
-    record_audit(user["username"], "pages.delete", "city_pages", str(page_id), f"Deleted page #{page_id}: {row[1]}")
+    record_audit(user["username"], "pages.delete", "city_pages", str(page_id), f"Deleted page #{page_id}: {row['title']}")
     return {"deleted": True, "id": page_id}
 
 
@@ -403,16 +403,16 @@ def _statement_template() -> dict[str, str]:
 
 def _upgrade_generated_statement(conn) -> bool:
     row = conn.execute("SELECT id, body FROM city_pages WHERE slug = 'accessibility-statement' FOR UPDATE").fetchone()
-    if not row or hashlib.sha256((row[1] or "").strip().encode()).hexdigest() not in _OLD_STATEMENT_HASHES:
+    if not row or hashlib.sha256((row["body"] or "").strip().encode()).hexdigest() not in _OLD_STATEMENT_HASHES:
         return False
     tpl = _statement_template()
     conn.execute(
         "UPDATE city_pages SET body = %s, summary = %s, updated_by = 'system:statement-update', updated_at = now() "
         "WHERE id = %s",
-        (tpl["body"], tpl["summary"], row[0]),
+        (tpl["body"], tpl["summary"], row["id"]),
     )
     record_audit(
-        "system", "pages.statement_updated", "city_pages", str(row[0]),
+        "system", "pages.statement_updated", "city_pages", str(row["id"]),
         "Replaced the unedited generated accessibility statement, which overstated conformance", conn=conn,
     )
     return True
@@ -482,15 +482,15 @@ def use_current_accessibility_statement(user: dict = Depends(require_permission(
             raise HTTPException(status_code=404, detail="There is no accessibility statement page yet")
         conn.execute(
             "UPDATE city_pages SET body = %s, summary = %s, updated_by = %s, updated_at = now() WHERE id = %s",
-            (tpl["body"], tpl["summary"], user["username"], row[0]),
+            (tpl["body"], tpl["summary"], user["username"], row["id"]),
         )
         # The replaced text is kept in the audit log so it can be recovered
         record_audit(
-            user["username"], "pages.statement_replaced", "city_pages", str(row[0]),
-            f"Replaced the accessibility statement with the current template. Previous text: {(row[1] or '')[:4000]}",
+            user["username"], "pages.statement_replaced", "city_pages", str(row["id"]),
+            f"Replaced the accessibility statement with the current template. Previous text: {(row['body'] or '')[:4000]}",
             conn=conn,
         )
-    return {"updated": True, "id": row[0]}
+    return {"updated": True, "id": row["id"]}
 
 
 @router.get("/quick-links")
@@ -535,7 +535,7 @@ def create_quick_link(body: QuickLinkIn, user: dict = Depends(require_permission
             "RETURNING id, label, description, url, sort_order, is_public, created_at",
             (label, body.description.strip(), url, body.sort_order, body.is_public),
         ).fetchone()
-    record_audit(user["username"], "pages.quick_link_create", "quick_link", str(row[0]), f"Created quick link '{label}'")
+    record_audit(user["username"], "pages.quick_link_create", "quick_link", str(row["id"]), f"Created quick link '{label}'")
     return _row_to_link(row)
 
 
@@ -569,7 +569,7 @@ def update_quick_link(link_id: int, body: QuickLinkPatch, user: dict = Depends(r
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Quick link not found")
-    record_audit(user["username"], "pages.quick_link_update", "quick_link", str(link_id), f"Updated quick link #{link_id}: {row[1]}")
+    record_audit(user["username"], "pages.quick_link_update", "quick_link", str(link_id), f"Updated quick link #{link_id}: {row['label']}")
     return _row_to_link(row)
 
 
@@ -580,5 +580,5 @@ def delete_quick_link(link_id: int, user: dict = Depends(require_permission("pag
         row = conn.execute("DELETE FROM city_quick_links WHERE id = %s RETURNING id, label", (link_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Quick link not found")
-    record_audit(user["username"], "pages.quick_link_delete", "quick_link", str(link_id), f"Deleted quick link #{link_id}: {row[1]}")
+    record_audit(user["username"], "pages.quick_link_delete", "quick_link", str(link_id), f"Deleted quick link #{link_id}: {row['label']}")
     return {"deleted": True, "id": link_id}
