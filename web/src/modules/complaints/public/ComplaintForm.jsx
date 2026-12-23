@@ -16,9 +16,9 @@
  */
 
 import React from 'react';
-import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
-import { EvidencePrivacy } from '../../modules/complaints/EvidenceUpload.jsx';
+import BusyButton from '../../../core/BusyButton.jsx';
+import FormError from '../../../core/FormError.jsx';
+import { EvidencePrivacy } from '../EvidenceUpload.jsx';
 
 function ComplainantFields({ filing }) {
   const {

@@ -16,9 +16,9 @@
  */
 
 import { useEffect, useState } from 'react';
-import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
-import { publicFetch } from '../../core/publicFetch.js';
-import { uploadEvidence } from '../../modules/complaints/EvidenceUpload.jsx';
+import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
+import { publicFetch } from '../../../core/publicFetch.js';
+import { uploadEvidence } from '../EvidenceUpload.jsx';
 
 /** A code complaint and its attachments. Kept by the tab, so switching views keeps what was typed. */
 export function useComplaintFiling(me, reload) {
