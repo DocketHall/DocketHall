@@ -15,6 +15,7 @@
 
 """Unified 'My Account' summary & self-service profile endpoints."""
 
+from collections import Counter
 from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -28,15 +29,15 @@ from .auth.config import require_not_demo_mode
 from .auth.session_queries import drop_verification_tokens
 from .user_queries import drop_reset_tokens
 from .blog_utils import validate_optional_email
-from .civic_time import city_today
 from .crypto import decrypt_secret
 from .db import pool
-from .money import format_cents, parse_fee_cents
+from .module_parts import AccountPage
+from .money import parse_fee_cents
+from .payments.my_bills import bills_for_email
 from .stripe_api import get_external_payment_url
-from .registry import is_feature_enabled, get_enabled_module_ids, get_enabled_modules
+from .registry import get_enabled_module_ids, get_enabled_modules, modules_shown
 from .mail import get_app_base_url
 from . import mail, rate_limit, tenancy
-from .rows import Conn
 
 router = APIRouter(prefix="/api/my-account", tags=["my-account"])
 
@@ -160,159 +161,12 @@ def request_my_email_verification(request: Request, user: dict = Depends(require
     return {"ok": True, "already_verified": False, "message": f"Verification link sent to {cur_email}."}
 
 
-def _account_permits(conn: Conn, uid: int, page: tuple[int, int]) -> list[dict]:
-    """The person's own permit applications."""
-    p_rows = conn.execute(
-        "SELECT id, permit_number, permit_type_name, permit_use_name, property_address, "
-        "status, fee_amount, payment_status, created_at, updated_at "
-        "FROM permits WHERE applicant_user_id = %s ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
-        (uid, *page),
-    ).fetchall()
-    return [
-        {
-            "id": r["id"],
-            "permit_number": r["permit_number"],
-            "permit_type_name": r["permit_type_name"],
-            "permit_use_name": r["permit_use_name"],
-            "property_address": r["property_address"],
-            "status": r["status"],
-            "fee_amount": r["fee_amount"] or "",
-            "payment_status": r["payment_status"] or "unpaid",
-            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
-            "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
-        }
-        for r in p_rows
-    ]
-
-
-def _account_inspections(conn: Conn, uid: int, page: tuple[int, int]) -> list[dict]:
-    """Inspections on the person's own permits."""
-    i_rows = conn.execute(
-        "SELECT i.id, i.permit_id, p.permit_number, p.property_address, i.inspection_type, "
-        "i.scheduled_date, i.requested_window, i.result, i.inspector "
-        "FROM permit_inspections i JOIN permits p ON p.id = i.permit_id "
-        "WHERE p.applicant_user_id = %s "
-        "ORDER BY (i.scheduled_date = ''), i.scheduled_date DESC, i.id DESC LIMIT %s OFFSET %s",
-        (uid, *page),
-    ).fetchall()
-    return [
-        {
-            "id": r["id"],
-            "permit_id": r["permit_id"],
-            "permit_number": r["permit_number"],
-            "property_address": r["property_address"] or "",
-            "inspection_type": r["inspection_type"],
-            "scheduled_date": r["scheduled_date"] or "",
-            "scheduled_time": r["requested_window"] or "",
-            "status": r["result"] or "scheduled",
-            "inspector_name": r["inspector"] or "",
-        }
-        for r in i_rows
-    ]
-
-
-def _account_complaints(conn: Conn, uid: int, page: tuple[int, int]) -> list[dict]:
-    """Complaints the person filed while signed in."""
-    c_rows = conn.execute(
-        "SELECT id, complaint_number, ordinance_section, subject_property_address, status, created_at, updated_at "
-        "FROM complaints WHERE complainant_user_id = %s ORDER BY id DESC LIMIT %s OFFSET %s",
-        (uid, *page),
-    ).fetchall()
-    return [
-        {
-            "id": r["id"],
-            "complaint_number": r["complaint_number"],
-            "category": r["ordinance_section"] or "",
-            "property_address": r["subject_property_address"] or "",
-            "status": r["status"],
-            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
-            "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
-        }
-        for r in c_rows
-    ]
-
-
-def _account_reservations(conn: Conn, email: str, page: tuple[int, int]) -> list[dict]:
-    """Facility reservations requested with this address."""
-    r_rows = conn.execute(
-        "SELECT id, reservation_number, facility_name, event_date, rental_mode, "
-        "start_time, end_time, event_title, fee_amount, payment_status, status, created_at "
-        "FROM facility_reservations WHERE LOWER(requester_email) = LOWER(%s) "
-        "ORDER BY event_date DESC, id DESC LIMIT %s OFFSET %s",
-        (email, *page),
-    ).fetchall()
-    return [
-        {
-            "id": r["id"],
-            "reservation_number": r["reservation_number"],
-            "facility_name": r["facility_name"],
-            "event_date": r["event_date"].isoformat() if hasattr(r["event_date"], "isoformat") else str(r["event_date"]),
-            "rental_mode": r["rental_mode"] or "full_day",
-            "start_time": r["start_time"] or "",
-            "end_time": r["end_time"] or "",
-            "event_title": r["event_title"] or "",
-            "fee_amount": r["fee_amount"] or "",
-            "payment_status": r["payment_status"] or "unpaid",
-            "status": r["status"],
-            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
-        }
-        for r in r_rows
-    ]
-
-
-def _account_records_requests(conn: Conn, email: str, page: tuple[int, int]) -> list[dict]:
-    """Records requests made with this address."""
-    rr_rows = conn.execute(
-        "SELECT id, request_number, subject, department, status, due_date, "
-        "fee_estimate, fulfillment_filename, created_at, updated_at "
-        "FROM public_records_requests WHERE LOWER(requester_email) = LOWER(%s) "
-        "ORDER BY id DESC LIMIT %s OFFSET %s",
-        (email, *page),
-    ).fetchall()
-    return [
-        {
-            "id": r["id"],
-            "request_number": r["request_number"],
-            "subject": r["subject"],
-            "department": r["department"],
-            "status": r["status"],
-            "due_date": r["due_date"] or "",
-            "fee_estimate": r["fee_estimate"] or "",
-            "fulfillment_filename": r["fulfillment_filename"] or "",
-            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
-            "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
-        }
-        for r in rr_rows
-    ]
-
-
-def _account_form_submissions(conn: Conn, email: str, page: tuple[int, int]) -> list[dict]:
-    """Forms submitted with this address."""
-    f_rows = conn.execute(
-        "SELECT s.id, s.form_id, f.title, f.form_kind, s.status, s.created_at "
-        "FROM city_form_submissions s JOIN city_forms f ON f.id = s.form_id "
-        "WHERE LOWER(s.submitter_email) = LOWER(%s) ORDER BY s.id DESC LIMIT %s OFFSET %s",
-        (email, *page),
-    ).fetchall()
-    return [
-        {
-            "id": r["id"],
-            "form_id": r["form_id"],
-            "form_title": r["title"],
-            "form_kind": r["form_kind"],
-            "status": r["status"],
-            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
-        }
-        for r in f_rows
-    ]
-
-
-def _account_subscriptions(conn: Conn, email: str, page: tuple[int, int]) -> list[dict]:
+def _account_subscriptions(page: AccountPage) -> list[dict]:
     """Active email subscriptions."""
-    sub_rows = conn.execute(
+    sub_rows = page.conn.execute(
         "SELECT topic, created_at FROM public_subscriptions "
         "WHERE LOWER(email) = LOWER(%s) AND is_active = TRUE ORDER BY topic, id LIMIT %s OFFSET %s",
-        (email, *page),
+        (page.email, page.limit, page.offset),
     ).fetchall()
     return [
         {"topic": r["topic"], "created_at": r["created_at"].isoformat() if r["created_at"] else None}
@@ -320,111 +174,35 @@ def _account_subscriptions(conn: Conn, email: str, page: tuple[int, int]) -> lis
     ]
 
 
-def _account_bills(conn: Conn, email: str, enabled: set[str], page: tuple[int, int]) -> list[dict]:
-    """Bills for this address, from the modules that are on."""
-    allowed_bill_types = [
-        bt
-        for bt, mod in (("utility", "utilities"), ("citation", "citations"), ("license", "licensing"))
-        if mod in enabled
-    ] + ["misc"]
-    b_rows = conn.execute(
-        "SELECT id, reference_number, bill_type, account_number, service_address, "
-        "description, amount_due_cents, due_date, payment_status, created_at, amount_paid_cents "
-        "FROM municipal_bills WHERE LOWER(payer_email) = LOWER(%s) AND bill_type = ANY(%s) "
-        "ORDER BY (payment_status IN ('unpaid', 'partial')) DESC, id DESC LIMIT %s OFFSET %s",
-        (email, allowed_bill_types, *page),
-    ).fetchall()
-    return [
-        {
-            "id": r["id"],
-            "reference_number": r["reference_number"],
-            "bill_type": r["bill_type"],
-            "account_number": r["account_number"] or "",
-            "service_address": r["service_address"] or "",
-            "description": r["description"] or "",
-            "amount_due": format_cents(r["amount_due_cents"]),
-            "due_date": r["due_date"] or "",
-            "payment_status": r["payment_status"] or "unpaid",
-            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
-            "amount_paid": format_cents(r["amount_paid_cents"]),
-            "balance_due": _balance_due(r["amount_due_cents"], r["amount_paid_cents"]) if r["payment_status"] in ("unpaid", "partial") else "",
-        }
-        for r in b_rows
-    ]
-
-
-def _account_lists(
-    conn: Conn, uid: int, email: str, enabled: set[str], page: tuple[int, int],
-) -> dict[str, list[dict]]:
+def _account_lists(page: AccountPage) -> dict[str, list[dict]]:
     """Every list on the page. Those matched by address stay empty until the address is verified."""
-    names = (
-        "permits", "inspections", "complaints", "reservations",
-        "records_requests", "form_submissions", "subscriptions", "bills",
-    )
-    lists: dict[str, list[dict]] = {name: [] for name in names}
-    if "permits" in enabled:
-        lists["permits"] = _account_permits(conn, uid, page)
-        lists["inspections"] = _account_inspections(conn, uid, page)
-    if "complaints" in enabled:
-        lists["complaints"] = _account_complaints(conn, uid, page)
-    if not email:
-        return lists
-    if is_feature_enabled("reservations", "reservations"):
-        lists["reservations"] = _account_reservations(conn, email, page)
-    if "records" in enabled and is_feature_enabled("records", "foia_requests"):
-        lists["records_requests"] = _account_records_requests(conn, email, page)
-    if "communications" in enabled:
-        lists["form_submissions"] = _account_form_submissions(conn, email, page)
-    lists["subscriptions"] = _account_subscriptions(conn, email, page)
-    lists["bills"] = _account_bills(conn, email, enabled, page)
+    enabled = set(get_enabled_module_ids())
+    lists = {
+        name: read(page) if module.id in enabled else []
+        for module in modules_shown() for name, read in module.account_lists.items()
+    }
+    lists["subscriptions"] = _account_subscriptions(page) if page.email else []
+    lists["bills"] = bills_for_email(page, enabled) if page.email else []
     return lists
 
 
 def _account_counts(lists: dict[str, list[dict]]) -> dict[str, int]:
     """The totals shown above the lists."""
-    permits, inspections, complaints = lists["permits"], lists["inspections"], lists["complaints"]
-    reservations, bills = lists["reservations"], lists["bills"]
-    today_str = city_today().isoformat()
-    open_permits = sum(1 for p in permits if p["status"] not in ("closed", "denied", "withdrawn", "expired"))
-    unpaid_permits = [
-        p for p in permits
-        if p["payment_status"] == "unpaid"
-        and p["status"] not in ("denied", "withdrawn", "expired", "cancelled", "revoked", "closed")
-        and parse_fee_cents(p["fee_amount"]) > 0
-    ]
-    unpaid_reservations = [
-        r for r in reservations
-        if r["payment_status"] == "unpaid"
-        and r["status"] in ("approved", "confirmed")
-        and parse_fee_cents(r["fee_amount"]) > 0
-    ]
-    unpaid_bills = [b for b in bills if parse_fee_cents(b["balance_due"]) > 0]
-    open_complaints = sum(1 for c in complaints if c["status"] not in ("closed", "resolved", "dismissed"))
-    upcoming_inspections = sum(
-        1 for i in inspections
-        if i["status"] in ("scheduled", "pending") and (not i["scheduled_date"] or i["scheduled_date"] >= today_str)
-    )
-    return {
-        "open_permits": open_permits,
-        "total_permits": len(permits),
-        "unpaid_items": len(unpaid_permits) + len(unpaid_reservations) + len(unpaid_bills),
-        "upcoming_inspections": upcoming_inspections,
-        "open_complaints": open_complaints,
-        "total_complaints": len(complaints),
-        "reservations": len(reservations),
-        "records_requests": len(lists["records_requests"]),
-        "form_submissions": len(lists["form_submissions"]),
+    counts = Counter({
+        "unpaid_items": sum(1 for b in lists["bills"] if parse_fee_cents(b["balance_due"]) > 0),
         "subscriptions": len(lists["subscriptions"]),
-        "bills": len(bills),
-    }
+        "bills": len(lists["bills"]),
+    })
+    for module in modules_shown():
+        if module.account_counts:
+            counts.update(module.account_counts(lists))
+    return dict(counts)
 
 
 @router.get("/summary")
 def get_my_account_summary(
     response: Response, limit: Limit = 50, offset: Offset = 0, user: dict = Depends(require_authenticated),
 ):
-    enabled = set(get_enabled_module_ids())
-    uid = user["id"]
     can_match_email = bool(user.get("email_verified"))
     raw_user_email = (user.get("email") or "").strip()
     email = raw_user_email if can_match_email else ""
@@ -435,9 +213,9 @@ def get_my_account_summary(
         ).fetchone()
         stripe_enabled = bool(stripe_row and stripe_row["enabled"] and decrypt_secret(stripe_row["api_key"] or "").strip())
         external_payment_url = get_external_payment_url(conn)
-        lists = _account_lists(conn, uid, email, enabled, (limit + 1, offset))
+        lists = _account_lists(AccountPage(conn, user, email, limit + 1, offset))
         # The totals are of the newest rows, whichever page was asked for.
-        newest = _account_lists(conn, uid, email, enabled, (limit, 0)) if offset else None
+        newest = _account_lists(AccountPage(conn, user, email, limit, 0)) if offset else None
         module_lists = [
             {"id": m.id, "label": m.name, "items": [asdict(item) for item in m.account_items(conn, user)[:limit]]}
             for m in get_enabled_modules() if m.account_items
@@ -454,14 +232,10 @@ def get_my_account_summary(
             "first_name": user.get("first_name") or "",
             "last_name": user.get("last_name") or "",
         },
-        "enabled_modules": sorted(enabled),
+        "enabled_modules": sorted(get_enabled_module_ids()),
         "stripe_enabled": stripe_enabled,
         "external_payment_url": external_payment_url,
         "counts": _account_counts(newest or lists),
         "module_lists": module_lists,
         **lists,
     }
-
-
-def _balance_due(due_cents: int | None, paid_cents: int | None) -> str:
-    return format_cents(max(0, (due_cents or 0) - (paid_cents or 0)))

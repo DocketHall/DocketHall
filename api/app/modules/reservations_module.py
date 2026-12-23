@@ -17,6 +17,7 @@
 from ..city_calendar import routes as calendar_routes
 from ..city_calendar.online_payments import CALENDAR_PAYMENTS
 from ..registry import CivicModule
+from . import reservations_parts as parts
 
 RESERVATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -88,4 +89,10 @@ MODULE = CivicModule(
     ],
     backup_tables=RESERVATIONS_BACKUP_TABLES,
     payables=CALENDAR_PAYMENTS,
+    account_lists={"reservations": parts.account_reservations},
+    account_counts=parts.account_counts,
+    webhook_events={"program.registered": "Parks & Rec Program Registration"},
+    action_items=parts.action_items,
+    action_item_keys=("reservation-", "program-reg-"),
+    own_events=("calendar_reservation_", "program."),
 )

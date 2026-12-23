@@ -25,8 +25,7 @@ from ..payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_o
 from ..registry import is_module_enabled, is_public_card_enabled
 from ..rows import Conn, Row
 from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
-
-_BILL_TYPE_MODULES = {"utility": "utilities", "citation": "citations", "license": "licensing"}
+from .bill_queries import BILL_TYPE_MODULES
 
 
 def _mark_bill_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
@@ -126,7 +125,7 @@ def _bill_charge(conn: Conn, item_id: int, reference_number: str, user: dict | N
     ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Bill or citation not found")
-    bill_mod = _BILL_TYPE_MODULES.get(row["bill_type"])
+    bill_mod = BILL_TYPE_MODULES.get(row["bill_type"])
     if bill_mod and not is_module_enabled(bill_mod):
         raise HTTPException(status_code=404, detail=f'Module "{bill_mod}" is disabled')
     _require_bill_payer(user, row, reference_number)

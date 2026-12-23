@@ -15,7 +15,31 @@
 
 """Small helpers for the features that add action items to the notification bell."""
 from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
 from .rows import Cursor
+
+
+@dataclass(frozen=True)
+class Bell:
+    """Who is looking at the bell, for ``CivicModule.action_items``."""
+
+    cur: Cursor
+    user: dict
+    user_title: str
+    is_resident: bool
+    # Given an event and a permission: whether this person has it and the city's alert settings show them the event.
+    shows: Callable[[str, str], bool]
+
+    @property
+    def uid(self) -> int:
+        return int(self.user["id"])
+
+    @property
+    def username(self) -> str:
+        return (self.user.get("username") or "").strip()
 
 
 def table_exists(cur: Cursor, table_name: str) -> bool:

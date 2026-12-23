@@ -15,7 +15,9 @@
 
 """Website & Communications module (Blog, Notices/Bids/Jobs, Directory/FAQs, City Pages, Forms/Polls)."""
 from .. import blog, directory, forms, notices, pages
+from ..module_parts import AlertTopic
 from ..registry import CivicModule, StoredPdfKind
+from . import communications_parts as parts
 
 COMMUNICATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -191,4 +193,16 @@ MODULE = CivicModule(
         },
     ],
     backup_tables=COMMUNICATIONS_BACKUP_TABLES,
+    search=parts.search,
+    public_figures=parts.public_figures,
+    alert_topics=[
+        AlertTopic("notices", "News, Notices & Bids", "Get notified when city news, public notices, RFPs/bids, or job postings are published.", "notices.manage"),
+        AlertTopic("blog", "City Blog & Community Articles", "Get notified when new blog articles and community updates are published.", "blog.manage"),
+    ],
+    account_lists={"form_submissions": parts.account_submissions},
+    account_counts=parts.account_counts,
+    action_items=parts.action_items,
+    action_item_keys=("form-sub-", "blog-comment-", "notice-resp-"),
+    alert_groups=("notices", "forms", "blog"),
+    own_events=("notices_", "blog_"),
 )

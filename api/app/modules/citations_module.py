@@ -15,6 +15,7 @@
 
 """Municipal Citations module definition."""
 from ..registry import CivicModule
+from . import citations_parts as parts
 
 CITATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = []
 
@@ -48,4 +49,7 @@ MODULE = CivicModule(
         },
     ],
     backup_tables=CITATIONS_BACKUP_TABLES,
+    action_items=parts.action_items,
+    action_item_keys=("citation-contested-",),
+    alert_groups=("citations",),
 )

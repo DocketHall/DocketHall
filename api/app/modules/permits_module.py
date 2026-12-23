@@ -17,6 +17,7 @@
 from .. import permits
 from ..permits.online_payments import PERMIT_PAYMENTS
 from ..registry import CivicModule
+from . import permits_parts as parts
 
 PERMITS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -200,4 +201,16 @@ MODULE = CivicModule(
         },
     ],
     backup_tables=PERMITS_BACKUP_TABLES,
+    search=parts.search,
+    public_figures=parts.public_figures,
+    performance=parts.PERFORMANCE,
+    account_lists={"permits": parts.account_permits, "inspections": parts.account_inspections},
+    account_counts=parts.account_counts,
+    webhook_events={"permit.created": "Permit Application Submitted", "permit.status_changed": "Permit Status Updated / Issued"},
+    action_items=parts.action_items,
+    action_item_keys=(
+        "permit-pay-", "permit-info-", "permit-status-", "permit-res-msg-", "permit-step-", "permit-submitted-",
+        "permit-as-built-", "permit-msg-",
+    ),
+    alert_groups=("permits",),
 )

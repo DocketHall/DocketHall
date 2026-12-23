@@ -35,6 +35,7 @@ from .db import pool
 from . import external_search, outbox
 from .webhook_delivery import send_delivery, row_to_delivery
 from .tenancy import get_current_tenant_slug
+from .registry import module_of_event, modules_shown
 from .rows import Conn, returned_row
 
 logger = logging.getLogger(__name__)
@@ -69,17 +70,12 @@ CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_hook
     ON outbound_webhook_deliveries(webhook_id, delivered_at DESC);
 """
 
-WEBHOOK_EVENTS: list[dict[str, str]] = [
-    {"key": "permit.created", "label": "Permit Application Submitted"},
-    {"key": "permit.status_changed", "label": "Permit Status Updated / Issued"},
-    {"key": "complaint.created", "label": "311 / Code Complaint Filed"},
-    {"key": "work_order.created", "label": "Public Works Order Created"},
-    {"key": "work_order.completed", "label": "Public Works Order Completed"},
-    {"key": "agenda.finalized", "label": "Agenda Finalized / Published"},
-    {"key": "program.registered", "label": "Parks & Rec Program Registration"},
-    {"key": "payment.succeeded", "label": "Online Payment Received"},
-]
-_VALID_WEBHOOK_EVENTS: frozenset[str] = frozenset({"*"} | {e["key"] for e in WEBHOOK_EVENTS})
+
+def _webhook_events() -> list[dict[str, str]]:
+    of_modules = {key: label for m in modules_shown() for key, label in m.webhook_events.items()}
+    return [{"key": key, "label": label} for key, label in (of_modules | {"payment.succeeded": "Online Payment Received"}).items()]
+
+
 _MAX_WEBHOOKS_PER_TENANT = 25
 
 
@@ -91,7 +87,8 @@ def _validate_webhook_events(raw_events: list[str] | None, *, default_wildcard: 
         raise HTTPException(status_code=400, detail="At least one valid webhook event is required")
     if len(cleaned) > 20:
         raise HTTPException(status_code=400, detail="Too many webhook events (max 20)")
-    invalid = [e for e in cleaned if e not in _VALID_WEBHOOK_EVENTS]
+    known = {"*", *(e["key"] for e in _webhook_events())}
+    invalid = [e for e in cleaned if e not in known]
     if invalid:
         raise HTTPException(status_code=400, detail=f"Invalid webhook event(s): {', '.join(invalid[:5])}")
     return cleaned
@@ -154,10 +151,6 @@ def dispatch_webhook_event(event_type: str, data: dict, *, conn: Conn | None = N
         logger.warning("Could not queue webhook event %s", event_type, exc_info=True)
 
 
-# Events whose module is certain. A waiting message is not sent once its module is off.
-_EVENT_MODULES = {"agenda": "agendas", "complaint": "complaints", "work_order": "complaints", "program": "reservations"}
-
-
 def _queue_event(conn: Conn, event_type: str, data: dict) -> None:
     rows = conn.execute("SELECT id, name, events FROM outbound_webhooks WHERE enabled = TRUE").fetchall()
     envelope = {
@@ -177,7 +170,7 @@ def _queue_event(conn: Conn, event_type: str, data: dict) -> None:
                 label=event_type,
                 recipient=name,
                 subject=event_type,
-                module_id=_EVENT_MODULES.get(event_type.split(".")[0], ""),
+                module_id=module_of_event(event_type),
             )
 
 
@@ -206,7 +199,7 @@ def list_webhooks(user: dict = Depends(require_admin)):
         return {
             "managed": True,
             "webhook_count": int(cnt or 0),
-            "events": WEBHOOK_EVENTS,
+            "events": _webhook_events(),
             "webhooks": [],
             "recent_deliveries": [],
         }
@@ -223,7 +216,7 @@ def list_webhooks(user: dict = Depends(require_admin)):
             "ORDER BY d.id DESC LIMIT 30"
         ).fetchall()
     return {
-        "events": WEBHOOK_EVENTS,
+        "events": _webhook_events(),
         "webhooks": [_row_to_webhook(r) for r in hooks],
         "recent_deliveries": [row_to_delivery(r) for r in deliveries],
     }

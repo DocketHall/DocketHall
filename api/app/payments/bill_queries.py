@@ -21,6 +21,9 @@ from collections.abc import Callable
 from ..writes import insert_row, insert_row_if_new, update_row
 from ..rows import Conn, Row, require_row
 
+# The other bills, "misc", need no module.
+BILL_TYPE_MODULES = {"utility": "utilities", "citation": "citations", "license": "licensing"}
+
 
 def insert_bill(conn: Conn, values: dict, returning: str = "id") -> Row:
     return insert_row(conn, "municipal_bills", values, returning)

@@ -18,7 +18,7 @@ import json
 import logging
 import re
 import urllib.request
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 from urllib.parse import urlparse
@@ -39,7 +39,7 @@ from .webhooks import router as _webhooks_router
 from .webhooks import WEBHOOK_SCHEMA
 from .auth import config as auth_config
 from . import migrations
-from .registry import get_enabled_modules
+from .registry import modules_shown
 from .rows import Conn
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
@@ -357,7 +357,17 @@ def delete_google_cloud_config(
 
 
 # ------------------------------------------------------------------ Outgoing SMTP & Per-Module Notification Routing
-_VALID_NOTIFICATION_MODULES = {"agendas", "permits", "complaints", "calendar", "notices", "forms", "records", "blog", "citations", "sla"}
+# Staff also choose who hears about late work (sla.py), which is not a module.
+_SHARED_ALERT_GROUPS = ("sla",)
+
+
+def _alert_groups() -> set[str]:
+    return {*_SHARED_ALERT_GROUPS, *(group for m in modules_shown() for group in m.alert_groups)}
+
+
+def _require_alert_manager(request: Request) -> dict:
+    """Someone who may choose who is told about at least one group of events."""
+    return require_permission("settings.manage", *(f"{group}.manage" for group in _alert_groups()))(request)
 
 
 def load_email_state(conn: Conn) -> dict:
@@ -847,7 +857,7 @@ def delete_print_mail_config(
 
 @router.get("/notification-users")
 def list_notification_users(
-    _: dict = Depends(require_permission("settings.manage", "agendas.manage", "permits.manage", "complaints.manage", "calendar.manage", "notices.manage", "forms.manage", "records.manage", "blog.manage", "citations.manage")),
+    _: dict = Depends(_require_alert_manager),
 ):
     """Return active staff/admin users for gavel and email notification routing."""
     with pool.connection() as conn:
@@ -862,9 +872,7 @@ def list_notification_users(
 
 
 def _require_module_pref_access(module_id: str, user: dict) -> None:
-    if module_id not in _VALID_NOTIFICATION_MODULES and module_id not in {
-        m.id for m in get_enabled_modules() if m.has_alerts
-    }:
+    if module_id not in _alert_groups():
         raise HTTPException(status_code=404, detail="Unknown notification module")
     if not (has_permission(user, "settings.manage") or has_permission(user, f"{module_id}.manage")):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
@@ -873,7 +881,7 @@ def _require_module_pref_access(module_id: str, user: dict) -> None:
 @router.get("/notifications/{module_id}")
 def get_module_notifications(
     module_id: str,
-    user: dict = Depends(require_permission("settings.manage", "agendas.manage", "permits.manage", "complaints.manage", "calendar.manage", "notices.manage", "forms.manage", "records.manage", "blog.manage", "citations.manage")),
+    user: dict = Depends(_require_alert_manager),
 ):
     _require_module_pref_access(module_id, user)
     prefix = f"{module_id}_"
@@ -899,7 +907,7 @@ def get_module_notifications(
 def update_module_notifications(
     module_id: str,
     body: ModuleNotificationsIn,
-    user: dict = Depends(require_permission("settings.manage", "agendas.manage", "permits.manage", "complaints.manage", "calendar.manage", "notices.manage", "forms.manage", "records.manage", "blog.manage", "citations.manage")),
+    user: dict = Depends(_require_alert_manager),
 ):
     require_not_demo_mode("Modifying notification routing")
     _require_module_pref_access(module_id, user)

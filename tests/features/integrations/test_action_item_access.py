@@ -53,14 +53,14 @@ def waiting(client):
 
 @pytest.mark.parametrize("module", WORK)
 def test_a_module_that_is_off_shows_no_waiting_work(admin_client, monkeypatch, module):
-    from app import notifications
+    from app import registry
     from app.db import pool
 
     with pool.connection() as conn:
         for _, query in WORK[module]:
             conn.execute(query, {"ref": uid()})
     enabled = set(WORK) | {"payments"}
-    monkeypatch.setattr(notifications, "get_enabled_module_ids", lambda: enabled)
+    monkeypatch.setattr(registry, "get_enabled_module_ids", lambda: enabled)
     for prefix, _ in WORK[module]:
         assert any(key.startswith(prefix) for key in waiting(admin_client)), prefix
     enabled.discard(module)

@@ -49,7 +49,7 @@ A module is a feature a city can turn off. Each is a `CivicModule` (`registry.py
 `modules/__init__.py` finds them by looking in `api/app/modules/`, so nothing else lists them:
 
 - `modules/<name>/` is a module with everything it needs on the server in its own folder. Its `__init__.py` has `MODULE`. Use this for a new one. It may import features and shared code, but nothing outside the folder may import from it.
-- `modules/<name>_module.py` describes a feature whose code is elsewhere under `api/app/`.
+- `modules/<name>_module.py` describes a feature whose code is elsewhere under `api/app/`. What it adds to the shared pages, such as its search results, is beside it in `<name>_parts.py`.
 
 A module with `city_only=True` is made for particular cities. No other city has it or sees it on its Modules screen; `python -m app.city_modules give <module> --city <slug>` hands it out ([how](SELF_HOSTING.md#modules-made-for-one-city)). A city has it when `core_modules` has a row for it, so the choice is in the city's backups. Its tables exist in every city, empty where it is not used, so that every city's database has the same shape.
 
@@ -62,9 +62,13 @@ A module can also add to these shared screens and jobs, each through a field of 
 | A page on the city's website, with a card on the home page | `public_page`, and `web/src/modules/<name>/PublicPage.jsx`. It is at `/services/<name>` |
 | Results in the public search | `search` |
 | Something to rent on the Reservations & Rentals page | `web/src/modules/<name>/reserve.jsx`; see `web/src/public/moduleRentals.js` |
-| A list on a resident's My Account page | `account_items` |
+| Figures on the public transparency page | `public_figures` |
+| A topic people can sign up to be emailed about | `alert_topics` |
+| A list on a resident's My Account page | `account_items`. The older modules' lists have designs of their own: `account_lists`, `account_counts` |
 | Items under the staff bell | `action_items` |
-| A choice of who is emailed about an event | `has_alerts`; name the events `<name>_<event>` |
+| A choice of who is emailed about an event | `alert_groups`; name the events `<group>_<event>` |
+| Events for outbound webhooks | `webhook_events` |
+| Messages that are not sent once the module is off | `own_events` |
 | Work once a day or every minute | `daily_jobs`, `minute_jobs` |
 | Files in storage | `stored_files` |
 | A limit on requests, or an upload without an account | `rate_limits`, `public_uploads` |
