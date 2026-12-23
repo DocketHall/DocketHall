@@ -118,6 +118,9 @@ CREATE TABLE IF NOT EXISTS spot_bookings (
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT spot_bookings_no_overlap EXCLUDE USING gist (spot_id WITH =, tstzrange(starts_at, ends_at) WITH &&) WHERE (status IN ('held', 'confirmed'))
 );
+ALTER TABLE spot_maps ADD COLUMN IF NOT EXISTS scene_above TEXT NOT NULL DEFAULT '';
+ALTER TABLE spot_maps ADD COLUMN IF NOT EXISTS scene_below TEXT NOT NULL DEFAULT '';
+ALTER TABLE spot_maps ADD COLUMN IF NOT EXISTS group_style TEXT NOT NULL DEFAULT '';
 ALTER TABLE spot_periods ADD COLUMN IF NOT EXISTS pay_later_days INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE spot_periods ADD COLUMN IF NOT EXISTS pay_later_instructions TEXT NOT NULL DEFAULT '';
 -- The public address, /reserve/<link_name>. Blank means it is made from the name.
