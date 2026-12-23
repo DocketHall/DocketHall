@@ -976,7 +976,7 @@ def _select_section(conn: Conn, section_id: int, for_update: bool = False) -> di
         ),
         (section_id,),
     ).fetchone()
-    return dict(zip(_SECTION_COLS, row, strict=True)) if row else None
+    return {column: row[column] for column in _SECTION_COLS} if row else None
 
 
 def require_unchanged(stored_updated_at, expected: str | None) -> None:
