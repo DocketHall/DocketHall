@@ -102,6 +102,39 @@ class FeeLines:
     lines: Callable[[Conn, str, str, str, bool], list[dict]]
 
 
+@dataclass(frozen=True)
+class BillKind:
+    """One type of bill, with the rules of the module that issues it (``CivicModule.bill_kinds``).
+
+    Bills outlive the module, so payments asks this whether or not it is on. A type that no installed module issues is
+    treated like one whose module is off: staff with ``settings.manage`` still see its bills and record payments.
+    """
+
+    bill_type: str
+    # Empty when every city may issue them.
+    module: str
+    # What the messages about a feature that is turned off call these bills.
+    label: str
+    # Starts the number of a bill that staff enter without one.
+    number_prefix: str
+    # Staff need this or ``settings.manage``. The page that lists these bills is ``ledger_route``, without "/app/".
+    permission: str
+    ledger_route: str
+    # The section of the home page while which is shown, residents may look up and pay these bills without signing in.
+    # When empty, only staff and the signed-in customer can.
+    public_card: str = ""
+    # Whether knowing the amount shows that a bill is one's own. Fines are often a standard amount.
+    amount_is_proof: bool = False
+    # Whether the bill's number may be built from its account number, which then proves nothing more.
+    account_in_reference: bool = False
+    # Switches in the module's ``features`` that also turn off late fees and CSV imports.
+    late_fee_feature: str = ""
+    import_feature: str = ""
+    # Bills a fine set by another module, or corrects its bill. Called through ``payments.upsert_citation_bill``, which
+    # lists the arguments.
+    bill_fine: Callable[..., None] | None = None
+
+
 def is_verified_owner(user: dict | None, record_email: str | None) -> bool:
     if not user or not user.get("email_verified"):
         return False

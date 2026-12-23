@@ -32,10 +32,11 @@ from ..money import format_cents, read_cents
 from ..registry import is_feature_enabled
 from ..rows import Conn
 from .account_balances import carry_charge_forward, lock_utility_accounts
+from .bill_kinds import find_bill_kind
 from .bill_queries import (
     bill_by_reference, insert_numbered_bill, open_utility_cents, upsert_open_bill, utility_accounts_billed,
 )
-from .bills import _TERMINAL_BILL_STATUSES, lookup_hint, pay_link, require_bill_type_permission, validate_bill_amount
+from .bills import ALL_BILL_TYPES, _TERMINAL_BILL_STATUSES, lookup_hint, pay_link, require_bill_type_permission, validate_bill_amount
 from .schema import normalize_date
 
 
@@ -76,11 +77,12 @@ def _text(row: dict, column: str) -> str:
 def _permitted_bill_type(row: dict, user: dict) -> str:
     """The row's type of bill. One this person may not import stops the whole file."""
     bill_type = (row.get("bill_type") or "utility").strip().lower()
-    if bill_type not in ("utility", "citation", "license", "misc"):
+    if bill_type not in ALL_BILL_TYPES:
         bill_type = "utility"
     require_bill_type_permission(user, bill_type)
-    if bill_type == "utility" and not is_feature_enabled("utilities", "csv_import"):
-        raise HTTPException(status_code=404, detail="Utility CSV import is turned off")
+    kind = find_bill_kind(bill_type)
+    if kind and kind.import_feature and not is_feature_enabled(kind.module, kind.import_feature):
+        raise HTTPException(status_code=404, detail=f"{kind.label} CSV import is turned off")
     return bill_type
 
 

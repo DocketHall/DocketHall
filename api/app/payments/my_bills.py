@@ -18,12 +18,12 @@
 
 from ..module_parts import AccountPage
 from ..money import format_cents
-from .bill_queries import BILL_TYPE_MODULES
+from .bill_kinds import bill_kinds
 
 
 def bills_for_email(page: AccountPage, enabled: set[str]) -> list[dict]:
     """Bills for this address, from the modules that are on."""
-    allowed = [bill_type for bill_type, module in BILL_TYPE_MODULES.items() if module in enabled] + ["misc"]
+    allowed = [kind.bill_type for kind in bill_kinds() if not kind.module or kind.module in enabled]
     rows = page.conn.execute(
         "SELECT id, reference_number, bill_type, account_number, service_address, "
         "description, amount_due_cents, due_date, payment_status, created_at, amount_paid_cents "

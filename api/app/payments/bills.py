@@ -22,7 +22,7 @@ import secrets
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -38,9 +38,10 @@ from ..auth.config import require_not_demo_mode
 from ..blog_utils import validate_email_field
 from ..db import pool
 from ..money import format_cents, parse_fee_cents, read_cents
-from .bill_queries import insert_bill, insert_numbered_bill
+from .bill_kinds import bill_kinds, find_bill_kind, public_bill_types
+from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bill
 from ..rate_limit import LoginAttemptTracker, get_client_ip, is_rate_limiting_enabled
-from ..registry import is_public_card_enabled, require_public_card_enabled
+from ..registry import require_public_card_enabled
 from .account_balances import carry_charge_forward, follow_bill, lock_utility_accounts
 from .schema import normalize_date
 from ..paging import cut_page
@@ -193,13 +194,7 @@ def row_to_bill(r, include_private: bool = True) -> dict:
     return out
 
 
-_BILL_COLS = (
-    "id, reference_number, bill_type, account_number, payer_name, payer_email, "
-    "service_address, description, amount_due_cents, due_date, payment_status, paid_at, "
-    "payment_method, payment_ref, notes, created_by, created_at, updated_at, "
-    "line_items, amount_paid_cents, late_fee_applied, dispute_status, dispute_notes, gl_account_code, statement_meta, "
-    "mail_provider, mail_job_id, mail_status, mailed_at"
-)
+_BILL_COLS = BILL_COLS
 
 
 _STREET_NUMBER_RE = re.compile(r"^(\d+[a-z]?)\b")
@@ -250,8 +245,14 @@ def _matches_bill_amount(row: Row, verify: str) -> bool:
 
 def _account_is_in_reference(row: Row) -> bool:
     """A citation's reference may be built from its complaint number, which then proves nothing more."""
+    kind = find_bill_kind(row["bill_type"])
     account = (row["account_number"] or "").strip().upper()
-    return bool(row["bill_type"] == "citation" and account and account in (row["reference_number"] or "").upper())
+    return bool(kind and kind.account_in_reference and account and account in (row["reference_number"] or "").upper())
+
+
+def _amount_is_proof(bill_type: str) -> bool:
+    kind = find_bill_kind(bill_type)
+    return bool(kind and kind.amount_is_proof)
 
 
 def _matches_bill_verify(row: Row, verify: str) -> bool:
@@ -273,7 +274,7 @@ def _matches_bill_verify(row: Row, verify: str) -> bool:
     if len(v) > 1 and _matches_last_name(row["payer_name"] or "", v):
         return True
     has_other_detail = bool(account or street or (row["payer_name"] or "").strip())
-    return (row["bill_type"] == "utility" or not has_other_detail) and _matches_bill_amount(row, verify)
+    return (_amount_is_proof(row["bill_type"]) or not has_other_detail) and _matches_bill_amount(row, verify)
 
 
 # An account lookup may be verified with the amount of one of this many newest bills.
@@ -287,7 +288,7 @@ def _matches_account_verify(rows: list[Row], verify: str) -> bool:
         return False
     if any(hmac.compare_digest(v.encode(), str(r["reference_number"] or "").strip().upper().encode()) for r in rows):
         return True
-    newest = sorted((r for r in rows if r["bill_type"] == "utility"), key=lambda r: r["id"], reverse=True)
+    newest = sorted((r for r in rows if _amount_is_proof(r["bill_type"])), key=lambda r: r["id"], reverse=True)
     return any(_matches_bill_amount(r, verify) for r in newest[:_RECENT_BILLS_FOR_PROOF])
 
 
@@ -326,7 +327,7 @@ def pay_link(reference_number: str) -> str:
 
 def lookup_hint(bill_type: str, reference_number: str) -> str:
     """How to find an emailed bill online."""
-    details = "account number, street number, or last name" + (", or the amount billed" if bill_type == "utility" else "")
+    details = "account number, street number, or last name" + (", or the amount billed" if _amount_is_proof(bill_type) else "")
     return f"Look up and pay online with Reference #{reference_number} and one more detail from your bill: your {details}."
 
 
@@ -361,9 +362,8 @@ def public_lookup_bills(
     A reference number needs a second detail from the bill. An account number needs one of the account's
     reference numbers or a recent amount. The signed-in customer named on a bill needs neither.
     """
-    allow_util = is_public_card_enabled("utilities")
-    allow_cit = is_public_card_enabled("citations")
-    if not allow_util and not allow_cit:
+    open_types = public_bill_types()
+    if not open_types:
         raise HTTPException(status_code=404, detail="Public billing lookup is disabled")
     term = q.strip()
     if len(term) < 3:
@@ -393,18 +393,15 @@ def public_lookup_bills(
             rows = acct_rows
         if not rows and verify.strip():
             _record_lookup_failure(term, request)
-    return [
-        row_to_bill(r, include_private=False)
-        for r in rows
-        if (r["bill_type"] == "utility" and allow_util) or (r["bill_type"] == "citation" and allow_cit)
-    ]
+    return [row_to_bill(r, include_private=False) for r in rows if r["bill_type"] in open_types]
 
 
-def require_billing_staff(user: dict = Depends(require_permission("settings.manage", "utilities.manage", "citations.manage", "licensing.manage"))) -> dict:
-    return user
+def require_billing_staff(request: Request) -> dict:
+    """Staff who handle at least one type of bill."""
+    return require_permission("settings.manage", *(kind.permission for kind in bill_kinds()))(request)
 
 
-_ALL_BILL_TYPES = frozenset({"utility", "citation", "license", "misc"})
+ALL_BILL_TYPES = frozenset(get_args(BillType))
 
 
 _TERMINAL_BILL_STATUSES = frozenset({"paid", "certified_to_tax", "rolled_over"})
@@ -415,20 +412,14 @@ _VALID_DISPUTE_STATUSES = frozenset({"", "none", "contested", "upheld", "dismiss
 
 def bill_types_allowed_for(user: dict) -> set[str]:
     if has_permission(user, "settings.manage"):
-        return set(_ALL_BILL_TYPES)
-    allowed: set[str] = set()
-    if has_permission(user, "utilities.manage"):
-        allowed.add("utility")
-    if has_permission(user, "citations.manage"):
-        allowed.add("citation")
-    if has_permission(user, "licensing.manage"):
-        allowed.update(("license", "misc"))
-    return allowed
+        return set(ALL_BILL_TYPES)
+    return {kind.bill_type for kind in bill_kinds() if has_permission(user, kind.permission)}
 
 
 def bill_ledger_route(bill_type: str) -> str:
     """Workspace page (without the /app/ prefix) whose ledger lists this type of bill."""
-    return {"utility": "utilities-manage/ledger", "citation": "citations-manage"}.get(bill_type, "license-fees")
+    kind = find_bill_kind(bill_type)
+    return kind.ledger_route if kind else "license-fees"
 
 
 def parse_bill_types(raw: str) -> list[str]:
@@ -456,40 +447,14 @@ def list_bills(
     allowed = bill_types_allowed_for(user)
     if not allowed:
         return []
-    clauses = [sql.SQL("bill_type = ANY(%s)")]
-    params: list = [sorted(allowed)]
     req_types = parse_bill_types(bill_type)
-    if req_types:
-        for req_type in req_types:
-            require_bill_type_permission(user, req_type)
-        clauses.append(sql.SQL("bill_type = ANY(%s)"))
-        params.append(req_types)
-    if payment_status:
-        clauses.append(sql.SQL("payment_status = %s"))
-        params.append(payment_status.strip())
-    if dispute_status == "contested":
-        clauses.append(sql.SQL("dispute_status = 'contested'"))
-    elif dispute_status == "resolved":
-        clauses.append(sql.SQL("dispute_status IN ('upheld', 'dismissed', 'waived')"))
-    elif dispute_status == "any":
-        clauses.append(sql.SQL("dispute_status <> ''"))
-    if q.strip():
-        like = f"%{q.strip()}%"
-        clauses.append(
-            sql.SQL(
-                "(reference_number ILIKE %s OR account_number ILIKE %s OR payer_name ILIKE %s "
-                "OR payer_email ILIKE %s OR service_address ILIKE %s OR description ILIKE %s)"
-            )
-        )
-        params.extend([like, like, like, like, like, like])
-    where_sql = sql.SQL(" AND ").join(clauses)
+    for req_type in req_types:
+        require_bill_type_permission(user, req_type)
     with pool.connection() as conn:
-        rows = conn.execute(
-            sql.SQL("SELECT {} FROM municipal_bills WHERE {} ORDER BY id DESC LIMIT %s OFFSET %s").format(
-                sql.SQL(_BILL_COLS), where_sql
-            ),
-            (*params, limit + 1, offset),
-        ).fetchall()
+        rows = find_bills(
+            conn, req_types or allowed, text=q.strip(), payment_status=payment_status.strip(), dispute=dispute_status,
+            limit=limit + 1, offset=offset,
+        )
         rows = cut_page(response, rows, limit, offset)
     return [row_to_bill(r, include_private=True) for r in rows]
 
@@ -500,8 +465,8 @@ def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
     clean_amount_due = validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False)
     clean_due = validate_optional_iso_date(body.due_date, "due_date")
     line_items_json = json.dumps([li.model_dump() for li in (body.line_items or [])])
-    prefix_map = {"utility": "UTIL", "citation": "CIT", "license": "LIC", "misc": "FEE"}
-    prefix = prefix_map.get(body.bill_type, "BILL")
+    kind = find_bill_kind(body.bill_type)
+    prefix = kind.number_prefix if kind else "BILL"
     ref = body.reference_number.strip().upper()
     values = {
         "reference_number": ref,

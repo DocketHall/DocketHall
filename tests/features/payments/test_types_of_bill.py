@@ -16,10 +16,46 @@
 
 import pytest
 
-from app.payments.bills import bill_ledger_route, bill_types_allowed_for, lookup_hint
+from fastapi import HTTPException
+
+from app import registry
+from app.payments import bill_checkout
+from app.payments.bill_kinds import bill_kinds, find_bill_kind, public_bill_types
+from app.payments.bill_queries import BILL_TYPE_MODULES
+from app.payments.bills import ALL_BILL_TYPES, bill_ledger_route, bill_types_allowed_for, lookup_hint
 from tests.support.payments import make_bill, ok, turn_off
+from tests.support.rows import row
 
 BILLS = "/api/payments/bills"
+
+
+def test_every_type_is_described_once_by_the_module_that_issues_it():
+    assert sorted(kind.bill_type for kind in bill_kinds()) == sorted(ALL_BILL_TYPES)
+    assert {kind.bill_type: kind.module for kind in bill_kinds() if kind.module} == BILL_TYPE_MODULES
+    for module in registry.get_all_registered_modules():
+        assert {kind.module for kind in module.bill_kinds} <= {module.id}
+        for kind in module.bill_kinds:
+            assert {kind.late_fee_feature, kind.import_feature} - {""} <= {f["key"] for f in module.features}
+            assert kind.permission in {p["key"] for p in module.permissions}
+
+
+@pytest.fixture()
+def without_citations(monkeypatch):
+    """The app as it is with the Citations folder deleted."""
+    kept = {module.id: module for module in registry.get_all_registered_modules() if module.id != "citations"}
+    monkeypatch.setattr(registry, "_REGISTERED", kept)
+    monkeypatch.setattr("app.payments.bill_kinds.is_public_card_enabled", lambda _card: True)
+
+
+def test_bills_of_a_module_that_is_not_installed_are_left_to_administrators(without_citations):
+    assert find_bill_kind("citation") is None
+    assert "citation" in bill_types_allowed_for({"permissions": ["settings.manage"]})
+    assert bill_types_allowed_for({"permissions": ["citations.manage"]}) == set()
+    assert public_bill_types() == {"utility"}
+    bill = row(id=1, reference_number="CIT-1", bill_type="citation", payer_email="pat@example.com")
+    with pytest.raises(HTTPException) as refused:
+        bill_checkout._require_bill_payer(None, bill, "CIT-1")
+    assert refused.value.status_code == 404
 
 
 @pytest.mark.parametrize(("permission", "types"), [

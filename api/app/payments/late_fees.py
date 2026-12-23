@@ -30,8 +30,9 @@ from ..auth.sessions import require_permission
 from ..civic_time import city_today
 from ..db import pool
 from ..money import format_cents, parse_fee_cents, read_cents
-from ..registry import is_feature_enabled, is_module_enabled
+from ..registry import is_feature_enabled, is_module_enabled, module_bill_kinds
 from .account_balances import carry_charge_forward, lock_utility_accounts
+from .bill_kinds import GENERAL_KINDS, find_bill_kind
 from .bills import BillType, _BILL_COLS, bill_types_allowed_for, pay_link, require_bill_type_permission, require_billing_staff, validate_bill_amount
 from .models import BillingAutomationOut, LateFeesOut
 from ..rows import Conn
@@ -142,8 +143,9 @@ def apply_late_fees(
     # audit-exempt: apply_late_fees_impl calls record_audit()
 
     require_bill_type_permission(user, body.bill_type)
-    if body.bill_type == "utility" and not is_feature_enabled("utilities", "late_fees"):
-        raise HTTPException(status_code=404, detail="Utility late fees are turned off")
+    kind = find_bill_kind(body.bill_type)
+    if kind and kind.late_fee_feature and not is_feature_enabled(kind.module, kind.late_fee_feature):
+        raise HTTPException(status_code=404, detail=f"{kind.label} late fees are turned off")
     if body.send_emails and not body.dry_run:
         require_not_demo_mode("Sending late fee emails")
     clean_flat = validate_bill_amount(body.flat_fee, field_name="flat_fee", allow_zero=True)
@@ -237,13 +239,14 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
 
     if is_demo_mode():
         return {"enabled": False, "late_fees_applied": 0, "delinquency_notices": 0}
-    enabled_bill_types: set[str] = set()
-    if is_module_enabled("utilities") and is_feature_enabled("utilities", "late_fees"):
-        enabled_bill_types.add("utility")
-    if is_module_enabled("citations"):
-        enabled_bill_types.add("citation")
+    enabled_bill_types = {
+        kind.bill_type
+        for kind in module_bill_kinds()
+        if is_module_enabled(kind.module)
+        and (not kind.late_fee_feature or is_feature_enabled(kind.module, kind.late_fee_feature))
+    }
     if is_module_enabled("licensing") or is_module_enabled("permits"):
-        enabled_bill_types.update({"license", "misc"})
+        enabled_bill_types.update(kind.bill_type for kind in GENERAL_KINDS)
     if not enabled_bill_types:
         return {"enabled": False, "late_fees_applied": 0, "delinquency_notices": 0}
 
