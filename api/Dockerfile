@@ -65,4 +65,5 @@ EXPOSE 8000
 
 ENV FORWARDED_ALLOW_IPS="127.0.0.1,172.16.0.0/12"
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--timeout-keep-alive", "15"]
+# Each visitor's connection is an open file, and Docker allows a program 1,024 unless it asks for more.
+CMD ["sh", "-c", "ulimit -n 65536 2>/dev/null; exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --timeout-keep-alive 15"]
