@@ -22,7 +22,7 @@ from tests.support.permits import make_contractor
 
 
 def test_a_backup_holds_contractor_files(admin_client):
-    from app.agendas import document_bucket, document_storage
+    from app.storage import document_bucket, document_storage
 
     contractor = make_contractor(admin_client)["id"]
     current, older = (f"contractors/{contractor}/{uid()}.pdf" for _ in range(2))

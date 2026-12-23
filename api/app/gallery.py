@@ -31,7 +31,6 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from .dates import parse_optional_date, parse_optional_timestamp
-from .agendas import document_bucket, document_storage
 from .audit import record_audit
 from .auth.sessions import current_user, db_user_id, require_permission
 from .auth.roles import has_permission
@@ -43,7 +42,7 @@ from .public_limits import within_limit
 from .rate_limit import get_client_ip
 from .registry import is_public_card_enabled, require_public_card_enabled
 from .slugs import slugify
-from .storage import get_object_or_404, read_object_limited, staged_object
+from .storage import document_bucket, document_storage, get_object_or_404, read_object_limited, staged_object
 from .tenancy import tenant_object_key
 from .paging import cut_page
 from . import migrations

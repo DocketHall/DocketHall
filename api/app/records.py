@@ -30,7 +30,6 @@ from pydantic import BaseModel, Field, field_validator
 
 from .rows import Conn, Cursor, Row, returned_row
 from .env import settings as env_settings
-from .agendas import document_bucket, document_storage, remove_storage_objects
 from .audit import record_audit
 from .blog_utils import validate_email_field
 from .pdf.check import _TENANT_CHECK_LIMITER, check_office_compliance, check_pdf_compliance
@@ -43,8 +42,11 @@ from .record_queries import insert_record, number_record
 from .registry import require_public_card_enabled
 from .storage import (
     ALLOWED_RECORDS_DOCUMENT_EXTS,
+    document_bucket,
+    document_storage,
     get_object_or_404,
     read_object_limited,
+    remove_storage_objects,
     safe_inline_media_type,
     staged_object,
     validate_document_upload,

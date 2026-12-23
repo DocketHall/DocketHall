@@ -33,7 +33,14 @@ from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
 from ..db import pool
-from ..storage import safe_inline_media_type, staged_object
+from ..storage import (
+    document_bucket,
+    document_storage,
+    read_upload_limited,
+    remove_storage_objects,
+    safe_inline_media_type,
+    staged_object,
+)
 from ..tenancy import tenant_object_key
 from .helpers import (
     load_agenda,
@@ -51,15 +58,7 @@ from .models import (
     GenerateDocIn,
     TextDocIn,
 )
-from .schema import (
-    CopySource,
-    MAX_DOC_BYTES,
-    _SAFE_NAME_RE,
-    document_bucket,
-    read_upload_limited,
-    remove_storage_objects,
-    document_storage,
-)
+from .schema import CopySource, MAX_DOC_BYTES, _SAFE_NAME_RE
 from .. import registry, storage as storage_mod
 from ..rows import returned_row
 

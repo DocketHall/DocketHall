@@ -14,10 +14,10 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""No new import cycles, and no new imports of another feature's private functions.
+"""No new import cycles, no imports of a higher layer, and no new imports of another feature's private functions.
 
 Imports inside functions count. A feature is a module or package directly under ``app``.
-The two ``.txt`` files beside this one list what already breaks these rules. Delete a line
+The ``.txt`` files beside this one list what already breaks these rules. Delete a line
 when you fix it; never add one.
 """
 
@@ -29,6 +29,32 @@ from tests.support.paths import REPO
 APP = REPO / "api" / "app"
 RULES = REPO / "tests" / "rules"
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+
+# Lowest first. A module or package directly under ``app`` may import its own layer and the layers before it.
+# docs/ARCHITECTURE.md says what belongs in each.
+LAYERS = {
+    "core": """
+        answers audit blog_utils bounded_types civic_time confirm_pages constraints crypto csv_utils dates db env
+        external_search field_errors http_client locks metrics migrations money observability paging render_limits
+        rows slugs storage tenancy tenant_state tool_call untrusted_text writes
+    """,
+    "services": """
+        auth body_guard feature_gate integrations job_runs mail mail_server module_queries notification_items outbox
+        pdf positions public_limits public_names rate_limit registry registry_models reserve_links subscriptions
+        subscriptions_models user_queries webhook_delivery webhooks
+    """,
+    "features": """
+        agenda_pdf agendas blog city_calendar codification codification_parser complaints directory directory_models
+        directory_queries docs docs_models form_queries forms forms_models gallery gallery_answers notices
+        notices_answers page_queries pages pages_models payments permits record_queries records records_models sla
+        utilities utility_balances
+    """,
+    "app": """
+        ai_assistant audit_routes background backup branding branding_models main main_models middleware modules
+        my_account notifications search search_models sso sso_models startup updates users worker
+    """,
+}
+LAYER_OF = {name: rank for rank, names in enumerate(LAYERS.values()) for name in names.split()}
 
 
 @cache
@@ -115,15 +141,37 @@ def _cyclic_imports():
 
 
 def _private_imports():
-    def feature(module):
-        return module.split(".")[1:2]
-
     return {
         f"{module} -> {target}.{name}"
         for module in _modules()
         for target, name in _imports(module)
         if name and name.startswith("_") and not name.startswith("__")
-        and feature(module) != feature(target) and _is_function(target, name)
+        and _feature(module) != _feature(target) and _is_function(target, name)
+    }
+
+
+def _feature(module):
+    """The module or package directly under ``app`` that ``module`` belongs to; "" for ``app`` itself."""
+    return ".".join(module.split(".")[1:2])
+
+
+def _layer_violations():
+    """Imports of a higher layer, and imports that make packages of one layer depend on each other in a loop."""
+    crossing = [
+        (module, target, _feature(module), _feature(target))
+        for module in _modules()
+        for target, _ in _imports(module)
+        if _feature(module) != _feature(target)
+    ]
+    same_layer = {name: set() for name in LAYER_OF}
+    for _, _, source, target in crossing:
+        if LAYER_OF[source] == LAYER_OF[target]:
+            same_layer[source].add(target)
+    reach = {name: _reachable(same_layer, name) for name in same_layer}
+    return {
+        f"{module} -> {target}"
+        for module, target, source, imported in crossing
+        if LAYER_OF[imported] > LAYER_OF[source] or (imported in same_layer[source] and source in reach[imported])
     }
 
 
@@ -140,6 +188,24 @@ def test_no_new_import_cycles():
         _cyclic_imports(),
         "import_cycles.txt",
         "These imports make a new cycle (moving the import into a function does not break it):",
+    )
+
+
+def test_every_package_has_one_layer():
+    placed = [name for names in LAYERS.values() for name in names.split()]
+    assert len(placed) == len(set(placed)), "A name is in two layers"
+    present = {_feature(module) for module in _modules()} - {""}
+    assert present == set(placed), (
+        f"Add to LAYERS: {sorted(present - set(placed))}. Remove from LAYERS: {sorted(set(placed) - present)}"
+    )
+
+
+def test_no_new_imports_against_the_layers():
+    _compare(
+        _layer_violations(),
+        "layer_exceptions.txt",
+        "These import a higher layer, or make packages in one layer depend on each other in a loop "
+        "(move the shared code down, or pass it in from above):",
     )
 
 

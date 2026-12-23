@@ -24,7 +24,6 @@ from fastapi.responses import JSONResponse
 from psycopg import DataError
 
 from . import (
-    agendas as agendas_mod,
     ai_assistant,
     audit_routes,
     background,
@@ -184,7 +183,7 @@ def readiness(request: Request):
         if not user:
             return JSONResponse(status_code=401, content={"detail": "Not authenticated"})
         show_checks = auth_roles.has_permission(user, "settings.manage")
-    ok, checks = observability.check_readiness(pool, storage.get_storage_client, agendas_mod.document_bucket)
+    ok, checks = observability.check_readiness(pool, storage.get_storage_client, storage.document_bucket)
     if not ok:
         payload = {"status": "degraded", "checks": checks} if show_checks else {"status": "degraded"}
         return JSONResponse(status_code=503, content=payload)

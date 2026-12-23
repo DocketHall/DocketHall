@@ -31,14 +31,20 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from psycopg import sql
 
-from ..agendas import document_bucket, remove_storage_objects, document_storage
 from ..audit import record_audit
 from ..auth.sessions import current_user, require_permission
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
 from ..blog_utils import strip_image_metadata
 from ..civic_time import city_now, city_today
-from ..storage import safe_inline_media_type, staged_object, validate_document_upload
+from ..storage import (
+    document_bucket,
+    document_storage,
+    remove_storage_objects,
+    safe_inline_media_type,
+    staged_object,
+    validate_document_upload,
+)
 from ..db import pool
 from ..rows import Conn, Row, returned_row
 from ..tenancy import tenant_object_key

@@ -50,7 +50,7 @@ from .status import (
 )
 from ..locks import AdvisoryLock
 from .remediate import _REMEDIATE_TARGET_TABLES, is_key_in_current_tenant, resolve_single_target, source_gaps
-from ..agendas.schema import document_bucket
+from ..storage import document_bucket
 from ..auth import roles as auth_roles
 from .. import mail, registry
 from . import check as pdf_check, remediate as pdf_remediate

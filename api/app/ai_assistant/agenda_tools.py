@@ -29,9 +29,9 @@ from .tool_helpers import (
 )
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
-from .. import agendas as _agendas, audit, db
+from .. import agendas as _agendas, audit, db, storage
 from ..auth import config as auth_config, roles as auth_roles
-from ..agendas import helpers, queries, schema
+from ..agendas import helpers, queries
 from ..agendas.council_submissions import CouncilSubmissionIn, CouncilSubmissionPatch
 from ..agendas.models import AgendaIn, BacklogItemIn, BacklogItemPatch, ItemIn, ItemPatch
 from ..agendas.services import add_backlog_item, remove_item, require_configured_body
@@ -465,7 +465,7 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
             conn=conn,
         )
     if keys:
-        schema.remove_storage_objects(keys)
+        storage.remove_storage_objects(keys)
     return (
         {"ok": True, "agenda_id": ag_id, "deleted_item_id": item_id},
         {"tool": "delete_agenda_item", "summary": f"Deleted item '{deleted_title}' from agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},

@@ -14,18 +14,16 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Staff agenda management and supporting document object storage."""
-"""Agenda database schema, constants, storage helpers, and seed bootstrap."""
+"""Agenda database schema, constants, and seed bootstrap."""
 import json
 import logging
 import re
 from dataclasses import dataclass
 
-from fastapi import HTTPException, UploadFile
 from psycopg import sql
 
-from ..env import settings as env_settings
 from ..db import pool
-from ..storage import get_storage_client
+from ..storage import document_bucket, document_storage
 from .. import storage, tenancy
 from ..locks import AdvisoryLock
 from ..tenancy import get_current_tenant_schema, tenant_context
@@ -407,45 +405,6 @@ def _backfill_uploaded_pdf_text() -> None:
                     )
     except Exception:
         logger.warning("Uploaded PDF text backfill failed", exc_info=True)
-
-
-def document_storage():
-    return get_storage_client()
-
-
-def document_bucket() -> str:
-    return env_settings.s3_bucket or "records"
-
-
-def remove_storage_objects(keys: list[str]) -> None:
-    if not keys:
-        return
-    client = document_storage()
-    bucket = document_bucket()
-    for key in keys:
-        if not key:
-            continue
-        try:
-            client.remove_object(bucket, key)
-        except Exception:
-            logger.warning("Failed removing storage object", exc_info=True)
-
-
-async def read_upload_limited(file: UploadFile, max_bytes: int, limit_label: str) -> bytes:
-    chunks: list[bytes] = []
-    total = 0
-    while True:
-        chunk = await file.read(1024 * 1024)
-        if not chunk:
-            break
-        total += len(chunk)
-        if total > max_bytes:
-            raise HTTPException(
-                status_code=413,
-                detail=f"Uploaded file exceeds {limit_label} limit",
-            )
-        chunks.append(chunk)
-    return b"".join(chunks)
 
 
 def bootstrap() -> None:

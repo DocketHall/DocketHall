@@ -24,13 +24,12 @@ from pydantic import BaseModel, Field
 from psycopg.types.json import Jsonb
 
 from ..env import settings as env_settings
-from ..agendas import document_bucket, remove_storage_objects, document_storage
 from ..audit import record_audit
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_infra_admin, require_recent_reauth
 from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
-from ..storage import BotoS3StorageClient, TenantStorage
+from ..storage import BotoS3StorageClient, document_bucket, document_storage, remove_storage_objects, TenantStorage
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix
 from .s3_endpoint import resolve_s3_endpoint_target
 from .archive import (

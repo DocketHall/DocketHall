@@ -36,14 +36,13 @@ from pydantic import BaseModel, Field
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStringObject
 
-from ..agendas.schema import document_bucket, document_storage
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..codification_parser.ocr_and_clean import extract_pdf_document, format_page_list
 from ..db import pool
 from ..registry import is_module_enabled
-from ..storage import staged_object
+from ..storage import document_bucket, document_storage, staged_object
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from .. import storage
 from . import check as pdf_check

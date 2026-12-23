@@ -33,7 +33,7 @@ from psycopg.errors import ForeignKeyViolation, UniqueViolation
 from ..env import settings as env_settings
 from ..dates import parse_optional_date
 from ..civic_time import CITY_TODAY_SQL, city_today
-from ..agendas import remove_storage_objects
+from ..storage import remove_storage_objects
 from ..audit import record_audit
 from ..auth.roles import effective_permissions, has_permission
 from ..auth.config import require_not_demo_mode

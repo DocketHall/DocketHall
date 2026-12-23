@@ -126,7 +126,7 @@ def test_a_survey_that_cannot_be_recorded_is_not_kept(admin_client, monkeypatch)
 
 
 def test_a_missing_survey_file_is_not_found(admin_client):
-    from app.agendas import document_bucket, document_storage
+    from app.storage import document_bucket, document_storage
 
     survey = ok(add_survey(admin_client, make_parcel(admin_client, f"P-{uid()}")["id"]), 201)
     document_storage().remove_object(document_bucket(), sql("SELECT object_key FROM property_surveys WHERE id = %s", survey["id"])[0])

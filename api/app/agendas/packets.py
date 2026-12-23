@@ -35,7 +35,7 @@ from ..auth.sessions import current_user
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
 from ..db import pool
-from ..storage import safe_inline_media_type, staged_object
+from ..storage import document_bucket, document_storage, safe_inline_media_type, staged_object
 from ..pdf.check import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER, check_pdf_compliance
 from ..registry import is_module_enabled, is_public_card_enabled, require_public_card_enabled
 from ..render_limits import render_gate
@@ -49,7 +49,7 @@ from .helpers import (
     get_agenda_viewer_user,
     get_staff_user,
 )
-from .schema import _SAFE_NAME_RE, document_bucket, extract_pdf_text, document_storage
+from .schema import _SAFE_NAME_RE, extract_pdf_text
 from .. import storage
 from . import item_documents
 from ..rows import Conn

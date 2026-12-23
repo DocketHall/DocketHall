@@ -54,13 +54,13 @@ def png_claiming(width, height) -> bytes:
 
 
 def stored() -> set[str]:
-    from app.agendas import document_bucket, document_storage
+    from app.storage import document_bucket, document_storage
 
     return {o.object_name for o in document_storage().list_objects(document_bucket())}
 
 
 def read_stored(key) -> bytes:
-    from app.agendas import document_bucket, document_storage
+    from app.storage import document_bucket, document_storage
 
     obj = document_storage().get_object(document_bucket(), key)
     try:
@@ -70,7 +70,7 @@ def read_stored(key) -> bytes:
 
 
 def overwrite_stored(key, data: bytes) -> None:
-    from app.agendas import document_bucket, document_storage
+    from app.storage import document_bucket, document_storage
 
     document_storage().put_object(document_bucket(), key, io.BytesIO(data), length=len(data))
 

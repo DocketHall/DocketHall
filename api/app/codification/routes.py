@@ -40,7 +40,6 @@ from ..env import settings as env_settings
 from ..agenda_pdf.office_html import NestedLists
 from ..agenda_pdf.packet_and_minutes import PDF_RENDERER_VERSION
 from ..pdf.ua import NO_DESCRIPTION_ALT, esc, is_placeholder_alt, render_pdf_ua
-from ..agendas import document_bucket, remove_storage_objects, document_storage
 from ..audit import record_audit
 from ..auth.sessions import current_user, require_permission
 from ..auth.roles import has_permission
@@ -50,7 +49,7 @@ from ..db import pool
 from ..mail import get_app_base_url
 from ..registry import is_public_card_enabled, require_public_card_enabled
 from ..render_limits import render_gate
-from ..storage import safe_inline_media_type, staged_object
+from ..storage import document_bucket, document_storage, remove_storage_objects, safe_inline_media_type, staged_object
 from ..subscriptions import notify_topic_subscribers
 from ..tenancy import get_current_tenant_slug, resolve_tenant_base_url, tenant_object_key
 from .schema import (

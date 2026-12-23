@@ -25,7 +25,7 @@ from ..registry import is_feature_enabled
 from .tool_helpers import extract_document_text, extract_search_terms, read_storage_object_limited, require_screen_limits
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
-from .. import agendas, db, registry, storage
+from .. import db, registry, storage
 from ..auth import roles as auth_roles
 from ..agendas import helpers
 from ..agendas import queries as agenda_queries
@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 
 
 def _extract_permit_docs_from_storage(canonical_pnum: str, doc_rows: list[Row]) -> tuple[dict, None]:
-    bucket = agendas.document_bucket()
+    bucket = storage.document_bucket()
     client = storage.get_storage_client()
     extracted: list[dict] = []
     for r in doc_rows:

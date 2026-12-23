@@ -26,7 +26,7 @@ from ..audit import record_audit
 from ..auth.sessions import db_user_id
 from ..auth.config import require_not_demo_mode
 from ..db import pool
-from ..storage import staged_object
+from ..storage import document_bucket, document_storage, staged_object
 from ..tenancy import tenant_object_key
 from .helpers import (
     load_agenda,
@@ -35,7 +35,7 @@ from .helpers import (
     require_minutes_editable,
     get_staff_user,
 )
-from .schema import _SAFE_NAME_RE, document_bucket, document_storage
+from .schema import _SAFE_NAME_RE
 from .packets import get_or_render_minutes_bytes
 from ..rows import returned_row
 

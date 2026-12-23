@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import io
 
-from app.agendas import document_bucket, document_storage
+from app.storage import document_bucket, document_storage
 from PIL import Image
 
 

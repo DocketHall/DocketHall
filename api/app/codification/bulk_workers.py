@@ -23,7 +23,7 @@ from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from pydantic import BaseModel, Field
 
-from ..agendas import document_bucket, remove_storage_objects, document_storage
+from ..storage import document_bucket, document_storage, remove_storage_objects
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission

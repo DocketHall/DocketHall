@@ -59,6 +59,19 @@ Three areas of that shared code are split by job; import each name from the modu
 
 ## Layers
 
+Each module or package directly under `api/app/` is in one layer, and may import its own layer and the ones below it:
+
+| Layer | What belongs there |
+| --- | --- |
+| App | What puts features together: `main.py`, the worker and background loops, `modules/`, the AI assistant, search, notifications, backups |
+| Features | One subject each: `agendas/`, `permits/`, `payments/`, `records.py`, `blog/` and so on. Two features never import each other in a loop |
+| Services | What features share: `auth/`, `registry.py`, email, the outbox, webhooks, rate limits |
+| Core | What everything uses, such as `db.py`, `tenancy.py`, `storage.py`, `audit.py` and `money.py` |
+
+`tests/rules/test_import_boundaries.py` lists every name by layer and fails on an import that goes up or makes a loop. A new module needs a line there. `tests/rules/layer_exceptions.txt` holds the imports that already break the rule; delete lines from it, never add them. The rule covers Python imports only, not one feature reading another's tables in SQL.
+
+### Inside a feature
+
 Only some features have a separate service or query layer (files named `queries.py`, `*_queries.py` or `services.py`, and `city_calendar/events.py` and `rentals.py`; `writes.py` builds their one-row statements). Most route files check the request, apply the rules and run SQL in the same function. In new and refactored code, keep routes (request and permission), rules and SQL apart; see Phase 4 of the [engineering checklist](ENGINEERING_CHECKLIST.md).
 
 The AI assistant (`ai_assistant/`, one `*_tools.py` file for each subject) can change data. Many of its actions call the screens' routes (`ai_assistant/rest_actions.py`); the rest call the query and service functions the screens call, and run no `INSERT`, `UPDATE` or `DELETE` of their own. New ones should do the same.

@@ -32,7 +32,7 @@ from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
 from ..db import pool
 from ..mail import send_direct_email, send_notification_email
-from ..storage import staged_object
+from ..storage import document_bucket, document_storage, read_upload_limited, remove_storage_objects, staged_object
 from ..tenancy import tenant_object_key
 from .queries import insert_submission, update_submission
 from .helpers import (
@@ -47,14 +47,7 @@ from .helpers import (
     get_council_or_staff_user,
     get_staff_user,
 )
-from .schema import (
-    CopySource,
-    MAX_DOC_BYTES,
-    document_bucket,
-    read_upload_limited,
-    remove_storage_objects,
-    document_storage,
-)
+from .schema import CopySource, MAX_DOC_BYTES
 from ..rows import Conn, returned_row
 
 router = APIRouter()

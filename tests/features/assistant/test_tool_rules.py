@@ -657,7 +657,7 @@ class ToolRulesTests(unittest.TestCase):
             patch("app.agendas.helpers.renumber_items"),
             patch("app.agendas.helpers.touch_agenda"),
             patch("app.audit.record_audit"),
-            patch("app.agendas.schema.remove_storage_objects", side_effect=removed.extend),
+            patch("app.storage.remove_storage_objects", side_effect=removed.extend),
         ):
             res, _ = agenda_tools.delete_agenda_item_tool({"agenda_id": 1, "item_id": 2}, user)
 
