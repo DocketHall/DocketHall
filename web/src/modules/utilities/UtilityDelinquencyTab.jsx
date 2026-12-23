@@ -31,7 +31,10 @@ export default function UtilityDelinquencyTab({ settings }) {
   const lateFeesOn = useFeature('utilities', 'late_fees');
   const showToast = useToast();
   const [year, setYear] = useState(String(new Date().getFullYear()));
-  const [roll, setRoll] = useState({ items: [], count: 0, total_certified: 0 });
+  const [roll, setRoll] = useState(
+    /** @type {{ items: any[], count: number, total_certified: number, certified_count?: number, certified_total?: number }} */
+    ({ items: [], count: 0, total_certified: 0 }),
+  );
   const [applyingLate, setApplyingLate] = useState(false);
   const [certifying, setCertifying] = useState(false);
 

@@ -53,14 +53,14 @@ const EMPTY_ASSET = {
   model_serial: '',
   installed_date: '',
   warranty_expires: '',
-  maintenance_interval_days: 0,
+  maintenance_interval_days: /** @type {number | string} */ (0),
   last_maintained_at: '',
   notes: '',
 };
 
-const assetToForm = (a) => Object.fromEntries(
+const assetToForm = (a) => /** @type {typeof EMPTY_ASSET} */ (Object.fromEntries(
   Object.entries(EMPTY_ASSET).map(([key, empty]) => [key, a[key] || empty]),
-);
+));
 
 export default function AssetsManageTab() {
   const workOrdersOn = useFeature('complaints', 'work_orders');

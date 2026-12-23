@@ -1,0 +1,48 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { formatMoney } from '../../../core/api.js';
+
+export default function CategoryBadges({ permitType, uses }) {
+  return (
+    <>
+      <strong>{permitType.name}</strong>
+      <span className="badge neutral">
+        {uses.length} {uses.length === 1 ? 'item' : 'items'}
+      </span>
+      <span className="badge">
+        {permitType.kind === 'annual_license' ? 'Annual License' : 'Zoning / Construction'}
+      </span>
+      {permitType.expiration_rule && permitType.expiration_rule !== 'none' && (
+        <span className="badge">
+          {permitType.expiration_rule === 'calendar_year' ? 'Expires Dec 31' : 'Expires +365d'}
+        </span>
+      )}
+      {permitType.pricing_mode && permitType.pricing_mode !== 'quote_required' && (
+        <span className="badge instant-price">
+          {permitType.pricing_mode === 'fixed_instant' ? 'Fixed Instant' : 'Base + Review'}
+          {permitType.base_fee_cents != null ? ` (${formatMoney((permitType.base_fee_cents / 100))})` : ''}
+        </span>
+      )}
+      {permitType.requires_as_built && (
+        <span className="badge as-built">
+          As-Built Required
+        </span>
+      )}
+    </>
+  );
+}

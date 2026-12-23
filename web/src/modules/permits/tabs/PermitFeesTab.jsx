@@ -81,7 +81,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
           <strong>{fmt(fs.balance_due_cents)}</strong>
         </div>
         <div className="ledger-total held">
-          <div className="muted"><TermTip term="Escrow" /> Held</div>
+          <div className="muted"><TermTip term="Escrow" tip={undefined}>{undefined}</TermTip> Held</div>
           <strong>{fmt(fs.escrow_held_cents)}</strong>
           {(fs.escrow_due_cents || 0) > 0 && (
             <div className="escrow-due">{fmt(fs.escrow_due_cents)} still due before issuance</div>

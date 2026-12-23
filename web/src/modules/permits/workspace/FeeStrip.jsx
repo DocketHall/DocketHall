@@ -75,6 +75,7 @@ function BalanceDue({ permit, balance, paymentsEnabled, externalPayUrl, busy, st
   );
 }
 
+/** @param {Omit<Parameters<typeof BalanceDue>[0], 'balance'>} props */
 export default function FeeStrip({ permit, ...pay }) {
   const fs = permit.fee_summary || {};
   const assessed = Number(fs.fees_assessed_cents || 0);

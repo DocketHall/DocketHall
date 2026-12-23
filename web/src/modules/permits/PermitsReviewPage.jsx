@@ -46,7 +46,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
   const parcelSeqRef = useRef(0);
-  const [selectedId, setSelectedId] = useUrlItemId('permits-review', initialId);
+  const [selectedId, setSelectedId] = /** @type {[number | null, (nextId: number | null, options?: { skipUrl?: boolean }) => void]} */ (useUrlItemId('permits-review', initialId));
   const [statusFilter, setStatusFilter] = useState('needs_action');
   const [search, setSearch] = useState('');
   const [showParcels, setShowParcels] = useState(false);
@@ -251,6 +251,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
               if (busy) return;
               setParcelError(null);
               // Blank fields are left out, so saving a parcel that already exists keeps its values.
+              /** @type {Record<string, unknown>} */
               const body = Object.fromEntries(Object.entries(newParcel).filter(([, v]) => String(v).trim() !== ''));
               for (const k of ['latitude', 'longitude']) if (k in body) body[k] = Number(body[k]);
               setBusy(true);

@@ -65,7 +65,10 @@ function PayFee({ permit, paymentsEnabled, externalPayUrl, amountDue, busy, star
   );
 }
 
-/** What the applicant sees of the review. */
+/**
+ * What the applicant sees of the review.
+ * @param {Parameters<typeof PayFee>[0]} props
+ */
 export default function ApplicantStatus({ permit, ...pay }) {
   return (
     <div className="record-facts">

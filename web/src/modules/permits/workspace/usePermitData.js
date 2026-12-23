@@ -25,6 +25,7 @@ const AI_OFF = { enabled: false, configured: false, checks: { completeness: true
 /**
  * The lookups that last failed, by what they would have shown. A later success takes its name off.
  * Returns the names and `watch(name, request)`.
+ * @returns {[string[], (name: string, request: Promise<unknown>) => void]}
  */
 function useLookupFailures() {
   const [failures, setFailures] = useState([]);
