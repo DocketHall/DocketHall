@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
+from tests.support.agendas import make_agenda
 from tests.support.payments import ok, sql, uid
 
 
@@ -27,3 +28,15 @@ def test_an_item_whose_file_is_missing_is_not_archived(admin_client):
     res = admin_client.post(f"/api/agendas/{agenda}/items/{item}/archive-to-records", json={"category": "Contract"})
     assert res.status_code == 404
     assert sql("SELECT count(*) FROM repository_documents") == before
+
+
+def test_nothing_is_archived_into_switched_off_records(admin_client):
+    agenda = make_agenda(admin_client, "Paving contract")
+    url = f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}/archive-to-records"
+    before = sql("SELECT count(*) FROM repository_documents")
+    sql("UPDATE core_modules SET enabled = FALSE WHERE module_id = 'records'")
+    res = admin_client.post(url, json={"category": "Contract"})
+    assert (res.status_code, res.json()["detail"]) == (404, 'Module "records" is disabled')
+    assert sql("SELECT count(*) FROM repository_documents") == before
+    sql("UPDATE core_modules SET enabled = TRUE WHERE module_id = 'records'")
+    assert ok(admin_client.post(url, json={"category": "Contract"}), 201)["category"] == "Contract"
