@@ -27,13 +27,8 @@ from psycopg import sql
 from ..storage import document_bucket
 from ..auth.sessions import current_user
 from ..auth.roles import has_permission
-from ..blog_utils import (
-    build_rss_xml,
-    detect_safe_image_type,
-    effective_comment_policy,
-    is_post_publicly_visible,
-    validate_comment_input,
-)
+from ..images import detect_safe_image_type
+from .rules import build_rss_xml, effective_comment_policy, is_post_publicly_visible, validate_comment_input
 from ..civic_time import CITY_TODAY_SQL
 from ..db import pool
 from ..site_settings.queries import load_city_title

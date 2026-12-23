@@ -28,7 +28,7 @@ from fastapi import HTTPException
 from .. import storage
 from ..audit import record_audit
 from ..auth.roles import has_permission
-from ..blog_utils import strip_image_metadata
+from ..images import strip_image_metadata
 from ..db import pool
 from ..registry import is_public_card_enabled
 from ..rows import Conn, Row, require_row

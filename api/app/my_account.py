@@ -29,7 +29,7 @@ from .auth.sessions import verify_recent_reauth_for_user, issue_email_verificati
 from .auth.config import require_not_demo_mode
 from .auth.session_queries import drop_verification_tokens
 from .user_queries import drop_reset_tokens
-from .blog_utils import validate_optional_email
+from .email_addresses import validate_optional_email
 from .crypto import decrypt_secret
 from .db import pool
 from .module_answers import answer_of

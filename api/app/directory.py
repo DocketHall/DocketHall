@@ -24,7 +24,7 @@ from .paging import Limit, Offset, cut_pages
 from .audit import record_audit
 from .auth.config import is_demo_mode, require_not_demo_mode
 from .auth.sessions import require_permission
-from .blog_utils import validate_email_field
+from .email_addresses import validate_email_field
 from .db import pool
 from . import directory_queries
 from .registry import is_feature_enabled, require_public_card_enabled

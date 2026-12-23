@@ -23,7 +23,7 @@ from fastapi import HTTPException, Request
 from psycopg.types.json import Jsonb
 
 from ... import mail
-from ...blog_utils import checked_email
+from ...email_addresses import checked_email
 from ...db import pool
 from ...money import format_dollars, read_cents
 from ...payments import _BILL_COLS, render_utility_batch_pdf, row_to_bill, late_fees

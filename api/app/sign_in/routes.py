@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 
 from .. import audit, tenancy, user_queries
 from ..auth import session_queries
-from ..blog_utils import validate_optional_email
+from ..email_addresses import validate_optional_email
 from ..crypto import encrypt_secret
 from ..db import pool
 from ..env import constant_time_equal, is_managed_hosting

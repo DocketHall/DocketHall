@@ -27,7 +27,7 @@ from ..civic_time import city_today
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
-from ..blog_utils import validate_optional_email
+from ..email_addresses import validate_optional_email
 from ..db import pool
 from . import queries
 from .models import (

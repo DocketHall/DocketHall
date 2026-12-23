@@ -35,7 +35,7 @@ from ...audit import record_audit
 from ...auth.sessions import current_user, db_user_id, require_permission
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
-from ...blog_utils import detect_safe_image_type, strip_image_metadata
+from ...images import detect_safe_image_type, strip_image_metadata
 from ...civic_time import CITY_TODAY_SQL
 from ...db import pool
 from ...public_limits import within_limit

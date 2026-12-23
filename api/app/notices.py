@@ -30,7 +30,8 @@ from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
 
 from .dates import parse_optional_date, parse_optional_timestamp
-from .blog_utils import strip_image_metadata, validate_email_field
+from .email_addresses import validate_email_field
+from .images import strip_image_metadata
 from .civic_time import CITY_TODAY_SQL, city_today
 
 from .audit import record_audit

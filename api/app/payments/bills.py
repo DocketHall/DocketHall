@@ -34,7 +34,7 @@ from ..audit import record_audit
 from ..auth.sessions import current_user, require_permission
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
-from ..blog_utils import validate_email_field
+from ..email_addresses import validate_email_field
 from ..db import pool
 from ..money import format_cents, parse_fee_cents, read_cents
 from .bill_kinds import bill_kinds, find_bill_kind, public_bill_types

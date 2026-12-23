@@ -29,7 +29,7 @@ from .auth.roles import has_permission
 from .env import is_managed_hosting, settings as env_settings
 from .auth.sessions import require_admin, require_infra_admin, require_permission, require_recent_reauth
 from .auth.config import require_not_demo_mode
-from .blog_utils import validate_optional_email
+from .email_addresses import validate_optional_email
 from .crypto import decrypt_config_secrets, decrypt_secret, encrypt_config_secrets, encrypt_secret
 from .db import pool
 from .env import read_env_or_file

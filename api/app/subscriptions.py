@@ -31,7 +31,7 @@ from .audit import record_audit
 from .auth.roles import has_permission
 from .auth.config import is_demo_mode, require_not_demo_mode
 from .auth.sessions import require_permission
-from .blog_utils import validate_optional_email
+from .email_addresses import validate_optional_email
 from .confirm_pages import email_link_page
 from .rate_limit import check_public_confirm_email_rate_limit
 from .db import pool

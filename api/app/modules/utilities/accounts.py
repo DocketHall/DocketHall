@@ -26,7 +26,7 @@ from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
-from ...blog_utils import checked_email
+from ...email_addresses import checked_email
 from ...db import pool
 from ...registry import is_public_card_enabled
 from .common import _ACCOUNT_COLS, _BAD_EMAIL, require_utilities_staff, row_to_account

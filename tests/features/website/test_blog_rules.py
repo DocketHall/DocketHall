@@ -21,10 +21,10 @@ import unittest
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, UTC
 
-from app.blog_utils import (
+from app.images import detect_safe_image_type
+from app.blog.rules import (
     build_rss_xml,
     compute_post_status,
-    detect_safe_image_type,
     effective_comment_policy,
     is_post_publicly_visible,
     normalize_tags,

@@ -13,12 +13,50 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The addresses a form sends its answers to, typed as one line of text."""
+"""Checks on email addresses that people type: one, or a list to forward to."""
+from __future__ import annotations
+
 import re
 
-from ..blog_utils import validate_optional_email
+from fastapi import HTTPException
 
 _MAX_FORWARD_EMAILS = 10
+_STRICT_EMAIL_RE = re.compile(r"^[^@\s,;<>\"'\\]+@[^@\s,;<>\"'\\]+\.[^@\s,;<>\"'\\]+$")
+
+
+def validate_optional_email(raw: str) -> str:
+    """Validate an optional single email address, rejecting control chars and multiple addresses."""
+    val = raw or ""
+    if any(ord(c) < 32 or c == "\x7f" for c in val):
+        raise ValueError("Email address contains invalid characters")
+    clean = val.strip()
+    if not clean:
+        return ""
+    if len(clean) > 254 or not _STRICT_EMAIL_RE.match(clean):
+        raise ValueError("Please enter a valid email address")
+    local, domain = clean.split("@", 1)
+    if (
+        ".." in clean
+        or local.startswith(".")
+        or local.endswith(".")
+        or domain.startswith(".")
+        or domain.endswith(".")
+    ):
+        raise ValueError("Please enter a valid email address")
+    return clean
+
+
+def validate_email_field(value: str | None) -> str | None:
+    """`validate_optional_email` for a request model: `field_validator("email")(validate_email_field)`."""
+    return None if value is None else validate_optional_email(value)
+
+
+def checked_email(raw: str, detail: str = "Invalid email address") -> str:
+    """`validate_optional_email` for a route: refuse with a 400 that says `detail`."""
+    try:
+        return validate_optional_email(raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=detail) from exc
 
 
 def parse_and_validate_forward_emails(raw: str, *, strict: bool = True) -> list[str]:

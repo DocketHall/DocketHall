@@ -346,7 +346,7 @@ def test_print_mail_key_must_be_retyped_for_a_new_vendor(admin_client, monkeypat
 def test_image_comments_are_removed(ext, fmt):
     import io
 
-    from app.blog_utils import strip_image_metadata
+    from app.images import strip_image_metadata
     from PIL import Image
 
     raw = io.BytesIO()

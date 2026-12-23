@@ -21,7 +21,7 @@ from typing import Annotated, Any, Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator
 
-from ..blog_utils import validate_email_field, validate_optional_email
+from ..email_addresses import validate_email_field, validate_optional_email
 from ..bounded_types import validate_jsonb_payload
 
 class ValuationBracketIn(BaseModel):

@@ -22,14 +22,14 @@ import io
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from app import blog_utils
+from app import images
 from app.blog import routes as blog_routes
 from fastapi import HTTPException
 
 
 class ImagesTests(unittest.TestCase):
     def test_strip_image_metadata_removes_jpeg_exif(self) -> None:
-        from app.blog_utils import strip_image_metadata
+        from app.images import strip_image_metadata
         from PIL import Image
 
         img = Image.new("RGB", (16, 16), color=(10, 80, 160))
@@ -49,7 +49,7 @@ class ImagesTests(unittest.TestCase):
 
     def test_strip_image_metadata_strict_rejects_corrupt_and_runs_in_threadpool(self):
         with self.assertRaises(ValueError):
-            blog_utils.strip_image_metadata(b"\x89PNG\r\n\x1a\ncorrupt-payload", "png", strict=True)
+            images.strip_image_metadata(b"\x89PNG\r\n\x1a\ncorrupt-payload", "png", strict=True)
 
         fake_file = MagicMock(filename="bad.png")
         fake_file.read = AsyncMock(return_value=b"\x89PNG\r\n\x1a\ncorrupt-payload")

@@ -35,7 +35,7 @@ from .auth.passwords import hash_password
 from .auth.session_queries import drop_verification_tokens
 from .auth.platform_support import is_reserved_platform_username
 from .auth.config import require_not_demo_mode
-from .blog_utils import checked_email
+from .email_addresses import checked_email
 from .db import pool
 from . import user_queries
 from .positions import positions_for

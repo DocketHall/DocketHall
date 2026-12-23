@@ -22,7 +22,7 @@ from typing import cast
 
 from fastapi import HTTPException
 
-from ..blog_utils import validate_optional_email
+from ..email_addresses import validate_optional_email
 from ..city_calendar import rentals
 from ..city_calendar.routes import (
     FacilityIn,

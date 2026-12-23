@@ -27,7 +27,7 @@ from ..auth import roles as auth_roles
 from ..auth.roles import has_permission
 from ..blog.helpers import PostIn, PostPatch, first_category_id
 from ..blog.routes import add_post, edit_post
-from ..blog_utils import validate_optional_email
+from ..email_addresses import validate_optional_email
 from ..civic_time import CITY_TODAY_SQL
 from ..dates import parse_optional_date
 from ..db import pool
