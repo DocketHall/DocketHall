@@ -281,3 +281,13 @@ def test_an_import_keeps_a_balance_that_has_no_bill_behind_it(admin_client, open
     assert account(made["id"])["previous_balance"] == opening + 15
     ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,utility,A-1,,,12,\n"))
     assert account(made["id"])["previous_balance"] == opening + 17
+
+
+def test_the_email_about_a_partly_paid_bill_has_the_amount_that_was_kept(admin_client, monkeypatch):
+    bodies = []
+    monkeypatch.setattr("app.mail.send_direct_email", lambda _to, _subject, body, **_: bodies.append(body))
+    made = make_bill(admin_client, reference_number="IMP-1")
+    ok(admin_client.post(f"/api/payments/bills/{made['id']}/record-payment", json={"payment_amount": "40"}))
+    bodies.clear()
+    ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,citation,,Pat,pat@example.com,1.00,\n", send_emails="true"))
+    assert len(bodies) == 1 and " for $100.00 has been issued" in bodies[0]
