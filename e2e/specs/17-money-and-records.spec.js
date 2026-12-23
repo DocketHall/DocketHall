@@ -22,6 +22,15 @@ async function post(page, path, data) {
   return res.json();
 }
 
+// Reservations is off on a new install, so the program test turns it on and back off.
+async function setReservations(page, enabled) {
+  const res = await page.request.patch('/api/modules/admin/reservations', {
+    data: { enabled, features: { programs: enabled } },
+    headers: API_CSRF_HEADERS,
+  });
+  expect(res.status(), 'PATCH the reservations module').toBe(200);
+}
+
 test.describe('Money and records', () => {
   test('staff add a fee to a permit and record its payment', async ({ page }) => {
     await loginAsAdmin(page);
@@ -85,6 +94,7 @@ test.describe('Money and records', () => {
 
   test('a resident registers for a program, and staff have the registration', async ({ page, browser, baseURL }) => {
     await loginAsAdmin(page);
+    await setReservations(page, true);
     const id = tag();
     const nextMonth = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
     const program = await post(page, '/api/calendar/programs', {
@@ -104,6 +114,7 @@ test.describe('Money and records', () => {
 
     const registrations = await get(page, `/api/calendar/programs/${program.id}/registrations`);
     expect(JSON.stringify(registrations)).toContain(`Kid ${id}`);
+    await setReservations(page, false);
   });
 
   // Last in the last file: restoring signs everyone out.
@@ -112,6 +123,8 @@ test.describe('Money and records', () => {
     // A new sign-in, because download and restore ask for a recently confirmed password.
     const signIn = async () => {
       const res = await page.request.post('/api/login', {
+        // The second sign-in carries the old session's cookie, which needs this header.
+        headers: API_CSRF_HEADERS,
         data: {
           username: process.env.CIVICDESK_ADMIN_USER || 'admin',
           password: process.env.CIVICDESK_ADMIN_PASS || 'admin',
