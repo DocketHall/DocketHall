@@ -267,6 +267,28 @@ def test_its_limits_apply():
     assert registry.public_upload_limit("/api/garden-plots") is None
 
 
+@pytest.mark.parametrize(("method", "path", "limited"), [
+    ("GET", "/api/garden-plots/public/7/photo", True),
+    ("GET", "/api/garden-plots/public/7/photo/large", True),
+    ("GET", "/api/garden-plots/public/7", False),
+    ("GET", "/api/garden-plots/public//photo", False),
+    ("GET", "/api/garden-plots/public/7/8/photo", False),
+    ("POST", "/api/garden-plots/public/7/photo", False),
+])
+def test_a_limit_can_leave_out_an_id(monkeypatch, method, path, limited):
+    rule = ("GET", "/api/garden-plots/public/*/photo", 5, 60)
+    monkeypatch.setattr(rate_limit, "_RULES", [rule])
+    assert rate_limit.match_rate_limit_rule(method, path) == (rule[1:] if limited else None)
+
+
+def test_viewing_photos_does_not_use_up_likes():
+    view = rate_limit.match_rate_limit_rule("GET", "/api/gallery/public/photos/9/image")
+    like = rate_limit.match_rate_limit_rule("POST", "/api/gallery/public/photos/9/like")
+    assert view and like
+    assert (view[1:], like[1:]) == ((60, 60), (60, 60))
+    assert view[0] != like[0]
+
+
 @pytest.mark.usefixtures("garden_plots")
 def test_the_assistant_offers_its_tools_to_its_staff(admin_client):
     keeper = assistant.staff("garden_plots.manage")

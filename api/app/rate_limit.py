@@ -136,7 +136,6 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("GET", "/api/public/performance.csv", 30, 60),
     ("GET", "/api/calendar/public/ics", 30, 60),
     ("GET", "/api/blog/rss.xml", 30, 60),
-    ("GET", "/api/gallery/public/albums", 60, 60),
     ("GET", "/api/pages/public", 60, 60),
     ("GET", "/api/directory/public", 60, 60),
     ("GET", "/api/docs/public", 60, 60),
@@ -156,6 +155,14 @@ _RULES: list[tuple[str, str, int, int]] = [
 def add_rules(rules: list[tuple[str, str, int, int]]) -> None:
     """Add a module's limits. The first rule that matches an address counts, and these come first."""
     _RULES[:0] = [rule for rule in rules if rule not in _RULES]
+
+
+def _covers(rule: str, path: str) -> bool:
+    """Whether a rule's address is ``path`` or a folder above it. ``*`` stands for one part, such as an id."""
+    if "*" not in rule:
+        return path == rule or path.startswith(rule + "/")
+    wanted, given = rule.split("/"), path.split("/")
+    return len(given) >= len(wanted) and all(w == "*" and g or w == g for w, g in zip(wanted, given, strict=False))
 
 
 def is_shared_rate_limiting_enabled() -> bool:
@@ -213,11 +220,9 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
     if m == "POST" and path.startswith("/api/agendas/council/submissions/") and path.endswith("/documents"):
         return "/api/agendas/council/submissions/documents", 20, 60
     for rule_m, prefix, limit, window in _RULES:
-        if m == rule_m and (path == prefix or path.startswith(prefix + "/")):
+        if m == rule_m and _covers(prefix, path):
             return prefix, limit, window
     if m == "GET":
-        if path.startswith("/api/gallery/public/photos/") and path.endswith("/image"):
-            return "/api/gallery/public/photos/image", 60, 60
         if path.startswith("/api/payments/public/bills/") and path.endswith("/receipt.pdf"):
             return "/api/payments/public/bills/receipt.pdf", 30, 60
         if path.startswith("/api/complaints/documents/") and path.endswith("/download"):
@@ -265,8 +270,6 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
             return "/api/notices/public/respond", 20, 60
         if path.startswith("/api/calendar/programs/") and path.endswith("/register"):
             return "/api/calendar/programs/register", 20, 60
-        if path.startswith("/api/gallery/public/photos/") and path.endswith("/like"):
-            return "/api/gallery/public/photos/like", 60, 60
         if path == "/api/complaints":
             return "/api/complaints", 30, 60
         if path.startswith("/api/complaints/") and path.endswith("/messages"):

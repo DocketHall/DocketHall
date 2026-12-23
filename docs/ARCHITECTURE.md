@@ -82,13 +82,13 @@ A module can also add to these shared screens and jobs, each through a field of 
 | Previews of links to its public pages, and their addresses for the assistant | `link_previews`, `public_paths` |
 | A place in the starting sets of modules | `presets` |
 | Examples for a new city, and what counts as its first content | `add_samples`, `content_tables` |
-| A limit on requests, or an upload without an account | `rate_limits`, `public_uploads` |
+| A limit on requests, or an upload without an account | `rate_limits` (`*` in an address is any one part, such as an id), `public_uploads` |
 | Something the AI assistant can do | `assistant_tools` |
 | Permits that come with a purchase | `sold_permit_types`, `sold_permits`, with `permits/sold_permits.py` |
 | Help guides | `help_docs/` in the module's folder. Only cities that have the module see them |
 | Addresses that close with a feature switch | `routes` in that entry of `features` |
 
-Shared pages ask a module through `answer_of` (`module_answers.py`), so one that fails is left out, logged and sent as an error alert while the rest of the page still shows. Shared code asks every module for what it supplies and does not name one. `tests/rules/test_module_names.py` fails when it does. `modules/spots/` (Pick-a-Spot) is a real module of this kind. `tests/fixtures/modules/garden_plots/` is a small made-up module that the tests add and use without a change to shared code.
+Shared pages ask a module through `answer_of` (`module_answers.py`), so one that fails is left out, logged and sent as an error alert while the rest of the page still shows. Shared code asks every module for what it supplies and does not name one. `tests/rules/test_module_names.py` fails when it does. `modules/spots/` (Pick-a-Spot) and `modules/gallery/` (Photo Gallery) are real modules of this kind; the [engineering checklist](ENGINEERING_CHECKLIST.md#one-folder-for-each-module) lists the features still to move. `tests/fixtures/modules/garden_plots/` is a small made-up module that the tests add and use without a change to shared code.
 
 Code every city needs, such as sign-in, users, payments and backups, is not a module. It is included directly in `main.py`.
 

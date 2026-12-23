@@ -44,11 +44,11 @@ def test_a_guide_cannot_move_to_an_address_someone_else_just_took(admin_client):
 
 
 def test_a_photo_that_cannot_be_saved_leaves_no_file_behind(admin_client, monkeypatch):
-    from app import gallery
+    from app.modules.gallery import routes
 
     album = ok(admin_client.post("/api/gallery/albums", json={"title": "Parks"}), 201)["id"]
     before = stored()
-    monkeypatch.setattr(gallery, "_PHOTO_COLS", "1 / 0")
+    monkeypatch.setattr(routes, "_PHOTO_COLS", "1 / 0")
     with pytest.raises(Exception, match="division by zero"):
         admin_client.post(f"/api/gallery/albums/{album}/photos", data={"alt_text": "A park"},
                           files={"file": ("p.png", picture(), "image/png")})
