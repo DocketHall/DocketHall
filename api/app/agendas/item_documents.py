@@ -30,11 +30,10 @@ from pydantic import BaseModel, Field
 
 from ..agenda_pdf import render_legislative_document_pdf, render_single_document_pdf
 from ..audit import record_audit
-from ..record_queries import insert_record, insert_record_file
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
 from ..db import pool
-from ..offers import AdoptedText, CodeAdoption
+from ..offers import AdoptedText, ArchivedFile, ArchivedRecord, CodeAdoption, RecordsArchive
 from ..pdf_accessibility import companions as pdf_companions
 from ..storage import (
     document_bucket,
@@ -458,7 +457,8 @@ def archive_agenda_item_to_records(
     require_not_demo_mode("Archiving agenda item to records")
     if not has_permission(user, "records.manage"):
         raise HTTPException(status_code=403, detail="Insufficient permissions: records.manage required")
-    if not registry.is_module_enabled("records"):
+    records = registry.find_offer(RecordsArchive)
+    if not records:
         raise HTTPException(status_code=404, detail='Module "records" is disabled')
 
     with pool.connection() as conn:
@@ -493,7 +493,7 @@ def archive_agenda_item_to_records(
 
     bucket = document_bucket()
     storage = document_storage()
-    copied_files: list[tuple[str, str, str, int, str, str]] = []
+    copied_files: list[ArchivedFile] = []
     copied_keys: list[str] = []
     try:
         for d in doc_rows:
@@ -507,41 +507,28 @@ def archive_agenda_item_to_records(
             except Exception as exc:
                 raise HTTPException(status_code=404, detail="Document file not found in storage") from exc
             copied_keys.append(dest_key)
-            copied_files.append((
-                d_title or fname,
-                fname,
-                file_ctype,
-                int(sz or 0),
-                sha or "",
-                dest_key,
+            copied_files.append(ArchivedFile(
+                title=d_title or fname,
+                filename=fname,
+                content_type=file_ctype,
+                size_bytes=int(sz or 0),
+                sha256=sha or "",
+                object_key=dest_key,
             ))
 
         copied = len(copied_files)
         with pool.connection() as conn:
-            rec_id = insert_record(conn, {
-                "doc_number": rec_doc_num,
-                "category": rec_cat,
-                "title": rec_title,
-                "counterparty": body.counterparty.strip(),
-                "effective_date": eff_date,
-                "expiration_date": body.expiration_date.strip(),
-                "status": "active",
-                "notes": notes,
-                "is_public": is_public,
-                "created_by": user["username"],
-            })
-
-            for d_title, fname, file_ctype, size_bytes, file_sha, dest_key in copied_files:
-                insert_record_file(conn, {
-                    "document_id": rec_id,
-                    "title": d_title,
-                    "filename": fname,
-                    "content_type": file_ctype,
-                    "size_bytes": size_bytes,
-                    "sha256": file_sha,
-                    "object_key": dest_key,
-                    "uploaded_by": user["username"],
-                })
+            rec_id = records.archive(conn, ArchivedRecord(
+                doc_number=rec_doc_num,
+                category=rec_cat,
+                title=rec_title,
+                counterparty=body.counterparty.strip(),
+                effective_date=eff_date,
+                expiration_date=body.expiration_date.strip(),
+                notes=notes,
+                is_public=is_public,
+                files=copied_files,
+            ), created_by=user["username"])
 
             log_agenda_event(
                 conn,
