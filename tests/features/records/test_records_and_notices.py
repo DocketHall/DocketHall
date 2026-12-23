@@ -453,7 +453,7 @@ class RecordsAndNoticesTests(unittest.TestCase):
             patch.object(records, "document_storage", return_value=fake_storage),
             patch.object(records, "document_bucket", return_value="bucket"),
             patch.object(records.pool, "connection", side_effect=_fake_pool),
-            patch(f"{records.__package__}.pdf.companions.enforce_pdf_upload_policy"),
+            patch(f"{records.__package__}.pdf_accessibility.companions.enforce_pdf_upload_policy"),
         ):
             with self.assertRaises(RuntimeError):
                 asyncio.run(records.upload_record_file(1, fake_file, title="", user={"username": "staff"}))
@@ -486,7 +486,7 @@ class RecordsAndNoticesTests(unittest.TestCase):
         ), patch.object(records.pool, "connection", side_effect=_fake_pool), patch.object(
             records, "document_storage", return_value=rec_storage
         ), patch.object(records, "document_bucket", return_value="bkt"), patch(
-            f"{records.__package__}.pdf.companions.enforce_pdf_upload_policy"
+            f"{records.__package__}.pdf_accessibility.companions.enforce_pdf_upload_policy"
         ):
             with self.assertRaises(HTTPException) as ctx:
                 asyncio.run(
