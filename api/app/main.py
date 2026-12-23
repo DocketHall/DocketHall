@@ -59,6 +59,7 @@ from .auth import (
 )
 from .db import pool
 from .env import settings as env_settings
+from .field_errors import is_unstorable_text
 from .main_models import HealthOut, ReadyOut
 from .middleware.csrf import origin_csrf_middleware
 from .middleware.demo_mode import demo_mode_infra_guard_middleware
@@ -126,8 +127,8 @@ async def refuse_invalid_request(request: Request, exc: RequestValidationError):
 
 @app.exception_handler(DataError)
 async def refuse_unstorable_text(request: Request, exc: DataError):  # noqa: ARG001
-    # PostgreSQL holds every character except NUL, in text and in JSON. Any other DataError is a bug, so let it show.
-    if "NUL" not in str(exc) and "\\u0000" not in str(exc):
+    # Any other DataError is a bug, so let it show.
+    if not is_unstorable_text(exc):
         raise exc
     return JSONResponse(status_code=400, content={"detail": "The text contains a character that cannot be used."})
 

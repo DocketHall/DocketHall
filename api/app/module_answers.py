@@ -20,6 +20,7 @@ from contextlib import nullcontext
 import logging
 
 from . import observability
+from .field_errors import is_unstorable_text
 from .rows import Conn
 
 logger = logging.getLogger(__name__)
@@ -37,8 +38,9 @@ def answer_of[T, D](
         with conn.transaction() if conn else nullcontext():
             return supply()
     except Exception as exc:
-        if conn and conn.closed:
-            raise  # The database is gone, not the module.
+        # The database is gone, or the visitor sent text it cannot hold: not the module's fault.
+        if (conn and conn.closed) or is_unstorable_text(exc):
+            raise
         logger.exception("The %s module could not supply its %s", module_id, part)
         observability.send_error_alert(type(exc).__name__, f"{part} of the {module_id} module")
         if failed is not None and module_id not in failed:

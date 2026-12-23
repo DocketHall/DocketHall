@@ -16,6 +16,7 @@
 """Validation errors that name the form field at fault (WCAG 3.3.1)."""
 
 from fastapi import HTTPException
+from psycopg import DataError
 
 
 def field_error(message: str, *fields: str | tuple[str, ...], status_code: int = 400) -> HTTPException:
@@ -29,3 +30,8 @@ def field_error(message: str, *fields: str | tuple[str, ...], status_code: int =
         path = (field,) if isinstance(field, str) else tuple(field)
         detail.append({"loc": ["body", *path], "msg": message if i == 0 else "", "type": "value_error"})
     return HTTPException(status_code=status_code, detail=detail)
+
+
+def is_unstorable_text(exc: BaseException) -> bool:
+    """Whether a query failed because of a NUL in what was sent: the one character PostgreSQL cannot hold."""
+    return isinstance(exc, DataError) and ("NUL" in str(exc) or "\\u0000" in str(exc))
