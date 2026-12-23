@@ -13,11 +13,57 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""City form queries, shared by the forms screen and the assistant."""
+"""The SQL behind forms, polls and their answers. The assistant uses it too. The rules are in ``forms``."""
 from __future__ import annotations
 
-from .writes import NOW, insert_row, update_row
-from .rows import Conn, Row
+from datetime import date
+
+from psycopg import sql
+
+from .rows import Conn, Cursor, Row, returned_row
+from .writes import NOW, insert_row, insert_row_if_new, update_row
+
+FORM_COLS = (
+    "id, slug, title, form_kind, description, fields, allow_anonymous, "
+    "show_poll_results, closes_at, is_public, sort_order, created_by, created_at, updated_at, forward_emails"
+)
+_IS_OPEN = "is_public = TRUE AND (closes_at IS NULL OR closes_at >= %s)"
+
+
+# ------------------------------------------------------------------ forms
+
+
+def count_forms(conn: Conn) -> int:
+    return returned_row(conn.execute("SELECT COUNT(*) AS n FROM city_forms"))["n"]
+
+
+def open_forms(conn: Conn, today: date) -> list[Row]:
+    """The forms the public may answer today."""
+    return conn.execute(
+        sql.SQL("SELECT {} FROM city_forms WHERE {} ORDER BY sort_order ASC, id ASC").format(sql.SQL(FORM_COLS), sql.SQL(_IS_OPEN)),
+        (today,),
+    ).fetchall()
+
+
+def lock_open_form(conn: Conn, form_id: int, today: date) -> Row | None:
+    return conn.execute(
+        sql.SQL("SELECT {} FROM city_forms WHERE id = %s AND {} FOR UPDATE").format(sql.SQL(FORM_COLS), sql.SQL(_IS_OPEN)),
+        (form_id, today),
+    ).fetchone()
+
+
+def all_forms(conn: Conn) -> list[Row]:
+    return conn.execute(
+        sql.SQL("SELECT {} FROM city_forms ORDER BY sort_order ASC, id ASC").format(sql.SQL(FORM_COLS))
+    ).fetchall()
+
+
+def title_and_fields(conn: Conn, form_id: int) -> Row | None:
+    return conn.execute("SELECT title, fields FROM city_forms WHERE id = %s", (form_id,)).fetchone()
+
+
+def slug_is_taken(conn: Conn, slug: str) -> bool:
+    return conn.execute("SELECT 1 FROM city_forms WHERE slug = %s", (slug,)).fetchone() is not None
 
 
 def insert_form(conn: Conn, values: dict, returning: str = "id") -> Row:
@@ -26,3 +72,99 @@ def insert_form(conn: Conn, values: dict, returning: str = "id") -> Row:
 
 def update_form(conn: Conn, where: dict, changes: dict, returning: str) -> Row | None:
     return update_row(conn, "city_forms", {**changes, "updated_at": NOW}, where, returning)
+
+
+def insert_example(conn: Conn, values: dict) -> None:
+    """Add a form unless one has its slug."""
+    insert_row_if_new(conn, "city_forms", "slug", values)
+
+
+def delete_form(conn: Conn, form_id: int) -> str | None:
+    """Returns the title, or None when there is no such form."""
+    row = conn.execute("DELETE FROM city_forms WHERE id = %s RETURNING title", (form_id,)).fetchone()
+    return row["title"] if row else None
+
+
+# ------------------------------------------------------------------ answers
+
+
+def count_submissions(conn: Conn, form_id: int) -> int:
+    return returned_row(conn.execute("SELECT COUNT(*) AS n FROM city_form_submissions WHERE form_id = %s", (form_id,)))["n"]
+
+
+def submissions_by_form(conn: Conn) -> dict[int, int]:
+    rows = conn.execute("SELECT form_id, COUNT(*) AS submissions FROM city_form_submissions GROUP BY form_id").fetchall()
+    return {r["form_id"]: r["submissions"] for r in rows}
+
+
+def answer_counts(conn: Conn, form_id: int, keys: list[str]) -> list[Row]:
+    """How often each answer to these questions was given."""
+    return conn.execute(
+        "SELECT kv.key, BTRIM(COALESCE(kv.value, '')) AS answer, COUNT(*) AS votes "
+        "FROM city_form_submissions s, LATERAL jsonb_each_text(s.responses) AS kv(key, value) "
+        "WHERE s.form_id = %s AND jsonb_typeof(s.responses) = 'object' AND kv.key = ANY(%s) "
+        "GROUP BY kv.key, BTRIM(COALESCE(kv.value, ''))",
+        (form_id, keys),
+    ).fetchall()
+
+
+def has_voted(conn: Conn, form_id: int, user_key: str, email_key: str) -> bool:
+    return conn.execute(
+        "SELECT 1 FROM city_form_submissions "
+        "WHERE form_id = %s AND (voter_user_key = %s OR (%s <> '' AND voter_email_key = %s)) LIMIT 1",
+        (form_id, user_key, email_key, email_key),
+    ).fetchone() is not None
+
+
+def insert_submission(conn: Conn, values: dict) -> Row:
+    return insert_row(conn, "city_form_submissions", values, "id, created_at")
+
+
+def submissions_page(conn: Conn, form_id: int, limit: int, offset: int) -> list[Row]:
+    return conn.execute(
+        "SELECT id, form_id, submitter_name, submitter_email, responses, status, staff_notes, created_at "
+        "FROM city_form_submissions WHERE form_id = %s ORDER BY id DESC LIMIT %s OFFSET %s",
+        (form_id, limit, offset),
+    ).fetchall()
+
+
+def submissions_to_export(conn: Conn, form_id: int) -> list[Row]:
+    return conn.execute(
+        "SELECT id, submitter_name, submitter_email, responses, status, created_at "
+        "FROM city_form_submissions WHERE form_id = %s ORDER BY id DESC LIMIT 10000",
+        (form_id,),
+    ).fetchall()
+
+
+def submission_with_form(conn: Conn, sub_id: int) -> Row | None:
+    return conn.execute(
+        "SELECT s.id, s.submitter_name, s.submitter_email, s.responses, s.status, s.created_at, "
+        "       f.title, f.form_kind, f.fields "
+        "FROM city_form_submissions s JOIN city_forms f ON f.id = s.form_id WHERE s.id = %s",
+        (sub_id,),
+    ).fetchone()
+
+
+def update_submission(conn: Conn, sub_id: int, status: str | None, staff_notes: str | None) -> Row | None:
+    """Change what is given; None leaves a column as it is."""
+    return conn.execute(
+        "UPDATE city_form_submissions SET "
+        "status = COALESCE(%s, status), "
+        "staff_notes = COALESCE(%s, staff_notes) "
+        "WHERE id = %s RETURNING id, status, staff_notes",
+        (status, staff_notes, sub_id),
+    ).fetchone()
+
+
+def new_submissions(cur: Cursor) -> list[Row]:
+    """The latest answers nobody has reviewed."""
+    return cur.execute(
+        """
+        SELECT s.id, s.form_id, f.title, s.submitter_name, s.submitter_email, s.created_at
+        FROM city_form_submissions s
+        JOIN city_forms f ON f.id = s.form_id
+        WHERE s.status = 'new'
+        ORDER BY s.id DESC
+        LIMIT 20
+        """
+    ).fetchall()

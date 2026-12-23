@@ -249,7 +249,7 @@ def test_signed_in_voter_counts_once(admin_client, applicant_client, anon_client
 
 
 def test_one_vote_per_verified_email(admin_client, applicant_client):
-    from app.forms import _voter_key
+    from app.forms.polls import voter_key
 
     url = _poll(admin_client)
     form_id = int(url.split("/")[-2])
@@ -257,7 +257,7 @@ def test_one_vote_per_verified_email(admin_client, applicant_client):
     _sql("UPDATE users SET email_verified = TRUE WHERE username = %s", (username,))
     _sql(
         "INSERT INTO city_form_submissions (form_id, voter_user_key, voter_email_key) VALUES (%s, 'other-account', %s)",
-        (form_id, _voter_key(form_id, "email", f"{username}@example.com")),
+        (form_id, voter_key(form_id, "email", f"{username}@example.com")),
     )
     assert applicant_client.post(url, json=VOTE).status_code == 409
 

@@ -40,7 +40,7 @@ class Comments:
 
 
 class Answers:
-    table, module, cap = "city_forms", "app.forms", "_MAX_SUBMISSIONS_PER_FORM"
+    table, module, cap = "city_forms", "app.forms.answering", "_MAX_SUBMISSIONS_PER_FORM"
     told = "_FORM_NOTIFY_LAST"
 
     @staticmethod

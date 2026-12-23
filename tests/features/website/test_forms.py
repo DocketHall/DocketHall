@@ -22,7 +22,7 @@ from contextlib import contextmanager
 from datetime import datetime, UTC
 from unittest.mock import MagicMock, patch
 
-from app import forms
+from app.forms import FormSubmitIn, answering, definitions, questions, routes, submissions
 from fastapi import HTTPException
 from pydantic import ValidationError
 from tests.support.rows import row
@@ -218,10 +218,10 @@ class FormsTests(unittest.TestCase):
             created_by=None, created_at=None, updated_at="admin", forward_emails="",
         )
         req = MagicMock()
-        city_today = patch.object(forms, "city_today", return_value=datetime.now(UTC).date())
+        city_today = patch.object(definitions, "city_today", return_value=datetime.now(UTC).date())
         city_today.start()
         self.addCleanup(city_today.stop)
-        visitor = patch.object(forms, "current_user", return_value=None)
+        visitor = patch.object(routes, "current_user", return_value=None)
         visitor.start()
         self.addCleanup(visitor.stop)
 
@@ -233,10 +233,10 @@ class FormsTests(unittest.TestCase):
             yield conn1
 
         with (
-            patch.object(forms, "pool", type("_P", (), {"connection": staticmethod(_ctx1)})()),
+            patch.object(answering, "pool", type("_P", (), {"connection": staticmethod(_ctx1)})()),
             self.assertRaises(HTTPException) as ctx_bad_text,
         ):
-            forms.submit_public_form(1, forms.FormSubmitIn(responses={"name": {"nested": "bad"}}), req)
+            routes.submit_public_form(1, FormSubmitIn(responses={"name": {"nested": "bad"}}), req)
         self.assertEqual(ctx_bad_text.exception.status_code, 400)
 
         # yes_no_explain rejects list payload
@@ -247,14 +247,14 @@ class FormsTests(unittest.TestCase):
             yield conn2
 
         with (
-            patch.object(forms, "pool", type("_P", (), {"connection": staticmethod(_ctx2)})()),
+            patch.object(answering, "pool", type("_P", (), {"connection": staticmethod(_ctx2)})()),
             self.assertRaises(HTTPException) as ctx_bad_yn,
         ):
-            forms.submit_public_form(1, forms.FormSubmitIn(responses={"name": "Alice", "prior": ["not-dict"]}), req)
+            routes.submit_public_form(1, FormSubmitIn(responses={"name": "Alice", "prior": ["not-dict"]}), req)
         self.assertEqual(ctx_bad_yn.exception.status_code, 400)
 
-        # _format_response_value preserves impervious_table dict
-        self.assertEqual(forms._format_response_value({"roof": 1200}), '{"roof": 1200}')
+        # answer_text preserves impervious_table dict
+        self.assertEqual(questions.answer_text({"roof": 1200}), '{"roof": 1200}')
 
         # export_submissions_csv sets nosniff and private, no-store
         now = datetime.now(UTC)
@@ -270,8 +270,8 @@ class FormsTests(unittest.TestCase):
         def _ctx_csv():
             yield conn_csv
 
-        with patch.object(forms, "pool", type("_P", (), {"connection": staticmethod(_ctx_csv)})()):
-            resp = forms.export_submissions_csv(1, {"username": "staff"})
+        with patch.object(submissions, "pool", type("_P", (), {"connection": staticmethod(_ctx_csv)})()):
+            resp = routes.export_submissions_csv(1, {"username": "staff"})
         self.assertEqual(resp.headers.get("x-content-type-options"), "nosniff")
         self.assertEqual(resp.headers.get("cache-control"), "private, no-store")
         self.assertIn('"{""roof"": 1200}"', resp.body.decode("utf-8"))
