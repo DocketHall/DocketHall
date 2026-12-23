@@ -210,3 +210,12 @@ def test_nothing_is_saved_when_the_account_cannot_be(admin_client):
     assert bills() == 1 and stored(first)["payment_status"] == "unpaid"
     assert account(made["id"])["previous_balance"] == 20
     assert len(audits()) == 1
+
+
+def test_a_statement_cannot_name_another_account(admin_client):
+    made, other = make_account(admin_client, "X-1"), make_account(admin_client, "Y-1")
+    owed = [generate(admin_client, a, line_items_override=WATER) for a in (made, other)]
+    refused = generate(admin_client, made, status=400, account_number="Y-1", line_items_override=WATER)
+    assert refused["detail"] == "account_number is not the number of the chosen account"
+    assert [stored(b)["payment_status"] for b in owed] == ["unpaid", "unpaid"]
+    assert generate(admin_client, made, account_number=" x-1 ", line_items_override=WATER)["amount_due"] == "$40.00"
