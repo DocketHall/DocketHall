@@ -25,6 +25,7 @@ from unittest.mock import MagicMock, patch
 
 from app.city_calendar import programs as calendar_programs
 from fastapi import HTTPException
+from tests.support.rows import row
 
 
 class _FakeResult:
@@ -221,7 +222,10 @@ class ProgramsTests(unittest.TestCase):
 
     def test_unlimited_program_enforces_contact_and_total_caps(self):
         req = MagicMock()
-        prog_row = (1, "Summer Camp", "open", True, None, 0, "$0.00", "MWF", None)
+        prog_row = row(
+            id=1, title="Summer Camp", status="open", is_public=True, registration_deadline=None,
+            capacity=0, fee_amount="$0.00", schedule_summary="MWF", start_date=None,
+        )
 
         # Per-contact cap hit
         conn_contact = _FakeConn([
@@ -274,7 +278,11 @@ class ProgramsTests(unittest.TestCase):
         now = datetime.now(UTC)
         conn = _FakeConn([
             [("Swim Lessons",)],
-            [("REG-1", "Child", "8", "Parent", "p@example.com", "555-0100", "EC", "confirmed", "$0.00", "waived", "", now)],
+            [row(
+                registration_number="REG-1", participant_name="Child", participant_age="8", guardian_name="Parent",
+                contact_email="p@example.com", contact_phone="555-0100", emergency_contact="EC", status="confirmed",
+                fee_amount="$0.00", payment_status="waived", notes="", created_at=now,
+            )],
         ])
 
         @contextmanager

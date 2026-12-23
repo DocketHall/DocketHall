@@ -44,16 +44,19 @@ logger = logging.getLogger(__name__)
 from .url_discovery import fetch_public_pdf_bytes
 from .bulk_import import upsert_section_tree
 from . import routes
+from ..rows import Row
 
 def _reextract_single_section(
-    row_tuple: tuple,
+    row_tuple: Row,
     split_children: bool,
     enable_ocr: bool,
     user: dict,
     tree_stats: dict,
 ) -> tuple[bool, bool]:
     """Download/read linked or uploaded PDF for a single section row and update tree. Returns (updated, used_ocr)."""
-    sec_id, chap_id, sec_num, cur_art, cur_body, cur_ord, cur_eff, src_url, obj_key = row_tuple[:9]
+    sec_id, chap_id, sec_num = row_tuple["id"], row_tuple["chapter_id"], row_tuple["section_number"]
+    cur_art, cur_body, cur_ord = row_tuple["article"], row_tuple["body"], row_tuple["ordinance_ref"]
+    cur_eff, src_url, obj_key = row_tuple["effective_date"], row_tuple["source_pdf_url"], row_tuple["object_key"]
     src = (src_url or "").strip()
     if obj_key:
         obj = document_storage().get_object(document_bucket(), obj_key)
@@ -213,7 +216,9 @@ def _run_bulk_linked_worker(body: BulkImportLinkedIn, user: dict) -> dict:
     tree_stats = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
 
     for row in rows:
-        sec_id, chap_id, sec_num, cur_art, cur_body, cur_ord, cur_eff, src_url, obj_key, child_count = row[:10]
+        sec_id, sec_num, cur_body = row["id"], row["section_number"], row["body"]
+        chap_id, cur_ord, cur_eff = row["chapter_id"], row["ordinance_ref"], row["effective_date"]
+        src_url, obj_key, child_count = row["source_pdf_url"], row["object_key"], row["child_count"]
         has_body = bool((cur_body or "").strip())
         has_children = int(child_count or 0) > 0
         src = (src_url or "").strip()
@@ -260,7 +265,7 @@ def _run_bulk_linked_worker(body: BulkImportLinkedIn, user: dict) -> dict:
         f"Imported {imported}, reformatted {reformatted}, skipped {skipped}, failed {len(failed)}",
     )
     next_offset = body.offset + len(rows)
-    total = rows[0][10] if rows else body.offset
+    total = rows[0]["total"] if rows else body.offset
     return {
         "total": total,
         "next_offset": next_offset if next_offset < total else None,
@@ -351,8 +356,8 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict: 
                 ") SELECT id, object_key FROM sub",
                 (raw_ids,),
             ).fetchall()
-            deleted_section_ids = [r[0] for r in del_rows]
-            obj_keys_to_remove = [r[1] for r in del_rows if r[1]]
+            deleted_section_ids = [r["id"] for r in del_rows]
+            obj_keys_to_remove = [r["object_key"] for r in del_rows if r["object_key"]]
             if deleted_section_ids:
                 obj_keys_to_remove.extend(routes.collect_section_image_keys(deleted_section_ids))
             # Deleting selected top/chosen IDs cascades to their descendants
@@ -379,11 +384,13 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict: 
                 (raw_ids,),
             ).fetchall()
             # Process roots of the selected subset (nodes whose parent isn't also selected)
-            roots = [(sid, cid, pid, snum) for sid, cid, pid, snum in sel_rows if pid not in sel_set]
+            roots = [r for r in sel_rows if r["parent_id"] not in sel_set]
             affected = 0
             skipped = 0
             failed: list[dict] = []
-            for sid, old_cid, old_pid, snum in roots:
+            for root in roots:
+                sid, old_cid = root["id"], root["chapter_id"]
+                old_pid, snum = root["parent_id"], root["section_number"]
                 if old_cid == body.target_chapter_id:
                     skipped += 1
                     continue
@@ -436,7 +443,7 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict: 
     if action == "reextract":
         extractable_count = sum(
             1 for r in rows
-            if r[8] or (r[7] or "").strip().startswith(("http://", "https://"))
+            if r["object_key"] or (r["source_pdf_url"] or "").strip().startswith(("http://", "https://"))
         )
         if extractable_count > MAX_BULK_REEXTRACT_SECTIONS:
             raise ValueError(
@@ -450,7 +457,9 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict: 
     tree_stats = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
 
     for row in rows:
-        sec_id, chap_id, sec_num, cur_art, cur_body, cur_ord, cur_eff, src_url, obj_key, child_count = row
+        sec_id, chap_id, sec_num = row["id"], row["chapter_id"], row["section_number"]
+        cur_body, cur_ord, cur_eff = row["body"], row["ordinance_ref"], row["effective_date"]
+        src_url, obj_key, child_count = row["source_pdf_url"], row["object_key"], row["child_count"]
         has_children = int(child_count or 0) > 0
         src = (src_url or "").strip()
         if action == "reextract":

@@ -66,7 +66,8 @@ def new_link_name(conn, period_name: str) -> str:
     link = default_link_name(period_name)
     if before != link:
         season = " ".join(_without_year(period_name).lower().split())
-        for stored, name in conn.execute("SELECT link_name, name FROM spot_periods").fetchall():
+        for r in conn.execute("SELECT link_name, name FROM spot_periods").fetchall():
+            stored, name = r["link_name"], r["name"]
             if period_link_name(stored, name) == before and " ".join(_without_year(name).lower().split()) == season:
                 return before
     return link
@@ -91,7 +92,7 @@ def reservation_page(conn, reservation_id: int) -> str:
     row = conn.execute(
         "SELECT facility_id, facility_name FROM facility_reservations WHERE id = %s", (reservation_id,)
     ).fetchone()
-    return facility_path(row[0], row[1]) if row else "/reserve"
+    return facility_path(row["facility_id"], row["facility_name"]) if row else "/reserve"
 
 
 def registration_page(conn, registration_id: int) -> str:
@@ -100,7 +101,7 @@ def registration_page(conn, registration_id: int) -> str:
         "JOIN recreation_programs p ON p.id = r.program_id WHERE r.id = %s",
         (registration_id,),
     ).fetchone()
-    return program_path(row[0], row[1]) if row else "/reserve"
+    return program_path(row["id"], row["title"]) if row else "/reserve"
 
 
 def spot_order_page(conn, order_id: int) -> str:

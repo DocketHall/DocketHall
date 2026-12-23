@@ -27,6 +27,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from app.codification import bulk_import, bulk_workers, url_discovery
 from fastapi import HTTPException
 from pydantic import ValidationError
+from tests.support.rows import row
 
 
 class _FakeResult:
@@ -201,8 +202,8 @@ class BulkImport2Tests(unittest.TestCase):
 
     def test_bulk_section_delete_cleans_inline_section_images(self):
         conn = _FakeConn([
-            [(10,), (11,)],                         # target_ids
-            [(10, "k10.pdf"), (11, "")],            # del_rows
+            [row(id=10), row(id=11)],               # target_ids
+            [row(id=10, object_key="k10.pdf"), row(id=11, object_key="")],  # del_rows
             [],                                     # DELETE FROM code_sections
         ])
 

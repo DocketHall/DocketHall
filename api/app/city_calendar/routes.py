@@ -131,58 +131,58 @@ def bootstrap() -> None:
 
 def _row_to_facility(r) -> dict:
     return {
-        "id": r[0],
-        "name": r[1],
-        "description": r[2],
-        "daily_fee": r[3],
-        "hourly_fee": r[4],
-        "deposit_amount": r[5],
-        "capacity": r[6],
-        "rules": r[7],
-        "is_active": bool(r[8]),
-        "sort_order": r[9],
+        "id": r["id"],
+        "name": r["name"],
+        "description": r["description"],
+        "daily_fee": r["daily_fee"],
+        "hourly_fee": r["hourly_fee"],
+        "deposit_amount": r["deposit_amount"],
+        "capacity": r["capacity"],
+        "rules": r["rules"],
+        "is_active": bool(r["is_active"]),
+        "sort_order": r["sort_order"],
     }
 
 
 def _row_to_reservation(r) -> dict:
     return {
-        "id": r[0],
-        "reservation_number": r[1],
-        "facility_id": r[2],
-        "facility_name": r[3],
-        "event_date": r[4].isoformat() if r[4] else None,
-        "rental_mode": r[5] or "full_day",
-        "start_time": r[6] or "",
-        "end_time": r[7] or "",
-        "event_title": r[8],
-        "requester_name": r[9],
-        "requester_email": r[10],
-        "requester_phone": r[11],
-        "notes": r[12],
-        "fee_amount": r[13],
-        "payment_status": r[14],
-        "status": r[15],
-        "staff_notes": r[16],
-        "reviewed_by": r[17],
-        "created_at": r[18].isoformat() if r[18] else None,
-        "updated_at": r[19].isoformat() if r[19] else None,
-        "contact_verified": bool(r[20]),
+        "id": r["id"],
+        "reservation_number": r["reservation_number"],
+        "facility_id": r["facility_id"],
+        "facility_name": r["facility_name"],
+        "event_date": r["event_date"].isoformat() if r["event_date"] else None,
+        "rental_mode": r["rental_mode"] or "full_day",
+        "start_time": r["start_time"] or "",
+        "end_time": r["end_time"] or "",
+        "event_title": r["event_title"],
+        "requester_name": r["requester_name"],
+        "requester_email": r["requester_email"],
+        "requester_phone": r["requester_phone"],
+        "notes": r["notes"],
+        "fee_amount": r["fee_amount"],
+        "payment_status": r["payment_status"],
+        "status": r["status"],
+        "staff_notes": r["staff_notes"],
+        "reviewed_by": r["reviewed_by"],
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
+        "contact_verified": bool(r["contact_verified"]),
     }
 
 
 def _row_to_event(r) -> dict:
     return {
-        "id": r[0],
-        "title": r[1],
-        "event_date": r[2].isoformat() if r[2] else None,
-        "start_time": r[3],
-        "end_time": r[4],
-        "location": r[5],
-        "category": r[6],
-        "description": r[7],
-        "is_public": bool(r[8]),
-        "created_by": r[9],
-        "created_at": r[10].isoformat() if r[10] else None,
+        "id": r["id"],
+        "title": r["title"],
+        "event_date": r["event_date"].isoformat() if r["event_date"] else None,
+        "start_time": r["start_time"],
+        "end_time": r["end_time"],
+        "location": r["location"],
+        "category": r["category"],
+        "description": r["description"],
+        "is_public": bool(r["is_public"]),
+        "created_by": r["created_by"],
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
     }
 
 
@@ -341,48 +341,48 @@ def get_public_calendar(month: str = Query("", max_length=16)):
     items: list[dict] = []
     for r in ag_rows:
         items.append({
-            "uid": f"agenda-{r[0]}",
+            "uid": f"agenda-{r['id']}",
             "kind": "meeting",
-            "title": f"{r[2]}: {r[1]}" if r[2] else r[1],
-            "event_date": r[3].isoformat(),
-            "start_time": r[4] or "",
+            "title": f"{r['body']}: {r['title']}" if r["body"] else r["title"],
+            "event_date": r["meeting_date"].isoformat(),
+            "start_time": r["meeting_time"] or "",
             "location": "",
             "category": "Public Meeting",
             "description": "Finalized meeting agenda published on Public Portal.",
         })
     for r in ev_rows:
         items.append({
-            "uid": f"event-{r[0]}",
+            "uid": f"event-{r['id']}",
             "kind": "event",
-            "title": r[1],
-            "event_date": r[2].isoformat(),
-            "start_time": r[3] or "",
-            "end_time": r[4] or "",
-            "location": r[5] or "",
-            "category": r[6] or "Community Event",
-            "description": r[7] or "",
+            "title": r["title"],
+            "event_date": r["event_date"].isoformat(),
+            "start_time": r["start_time"] or "",
+            "end_time": r["end_time"] or "",
+            "location": r["location"] or "",
+            "category": r["category"] or "Community Event",
+            "description": r["description"] or "",
         })
     booked_slots: list[dict] = []
     for r in res_rows:
-        r_mode = r[4] or "full_day"
-        r_start = r[5] or ""
-        r_end = r[6] or ""
+        r_mode = r["rental_mode"] or "full_day"
+        r_start = r["start_time"] or ""
+        r_end = r["end_time"] or ""
         booked_slots.append({
-            "facility_id": r[1],
-            "facility_name": r[2],
-            "event_date": r[3].isoformat(),
+            "facility_id": r["facility_id"],
+            "facility_name": r["facility_name"],
+            "event_date": r["event_date"].isoformat(),
             "rental_mode": r_mode,
             "start_time": r_start,
             "end_time": r_end,
         })
         time_label = f"{r_start}-{r_end}" if (r_mode == "hourly" and r_start and r_end) else "All Day"
         items.append({
-            "uid": f"res-{r[0]}",
+            "uid": f"res-{r['id']}",
             "kind": "reservation",
-            "title": f"{r[2]} — Reserved",
-            "event_date": r[3].isoformat(),
+            "title": f"{r['facility_name']} — Reserved",
+            "event_date": r["event_date"].isoformat(),
             "start_time": time_label,
-            "location": r[2],
+            "location": r["facility_name"],
             "category": "Facility Reserved",
             "description": "",
         })
@@ -443,7 +443,8 @@ def find_reservation_conflict(
     req_mode = rental_mode or "full_day"
     start_min = parse_hhmm_minutes(start_time, "Start time") if (req_mode == "hourly" and start_time) else 0
     end_min = parse_hhmm_minutes(end_time, "End time") if (req_mode == "hourly" and end_time) else 24 * 60
-    for _, ex_num, ex_mode, ex_start, ex_end in existing:
+    for r in existing:
+        ex_num, ex_mode, ex_start, ex_end = r["reservation_number"], r["rental_mode"], r["start_time"], r["end_time"]
         num_part = f" ({ex_num})" if include_number else ""
         if (ex_mode or "full_day") == "full_day" or req_mode == "full_day":
             return ex_num, f"already has a conflicting reservation{num_part} on {ev_date}"
@@ -482,7 +483,7 @@ def download_event_ics(kind: Literal["meeting", "event"], item_id: int):
             ).fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="Meeting not found")
-            title, ev_date, start_t, desc = row[0], row[1], row[2] or "", row[3] or ""
+            title, ev_date, start_t, desc = row["title"], row["meeting_date"], row["meeting_time"] or "", row["body"] or ""
             end_t = ""
             loc = "City Hall"
         else:
@@ -493,8 +494,8 @@ def download_event_ics(kind: Literal["meeting", "event"], item_id: int):
             ).fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="Event not found")
-            title, ev_date, start_t, loc, desc = row[0], row[1], row[2] or "", row[3] or "City Hall", row[4] or ""
-            end_t = row[5] or ""
+            title, ev_date, start_t, loc, desc = row["title"], row["event_date"], row["start_time"] or "", row["location"] or "City Hall", row["description"] or ""
+            end_t = row["end_time"] or ""
 
         tz = city_timezone(conn)
 
@@ -571,17 +572,17 @@ def lookup_public_reservation(reservation_number: str = Query("", max_length=64)
     if not row:
         raise HTTPException(status_code=404, detail="Reservation not found")
     return {
-        "id": row[10],
-        "reservation_number": row[0],
-        "facility_name": row[1],
-        "event_date": row[2].isoformat() if row[2] else "",
-        "rental_mode": row[3] or "full_day",
-        "start_time": row[4] or "",
-        "end_time": row[5] or "",
-        "event_title": row[6] or "",
-        "fee_amount": row[7] or "",
-        "payment_status": row[8] or "unpaid",
-        "status": row[9] or "pending",
+        "id": row["id"],
+        "reservation_number": row["reservation_number"],
+        "facility_name": row["facility_name"],
+        "event_date": row["event_date"].isoformat() if row["event_date"] else "",
+        "rental_mode": row["rental_mode"] or "full_day",
+        "start_time": row["start_time"] or "",
+        "end_time": row["end_time"] or "",
+        "event_title": row["event_title"] or "",
+        "fee_amount": row["fee_amount"] or "",
+        "payment_status": row["payment_status"] or "unpaid",
+        "status": row["status"] or "pending",
     }
 
 
@@ -714,15 +715,15 @@ def create_public_reservation(body: PublicReservationIn, request: Request):  # n
             "FROM reservable_facilities WHERE id = %s FOR UPDATE",
             (body.facility_id,),
         ).fetchone()
-        if not fac or not fac[5]:
+        if not fac or not fac["is_active"]:
             raise HTTPException(status_code=400, detail="Selected facility is not available for reservation")
-        if rental_mode == "hourly" and not (fac[3] or "").strip():
-            raise HTTPException(status_code=400, detail=f"{fac[1]} only supports full-day rentals")
+        if rental_mode == "hourly" and not (fac["hourly_fee"] or "").strip():
+            raise HTTPException(status_code=400, detail=f"{fac['name']} only supports full-day rentals")
 
         # Requests nobody confirmed in time are dropped rather than kept as personal data.
         conn.execute("DELETE FROM facility_reservations WHERE status = 'unconfirmed' AND confirm_expires_at < now()")
         _require_slot_available(
-            conn, fac[0], fac[1], ev_date, rental_mode, start_time, end_time, body.requester_email, body.requester_phone
+            conn, fac["id"], fac["name"], ev_date, rental_mode, start_time, end_time, body.requester_email, body.requester_phone
         )
 
         if confirm_by_email and not check_public_confirm_email_rate_limit(email):
@@ -730,7 +731,7 @@ def create_public_reservation(body: PublicReservationIn, request: Request):  # n
                 status_code=429,
                 detail=f"We already sent several confirmation emails to {email}. Check your inbox and spam folder, or try again in an hour.",
             )
-        fee_str = compute_reservation_fee(rental_mode, start_min, end_min, fac[2], fac[3], fac[4])
+        fee_str = compute_reservation_fee(rental_mode, start_min, end_min, fac["daily_fee"], fac["hourly_fee"], fac["deposit_amount"])
         year = city_today(conn).year
         temp_num = f"RES-{year}-{uuid.uuid4().hex[:8].upper()}"
         row = conn.execute(
@@ -745,8 +746,8 @@ def create_public_reservation(body: PublicReservationIn, request: Request):  # n
             ).format(sql.SQL(_RES_COLS)),
             (
                 temp_num,
-                fac[0],
-                fac[1],
+                fac["id"],
+                fac["name"],
                 ev_date,
                 rental_mode,
                 start_time,
@@ -763,7 +764,7 @@ def create_public_reservation(body: PublicReservationIn, request: Request):  # n
                 datetime.now(UTC) + timedelta(hours=_CONFIRM_LINK_HOURS) if confirm_by_email else None,
             ),
         ).fetchone()
-        res_id = row[0]
+        res_id = row["id"]
         final_num = f"RES-{year}-{res_id:04d}-{secrets.token_hex(4).upper()}"
         row = conn.execute(
             sql.SQL("UPDATE facility_reservations SET reservation_number = %s WHERE id = %s RETURNING {}").format(
@@ -855,10 +856,10 @@ def confirm_reservation(request: Request, token: str = Query(..., min_length=8, 
             if not row:
                 return _confirm_link_invalid()
             res = _row_to_reservation(row)
-            if not fac[2] or row[4] < city_today(conn):
-                raise HTTPException(status_code=409, detail=f"{fac[1]} is no longer available on that date")
+            if not fac["is_active"] or row["event_date"] < city_today(conn):
+                raise HTTPException(status_code=409, detail=f"{fac['name']} is no longer available on that date")
             _require_slot_available(
-                conn, fac[0], fac[1], row[4], res["rental_mode"], res["start_time"], res["end_time"],
+                conn, fac["id"], fac["name"], row["event_date"], res["rental_mode"], res["start_time"], res["end_time"],
                 res["requester_email"], res["requester_phone"],
             )
             row = conn.execute(
@@ -898,11 +899,11 @@ def list_public_facilities():
         "facilities": [_row_to_facility(r) for r in facilities],
         "booked_slots": [
             {
-                "facility_id": r[0],
-                "event_date": r[1].isoformat(),
-                "rental_mode": r[2] or "full_day",
-                "start_time": r[3] or "",
-                "end_time": r[4] or "",
+                "facility_id": r["facility_id"],
+                "event_date": r["event_date"].isoformat(),
+                "rental_mode": r["rental_mode"] or "full_day",
+                "start_time": r["start_time"] or "",
+                "end_time": r["end_time"] or "",
             }
             for r in booked
         ],
@@ -952,7 +953,7 @@ def create_facility(body: FacilityIn, user: dict = Depends(require_permission("c
                 ).fetchone()
         except UniqueViolation:
             raise HTTPException(status_code=409, detail=f"Facility '{name}' already exists") from None
-    record_audit(user["username"], "calendar.facility_create", "facility", str(row[0]), f"Created facility {name}")
+    record_audit(user["username"], "calendar.facility_create", "facility", str(row["id"]), f"Created facility {name}")
     return _row_to_facility(row)
 
 
@@ -1008,7 +1009,7 @@ def update_facility(fac_id: int, body: FacilityPatch, user: dict = Depends(requi
             raise HTTPException(status_code=409, detail="A facility with that name already exists") from None
         if not row:
             raise HTTPException(status_code=404, detail="Facility not found")
-    record_audit(user["username"], "calendar.facility_update", "facility", str(fac_id), f"Updated facility {row[1]}")
+    record_audit(user["username"], "calendar.facility_update", "facility", str(fac_id), f"Updated facility {row['name']}")
     return _row_to_facility(row)
 
 
@@ -1033,7 +1034,7 @@ def delete_facility(fac_id: int, user: dict = Depends(require_permission("calend
                 detail="Cannot delete a facility with paid reservations; deactivate it instead",
             )
         conn.execute("DELETE FROM reservable_facilities WHERE id = %s", (fac_id,))
-    record_audit(user["username"], "calendar.facility_delete", "facility", str(fac_id), f"Deleted facility {fac[1]}")
+    record_audit(user["username"], "calendar.facility_delete", "facility", str(fac_id), f"Deleted facility {fac['name']}")
     return {"deleted": True, "id": fac_id}
 
 
@@ -1091,7 +1092,7 @@ def update_reservation(
             conflict = find_reservation_conflict(
                 conn,
                 cur["facility_id"],
-                cur_row[4],
+                cur_row["event_date"],
                 cur["rental_mode"],
                 cur["start_time"],
                 cur["end_time"],
@@ -1167,10 +1168,10 @@ def delete_reservation(res_id: int, user: dict = Depends(require_permission("cal
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Reservation not found")
-        if (cur[1] or "").lower() == "paid":
+        if (cur["payment_status"] or "").lower() == "paid":
             raise HTTPException(status_code=409, detail="Cannot delete a paid reservation")
         conn.execute("DELETE FROM facility_reservations WHERE id = %s", (res_id,))
-    record_audit(user["username"], "calendar.reservation_delete", "reservation", str(res_id), f"Deleted reservation {cur[2]}")
+    record_audit(user["username"], "calendar.reservation_delete", "reservation", str(res_id), f"Deleted reservation {cur['reservation_number']}")
     return {"deleted": True, "id": res_id}
 
 
@@ -1211,7 +1212,7 @@ def create_calendar_event(body: CalendarEventIn, user: dict = Depends(require_pe
             "is_public": body.is_public,
             "created_by": user["username"],
         })
-        record_audit(user["username"], "calendar.event_created", "calendar_events", row[0], f"Created event '{row[1]}'", conn=conn)
+        record_audit(user["username"], "calendar.event_created", "calendar_events", row["id"], f"Created event '{row['title']}'", conn=conn)
     return _row_to_event(row)
 
 
@@ -1256,7 +1257,7 @@ def update_calendar_event(ev_id: int, body: CalendarEventPatch, user: dict = Dep
         row = update_event(conn, ev_id, changes)
         if not row:
             raise HTTPException(status_code=404, detail="Event not found")
-        record_audit(user["username"], "calendar.event_updated", "calendar_events", ev_id, f"Updated event '{row[1]}'", conn=conn)
+        record_audit(user["username"], "calendar.event_updated", "calendar_events", ev_id, f"Updated event '{row['title']}'", conn=conn)
     return _row_to_event(row)
 
 
@@ -1287,7 +1288,10 @@ def reservation_request_items(cur) -> list[dict]:
         LIMIT 20
         """
     )
-    for rid, rnum, fname, ev_date, req_name, ev_title, created_at in cur.fetchall():
+    for r in cur.fetchall():
+        rid, rnum, fname = r["id"], r["reservation_number"], r["facility_name"]
+        ev_date, req_name, ev_title = r["event_date"], r["requester_name"], r["event_title"]
+        created_at = r["created_at"]
         date_str = ev_date.isoformat() if ev_date else ""
         items.append({
             "key": f"reservation-{rid}",

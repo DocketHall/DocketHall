@@ -183,12 +183,15 @@ def _issue_permit(conn, booking_id: int, actor: str) -> None:
         "JOIN spot_orders o ON o.id = b.order_id WHERE b.id = %s",
         (booking_id,),
     ).fetchone()
-    if not row or not row[0] or not registry.is_module_enabled("permits"):
+    if not row or not row["permit_type_id"] or not registry.is_module_enabled("permits"):
         return
-    ptype = conn.execute("SELECT id, name, kind FROM permit_types WHERE id = %s", (row[0],)).fetchone()
+    ptype = conn.execute("SELECT id, name, kind FROM permit_types WHERE id = %s", (row["permit_type_id"],)).fetchone()
     if not ptype:
         return
-    (_, map_name, label, name, email, phone, address, price, ends_at, answers, method, ref, waived_at) = row
+    map_name, label, name = row["name"], row["label"], row["buyer_name"]
+    email, phone, address = row["buyer_email"], row["buyer_phone"], row["buyer_address"]
+    price, ends_at, answers = row["price_cents"], row["ends_at"], row["answers"]
+    method, ref, waived_at = row["payment_method"], row["payment_ref"], row["waiver_accepted_at"]
     expires = ends_at.astimezone(city_timezone(conn)).date()
     year = city_today(conn).year
     fee_text = f"${price / 100:.2f}"
@@ -200,9 +203,9 @@ def _issue_permit(conn, booking_id: int, actor: str) -> None:
         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'issued', %s, 'paid', %s, %s::jsonb, now(), %s) "
         "RETURNING id",
         (
-            f"PRM-{year}-{uuid.uuid4().hex[:8].upper()}", ptype[0], ptype[1], f"{map_name} #{label}",
+            f"PRM-{year}-{uuid.uuid4().hex[:8].upper()}", ptype["id"], ptype["name"], f"{map_name} #{label}",
             name, email, phone, address, f"Spot {label} at {map_name}", waived_at is not None,
-            fee_text, ptype[2], _json(answers), expires,
+            fee_text, ptype["kind"], _json(answers), expires,
         ),
     ).fetchone()[0]
     conn.execute("UPDATE permits SET permit_number = %s WHERE id = %s", (f"PRM-{year}-{permit_id:04d}", permit_id))
@@ -239,7 +242,7 @@ def confirm_order(conn, order_id: int, *, method: str, reference: str, actor: st
     row = conn.execute(
         "SELECT status, payment_status FROM spot_orders WHERE id = %s FOR UPDATE", (order_id,)
     ).fetchone()
-    if not row or row[1] != "unpaid" or row[0] not in (*UNPAID_STATES, "expired"):
+    if not row or row["payment_status"] != "unpaid" or row["status"] not in (*UNPAID_STATES, "expired"):
         return False
     expire_holds(conn)
     try:
@@ -300,7 +303,7 @@ def order_email(conn, order_id: int) -> tuple[str, str, str]:
     ).fetchall()
     if not head:
         return "", "", ""
-    return head[0], head[1], f"{head[2]}: " + ", ".join(f"{m} #{s}" for m, s in lines)
+    return head["buyer_email"], head["order_number"], f"{head['name']}: " + ", ".join(f"{line['name']} #{line['label']}" for line in lines)
 
 
 def send_confirmation(order_id: int, *, conn) -> None:

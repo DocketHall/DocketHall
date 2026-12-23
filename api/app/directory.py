@@ -302,67 +302,67 @@ def _clean_optional_url(raw: str) -> str:
 
 def _row_to_contact(r) -> dict:
     return {
-        "id": r[0],
-        "name": r[1],
-        "title_role": r[2],
-        "department": r[3],
-        "email": r[4],
-        "phone": r[5],
-        "office_hours": r[6],
-        "notes": r[7],
-        "is_elected": bool(r[8]),
-        "sort_order": r[9],
-        "is_public": bool(r[10]),
-        "created_at": r[11].isoformat() if r[11] else None,
+        "id": r["id"],
+        "name": r["name"],
+        "title_role": r["title_role"],
+        "department": r["department"],
+        "email": r["email"],
+        "phone": r["phone"],
+        "office_hours": r["office_hours"],
+        "notes": r["notes"],
+        "is_elected": bool(r["is_elected"]),
+        "sort_order": r["sort_order"],
+        "is_public": bool(r["is_public"]),
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
     }
 
 
 def _row_to_faq(r) -> dict:
     return {
-        "id": r[0],
-        "question": r[1],
-        "answer": r[2],
-        "category": r[3],
-        "sort_order": r[4],
-        "is_public": bool(r[5]),
-        "created_at": r[6].isoformat() if r[6] else None,
-        "updated_at": r[7].isoformat() if r[7] else None,
+        "id": r["id"],
+        "question": r["question"],
+        "answer": r["answer"],
+        "category": r["category"],
+        "sort_order": r["sort_order"],
+        "is_public": bool(r["is_public"]),
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
     }
 
 
 def _row_to_resource(r) -> dict:
     return {
-        "id": r[0],
-        "name": r[1],
-        "category": r[2],
-        "description": r[3],
-        "address": r[4],
-        "phone": r[5],
-        "email": r[6],
-        "website_url": r[7],
-        "hours": r[8],
-        "is_featured": bool(r[9]),
-        "sort_order": r[10],
-        "is_public": bool(r[11]),
-        "created_at": r[12].isoformat() if r[12] else None,
-        "updated_at": r[13].isoformat() if r[13] else None,
+        "id": r["id"],
+        "name": r["name"],
+        "category": r["category"],
+        "description": r["description"],
+        "address": r["address"],
+        "phone": r["phone"],
+        "email": r["email"],
+        "website_url": r["website_url"],
+        "hours": r["hours"],
+        "is_featured": bool(r["is_featured"]),
+        "sort_order": r["sort_order"],
+        "is_public": bool(r["is_public"]),
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
     }
 
 
 def _row_to_board(r) -> dict:
     return {
-        "id": r[0],
-        "board_name": r[1],
-        "seat_name": r[2],
-        "member_name": r[3],
-        "email": r[4],
-        "term_start": r[5],
-        "term_end": r[6],
-        "is_vacant": bool(r[7]),
-        "is_public": bool(r[8]),
-        "sort_order": r[9],
-        "notes": r[10],
-        "created_at": r[11].isoformat() if r[11] else None,
+        "id": r["id"],
+        "board_name": r["board_name"],
+        "seat_name": r["seat_name"],
+        "member_name": r["member_name"],
+        "email": r["email"],
+        "term_start": r["term_start"],
+        "term_end": r["term_end"],
+        "is_vacant": bool(r["is_vacant"]),
+        "is_public": bool(r["is_public"]),
+        "sort_order": r["sort_order"],
+        "notes": r["notes"],
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
     }
 
 
@@ -398,23 +398,23 @@ class BoardMemberPatch(BaseModel):
 
 def _row_to_location(r) -> dict:
     return {
-        "id": r[0],
-        "name": r[1],
-        "category": r[2],
-        "description": r[3],
-        "address": r[4],
-        "hours": r[5],
-        "phone": r[6],
-        "email": r[7],
-        "website_url": r[8],
-        "amenities": r[9],
-        "ada_accessible": bool(r[10]),
-        "latitude": r[11],
-        "longitude": r[12],
-        "sort_order": r[13],
-        "is_public": bool(r[14]),
-        "created_at": r[15].isoformat() if r[15] else None,
-        "updated_at": r[16].isoformat() if r[16] else None,
+        "id": r["id"],
+        "name": r["name"],
+        "category": r["category"],
+        "description": r["description"],
+        "address": r["address"],
+        "hours": r["hours"],
+        "phone": r["phone"],
+        "email": r["email"],
+        "website_url": r["website_url"],
+        "amenities": r["amenities"],
+        "ada_accessible": bool(r["ada_accessible"]),
+        "latitude": r["latitude"],
+        "longitude": r["longitude"],
+        "sort_order": r["sort_order"],
+        "is_public": bool(r["is_public"]),
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
     }
 
 
@@ -648,7 +648,7 @@ def delete_contact(contact_id: int, user: dict = Depends(require_permission("dir
         row = conn.execute("DELETE FROM city_directory_entries WHERE id = %s RETURNING id, name", (contact_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Directory contact not found")
-    record_audit(user["username"], "directory.contact_delete", "directory_contact", contact_id, f"Deleted contact #{contact_id}: {row[1]}")
+    record_audit(user["username"], "directory.contact_delete", "directory_contact", contact_id, f"Deleted contact #{contact_id}: {row['name']}")
     return {"deleted": True, "id": contact_id}
 
 
@@ -760,7 +760,7 @@ def create_resource(body: ResourceIn, user: dict = Depends(require_permission("d
                 body.is_public,
             ),
         ).fetchone()
-    record_audit(user["username"], "directory.resource_create", "directory_resource", row[0], name)
+    record_audit(user["username"], "directory.resource_create", "directory_resource", row["id"], name)
     return _row_to_resource(row)
 
 
@@ -814,7 +814,7 @@ def delete_resource(resource_id: int, user: dict = Depends(require_permission("d
         row = conn.execute("DELETE FROM city_community_resources WHERE id = %s RETURNING id, name", (resource_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Community resource not found")
-    record_audit(user["username"], "directory.resource_delete", "directory_resource", resource_id, f"Deleted resource #{resource_id}: {row[1]}")
+    record_audit(user["username"], "directory.resource_delete", "directory_resource", resource_id, f"Deleted resource #{resource_id}: {row['name']}")
     return {"deleted": True, "id": resource_id}
 
 
@@ -854,7 +854,7 @@ def create_board_member(body: BoardMemberIn, user: dict = Depends(require_permis
                 body.notes.strip(),
             ),
         ).fetchone()
-    record_audit(user["username"], "directory.board_create", "directory_board", row[0], f"{bname}: {body.seat_name.strip() or body.member_name.strip()}")
+    record_audit(user["username"], "directory.board_create", "directory_board", row["id"], f"{bname}: {body.seat_name.strip() or body.member_name.strip()}")
     return _row_to_board(row)
 
 
@@ -956,7 +956,7 @@ def create_location(body: LocationIn, user: dict = Depends(require_permission("d
                 body.is_public,
             ),
         ).fetchone()
-    record_audit(user["username"], "directory.location_create", "directory_location", row[0], f"Added location: {name}")
+    record_audit(user["username"], "directory.location_create", "directory_location", row["id"], f"Added location: {name}")
     return _row_to_location(row)
 
 
@@ -1018,5 +1018,5 @@ def delete_location(loc_id: int, user: dict = Depends(require_permission("direct
         row = conn.execute("DELETE FROM city_locations WHERE id = %s RETURNING id, name", (loc_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Location not found")
-    record_audit(user["username"], "directory.location_delete", "directory_location", loc_id, f"Deleted location #{loc_id}: {row[1]}")
+    record_audit(user["username"], "directory.location_delete", "directory_location", loc_id, f"Deleted location #{loc_id}: {row['name']}")
     return {"deleted": True, "id": loc_id}

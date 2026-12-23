@@ -31,6 +31,7 @@ from app.ai_assistant.tool_helpers import _DEMO_BLOCKED_TOOLS
 
 from tests.support.rows import row
 from tests.support.paths import REPO
+from tests.support.rows import row
 
 
 class _DummyCursor:
@@ -266,7 +267,10 @@ class ToolRulesTests(unittest.TestCase):
                 if "FROM reservable_facilities" in s:
                     return _FakeResult(row=row(id=7, name="Pavilion A", daily_fee="$50.00", hourly_fee="$20.00", deposit_amount=""))
                 if "FROM facility_reservations" in s and "SELECT" in s:
-                    return _FakeResult(rows=[(1, "RES-2026-0001-ABCD1234", "full_day", "", "")])
+                    return _FakeResult(rows=[row(
+                        id=1, reservation_number="RES-2026-0001-ABCD1234", rental_mode="full_day",
+                        start_time="", end_time="",
+                    )])
                 if "INSERT INTO facility_reservations" in s:
                     self.inserts += 1
                     return _FakeResult(row=row(id=99))

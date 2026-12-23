@@ -24,6 +24,7 @@ from app.payments import schema as payments_schema
 from app.db import pool
 
 from tests.support.agendas import finalize, make_agenda, patch_agenda
+from tests.support.rows import row
 
 
 def _sql(query, *params):
@@ -165,8 +166,11 @@ def test_performance_page_groups_typed_text_under_known_names(admin_client, anon
 def test_blog_comments_never_show_an_email_address():
     from app.blog.helpers import row_to_public_comment
 
-    assert row_to_public_comment((1, 2, "old.row@example.com", "Hi", None))["author_name"] == "Resident"
-    assert row_to_public_comment((1, 2, "Pat Doe", "Hi", None))["author_name"] == "Pat Doe"
+    def comment(author_name):
+        return row(id=1, post_id=2, author_name=author_name, body="Hi", created_at=None)
+
+    assert row_to_public_comment(comment("old.row@example.com"))["author_name"] == "Resident"
+    assert row_to_public_comment(comment("Pat Doe"))["author_name"] == "Pat Doe"
 
 
 def test_forged_origins_addresses_files_and_payments_are_refused(admin_client, anon_client, monkeypatch):

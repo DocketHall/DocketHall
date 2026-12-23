@@ -173,24 +173,24 @@ def parse_expires_at(raw: str | None) -> date | None:
 
 
 def row_to_category(r, post_count: int = 0, published_count: int = 0) -> dict:
-    has_img = bool(r[5])
+    has_img = bool(r["image_key"])
     return {
-        "id": r[0],
-        "slug": r[1],
-        "name": r[2],
-        "description": r[3],
-        "header_text": r[4],
+        "id": r["id"],
+        "slug": r["slug"],
+        "name": r["name"],
+        "description": r["description"],
+        "header_text": r["header_text"],
         "has_image": has_img,
-        "image_url": f"/api/blog/public/categories/{r[0]}/image" if has_img else "",
-        "image_filename": r[6],
-        "comment_policy": r[7],
-        "allow_subscriptions": bool(r[8]),
-        "rss_policy": r[9],
-        "show_on_home": bool(r[10]),
-        "sort_order": r[11],
-        "is_public": bool(r[12]),
-        "created_at": r[13].isoformat() if r[13] else None,
-        "updated_at": r[14].isoformat() if r[14] else None,
+        "image_url": f"/api/blog/public/categories/{r['id']}/image" if has_img else "",
+        "image_filename": r["image_filename"],
+        "comment_policy": r["comment_policy"],
+        "allow_subscriptions": bool(r["allow_subscriptions"]),
+        "rss_policy": r["rss_policy"],
+        "show_on_home": bool(r["show_on_home"]),
+        "sort_order": r["sort_order"],
+        "is_public": bool(r["is_public"]),
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
         "post_count": post_count,
         "published_count": published_count,
     }
@@ -206,10 +206,12 @@ _POST_JOIN_COLS = (
     "p.id, p.category_id, p.slug, p.title, p.lead_in, p.body, p.tags, p.author_name, "
     "p.image_key, p.image_filename, p.is_featured, p.is_published, p.publish_at, p.expires_at, "
     "p.include_in_rss, p.comment_policy_override, p.created_by, p.created_at, p.updated_at, "
-    "c.slug, c.name, c.comment_policy, c.rss_policy, c.allow_subscriptions, c.is_public, "
-    "COALESCE(cm.approved_cnt, 0), COALESCE(cm.pending_cnt, 0), p.pending_announcement, "
+    "c.slug AS category_slug, c.name AS category_name, c.comment_policy, c.rss_policy, c.allow_subscriptions, "
+    "c.is_public, "
+    "COALESCE(cm.approved_cnt, 0) AS approved_count, COALESCE(cm.pending_cnt, 0) AS pending_count, "
+    "p.pending_announcement, "
     + CITY_TODAY_SQL
-    + ", p.image_alt, p.image_decorative"
+    + " AS city_today, p.image_alt, p.image_decorative"
 )
 
 _POST_COMMENT_COUNTS_JOIN = (
@@ -223,60 +225,60 @@ _POST_COMMENT_COUNTS_JOIN = (
 
 
 def row_to_post(r, public: bool = False) -> dict:
-    has_img = bool(r[8])
-    pub_at = r[12]
-    exp_at = r[13]
-    is_pub = bool(r[11])
-    cat_pol = r[21]
-    cat_rss = r[22]
-    override = r[15]
+    has_img = bool(r["image_key"])
+    pub_at = r["publish_at"]
+    exp_at = r["expires_at"]
+    is_pub = bool(r["is_published"])
+    cat_pol = r["comment_policy"]
+    cat_rss = r["rss_policy"]
+    override = r["comment_policy_override"]
     out = {
-        "id": r[0],
-        "category_id": r[1],
-        "slug": r[2],
-        "title": r[3],
-        "lead_in": r[4],
-        "body": r[5],
-        "tags": list(r[6]) if isinstance(r[6], list) else [],
-        "author_name": r[7],
+        "id": r["id"],
+        "category_id": r["category_id"],
+        "slug": r["slug"],
+        "title": r["title"],
+        "lead_in": r["lead_in"],
+        "body": r["body"],
+        "tags": list(r["tags"]) if isinstance(r["tags"], list) else [],
+        "author_name": r["author_name"],
         "has_image": has_img,
-        "image_url": f"/api/blog/public/posts/{r[0]}/image" if has_img else "",
-        "image_filename": r[9],
-        "image_alt": r[29] if len(r) > 30 and not r[30] else "",
-        "image_decorative": bool(r[30]) if len(r) > 30 else False,
-        "is_featured": bool(r[10]),
+        "image_url": f"/api/blog/public/posts/{r['id']}/image" if has_img else "",
+        "image_filename": r["image_filename"],
+        "image_alt": r["image_alt"] if not r["image_decorative"] else "",
+        "image_decorative": bool(r["image_decorative"]),
+        "is_featured": bool(r["is_featured"]),
         "is_published": is_pub,
         "publish_at": pub_at.isoformat() if pub_at else None,
         "expires_at": exp_at.isoformat() if exp_at else None,
-        "include_in_rss": bool(r[14]),
-        "in_rss": post_included_in_rss(cat_rss, bool(r[14])),
+        "include_in_rss": bool(r["include_in_rss"]),
+        "in_rss": post_included_in_rss(cat_rss, bool(r["include_in_rss"])),
         "comment_policy_override": override,
         "effective_comment_policy": effective_comment_policy(cat_pol, override),
-        "created_at": r[17].isoformat() if r[17] else None,
-        "updated_at": r[18].isoformat() if r[18] else None,
-        "category_slug": r[19],
-        "category_name": r[20],
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
+        "category_slug": r["category_slug"],
+        "category_name": r["category_name"],
         "category_comment_policy": cat_pol,
         "category_rss_policy": cat_rss,
-        "category_allow_subscriptions": bool(r[23]),
-        "category_is_public": bool(r[24]),
-        "computed_status": compute_post_status(is_pub, pub_at, exp_at, today=r[28] if len(r) > 28 else None),
-        "approved_comment_count": int(r[25] or 0),
+        "category_allow_subscriptions": bool(r["allow_subscriptions"]),
+        "category_is_public": bool(r["is_public"]),
+        "computed_status": compute_post_status(is_pub, pub_at, exp_at, today=r["city_today"]),
+        "approved_comment_count": int(r["approved_count"] or 0),
     }
     if not public:
-        out["created_by"] = r[16]
-        out["pending_comment_count"] = int(r[26] or 0)
-        out["notify_on_publish"] = len(r) > 27 and r[27] == "subscribers"
+        out["created_by"] = r["created_by"]
+        out["pending_comment_count"] = int(r["pending_count"] or 0)
+        out["notify_on_publish"] = r["pending_announcement"] == "subscribers"
     return out
 
 
 def row_to_public_comment(r) -> dict:
     return {
-        "id": r[0],
-        "post_id": r[1],
-        "author_name": public_author_name(r[2]),
-        "body": r[3],
-        "created_at": r[4].isoformat() if r[4] else None,
+        "id": r["id"],
+        "post_id": r["post_id"],
+        "author_name": public_author_name(r["author_name"]),
+        "body": r["body"],
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
     }
 
 

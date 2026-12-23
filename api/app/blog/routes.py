@@ -77,13 +77,13 @@ def list_categories(_: dict = Depends(require_permission("blog.manage"))):
         rows = conn.execute(
             sql.SQL(
                 "SELECT {}, "
-                "(SELECT COUNT(*) FROM blog_posts bp WHERE bp.category_id = blog_categories.id), "
-                "(SELECT COUNT(*) FROM blog_posts bp WHERE bp.category_id = blog_categories.id AND bp.is_published = TRUE) "
+                "(SELECT COUNT(*) FROM blog_posts bp WHERE bp.category_id = blog_categories.id) AS post_count, "
+                "(SELECT COUNT(*) FROM blog_posts bp WHERE bp.category_id = blog_categories.id AND bp.is_published = TRUE) AS published_count "
                 "FROM blog_categories ORDER BY sort_order ASC, name ASC"
             ).format(sql.SQL(_CAT_COLS))
         ).fetchall()
     return [
-        row_to_category(r[:15], post_count=int(r[15] or 0), published_count=int(r[16] or 0))
+        row_to_category(r, post_count=int(r["post_count"] or 0), published_count=int(r["published_count"] or 0))
         for r in rows
     ]
 
@@ -118,7 +118,7 @@ def create_category(body: CategoryIn, user: dict = Depends(require_permission("b
                 body.is_public,
             ),
         ).fetchone()
-    record_audit(user["username"], "blog.category_create", "blog_categories", str(row[0]), f"Created blog category '{name}'")
+    record_audit(user["username"], "blog.category_create", "blog_categories", str(row["id"]), f"Created blog category '{name}'")
     return row_to_category(row)
 
 
@@ -183,9 +183,9 @@ def delete_category(category_id: int, user: dict = Depends(require_permission("b
             (category_id,),
         ).fetchall()
         conn.execute("DELETE FROM blog_categories WHERE id = %s", (category_id,))
-    keys = [k for k in ([cat_row[2]] + [r[0] for r in post_imgs]) if k]
+    keys = [k for k in ([cat_row["image_key"]] + [r[0] for r in post_imgs]) if k]
     remove_storage_objects(keys)
-    record_audit(user["username"], "blog.category_delete", "blog_categories", str(category_id), f"Deleted blog category #{category_id}: {cat_row[1]}")
+    record_audit(user["username"], "blog.category_delete", "blog_categories", str(category_id), f"Deleted blog category #{category_id}: {cat_row['name']}")
     return {"deleted": True, "id": category_id}
 
 
@@ -387,7 +387,7 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
                 ),
                 pending,
             )
-            for post_id, pending in claimed
+            for post_id, pending in ((r["id"], r["pending_announcement"]) for r in claimed)
         ]
         for post, pending in posts:
             record_audit("system", "blog.scheduled_publish", "blog_posts", str(post["id"]), f"Scheduled blog post '{post['title']}' went live", conn=conn)
@@ -420,7 +420,7 @@ def create_post(
         ).fetchone()
         if not cat:
             raise HTTPException(status_code=404, detail="Selected blog category not found")
-        cat_rss = cat[1]
+        cat_rss = cat["rss_policy"]
         in_rss = post_included_in_rss(cat_rss, body.include_in_rss)
         slug = unique_slug(conn, "blog_posts", body.slug or title, "post")
         row_id = conn.execute(
@@ -491,8 +491,8 @@ def update_post(  # noqa: C901, PLR0912
         ).fetchone()
         if not prev:
             raise HTTPException(status_code=404, detail="Blog post not found")
-        was_published = bool(prev[0])
-        target_cat_id = body.category_id if body.category_id is not None else prev[1]
+        was_published = bool(prev["is_published"])
+        target_cat_id = body.category_id if body.category_id is not None else prev["category_id"]
         cat_row = conn.execute(
             "SELECT rss_policy FROM blog_categories WHERE id = %s",
             (target_cat_id,),
@@ -556,7 +556,7 @@ def update_post(  # noqa: C901, PLR0912
         ).fetchone()
 
         post = row_to_post(full_row)
-        was_pending = prev[2] or ""
+        was_pending = prev["pending_announcement"] or ""
         if "notify_subscribers" in body.model_fields_set:
             send_subscribers = body.notify_subscribers
         else:
@@ -584,9 +584,9 @@ def delete_post(post_id: int, user: dict = Depends(require_permission("blog.mana
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Blog post not found")
-    if row[2]:
-        remove_storage_objects([row[2]])
-    record_audit(user["username"], "blog.post_delete", "blog_posts", str(post_id), f"Deleted blog post #{post_id}: {row[1]}")
+    if row["image_key"]:
+        remove_storage_objects([row["image_key"]])
+    record_audit(user["username"], "blog.post_delete", "blog_posts", str(post_id), f"Deleted blog post #{post_id}: {row['title']}")
     return {"deleted": True, "id": post_id}
 
 
@@ -707,28 +707,29 @@ def list_comments(
         ).fetchall()
         rows = cut_page(response, rows, limit, offset)
         cnt_rows = conn.execute(
-            "SELECT status, COUNT(*) FROM blog_comments GROUP BY status"
+            "SELECT status, COUNT(*) AS total FROM blog_comments GROUP BY status"
         ).fetchall()
     counts = {s: 0 for s in COMMENT_STATUSES}
-    for s, n in cnt_rows:
+    for db_row in cnt_rows:
+        s, n = db_row["status"], db_row["total"]
         if s in counts:
             counts[s] = int(n)
     return {
         "counts": counts,
         "items": [
             {
-                "id": r[0],
-                "post_id": r[1],
-                "author_name": r[2],
-                "author_email": r[3],
-                "body": r[4],
-                "status": r[5],
-                "moderated_by": r[6],
-                "moderated_at": r[7].isoformat() if r[7] else None,
-                "created_at": r[8].isoformat() if r[8] else None,
-                "post_title": r[9],
-                "post_slug": r[10],
-                "category_name": r[11],
+                "id": r["id"],
+                "post_id": r["post_id"],
+                "author_name": r["author_name"],
+                "author_email": r["author_email"],
+                "body": r["body"],
+                "status": r["status"],
+                "moderated_by": r["moderated_by"],
+                "moderated_at": r["moderated_at"].isoformat() if r["moderated_at"] else None,
+                "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+                "post_title": r["title"],
+                "post_slug": r["slug"],
+                "category_name": r["name"],
             }
             for r in rows
         ],
@@ -753,11 +754,11 @@ def moderate_comment(
             raise HTTPException(status_code=404, detail="Comment not found")
     record_audit(user["username"], "blog.comment_moderate", "blog_comments", str(comment_id), f"Set comment #{comment_id} -> {body.status}")
     return {
-        "id": row[0],
-        "post_id": row[1],
-        "status": row[2],
-        "moderated_by": row[3],
-        "moderated_at": row[4].isoformat() if row[4] else None,
+        "id": row["id"],
+        "post_id": row["post_id"],
+        "status": row["status"],
+        "moderated_by": row["moderated_by"],
+        "moderated_at": row["moderated_at"].isoformat() if row["moderated_at"] else None,
     }
 
 
@@ -772,5 +773,5 @@ def delete_comment(comment_id: int, user: dict = Depends(require_permission("blo
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Comment not found")
-    record_audit(user["username"], "blog.comment_delete", "blog_comments", str(comment_id), f"Deleted comment #{comment_id} by {row[1]}")
+    record_audit(user["username"], "blog.comment_delete", "blog_comments", str(comment_id), f"Deleted comment #{comment_id} by {row['author_name']}")
     return {"deleted": True, "id": comment_id}

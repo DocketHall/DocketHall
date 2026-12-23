@@ -65,8 +65,8 @@ def _search_pages(conn, like: str) -> list[dict]:
         results.append({
             "module_id": "pages",
             "module_label": "City Info",
-            "title": r[0],
-            "subtitle": r[1] or r[2] or "",
+            "title": r["title"],
+            "subtitle": r["summary"] or r["category"] or "",
             "tab": "pages",
         })
     for r in conn.execute(
@@ -78,10 +78,10 @@ def _search_pages(conn, like: str) -> list[dict]:
         results.append({
             "module_id": "pages",
             "module_label": "Quick Link",
-            "title": r[0],
-            "subtitle": r[1] or r[2],
+            "title": r["label"],
+            "subtitle": r["description"] or r["url"],
             "tab": "pages",
-            "href": r[2],
+            "href": r["url"],
         })
     return results
 
@@ -99,8 +99,8 @@ def _search_notices(conn, like: str) -> list[dict]:
         results.append({
             "module_id": "notices",
             "module_label": "Notice / News",
-            "title": r[0],
-            "subtitle": r[1] or r[2].replace("_", " ").title(),
+            "title": r["title"],
+            "subtitle": r["summary"] or r["category"].replace("_", " ").title(),
             "tab": "notices",
         })
     return results
@@ -121,10 +121,10 @@ def _search_blog(conn, like: str) -> list[dict]:
         results.append({
             "module_id": "blog",
             "module_label": "Blog Post",
-            "title": r[0],
-            "subtitle": r[1] or r[2],
+            "title": r["title"],
+            "subtitle": r["lead_in"] or r["name"],
             "tab": "blog",
-            "slug": r[3],
+            "slug": r["slug"],
         })
     return results
 
@@ -141,9 +141,9 @@ def _search_forms(conn, like: str) -> list[dict]:
     ).fetchall():
         results.append({
             "module_id": "forms",
-            "module_label": "Poll" if r[2] == "poll" else "Form",
-            "title": r[0],
-            "subtitle": r[1] or "",
+            "module_label": "Poll" if r["form_kind"] == "poll" else "Form",
+            "title": r["title"],
+            "subtitle": r["description"] or "",
             "tab": "forms",
         })
     return results
@@ -161,8 +161,8 @@ def _search_directory(conn, like: str) -> list[dict]:
         results.append({
             "module_id": "directory",
             "module_label": "Directory",
-            "title": r[0],
-            "subtitle": " · ".join(x for x in (r[1], r[2]) if x),
+            "title": r["name"],
+            "subtitle": " · ".join(x for x in (r["title_role"], r["department"]) if x),
             "tab": "directory",
         })
     for r in conn.execute(
@@ -174,8 +174,8 @@ def _search_directory(conn, like: str) -> list[dict]:
         results.append({
             "module_id": "directory",
             "module_label": "FAQ",
-            "title": r[0],
-            "subtitle": r[1],
+            "title": r["question"],
+            "subtitle": r["category"],
             "tab": "directory",
         })
     if is_feature_enabled("communications", "resources"):
@@ -188,8 +188,8 @@ def _search_directory(conn, like: str) -> list[dict]:
             results.append({
                 "module_id": "directory",
                 "module_label": "Community Resource",
-                "title": r[0],
-                "subtitle": " · ".join(x for x in (r[1], r[2]) if x),
+                "title": r["name"],
+                "subtitle": " · ".join(x for x in (r["category"], r["address"]) if x),
                 "tab": "directory",
             })
     for r in conn.execute(
@@ -201,8 +201,8 @@ def _search_directory(conn, like: str) -> list[dict]:
         results.append({
             "module_id": "directory",
             "module_label": "Board / Commission",
-            "title": f"{r[0]}{f' — {r[1]}' if r[1] else ''}",
-            "subtitle": "Vacant Seat (Open)" if r[3] else (r[2] or "Appointed Seat"),
+            "title": f"{r['board_name']}{f' — {r["seat_name"]}' if r['seat_name'] else ''}",
+            "subtitle": "Vacant Seat (Open)" if r["is_vacant"] else (r["member_name"] or "Appointed Seat"),
             "tab": "directory",
         })
     return results
@@ -247,14 +247,14 @@ def _search_agendas(conn, like: str, term: str) -> list[dict]:
             like, like, like, like,
         ),
     ).fetchall():
-        meta = " · ".join(x for x in (r[2], r[3].isoformat() if r[3] else "") if x)
-        snippet = " ".join((r[4] or "").split())
+        meta = " · ".join(x for x in (r["body"], r["meeting_date"].isoformat() if r["meeting_date"] else "") if x)
+        snippet = " ".join((r["snippet"] or "").split())
         subtitle = f"{meta} — {snippet}" if (meta and snippet) else (snippet or meta)
         results.append({
             "module_id": "agendas",
             "module_label": "Agenda",
-            "id": r[0],
-            "title": r[1],
+            "id": r["id"],
+            "title": r["title"],
             "subtitle": subtitle,
             "tab": "agendas",
         })
@@ -274,10 +274,10 @@ def _search_codification(conn, like: str) -> list[dict]:
         results.append({
             "module_id": "codification",
             "module_label": "City Code",
-            "title": f"§ {r[0]} — {r[1]}",
+            "title": f"§ {r['section_number']} — {r['title']}",
             "subtitle": "Municipal Code Section",
             "tab": "codification",
-            "slug": str(r[0]),
+            "slug": str(r["section_number"]),
         })
     return results
 
@@ -294,9 +294,9 @@ def _search_records(conn, like: str) -> list[dict]:
         "ORDER BY id DESC LIMIT 12",
         (like, like, like),
     ).fetchall():
-        if r[4] and r[3]:
+        if r["auto_unpublish_on_expire"] and r["expiration_date"]:
             try:
-                if date.fromisoformat(r[3]) < today:
+                if date.fromisoformat(r["expiration_date"]) < today:
                     continue
             except ValueError:
                 logger.debug("Optional search/metrics query skipped", exc_info=True)
@@ -304,8 +304,8 @@ def _search_records(conn, like: str) -> list[dict]:
         results.append({
             "module_id": "records",
             "module_label": "Public Record",
-            "title": r[0],
-            "subtitle": " · ".join(x for x in (r[1], r[2]) if x),
+            "title": r["title"],
+            "subtitle": " · ".join(x for x in (r["category"], r["doc_number"]) if x),
             "tab": "records",
         })
         added += 1
@@ -326,8 +326,8 @@ def _search_calendar(conn, like: str) -> list[dict]:
         results.append({
             "module_id": "calendar",
             "module_label": "Calendar",
-            "title": r[0],
-            "subtitle": " · ".join(x for x in (r[1].isoformat() if r[1] else "", r[2]) if x),
+            "title": r["title"],
+            "subtitle": " · ".join(x for x in (r["event_date"].isoformat() if r["event_date"] else "", r["location"]) if x),
             "tab": "calendar",
         })
     return results
@@ -337,7 +337,7 @@ def _search_permits(conn, like: str) -> list[dict]:
     """Permit types and uses open for application."""
     results: list[dict] = []
     for r in conn.execute(
-        "SELECT t.name, u.name, u.fee_amount FROM permit_uses u "
+        "SELECT t.name AS type_name, u.name AS use_name, u.fee_amount FROM permit_uses u "
         "JOIN permit_types t ON t.id = u.permit_type_id "
         "WHERE t.is_active = TRUE AND u.is_active = TRUE AND (t.name ILIKE %s OR u.name ILIKE %s) "
         "ORDER BY t.sort_order ASC, u.sort_order ASC LIMIT 6",
@@ -346,8 +346,8 @@ def _search_permits(conn, like: str) -> list[dict]:
         results.append({
             "module_id": "permits",
             "module_label": "Permit",
-            "title": f"{r[0]} — {r[1]}",
-            "subtitle": f"Fee: {r[2]}" if r[2] else "Apply online",
+            "title": f"{r['type_name']} — {r['use_name']}",
+            "subtitle": f"Fee: {r['fee_amount']}" if r["fee_amount"] else "Apply online",
             "tab": "permits",
         })
     return results
@@ -504,10 +504,11 @@ def _code_section_groups(conn) -> tuple[list[str], list[str]]:
     known = {_group_key(p): p for p in load_complaint_settings(conn)["ordinance_presets"]}
     sections: dict[str, str] = {}
     if conn.execute("SELECT to_regclass('code_sections')").fetchone()[0]:
-        for number, title in conn.execute(
+        for db_row in conn.execute(
             f"{_VISIBLE_SECTIONS_CTE}"
             "SELECT section_number, title FROM vis WHERE TRIM(section_number) <> '' ORDER BY sort_order, id"
         ).fetchall():
+            number, title = db_row["section_number"], db_row["title"]
             sections.setdefault(_group_key(number), f"§ {number.strip()} — {title.strip()}")
     typed = [
         r[0] for r in conn.execute(
@@ -549,10 +550,10 @@ def _build_performance_metrics() -> dict:  # noqa: C901
                     rows = conn.execute(
                         "SELECT CASE WHEN TRIM(ordinance_section) = '' THEN 'General 311 / Code' "
                         "            ELSE COALESCE(grp.label, 'Other') END AS cat, "
-                        "       COUNT(*), "
-                        "       COUNT(*) FILTER (WHERE status IN ('resolved', 'dismissed')), "
+                        "       COUNT(*) AS total, "
+                        "       COUNT(*) FILTER (WHERE status IN ('resolved', 'dismissed')) AS resolved, "
                         "       ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(resolved_at, updated_at) - created_at)) / 86400.0) "
-                        "             FILTER (WHERE status IN ('resolved', 'dismissed'))::numeric, 1) "
+                        "             FILTER (WHERE status IN ('resolved', 'dismissed'))::numeric, 1) AS avg_days "
                         "FROM complaints "
                         "LEFT JOIN unnest(%s::text[], %s::text[]) AS grp(typed, label) ON grp.typed = TRIM(ordinance_section) "
                         "GROUP BY 1 ORDER BY 2 DESC, 1 ASC",
@@ -560,10 +561,10 @@ def _build_performance_metrics() -> dict:  # noqa: C901
                     ).fetchall()
                     for r in rows:
                         complaints_by_cat.append({
-                            "category": r[0],
-                            "total_cases": int(r[1]),
-                            "resolved_cases": int(r[2]),
-                            "avg_resolution_days": float(r[3]) if r[3] is not None else None,
+                            "category": r["cat"],
+                            "total_cases": int(r["total"]),
+                            "resolved_cases": int(r["resolved"]),
+                            "avg_resolution_days": float(r["avg_days"]) if r["avg_days"] is not None else None,
                         })
                     ov = conn.execute(
                         "SELECT ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(resolved_at, updated_at) - created_at)) / 86400.0)::numeric, 1) "
@@ -579,19 +580,19 @@ def _build_performance_metrics() -> dict:  # noqa: C901
                 with conn.transaction():
                     rows = conn.execute(
                         "SELECT COALESCE(NULLIF(TRIM(permit_type_name), ''), 'General Permit') AS ptype, "
-                        "       COUNT(*), "
-                        "       COUNT(*) FILTER (WHERE status IN ('approved', 'issued', 'closed')), "
+                        "       COUNT(*) AS total, "
+                        "       COUNT(*) FILTER (WHERE status IN ('approved', 'issued', 'closed')) AS issued, "
                         "       ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(issued_at, closed_at, updated_at) - created_at)) / 86400.0) "
-                        "             FILTER (WHERE status IN ('approved', 'issued', 'closed'))::numeric, 1) "
+                        "             FILTER (WHERE status IN ('approved', 'issued', 'closed'))::numeric, 1) AS avg_days "
                         "FROM permits "
                         "GROUP BY 1 ORDER BY 2 DESC, 1 ASC"
                     ).fetchall()
                     for r in rows:
                         permits_by_type.append({
-                            "permit_type": r[0],
-                            "total_applications": int(r[1]),
-                            "issued_count": int(r[2]),
-                            "avg_turnaround_days": float(r[3]) if r[3] is not None else None,
+                            "permit_type": r["ptype"],
+                            "total_applications": int(r["total"]),
+                            "issued_count": int(r["issued"]),
+                            "avg_turnaround_days": float(r["avg_days"]) if r["avg_days"] is not None else None,
                         })
                     ov = conn.execute(
                         "SELECT ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(issued_at, closed_at, updated_at) - created_at)) / 86400.0)::numeric, 1) "
@@ -607,13 +608,13 @@ def _build_performance_metrics() -> dict:  # noqa: C901
                 with conn.transaction():
                     rows = conn.execute(
                         "SELECT CASE WHEN TRIM(department) = '' THEN 'City Clerk' ELSE COALESCE(grp.label, 'Other') END AS dept, "
-                        "       COUNT(*), "
-                        "       COUNT(*) FILTER (WHERE status IN ('fulfilled', 'closed', 'ready')), "
+                        "       COUNT(*) AS total, "
+                        "       COUNT(*) FILTER (WHERE status IN ('fulfilled', 'closed', 'ready')) AS fulfilled, "
                         "       COUNT(*) FILTER (WHERE status IN ('fulfilled', 'closed', 'ready') "
                         "             AND (due_date = '' OR (due_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' "
-                        "                  AND (COALESCE(fulfilled_at, updated_at) AT TIME ZONE " + CITY_TIMEZONE_SQL + ")::date <= (CASE WHEN due_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN due_date::date END)))), "
+                        "                  AND (COALESCE(fulfilled_at, updated_at) AT TIME ZONE " + CITY_TIMEZONE_SQL + ")::date <= (CASE WHEN due_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN due_date::date END)))) AS on_time, "
                         "       ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(fulfilled_at, updated_at) - created_at)) / 86400.0) "
-                        "             FILTER (WHERE status IN ('fulfilled', 'closed', 'ready'))::numeric, 1) "
+                        "             FILTER (WHERE status IN ('fulfilled', 'closed', 'ready'))::numeric, 1) AS avg_days "
                         "FROM public_records_requests "
                         "LEFT JOIN unnest(%s::text[], %s::text[]) AS grp(typed, label) ON grp.typed = TRIM(department) "
                         "GROUP BY 1 ORDER BY 2 DESC, 1 ASC",
@@ -623,17 +624,17 @@ def _build_performance_metrics() -> dict:  # noqa: C901
                     tot_ful = 0
                     tot_on = 0
                     for r in rows:
-                        t_c, f_c, o_c = int(r[1]), int(r[2]), int(r[3])
+                        t_c, f_c, o_c = int(r["total"]), int(r["fulfilled"]), int(r["on_time"])
                         tot_req += t_c
                         tot_ful += f_c
                         tot_on += o_c
                         foia_by_dept.append({
-                            "department": r[0],
+                            "department": r["dept"],
                             "total_requests": t_c,
                             "fulfilled_count": f_c,
                             "on_time_count": o_c,
                             "compliance_rate_pct": round((o_c / f_c) * 100, 1) if f_c > 0 else None,
-                            "avg_fulfillment_days": float(r[4]) if r[4] is not None else None,
+                            "avg_fulfillment_days": float(r["avg_days"]) if r["avg_days"] is not None else None,
                         })
                     ov_f = conn.execute(
                         "SELECT ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(fulfilled_at, updated_at) - created_at)) / 86400.0)::numeric, 1) "
@@ -755,7 +756,7 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
                 and is_feature_enabled("communications", "blog")
             ):
                 r = conn.execute(
-                    "SELECT p.id, p.title, p.lead_in, (p.image_key != '') FROM blog_posts p "
+                    "SELECT p.id, p.title, p.lead_in, (p.image_key != '') AS has_image FROM blog_posts p "
                     "JOIN blog_categories c ON c.id = p.category_id "
                     "WHERE p.slug = %s AND c.is_public = TRUE AND p.is_published = TRUE "
                     f"AND p.publish_at <= now() AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) "
@@ -763,11 +764,11 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
                     (item_key,),
                 ).fetchone()
                 if r:
-                    title = f"{r[1]} — {city_title}"
-                    if (r[2] or "").strip():
-                        description = r[2].strip()[:220]
-                    if r[3]:
-                        image_path = f"/api/blog/public/posts/{r[0]}/image"
+                    title = f"{r['title']} — {city_title}"
+                    if (r["lead_in"] or "").strip():
+                        description = r["lead_in"].strip()[:220]
+                    if r["has_image"]:
+                        image_path = f"/api/blog/public/posts/{r['id']}/image"
             elif section == "pages" and item_key and is_public_card_enabled("pages"):
                 if item_key.isdigit():
                     r = conn.execute(
@@ -780,9 +781,9 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
                         (item_key,),
                     ).fetchone()
                 if r:
-                    title = f"{r[0]} — {city_title}"
-                    if (r[1] or "").strip():
-                        description = r[1].strip()[:220]
+                    title = f"{r['title']} — {city_title}"
+                    if (r["summary"] or "").strip():
+                        description = r["summary"].strip()[:220]
             elif section == "notices" and item_key.isdigit() and is_public_card_enabled("notices"):
                 r = conn.execute(
                     "SELECT title, summary FROM city_notices "
@@ -791,9 +792,9 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
                     (int(item_key),),
                 ).fetchone()
                 if r:
-                    title = f"{r[0]} — {city_title}"
-                    if (r[1] or "").strip():
-                        description = r[1].strip()[:220]
+                    title = f"{r['title']} — {city_title}"
+                    if (r["summary"] or "").strip():
+                        description = r["summary"].strip()[:220]
             elif section == "forms" and item_key.isdigit() and is_public_card_enabled("forms"):
                 r = conn.execute(
                     "SELECT title, description FROM city_forms "
@@ -802,9 +803,9 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
                     (int(item_key),),
                 ).fetchone()
                 if r:
-                    title = f"{r[0]} — {city_title}"
-                    if (r[1] or "").strip():
-                        description = r[1].strip()[:220]
+                    title = f"{r['title']} — {city_title}"
+                    if (r["description"] or "").strip():
+                        description = r["description"].strip()[:220]
             elif section == "agendas" and item_key.isdigit() and is_public_card_enabled("agendas"):
                 r = conn.execute(
                     "SELECT title, body, meeting_date FROM agendas "
@@ -812,8 +813,8 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
                     (int(item_key),),
                 ).fetchone()
                 if r:
-                    title = f"{r[0]} — {city_title}"
-                    description = f"Meeting agenda & minutes ({r[1] or 'Council'}, {r[2] or ''})".strip(" ,()")
+                    title = f"{r['title']} — {city_title}"
+                    description = f"Meeting agenda & minutes ({r['body'] or 'Council'}, {r['meeting_date'] or ''})".strip(" ,()")
         except Exception:
             logger.debug("Optional search/metrics query skipped", exc_info=True)
 

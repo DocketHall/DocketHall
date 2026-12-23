@@ -163,17 +163,17 @@ def _load_google_cloud_state(conn) -> dict:
             "updated_by": "",
             "updated_at": None,
         }
-    plain_key = decrypt_secret(row[1] or "")
+    plain_key = decrypt_secret(row["api_key"] or "")
     return {
         "provider": "google_cloud",
-        "enabled": bool(row[0]),
+        "enabled": bool(row["enabled"]),
         "has_api_key": bool(plain_key.strip()),
         "api_key_masked": mask_key(plain_key),
-        "project_id": row[2] or "",
-        "validated_at": row[3].isoformat() if row[3] else None,
-        "last_status": row[4] or "",
-        "updated_by": row[5] or "",
-        "updated_at": row[6].isoformat() if row[6] else None,
+        "project_id": row["project_id"] or "",
+        "validated_at": row["validated_at"].isoformat() if row["validated_at"] else None,
+        "last_status": row["last_status"] or "",
+        "updated_by": row["updated_by"] or "",
+        "updated_at": row["updated_at"].isoformat() if row["updated_at"] else None,
     }
 
 
@@ -215,11 +215,11 @@ def update_google_cloud_config(
             "FROM core_integrations WHERE provider = 'google_cloud'"
         ).fetchone()
 
-    cur_enabled = bool(existing[0]) if existing else False
-    cur_key = decrypt_secret((existing[1] or "") if existing else "")
-    cur_project = (existing[2] or "") if existing else ""
-    cur_val_at = existing[3] if existing else None
-    cur_status = (existing[4] or "") if existing else ""
+    cur_enabled = bool(existing["enabled"]) if existing else False
+    cur_key = decrypt_secret((existing["api_key"] or "") if existing else "")
+    cur_project = (existing["project_id"] or "") if existing else ""
+    cur_val_at = existing["validated_at"] if existing else None
+    cur_status = (existing["last_status"] or "") if existing else ""
 
     new_key = cur_key if body.api_key is None else body.api_key.strip()
     new_project = cur_project if body.project_id is None else body.project_id.strip()
@@ -378,23 +378,23 @@ def load_email_state(conn) -> dict:
             "updated_by": "",
             "updated_at": None,
         }
-    cfg = row[3] if isinstance(row[3], dict) else {}
-    plain_pw = decrypt_secret(row[1] or "")
+    cfg = row["config"] if isinstance(row["config"], dict) else {}
+    plain_pw = decrypt_secret(row["api_key"] or "")
     return {
         "provider": "gmail_smtp",
-        "enabled": bool(row[0]),
+        "enabled": bool(row["enabled"]),
         # True only when a message would actually be sent.
-        "configured": bool(row[0] and plain_pw.strip() and (row[2] or "").strip()),
+        "configured": bool(row["enabled"] and plain_pw.strip() and (row["project_id"] or "").strip()),
         "smtp_host": (cfg.get("smtp_host") or "smtp.gmail.com").strip(),
         "smtp_port": int(cfg.get("smtp_port") or 587),
         "smtp_username": (cfg.get("smtp_username") or "").strip(),
-        "sender_email": row[2] or "",
+        "sender_email": row["project_id"] or "",
         "has_password": bool(plain_pw.strip()),
         "password_masked": mask_key(plain_pw),
-        "validated_at": row[4].isoformat() if row[4] else None,
-        "last_status": row[5] or "",
-        "updated_by": row[6] or "",
-        "updated_at": row[7].isoformat() if row[7] else None,
+        "validated_at": row["validated_at"].isoformat() if row["validated_at"] else None,
+        "last_status": row["last_status"] or "",
+        "updated_by": row["updated_by"] or "",
+        "updated_at": row["updated_at"].isoformat() if row["updated_at"] else None,
     }
 
 
@@ -488,10 +488,10 @@ def update_email_config(
             "SELECT enabled, api_key, project_id, config FROM core_integrations WHERE provider = 'gmail_smtp'"
         ).fetchone()
 
-    cur_enabled = bool(existing[0]) if existing else False
-    cur_pw = decrypt_secret((existing[1] or "") if existing else "")
-    cur_sender = (existing[2] or "") if existing else ""
-    cur_cfg = dict(existing[3]) if (existing and isinstance(existing[3], dict)) else {}
+    cur_enabled = bool(existing["enabled"]) if existing else False
+    cur_pw = decrypt_secret((existing["api_key"] or "") if existing else "")
+    cur_sender = (existing["project_id"] or "") if existing else ""
+    cur_cfg = dict(existing["config"]) if (existing and isinstance(existing["config"], dict)) else {}
     cur_destination = _smtp_destination(cur_cfg)
 
     if body.sender_email is None:
@@ -557,12 +557,12 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
         row = conn.execute(
             "SELECT api_key, project_id, config FROM core_integrations WHERE provider = 'gmail_smtp'"
         ).fetchone()
-    if not row or not (row[0] or "").strip() or not (row[1] or "").strip():
+    if not row or not (row["api_key"] or "").strip() or not (row["project_id"] or "").strip():
         raise HTTPException(status_code=400, detail="Save your Sender Email and SMTP Password first")
 
-    app_pw = decrypt_secret(row[0].strip())
-    sender = row[1].strip()
-    cfg = row[2] if isinstance(row[2], dict) else {}
+    app_pw = decrypt_secret(row["api_key"].strip())
+    sender = row["project_id"].strip()
+    cfg = row["config"] if isinstance(row["config"], dict) else {}
     smtp_host = (cfg.get("smtp_host") or "smtp.gmail.com").strip()
     smtp_port = int(cfg.get("smtp_port") or 587)
     smtp_user = (cfg.get("smtp_username") or "").strip()
@@ -682,11 +682,11 @@ def _load_print_mail_state(conn) -> dict:
             "updated_by": "",
             "updated_at": None,
         }
-    cfg = decrypt_config_secrets(row[2] if isinstance(row[2], dict) else {}, ("webhook_secret",))
-    plain_key = decrypt_secret(row[1] or "")
+    cfg = decrypt_config_secrets(row["config"] if isinstance(row["config"], dict) else {}, ("webhook_secret",))
+    plain_key = decrypt_secret(row["api_key"] or "")
     return {
         "provider": "print_mail",
-        "enabled": bool(row[0]),
+        "enabled": bool(row["enabled"]),
         "vendor": (cfg.get("vendor") or "lob").strip(),
         "api_url": (cfg.get("api_url") or "https://api.lob.com/v1/letters").strip(),
         "has_api_key": bool(plain_key.strip()),
@@ -700,9 +700,9 @@ def _load_print_mail_state(conn) -> dict:
         "from_zip": (cfg.get("from_zip") or "").strip(),
         "address_placement": (cfg.get("address_placement") or "insert_blank_page").strip(),
         "color": bool(cfg.get("color", False)),
-        "last_status": row[3] or "",
-        "updated_by": row[4] or "",
-        "updated_at": row[5].isoformat() if row[5] else None,
+        "last_status": row["last_status"] or "",
+        "updated_by": row["updated_by"] or "",
+        "updated_at": row["updated_at"].isoformat() if row["updated_at"] else None,
     }
 
 
@@ -731,9 +731,9 @@ def update_print_mail_config(  # noqa: C901, PLR0912, PLR0915
         existing = conn.execute(
             "SELECT enabled, api_key, config FROM core_integrations WHERE provider = 'print_mail'"
         ).fetchone()
-    cur_enabled = bool(existing[0]) if existing else False
-    cur_key = decrypt_secret((existing[1] or "") if existing else "")
-    cur_cfg = decrypt_config_secrets(existing[2] if (existing and isinstance(existing[2], dict)) else {}, ("webhook_secret",))
+    cur_enabled = bool(existing["enabled"]) if existing else False
+    cur_key = decrypt_secret((existing["api_key"] or "") if existing else "")
+    cur_cfg = decrypt_config_secrets(existing["config"] if (existing and isinstance(existing["config"], dict)) else {}, ("webhook_secret",))
     cur_destination = _print_mail_destination(cur_cfg)
 
     new_key = cur_key if (body.api_key is None or not body.api_key.strip()) else body.api_key.strip()
@@ -853,7 +853,7 @@ def list_notification_users(
             "WHERE is_active = TRUE AND role NOT IN ('applicant', 'read_only') ORDER BY username"
         ).fetchall()
     return [
-        {"id": r[0], "username": r[1], "role": r[2], "email": r[3] or "", "title": r[4] or ""}
+        {"id": r["id"], "username": r["username"], "role": r["role"], "email": r["email"] or "", "title": r["title"] or ""}
         for r in rows
     ]
 

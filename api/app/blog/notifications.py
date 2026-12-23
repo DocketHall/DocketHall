@@ -32,7 +32,8 @@ def blog_comment_items(cur) -> list[dict]:
         LIMIT 20
         """
     )
-    for cid, ptitle, author, body, created_at in cur.fetchall():
+    for r in cur.fetchall():
+        cid, ptitle, author, body, created_at = r["id"], r["title"], r["author_name"], r["body"], r["created_at"]
         items.append({
             "key": f"blog-comment-{cid}",
             "category": "blog",

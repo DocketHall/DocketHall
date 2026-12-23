@@ -119,29 +119,29 @@ def _unique_album_slug(conn, title: str, exclude_id: int | None = None) -> str:
 
 
 def _photo_dict(r, album_title: str = "", *, public_only: bool = False) -> dict:
-    pid = r[0]
+    pid = r["id"]
     out = {
         "id": pid,
-        "album_id": r[1],
+        "album_id": r["album_id"],
         "album_title": album_title,
-        "title": r[2],
-        "alt_text": r[3],
-        "caption": r[4],
-        "credit": r[5],
-        "filename": r[6],
-        "content_type": r[7],
-        "size_bytes": r[8],
-        "is_published": bool(r[9]),
-        "publish_at": r[10].isoformat() if r[10] else None,
-        "expires_at": r[11].isoformat() if r[11] else None,
-        "sort_order": r[12],
-        "likes_count": r[13],
-        "created_at": r[15].isoformat() if r[15] else None,
-        "updated_at": r[16].isoformat() if r[16] else None,
+        "title": r["title"],
+        "alt_text": r["alt_text"],
+        "caption": r["caption"],
+        "credit": r["credit"],
+        "filename": r["filename"],
+        "content_type": r["content_type"],
+        "size_bytes": r["size_bytes"],
+        "is_published": bool(r["is_published"]),
+        "publish_at": r["publish_at"].isoformat() if r["publish_at"] else None,
+        "expires_at": r["expires_at"].isoformat() if r["expires_at"] else None,
+        "sort_order": r["sort_order"],
+        "likes_count": r["likes_count"],
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
         "image_url": f"/api/gallery/public/photos/{pid}/image",
     }
     if not public_only:
-        out["uploaded_by"] = r[14]
+        out["uploaded_by"] = r["uploaded_by"]
     return out
 
 
@@ -181,47 +181,47 @@ class PhotoPatch(BaseModel):
 
 
 def _album_dict(conn, r, *, public_only: bool = False, photo_count: int | None = None, first_photo_id: int | None = None) -> dict:
-    aid = r[0]
-    cover_id = r[4]
-    if len(r) >= 13:
-        resolved_count = int(r[11] or 0)
-        resolved_first = r[12]
+    aid = r["id"]
+    cover_id = r["cover_photo_id"]
+    if "photo_count" in r.keys():  # noqa: SIM118
+        resolved_count = int(r["photo_count"] or 0)
+        resolved_first = r["first_photo_id"]
     elif photo_count is not None:
         resolved_count = photo_count
         resolved_first = first_photo_id
     else:
         if public_only:
             count_row = conn.execute(
-                "SELECT COUNT(*), MIN(id) FROM photo_items "
+                "SELECT COUNT(*) AS photo_count, MIN(id) AS first_photo_id FROM photo_items "
                 "WHERE album_id = %s AND is_published = TRUE AND publish_at <= now() "
                 f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL})",
                 (aid,),
             ).fetchone()
         else:
             count_row = conn.execute(
-                "SELECT COUNT(*), MIN(id) FROM photo_items WHERE album_id = %s",
+                "SELECT COUNT(*) AS photo_count, MIN(id) AS first_photo_id FROM photo_items WHERE album_id = %s",
                 (aid,),
             ).fetchone()
-        resolved_count = int(count_row[0] or 0) if count_row else 0
-        resolved_first = count_row[1] if count_row else None
+        resolved_count = int(count_row["photo_count"] or 0) if count_row else 0
+        resolved_first = count_row["first_photo_id"] if count_row else None
     # Public queries already resolve a cover that visitors are allowed to see.
     effective_cover = resolved_first if public_only else (cover_id or resolved_first)
     out = {
         "id": aid,
-        "slug": r[1],
-        "title": r[2],
-        "description": r[3],
+        "slug": r["slug"],
+        "title": r["title"],
+        "description": r["description"],
         "cover_photo_id": cover_id,
         "cover_image_url": f"/api/gallery/public/photos/{effective_cover}/image" if effective_cover else "",
-        "sort_order": r[5],
-        "is_public": bool(r[6]),
-        "allow_likes": bool(r[7]),
-        "created_at": r[9].isoformat() if r[9] else None,
-        "updated_at": r[10].isoformat() if r[10] else None,
+        "sort_order": r["sort_order"],
+        "is_public": bool(r["is_public"]),
+        "allow_likes": bool(r["allow_likes"]),
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
         "photo_count": resolved_count,
     }
     if not public_only:
-        out["created_by"] = r[8]
+        out["created_by"] = r["created_by"]
     return out
 
 
@@ -241,7 +241,7 @@ def list_public_albums():
     with pool.connection() as conn:
         rows = conn.execute(
             sql.SQL(
-                "SELECT {}, COUNT(p.id), COALESCE(MAX(p.id) FILTER (WHERE p.id = a.cover_photo_id), MIN(p.id)) "
+                "SELECT {}, COUNT(p.id) AS photo_count, COALESCE(MAX(p.id) FILTER (WHERE p.id = a.cover_photo_id), MIN(p.id)) AS first_photo_id "
                 "FROM photo_albums a "
                 "LEFT JOIN photo_items p ON p.album_id = a.id "
                 "AND p.is_published = TRUE AND p.publish_at <= now() "
@@ -261,7 +261,7 @@ def get_public_album(album_ref: str, offset: int = Query(0, ge=0)):
         if ref.isdigit():
             row = conn.execute(
                 sql.SQL(
-                    "SELECT {}, COUNT(p.id), COALESCE(MAX(p.id) FILTER (WHERE p.id = a.cover_photo_id), MIN(p.id)) "
+                    "SELECT {}, COUNT(p.id) AS photo_count, COALESCE(MAX(p.id) FILTER (WHERE p.id = a.cover_photo_id), MIN(p.id)) AS first_photo_id "
                     "FROM photo_albums a "
                     "LEFT JOIN photo_items p ON p.album_id = a.id "
                     "AND p.is_published = TRUE AND p.publish_at <= now() "
@@ -273,7 +273,7 @@ def get_public_album(album_ref: str, offset: int = Query(0, ge=0)):
         else:
             row = conn.execute(
                 sql.SQL(
-                    "SELECT {}, COUNT(p.id), COALESCE(MAX(p.id) FILTER (WHERE p.id = a.cover_photo_id), MIN(p.id)) "
+                    "SELECT {}, COUNT(p.id) AS photo_count, COALESCE(MAX(p.id) FILTER (WHERE p.id = a.cover_photo_id), MIN(p.id)) AS first_photo_id "
                     "FROM photo_albums a "
                     "LEFT JOIN photo_items p ON p.album_id = a.id "
                     "AND p.is_published = TRUE AND p.publish_at <= now() "
@@ -292,7 +292,7 @@ def get_public_album(album_ref: str, offset: int = Query(0, ge=0)):
                 f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) "
                 "ORDER BY sort_order ASC, id ASC LIMIT 500 OFFSET %s"
             ).format(sql.SQL(_PHOTO_COLS)),
-            (row[0], offset),
+            (row["id"], offset),
         ).fetchall()
         album["photos"] = [_photo_dict(p, album["title"], public_only=True) for p in photos]
         return album
@@ -311,33 +311,33 @@ def get_photo_image(photo_id: int, request: Request):
                 "SELECT p.object_key, p.content_type, p.filename, "
                 "       (a.is_public AND p.is_published "
                 "        AND (p.publish_at IS NULL OR p.publish_at <= now()) "
-                f"        AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})) "
+                f"        AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})) AS is_public_now "
                 "FROM photo_items p JOIN photo_albums a ON a.id = p.album_id "
                 "WHERE p.id = %s",
                 (photo_id,),
             ).fetchone()
         else:
             row = conn.execute(
-                "SELECT p.object_key, p.content_type, p.filename, TRUE "
+                "SELECT p.object_key, p.content_type, p.filename, TRUE AS is_public_now "
                 "FROM photo_items p JOIN photo_albums a ON a.id = p.album_id "
                 "WHERE p.id = %s AND a.is_public = TRUE AND p.is_published = TRUE "
                 "  AND (p.publish_at IS NULL OR p.publish_at <= now()) "
                 f"  AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})",
                 (photo_id,),
             ).fetchone()
-    if not row or not row[0]:
+    if not row or not row["object_key"]:
         raise HTTPException(status_code=404, detail="Photo not found")
-    obj = get_object_or_404(document_bucket(), row[0], detail="Photo file not found in storage")
+    obj = get_object_or_404(document_bucket(), row["object_key"], detail="Photo file not found in storage")
     try:
         raw = read_object_limited(obj, _MAX_IMAGE_BYTES, detail="Photo exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()
-    safe_fn = _SAFE_FILE_RE.sub("_", row[2] or f"photo-{photo_id}.jpg").strip("._") or f"photo-{photo_id}.jpg"
+    safe_fn = _SAFE_FILE_RE.sub("_", row["filename"] or f"photo-{photo_id}.jpg").strip("._") or f"photo-{photo_id}.jpg"
     detected = detect_safe_image_type(raw)
     media_type = detected[1] if detected else "application/octet-stream"
     disp = "inline" if detected else "attachment"
-    is_public_visible = bool(card_public and row[3])
+    is_public_visible = bool(card_public and row["is_public_now"])
     cache_hdr = "public, max-age=300, stale-while-revalidate=600" if is_public_visible else "private, no-store"
     return Response(
         content=raw,
@@ -369,7 +369,7 @@ def like_public_photo(photo_id: int, request: Request):
         ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Photo not found or likes disabled")
-    return {"id": row[0], "likes_count": row[1]}
+    return {"id": row["id"], "likes_count": row["likes_count"]}
 
 
 # ------------------------------------------------------------------ Staff API
@@ -378,7 +378,7 @@ def list_albums(_: dict = Depends(require_permission("gallery.manage"))):
     with pool.connection() as conn:
         rows = conn.execute(
             sql.SQL(
-                "SELECT {}, COUNT(p.id), MIN(p.id) "
+                "SELECT {}, COUNT(p.id) AS photo_count, MIN(p.id) AS first_photo_id "
                 "FROM photo_albums a "
                 "LEFT JOIN photo_items p ON p.album_id = a.id "
                 "GROUP BY a.id "
@@ -413,7 +413,7 @@ def create_album(body: AlbumIn, user: dict = Depends(require_permission("gallery
         if row is None:
             raise HTTPException(status_code=409, detail="Album slug already exists")
         album = _album_dict(conn, row, photo_count=0, first_photo_id=None)
-    record_audit(user["username"], "gallery.album_created", "photo_albums", row[0], f"Created album '{title}'")
+    record_audit(user["username"], "gallery.album_created", "photo_albums", row["id"], f"Created album '{title}'")
     return album
 
 
@@ -503,7 +503,7 @@ def list_photos(
             sql.SQL(
                 "SELECT p.id, p.album_id, p.title, p.alt_text, p.caption, p.credit, p.filename, p.content_type, "
                 "p.size_bytes, p.is_published, p.publish_at, p.expires_at, p.sort_order, p.likes_count, "
-                "p.uploaded_by, p.created_at, p.updated_at, a.title "
+                "p.uploaded_by, p.created_at, p.updated_at, a.title AS album_title "
                 "FROM photo_items p JOIN photo_albums a ON a.id = p.album_id "
                 "WHERE {} "
                 "ORDER BY p.sort_order ASC, p.id DESC LIMIT %s OFFSET %s"
@@ -511,7 +511,7 @@ def list_photos(
             (*params, limit + 1, offset),
         ).fetchall()
         rows = cut_page(response, rows, limit, offset)
-        return [_photo_dict(r[:17], r[17]) for r in rows]
+        return [_photo_dict(r, r["album_title"]) for r in rows]
 
 
 _strip_image_metadata = strip_image_metadata
@@ -589,11 +589,11 @@ async def upload_photo(
                         user["username"],
                     ),
                 ).fetchone()
-                if set_as_cover or locked_alb[1] is None:
-                    conn.execute("UPDATE photo_albums SET cover_photo_id = %s, updated_at = now() WHERE id = %s", (row[0], album_id))
+                if set_as_cover or locked_alb["cover_photo_id"] is None:
+                    conn.execute("UPDATE photo_albums SET cover_photo_id = %s, updated_at = now() WHERE id = %s", (row["id"], album_id))
 
-        record_audit(user["username"], "gallery.photo_uploaded", "photo_items", row[0], f"Uploaded '{clean_title}' to album #{album_id}")
-        return _photo_dict(row, alb[1])
+        record_audit(user["username"], "gallery.photo_uploaded", "photo_items", row["id"], f"Uploaded '{clean_title}' to album #{album_id}")
+        return _photo_dict(row, alb["title"])
 
     return await run_in_threadpool(_store_photo, raw)
 
@@ -640,8 +640,8 @@ def update_photo(photo_id: int, body: PhotoPatch, user: dict = Depends(require_p
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Photo not found")
-        alb = conn.execute("SELECT title FROM photo_albums WHERE id = %s", (row[1],)).fetchone()
-    record_audit(user["username"], "gallery.photo_updated", "photo_items", photo_id, f"Updated photo '{row[2]}'")
+        alb = conn.execute("SELECT title FROM photo_albums WHERE id = %s", (row["album_id"],)).fetchone()
+    record_audit(user["username"], "gallery.photo_updated", "photo_items", photo_id, f"Updated photo '{row['title']}'")
     return _photo_dict(row, alb[0] if alb else "")
 
 
@@ -654,12 +654,12 @@ def delete_photo(photo_id: int, user: dict = Depends(require_permission("gallery
             raise HTTPException(status_code=404, detail="Photo not found")
         conn.execute(
             "UPDATE photo_albums SET cover_photo_id = NULL WHERE id = %s AND cover_photo_id = %s",
-            (row[2], photo_id),
+            (row["album_id"], photo_id),
         )
-    if row[0]:
+    if row["object_key"]:
         try:
-            document_storage().remove_object(document_bucket(), row[0])
+            document_storage().remove_object(document_bucket(), row["object_key"])
         except Exception:
             logger.warning("Could not delete a stored photo", exc_info=True)
-    record_audit(user["username"], "gallery.photo_deleted", "photo_items", photo_id, f"Deleted photo '{row[1]}'")
+    record_audit(user["username"], "gallery.photo_deleted", "photo_items", photo_id, f"Deleted photo '{row['title']}'")
     return {"deleted": True, "id": photo_id}

@@ -150,7 +150,7 @@ def upsert_section_tree(  # noqa: C901, PLR0912, PLR0915
             (chap_id, sec_num),
         ).fetchone()
 
-        if existing_sec and existing_sec[0] == parent_id:
+        if existing_sec and existing_sec["id"] == parent_id:
             sec_num = f"{sec_num}-sub"
             existing_sec = conn.execute(
                 "SELECT id, parent_id, node_type, title, article, body, ordinance_ref, effective_date, object_key, source_pdf_url "
@@ -159,30 +159,30 @@ def upsert_section_tree(  # noqa: C901, PLR0912, PLR0915
             ).fetchone()
 
         kept_public = bool(
-            existing_sec and overwrite_existing and not is_published and section_publicly_visible(conn, existing_sec[0])
+            existing_sec and overwrite_existing and not is_published and section_publicly_visible(conn, existing_sec["id"])
         )
         if existing_sec and not overwrite_existing:
             stats["sections_skipped"] += 1
-            sec_id = existing_sec[0]
+            sec_id = existing_sec["id"]
         elif kept_public:
             # Importing without publishing must not change what the public already reads
             stats.setdefault("_published_kept", []).append(sec_num)
             stats["published_skipped"] = stats.get("published_skipped", 0) + 1
-            sec_id = existing_sec[0]
+            sec_id = existing_sec["id"]
         elif existing_sec:
-            sec_id = existing_sec[0]
-            if sec.get("text_incomplete") and (existing_sec[5] or "").strip():
+            sec_id = existing_sec["id"]
+            if sec.get("text_incomplete") and (existing_sec["body"] or "").strip():
                 stats["warnings"].append(
                     f"Section {sec_num}: kept the existing text because some pages of the PDF could not be read."
                 )
-                body, child_nodes, ntype = "", [], existing_sec[2]
+                body, child_nodes, ntype = "", [], existing_sec["node_type"]
             routes.validate_parent_ref(conn, chap_id, sec_id, parent_id)
-            next_title = existing_sec[3] if (existing_sec[3] and title.startswith("Section ")) else (title or existing_sec[3])
-            next_art = art or existing_sec[4] or ""
-            next_body = body if (child_nodes or body) else (existing_sec[5] or "")
-            next_ord = ord_ref or existing_sec[6] or ""
-            next_eff = eff_date or existing_sec[7] or ""
-            next_src = src_url or existing_sec[9] or ""
+            next_title = existing_sec["title"] if (existing_sec["title"] and title.startswith("Section ")) else (title or existing_sec["title"])
+            next_art = art or existing_sec["article"] or ""
+            next_body = body if (child_nodes or body) else (existing_sec["body"] or "")
+            next_ord = ord_ref or existing_sec["ordinance_ref"] or ""
+            next_eff = eff_date or existing_sec["effective_date"] or ""
+            next_src = src_url or existing_sec["source_pdf_url"] or ""
             conn.execute(
                 "UPDATE code_sections SET parent_id = %s, node_type = %s, title = %s, article = %s, body = %s, "
                 "ordinance_ref = %s, effective_date = %s, source_pdf_url = %s, updated_at = now() WHERE id = %s",
@@ -191,11 +191,11 @@ def upsert_section_tree(  # noqa: C901, PLR0912, PLR0915
             if not is_published and section_publicly_visible(conn, sec_id):
                 # It was hidden by the section above it; the import moved it somewhere public
                 conn.execute("UPDATE code_sections SET is_published = FALSE WHERE id = %s", (sec_id,))
-            if next_body != (existing_sec[5] or "") or next_title != existing_sec[3]:
+            if next_body != (existing_sec["body"] or "") or next_title != existing_sec["title"]:
                 conn.execute(
                     "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
                     "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                    (sec_id, next_ord, next_eff, f"Imported PDF ({sec.get('source_filename', 'upload.pdf')})", existing_sec[5], next_body, user["username"]),
+                    (sec_id, next_ord, next_eff, f"Imported PDF ({sec.get('source_filename', 'upload.pdf')})", existing_sec["body"], next_body, user["username"]),
                 )
             if parent_id is None:
                 stats["sections_updated"] += 1
@@ -221,7 +221,7 @@ def upsert_section_tree(  # noqa: C901, PLR0912, PLR0915
 
         source_ref = str(sec.get("source_ref") or "")
         if source_ref and not kept_public and (overwrite_existing or not existing_sec):
-            _attach_source_pdf(conn, sec_id, sec_num, source_ref, existing_sec[8] if existing_sec else "", user, stats)
+            _attach_source_pdf(conn, sec_id, sec_num, source_ref, existing_sec["object_key"] if existing_sec else "", user, stats)
 
         if child_nodes:
             upsert_section_tree(
@@ -292,7 +292,7 @@ def _commit_chapters_tree(
     raw_by_key: dict,
 ) -> None:
     existing_chaps = {
-        r[1].strip().lower(): (r[0], r[1], r[2])
+        r["code_prefix"].strip().lower(): (r["id"], r["code_prefix"], r["title"])
         for r in conn.execute("SELECT id, code_prefix, title FROM code_chapters").fetchall()
     }
     next_chap_sort = (conn.execute("SELECT COALESCE(MAX(sort_order), 0) FROM code_chapters").fetchone() or [0])[0]
@@ -367,7 +367,7 @@ async def upload_section_pdf(  # noqa: C901, PLR0915
             current = pre_conn.execute("SELECT body, updated_at FROM code_sections WHERE id = %s", (section_id,)).fetchone()
             if not current:
                 raise HTTPException(status_code=404, detail="Section not found")
-            require_unchanged(current[1], expected_updated_at)
+            require_unchanged(current["updated_at"], expected_updated_at)
             pdf_companions.enforce_pdf_upload_policy(
                 pre_conn,
                 user,
@@ -392,7 +392,7 @@ async def upload_section_pdf(  # noqa: C901, PLR0915
             unread_pages: list[int] = []
             warnings: list[str] = []
 
-            if auto_extract and (replace_text or not (current[0] or "").strip()):
+            if auto_extract and (replace_text or not (current["body"] or "").strip()):
                 try:
                     parsed = parse_code_pdf(raw, orig_name, split_children, enable_ocr)
                     pages = int(parsed.get("pages") or 0)
@@ -427,10 +427,10 @@ async def upload_section_pdf(  # noqa: C901, PLR0915
                 ).fetchone()
                 if not old:
                     raise HTTPException(status_code=404, detail="Section not found")
-                require_unchanged(old[7], expected_updated_at)
-                chap_id = old[0]
-                old_key = old[1] or ""
-                final_body = old[2] or ""
+                require_unchanged(old["updated_at"], expected_updated_at)
+                chap_id = old["chapter_id"]
+                old_key = old["object_key"] or ""
+                final_body = old["body"] or ""
                 text_kept = False
                 if final_body.strip() and (parsed_body or parsed_children) and (unread_pages or not replace_text):
                     text_kept = True
@@ -438,10 +438,10 @@ async def upload_section_pdf(  # noqa: C901, PLR0915
                     if unread_pages:
                         warnings.append("The existing section text was kept because the PDF could not be read in full.")
                 if parsed_body or parsed_children:
-                    next_ord = old[3] or parsed_ord
-                    next_eff = old[4] or parsed_eff
-                    next_art = old[5] or parsed_art
-                    next_ntype = "series" if parsed_children else (old[6] or "section")
+                    next_ord = old["ordinance_ref"] or parsed_ord
+                    next_eff = old["effective_date"] or parsed_eff
+                    next_art = old["article"] or parsed_art
+                    next_ntype = "series" if parsed_children else (old["node_type"] or "section")
                     final_body = parsed_body
                     conn.execute(
                         "UPDATE code_sections SET object_key = %s, node_type = %s, body = %s, ordinance_ref = %s, effective_date = %s, article = %s, updated_at = now() WHERE id = %s",
@@ -450,7 +450,7 @@ async def upload_section_pdf(  # noqa: C901, PLR0915
                     conn.execute(
                         "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
                         "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                        (section_id, next_ord, next_eff, f"Uploaded & auto-extracted PDF: {orig_name}", old[2], parsed_body, user["username"]),
+                        (section_id, next_ord, next_eff, f"Uploaded & auto-extracted PDF: {orig_name}", old["body"], parsed_body, user["username"]),
                     )
                     if parsed_children:
                         stats = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
@@ -458,8 +458,8 @@ async def upload_section_pdf(  # noqa: C901, PLR0915
                         children_created = stats["children_created"]
                         warnings.extend(stats["warnings"])
                 else:
-                    next_ord = old[3]
-                    next_eff = old[4]
+                    next_ord = old["ordinance_ref"]
+                    next_eff = old["effective_date"]
                     conn.execute("UPDATE code_sections SET object_key = %s, updated_at = now() WHERE id = %s", (obj_key, section_id))
                     conn.execute(
                         "INSERT INTO code_revisions (section_id, change_summary, edited_by) VALUES (%s, %s, %s)",
@@ -509,9 +509,9 @@ def list_section_revisions(section_id: int, _: dict = Depends(require_permission
         ).fetchall()
     return [
         {
-            "id": r[0], "ordinance_number": r[1], "effective_date": r[2],
-            "change_summary": r[3], "previous_body": r[4], "new_body": r[5],
-            "edited_by": r[6], "created_at": r[7].isoformat() if r[7] else None,
+            "id": r["id"], "ordinance_number": r["ordinance_number"], "effective_date": r["effective_date"],
+            "change_summary": r["change_summary"], "previous_body": r["previous_body"], "new_body": r["new_body"],
+            "edited_by": r["edited_by"], "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         }
         for r in rows
     ]
@@ -533,7 +533,7 @@ async def extract_section_pdf_text(
             ).fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="Section not found")
-        obj_key, src_url = row[0], (row[1] or "").strip()
+        obj_key, src_url = row["object_key"], (row["source_pdf_url"] or "").strip()
         pdf_bytes: bytes | None = None
         if obj_key:
             obj = document_storage().get_object(document_bucket(), obj_key)
@@ -611,8 +611,8 @@ def reformat_section_body(
         row = conn.execute(q, (section_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Section not found")
-        cur_body, cur_ord, cur_eff = row[0] or "", row[1] or "", row[2] or ""
-        updated_at = row[-1]
+        cur_body, cur_ord, cur_eff = row["body"] or "", row["ordinance_ref"] or "", row["effective_date"] or ""
+        updated_at = row["updated_at"]
         if apply and payload is not None:
             require_unchanged(updated_at, payload.expected_updated_at)
         source_body = payload.body if (payload is not None and payload.body is not None) else cur_body
@@ -667,8 +667,8 @@ def split_section_into_children_endpoint(
         row = conn.execute(q, (section_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Section not found")
-        chap_id, sec_num, cur_body, cur_ord, cur_eff = row[0], row[1], row[2] or "", row[3] or "", row[4] or ""
-        updated_at = row[-1]
+        chap_id, sec_num, cur_body, cur_ord, cur_eff = row["chapter_id"], row["section_number"], row["body"] or "", row["ordinance_ref"] or "", row["effective_date"] or ""
+        updated_at = row["updated_at"]
         if apply and payload is not None:
             require_unchanged(updated_at, payload.expected_updated_at)
         source_body = payload.body if (payload is not None and payload.body is not None) else cur_body
@@ -796,7 +796,7 @@ def _resolve_target_chapter(target_chapter_id: int | None) -> dict | None:
         ).fetchone()
     if not crow:
         raise HTTPException(status_code=404, detail="Target chapter not found")
-    return {"id": crow[0], "code_prefix": crow[1], "title": crow[2]}
+    return {"id": crow["id"], "code_prefix": crow["code_prefix"], "title": crow["title"]}
 
 
 @router.post("/import-pdfs")

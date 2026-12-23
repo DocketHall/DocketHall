@@ -71,13 +71,13 @@ def list_audit_log(
         "has_more": has_more,
         "items": [
             {
-                "id": r[0],
-                "actor_username": r[1],
-                "action": r[2],
-                "target_type": r[3],
-                "target_id": r[4],
-                "summary": r[5],
-                "created_at": r[6].isoformat() if r[6] else None,
+                "id": r["id"],
+                "actor_username": r["actor_username"],
+                "action": r["action"],
+                "target_type": r["target_type"],
+                "target_id": r["target_id"],
+                "summary": r["summary"],
+                "created_at": r["created_at"].isoformat() if r["created_at"] else None,
             }
             for r in rows
         ],

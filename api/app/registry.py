@@ -238,7 +238,8 @@ def get_all_module_features() -> dict[str, dict[str, bool]]:
     try:
         with pool.connection() as conn:
             rows = conn.execute("SELECT module_id, features FROM core_modules").fetchall()
-        for mid, feats in rows:
+        for r in rows:
+            mid, feats = r["module_id"], r["features"]
             if isinstance(feats, dict):
                 stored[mid] = feats
     except PoolClosed:

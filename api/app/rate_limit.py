@@ -464,7 +464,8 @@ class LoginAttemptTracker:
                         (ip_key, acct_key),
                     ).fetchall()
                 rem = 0
-                for skey, until in rows:
+                for r in rows:
+                    skey, until = r["scope_key"], r["locked_until"]
                     if known_device and skey == acct_key:
                         continue
                     if float(until or 0) > now_w:
@@ -510,10 +511,10 @@ class LoginAttemptTracker:
                             "SELECT fail_times, locked_until FROM public.login_lockout_state WHERE scope_key = %s FOR UPDATE",
                             (skey,),
                         ).fetchone()
-                        prev = row[0] if row and isinstance(row[0], list) else (_json.loads(row[0]) if row and row[0] else [])
+                        prev = row["fail_times"] if row and isinstance(row["fail_times"], list) else (_json.loads(row["fail_times"]) if row and row["fail_times"] else [])
                         fails = [float(t) for t in prev if float(t) > cutoff_w]
                         fails.append(now_w)
-                        until = float(row[1]) if row and row[1] else 0.0
+                        until = float(row["locked_until"]) if row and row["locked_until"] else 0.0
                         if len(fails) >= max_f:
                             until = now_w + self.lockout_sec
                             locked = True

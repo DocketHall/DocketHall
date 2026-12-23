@@ -77,12 +77,13 @@ def _belongs_to_official(conn, name: str, user_id: int | None) -> bool:
     if not key:
         return False
     names: list[str] = []
-    for username, first, last in conn.execute(
-        "SELECT username, COALESCE(first_name, ''), COALESCE(last_name, '') FROM users "
+    for db_row in conn.execute(
+        "SELECT username, COALESCE(first_name, '') AS first_name, COALESCE(last_name, '') AS last_name FROM users "
         "WHERE is_active AND id IS DISTINCT FROM %s "
         "AND (role = ANY(%s) OR jsonb_array_length(permissions) > 0)",
         (user_id, sorted(_PRIVILEGED_ROLES)),
     ).fetchall():
+        username, first, last = db_row["username"], db_row["first_name"], db_row["last_name"]
         names.append(username)
         if first.strip() and last.strip():
             names.append(f"{first} {last}")

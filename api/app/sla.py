@@ -72,16 +72,16 @@ def bootstrap() -> None:
 
 def _row_to_rule(r) -> dict:
     return {
-        "rule_key": r[0],
-        "label": r[1],
-        "module_id": r[2],
-        "target_days": int(r[3]),
-        "warning_days": int(r[4]),
-        "escalation_email": r[5] or "",
-        "auto_escalate": bool(r[6]),
-        "enabled": bool(r[7]),
-        "updated_by": r[8] or "",
-        "updated_at": r[9].isoformat() if r[9] else None,
+        "rule_key": r["rule_key"],
+        "label": r["label"],
+        "module_id": r["module_id"],
+        "target_days": int(r["target_days"]),
+        "warning_days": int(r["warning_days"]),
+        "escalation_email": r["escalation_email"] or "",
+        "auto_escalate": bool(r["auto_escalate"]),
+        "enabled": bool(r["enabled"]),
+        "updated_by": r["updated_by"] or "",
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
     }
 
 
@@ -92,8 +92,8 @@ def get_sla_target_days(rule_key: str, default_days: int = 10) -> int:
                 "SELECT target_days, enabled FROM core_sla_rules WHERE rule_key = %s",
                 (rule_key,),
             ).fetchone()
-            if row and row[1] and int(row[0]) > 0:
-                return int(row[0])
+            if row and row["enabled"] and int(row["target_days"]) > 0:
+                return int(row["target_days"])
     except Exception:
         logger.warning("Could not read a service-level rule; using the default", exc_info=True)
     return default_days
@@ -120,7 +120,7 @@ def _load_rules_map(conn) -> dict[str, dict]:
         "escalation_email, auto_escalate, enabled, updated_by, updated_at "
         "FROM core_sla_rules ORDER BY rule_key"
     ).fetchall()
-    return {r[0]: _row_to_rule(r) for r in rows}
+    return {r["rule_key"]: _row_to_rule(r) for r in rows}
 
 
 def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
@@ -139,8 +139,8 @@ def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict: 
             "ORDER BY created_at ASC LIMIT 500"
         ).fetchall()
         for r in rows:
-            created_d = r[7].astimezone(tz).date() if r[7] else today
-            due_d = _parse_iso_date(r[5]) or (created_d + timedelta(days=r_foia["target_days"]))
+            created_d = r["created_at"].astimezone(tz).date() if r["created_at"] else today
+            due_d = _parse_iso_date(r["due_date"]) or (created_d + timedelta(days=r_foia["target_days"]))
             days_rem = (due_d - today).days
             if days_rem < 0:
                 severity = "overdue"
@@ -151,12 +151,12 @@ def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict: 
             alerts.append({
                 "rule_key": "foia_deadline",
                 "module_id": "records",
-                "record_id": r[0],
-                "reference": r[1],
-                "title": r[2],
-                "detail": r[3] or "Public Records",
-                "status": r[4],
-                "assigned_to": r[6] or "",
+                "record_id": r["id"],
+                "reference": r["request_number"],
+                "title": r["subject"],
+                "detail": r["department"] or "Public Records",
+                "status": r["status"],
+                "assigned_to": r["assigned_to"] or "",
                 "due_date": due_d.isoformat(),
                 "days_remaining": days_rem,
                 "severity": severity,
@@ -174,9 +174,9 @@ def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict: 
             "ORDER BY created_at ASC LIMIT 500"
         ).fetchall()
         for r in rows:
-            created_d = r[8].astimezone(tz).date() if r[8] else today
+            created_d = r["created_at"].astimezone(tz).date() if r["created_at"] else today
             target_d = created_d + timedelta(days=r_comp["target_days"])
-            for d_str in (r[6], r[7]):
+            for d_str in (r["nov_compliance_deadline"], r["reinspection_date"]):
                 parsed = _parse_iso_date(d_str)
                 if parsed and parsed < target_d:
                     target_d = parsed
@@ -190,12 +190,12 @@ def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict: 
             alerts.append({
                 "rule_key": "complaint_resolution",
                 "module_id": "complaints",
-                "record_id": r[0],
-                "reference": r[1],
-                "title": r[2] or "311 / Code Case",
-                "detail": r[3] or "Code / 311",
-                "status": r[4],
-                "assigned_to": r[5] or "",
+                "record_id": r["id"],
+                "reference": r["complaint_number"],
+                "title": r["subject_property_address"] or "311 / Code Case",
+                "detail": r["ordinance_section"] or "Code / 311",
+                "status": r["status"],
+                "assigned_to": r["assigned_to"] or "",
                 "due_date": target_d.isoformat(),
                 "days_remaining": days_rem,
                 "severity": severity,
@@ -207,13 +207,13 @@ def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict: 
     if (allowed_modules is None or "permits" in allowed_modules) and is_module_enabled("permits") and r_perm and r_perm["enabled"] and _table_exists(conn, "permits"):
         rows = conn.execute(
             "SELECT id, permit_number, property_address, permit_type_name, status, "
-            "COALESCE(updated_at, created_at) "
+            "COALESCE(updated_at, created_at) AS touched_at "
             "FROM permits "
             "WHERE status IN ('submitted', 'under_review', 'in_review', 'needs_info', 'pending', 'incomplete', 'corrections_required') "
             "ORDER BY COALESCE(updated_at, created_at) ASC LIMIT 500"
         ).fetchall()
         for r in rows:
-            touch_d = r[5].astimezone(tz).date() if r[5] else today
+            touch_d = r["touched_at"].astimezone(tz).date() if r["touched_at"] else today
             due_d = touch_d + timedelta(days=r_perm["target_days"])
             days_rem = (due_d - today).days
             if days_rem < 0:
@@ -225,11 +225,11 @@ def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict: 
             alerts.append({
                 "rule_key": "permit_review",
                 "module_id": "permits",
-                "record_id": r[0],
-                "reference": r[1],
-                "title": r[2] or "Permit Application",
-                "detail": r[3] or "Permit Review",
-                "status": r[4],
+                "record_id": r["id"],
+                "reference": r["permit_number"],
+                "title": r["property_address"] or "Permit Application",
+                "detail": r["permit_type_name"] or "Permit Review",
+                "status": r["status"],
                 "assigned_to": "",
                 "due_date": due_d.isoformat(),
                 "days_remaining": days_rem,

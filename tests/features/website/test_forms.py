@@ -25,6 +25,7 @@ from unittest.mock import MagicMock, patch
 from app import forms
 from fastapi import HTTPException
 from pydantic import ValidationError
+from tests.support.rows import row
 
 
 class _FakeResult:
@@ -211,7 +212,11 @@ class FormsTests(unittest.TestCase):
             {"key": "prior", "label": "Prior", "type": "yes_no_explain", "required": False},
             {"key": "imp", "label": "Impervious", "type": "impervious_table", "required": False},
         ]
-        form_row = (1, "test-form", "Test Form", "general", "", fields, True, False, None, True, 0, None, None, "admin", "")
+        form_row = row(
+            id=1, slug="test-form", title="Test Form", form_kind="general", description="", fields=fields,
+            allow_anonymous=True, show_poll_results=False, closes_at=None, is_public=True, sort_order=0,
+            created_by=None, created_at=None, updated_at="admin", forward_emails="",
+        )
         req = MagicMock()
         city_today = patch.object(forms, "city_today", return_value=datetime.now(UTC).date())
         city_today.start()
@@ -254,8 +259,11 @@ class FormsTests(unittest.TestCase):
         # export_submissions_csv sets nosniff and private, no-store
         now = datetime.now(UTC)
         conn_csv = _FakeConn([
-            [("Test Form", fields)],
-            [(1, "Alice", "a@example.com", {"name": "Alice", "imp": {"roof": 1200}}, "new", now)],
+            [row(title="Test Form", fields=fields)],
+            [row(
+                id=1, submitter_name="Alice", submitter_email="a@example.com",
+                responses={"name": "Alice", "imp": {"roof": 1200}}, status="new", created_at=now,
+            )],
         ])
 
         @contextmanager

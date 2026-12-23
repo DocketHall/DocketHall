@@ -120,18 +120,18 @@ def _mask_secret(secret: str) -> str:
 
 
 def _row_to_webhook(r) -> dict:
-    plain_secret = decrypt_secret(r[3])
+    plain_secret = decrypt_secret(r["secret"])
     return {
-        "id": r[0],
-        "name": r[1],
-        "target_url": r[2],
+        "id": r["id"],
+        "name": r["name"],
+        "target_url": r["target_url"],
         "has_secret": bool(plain_secret.strip()),
         "secret_preview": _mask_secret(plain_secret),
-        "events": r[4] if isinstance(r[4], list) else [],
-        "enabled": bool(r[5]),
-        "created_by": r[6],
-        "created_at": r[7].isoformat() if r[7] else None,
-        "updated_at": r[8].isoformat() if r[8] else None,
+        "events": r["events"] if isinstance(r["events"], list) else [],
+        "enabled": bool(r["enabled"]),
+        "created_by": r["created_by"],
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
     }
 
 
@@ -165,7 +165,8 @@ def _queue_event(conn, event_type: str, data: dict) -> None:
         "tenant": get_current_tenant_slug() or "default",
         "data": data,
     }
-    for webhook_id, name, events in rows:
+    for r in rows:
+        webhook_id, name, events = r["id"], r["name"], r["events"]
         wanted = events if isinstance(events, list) else []
         if "*" in wanted or event_type in wanted:
             outbox.enqueue(
@@ -215,7 +216,7 @@ def list_webhooks(user: dict = Depends(require_admin)):
         ).fetchall()
         deliveries = conn.execute(
             "SELECT d.id, d.webhook_id, d.event_type, d.payload, d.status_code, d.response_body, "
-            "d.success, d.error_message, d.delivered_at, w.name "
+            "d.success, d.error_message, d.delivered_at, w.name AS webhook_name "
             "FROM outbound_webhook_deliveries d "
             "JOIN outbound_webhooks w ON w.id = d.webhook_id "
             "ORDER BY d.id DESC LIMIT 30"
@@ -250,7 +251,7 @@ def create_webhook(
             "RETURNING id, name, target_url, secret, events, enabled, created_by, created_at, updated_at",
             (body.name.strip(), url, encrypt_secret(secret), Jsonb(events), body.enabled, admin["username"]),
         ).fetchone()
-    record_audit(admin["username"], "integrations.webhook_create", "outbound_webhook", str(row[0]), f"Created webhook {body.name.strip()}")
+    record_audit(admin["username"], "integrations.webhook_create", "outbound_webhook", str(row["id"]), f"Created webhook {body.name.strip()}")
     out = _row_to_webhook(row)
     out["signing_secret"] = secret
     return out
@@ -309,7 +310,7 @@ def delete_webhook(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Webhook not found")
-    record_audit(admin["username"], "integrations.webhook_delete", "outbound_webhook", str(webhook_id), f"Deleted webhook {row[1]}")
+    record_audit(admin["username"], "integrations.webhook_delete", "outbound_webhook", str(webhook_id), f"Deleted webhook {row['name']}")
     return {"deleted": True, "id": webhook_id}
 
 
@@ -331,8 +332,8 @@ def test_webhook(
         "event": "webhook.test",
         "timestamp": datetime.now(UTC).isoformat(),
         "tenant": get_current_tenant_slug() or "default",
-        "data": {"webhook_id": row[0], "webhook_name": row[1], "message": "Test delivery from DocketHall"},
+        "data": {"webhook_id": row["id"], "webhook_name": row["name"], "message": "Test delivery from DocketHall"},
     }
-    delivery = send_delivery(row[0], row[2], decrypt_secret(row[3]), "webhook.test", envelope)
+    delivery = send_delivery(row["id"], row["target_url"], decrypt_secret(row["secret"]), "webhook.test", envelope)
     record_audit(admin["username"], "integrations.webhook_test", "outbound_webhook", str(webhook_id), f"Tested webhook #{webhook_id} (success={delivery['success']})")
     return delivery

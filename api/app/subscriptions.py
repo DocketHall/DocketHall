@@ -185,7 +185,8 @@ def _queue_topic(conn, topic: str, subject: str, body: str, base: str, view_line
     label = f"subscription:{topic}"
     module_id = _TOPIC_MODULES[topic]
     if smtp:
-        for email, token, _, _ in rows:
+        for db_row in rows:
+            email, token = db_row["email"], db_row["token"]
             unsub_line = (
                 f"\n\nUnsubscribe from {_TOPIC_LABELS.get(topic, topic)}: {_unsubscribe_url(base, token)}"
                 if base
@@ -194,7 +195,7 @@ def _queue_topic(conn, topic: str, subject: str, body: str, base: str, view_line
             _queue_subscriber_email(
                 conn, email, token, base, subject, f"{body}{view_line}{unsub_line}", label=label, module_id=module_id
             )
-    phones = [r[2] for r in rows if r[3] and (r[2] or "").strip()]
+    phones = [r["phone"] for r in rows if r["sms_enabled"] and (r["phone"] or "").strip()]
     if phones and env_settings.sms_webhook_url.strip():
         outbox.enqueue(
             conn,
@@ -249,7 +250,7 @@ def subscribe(body: SubscribeIn, request: Request):  # noqa: C901
                 "RETURNING id, token, is_active",
                 (email, t, secrets.token_urlsafe(24), phone, sms_enabled),
             ).fetchone()
-            subs.append((row[0], t, row[1], bool(row[2])))
+            subs.append((row["id"], t, row["token"], bool(row["is_active"])))
         smtp = None if is_demo_mode() else get_smtp_config(conn)
 
     base = get_app_base_url(request, require_configured=True) if smtp else ""
@@ -340,7 +341,7 @@ def confirm_subscription_page(token: str = Query(..., min_length=8, max_length=1
         return _confirm_link_invalid()
     return email_link_page(
         "Confirm Email Alerts",
-        f"Send {_topic_list([r[1] for r in rows])} alerts to {rows[0][0]}?",
+        f"Send {_topic_list([r['topic'] for r in rows])} alerts to {rows[0]['email']}?",
         action=f"/api/subscriptions/confirm?{urlencode({'token': token.strip()})}",
         button="Confirm",
     )
@@ -359,7 +360,7 @@ def confirm_subscription(request: Request, token: str = Query(..., min_length=8,
     if not rows:
         return _confirm_link_invalid()
     return email_link_page(
-        "Subscription Confirmed", f"{rows[0][0]} is now subscribed to {_topic_list([r[1] for r in rows])} alerts."
+        "Subscription Confirmed", f"{rows[0]['email']} is now subscribed to {_topic_list([r['topic'] for r in rows])} alerts."
     )
 
 
@@ -377,11 +378,11 @@ def unsubscribe_page(token: str = Query(..., min_length=8, max_length=128)):
         ).fetchone()
     if not row:
         return _unsubscribe_link_invalid()
-    if not row[2]:
-        return email_link_page("Not Subscribed", f"{row[0]} does not receive {_topic_list([row[1]])} alerts.")
+    if not row["is_active"]:
+        return email_link_page("Not Subscribed", f"{row['email']} does not receive {_topic_list([row['topic']])} alerts.")
     return email_link_page(
         "Unsubscribe",
-        f"Stop sending {_topic_list([row[1]])} alerts to {row[0]}?",
+        f"Stop sending {_topic_list([row['topic']])} alerts to {row['email']}?",
         action=f"/api/subscriptions/unsubscribe?{urlencode({'token': token.strip()})}",
         button="Unsubscribe",
     )
@@ -397,10 +398,10 @@ def unsubscribe(request: Request, token: str = Query(..., min_length=8, max_leng
             (token.strip(),),
         ).fetchone()
         if row:
-            conn.execute("DELETE FROM subscription_confirm_tokens WHERE subscription_id = %s", (row[2],))
+            conn.execute("DELETE FROM subscription_confirm_tokens WHERE subscription_id = %s", (row["id"],))
     if not row:
         return _unsubscribe_link_invalid()
-    return email_link_page("Unsubscribed", f"{row[0]} has been unsubscribed from {_topic_list([row[1]])} alerts.")
+    return email_link_page("Unsubscribed", f"{row['email']} has been unsubscribed from {_topic_list([row['topic']])} alerts.")
 
 
 @router.get("")
@@ -412,7 +413,7 @@ def list_subscribers(
 ):
     with pool.connection() as conn:
         cnt_rows = conn.execute(
-            "SELECT topic, COUNT(*) FROM public_subscriptions WHERE is_active = TRUE GROUP BY topic"
+            "SELECT topic, COUNT(*) AS subscribers FROM public_subscriptions WHERE is_active = TRUE GROUP BY topic"
         ).fetchall()
         total = conn.execute("SELECT COUNT(*) FROM public_subscriptions").fetchone()[0]
         rows = conn.execute(
@@ -422,17 +423,18 @@ def list_subscribers(
         ).fetchall()
         rows = cut_page(response, rows, limit, offset)
     counts: dict[str, int] = {t["id"]: 0 for t in PUBLIC_TOPICS}
-    for topic_id, cnt in cnt_rows:
+    for db_row in cnt_rows:
+        topic_id, cnt = db_row["topic"], db_row["subscribers"]
         if topic_id in counts:
             counts[topic_id] = int(cnt)
     subs = [
         {
-            "id": r[0],
-            "email": r[1],
-            "topic": r[2],
-            "topic_label": _TOPIC_LABELS.get(r[2], r[2]),
-            "is_active": bool(r[3]),
-            "created_at": r[4].isoformat() if r[4] else None,
+            "id": r["id"],
+            "email": r["email"],
+            "topic": r["topic"],
+            "topic_label": _TOPIC_LABELS.get(r["topic"], r["topic"]),
+            "is_active": bool(r["is_active"]),
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         }
         for r in rows
     ]
@@ -524,7 +526,8 @@ def send_email_bulletin(  # noqa: C901, PLR0912
             extra_link = f"{base}{clean_link}"
 
     with pool.connection() as conn, conn.transaction():
-        for em, tok in rows:
+        for r in rows:
+            em, tok = r["email"], r["token"]
             parts = [msg_body]
             if extra_link:
                 parts.append(f"More details: {extra_link}")
@@ -557,6 +560,6 @@ def delete_subscriber(sub_id: int, user: dict = Depends(require_permission("sett
         "subscription.deleted",
         "public_subscriptions",
         str(sub_id),
-        f"Deleted subscriber #{sub_id} ({row[1]}, topic={row[2]})",
+        f"Deleted subscriber #{sub_id} ({row['email']}, topic={row['topic']})",
     )
     return {"ok": True}

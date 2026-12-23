@@ -25,6 +25,7 @@ import pytest
 from app.blog import helpers as blog_helpers
 from app.blog import routes as blog_routes
 from fastapi import HTTPException
+from tests.support.rows import row
 
 
 def _category(client):
@@ -168,16 +169,20 @@ def test_post_stays_up_through_its_last_day_in_the_city(admin_client, anon_clien
 class BlogTests(unittest.TestCase):
     def test_row_to_post_public_omits_created_by_and_pending_comment_count(self):
         now = datetime.now(UTC)
-        row = (
-            1, 2, "post-slug", "Title", "Lead", "Body", ["news"], "City Comms",
-            False, "", False, True, now, None, True, "", "staff_user_1", now, now,
-            "general", "General", "moderated", "always", True, True, 3, 7,
+        post_row = row(
+            id=1, category_id=2, slug="post-slug", title="Title", lead_in="Lead", body="Body", tags=["news"],
+            author_name="City Comms", image_key=False, image_filename="", is_featured=False, is_published=True,
+            publish_at=now, expires_at=None, include_in_rss=True, comment_policy_override="",
+            created_by="staff_user_1", created_at=now, updated_at=now, category_slug="general",
+            category_name="General", comment_policy="moderated", rss_policy="always", allow_subscriptions=True,
+            is_public=True, approved_count=3, pending_count=7, pending_announcement="", city_today=None,
+            image_alt="", image_decorative=False,
         )
-        staff_post = blog_helpers.row_to_post(row)
+        staff_post = blog_helpers.row_to_post(post_row)
         self.assertEqual(staff_post["created_by"], "staff_user_1")
         self.assertEqual(staff_post["pending_comment_count"], 7)
 
-        pub_post = blog_helpers.row_to_post(row, public=True)
+        pub_post = blog_helpers.row_to_post(post_row, public=True)
         self.assertNotIn("created_by", pub_post)
         self.assertNotIn("pending_comment_count", pub_post)
         self.assertEqual(pub_post["approved_comment_count"], 3)

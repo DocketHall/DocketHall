@@ -32,6 +32,7 @@ from app.codification import bulk_import, bulk_workers, routes, url_discovery
 from app.codification import routes as codif_routes
 from app.db import pool
 from fastapi import HTTPException
+from tests.support.rows import row
 
 
 @pytest.fixture
@@ -578,7 +579,10 @@ class SectionsTests(unittest.TestCase):
         req = MagicMock()
 
         conn_pdf = _FakeConn([
-            [("1.01", "Child", "body", "", "", "", "", "Ch1", "Chapter 1", 1)],
+            [row(
+                section_number="1.01", title="Child", body="body", ordinance_ref="", effective_date="",
+                source_pdf_url="", object_key="", code_prefix="Ch1", chapter_title="Chapter 1", chapter_id=1,
+            )],
             [(False,)],  # ancestor unpublished
         ])
 
@@ -596,7 +600,7 @@ class SectionsTests(unittest.TestCase):
         self.assertEqual(ctx_pdf.exception.status_code, 404)
 
         conn_img = _FakeConn([
-            [(True, True)],
+            [row(is_published=True, chapter_published=True)],
             [(False,)],  # ancestor unpublished
         ])
 
@@ -650,7 +654,10 @@ class SectionsTests(unittest.TestCase):
         # Overwriting an existing section calls validate_parent_ref
         conn_ovr = _FakeConn_2([
             [(0,)],
-            [(10, None, "section", "Old Title", "", "", "", "", "", "")],
+            [row(
+                id=10, parent_id=None, node_type="section", title="Old Title", article="", body="",
+                ordinance_ref="", effective_date="", object_key="", source_pdf_url="",
+            )],
         ])
         with (
             patch("app.codification.routes.validate_parent_ref") as val_mock,

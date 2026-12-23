@@ -191,22 +191,22 @@ def _load_tree(conn, published_only: bool, q: str = "") -> list[dict]:  # noqa: 
     ordered_nodes: list[dict] = []
     for s in s_rows:
         item = {
-            "id": s[0],
-            "chapter_id": s[1],
-            "parent_id": s[2],
-            "node_type": s[3] or "section",
-            "section_number": s[4],
-            "article": s[5] or "",
-            "title": s[6],
-            "summary": s[7],
-            "body": _neutralise_placeholder_alts(s[8]) if published_only else s[8],
-            "ordinance_ref": s[9],
-            "effective_date": s[10],
-            "source_pdf_url": s[11],
-            "has_uploaded_pdf": bool(s[12]),
-            "sort_order": s[13],
-            "is_published": bool(s[14]),
-            "updated_at": s[15].isoformat() if s[15] else None,
+            "id": s["id"],
+            "chapter_id": s["chapter_id"],
+            "parent_id": s["parent_id"],
+            "node_type": s["node_type"] or "section",
+            "section_number": s["section_number"],
+            "article": s["article"] or "",
+            "title": s["title"],
+            "summary": s["summary"],
+            "body": _neutralise_placeholder_alts(s["body"]) if published_only else s["body"],
+            "ordinance_ref": s["ordinance_ref"],
+            "effective_date": s["effective_date"],
+            "source_pdf_url": s["source_pdf_url"],
+            "has_uploaded_pdf": bool(s["object_key"]),
+            "sort_order": s["sort_order"],
+            "is_published": bool(s["is_published"]),
+            "updated_at": s["updated_at"].isoformat() if s["updated_at"] else None,
             "parent_pdf_section_id": None,
             "descendant_count": 0,
             "children": [],
@@ -253,23 +253,23 @@ def _load_tree(conn, published_only: bool, q: str = "") -> list[dict]:  # noqa: 
 
     out = []
     for c in c_rows:
-        roots = roots_by_chap.get(c[0], [])
+        roots = roots_by_chap.get(c["id"], [])
         for r in roots:
             enrich_node(r, None)
         if ql:
             filtered_roots = [fr for r in roots if (fr := filter_node(r)) is not None]
-            if not filtered_roots and ql not in f"{c[1]} {c[2]}".lower():
+            if not filtered_roots and ql not in f"{c['code_prefix']} {c['title']}".lower():
                 continue
             c_secs = filtered_roots
         else:
             c_secs = roots
         out.append({
-            "id": c[0],
-            "code_prefix": c[1],
-            "title": c[2],
-            "description": c[3],
-            "sort_order": c[4],
-            "is_published": bool(c[5]),
+            "id": c["id"],
+            "code_prefix": c["code_prefix"],
+            "title": c["title"],
+            "description": c["description"],
+            "sort_order": c["sort_order"],
+            "is_published": bool(c["is_published"]),
             "sections": c_secs,
         })
     return out
@@ -580,7 +580,7 @@ def get_full_code_pdf(download: bool = False):
         b_row = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
         city_title = (b_row[0] or "").strip() if b_row else ""
         sec_keys = {
-            r[0]: r[1]
+            r["id"]: r["object_key"]
             for r in conn.execute("SELECT id, object_key FROM code_sections WHERE object_key <> ''").fetchall()
         }
 
@@ -661,6 +661,9 @@ def section_publicly_visible(conn, section_id: int) -> bool:
     return bool(row and row[0]) and _section_ancestors_published(conn, section_id)
 
 
+_DESCENDANT_FIELDS = ("section_number", "title", "body", "ordinance_ref", "effective_date", "depth")
+
+
 def _descendants_in_tree_order(conn, section_id: int, include_drafts: bool) -> list[tuple]:
     """Descendants of a section in reading order: each section is followed by its own children."""
     rows = conn.execute(
@@ -677,13 +680,13 @@ def _descendants_in_tree_order(conn, section_id: int, include_drafts: bool) -> l
     ).fetchall()
     by_parent: dict[int, list[tuple]] = {}
     for row in rows:
-        by_parent.setdefault(row[1], []).append(row)
+        by_parent.setdefault(row["parent_id"], []).append(row)
     out: list[tuple] = []
     stack = list(reversed(by_parent.get(section_id, [])))
     while stack:
         row = stack.pop()
-        out.append(row[2:])
-        stack.extend(reversed(by_parent.pop(row[0], [])))
+        out.append(tuple(row[column] for column in _DESCENDANT_FIELDS))
+        stack.extend(reversed(by_parent.pop(row["id"], [])))
     return out
 
 
@@ -693,7 +696,7 @@ def get_section_pdf(section_id: int, request: Request):  # noqa: C901
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT s.section_number, s.title, s.body, s.ordinance_ref, s.effective_date, "
-            "       s.source_pdf_url, s.object_key, c.code_prefix, c.title, s.chapter_id "
+            "       s.source_pdf_url, s.object_key, c.code_prefix, c.title AS chapter_title, s.chapter_id "
             "FROM code_sections s JOIN code_chapters c ON c.id = s.chapter_id "
             "WHERE s.id = %s",
             (section_id,),
@@ -706,9 +709,9 @@ def get_section_pdf(section_id: int, request: Request):  # noqa: C901
         child_rows = _descendants_in_tree_order(conn, section_id, include_drafts=not is_public)
 
     draft_headers = {} if is_public else {"Cache-Control": "private, no-store"}
-    safe_sec = _SAFE_FILENAME_RE.sub("_", str(row[0] or "section")).strip("._") or "section"
-    if row[6]:
-        resp = storage.get_object_or_404(document_bucket(), row[6], detail="Stored PDF not found")
+    safe_sec = _SAFE_FILENAME_RE.sub("_", str(row["section_number"] or "section")).strip("._") or "section"
+    if row["object_key"]:
+        resp = storage.get_object_or_404(document_bucket(), row["object_key"], detail="Stored PDF not found")
         try:
             data = storage.read_object_limited(resp, MAX_CODE_PDF_BYTES, detail="Stored PDF exceeds size limit")
         finally:
@@ -725,8 +728,8 @@ def get_section_pdf(section_id: int, request: Request):  # noqa: C901
             },
         )
 
-    src_url = (row[5] or "").strip()
-    if not (row[2] or "").strip() and not child_rows and src_url.lower().startswith(("http://", "https://")):
+    src_url = (row["source_pdf_url"] or "").strip()
+    if not (row["body"] or "").strip() and not child_rows and src_url.lower().startswith(("http://", "https://")):
         target_host = (urlparse(src_url).hostname or "").strip().lower()
         app_host = (urlparse(get_app_base_url(request, require_configured=True)).hostname or "").strip().lower()
         allowed_hosts = {
@@ -741,13 +744,13 @@ def get_section_pdf(section_id: int, request: Request):  # noqa: C901
 
     def render() -> bytes:
         parts = [
-            f'<p class="meta">{esc(row[7] or "")} {esc(row[8] or "")}</p>',
-            f"<h1>Section {esc(row[0] or '')} — {esc(row[1] or '')}</h1>",
+            f'<p class="meta">{esc(row["code_prefix"] or "")} {esc(row["chapter_title"] or "")}</p>',
+            f"<h1>Section {esc(row['section_number'] or '')} — {esc(row['title'] or '')}</h1>",
         ]
-        if row[3] or row[4]:
-            parts.append(f'<p class="meta">Ordinance: {esc(row[3] or "—")} | Effective: {esc(row[4] or "—")}</p>')
-        if (row[2] or "").strip():
-            parts.extend(_render_code_body_html(row[2]))
+        if row["ordinance_ref"] or row["effective_date"]:
+            parts.append(f'<p class="meta">Ordinance: {esc(row["ordinance_ref"] or "—")} | Effective: {esc(row["effective_date"] or "—")}</p>')
+        if (row["body"] or "").strip():
+            parts.extend(_render_code_body_html(row["body"]))
         elif not child_rows:
             parts.append("<p>Full text available in the official City Code PDF.</p>")
 
@@ -759,7 +762,7 @@ def get_section_pdf(section_id: int, request: Request):  # noqa: C901
             if (c_body or "").strip():
                 parts.extend(_render_code_body_html(c_body))
 
-        return render_pdf_ua(f"Section {row[0] or ''} — {row[1] or ''}", "".join(parts))
+        return render_pdf_ua(f"Section {row['section_number'] or ''} — {row['title'] or ''}", "".join(parts))
 
     content_hash = hashlib.sha256(json.dumps([row, child_rows], default=str).encode("utf-8")).hexdigest()
     tenant_slug = get_current_tenant_slug() or "default"
@@ -799,8 +802,8 @@ def create_chapter(body: ChapterIn, user: dict = Depends(require_permission("cod
             ).fetchone()
         except UniqueViolation:
             raise HTTPException(status_code=409, detail=f"Chapter prefix '{prefix}' already exists") from None
-    record_audit(user["username"], "codification.chapter_created", "code_chapters", row[0], f"Created chapter {row[1]}: {row[2]}")
-    return {"id": row[0], "code_prefix": row[1], "title": row[2], "description": row[3], "sort_order": row[4], "is_published": bool(row[5])}
+    record_audit(user["username"], "codification.chapter_created", "code_chapters", row["id"], f"Created chapter {row['code_prefix']}: {row['title']}")
+    return {"id": row["id"], "code_prefix": row["code_prefix"], "title": row["title"], "description": row["description"], "sort_order": row["sort_order"], "is_published": bool(row["is_published"])}
 
 
 @router.patch("/chapters/{chapter_id}")
@@ -829,8 +832,8 @@ def update_chapter(chapter_id: int, body: ChapterPatch, user: dict = Depends(req
             raise HTTPException(status_code=409, detail="Chapter prefix already exists") from None
         if not row:
             raise HTTPException(status_code=404, detail="Chapter not found")
-    record_audit(user["username"], "codification.chapter_updated", "code_chapters", row[0], f"Updated chapter {row[1]}: {row[2]}")
-    return {"id": row[0], "code_prefix": row[1], "title": row[2], "description": row[3], "sort_order": row[4], "is_published": bool(row[5])}
+    record_audit(user["username"], "codification.chapter_updated", "code_chapters", row["id"], f"Updated chapter {row['code_prefix']}: {row['title']}")
+    return {"id": row["id"], "code_prefix": row["code_prefix"], "title": row["title"], "description": row["description"], "sort_order": row["sort_order"], "is_published": bool(row["is_published"])}
 
 
 def collect_section_image_keys(section_ids: list[int]) -> list[str]:
@@ -864,13 +867,13 @@ def delete_chapter(chapter_id: int, user: dict = Depends(require_permission("cod
         sec_rows = conn.execute(
             "SELECT id, object_key FROM code_sections WHERE chapter_id = %s FOR UPDATE", (chapter_id,)
         ).fetchall()
-        section_ids = [r[0] for r in sec_rows]
-        keys = [r[1] for r in sec_rows if r[1]]
+        section_ids = [r["id"] for r in sec_rows]
+        keys = [r["object_key"] for r in sec_rows if r["object_key"]]
         row = conn.execute("DELETE FROM code_chapters WHERE id = %s RETURNING id, code_prefix, title", (chapter_id,)).fetchone()
     keys.extend(collect_section_image_keys(section_ids))
     if keys:
         remove_storage_objects(keys)
-    record_audit(user["username"], "codification.chapter_deleted", "code_chapters", chapter_id, f"Deleted chapter {row[1]}: {row[2]}")
+    record_audit(user["username"], "codification.chapter_deleted", "code_chapters", chapter_id, f"Deleted chapter {row['code_prefix']}: {row['title']}")
     return {"deleted": True, "id": chapter_id}
 
 
@@ -890,9 +893,9 @@ def validate_parent_ref(conn, chapter_id: int, section_id: int | None, parent_id
         ).fetchone()
         if not prow:
             raise HTTPException(status_code=404, detail="Parent section not found")
-        if prow[0] != chapter_id:
+        if prow["chapter_id"] != chapter_id:
             raise HTTPException(status_code=400, detail="Parent section must belong to the same chapter")
-        cur_pid = prow[1]
+        cur_pid = prow["parent_id"]
 
 
 @router.post("/sections", status_code=201)
@@ -924,9 +927,9 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
         conn.execute(
             "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, new_body, edited_by) "
             "VALUES (%s, %s, %s, 'Section created', %s, %s)",
-            (row[0], body.ordinance_ref.strip(), body.effective_date.strip(), body.body.strip(), user["username"]),
+            (row["id"], body.ordinance_ref.strip(), body.effective_date.strip(), body.body.strip(), user["username"]),
         )
-        now_visible = section_publicly_visible(conn, row[0])
+        now_visible = section_publicly_visible(conn, row["id"])
         if now_visible:
             notify_topic_subscribers(
                 "codification",
@@ -936,9 +939,9 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
                 request=request,
                 conn=conn,
             )
-    record_audit(user["username"], "codification.section_created", "code_sections", row[0], f"Created section {sec_num}: {title}")
-    return {"id": row[0], "section_number": sec_num, "title": title, "parent_id": body.parent_id, "node_type": ntype,
-            "is_published": body.is_published, "updated_at": row[1].isoformat(),
+    record_audit(user["username"], "codification.section_created", "code_sections", row["id"], f"Created section {sec_num}: {title}")
+    return {"id": row["id"], "section_number": sec_num, "title": title, "parent_id": body.parent_id, "node_type": ntype,
+            "is_published": body.is_published, "updated_at": row["updated_at"].isoformat(),
             "warnings": _image_alt_warnings(body.body)}
 
 
@@ -1108,13 +1111,13 @@ def delete_section(section_id: int, user: dict = Depends(require_permission("cod
             ") SELECT id, object_key FROM sub",
             (section_id,),
         ).fetchall()
-        section_ids = [r[0] for r in sec_rows]
-        keys = [r[1] for r in sec_rows if r[1]]
+        section_ids = [r["id"] for r in sec_rows]
+        keys = [r["object_key"] for r in sec_rows if r["object_key"]]
         row = conn.execute("DELETE FROM code_sections WHERE id = %s RETURNING id, section_number, title", (section_id,)).fetchone()
     keys.extend(collect_section_image_keys(section_ids))
     if keys:
         remove_storage_objects(keys)
-    record_audit(user["username"], "codification.section_deleted", "code_sections", section_id, f"Deleted section {row[1]}: {row[2]}")
+    record_audit(user["username"], "codification.section_deleted", "code_sections", section_id, f"Deleted section {row['section_number']}: {row['title']}")
     return {"deleted": True, "id": section_id}
 
 
@@ -1168,14 +1171,14 @@ def serve_section_image(section_id: int, filename: str, request: Request):
     ext = m.group(1)
     with pool.connection() as conn:
         row = conn.execute(
-            "SELECT s.is_published, c.is_published "
+            "SELECT s.is_published, c.is_published AS chapter_published "
             "FROM code_sections s JOIN code_chapters c ON c.id = s.chapter_id "
             "WHERE s.id = %s",
             (section_id,),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Image not found")
-        anc_pub = bool(row[0] and row[1]) and _section_ancestors_published(conn, section_id)
+        anc_pub = bool(row["is_published"] and row["chapter_published"]) and _section_ancestors_published(conn, section_id)
     is_public_visible = anc_pub and is_public_card_enabled("codification")
     if not is_public_visible:
         user = current_user(request)
