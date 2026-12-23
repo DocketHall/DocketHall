@@ -32,8 +32,8 @@ from unittest.mock import MagicMock, patch
 
 import pymupdf
 import pytest
-import app.agendas  # noqa: F401, I001 - first, because app.pdf_remediate and app.agendas import each other
-from app import pdf_companions, pdf_remediate
+import app.agendas  # noqa: F401, I001 - first, because app.pdf.remediate and app.agendas import each other
+from app.pdf import companions as pdf_companions, remediate as pdf_remediate
 from app.codification_parser import ocr_and_clean
 from app.db import pool
 from fastapi import HTTPException
@@ -364,7 +364,7 @@ def test_changing_a_request_status_keeps_its_note(admin_client, anon_client):
 
 class RemediationTests(unittest.TestCase):
     def test_pdf_ocr_endpoints_enforce_concurrency_cap(self):
-        from app import pdf_remediate
+        from app.pdf import remediate as pdf_remediate
         from fastapi import HTTPException
 
         class _FakeUpload:
@@ -384,7 +384,7 @@ class RemediationTests(unittest.TestCase):
             self.assertEqual(ctx2.exception.status_code, 429)
 
     def test_pdf_remediate_tenant_key_guard(self):
-        from app.pdf_remediate import _is_key_in_current_tenant
+        from app.pdf.remediate import _is_key_in_current_tenant
         from app.tenancy import tenant_context
 
         with tenant_context("default", "public"):
@@ -400,7 +400,7 @@ class RemediationTests(unittest.TestCase):
     def test_pdf_audit_skips_disabled_modules_and_resolve_returns_404(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app import pdf_remediate
+        from app.pdf import remediate as pdf_remediate
         from fastapi import HTTPException
 
         executed_sql: list[str] = []
@@ -446,7 +446,7 @@ class RemediationTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.agendas import item_documents
-        from app.agendas import packets_and_comments as pac
+        from app.agendas import packets as pac
 
         fake_resp = MagicMock(body=b"%PDF-1.4 fake")
         with (
@@ -460,7 +460,7 @@ class RemediationTests(unittest.TestCase):
 
     @pytest.mark.usefixtures("api_app")  # reads which modules are on
     def test_collect_audit_targets_skips_undefined_table_and_fails_closed_on_other_errors(self):
-        from app import pdf_remediate
+        from app.pdf import remediate as pdf_remediate
         from psycopg.errors import UndefinedTable
 
         class _FakeResult:
@@ -493,7 +493,7 @@ class RemediationTests(unittest.TestCase):
             pdf_remediate._collect_audit_targets(_FakeConn(fail_unexpected=True))
 
     def test_pdf_remediate_rejects_over_500_pages_before_ocr(self):
-        from app import pdf_remediate
+        from app.pdf import remediate as pdf_remediate
 
         writer = PdfWriter()
         for _ in range(501):
@@ -525,7 +525,7 @@ class RemediationTests(unittest.TestCase):
                 self.assertEqual(res["role"], role)
 
     def test_per_tenant_concurrency_limiter_isolates_tenants(self):
-        from app.pdf_limits import _TenantConcurrencyLimiter
+        from app.pdf.limits import _TenantConcurrencyLimiter
 
         limiter = _TenantConcurrencyLimiter(1)
         self.assertTrue(limiter.acquire("tenant_a"))
@@ -538,7 +538,7 @@ class RemediationTests(unittest.TestCase):
         limiter.release("tenant_a")
 
     def test_malformed_and_encrypted_pdfs_return_400(self):
-        from app import pdf_remediate
+        from app.pdf import remediate as pdf_remediate
 
         corrupt_pdf = b"%PDF-1.7\n%corrupt-body-not-valid"
         with self.assertRaises(HTTPException) as ctx1:

@@ -28,7 +28,7 @@ from collections.abc import Callable
 
 from defusedxml import ElementTree as ET
 
-from ..pdf_ua import is_placeholder_alt
+from ..pdf.ua import is_placeholder_alt
 
 logger = logging.getLogger(__name__)
 

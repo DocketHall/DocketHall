@@ -27,7 +27,7 @@ from ..dates import add_months
 from ..civic_time import city_timezone
 from ..auth.sessions import current_user
 from ..auth.roles import has_permission
-from ..pdf_ua import is_placeholder_alt
+from ..pdf.ua import is_placeholder_alt
 from .schema import (
     ALLOWED_DOCS,
     DEFAULT_BODIES,

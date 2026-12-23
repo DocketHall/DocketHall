@@ -30,7 +30,7 @@ from unittest import mock
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from app.backup import archive, offsite_and_demo
+from app.backup import archive, offsite
 from app.db import pool
 
 
@@ -624,9 +624,9 @@ def test_backup_policy_requires_infra_admin_and_sanitizes_s3_errors(admin_client
     def _boom(*_args, **_kwargs):
         raise RuntimeError("Could not connect to internal-minio.cluster.local:9000 with key AKIASECRET")
 
-    monkeypatch.setattr(offsite_and_demo, "_get_offsite_s3_client", _boom)
+    monkeypatch.setattr(offsite, "_get_offsite_s3_client", _boom)
     monkeypatch.setattr(
-        offsite_and_demo,
+        offsite,
         "_load_backup_policy",
         lambda _conn: (
             {
@@ -640,7 +640,7 @@ def test_backup_policy_requires_infra_admin_and_sanitizes_s3_errors(admin_client
         ),
     )
     with pytest.raises(RuntimeError):
-        offsite_and_demo.run_scheduled_offsite_backup(actor_username="admin", force=True)
+        offsite.run_scheduled_offsite_backup(actor_username="admin", force=True)
 
     with pool.connection() as conn:
         row = conn.execute(

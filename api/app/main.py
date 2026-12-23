@@ -47,9 +47,6 @@ from . import (
     observability,
     outbox,
     payments,
-    pdf_check,
-    pdf_companions,
-    pdf_remediate,
     permits,
     rate_limit,
     registry,
@@ -62,6 +59,7 @@ from . import (
     updates,
     users,
 )
+from .pdf import check as pdf_check, companions as pdf_companions, remediate as pdf_remediate
 from .auth import (
     config as auth_config,
     roles as auth_roles,

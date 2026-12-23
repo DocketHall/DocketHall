@@ -33,27 +33,28 @@ from psycopg.errors import UndefinedTable
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from .audit import record_audit
-from .auth.config import require_not_demo_mode
-from .auth.sessions import require_permission
-from .civic_time import CITY_TODAY_SQL, city_timezone, city_today
-from .db import pool
-from .notification_items import snippet
-from .pdf_status import (
+from ..audit import record_audit
+from ..auth.config import require_not_demo_mode
+from ..auth.sessions import require_permission
+from ..civic_time import CITY_TODAY_SQL, city_timezone, city_today
+from ..db import pool
+from ..notification_items import snippet
+from .status import (
     _CONTACT_KEYS,
     _VALID_SOURCE_TYPES,
     get_accessibility_contact,
     mark_companion_stale_if_changed,  # noqa: F401
     setup_warnings,
 )
-from .locks import AdvisoryLock
-from .pdf_remediate import _REMEDIATE_TARGET_TABLES, _is_key_in_current_tenant, _resolve_single_target, source_gaps
-from .agendas.schema import _bucket
-from .auth import roles as auth_roles
-from . import mail, pdf_check, pdf_remediate, registry
-from .pdf_check import OFFICE_EXTENSIONS, check_office_compliance
-from .agendas.helpers import _is_council_finalized
-from .registry import is_public_card_enabled
+from ..locks import AdvisoryLock
+from .remediate import _REMEDIATE_TARGET_TABLES, _is_key_in_current_tenant, _resolve_single_target, source_gaps
+from ..agendas.schema import _bucket
+from ..auth import roles as auth_roles
+from .. import mail, registry
+from . import check as pdf_check, remediate as pdf_remediate
+from .check import OFFICE_EXTENSIONS, check_office_compliance
+from ..agendas.helpers import _is_council_finalized
+from ..registry import is_public_card_enabled
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])

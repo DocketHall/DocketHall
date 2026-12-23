@@ -166,7 +166,7 @@ def test_resaving_a_complaint_keeps_late_fees_and_hearing_adjustments(admin_clie
 
 
 def test_citation_receipt_is_not_a_utility_statement(monkeypatch):
-    from app.payments import pdf_and_reconciliation as pdf
+    from app.payments import bill_pdfs as pdf
 
     monkeypatch.setattr(pdf, "_render_utility_statement_pdf", lambda _b: pytest.fail("rendered as a utility statement"))
     bill = {"reference_number": "CIT-1", "bill_type": "citation", "payment_status": "unpaid", "amount_due": "$5.00",

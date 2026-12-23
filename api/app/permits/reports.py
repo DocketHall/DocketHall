@@ -45,7 +45,7 @@ from .fees import _with_quoted_fee, compute_permit_ledger_cents
 
 
 from .compliance import _build_operational_report
-from ..pdf_ua import data_table_html, esc, render_pdf_ua
+from ..pdf.ua import data_table_html, esc, render_pdf_ua
 
 router = APIRouter()
 

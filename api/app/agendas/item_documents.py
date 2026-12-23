@@ -94,7 +94,7 @@ async def upload_document(
             ).fetchone():
                 raise HTTPException(status_code=404, detail="Agenda item not found")
             if content_type == "application/pdf":
-                from ..pdf_companions import enforce_pdf_upload_policy
+                from ..pdf.companions import enforce_pdf_upload_policy
                 enforce_pdf_upload_policy(
                     conn,
                     user,

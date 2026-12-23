@@ -15,7 +15,7 @@
 
 """Admin AI Assistant powered by Google Gemini Function Calling."""
 """Admin & Public AI Assistant package."""
-from ..ai_tools_ext.declarations import (
+from .action_declarations import (
     EXT_TOOL_DECLARATIONS,
 )
 from .declarations import (

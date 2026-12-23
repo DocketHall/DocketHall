@@ -92,7 +92,7 @@ VENDOR_HOST_ALLOWLIST = {
 # Backup routes requiring infra-admin authorization and/or demo-mode guard.
 BACKUP_INFRA_ROUTES = {
     "backup/archive.py": {"export_archive", "import_archive"},
-    "backup/offsite_and_demo.py": {
+    "backup/offsite.py": {
         "get_backup_policy",
         "download_offsite_snapshot",
         "update_backup_policy",
@@ -102,12 +102,12 @@ BACKUP_INFRA_ROUTES = {
 
 BACKUP_NO_DEMO_ROUTES = {
     "backup/archive.py": {"update_backup_settings", "export_archive", "import_archive"},
-    "backup/offsite_and_demo.py": {
+    "backup/offsite.py": {
         "update_backup_policy",
         "trigger_offsite_backup",
         "trigger_retention_policies",
-        "seed_demo_city_data",
     },
+    "backup/demo.py": {"seed_demo_city_data"},
 }
 
 
@@ -630,8 +630,8 @@ def check_response_iteration(source: Source) -> list[str]:
 
 # 20. Raw .put_object() calls outside storage.py, backup/, and explicit non-transactional allowlist
 _PUT_OBJECT_ALLOWLIST = {
-    ("agendas/packets_and_comments.py", "_get_or_render_packet_bytes"),
-    ("agendas/packets_and_comments.py", "_get_or_render_minutes_bytes"),
+    ("agendas/packets.py", "_get_or_render_packet_bytes"),
+    ("agendas/packets.py", "_get_or_render_minutes_bytes"),
     ("agendas/item_documents.py", "update_document"),
     ("codification/routes.py", "upload_section_image"),
 }
@@ -682,7 +682,8 @@ _AUDIT_REQUIRED_FILES = {
     "updates.py",
     "registry.py",
     "backup/archive.py",
-    "backup/offsite_and_demo.py",
+    "backup/offsite.py",
+    "backup/demo.py",
     "backup/storage_admin.py",
 }
 _AUDIT_ALLOWLIST = {
@@ -933,12 +934,12 @@ def check_public_ai_audit() -> list[str]:
 _JOB_CHECKS = (
     ("payments/late_fees.py", "run_daily_late_fees_and_delinquency", True, True),
     ("permits/compliance.py", "run_daily_compliance_digest", True, True),
-    ("permits/fees_and_renewals.py", "run_recurring_renewals", True, True),
+    ("permits/renewals.py", "run_recurring_renewals", True, True),
     ("notices.py", "run_scheduled_publishing", True, True),
     ("agendas/routes.py", "run_scheduled_publishing", True, True),
     ("sla.py", "run_sla_escalation_digest", True, True),
-    ("backup/offsite_and_demo.py", "run_scheduled_offsite_backup", True, False),
-    ("backup/offsite_and_demo.py", "run_retention_policies", True, False),
+    ("backup/offsite.py", "run_scheduled_offsite_backup", True, False),
+    ("backup/offsite.py", "run_retention_policies", True, False),
 )
 
 

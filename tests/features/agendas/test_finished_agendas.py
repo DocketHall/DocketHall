@@ -44,7 +44,7 @@ def upload_pdf(client, agenda, kind):
 
 @pytest.mark.parametrize("kind", ["packet", "minutes"])
 def test_only_an_administrator_replaces_a_finished_pdf(admin_client, clerk, monkeypatch, kind):
-    monkeypatch.setattr("app.pdf_companions.enforce_pdf_upload_policy", lambda *a, **kw: None)  # Accepts a PDF without tags.
+    monkeypatch.setattr("app.pdf.companions.enforce_pdf_upload_policy", lambda *a, **kw: None)  # Accepts a PDF without tags.
     agenda = make_agenda(admin_client, "Budget")
     ok(upload_pdf(clerk, agenda, kind))
     finish(admin_client, agenda, kind)

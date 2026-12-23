@@ -26,7 +26,7 @@ from typing import Any
 from fastapi import HTTPException
 from psycopg import sql
 
-from ..ai_tools_ext import action_value_text
+from .action_declarations import action_value_text
 from ..db import pool
 from .tool_helpers import _find_active_facility, _find_cms_record
 from . import rest_actions

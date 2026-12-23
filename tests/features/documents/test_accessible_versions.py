@@ -29,11 +29,12 @@ from unittest.mock import patch
 
 import pymupdf
 import pytest
-from app import pages, pdf_check, pdf_companions, pdf_remediate
+from app import pages
+from app.pdf import check as pdf_check, companions as pdf_companions, remediate as pdf_remediate
 from app.db import pool
-from app.pdf_companions import html_to_plain_text, sanitize_accessible_html
-from app.pdf_ua import data_table_html, render_pdf_ua
-from app.pdf_verapdf import parse_verapdf_json, validate_pdf_with_verapdf
+from app.pdf.companions import html_to_plain_text, sanitize_accessible_html
+from app.pdf.ua import data_table_html, render_pdf_ua
+from app.pdf.verapdf import parse_verapdf_json, validate_pdf_with_verapdf
 from PIL import Image
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import BooleanObject, DictionaryObject, NameObject
@@ -452,7 +453,7 @@ class AccessibleVersionsTests(unittest.TestCase):
         self.assertIn("7.1.1", res["issues"][0]["rule"])
 
     def test_validate_pdf_reports_unavailable_without_binary(self) -> None:
-        with patch("app.pdf_verapdf.find_verapdf_binary", return_value=None):
+        with patch("app.pdf.verapdf.find_verapdf_binary", return_value=None):
             res = validate_pdf_with_verapdf(b"%PDF-1.4\n%%EOF")
         self.assertFalse(res["available"])
         self.assertIsNone(res["compliant"])
@@ -468,7 +469,7 @@ class AccessibleVersionsTests(unittest.TestCase):
         self.assertEqual(html_to_plain_text(clean), "Minutes Approved.")
 
     def test_list_public_companions_filters_visibility_and_rejects_bad_type(self) -> None:
-        from app.pdf_companions import list_public_companions
+        from app.pdf.companions import list_public_companions
         from fastapi import HTTPException, Response
 
         class _FakeCursor:
@@ -496,8 +497,8 @@ class AccessibleVersionsTests(unittest.TestCase):
                 return _FakeConn()
 
         resp = Response()
-        with patch("app.pdf_companions.pool", _FakePool()), patch(
-            "app.pdf_companions._is_parent_publicly_visible",
+        with patch("app.pdf.companions.pool", _FakePool()), patch(
+            "app.pdf.companions._is_parent_publicly_visible",
             side_effect=lambda _conn, _st, sid: sid == 10,
         ):
             out = list_public_companions(resp, source_type="agenda_packet")

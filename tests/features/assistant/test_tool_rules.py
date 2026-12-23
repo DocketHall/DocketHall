@@ -25,9 +25,9 @@ from datetime import datetime, UTC
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
-from app.ai_assistant import exec_agendas_cms, exec_ops_permits, exec_search_records, rest_actions
+from app.ai_assistant import action_declarations as declarations, agenda_tools, rest_actions
+from app.ai_assistant.executor import run_table_tool
 from app.ai_assistant.tool_helpers import _DEMO_BLOCKED_TOOLS
-from app.ai_tools_ext import declarations, exec_admin, exec_civic
 
 from tests.support.paths import REPO
 
@@ -145,14 +145,13 @@ class ToolRulesTests(unittest.TestCase):
             self.assertIsNone(action)
 
     def test_ai_admin_bill_tools_reject_invalid_amounts_and_enums(self):
-        from app.ai_tools_ext.exec_admin import execute_admin_ext_tool
 
         admin_user = {"id": 1, "role": "admin", "permissions": ["*"]}
 
         # record_bill_payment: invalid amount (NaN, negative, non-numeric, zero)
         for bad_amt in ("NaN", "-50", "0", "abc", "10000000"):
             conn = _DummyConn(select_row=(10, "utility"))
-            res, action = execute_admin_ext_tool(
+            res, action = run_table_tool(
                 conn, "record_bill_payment",
                 {"reference_number": "UTIL-0001", "amount_paid": bad_amt, "payment_method": "check"},
                 admin_user, "admin",
@@ -163,7 +162,7 @@ class ToolRulesTests(unittest.TestCase):
         # record_bill_payment: invalid payment_method
         conn = _DummyConn(select_row=(10, "utility"))
         with mock.patch("app.registry.is_module_enabled", return_value=True):
-            res, _ = execute_admin_ext_tool(
+            res, _ = run_table_tool(
                 conn, "record_bill_payment",
                 {"reference_number": "UTIL-0001", "amount_paid": "$125.50", "payment_method": "bitcoin"},
                 admin_user, "admin",
@@ -187,13 +186,12 @@ class ToolRulesTests(unittest.TestCase):
             self.assertIn(next(iter(bad)), res["error"])
 
     def test_ai_civic_tools_reject_invalid_enums_and_use_fee_estimate(self):
-        from app.ai_tools_ext.exec_civic import execute_civic_ext_tool
 
         admin_user = {"id": 1, "role": "admin", "permissions": ["*"]}
 
         # update_todo invalid status
         conn = _DummyConn()
-        res, _ = execute_civic_ext_tool(
+        res, _ = run_table_tool(
             conn, "update_todo", {"todo_id": 1, "todo_status": "invalid_state"}, admin_user, "admin"
         )
         self.assertFalse(res["ok"])
@@ -223,7 +221,6 @@ class ToolRulesTests(unittest.TestCase):
     def test_bill_and_citation_ai_tools_reject_invalid_amounts(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.ai_assistant.exec_ops_permits import execute_ops_permits_tool
 
         class _NeverExecConn:
             def execute(self, *args, **kwargs):
@@ -233,7 +230,7 @@ class ToolRulesTests(unittest.TestCase):
         for tool_name in ("create_utility_bill", "create_citation"):
             for bad in bad_amounts:
                 with self.subTest(tool=tool_name, amount=bad):
-                    res, action = execute_ops_permits_tool(
+                    res, action = run_table_tool(
                         _NeverExecConn(),
                         tool_name,
                         {"payer_name": "Test", "amount_due": bad},
@@ -246,7 +243,6 @@ class ToolRulesTests(unittest.TestCase):
     def test_create_facility_reservation_rejects_conflict_and_uses_random_suffix(self):  # noqa: C901
         if str(API_ROOT) not in sys.path:
             pass
-        from app.ai_assistant.exec_search_records import execute_search_records_tool
 
         class _FakeResult:
             def __init__(self, row=None, rows=None):
@@ -276,7 +272,7 @@ class ToolRulesTests(unittest.TestCase):
                 return _FakeResult()
 
         c_conn = _ConflictConn()
-        res, act = execute_search_records_tool(
+        res, act = run_table_tool(
             c_conn,
             "create_facility_reservation",
             {"facility_name": "Pavilion A", "event_date": "2027-06-15", "event_title": "Picnic"},
@@ -300,7 +296,7 @@ class ToolRulesTests(unittest.TestCase):
                     return _FakeResult(row=(12,))
                 return _FakeResult()
 
-        res_ok, _ = execute_search_records_tool(
+        res_ok, _ = run_table_tool(
             _CleanConn(),
             "create_facility_reservation",
             {"facility_name": "Pavilion A", "event_date": "2027-06-16", "event_title": "Picnic"},
@@ -313,14 +309,13 @@ class ToolRulesTests(unittest.TestCase):
     def test_delete_agenda_item_blocked_in_demo_mode(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.ai_tools_ext.exec_civic import execute_civic_ext_tool
 
         class _NoopConn:
             def execute(self, *args, **kwargs):
                 raise AssertionError("DB should not be touched when demo mode is enabled")
 
         with patch("app.auth.config.is_demo_mode", return_value=True):
-            res, act = execute_civic_ext_tool(
+            res, act = run_table_tool(
                 _NoopConn(),
                 "delete_agenda_item",
                 {"agenda_id": 1, "item_id": 2},
@@ -334,22 +329,20 @@ class ToolRulesTests(unittest.TestCase):
     def test_ai_merge_agenda_items_and_toggle_module_blocked_in_demo_mode(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.ai_assistant.exec_ops_permits import execute_ops_permits_tool
-        from app.ai_tools_ext.exec_civic import execute_civic_ext_tool
 
         class _NoopConn:
             def execute(self, *args, **kwargs):
                 raise AssertionError("DB should not be touched in demo mode")
 
         with patch("app.auth.config.is_demo_mode", return_value=True):
-            res1, act1 = execute_civic_ext_tool(
+            res1, act1 = run_table_tool(
                 _NoopConn(),
                 "merge_agenda_items",
                 {"agenda_id": 1, "keep_item_id": 2, "remove_item_id": 3, "title": "Merged"},
                 {"id": 1, "role": "admin"},
                 "demo_admin",
             )
-            res2, act2 = execute_ops_permits_tool(
+            res2, act2 = run_table_tool(
                 _NoopConn(),
                 "toggle_module",
                 {"module_id": "agendas", "enabled": False},
@@ -368,7 +361,6 @@ class ToolRulesTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.ai_assistant import rest_actions
-        from app.ai_assistant.exec_ops_permits import execute_ops_permits_tool
 
         # 1. toggle_module records audit entry
         class _ModConn:
@@ -387,7 +379,7 @@ class ToolRulesTests(unittest.TestCase):
             patch("app.registry.get_all_registered_modules", return_value=[fake_mod]),
             patch("app.audit.record_audit") as mock_audit,
         ):
-            res, _ = execute_ops_permits_tool(
+            res, _ = run_table_tool(
                 m_conn,
                 "toggle_module",
                 {"module_id": "agendas", "enabled": False},
@@ -417,7 +409,7 @@ class ToolRulesTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.ai_assistant import rest_actions
-        from app.permits import imports_and_contractors as ic
+        from app.permits import spreadsheet_imports as ic
 
         user = {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
         for tool, args, field in (
@@ -474,13 +466,12 @@ class ToolRulesTests(unittest.TestCase):
     def test_ai_tools_reject_invalid_email_and_lock_facility(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.ai_assistant import exec_search_records as esr
 
         conn = MagicMock()
         user = {"username": "clerk", "role": "staff", "permissions": ["directory.manage", "calendar.manage"]}
 
         # Invalid directory email rejected
-        out, meta = esr.execute_search_records_tool(
+        out, meta = run_table_tool(
             conn,
             "create_directory_entry",
             {"name": "Bob", "email": "bad\r\nBcc:evil@example.com"},
@@ -492,7 +483,7 @@ class ToolRulesTests(unittest.TestCase):
         conn.execute.assert_not_called()
 
         # Invalid requester_email rejected
-        out2, meta2 = esr.execute_search_records_tool(
+        out2, meta2 = run_table_tool(
             conn,
             "create_facility_reservation",
             {"facility_name": "Pavilion", "event_date": "2026-12-20", "requester_email": "not-an-email"},
@@ -503,9 +494,8 @@ class ToolRulesTests(unittest.TestCase):
         self.assertIsNone(meta2)
 
     def test_ai_tools_block_bad_email_and_bad_due_date(self):
-        from app.ai_tools_ext.exec_admin import execute_admin_ext_tool
 
-        out_email, _ = execute_admin_ext_tool(
+        out_email, _ = run_table_tool(
             MagicMock(),
             "update_directory_entry",
             {"entry_id": 1, "email": "not-an-email"},
@@ -545,9 +535,9 @@ class ToolRulesTests(unittest.TestCase):
     def test_dead_duplicate_handlers_removed(self):
         user = {"id": 1, "username": "admin", "role": "admin"}
         conn = _FakeConn([])
-        self.assertIsNone(exec_ops_permits.execute_ops_permits_tool(conn, "read_permit_document", {}, user, "admin"))
-        self.assertIsNone(exec_search_records.execute_search_records_tool(conn, "read_record_file", {}, user, "admin"))
-        self.assertIsNone(exec_agendas_cms.execute_agendas_cms_tool(conn, "add_agenda_item_attachment", {}, user, "admin"))
+        self.assertIsNone(run_table_tool(conn, "read_permit_document", {}, user, "admin"))
+        self.assertIsNone(run_table_tool(conn, "read_record_file", {}, user, "admin"))
+        self.assertIsNone(run_table_tool(conn, "add_agenda_item_attachment", {}, user, "admin"))
 
     def test_decide_council_submission_rejects_unrecognized_decision(self):
         user = {"id": 1, "username": "clerk", "role": "staff"}
@@ -566,7 +556,7 @@ class ToolRulesTests(unittest.TestCase):
 
         # Demo mode blocked
         with patch("app.auth.config.is_demo_mode", return_value=True):
-            res, _ = exec_civic.execute_civic_ext_tool(
+            res, _ = run_table_tool(
                 _FakeConn_2([]),
                 "archive_item_to_records",
                 {"agenda_id": 1, "item_id": 2},
@@ -587,7 +577,7 @@ class ToolRulesTests(unittest.TestCase):
             patch("app.registry.is_module_enabled", return_value=True),
             patch("app.auth.roles.has_permission", return_value=True),
         ):
-            res_draft, _ = exec_civic.execute_civic_ext_tool(
+            res_draft, _ = run_table_tool(
                 conn_draft,
                 "archive_item_to_records",
                 {"agenda_id": 1, "item_id": 2},
@@ -607,7 +597,7 @@ class ToolRulesTests(unittest.TestCase):
             patch("app.registry.is_module_enabled", return_value=True),
             patch("app.auth.roles.has_permission", return_value=True),
         ):
-            res_reject, _ = exec_civic.execute_civic_ext_tool(
+            res_reject, _ = run_table_tool(
                 conn_draft_pub,
                 "archive_item_to_records",
                 {"agenda_id": 1, "item_id": 2, "is_public": True},
@@ -628,7 +618,7 @@ class ToolRulesTests(unittest.TestCase):
             patch("app.registry.is_module_enabled", return_value=True),
             patch("app.auth.roles.has_permission", return_value=True),
         ):
-            res_final, _ = exec_civic.execute_civic_ext_tool(
+            res_final, _ = run_table_tool(
                 conn_final,
                 "archive_item_to_records",
                 {"agenda_id": 1, "item_id": 2, "is_public": True},
@@ -657,13 +647,13 @@ class ToolRulesTests(unittest.TestCase):
         with (
             patch("app.auth.config.is_demo_mode", return_value=False),
             patch("app.db.pool", fake_pool),
-            patch("app.ai_tools_ext.exec_civic._check_agenda_mutable", return_value=None),
+            patch("app.ai_assistant.agenda_tools._check_agenda_mutable", return_value=None),
             patch("app.agendas.helpers._renumber_items"),
             patch("app.agendas.helpers._touch_agenda"),
             patch("app.audit.record_audit"),
             patch("app.agendas.schema._remove_storage_objects", side_effect=removed.extend),
         ):
-            res, _ = exec_civic.delete_agenda_item_tool({"agenda_id": 1, "item_id": 2}, user)
+            res, _ = agenda_tools.delete_agenda_item_tool({"agenda_id": 1, "item_id": 2}, user)
 
         self.assertTrue(res["ok"])
         self.assertEqual(removed, ["unique/key.pdf"])
@@ -675,7 +665,7 @@ class ToolRulesTests(unittest.TestCase):
         user = {"id": 1, "username": "staff", "role": "staff"}
         conn_pay = _FakeConn_2([[(10, "citation")]])
         with patch("app.registry.is_module_enabled", side_effect=lambda m: m == "utilities"):
-            res_pay, _ = exec_admin.execute_admin_ext_tool(
+            res_pay, _ = run_table_tool(
                 conn_pay,
                 "record_bill_payment",
                 {"reference_number": "CIT-2026-0001", "amount_paid": "25.00"},

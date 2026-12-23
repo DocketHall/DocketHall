@@ -82,7 +82,7 @@ def sent(monkeypatch):
     def capture(to_emails, subject, body, **kwargs):
         mails.append({"to": to_emails, "subject": subject, "body": body, **kwargs})
 
-    for mod in ("routes", "notices", "status_changes", "workflow_and_inspections", "fees_and_renewals"):
+    for mod in ("routes", "notices", "status_changes", "workflow_routes", "inspections", "messages", "renewals"):
         monkeypatch.setattr(f"app.permits.{mod}.send_direct_email", capture)
     return mails
 
@@ -331,7 +331,7 @@ def test_parcel_with_surveys_needs_an_explicit_choice(admin_client, db, monkeypa
     assert db("SELECT COUNT(*) FROM property_surveys WHERE property_id = %s", (parcel["id"],)) == [(1,)]
 
     removed = []
-    monkeypatch.setattr("app.permits.imports_and_contractors._remove_storage_objects", removed.extend)
+    monkeypatch.setattr("app.permits.parcels._remove_storage_objects", removed.extend)
     _ok(admin_client.delete(f"/api/permits/parcels/{parcel['id']}?delete_surveys=true"))
     assert removed == [key]
 

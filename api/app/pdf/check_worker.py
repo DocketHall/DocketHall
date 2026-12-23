@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The PDF and Office accessibility checks themselves, run by pdf_check.py as a short-lived program with fixed limits.
+"""The PDF and Office accessibility checks themselves, run by check.py as a short-lived program with fixed limits.
 
 This file must not import the application: it is started for every check, and it reads untrusted files
 without access to the server's settings or database.

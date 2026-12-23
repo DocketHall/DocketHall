@@ -61,7 +61,7 @@ _COMP_COLS = (
 
 from .compliance import _qr_verification_html
 from .. import storage
-from ..pdf_ua import data_table_html, esc, kv_table_html, render_pdf_ua
+from ..pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
 
 @router.get("/{permit_id}")
 def get_permit(

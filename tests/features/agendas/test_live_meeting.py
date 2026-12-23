@@ -21,7 +21,7 @@ import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
-from app.agendas import speakers_and_board
+from app.agendas import live_meeting
 
 from tests.support.paths import REPO
 
@@ -57,7 +57,7 @@ def test_public_speaker_signup_enforces_per_agenda_cap(admin_client, anon_client
     pub = admin_client.patch(f"/api/agendas/{agenda_id}", json={"status": final_cat})
     assert pub.status_code == 200, pub.text
 
-    monkeypatch.setattr(speakers_and_board, "MAX_PUBLIC_SPEAKERS_PER_AGENDA", 2)
+    monkeypatch.setattr(live_meeting, "MAX_PUBLIC_SPEAKERS_PER_AGENDA", 2)
     for idx in range(2):
         r = anon_client.post(
             f"/api/agendas/public/{agenda_id}/speakers",
@@ -170,7 +170,7 @@ class LiveMeetingTests(unittest.TestCase):
     def test_add_staff_speaker_rejects_foreign_agenda_item_and_allows_owned_item(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.agendas import speakers_and_board as sb
+        from app.agendas import live_meeting as sb
         from fastapi import HTTPException
 
         class _ForeignItemConn(_FakeConnBase):

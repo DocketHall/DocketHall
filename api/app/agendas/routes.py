@@ -48,7 +48,7 @@ from .schema import (
     _remove_storage_objects,
 )
 from datetime import UTC, datetime
-from .packets_and_comments import prewarm_finalized_agenda_pdfs_async
+from .packets import prewarm_finalized_agenda_pdfs_async
 from .. import webhooks
 
 router = APIRouter()

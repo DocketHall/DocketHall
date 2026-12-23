@@ -38,9 +38,9 @@ MAX_OCR_SECONDS = env_settings.max_ocr_seconds
 OCR_SLOT_WAIT_SECONDS = env_settings.ocr_slot_wait_seconds
 _MAX_OCR_PIXEL_SIDE = 3500
 _MAX_OCR_PIXEL_AREA = 12_000_000
-from ..pdf_check_worker import format_page_list
-from ..pdf_ua import normalize_pdf_text
-from ..pdf_limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
+from ..pdf.check_worker import format_page_list
+from ..pdf.ua import normalize_pdf_text
+from ..pdf.limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
 from .. import tenancy
 from ..tenancy import get_current_tenant_schema, tenant_context
 logger = logging.getLogger(__name__)

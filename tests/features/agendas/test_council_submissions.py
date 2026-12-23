@@ -31,7 +31,7 @@ class CouncilSubmissionsTests(unittest.TestCase):
     def test_list_council_submissions_scopes_council_member_to_own_rows(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.ai_tools_ext.exec_civic import execute_civic_ext_tool
+        from app.ai_assistant.executor import run_table_tool
 
         class _FakeResult:
             def fetchall(self):
@@ -47,7 +47,7 @@ class CouncilSubmissionsTests(unittest.TestCase):
 
         conn = _FakeConn()
         council_user = {"id": 42, "role": "council_member", "permissions": ["agendas.submit"]}
-        res, _ = execute_civic_ext_tool(conn, "list_council_submissions", {"status": "pending"}, council_user, "council1")
+        res, _ = run_table_tool(conn, "list_council_submissions", {"status": "pending"}, council_user, "council1")
         self.assertTrue(res["ok"])
         self.assertEqual(len(conn.calls), 1)
         q_str, params = conn.calls[0]
@@ -56,7 +56,7 @@ class CouncilSubmissionsTests(unittest.TestCase):
 
         conn_mgr = _FakeConn()
         mgr_user = {"id": 1, "role": "admin", "permissions": ["agendas.manage"]}
-        res2, _ = execute_civic_ext_tool(conn_mgr, "list_council_submissions", {}, mgr_user, "admin")
+        res2, _ = run_table_tool(conn_mgr, "list_council_submissions", {}, mgr_user, "admin")
         self.assertTrue(res2["ok"])
         q_str2, params2 = conn_mgr.calls[0]
         self.assertNotIn("submitted_by = %s", q_str2)

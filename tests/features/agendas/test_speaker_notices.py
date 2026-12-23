@@ -30,19 +30,19 @@ from tests.support.payments import ok
 @pytest.fixture()
 def clock(monkeypatch):
     """The time in seconds, with no notice sent so far."""
-    from app.agendas import speakers_and_board
+    from app.agendas import live_meeting
 
     now = SimpleNamespace(seconds=100_000.0)
-    monkeypatch.setattr(speakers_and_board, "time", SimpleNamespace(monotonic=lambda: now.seconds))
-    monkeypatch.setattr(speakers_and_board, "_SPEAKER_NOTIFY_LAST", {})
+    monkeypatch.setattr(live_meeting, "time", SimpleNamespace(monotonic=lambda: now.seconds))
+    monkeypatch.setattr(live_meeting, "_SPEAKER_NOTIFY_LAST", {})
     return now
 
 
 def test_one_notice_per_agenda_in_five_minutes(admin_client, anon_client, clock, monkeypatch):
-    from app.agendas import speakers_and_board
+    from app.agendas import live_meeting
 
     told = []
-    monkeypatch.setattr(speakers_and_board, "send_notification_email", lambda event, subject, *a, **kw: told.append(subject.split(": ")[1]))
+    monkeypatch.setattr(live_meeting, "send_notification_email", lambda event, subject, *a, **kw: told.append(subject.split(": ")[1]))
     first, second = (finalize(admin_client, make_agenda(admin_client)["id"])["id"] for _ in range(2))
 
     def sign_up(agenda, name):
@@ -59,7 +59,7 @@ def test_one_notice_per_agenda_in_five_minutes(admin_client, anon_client, clock,
 
 
 def test_two_sign_ups_at_once_give_one_notice(clock, monkeypatch):
-    from app.agendas import speakers_and_board
+    from app.agendas import live_meeting
 
     both = threading.Barrier(2)
 
@@ -70,7 +70,7 @@ def test_two_sign_ups_at_once_give_one_notice(clock, monkeypatch):
                 both.wait(timeout=1)  # Without a lock, both requests get here before either writes.
             return found
 
-    monkeypatch.setattr(speakers_and_board, "_SPEAKER_NOTIFY_LAST", Notices())
+    monkeypatch.setattr(live_meeting, "_SPEAKER_NOTIFY_LAST", Notices())
     with ThreadPoolExecutor(2) as threads:
-        sent = list(threads.map(speakers_and_board._should_send_speaker_notification, [1, 1]))
+        sent = list(threads.map(live_meeting._should_send_speaker_notification, [1, 1]))
     assert sorted(sent) == [False, True]

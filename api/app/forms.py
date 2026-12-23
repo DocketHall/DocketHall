@@ -46,7 +46,7 @@ from .tenancy import get_current_tenant_slug
 from .locks import AdvisoryLock
 from . import mail, subscriptions
 from .rate_limit import check_form_forward_email_rate_limit, check_public_confirm_email_rate_limit
-from .pdf_ua import esc, kv_table_html, render_pdf_ua
+from .pdf.ua import esc, kv_table_html, render_pdf_ua
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS city_forms (

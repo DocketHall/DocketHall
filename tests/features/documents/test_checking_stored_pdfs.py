@@ -33,7 +33,7 @@ def check(client, **params):
 
 
 def test_one_check_stops_after_reading_enough(admin_client, notices, monkeypatch):
-    from app import pdf_remediate
+    from app.pdf import remediate as pdf_remediate
 
     whole = ok(check(admin_client))["summary"]
     assert (whole["scanned"], whole["truncated"], whole["next_offset"]) == (2, False, None)
@@ -49,7 +49,7 @@ def test_a_portion_is_at_most_fifty_files(admin_client, params):
 
 
 def test_a_file_that_cannot_be_checked_is_reported_without_inner_details(admin_client, notices, monkeypatch):
-    from app import pdf_check
+    from app.pdf import check as pdf_check
 
     def fail(*_args, **_kwargs):
         raise RuntimeError("refused by 10.0.0.7 with key sk-12345")
