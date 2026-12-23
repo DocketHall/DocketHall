@@ -14,8 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Global Public Portal search and performance transparency across all enabled modules."""
-from collections.abc import Callable
 from datetime import datetime, UTC
+from functools import partial
 from html import escape as _html_escape
 import io
 import logging
@@ -26,6 +26,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from .csv_utils import safe_csv_writer
 from .db import pool
+from .module_answers import answer_of
 from .module_parts import PerformanceReport
 from .registry import (
     get_enabled_module_ids,
@@ -36,7 +37,6 @@ from .registry import (
 )
 from .mail import get_app_base_url
 from .search_models import PerformanceOut, SearchOut, TransparencyOut
-from .rows import Conn
 from .site_settings.general import get_preferences_branding
 
 router = APIRouter(prefix="/api/public", tags=["public-search"])
@@ -52,7 +52,7 @@ def global_public_search(q: str = Query("", max_length=200)):
     with pool.connection() as conn:
         for module in get_enabled_modules():
             if module.search and is_public_card_enabled(module.id):
-                results += module.search(conn, f"%{term}%")
+                results += answer_of(conn, module.id, "search results", partial(module.search, conn, f"%{term}%"), [])
     return {"query": term, "results": results[:40]}
 
 
@@ -63,18 +63,8 @@ def public_transparency_snapshot():
     with pool.connection() as conn:
         for module in get_enabled_modules():
             if module.public_figures:
-                metrics += _measure(conn, module.public_figures) or []
+                metrics += answer_of(conn, module.id, "public figures", partial(module.public_figures, conn), [])
     return {"metrics": metrics}
-
-
-def _measure[T](conn: Conn, read: Callable[[Conn], T]) -> T | None:
-    """The figures, or None if they could not be read: one module's trouble does not empty the page."""
-    try:
-        with conn.transaction():
-            return read(conn)
-    except Exception:
-        logger.debug("Optional search/metrics query skipped", exc_info=True)
-        return None
 
 
 def _performance_reports() -> list[PerformanceReport]:
@@ -88,7 +78,10 @@ def _build_performance_metrics() -> dict:
     with pool.connection() as conn:
         for module in modules_shown():
             if report := module.performance:
-                measured = _measure(conn, report.measure) if module.id in enabled else None
+                measured = (
+                    answer_of(conn, module.id, "performance report", partial(report.measure, conn), None)
+                    if module.id in enabled else None
+                )
                 tables[report.key], summary[report.summary_key] = measured or ([], report.no_summary)
     return {"generated_at": datetime.now(UTC).isoformat(), "summary": summary, **tables}
 
@@ -155,15 +148,13 @@ def public_share_card(request: Request, path: str = Query("/", max_length=512)):
         logger.debug("Optional search/metrics query skipped", exc_info=True)
 
     with pool.connection() as conn:
-        try:
-            read = next((m.link_previews[section] for m in get_enabled_modules() if section in m.link_previews), None)
-            preview = read(conn, item_key) if read and item_key and is_public_card_enabled(section) else None
+        owner = next((m for m in get_enabled_modules() if section in m.link_previews), None)
+        if owner and item_key and is_public_card_enabled(section):
+            preview = answer_of(conn, owner.id, "link preview", partial(owner.link_previews[section], conn, item_key), None)
             if preview:
                 title = f"{preview.title} — {city_title}"
                 description = preview.description[:220] or description
                 image_path = preview.image_path or image_path
-        except Exception:
-            logger.debug("Optional search/metrics query skipped", exc_info=True)
 
     base = get_app_base_url(request, require_configured=True).rstrip("/")
     canonical = f"{base}/{clean}" if clean else (f"{base}/" if base else "/")

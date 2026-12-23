@@ -16,6 +16,7 @@
 """Role-aware pending action items & notification resolution endpoints."""
 from __future__ import annotations
 
+from functools import partial
 import re
 from typing import Annotated
 
@@ -25,6 +26,7 @@ from pydantic import BaseModel, Field
 from .auth import sessions as auth_sessions, roles as auth_roles
 from . import mail
 from .db import pool
+from .module_answers import answer_of
 from .notification_items import Bell, table_exists
 from .payments.notifications import unapplied_payment_items
 from .pdf_accessibility.companions import remediation_request_items, stale_companion_items
@@ -114,7 +116,7 @@ def list_pending_notifications(request: Request):
             items = _payment_items(bell) + _accessibility_items(bell)
             for module in get_enabled_modules():
                 if module.action_items:
-                    items += module.action_items(bell)
+                    items += answer_of(conn, module.id, "action items", partial(module.action_items, bell), [])
 
     visible = [it for it in items if it["key"] not in resolved_keys]
     visible.sort(key=lambda x: (0 if x["severity"] == "urgent" else 1, x["created_at"]), reverse=False)

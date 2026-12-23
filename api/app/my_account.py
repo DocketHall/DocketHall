@@ -17,6 +17,7 @@
 
 from collections import Counter
 from dataclasses import asdict
+from functools import partial
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg.errors import UniqueViolation
@@ -31,12 +32,14 @@ from .user_queries import drop_reset_tokens
 from .blog_utils import validate_optional_email
 from .crypto import decrypt_secret
 from .db import pool
+from .module_answers import answer_of
 from .module_parts import AccountPage
 from .money import parse_fee_cents
 from .payments.my_bills import bills_for_email
 from .stripe_api import get_external_payment_url
-from .registry import get_all_registered_modules, get_enabled_module_ids, get_enabled_modules, modules_shown
+from .registry import CivicModule, get_all_registered_modules, get_enabled_module_ids, get_enabled_modules, modules_shown
 from .mail import get_app_base_url
+from .rows import Conn
 from . import mail, rate_limit, tenancy
 
 router = APIRouter(prefix="/api/my-account", tags=["my-account"])
@@ -176,11 +179,11 @@ def _account_subscriptions(page: AccountPage) -> list[dict]:
     ]
 
 
-def _account_lists(page: AccountPage) -> dict[str, list[dict]]:
+def _account_lists(page: AccountPage, failed: list[str]) -> dict[str, list[dict]]:
     """Every list on the page. Those matched by address stay empty until the address is verified."""
     enabled = set(get_enabled_module_ids())
     lists = {
-        name: read(page) if module.id in enabled else []
+        name: answer_of(page.conn, module.id, name, partial(read, page), [], failed) if module.id in enabled else []
         for module in modules_shown() for name, read in module.account_lists.items()
     }
     lists["subscriptions"] = _account_subscriptions(page) if page.email else []
@@ -188,7 +191,7 @@ def _account_lists(page: AccountPage) -> dict[str, list[dict]]:
     return lists
 
 
-def _account_counts(lists: dict[str, list[dict]]) -> dict[str, int]:
+def _account_counts(lists: dict[str, list[dict]], failed: list[str]) -> dict[str, int]:
     """The totals shown above the lists."""
     counts = Counter({
         "unpaid_items": sum(1 for b in lists["bills"] if parse_fee_cents(b["balance_due"]) > 0),
@@ -197,8 +200,12 @@ def _account_counts(lists: dict[str, list[dict]]) -> dict[str, int]:
     })
     for module in modules_shown():
         if module.account_counts:
-            counts.update(module.account_counts(lists))
+            counts.update(answer_of(None, module.id, "account totals", partial(module.account_counts, lists), {}, failed))
     return dict(counts)
+
+
+def _own_items(module: CivicModule, conn: Conn, user: dict, limit: int) -> list[dict]:
+    return [asdict(item) for item in module.account_items(conn, user)[:limit]] if module.account_items else []
 
 
 @router.get("/summary")
@@ -215,14 +222,20 @@ def get_my_account_summary(
         ).fetchone()
         stripe_enabled = bool(stripe_row and stripe_row["enabled"] and decrypt_secret(stripe_row["api_key"] or "").strip())
         external_payment_url = get_external_payment_url(conn)
-        lists = _account_lists(AccountPage(conn, user, email, limit + 1, offset))
+        failed: list[str] = []
+        lists = _account_lists(AccountPage(conn, user, email, limit + 1, offset), failed)
         # The totals are of the newest rows, whichever page was asked for.
-        newest = _account_lists(AccountPage(conn, user, email, limit, 0)) if offset else None
+        newest = _account_lists(AccountPage(conn, user, email, limit, 0), failed) if offset else None
         module_lists = [
-            {"id": m.id, "label": m.name, "items": [asdict(item) for item in m.account_items(conn, user)[:limit]]}
+            {
+                "id": m.id,
+                "label": m.name,
+                "items": answer_of(conn, m.id, "account items", partial(_own_items, m, conn, user, limit), [], failed),
+            }
             for m in get_enabled_modules() if m.account_items
         ]
     lists = cut_pages(response, lists, limit, offset)
+    counts = _account_counts(newest or lists, failed)
 
     return {
         "user": {
@@ -237,7 +250,9 @@ def get_my_account_summary(
         "enabled_modules": sorted(get_enabled_module_ids()),
         "stripe_enabled": stripe_enabled,
         "external_payment_url": external_payment_url,
-        "counts": _account_counts(newest or lists),
+        "counts": counts,
+        # The parts left out because of a fault, so the page does not pass them off as empty.
+        "unavailable": [m.name for m in modules_shown() if m.id in failed],
         "module_lists": module_lists,
         **lists,
     }
