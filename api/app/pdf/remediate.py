@@ -36,18 +36,19 @@ from pydantic import BaseModel, Field
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import BooleanObject, DictionaryObject, NameObject, TextStringObject
 
-from .agendas.schema import _bucket, _storage
-from .audit import record_audit
-from .auth.config import require_not_demo_mode
-from .auth.sessions import require_permission
-from .codification_parser.ocr_and_clean import extract_pdf_document, format_page_list
-from .db import pool
-from .registry import is_module_enabled
-from .storage import staged_object
-from .tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
-from . import pdf_check, storage
-from .agendas.helpers import _is_council_finalized, _require_agenda_not_finalized
-from .pdf_check import (
+from ..agendas.schema import _bucket, _storage
+from ..audit import record_audit
+from ..auth.config import require_not_demo_mode
+from ..auth.sessions import require_permission
+from ..codification_parser.ocr_and_clean import extract_pdf_document, format_page_list
+from ..db import pool
+from ..registry import is_module_enabled
+from ..storage import staged_object
+from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
+from .. import storage
+from . import check as pdf_check
+from ..agendas.helpers import _is_council_finalized, _require_agenda_not_finalized
+from .check import (
     NEEDS_REVIEW,
     _TENANT_CHECK_LIMITER,
     analyze_structure,
@@ -56,8 +57,8 @@ from .pdf_check import (
     is_placeholder_alt,
     table_needs_headers,
 )
-from .pdf_limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
-from .pdf_status import mark_companion_stale_if_changed, setup_warnings
+from .limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
+from .status import mark_companion_stale_if_changed, setup_warnings
 
 logger = logging.getLogger(__name__)
 router = APIRouter()

@@ -531,7 +531,7 @@ def test_agenda_pdf_preserves_item_description_line_breaks(admin_client):
 
 def test_finalized_agenda_pdf_caching_and_invalidation(admin_client, anon_client, monkeypatch):
     import fitz
-    from app.agendas import packets_and_comments
+    from app.agendas import packets
 
     ag = admin_client.post(
         "/api/agendas",
@@ -551,14 +551,14 @@ def test_finalized_agenda_pdf_caching_and_invalidation(admin_client, anon_client
     assert fin.status_code == 200, fin.text
 
     # Pre-generate & cache summary, full packet, and minutes PDFs
-    packets_and_comments.prewarm_finalized_agenda_pdfs(aid)
+    packets.prewarm_finalized_agenda_pdfs(aid)
 
     # Subsequent public requests must be served from storage cache without re-rendering
     def _fail_if_rendered(*_a, **_kw):
         raise AssertionError("Expected cached PDF hit, but PDF renderer was invoked")
 
-    monkeypatch.setattr(packets_and_comments, "build_agenda_packet_pdf", _fail_if_rendered)
-    monkeypatch.setattr(packets_and_comments, "build_minutes_pdf", _fail_if_rendered)
+    monkeypatch.setattr(packets, "build_agenda_packet_pdf", _fail_if_rendered)
+    monkeypatch.setattr(packets, "build_minutes_pdf", _fail_if_rendered)
 
     for url in (
         f"/api/agendas/public/{aid}/packet.pdf",
@@ -598,7 +598,7 @@ def test_finalized_agenda_pdf_caching_and_invalidation(admin_client, anon_client
 
 class GeneratedPdfsTests(unittest.TestCase):
     def test_zip_budget_and_weasyprint_url_fetcher_guards(self):
-        from app.pdf_ua import restricted_weasyprint_url_fetcher
+        from app.pdf.ua import restricted_weasyprint_url_fetcher
         from app.agenda_pdf.doc_renderers import (
             _read_zip_xml,
             _validate_zip_archive_budget,

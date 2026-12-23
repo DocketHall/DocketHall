@@ -23,13 +23,13 @@ from unittest import mock
 from unittest.mock import MagicMock, patch
 
 from app import storage as storage_mod
-from app.backup import offsite_and_demo
-from app.backup import offsite_and_demo as offsite_mod
+from app.backup import offsite
+from app.backup import offsite as offsite_mod
 
 
 class OffsiteTests(unittest.TestCase):
     def test_s3_endpoint_validator_blocks_internal_hosts(self):
-        from app.backup.offsite_and_demo import _validate_s3_endpoint
+        from app.backup.offsite import _validate_s3_endpoint
 
         with mock.patch.dict(os.environ, {"ALLOW_PRIVATE_S3_ENDPOINT": "false"}, clear=False):
             for bad in ("http://localhost:9000", "ftp://s3.example.com", "http://" + "10.0.0.5:9000"):
@@ -63,7 +63,7 @@ class OffsiteTests(unittest.TestCase):
     def test_offsite_s3_endpoint_requires_https_by_default(self) -> None:
         import socket
 
-        from app.backup.offsite_and_demo import _validate_s3_endpoint
+        from app.backup.offsite import _validate_s3_endpoint
 
         public_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
         with (
@@ -77,7 +77,7 @@ class OffsiteTests(unittest.TestCase):
             self.assertEqual(res, "https://s3.example.com")
 
     def test_backup_s3_bucket_and_prefix_validators(self) -> None:
-        from app.backup.offsite_and_demo import _validate_s3_bucket, _validate_s3_prefix
+        from app.backup.offsite import _validate_s3_bucket, _validate_s3_prefix
 
         parent = "." * 2
         self.assertEqual(_validate_s3_bucket(""), "")
@@ -94,11 +94,11 @@ class OffsiteTests(unittest.TestCase):
     def test_offsite_local_s3_forces_platform_bucket_and_rejects_blank_s3_compatible_endpoint(self):
         fake_storage = MagicMock()
         with (
-            patch.object(offsite_and_demo, "_storage", return_value=fake_storage),
-            patch.object(offsite_and_demo, "_bucket", return_value="platform-bucket"),
-            patch.object(offsite_and_demo, "get_current_tenant_slug", return_value="oakdale"),
+            patch.object(offsite, "_storage", return_value=fake_storage),
+            patch.object(offsite, "_bucket", return_value="platform-bucket"),
+            patch.object(offsite, "get_current_tenant_slug", return_value="oakdale"),
         ):
-            client, bucket, prefix = offsite_and_demo._get_offsite_s3_client(
+            client, bucket, prefix = offsite._get_offsite_s3_client(
                 {"target_type": "local_s3", "s3_bucket": "other-bucket", "s3_prefix": "backups/"},
                 "",
             )
@@ -107,7 +107,7 @@ class OffsiteTests(unittest.TestCase):
             self.assertEqual(prefix, "backups/oakdale/")
 
             with self.assertRaises(ValueError):
-                offsite_and_demo._get_offsite_s3_client(
+                offsite._get_offsite_s3_client(
                     {"target_type": "s3_compatible", "s3_endpoint": "", "s3_bucket": "ext-bucket"},
                     "secret",
                 )

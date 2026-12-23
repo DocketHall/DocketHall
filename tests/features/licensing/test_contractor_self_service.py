@@ -75,10 +75,10 @@ def test_changes_are_off_in_the_demo(applicant_client, contractor, monkeypatch, 
 
 
 def test_uploads_are_limited(applicant_client, contractor, monkeypatch):
-    from app.permits import imports_and_contractors
+    from app.permits import contractor_routes
 
-    assert 0 < imports_and_contractors.MAX_SELF_CONTRACTOR_DOCS <= 50
-    monkeypatch.setattr(imports_and_contractors, "MAX_SELF_CONTRACTOR_DOCS", 1)
+    assert 0 < contractor_routes.MAX_SELF_CONTRACTOR_DOCS <= 50
+    monkeypatch.setattr(contractor_routes, "MAX_SELF_CONTRACTOR_DOCS", 1)
     both = during("SELECT 1 FROM contractor_licenses WHERE id = %s FOR UPDATE", (contractor["id"],),
                   *[lambda: send_coi(applicant_client)] * 2)
     assert sorted(r.status_code for r in both) == [201, 400]

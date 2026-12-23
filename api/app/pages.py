@@ -28,7 +28,7 @@ from .db import pool
 from .registry import require_public_card_enabled
 from .slugs import slugify
 from .locks import AdvisoryLock
-from .pdf_companions import get_accessibility_contact
+from .pdf.companions import get_accessibility_contact
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS city_pages (

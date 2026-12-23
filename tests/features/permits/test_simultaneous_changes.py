@@ -32,10 +32,10 @@ def fee_entry(admin, permit):
 
 @pytest.mark.parametrize("kind", ["inspections", "messages", "links", "documents"])
 def test_two_requests_cannot_both_take_the_last_place(admin_client, applicant_client, monkeypatch, kind):
-    from app.permits import documents, routes, workflow_and_inspections
+    from app.permits import documents, inspections, messages, routes
 
-    monkeypatch.setattr(workflow_and_inspections, "_MAX_INSPECTIONS_PER_PERMIT", 1)
-    monkeypatch.setattr(workflow_and_inspections, "_MAX_MESSAGES_PER_PERMIT", 1)
+    monkeypatch.setattr(inspections, "_MAX_INSPECTIONS_PER_PERMIT", 1)
+    monkeypatch.setattr(messages, "_MAX_MESSAGES_PER_PERMIT", 1)
     monkeypatch.setattr(routes, "_MAX_LINKS_PER_PERMIT", 1)
     monkeypatch.setattr(documents, "MAX_DOCS_PER_PERMIT", 1)
     permit = permit_with_status(admin_client, applicant_client, "issued")
@@ -113,7 +113,7 @@ def test_the_same_status_change_is_logged_once(admin_client, applicant_client):
 
 
 def test_an_inspection_update_that_fails_midway_changes_nothing(admin_client, applicant_client, monkeypatch):
-    from app.permits import workflow_and_inspections
+    from app.permits import inspections
 
     permit = make_permit(admin_client, applicant_client)
     url = f"/api/permits/{permit['id']}/inspections"
@@ -123,7 +123,7 @@ def test_an_inspection_update_that_fails_midway_changes_nothing(admin_client, ap
     def fail(*_, **__):
         raise RuntimeError("no audit log")
 
-    monkeypatch.setattr(workflow_and_inspections, "record_audit", fail)
+    monkeypatch.setattr(inspections, "record_audit", fail)
     with pytest.raises(RuntimeError, match="no audit log"):
         admin_client.patch(f"{url}/{inspection}", json={"result": "passed"})
     assert before != "passed"

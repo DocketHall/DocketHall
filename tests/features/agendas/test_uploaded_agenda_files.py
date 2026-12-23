@@ -58,7 +58,7 @@ CLOSED = [("packet", finalize), ("packet", finalize_as_adopted), ("minutes", lam
 
 @pytest.fixture()
 def clerk(api_client, monkeypatch):
-    monkeypatch.setattr("app.pdf_companions.enforce_pdf_upload_policy", lambda *_, **__: None)  # tested on its own
+    monkeypatch.setattr("app.pdf.companions.enforce_pdf_upload_policy", lambda *_, **__: None)  # tested on its own
     return staff("agendas.manage")
 
 
@@ -100,21 +100,21 @@ def test_minutes_are_not_added_to_a_final_agenda(admin_client, close):
 
 
 def test_minutes_are_not_added_to_an_agenda_finalized_while_they_are_prepared(admin_client, monkeypatch):
-    from app.agendas import packets_and_comments
+    from app.agendas import minutes
 
     source, target = make_agenda(admin_client)["id"], make_agenda(admin_client)["id"]
     files = stored()
-    monkeypatch.setattr(packets_and_comments, "_get_or_render_minutes_bytes", lambda *_, **__: sql(FINALIZE, target) or _pdf())
+    monkeypatch.setattr(minutes, "_get_or_render_minutes_bytes", lambda *_, **__: sql(FINALIZE, target) or _pdf())
     assert pass_on(admin_client, source, target).status_code == 400
     assert sql("SELECT count(*) FROM agenda_items WHERE agenda_id = %s", target)[0] == 0
     assert stored() == files
 
 
 def test_minutes_that_cannot_be_attached_leave_nothing_behind(admin_client, monkeypatch):
-    from app.agendas import packets_and_comments
+    from app.agendas import minutes
 
     source, target = make_agenda(admin_client)["id"], make_agenda(admin_client)["id"]
-    monkeypatch.setattr(packets_and_comments, "_get_or_render_minutes_bytes", lambda *_, **__: _pdf())
+    monkeypatch.setattr(minutes, "_get_or_render_minutes_bytes", lambda *_, **__: _pdf())
     files = stored()
     sql("CREATE SCHEMA broken")
     sql("CREATE FUNCTION broken.fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE 'disk full'; END $$")

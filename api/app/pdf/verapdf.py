@@ -25,7 +25,7 @@ import subprocess
 import tempfile
 from typing import Any
 
-from .env import settings as env_settings
+from ..env import settings as env_settings
 
 logger = logging.getLogger(__name__)
 

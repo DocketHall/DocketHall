@@ -4,7 +4,7 @@ import io
 import zipfile
 
 import pytest
-from app.backup import offsite_and_demo as offsite
+from app.backup import offsite
 from app.db import pool
 
 FOLDER = "backups/default/"

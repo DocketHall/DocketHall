@@ -27,7 +27,7 @@ import zipfile
 from openpyxl import load_workbook
 from PIL import Image as PILImage
 
-from ..pdf_ua import normalize_pdf_text, restricted_weasyprint_url_fetcher
+from ..pdf.ua import normalize_pdf_text, restricted_weasyprint_url_fetcher
 from .office_html import Budget, docx_html, pptx_slide_html
 
 logger = logging.getLogger(__name__)

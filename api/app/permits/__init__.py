@@ -17,24 +17,41 @@
 from fastapi import APIRouter
 
 from .compliance import router as compliance_router, run_daily_compliance_digest
+from .contractor_routes import router as contractors_router
 from .documents import router as documents_router
-from .fees_and_renewals import router as fees_router, run_recurring_renewals
+from .fee_routes import router as fees_router
 from .fees import _sync_permit_fee_totals
+from .inspections import router as inspections_router
+from .messages import router as messages_router
 from .notices import build_external_payment_url
-from .imports_and_contractors import router as imports_router
+from .parcels import router as parcels_router
+from .public_hearing import router as public_hearing_router
+from .renewals import permit_router as renew_router, router as renewals_router, run_recurring_renewals
 from .reports import router as reports_router
 from .routes import router as core_router
 from .schema import INSPECTION_RESULTS, PAYMENT_STATUSES, PERMIT_STATUSES, WORKFLOW_STATUSES, bootstrap
-from .workflow_and_inspections import router as workflow_router
+from .spreadsheet_imports import router as imports_router
+from .workflow_routes import router as workflow_router
 
 router = APIRouter()
-router.include_router(core_router, prefix="/api/permits", tags=["permits"])
-router.include_router(imports_router, prefix="/api/permits", tags=["permits"])
-router.include_router(workflow_router, prefix="/api/permits", tags=["permits"])
-router.include_router(fees_router, prefix="/api/permits", tags=["permits"])
-router.include_router(compliance_router, prefix="/api/permits", tags=["permits"])
-router.include_router(reports_router, prefix="/api/permits", tags=["permits"])
-router.include_router(documents_router, prefix="/api/permits", tags=["permits"])
+# The order here is the order the permit routes are registered in.
+for _part in (
+    core_router,
+    parcels_router,
+    imports_router,
+    contractors_router,
+    workflow_router,
+    inspections_router,
+    messages_router,
+    renew_router,
+    fees_router,
+    public_hearing_router,
+    renewals_router,
+    compliance_router,
+    reports_router,
+    documents_router,
+):
+    router.include_router(_part, prefix="/api/permits", tags=["permits"])
 
 __all__ = [
     "INSPECTION_RESULTS",

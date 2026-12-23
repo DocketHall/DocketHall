@@ -32,7 +32,7 @@ from .env import settings as env_settings
 from .agendas import _bucket, _storage, _remove_storage_objects
 from .audit import record_audit
 from .blog_utils import validate_email_field
-from .pdf_check import _TENANT_CHECK_LIMITER, check_office_compliance, check_pdf_compliance
+from .pdf.check import _TENANT_CHECK_LIMITER, check_office_compliance, check_pdf_compliance
 from .auth.roles import has_permission
 from .auth.config import require_not_demo_mode
 from .auth.sessions import require_permission
@@ -53,9 +53,10 @@ logger = logging.getLogger(__name__)
 from .subscriptions import notify_topic_subscribers
 from .notification_items import snippet
 from .locks import AdvisoryLock
-from .pdf_companions import enforce_document_upload_policy, public_file_states, web_only_url
+from .pdf.companions import enforce_document_upload_policy, public_file_states, web_only_url
 from .sla import get_sla_target_days
-from . import mail, pdf_check, pdf_companions, tenancy
+from . import mail, tenancy
+from .pdf import check as pdf_check, companions as pdf_companions
 
 MAX_REPO_FILE_BYTES = env_settings.max_repo_file_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")

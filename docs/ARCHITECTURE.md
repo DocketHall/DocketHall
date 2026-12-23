@@ -59,7 +59,7 @@ Three areas of that shared code are split by job; import each name from the modu
 
 There is no separate service or query layer yet. Most route files check the request, apply the rules and run SQL in the same function. In new and refactored code, keep routes (request and permission), rules and SQL apart; see Phase 4 of the [engineering checklist](ENGINEERING_CHECKLIST.md).
 
-The AI assistant (`ai_assistant/`, `ai_tools_ext/`) can change data. Many of its actions call the same functions as the screens (`ai_assistant/rest_actions.py`), and some still run their own SQL. New ones should call the screen's function.
+The AI assistant (`ai_assistant/`, one `*_tools.py` file for each subject) can change data. Many of its actions call the same functions as the screens (`ai_assistant/rest_actions.py`), and some still run their own SQL. New ones should call the screen's function.
 
 ## Database changes
 

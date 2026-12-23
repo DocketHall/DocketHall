@@ -18,7 +18,7 @@ from __future__ import annotations
 
 
 
-from ..ai_tools_ext.declarations import (
+from .action_declarations import (
     EXT_READ_ONLY_TOOLS,
     EXT_TOOL_ACCESS,
     EXT_TOOL_DECLARATIONS,

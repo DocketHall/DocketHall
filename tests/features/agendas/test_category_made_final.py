@@ -30,7 +30,7 @@ def name_categories(admin, *, final):
 
 
 def test_agendas_already_in_a_category_that_becomes_final_keep_their_packet(admin_client, anon_client, monkeypatch):
-    monkeypatch.setattr("app.pdf_companions.enforce_pdf_upload_policy", lambda *_, **__: None)
+    monkeypatch.setattr("app.pdf.companions.enforce_pdf_upload_policy", lambda *_, **__: None)
     name = f"clerk_{uuid.uuid4().hex[:8]}"
     made = ok(admin_client.post("/api/users", json={
         "username": name, "role": "non_admin_staff", "email": f"{name}@example.com", "permissions": ["agendas.manage"]}), 201)

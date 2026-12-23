@@ -81,7 +81,7 @@ Do this before the large refactors, so that finished work stays finished.
   - [x] Billing `automation-settings`, read and update (`payments/bills.py:1122`) Kept: they drive the daily late-fee job. Needs a Billing settings screen.
   - [x] Bill `transactions` (`payments/bills.py:1280`) Kept: the payment history of a bill. Needs a place on the Billing ledger.
   - [x] Utility `generate-bill` and `calculate` (`utilities.py:740`) Kept: billing one account without building a CSV file. Needs a screen.
-  - [x] PDF `verapdf` upload (`pdf_check.py:171`) Kept: the only full PDF/UA check of an uploaded file. Needs a button on PDF Accessibility.
+  - [x] PDF `verapdf` upload (`pdf/check.py`) Kept: the only full PDF/UA check of an uploaded file. Needs a button on PDF Accessibility.
 - [x] Remove unused function arguments that Ruff's `ARG001` reports (11), except those a framework requires.
   - [x] `_render_note_pdf` (`agenda_pdf/doc_renderers.py:501`)
   - [x] `verify_totp_code` (`auth.py:494`)
@@ -95,7 +95,7 @@ Do this before the large refactors, so that finished work stays finished.
   - [x] Billing `automation-settings`, read and update (`payments/bills.py:1122`)
   - [x] Bill `transactions` (`payments/bills.py:1280`)
   - [x] Utility `generate-bill` and `calculate` (`utilities.py:740`)
-  - [x] PDF `verapdf` upload (`pdf_check.py:171`)
+  - [x] PDF `verapdf` upload (`pdf/check.py`)
 - [x] Stop exporting frontend functions used only in their own file, unless a test needs them.
 
 ### Duplicates
@@ -120,7 +120,7 @@ Do this before the large refactors, so that finished work stays finished.
 - [ ] Move imports out of functions once the loops are gone. Keep any that delay a slow library, with a comment. Done where the loop is gone. Splitting `auth.py`, `integrations.py` and `permits/helpers.py` removed the large loop; what remains joins `outbox` with `webhooks` and `payments.stripe_routes` with `payments`, and a few would loop through a package's `__init__`. The imports inside functions that those splits freed still need moving.
 - [ ] Give each feature a small public interface. Private functions are now imported across modules 422 times. Rename the shared ones without the underscore.
 - [ ] Separate three layers in new and refactored code: routes (request and permission), services (rules and transactions), queries (SQL). Start with permits and payments.
-- [ ] Have AI tools call the same services as the screens. The five `exec_*.py` files contain about 39 lines with their own `INSERT`, `UPDATE` or `DELETE`, so a rule added to a screen can be missed there.
+- [ ] Have AI tools call the same services as the screens. The assistant's `*_tools.py` files contain about 39 lines with their own `INSERT`, `UPDATE` or `DELETE`, so a rule added to a screen can be missed there.
 - [ ] Remove the lookups that appear to exist only so tests can replace functions: `_pkg_fn` (`ai_assistant/routes.py:108`) and the Stripe wrappers (`payments/stripe_routes.py:46`). Pass the client in, or patch it where it is used.
 
 ### Functions to split
@@ -144,10 +144,10 @@ Do this before the large refactors, so that finished work stays finished.
 - [x] `payments/bills.py` (1,664) into bills, imports, late fees and refunds.
 - [x] `integrations.py` (1,376): separate email sending from provider settings.
 - [x] Rename `calendar_mod.py`, and move it, `calendar_programs.py` and the `spots_*.py` files into a `calendar` package. Named `city_calendar`, so it cannot be mistaken for the standard library module.
-- [ ] Split files named for two things: `permits/imports_and_contractors.py`, `agendas/packets_and_comments.py`, `permits/fees_and_renewals.py`, `payments/pdf_and_reconciliation.py`, `backup/offsite_and_demo.py`.
-- [ ] Merge `ai_tools_ext/` into `ai_assistant/`, and name tool files for their subject instead of `exec_*`.
+- [x] Split files named for two things: `permits/imports_and_contractors.py`, `agendas/packets_and_comments.py`, `permits/fees_and_renewals.py`, `payments/pdf_and_reconciliation.py`, `backup/offsite_and_demo.py`. Done; `speakers_and_board.py` is now `live_meeting.py` and `workflow_and_inspections.py` was split too.
+- [x] Merge `ai_tools_ext/` into `ai_assistant/`, and name tool files for their subject instead of `exec_*`.
 - [x] Move `slugify` out of `blog_utils.py`. 28 modules import that file, so it is no longer about the blog.
-- [ ] Group the six `pdf_*.py` files in a `pdf` package.
+- [x] Group the six `pdf_*.py` files in a `pdf` package. There were eight by the time they moved.
 
 ### Data and database
 

@@ -18,7 +18,7 @@ from types import SimpleNamespace
 
 
 def test_the_first_notice_is_sent_even_right_after_the_server_started(monkeypatch):
-    from app.agendas import speakers_and_board as speakers
+    from app.agendas import live_meeting as speakers
 
     uptime = [10.0]
     monkeypatch.setattr(speakers, "time", SimpleNamespace(monotonic=lambda: uptime[0]))

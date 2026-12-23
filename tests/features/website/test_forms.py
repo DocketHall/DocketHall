@@ -91,18 +91,19 @@ def test_form_forward_emails_on_submit(admin_client, monkeypatch):
 
         # Verify AI list_forms + update_form tools work together
         from app.ai_assistant import _execute_tool
-        from app.ai_tools_ext import execute_ext_tool
+        from app.ai_assistant.executor import run_table_tool
         from app.db import pool
 
         staff_user = {"id": 1, "username": "admin", "role": "admin", "permissions": []}
         listed, _ = _execute_tool("list_forms", {"query": "Planner Consultation Test"}, staff_user)
         assert listed["ok"] and any(f["id"] == fid for f in listed["forms"])
         with pool.connection() as conn:
-            updated, act = execute_ext_tool(
+            updated, act = run_table_tool(
                 conn,
                 "update_form",
                 {"form_id": fid, "description": "First 60 minutes per property per year are free."},
                 staff_user,
+                staff_user["username"],
             )
             assert updated["ok"] and updated["form_id"] == fid
             assert act["route"] == "/app/forms-manage"

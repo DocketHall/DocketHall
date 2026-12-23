@@ -27,7 +27,7 @@ from ..auth.config import require_not_demo_mode
 from ..civic_time import city_today
 from ..csv_utils import safe_csv_writer
 from ..db import pool
-from ..pdf_ua import data_table_html, esc, render_pdf_ua
+from ..pdf.ua import data_table_html, esc, render_pdf_ua
 from .common import _ACCOUNT_COLS, _SETTINGS_COLS, _require_utilities_staff, _row_to_account, _row_to_settings
 
 

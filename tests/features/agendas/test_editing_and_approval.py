@@ -472,7 +472,7 @@ class EditingAndApprovalTests(unittest.TestCase):
             pass
         from app.agendas import helpers as ag_helpers
         from app.agendas import items as ag_items
-        from app.ai_assistant.exec_agendas_cms import execute_agendas_cms_tool
+        from app.ai_assistant.executor import run_table_tool
         from fastapi import HTTPException
 
         custom_cats = [
@@ -531,11 +531,11 @@ class EditingAndApprovalTests(unittest.TestCase):
             self.assertEqual(c5.exception.status_code, 400)
 
         # AI add_agenda_item and update_agenda_item also block custom warn_on_leave category
-        r_add, _ = execute_agendas_cms_tool(conn, "add_agenda_item", {"agenda_id": 1, "title": "Late Item"}, staff, "clerk")
+        r_add, _ = run_table_tool(conn, "add_agenda_item", {"agenda_id": 1, "title": "Late Item"}, staff, "clerk")
         self.assertFalse(r_add["ok"])
         self.assertIn("finalized", r_add["error"].lower())
 
-        r_upd, _ = execute_agendas_cms_tool(conn, "update_agenda_item", {"agenda_id": 1, "item_id": 10, "title": "Edited"}, staff, "clerk")
+        r_upd, _ = run_table_tool(conn, "update_agenda_item", {"agenda_id": 1, "item_id": 10, "title": "Edited"}, staff, "clerk")
         self.assertFalse(r_upd["ok"])
         self.assertIn("finalized", r_upd["error"].lower())
 

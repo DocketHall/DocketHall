@@ -16,7 +16,7 @@
 """Layout-aware PDF parser, local OCR fallback, & multi-city legal tree splitter."""
 from __future__ import annotations
 
-from ..pdf_check_worker import (
+from ..pdf.check_worker import (
     format_page_list,
 )
 from .ocr_and_clean import (
