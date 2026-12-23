@@ -142,11 +142,11 @@ class FeesTests(unittest.TestCase):
         # Concurrent renewal does not send duplicate email when ON CONFLICT returns None
         class _RenewalRaceConn(_FakeConnBase):
             def execute(self, q, params=None):
-                qs = str(q)
+                qs = q if isinstance(q, str) else q.as_string(None)
                 res = MagicMock()
                 if "to_regclass" in qs:
                     res.fetchone.return_value = ("municipal_bills",)
-                elif "ON CONFLICT (reference_number) DO NOTHING RETURNING id" in qs:
+                elif 'ON CONFLICT ("reference_number") DO NOTHING RETURNING id' in qs:
                     res.fetchone.return_value = None
                 return res
 
