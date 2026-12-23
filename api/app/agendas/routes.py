@@ -297,6 +297,14 @@ def get_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):
     return agenda
 
 
+def _loaded_agenda(conn, agenda_id: int) -> dict:
+    """An agenda the caller's transaction has already found and locked."""
+    agenda = load_agenda(conn, agenda_id)
+    if agenda is None:
+        raise HTTPException(status_code=404, detail="Agenda not found")
+    return agenda
+
+
 def finalize_agenda(
     conn, agenda_id: int, user: dict, *, status: str | None = None, require_descriptions: bool = True
 ) -> tuple[dict, bool]:
@@ -316,7 +324,7 @@ def finalize_agenda(
     ]
     prev_status = prev["status"] or ""
     if prev["finalized_at"] is not None or prev_status.lower().startswith("finalized"):
-        return load_agenda(conn, agenda_id), False
+        return _loaded_agenda(conn, agenda_id), False
     if require_descriptions:
         require_image_descriptions(conn, agenda_id)
         require_media_accessibility(conn, agenda_id)
@@ -327,7 +335,7 @@ def finalize_agenda(
         (next_status, agenda_id),
     )
     log_agenda_event(conn, agenda_id, f"moved to {next_status}", user["username"])
-    loaded = load_agenda(conn, agenda_id)
+    loaded = _loaded_agenda(conn, agenda_id)
     record_audit(
         user["username"], "agenda.finalized", "agendas", agenda_id, f"Finalized agenda '{loaded['title']}'", conn=conn
     )
@@ -374,7 +382,7 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
             raise HTTPException(status_code=404, detail="Agenda not found")
         prev_status, prev_finalized_at, prev_minutes_status = prev["status"], prev["finalized_at"], prev["minutes_status"]
 
-        prefs = load_preferences(conn) if (body.body is not None or body.status is not None) else None
+        prefs = load_preferences(conn) if (body.body is not None or body.status is not None) else {}
         # An agenda may keep a body that has since been removed from the preferences.
         if body.body is not None and body.body.strip() != prev["body"] and body.body.strip() not in prefs["bodies"]:
             raise HTTPException(
@@ -416,7 +424,7 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
             captions_confirmed = False
         set_sched_pub = body.scheduled_publish_at is not None
         sched_pub_dt = None
-        if set_sched_pub and body.scheduled_publish_at.strip():
+        if body.scheduled_publish_at is not None and body.scheduled_publish_at.strip():
             try:
                 sched_pub_dt = datetime.fromisoformat(body.scheduled_publish_at.strip().replace("Z", "+00:00"))
                 if sched_pub_dt.tzinfo is None:
@@ -507,7 +515,7 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
         elif next_status is not None and next_status != prev_status:
             action = f"moved to {next_status}" if next_status else f"removed from {prev_status}"
             log_agenda_event(conn, agenda_id, action, user["username"])
-        loaded = load_agenda(conn, agenda_id)
+        loaded = _loaded_agenda(conn, agenda_id)
         if set_finalized:
             notify_agenda_finalized(loaded, user, request, conn=conn)
     if set_finalized:

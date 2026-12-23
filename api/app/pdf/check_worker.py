@@ -96,7 +96,9 @@ def analyze_structure(reader: PdfReader) -> dict[str, Any]:  # noqa: C901, PLR09
         return out
     role_map = _resolve(tree.get("/RoleMap")) or {}
     try:
-        page_numbers = {page.indirect_reference.idnum: n for n, page in enumerate(reader.pages, 1)}
+        page_numbers: dict = {
+            ref.idnum: n for n, page in enumerate(reader.pages, 1) if (ref := page.indirect_reference) is not None
+        }
     except Exception:
         logger.debug("Could not number the pages", exc_info=True)
         page_numbers = {}
@@ -149,7 +151,7 @@ def analyze_structure(reader: PdfReader) -> dict[str, Any]:  # noqa: C901, PLR09
             table["rows"].append(row)
         elif role in ("TH", "TD") and row is not None:
             row["cells"] += 1
-            if role == "TH":
+            if role == "TH" and table is not None:
                 table["headers"] += 1
         if "/K" in node:
             stack.append((node.raw_get("/K") if hasattr(node, "raw_get") else node.get("/K"), table, row, page))
@@ -493,7 +495,7 @@ def inspect_pdf(
         return _encrypted_report(filename)
 
     root = _resolve(reader.trailer.get("/Root")) or {}
-    meta = reader.metadata or {}
+    meta: dict = reader.metadata or {}
     page_count = len(reader.pages)
 
     checks = _title_checks(root, meta, filename, expected_title)
@@ -729,6 +731,7 @@ def main() -> int:
     fitz.TOOLS.mupdf_display_warnings(False)
     kind, filename, note, expected_title = sys.argv[3:7]
     data = sys.stdin.buffer.read(_MAX_INPUT_BYTES)
+    result: dict[str, object]
     try:
         if kind == "office":
             result = {"report": check_office_compliance(data, filename)}

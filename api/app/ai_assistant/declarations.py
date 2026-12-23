@@ -27,7 +27,7 @@ from .action_declarations import (
 
 
 
-_TOOL_DECLARATIONS = [
+_TOOL_DECLARATIONS: list[dict] = [
     {
         "name": "create_agenda",
         "description": "Create a new meeting agenda (draft) in DocketHall.",

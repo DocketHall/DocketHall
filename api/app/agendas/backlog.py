@@ -578,7 +578,7 @@ def assign_backlog_item(
     user: dict = Depends(get_staff_user),
 ):
     with pool.connection() as conn:
-        sources = _backlog_copy_sources(conn, item_id, body.copy)
+        sources = _backlog_copy_sources(conn, item_id, body.make_copy)
         require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
     # Copy attachments without holding a database connection.
     prepared, copied_keys = (
@@ -587,7 +587,7 @@ def assign_backlog_item(
     try:
         with pool.connection() as conn, conn.transaction():
             _place_backlog_item(
-                conn, item_id, body.target_agenda_id, user, copy=body.copy, section="", prepared=prepared
+                conn, item_id, body.target_agenda_id, user, copy=body.make_copy, section="", prepared=prepared
             )
             return _load_backlog(conn)
     except Exception:

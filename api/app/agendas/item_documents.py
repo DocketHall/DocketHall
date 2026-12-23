@@ -145,7 +145,10 @@ async def upload_document(
                     ),
                 )
                 touch_agenda(conn, agenda_id)
-                return load_agenda(conn, agenda_id)
+                loaded = load_agenda(conn, agenda_id)
+                if loaded is None:
+                    raise HTTPException(status_code=404, detail="Agenda not found")
+                return loaded
 
     return await run_in_threadpool(_store_document)
 
@@ -331,7 +334,7 @@ _NOT_PASSED_RE = re.compile(
 
 def _item_did_not_pass(minutes_action: str | None, roll_call: list | None) -> bool:
     """Return True if the recorded outcome contradicts adoption. The clerk's action text wins over the tally."""
-    if (minutes_action or "").strip():
+    if minutes_action and minutes_action.strip():
         return bool(_NOT_PASSED_RE.match(minutes_action))
     votes = [str(e.get("vote") or "").lower() for e in (roll_call or []) if isinstance(e, dict)]
     ayes, nays = votes.count("aye"), votes.count("nay")
@@ -824,7 +827,7 @@ def view_document_as_pdf(agenda_id: int, doc_id: int, _: dict = Depends(get_staf
                 break
         if target_doc:
             break
-    if not target_doc:
+    if not target_doc or target_item is None:
         raise HTTPException(status_code=404, detail="Document not found")
 
     try:

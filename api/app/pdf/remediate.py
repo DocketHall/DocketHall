@@ -127,7 +127,7 @@ def _apply_ocr_text_layer(
 
     doc = fitz.open(stream=pdf_bytes, filetype="pdf")
     try:
-        for idx, page in enumerate(doc):
+        for idx, page in enumerate(doc.pages()):
             page_txt = (pages_data[idx] or "").strip() if idx < len(pages_data) else ""
             if not page_txt or len((page.get_text("text") or "").strip()) >= _MIN_SEARCHABLE_CHARS:
                 continue
@@ -206,7 +206,7 @@ def remediate_pdf_bytes(  # noqa: C901, PLR0912, PLR0915
     # Clone the whole document: append() copies pages only and would drop its tags and language
     writer = PdfWriter(clone_from=reader)
 
-    existing_meta = reader.metadata or {}
+    existing_meta: dict = reader.metadata or {}
     clean_title = (title or "").strip() or str(existing_meta.get("/Title") or "").strip() or "Municipal Document"
     clean_lang = (language or "").strip()
 
@@ -229,7 +229,7 @@ def remediate_pdf_bytes(  # noqa: C901, PLR0912, PLR0915
         actions.append('Set document language /Lang to "en-US" because the PDF did not state one. Choose a language and run this again if that is wrong.')
 
     vp = root_obj.get("/ViewerPreferences")
-    if hasattr(vp, "get_object"):
+    if vp is not None and hasattr(vp, "get_object"):
         vp = vp.get_object()
     vp_dict = vp if isinstance(vp, DictionaryObject) else DictionaryObject()
     if not vp_dict.get("/DisplayDocTitle"):
@@ -240,7 +240,7 @@ def remediate_pdf_bytes(  # noqa: C901, PLR0912, PLR0915
     raw_root = reader.trailer.get("/Root")
     has_outlines = False
     try:
-        resolved_root = raw_root.get_object() if hasattr(raw_root, "get_object") else raw_root
+        resolved_root = raw_root.get_object() if raw_root is not None and hasattr(raw_root, "get_object") else raw_root
         has_outlines = isinstance(resolved_root, dict) and ("/Outlines" in resolved_root)
     except Exception:
         logger.debug("Could not read the document outline", exc_info=True)
@@ -308,7 +308,7 @@ def source_gaps(pdf_bytes: bytes) -> list[dict[str, str]]:  # noqa: C901, PLR091
         return gaps
     root = reader.root_object
     tagged = "/StructTreeRoot" in root
-    structure = analyze_structure(reader) if tagged else {"content_refs": 0, "figures": [], "tables": []}
+    structure: dict[str, Any] = analyze_structure(reader) if tagged else {"content_refs": 0, "figures": [], "tables": []}
     tagged = tagged and bool(structure["content_refs"])
     pictures = set(image_only_pages(pdf_bytes)[0])
     for number in sorted(pictures):
@@ -458,8 +458,8 @@ def _tagged_block_html(block: dict, ctx: dict) -> str:  # noqa: C901, PLR0912, P
         level = min(6, int(role[1]) + 1)  # the page title is the only h1
         return f"<h{level}>{body}</h{level}>"
     wrappers = {"P": "p", "THead": "thead", "TBody": "tbody", "TFoot": "tfoot", "Caption": "caption", "BlockQuote": "blockquote"}
-    tag = wrappers.get(role)
-    return f"<{tag}>{body}</{tag}>" if tag else body
+    wrapper = wrappers.get(role)
+    return f"<{wrapper}>{body}</{wrapper}>" if wrapper else body
 
 
 def _tagged_body_html(pdf_bytes: bytes) -> str:

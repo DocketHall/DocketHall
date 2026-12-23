@@ -982,7 +982,7 @@ def list_permit_ai_reviews(permit_id: int, _: dict = Depends(require_permission(
         }
     comp_enabled = is_feature_enabled("ai_assistant", "permit_completeness_check")
     code_enabled = is_feature_enabled("ai_assistant", "permit_code_check")
-    key, _, _ = load_gemini_config()
+    key = load_gemini_config()[0]
     with pool.connection() as conn:
         _ensure_permit_ai_reviews_table(conn)
         last_mod = _permit_last_modified(conn, permit_id)

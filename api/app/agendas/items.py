@@ -358,7 +358,7 @@ def move_item(
 ):
     if body.target_agenda_id == agenda_id:
         raise HTTPException(status_code=400, detail="Item is already on this agenda")
-    if body.copy:
+    if body.make_copy:
         with pool.connection() as conn:
             item = conn.execute(
                 "SELECT title FROM agenda_items WHERE id = %s AND agenda_id = %s",
@@ -478,7 +478,7 @@ def move_section(  # noqa: C901, PLR0915
         raise HTTPException(status_code=400, detail="Section name is required")
     if body.target_agenda_id == agenda_id:
         raise HTTPException(status_code=400, detail="Section is already on this agenda")
-    if body.copy:
+    if body.make_copy:
         with pool.connection() as conn:
             target = conn.execute(
                 "SELECT title FROM agendas WHERE id = %s", (body.target_agenda_id,)

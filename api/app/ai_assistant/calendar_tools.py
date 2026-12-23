@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import secrets
 from datetime import date
+from typing import cast
+
 from fastapi import HTTPException
 
 from ..auth.roles import has_permission
@@ -175,7 +177,9 @@ def _create_facility(call: ToolCall) -> ToolResult:
         require_fee(dfee, "daily_fee")
         require_plain_amount(hfee, "hourly_fee")
     except HTTPException as exc:
-        return {"ok": False, "error": exc.detail[0]["msg"]}, None
+        # require_fee and require_plain_amount raise a list of field errors, not the usual string.
+        problems = cast("list[dict[str, str]]", exc.detail)
+        return {"ok": False, "error": problems[0]["msg"]}, None
     existing = conn.execute("SELECT id, name FROM reservable_facilities WHERE LOWER(name) = LOWER(%s)", (fac_name,)).fetchone()
     if existing:
         return {
