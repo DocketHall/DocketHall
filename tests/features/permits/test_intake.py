@@ -3,6 +3,7 @@
 import uuid
 
 import pytest
+from psycopg.errors import CheckViolation
 
 
 @pytest.fixture()
@@ -39,6 +40,17 @@ def _resident(client, db, *, verified):
     return me["username"], email
 
 
+def _verification(db, username, email):
+    """What the link in the email sends."""
+    from app.auth.sessions import issue_email_verification_token
+    from app.db import pool
+
+    user_id = db("SELECT id FROM users WHERE username = %s", (username,))[0][0]
+    with pool.connection() as conn:
+        body = issue_email_verification_token(conn, user_id, username, email, "http://localhost")[2]
+    return {"token": body.split("verify_email=")[1].split()[0]}
+
+
 def _mine(client):
     return {p["id"] for p in _ok(client.get("/api/permits/mine"))}
 
@@ -51,19 +63,38 @@ def test_counter_application_appears_for_the_resident_with_that_verified_address
 
 
 def test_unverified_address_gets_nothing_until_it_is_verified(admin_client, applicant_client, db):
-    from app.auth.sessions import issue_email_verification_token
-    from app.db import pool
-
     username, email = _resident(applicant_client, db, verified=False)
     permit = _apply(admin_client, admin_client, applicant_email=email)
     assert permit["id"] not in _mine(applicant_client)
     assert applicant_client.get(f"/api/permits/{permit['id']}").status_code == 403
 
-    user_id = db("SELECT id FROM users WHERE username = %s", (username,))[0][0]
-    with pool.connection() as conn:
-        body = issue_email_verification_token(conn, user_id, username, email, "http://localhost")[2]
-    token = body.split("verify_email=")[1].split()[0]
-    _ok(applicant_client.post("/api/email-verification/confirm", json={"token": token}))
+    _ok(applicant_client.post("/api/email-verification/confirm", json=_verification(db, username, email)))
+    assert permit["id"] in _mine(applicant_client)
+
+
+def test_permits_are_given_to_their_resident_while_the_module_is_off(admin_client, applicant_client, db):
+    username, email = _resident(applicant_client, db, verified=False)
+    permit = _apply(admin_client, admin_client, applicant_email=email)
+    db("UPDATE core_modules SET enabled = FALSE WHERE module_id = 'permits'")
+    _ok(applicant_client.post("/api/email-verification/confirm", json=_verification(db, username, email)))
+    assert db("SELECT applicant_username FROM permits WHERE id = %s", (permit["id"],))[0][0] == username
+
+
+def test_an_address_is_not_verified_if_its_permits_cannot_be_given(admin_client, applicant_client, db):
+    username, email = _resident(applicant_client, db, verified=False)
+    permit = _apply(admin_client, admin_client, applicant_email=email)
+    token = _verification(db, username, email)
+    verified = "SELECT email_verified FROM users WHERE username = %s"
+    audits = "SELECT count(*) FROM core_audit_log WHERE action = 'user.email_verified' AND actor_username = %s"
+    db(f"ALTER TABLE permits ADD CONSTRAINT refuse_everyone CHECK (applicant_username <> '{username}')")
+    try:
+        with pytest.raises(CheckViolation):
+            applicant_client.post("/api/email-verification/confirm", json=token)
+    finally:
+        db("ALTER TABLE permits DROP CONSTRAINT refuse_everyone")
+    assert db(verified, (username,))[0][0] is False and db(audits, (username,))[0][0] == 0
+    _ok(applicant_client.post("/api/email-verification/confirm", json=token))  # the link still works
+    assert db(verified, (username,))[0][0] is True and db(audits, (username,))[0][0] == 1
     assert permit["id"] in _mine(applicant_client)
 
 

@@ -19,6 +19,7 @@
 import os
 import time
 
+from tests.support.agendas import make_agenda
 from tests.support.payments import ok, sql
 from tests.support.platform import store, stored
 from tests.support.website import picture
@@ -55,3 +56,14 @@ def test_deleting_needs_a_recently_confirmed_password_but_looking_does_not(admin
     assert ok(admin_client.post(url, json={"grace_hours": 2, "dry_run": True}))["count"] == 1
     assert admin_client.post(url, json={"grace_hours": 2, "dry_run": False}).status_code == 403
     assert stored() == {"agendas/9999/old.txt"}
+
+
+def test_saved_agenda_pdfs_are_in_use_while_their_agenda_exists(admin_client):
+    agenda = make_agenda(admin_client)["id"]
+    kept, gone, other = (f"agendas/{part}" for part in (f"{agenda}/pdf_cache/packet_1a.pdf", "9999/pdf_cache/packet_1a.pdf", f"{agenda}/1a.pdf"))
+    for key in (kept, gone, other):
+        store(key, b"%PDF-")
+    items = ok(admin_client.get("/api/backup/storage?grace_hours=0"))["items"]
+    assert {i["key"]: (i["status"], i["references"]) for i in items if i["key"].startswith("agendas/")} == {
+        kept: ("referenced", ["Finalized agenda PDF cache"]), gone: ("orphaned", []), other: ("orphaned", []),
+    }
