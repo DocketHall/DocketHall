@@ -18,10 +18,11 @@
 
 import io
 import json
-import time
 from concurrent.futures import ThreadPoolExecutor
 
 import httpx
+
+from tests.support.waiting import blocked_sessions, wait_until
 
 ADMIN = {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
 PUBLIC = {"id": 0, "username": "public", "role": "public", "permissions": []}
@@ -82,12 +83,7 @@ def while_uncommitted(query, params, action, meanwhile=lambda: None):
         with pool.connection() as conn, conn.transaction():
             conn.execute(query, params)
             job = threads.submit(action)
-            for _ in range(60):
-                waiting = sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
-                              "AND datname = current_database()")[0][0]
-                if waiting or job.done():
-                    break
-                time.sleep(0.05)
+            wait_until(lambda: blocked_sessions() or job.done(), timeout=3, required=False)
             meanwhile()
         return job.result(timeout=15)
 

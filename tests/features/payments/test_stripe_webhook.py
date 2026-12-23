@@ -15,7 +15,6 @@
 
 """Money arriving from Stripe: what is trusted, and what each payment settles."""
 
-import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -23,6 +22,7 @@ import pytest
 from tests.support.payments import (
     deliver, event, held, make_bill, make_permit, make_registration, make_reservation, ok, sql,
 )
+from tests.support.waiting import blocked_sessions, wait_until
 
 
 @pytest.fixture(autouse=True)
@@ -106,13 +106,7 @@ def test_two_payments_at_the_same_moment_both_count(admin_client, anon_client):
             # Both deliveries start while the bill is locked, so neither can finish before the other has begun.
             conn.execute("SELECT 1 FROM municipal_bills WHERE id = %s FOR UPDATE", (bill["id"],))
             jobs = [threads.submit(deliver, anon_client, event("bill", bill["id"], c)) for c in (3000, 2000)]
-            for _ in range(100):
-                waiting = sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
-                              "AND datname = current_database()")[0]
-                if waiting == 2:
-                    break
-                time.sleep(0.05)
-            assert waiting == 2
+            wait_until(lambda: blocked_sessions() == 2, "both deliveries should wait for the bill")
         assert [j.result().status_code for j in jobs] == [200, 200]
     assert bill_state(bill) == ("partial", "$50.00")
 

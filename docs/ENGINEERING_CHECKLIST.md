@@ -204,10 +204,10 @@ Do this before the large refactors, so that finished work stays finished.
 - [ ] Add direct tests for the larger untested files. No test imports these; some may be covered through their parent page: `BlogSecondaryTabs`, `ProgramsPublicSection`, `ComplaintsSecondaryTabs`, `SpeakerSignupSection`, `FoiaRequestsTab`, `ReauthDialog`, `ActionMenu`, `rollCall.js`. **[Check]**
 - [ ] Put money, permission, tenancy and restore code first when raising coverage.
 - [ ] Add a small set of browser tests for the main money and record paths: pay a permit, pay a bill, register for a program, publish an agenda, restore a backup.
-- [ ] Remove the waits in tests (19 `time.sleep` calls), or replace them with a wait for the event.
-- [ ] Rename tests that carry audit numbers (`..._round15_endpoints`) for what they check, as `tests/README.md` asks.
-- [ ] Move backend rules out of `tests/rules/test_frontend.py`. It checks Python star imports and nginx settings.
-- [ ] Split `tests/features/permits/test_permits.py` (1,163 lines) by behavior.
+- [x] Remove the waits in tests (19 `time.sleep` calls), or replace them with a wait for the event.
+- [x] Rename tests that carry audit numbers (`..._round15_endpoints`) for what they check, as `tests/README.md` asks.
+- [x] Move backend rules out of `tests/rules/test_frontend.py`. It checks Python star imports and nginx settings.
+- [x] Split `tests/features/permits/test_permits.py` (1,163 lines) by behavior.
 - [ ] Load-test the busiest public pages and a large agenda packet, and record the results. **[Check]**
 
 ## Phase 7: Docs and housekeeping

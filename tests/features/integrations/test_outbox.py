@@ -17,13 +17,13 @@
 
 from concurrent.futures import ThreadPoolExecutor
 import threading
-import time
 
 import pytest
 
 from tests.support.integrations import audits, staff
 from tests.support.outbox import deliver, mail_settings, make_due
 from tests.support.payments import ok, sql
+from tests.support.waiting import wait_until
 
 URL = "/api/integrations/outbox"
 
@@ -223,9 +223,7 @@ def test_the_background_dispatcher_sends_what_is_saved(mail):
     queue()
     outbox.start_dispatcher()
     try:
-        deadline = time.monotonic() + 20
-        while not mail and time.monotonic() < deadline:
-            time.sleep(0.05)
+        wait_until(lambda: mail, timeout=20, required=False)
     finally:
         outbox.stop_dispatcher()
     assert len(mail) == 1

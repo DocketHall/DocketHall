@@ -1,0 +1,91 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""What happens to money Stripe has already captured: credited once, or kept for staff."""
+
+import uuid
+
+from tests.support.payments import held, make_bill, make_reservation, ok, sql, uid
+
+
+def _session() -> str:
+    return f"cs_test_{uuid.uuid4().hex}"
+
+
+def _settle(item_type, item_id, session_id, cents, currency="usd"):
+    from app.payments.stripe_routes import _settle_captured_payment
+
+    return _settle_captured_payment(item_type, item_id, session_id, cents, currency, "usd", source="in a test")
+
+
+def _reservation_status(reservation):
+    return sql("SELECT payment_status FROM facility_reservations WHERE id = %s", reservation["id"])[0]
+
+
+def test_a_session_is_credited_only_once(admin_client):
+    reservation, session = make_reservation(), _session()
+    assert _settle("reservation", reservation["id"], session, 8000) == "applied"
+    assert _settle("reservation", reservation["id"], session, 8000) == "duplicate"
+    assert _reservation_status(reservation) == "paid"
+    assert held(admin_client, session) == []
+
+
+def test_a_second_payment_for_a_paid_reservation_is_held(admin_client):
+    reservation, second = make_reservation(), _session()
+    assert _settle("reservation", reservation["id"], _session(), 8000) == "applied"
+    assert _settle("reservation", reservation["id"], second, 8000) == "unapplied"
+    [kept] = held(admin_client, second)
+    assert (kept["amount_cents"], kept["reason"]) == (8000, "reservation is paid")
+
+
+def test_too_little_for_a_reservation_is_held_and_leaves_it_owing(admin_client):
+    reservation, session = make_reservation(), _session()
+    assert _settle("reservation", reservation["id"], session, 5000) == "unapplied"
+    assert _reservation_status(reservation) == "unpaid"
+    assert held(admin_client, session)[0]["reason"] == "amount paid is less than the current fee"
+
+
+def test_money_in_another_currency_is_held(admin_client):
+    reservation, session = make_reservation(), _session()
+    assert _settle("reservation", reservation["id"], session, 8000, "eur") == "unapplied"
+    assert _reservation_status(reservation) == "unpaid"
+    assert held(admin_client, session)[0]["reason"] == "paid in EUR, but this site uses USD"
+
+
+def test_part_of_a_bill_is_recorded_as_a_transaction(admin_client):
+    bill, session = make_bill(admin_client), _session()
+    assert _settle("bill", bill["id"], session, 4000) == "applied"
+    assert sql("SELECT payment_status, amount_paid FROM municipal_bills WHERE id = %s", bill["id"]) == ("partial", "$40.00")
+    assert sql("SELECT kind, amount_cents, payment_ref FROM bill_transactions WHERE bill_id = %s", bill["id"]) == (
+        "payment", 4000, session)
+
+
+def test_paying_a_rolled_over_statement_credits_the_one_that_carries_it(admin_client):
+    account = f"ACCT-{uid()}"
+    old, new = (make_bill(admin_client, bill_type="utility", account_number=account, due_date="2099-01-01")
+                for _ in range(2))
+    sql("UPDATE municipal_bills SET payment_status = 'rolled_over' WHERE id = %s", old["id"])
+    sql("UPDATE municipal_bills SET payment_status = 'unpaid', amount_paid = '' WHERE id = %s", new["id"])
+    assert _settle("bill", old["id"], _session(), 10000) == "applied"
+    status = "SELECT payment_status FROM municipal_bills WHERE id = %s"
+    assert sql(status, old["id"]) == ("rolled_over",)
+    assert sql(status, new["id"]) == ("paid",)
+
+
+def test_money_for_something_no_longer_on_file_is_held(admin_client):
+    session = _session()
+    assert _settle("reservation", 999999999, session, 100) == "unapplied"
+    [kept] = [p for p in ok(admin_client.get("/api/payments/unapplied")) if p["session_id"] == session]
+    assert kept["reason"] == "reservation is no longer on file"

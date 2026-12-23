@@ -177,7 +177,7 @@ class DeploymentTests(unittest.TestCase):
         self.assertIn('test -s "${DEST}/backup.tar.gpg"', backup)
         self.assertIn('rm -f "${DEST}/postgres.dump" "${DEST}/storage_data.tar.gz" "${DEST}/SHA256SUMS"', backup)
 
-    def test_scripts_pass_bash_syntax_2(self) -> None:
+    def test_health_check_and_demo_reset_pass_bash_syntax(self) -> None:
         for rel in ("scripts/health-check.sh", "scripts/demo-reset.sh"):
             proc = subprocess.run(["bash", "-n", str(ROOT / rel)], capture_output=True, text=True)
             self.assertEqual(proc.returncode, 0, f"{rel} syntax error: {proc.stderr}")

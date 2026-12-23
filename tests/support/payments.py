@@ -25,6 +25,8 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
+from tests.support.waiting import blocked_sessions, wait_until
+
 WEBHOOK_SECRET = "whsec_test"
 
 
@@ -160,13 +162,7 @@ def meanwhile(change, params, request):
         with pool.connection() as conn, conn.transaction():
             conn.execute(change, params)
             job = thread.submit(request)
-            for _ in range(200):
-                blocked = sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()")
-                if blocked[0] or job.done():
-                    break
-                time.sleep(0.05)
-            else:
-                raise AssertionError("the request neither waited nor finished")
+            wait_until(lambda: blocked_sessions() or job.done(), "the request neither waited nor finished")
         return job.result()
 
 

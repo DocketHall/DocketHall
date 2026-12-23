@@ -21,6 +21,8 @@ import uuid
 
 import pytest
 
+from tests.support.waiting import blocked_sessions, wait_until
+
 
 def _ok(res, status=200):
     assert res.status_code == status, res.text
@@ -137,7 +139,6 @@ def test_feature_toggles_do_not_undo_each_other(admin_client):
 
 def test_feature_toggles_saved_at_the_same_moment_both_survive(admin_client):
     import threading
-    import time
 
     from app import registry
     from app.db import pool
@@ -156,7 +157,7 @@ def test_feature_toggles_saved_at_the_same_moment_both_survive(admin_client):
                 (a, module["id"]),
             )
             second.start()
-            time.sleep(0.5)
+            wait_until(lambda: blocked_sessions() or not second.is_alive(), "the second change neither waited nor finished")
         second.join(10)
         _ok(results[0])
         assert not registry.is_feature_enabled(module["id"], a) and not registry.is_feature_enabled(module["id"], b)

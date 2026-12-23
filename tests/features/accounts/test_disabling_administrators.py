@@ -13,10 +13,10 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-import time
 from concurrent.futures import ThreadPoolExecutor
 
 from tests.support.payments import ok, sql
+from tests.support.waiting import blocked_sessions, wait_until
 
 
 def test_administrators_disabling_each_other_wait_in_line(admin_client):
@@ -29,13 +29,8 @@ def test_administrators_disabling_each_other_wait_in_line(admin_client):
         with pool.connection() as conn, conn.transaction():
             conn.execute("SELECT 1 FROM users WHERE id = %s FOR UPDATE", (me,))
             job = threads.submit(admin_client.patch, f"/api/users/{other}", json={"is_active": False})
-            for _ in range(100):
-                waiting = sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
-                              "AND datname = current_database()")[0]
-                if waiting or job.done():
-                    break
-                time.sleep(0.05)
-            assert waiting
+            wait_until(lambda: blocked_sessions() or job.done(), required=False)
+            assert blocked_sessions()
             conn.execute("SELECT 1 FROM users WHERE id = %s FOR UPDATE NOWAIT", (other,))
         ok(job.result(timeout=15))
     assert sql("SELECT is_active FROM users WHERE id = %s", other)[0] is False
