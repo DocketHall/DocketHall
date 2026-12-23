@@ -14,7 +14,10 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
+import pytest
+
 from tests.support.agendas import make_agenda
+from tests.support.modules import leave_out, switch_off
 from tests.support.payments import ok, sql, uid
 
 
@@ -30,12 +33,14 @@ def test_an_item_whose_file_is_missing_is_not_archived(admin_client):
     assert sql("SELECT count(*) FROM repository_documents") == before
 
 
-def test_nothing_is_archived_into_switched_off_records(admin_client):
+@pytest.mark.parametrize("take_away", [switch_off, leave_out])
+def test_nothing_is_archived_into_records_that_are_off_or_gone(admin_client, monkeypatch, take_away):
     agenda = make_agenda(admin_client, "Paving contract")
     url = f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}/archive-to-records"
     before = sql("SELECT count(*) FROM repository_documents")
-    sql("UPDATE core_modules SET enabled = FALSE WHERE module_id = 'records'")
-    res = admin_client.post(url, json={"category": "Contract"})
+    with monkeypatch.context() as patch:
+        take_away(patch, "records")
+        res = admin_client.post(url, json={"category": "Contract"})
     assert (res.status_code, res.json()["detail"]) == (404, 'Module "records" is disabled')
     assert sql("SELECT count(*) FROM repository_documents") == before
     sql("UPDATE core_modules SET enabled = TRUE WHERE module_id = 'records'")

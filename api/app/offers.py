@@ -57,3 +57,38 @@ class CodeAdoption(Offer):
 
     # Updates the section, or creates it. Returns its ID and what was done.
     adopt: AdoptText
+
+
+class ArchivedFile(NamedTuple):
+    """A file already copied into storage for the record."""
+
+    title: str
+    filename: str
+    content_type: str
+    size_bytes: int
+    sha256: str
+    object_key: str
+
+
+class ArchivedRecord(NamedTuple):
+    doc_number: str
+    category: str
+    title: str
+    counterparty: str
+    effective_date: str
+    expiration_date: str
+    notes: str
+    is_public: bool
+    files: list[ArchivedFile]
+
+
+class ArchiveRecord(Protocol):
+    def __call__(self, conn: Conn, record: ArchivedRecord, *, created_by: str) -> int: ...
+
+
+@dataclass(frozen=True)
+class RecordsArchive(Offer):
+    """Keeping a document from elsewhere in the city's records."""
+
+    # Returns the new record's ID.
+    archive: ArchiveRecord
