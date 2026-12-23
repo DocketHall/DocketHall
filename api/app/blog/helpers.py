@@ -13,25 +13,18 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Municipal Blog categories, rich-text posts, custom header text, RSS feeds, and resident comment moderation."""
+"""What the blog endpoints accept, and how categories, posts and comments are shown."""
 from __future__ import annotations
 
 from datetime import date, datetime, UTC
-import re
 from typing import Annotated, Literal
 
 from fastapi import HTTPException
-from psycopg import sql
 from pydantic import BaseModel, Field
 
-from ..civic_time import CITY_TODAY_SQL
+from .queries import first_category_id as first_category_id  # The assistant imports it from here.
 from .rules import compute_post_status, effective_comment_policy, post_included_in_rss
 from ..public_names import public_author_name, public_byline
-from ..slugs import slugify
-from ..rows import Conn, returned_row
-
-_MAX_IMAGE_BYTES = 10 * 1024 * 1024
-_SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 # Up to 50 tags as a list, or one comma-separated string.
 TagsInput = (
@@ -113,36 +106,6 @@ class CommentModerateIn(BaseModel):
     status: Literal["pending", "approved", "rejected"]
 
 
-def unique_slug(conn: Conn, table: str, raw: str, fallback: str, exclude_id: int | None = None) -> str:
-    base = slugify(raw, fallback=fallback, max_len=64)
-    candidate = base
-    n = 2
-    while True:
-        if exclude_id is not None:
-            hit = conn.execute(
-                sql.SQL("SELECT 1 FROM {} WHERE slug = %s AND id <> %s").format(sql.Identifier(table)),
-                (candidate, exclude_id),
-            ).fetchone()
-        else:
-            hit = conn.execute(
-                sql.SQL("SELECT 1 FROM {} WHERE slug = %s").format(sql.Identifier(table)),
-                (candidate,),
-            ).fetchone()
-        if not hit:
-            return candidate
-        suffix = f"-{n}"
-        candidate = f"{base[: max(1, 64 - len(suffix))].rstrip('-')}{suffix}"
-        n += 1
-
-
-def first_category_id(conn: Conn) -> int:
-    """The category for a post whose author did not choose one. Makes "City News" when there are none."""
-    row = conn.execute("SELECT id FROM blog_categories ORDER BY id ASC LIMIT 1").fetchone()
-    return (row or returned_row(conn.execute(
-        "INSERT INTO blog_categories (name, slug) VALUES ('City News', 'city-news') RETURNING id"
-    )))["id"]
-
-
 def parse_publish_at(raw: str | None) -> datetime | None:
     if raw is None:
         return None
@@ -201,34 +164,6 @@ def row_to_category(r, post_count: int = 0, published_count: int = 0) -> dict:
     }
 
 
-_CAT_COLS = (
-    "id, slug, name, description, header_text, image_key, image_filename, "
-    "comment_policy, allow_subscriptions, rss_policy, show_on_home, sort_order, "
-    "is_public, created_at, updated_at"
-)
-
-_POST_JOIN_COLS = (
-    "p.id, p.category_id, p.slug, p.title, p.lead_in, p.body, p.tags, p.author_name, "
-    "p.image_key, p.image_filename, p.is_featured, p.is_published, p.publish_at, p.expires_at, "
-    "p.include_in_rss, p.comment_policy_override, p.created_by, p.created_at, p.updated_at, "
-    "c.slug AS category_slug, c.name AS category_name, c.comment_policy, c.rss_policy, c.allow_subscriptions, "
-    "c.is_public, "
-    "COALESCE(cm.approved_cnt, 0) AS approved_count, COALESCE(cm.pending_cnt, 0) AS pending_count, "
-    "p.pending_announcement, "
-    + CITY_TODAY_SQL
-    + " AS city_today, p.image_alt, p.image_decorative"
-)
-
-_POST_COMMENT_COUNTS_JOIN = (
-    "LEFT JOIN ("
-    "  SELECT post_id, "
-    "         COUNT(*) FILTER (WHERE status = 'approved') AS approved_cnt, "
-    "         COUNT(*) FILTER (WHERE status = 'pending') AS pending_cnt "
-    "  FROM blog_comments GROUP BY post_id"
-    ") cm ON cm.post_id = p.id"
-)
-
-
 def row_to_post(r, public: bool = False) -> dict:
     has_img = bool(r["image_key"])
     pub_at = r["publish_at"]
@@ -285,5 +220,3 @@ def row_to_public_comment(r) -> dict:
         "body": r["body"],
         "created_at": r["created_at"].isoformat() if r["created_at"] else None,
     }
-
-

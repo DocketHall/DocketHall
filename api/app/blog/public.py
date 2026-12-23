@@ -60,13 +60,11 @@ def _should_send_blog_comment_notification(post_id: int) -> bool:
 
 from .helpers import (
     CommentIn,
-    _CAT_COLS,
-    _POST_COMMENT_COUNTS_JOIN,
-    _POST_JOIN_COLS,
     row_to_category,
     row_to_post,
     row_to_public_comment,
 )
+from .queries import CATEGORY_COLS, COMMENT_COUNTS_JOIN, POST_COLS, PUBLIC_POSTS
 from ..rows import returned_row
 
 router = APIRouter()
@@ -99,15 +97,12 @@ def list_public_blog(
                 f" AND bp.publish_at <= now() AND (bp.expires_at IS NULL OR bp.expires_at >= {CITY_TODAY_SQL})) AS post_count "
                 "FROM blog_categories WHERE is_public = TRUE "
                 "ORDER BY sort_order ASC, name ASC"
-            ).format(sql.SQL(_CAT_COLS))
+            ).format(sql.SQL(CATEGORY_COLS))
         ).fetchall()
         categories = [row_to_category(r, post_count=int(r["post_count"] or 0), published_count=int(r["post_count"] or 0)) for r in cat_rows]
 
         clauses = [
-            sql.SQL("c.is_public = TRUE"),
-            sql.SQL("p.is_published = TRUE"),
-            sql.SQL("p.publish_at <= now()"),
-            sql.SQL(f"(p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})"),
+            sql.SQL(PUBLIC_POSTS),
         ]
         params: list = []
         if home_only:
@@ -135,15 +130,14 @@ def list_public_blog(
                 "{} "
                 "{} "
                 "ORDER BY p.is_featured DESC, p.publish_at DESC, p.id DESC LIMIT %s OFFSET %s"
-            ).format(sql.SQL(_POST_JOIN_COLS), sql.SQL(_POST_COMMENT_COUNTS_JOIN), where),
+            ).format(sql.SQL(POST_COLS), sql.SQL(COMMENT_COUNTS_JOIN), where),
             tuple(params + [safe_limit + 1, offset]),
         ).fetchall()
 
         tag_rows = conn.execute(
             "SELECT p.tags FROM blog_posts p "
             "JOIN blog_categories c ON c.id = p.category_id "
-            "WHERE c.is_public = TRUE AND p.is_published = TRUE "
-            f"AND p.publish_at <= now() AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})"
+            f"WHERE {PUBLIC_POSTS}"
         ).fetchall()
 
     posts = [row_to_post(r, public=True) for r in post_rows[:safe_limit]]
@@ -186,8 +180,8 @@ def get_public_blog_post(slug_or_id: str, request: Request, preview: int = 0):
                 "{} "
                 "WHERE {}"
             ).format(
-                sql.SQL(_POST_JOIN_COLS),
-                sql.SQL(_POST_COMMENT_COUNTS_JOIN),
+                sql.SQL(POST_COLS),
+                sql.SQL(COMMENT_COUNTS_JOIN),
                 sql.SQL("p.id = %s") if is_num else sql.SQL("p.slug = %s"),
             ),
             (int(key) if is_num else key,),
@@ -200,7 +194,7 @@ def get_public_blog_post(slug_or_id: str, request: Request, preview: int = 0):
             raise HTTPException(status_code=404, detail="Blog post not found")
 
         cat_row = conn.execute(
-            sql.SQL("SELECT {} FROM blog_categories WHERE id = %s").format(sql.SQL(_CAT_COLS)),
+            sql.SQL("SELECT {} FROM blog_categories WHERE id = %s").format(sql.SQL(CATEGORY_COLS)),
             (post_row["category_id"],),
         ).fetchone()
         comment_rows = conn.execute(
@@ -362,10 +356,7 @@ def get_blog_rss(request: Request, category: str = Query("", max_length=64)):
         city_title = load_city_title(conn)
 
         clauses = [
-            sql.SQL("c.is_public = TRUE"),
-            sql.SQL("p.is_published = TRUE"),
-            sql.SQL("p.publish_at <= now()"),
-            sql.SQL(f"(p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})"),
+            sql.SQL(PUBLIC_POSTS),
             sql.SQL("c.rss_policy <> 'exclude'"),
             sql.SQL("(c.rss_policy = 'include' OR p.include_in_rss = TRUE)"),
         ]

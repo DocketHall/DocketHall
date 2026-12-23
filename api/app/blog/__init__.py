@@ -13,15 +13,12 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Municipal Blog categories, rich-text posts, custom header text, RSS feeds, and resident comment moderation."""
-from __future__ import annotations
-
-
 """Municipal Blog package."""
 from fastapi import APIRouter
 
 from .public import router as public_router
-from .routes import router as staff_router, run_scheduled_publishing
+from .publishing import run_scheduled_publishing
+from .routes import router as staff_router
 from .schema import SCHEMA, bootstrap
 
 router = APIRouter()

@@ -13,10 +13,8 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Municipal Blog categories, rich-text posts, custom header text, RSS feeds, and resident comment moderation."""
+"""Blog tables, and an example blog for a demo."""
 from __future__ import annotations
-
-import re
 
 from psycopg.types.json import Jsonb
 
@@ -25,9 +23,6 @@ from ..auth.config import is_demo_mode
 from ..locks import AdvisoryLock
 from .. import migrations
 from ..rows import returned_row
-
-_MAX_IMAGE_BYTES = 10 * 1024 * 1024
-_SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
 SCHEMA = """
