@@ -23,6 +23,8 @@ from .paging import Limit, Offset, cut_pages
 from .audit import record_audit
 from .auth.sessions import verify_recent_reauth_for_user, issue_email_verification_token, require_authenticated
 from .auth.config import require_not_demo_mode
+from .auth.session_queries import drop_verification_tokens
+from .user_queries import drop_reset_tokens
 from .blog_utils import validate_optional_email
 from .civic_time import city_today
 from .crypto import decrypt_secret
@@ -94,8 +96,8 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
                 final_first = upd["first_name"] or ""
                 final_last = upd["last_name"] or ""
             if email_changed:
-                conn.execute("DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL", (user["id"],))
-                conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (user["id"],))
+                drop_verification_tokens(conn, user["id"])
+                drop_reset_tokens(conn, user["id"])
     except UniqueViolation as exc:
         raise HTTPException(status_code=409, detail="Email address is already in use") from exc
     record_audit(user["username"], "user.profile_updated", "users", user["id"], "Updated account profile")

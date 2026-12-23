@@ -23,7 +23,8 @@ from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from .. import audit, tenancy
+from .. import audit, tenancy, user_queries
+from ..auth import session_queries
 from ..blog_utils import validate_optional_email
 from ..crypto import encrypt_secret
 from ..db import pool
@@ -31,7 +32,6 @@ from ..env import constant_time_equal, is_managed_hosting
 from ..auth.config import (
     COOKIE_SECURE,
     SESSION_COOKIE,
-    SESSION_MAX_LIFETIME,
     SESSION_TTL,
     session_token_hash,
     is_demo_mode,
@@ -177,12 +177,7 @@ def login(body: LoginIn, request: Request, response: Response):  # noqa: C901, P
 
         if rl_on:
             rate_limit.login_tracker.clear(account, client_ip)
-        token = secrets.token_urlsafe(32)
-        conn.execute(
-            "INSERT INTO sessions (token_hash, user_id, expires_at) "
-            "VALUES (%s, %s, now() + %s)",
-            (session_token_hash(token), row["id"], SESSION_TTL),
-        )
+        token = session_queries.start_session(conn, row["id"])
         if matched_step is not None:
             conn.execute(
                 "UPDATE users SET last_login_at = now(), totp_last_step = %s WHERE id = %s",
@@ -234,7 +229,6 @@ def demo_login(body: DemoLoginIn, response: Response):
     if key not in _DEMO_ACCOUNTS:
         raise HTTPException(status_code=400, detail="Invalid demo role")
     uname, db_role, email, explicit_perms = _DEMO_ACCOUNTS[key]
-    token = secrets.token_urlsafe(32)
     with pool.connection() as conn:
         row = conn.execute("SELECT id FROM users WHERE username = %s", (uname,)).fetchone()
         if row:
@@ -250,10 +244,7 @@ def demo_login(body: DemoLoginIn, response: Response):
                 "VALUES (%s, %s, %s, %s, %s, TRUE, FALSE, now()) RETURNING id",
                 (uname, pw_hash, db_role, Jsonb(explicit_perms), email),
             ))[0]
-        conn.execute(
-            "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (%s, %s, now() + %s)",
-            (session_token_hash(token), uid, SESSION_TTL),
-        )
+        token = session_queries.start_session(conn, uid)
         audit.record_audit(uname, "auth.login", "user", str(uid), f"Demo login ({key})", conn=conn)
     response.set_cookie(
         SESSION_COOKIE, token,
@@ -345,12 +336,7 @@ def register(body: RegisterIn, response: Response, request: Request = None):  # 
                 "VALUES (%s, %s, %s, 'applicant', FALSE) RETURNING id",
                 (username, clean_email, hash_password(body.password)),
             ))
-            token = secrets.token_urlsafe(32)
-            conn.execute(
-                "INSERT INTO sessions (token_hash, user_id, expires_at) "
-                "VALUES (%s, %s, now() + %s)",
-                (session_token_hash(token), row[0], SESSION_TTL),
-            )
+            token = session_queries.start_session(conn, row[0])
             if clean_email and base_url:
                 pending_verify_email = issue_email_verification_token(conn, row[0], username, clean_email, base_url)
 
@@ -379,7 +365,7 @@ def logout(request: Request, response: Response):
             revoke_platform_token(token)
         else:
             with pool.connection() as conn:
-                conn.execute("DELETE FROM sessions WHERE token_hash = %s", (session_token_hash(token),))
+                session_queries.end_session(conn, token)
     response.delete_cookie(SESSION_COOKIE, path="/")
     return {"ok": True}
 
@@ -459,10 +445,7 @@ def reauthenticate_session(body: ReauthIn, request: Request, response: Response,
                 "UPDATE users SET totp_last_step = %s WHERE id = %s",
                 (matched_step, user["id"]),
             )
-        conn.execute(
-            "UPDATE sessions SET reauthenticated_at = now() WHERE token_hash = %s",
-            (session_token_hash(token),),
-        )
+        session_queries.mark_reauthenticated(conn, token)
     audit.record_audit(user["username"], "auth.reauth", "sessions", str(user["id"]), "Confirmed password for sensitive operation")
     return {"reauthenticated": True, "expires_in_seconds": REAUTH_TTL_SECONDS}
 
@@ -534,10 +517,7 @@ def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requi
         )
         cur_tok = request.cookies.get(SESSION_COOKIE) or ""
         if cur_tok:
-            conn.execute(
-                "DELETE FROM sessions WHERE user_id = %s AND token_hash <> %s",
-                (user["id"], session_token_hash(cur_tok)),
-            )
+            session_queries.end_other_sessions(conn, user["id"], cur_tok)
         audit.record_audit(user["username"], "auth.totp_enabled", "users", str(user["id"]), "Enabled TOTP 2FA", conn=conn)
     return {"totp_enabled": True}
 
@@ -611,11 +591,7 @@ def extend_session(request: Request, response: Response, user: dict = Depends(re
         exp_iso = datetime.fromtimestamp(int(new_ps.split(".")[2]), tz=UTC).isoformat()
         return {"ok": True, "session_expires_at": exp_iso}
     with pool.connection() as conn:
-        row = conn.execute(
-            "UPDATE sessions SET expires_at = GREATEST(expires_at, LEAST(now() + %s, created_at + %s)) "
-            "WHERE token_hash = %s AND expires_at > now() RETURNING expires_at",
-            (SESSION_TTL, SESSION_MAX_LIFETIME, session_token_hash(token)),
-        ).fetchone()
+        row = session_queries.extend_session(conn, token)
     if not row:
         raise HTTPException(status_code=401, detail="Session expired")
     response.set_cookie(
@@ -666,13 +642,9 @@ def change_password(body: ChangePasswordIn, request: Request, response: Response
             (hash_password(body.new_password), body.new_password == "admin", user["id"]),
         )
         # Rotate session token: revoke all existing sessions and issue a fresh cookie.
-        conn.execute("DELETE FROM sessions WHERE user_id = %s", (user["id"],))
-        conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (user["id"],))
-        new_token = secrets.token_urlsafe(32)
-        conn.execute(
-            "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (%s, %s, now() + %s)",
-            (session_token_hash(new_token), user["id"], SESSION_TTL),
-        )
+        user_queries.end_sessions(conn, user["id"])
+        user_queries.drop_reset_tokens(conn, user["id"])
+        new_token = session_queries.start_session(conn, user["id"])
 
         audit.record_audit(user["username"], "auth.password_changed", "user", str(user["id"]), "User changed password", conn=conn)
 
@@ -732,22 +704,13 @@ def confirm_email_verification(body: EmailVerificationConfirmIn, user: dict = De
             )
         if not cur_email or not tok_email or cur_email.lower() != tok_email.lower():
             raise HTTPException(status_code=400, detail="Email address has changed since this verification link was sent")
-        claimed = conn.execute(
-            "UPDATE email_verification_tokens SET used_at = now() "
-            "WHERE token_hash = %s AND used_at IS NULL AND expires_at > now() "
-            "RETURNING user_id",
-            (thash,),
-        ).fetchone()
-        if not claimed:
+        if not session_queries.claim_verification_token(conn, thash):
             raise HTTPException(status_code=400, detail="Invalid or expired email verification link")
         conn.execute(
             "UPDATE users SET email_verified = TRUE WHERE id = %s AND LOWER(email) = LOWER(%s)",
             (uid, tok_email),
         )
-        conn.execute(
-            "DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL",
-            (uid,),
-        )
+        session_queries.drop_verification_tokens(conn, uid)
 
         link_counter_applications(conn, user_id=uid)
 
@@ -788,16 +751,7 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
             allowed_acct, _, _ = rate_limit.rate_limiter.check("password_reset_account", f"{tenant_slug}:{uid}", 3, 3600)
             if not allowed_acct:
                 continue
-            raw_token = secrets.token_urlsafe(32)
-            conn.execute(
-                "DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL",
-                (uid,),
-            )
-            conn.execute(
-                "INSERT INTO password_reset_tokens (token_hash, user_id, email, expires_at) "
-                "VALUES (%s, %s, %s, now() + %s)",
-                (session_token_hash(raw_token), uid, uemail, PASSWORD_RESET_TTL),
-            )
+            raw_token = session_queries.new_reset_token(conn, uid, uemail, PASSWORD_RESET_TTL)
             reset_url = f"{base_url}/?reset={raw_token}"
             pending_emails.append((
                 [uemail],
@@ -848,13 +802,7 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
         if body.new_password.strip().lower() == uname.lower():
             raise HTTPException(status_code=400, detail="New password cannot be the same as your username")
         validate_password_strength(body.new_password, uname, role=role)
-        claimed = conn.execute(
-            "UPDATE password_reset_tokens SET used_at = now() "
-            "WHERE token_hash = %s AND used_at IS NULL AND expires_at > now() "
-            "RETURNING user_id",
-            (thash,),
-        ).fetchone()
-        if not claimed:
+        if not session_queries.claim_reset_token(conn, thash):
             raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
         verified_via_reset = bool(cur_email)
         conn.execute(
@@ -864,8 +812,8 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
             (hash_password(body.new_password), body.new_password == "admin", verified_via_reset, uid),
         )
         if verified_via_reset:
-            conn.execute("DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL", (uid,))
-        conn.execute("DELETE FROM sessions WHERE user_id = %s", (uid,))
+            session_queries.drop_verification_tokens(conn, uid)
+        user_queries.end_sessions(conn, uid)
 
     audit.record_audit(uname, "user.password_reset", "user", str(uid), "Completed self-service password reset")
     return {"ok": True, "username": uname}

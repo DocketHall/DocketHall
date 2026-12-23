@@ -24,7 +24,11 @@ from pydantic import BaseModel, Field
 from psycopg.types.json import Jsonb
 
 from ..env import settings as env_settings
-from ..audit import record_audit
+from ..audit import delete_old_entries, record_audit
+from ..complaints.retention import delete_old_complaints
+from ..integration_queries import save_provider
+from ..record_queries import delete_old_requests
+from ..site_settings.queries import record_backup_time
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_infra_admin, require_recent_reauth
 from ..crypto import decrypt_secret, encrypt_secret
@@ -260,17 +264,30 @@ def update_backup_policy(
             "retention_audit_years": body.retention_audit_years,
         }
         next_cfg.pop("has_s3_secret", None)
-        conn.execute(
-            "INSERT INTO core_integrations (provider, enabled, api_key, config, updated_by, updated_at) "
-            "VALUES ('offsite_backup_policy', %s, %s, %s, %s, now()) "
-            "ON CONFLICT (provider) DO UPDATE SET "
-            "enabled = EXCLUDED.enabled, api_key = EXCLUDED.api_key, config = EXCLUDED.config, "
-            "updated_by = EXCLUDED.updated_by, updated_at = now()",
-            (bool(next_cfg["enabled"]), encrypt_secret(next_secret), Jsonb(next_cfg), user["username"]),
-        )
+        save_provider(conn, "offsite_backup_policy", {
+            "enabled": bool(next_cfg["enabled"]),
+            "api_key": encrypt_secret(next_secret),
+            "config": Jsonb(next_cfg),
+            "updated_by": user["username"],
+        })
         saved_cfg, _ = load_backup_policy(conn)
     record_audit(user["username"], "backup.update_policy", "backup_policy", "offsite_backup_policy", f"Scheduled={saved_cfg['enabled']}, retention={saved_cfg['retention_enabled']}")
     return {"policy": saved_cfg}
+
+
+def _save_policy_state(conn: Conn, cfg: dict, secret: str, actor_username: str) -> None:
+    """Save what a run learned. The switch and the key change only on the settings screen."""
+    save_provider(
+        conn,
+        "offsite_backup_policy",
+        {
+            "enabled": bool(cfg.get("enabled")),
+            "api_key": encrypt_secret(secret),
+            "config": Jsonb(cfg),
+            "updated_by": actor_username,
+        },
+        only_when_new=("enabled", "api_key", "updated_by"),
+    )
 
 
 _SCHEDULED_BACKUP_RE = re.compile(r"dockethall_backup_\d{8}_\d{6}\.zip")
@@ -347,19 +364,14 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
 
     now_iso = datetime.now(UTC).isoformat()
     with pool.connection() as conn:
-        conn.execute("UPDATE agenda_preferences SET last_backup_at = now() WHERE id = 1")
+        record_backup_time(conn)
         cur_cfg, cur_secret = load_backup_policy(conn)
         cur_cfg.pop("has_s3_secret", None)
         cur_cfg.pop("last_offsite_error", None)
         cur_cfg.pop("last_offsite_error_at", None)
         cur_cfg["last_offsite_backup_at"] = now_iso
         cur_cfg["last_offsite_key"] = obj_key
-        conn.execute(
-            "INSERT INTO core_integrations (provider, enabled, api_key, config, updated_by, updated_at) "
-            "VALUES ('offsite_backup_policy', %s, %s, %s, %s, now()) "
-            "ON CONFLICT (provider) DO UPDATE SET config = EXCLUDED.config, updated_at = now()",
-            (bool(cur_cfg.get("enabled")), encrypt_secret(cur_secret), Jsonb(cur_cfg), actor_username),
-        )
+        _save_policy_state(conn, cur_cfg, cur_secret, actor_username)
         record_backup_warning(conn, problems)
     return {
         "ran": True,
@@ -377,12 +389,7 @@ def _record_offsite_error(*, actor_username: str = "system", error_msg: str = ""
             cur_cfg.pop("has_s3_secret", None)
             cur_cfg["last_offsite_error"] = (error_msg or "Offsite backup failed")[:500]
             cur_cfg["last_offsite_error_at"] = datetime.now(UTC).isoformat()
-            conn.execute(
-                "INSERT INTO core_integrations (provider, enabled, api_key, config, updated_by, updated_at) "
-                "VALUES ('offsite_backup_policy', %s, %s, %s, %s, now()) "
-                "ON CONFLICT (provider) DO UPDATE SET config = EXCLUDED.config, updated_at = now()",
-                (bool(cur_cfg.get("enabled")), encrypt_secret(cur_secret), Jsonb(cur_cfg), actor_username),
-            )
+            _save_policy_state(conn, cur_cfg, cur_secret, actor_username)
     except Exception:
         logger.warning("Failed to persist offsite backup error", exc_info=True)
 
@@ -406,63 +413,21 @@ def run_retention_policies(actor_username: str = "system", force: bool = False) 
 
         c_yrs = int(cfg.get("retention_complaints_years") or 0)
         if c_yrs > 0 and _table_ok("complaints"):
-            conn.execute(
-                "SELECT id FROM complaints "
-                "WHERE status IN ('resolved', 'dismissed') "
-                "AND updated_at < now() - make_interval(years => %s) "
-                "FOR UPDATE",
-                (c_yrs,),
-            ).fetchall()
-            if _table_ok("complaint_documents"):
-                keys_to_remove.extend(
-                    r[0]
-                    for r in conn.execute(
-                        "SELECT cd.object_key "
-                        "FROM complaint_documents cd "
-                        "JOIN complaints c ON c.id = cd.complaint_id "
-                        "WHERE c.status IN ('resolved', 'dismissed') "
-                        "AND c.updated_at < now() - make_interval(years => %s) "
-                        "AND cd.object_key <> '' "
-                        "FOR UPDATE OF cd",
-                        (c_yrs,),
-                    ).fetchall()
-                )
-            res = conn.execute(
-                "DELETE FROM complaints "
-                "WHERE status IN ('resolved', 'dismissed') "
-                "AND updated_at < now() - make_interval(years => %s)",
-                (c_yrs,),
-            )
-            c_pruned = res.rowcount or 0
+            c_pruned, keys = delete_old_complaints(conn, c_yrs)
+            keys_to_remove.extend(keys)
 
         f_yrs = int(cfg.get("retention_foia_years") or 0)
         if f_yrs > 0 and _table_ok("public_records_requests"):
-            rows = conn.execute(
-                "DELETE FROM public_records_requests "
-                "WHERE status IN ('fulfilled', 'closed', 'denied') "
-                "AND updated_at < now() - make_interval(years => %s) "
-                "RETURNING fulfillment_object_key",
-                (f_yrs,),
-            ).fetchall()
-            f_pruned = len(rows)
-            keys_to_remove.extend(r[0] for r in rows if r[0])
+            f_pruned, keys = delete_old_requests(conn, f_yrs)
+            keys_to_remove.extend(keys)
 
         a_yrs = int(cfg.get("retention_audit_years") or 0)
         if a_yrs > 0 and _table_ok("core_audit_log"):
-            res = conn.execute(
-                "DELETE FROM core_audit_log WHERE created_at < now() - make_interval(years => %s)",
-                (a_yrs,),
-            )
-            a_pruned = res.rowcount or 0
+            a_pruned = delete_old_entries(conn, a_yrs)
 
         cfg.pop("has_s3_secret", None)
         cfg["last_retention_run_at"] = datetime.now(UTC).isoformat()
-        conn.execute(
-            "INSERT INTO core_integrations (provider, enabled, api_key, config, updated_by, updated_at) "
-            "VALUES ('offsite_backup_policy', %s, %s, %s, %s, now()) "
-            "ON CONFLICT (provider) DO UPDATE SET config = EXCLUDED.config, updated_at = now()",
-            (bool(cfg.get("enabled")), encrypt_secret(secret), Jsonb(cfg), actor_username),
-        )
+        _save_policy_state(conn, cfg, secret, actor_username)
     if keys_to_remove:
         remove_storage_objects(keys_to_remove)
     return {

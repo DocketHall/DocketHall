@@ -50,6 +50,33 @@ def insert_row(conn: Conn, table: str, values: dict, returning: str = "id") -> R
     return returned_row(conn.execute(query, tuple(p for _, params in placed for p in params)))
 
 
+def insert_row_if_new(conn: Conn, table: str, key: str, values: dict, returning: str = "id") -> Row | None:
+    """Insert unless a row already has this `key` value; then None."""
+    placed = [_placed(value) for value in values.values()]
+    query = sql.SQL("INSERT INTO {} ({}) VALUES ({}) ON CONFLICT ({}) DO NOTHING RETURNING {}").format(
+        sql.Identifier(table),
+        sql.SQL(", ").join(map(sql.Identifier, values)),
+        sql.SQL(", ").join(part for part, _ in placed),
+        sql.Identifier(key),
+        _columns(returning),
+    )
+    return conn.execute(query, tuple(p for _, params in placed for p in params)).fetchone()
+
+
+def upsert_row(conn: Conn, table: str, key: str, values: dict, *, only_when_new: tuple[str, ...] = ()) -> None:
+    """Insert the row, or change the one with this `key` value. `only_when_new` columns are not changed."""
+    placed = [_placed(value) for value in values.values()]
+    changed = [column for column in values if column != key and column not in only_when_new]
+    query = sql.SQL("INSERT INTO {} ({}) VALUES ({}) ON CONFLICT ({}) DO UPDATE SET {}").format(
+        sql.Identifier(table),
+        sql.SQL(", ").join(map(sql.Identifier, values)),
+        sql.SQL(", ").join(part for part, _ in placed),
+        sql.Identifier(key),
+        sql.SQL(", ").join(sql.SQL("{0} = EXCLUDED.{0}").format(sql.Identifier(column)) for column in changed),
+    )
+    conn.execute(query, tuple(p for _, params in placed for p in params))
+
+
 def update_row(conn: Conn, table: str, changes: dict, where: dict, returning: str = "id") -> Row | None:
     """Change the rows matching `where` (None means IS NULL) and return the first, or None.
 

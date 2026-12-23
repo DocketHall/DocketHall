@@ -41,6 +41,8 @@ from ..storage import document_bucket, document_storage
 from ..auth.sessions import require_admin, require_infra_admin, require_recent_reauth
 from ..auth.config import require_not_demo_mode
 from ..audit import record_audit
+from ..integration_queries import merge_provider_config
+from ..site_settings.queries import record_backup_time, save_preference_columns
 from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..registry import get_module_backup_tables
@@ -464,10 +466,7 @@ def update_backup_settings(body: BackupSettingsIn, admin: dict = Depends(require
     """Update the backup reminder interval in days (0 disables the reminder)."""
     require_not_demo_mode("Updating backup settings")
     with pool.connection() as conn:
-        conn.execute(
-            "UPDATE agenda_preferences SET backup_reminder_days = %s, updated_at = now() WHERE id = 1",
-            (body.reminder_days,),
-        )
+        save_preference_columns(conn, {"backup_reminder_days": body.reminder_days})
         status = load_backup_status(conn)
     record_audit(
         admin["username"],
@@ -844,12 +843,7 @@ def record_backup_warning(conn: Conn, problems: list[str]) -> None:
     text = " ".join(problems)[:1000]
     if text:
         logger.warning("Backup archive has problems: %s", text)
-    conn.execute(
-        "INSERT INTO core_integrations (provider, enabled, config, updated_at) "
-        "VALUES ('offsite_backup_policy', FALSE, %s, now()) "
-        "ON CONFLICT (provider) DO UPDATE SET config = core_integrations.config || EXCLUDED.config",
-        (Jsonb({"last_backup_warning": text}),),
-    )
+    merge_provider_config(conn, "offsite_backup_policy", {"last_backup_warning": text})
 
 
 @router.get("/export")
@@ -864,7 +858,7 @@ def export_archive(
     tmp_path = build_backup_zip(include_users=include_users, exported_by=user["username"])
 
     with pool.connection() as conn:
-        conn.execute("UPDATE agenda_preferences SET last_backup_at = now() WHERE id = 1")
+        record_backup_time(conn)
         record_backup_warning(conn, restore_problems(tmp_path))
     record_audit(user["username"], "backup.exported", "backup", "archive", "Exported full backup archive")
 

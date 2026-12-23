@@ -85,7 +85,7 @@ from ..complaints.public import (
 )
 from ..complaints.routes import update_complaint
 from ..notices import NoticeIn, NoticePatch, create_notice, update_notice
-from ..blog.helpers import PostIn, PostPatch
+from ..blog.helpers import PostIn, PostPatch, first_category_id
 from ..blog.routes import create_post, update_post
 from ..money import parse_fee_cents
 from ..payments.bills import BillPatchIn, bill_ledger_route, update_bill
@@ -738,14 +738,10 @@ def _create_blog_post(args: dict, user: dict) -> tuple[dict, dict | None]:
     title = _text(args, "title")
     require_new_title("blog_posts", title, "blog post", "update_blog_post", has_slug=True)
     with pool.connection() as conn:
-        category = conn.execute("SELECT id FROM blog_categories ORDER BY id ASC LIMIT 1").fetchone()
-        if not category:
-            category = returned_row(conn.execute(
-                "INSERT INTO blog_categories (name, slug) VALUES ('City News', 'city-news') RETURNING id"
-            ))
+        category_id = first_category_id(conn)
     row = create_post(
         PostIn(
-            category_id=category["id"],
+            category_id=category_id,
             title=title,
             lead_in=_text(args, "summary"),
             body=format_blog_body(_text(args, "body")),

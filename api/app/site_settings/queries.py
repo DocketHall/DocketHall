@@ -123,3 +123,7 @@ def save_preference_columns(conn: Conn, updates: dict) -> None:
             sql.SQL("UPDATE agenda_preferences SET {}, updated_at = now() WHERE id = 1").format(assignments),
             tuple(updates.values()),
         )
+
+
+def record_backup_time(conn: Conn) -> None:
+    conn.execute("UPDATE agenda_preferences SET last_backup_at = now() WHERE id = 1")

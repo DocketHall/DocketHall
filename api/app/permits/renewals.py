@@ -27,6 +27,7 @@ from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode, is_demo_mode
 from ..auth.sessions import require_permission
 from ..db import pool
+from ..payments.bill_queries import insert_bill_if_new
 from ..mail import send_direct_email, send_notification_email
 from ..registry import is_module_enabled, permit_types_sold_by_modules
 from .sold_permits import refuse_if_sold_by_spot
@@ -396,26 +397,19 @@ def run_recurring_renewals(
                 skipped_existing += 1
                 continue
             if bills_ok:
-                inserted = conn.execute(
-                    "INSERT INTO municipal_bills "
-                    "(reference_number, bill_type, account_number, payer_name, payer_email, "
-                    " service_address, description, amount_due_cents, due_date, created_by) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                    "ON CONFLICT (reference_number) DO NOTHING RETURNING id",
-                    (
-                        it["bill_reference"],
-                        it["bill_type"],
-                        it["reference"],
-                        it["entity_name"],
-                        it["email"],
-                        it["address"],
-                        it["description"],
-                        # What checkout would charge for this fee text; no amount when it names none.
-                        parse_fee_cents(amt) or None,
-                        it["expires_at"],
-                        actor_username,
-                    ),
-                ).fetchone()
+                inserted = insert_bill_if_new(conn, {
+                    "reference_number": it["bill_reference"],
+                    "bill_type": it["bill_type"],
+                    "account_number": it["reference"],
+                    "payer_name": it["entity_name"],
+                    "payer_email": it["email"],
+                    "service_address": it["address"],
+                    "description": it["description"],
+                    # What checkout would charge for this fee text; no amount when it names none.
+                    "amount_due_cents": parse_fee_cents(amt) or None,
+                    "due_date": it["expires_at"],
+                    "created_by": actor_username,
+                })
                 if not inserted:
                     skipped_existing += 1
                     continue

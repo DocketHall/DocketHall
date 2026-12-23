@@ -30,6 +30,8 @@ from pydantic import BaseModel, Field
 
 from ..agenda_pdf import render_legislative_document_pdf, render_single_document_pdf
 from ..audit import record_audit
+from ..codification.adoption import AdoptedText, adopt_into_code
+from ..record_queries import insert_record, insert_record_file
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
 from ..db import pool
@@ -381,53 +383,22 @@ def adopt_ordinance_to_code(  # noqa: C901
             raise HTTPException(status_code=400, detail="ordinance_number is required to tag City Code")
 
         eff_date = body.effective_date.strip() or (str(meeting_date) if meeting_date else "")
-        sec_title = body.section_title.strip()
-        sec_body = body.body.strip()
-        summary = body.change_summary.strip() or f"Adopted via {ord_num}"
-
-        chap = conn.execute("SELECT id FROM code_chapters WHERE id = %s", (body.chapter_id,)).fetchone()
-        if not chap:
-            raise HTTPException(status_code=404, detail="Code chapter not found")
-
-        existing = conn.execute(
-            "SELECT id, body, is_published FROM code_sections WHERE chapter_id = %s AND section_number = %s",
-            (body.chapter_id, sec_num),
-        ).fetchone()
-        if existing:
-            sec_id, prev_body, prev_published = existing["id"], existing["body"], existing["is_published"]
-            new_body = sec_body or prev_body
-            published = body.is_published if "is_published" in body.model_fields_set else prev_published
-            conn.execute(
-                "UPDATE code_sections SET title = COALESCE(NULLIF(%s, ''), title), "
-                "body = %s, ordinance_ref = %s, effective_date = %s, is_published = %s, updated_at = now() "
-                "WHERE id = %s",
-                (sec_title, new_body, ord_num, eff_date, published, sec_id),
-            )
-            conn.execute(
-                "INSERT INTO code_revisions "
-                "(section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                (sec_id, ord_num, eff_date, summary, prev_body, new_body, user["username"]),
-            )
-            action = "updated"
-        else:
-            if not sec_body:
-                raise HTTPException(status_code=400, detail="Enter the adopted code text for a new section")
-            sec_title = sec_title or (item_title or "").strip()
-            inserted = returned_row(conn.execute(
-                "INSERT INTO code_sections "
-                "(chapter_id, node_type, section_number, title, body, ordinance_ref, effective_date, is_published) "
-                "VALUES (%s, 'section', %s, %s, %s, %s, %s, %s) RETURNING id",
-                (body.chapter_id, sec_num, sec_title, sec_body, ord_num, eff_date, body.is_published),
-            ))
-            sec_id = inserted["id"]
-            conn.execute(
-                "INSERT INTO code_revisions "
-                "(section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
-                "VALUES (%s, %s, %s, %s, '', %s, %s)",
-                (sec_id, ord_num, eff_date, summary, sec_body, user["username"]),
-            )
-            action = "created"
+        sec_id, action = adopt_into_code(
+            conn,
+            AdoptedText(
+                chapter_id=body.chapter_id,
+                section_number=sec_num,
+                title=body.section_title.strip(),
+                new_title=(item_title or "").strip(),
+                body=body.body.strip(),
+                ordinance_number=ord_num,
+                effective_date=eff_date,
+                change_summary=body.change_summary.strip() or f"Adopted via {ord_num}",
+                is_published=body.is_published if "is_published" in body.model_fields_set else None,
+                publish_new=body.is_published,
+            ),
+            edited_by=user["username"],
+        )
 
         # Approved minutes are the official record, so codifying must not change them.
         if minutes_status != "approved":
@@ -538,32 +509,30 @@ def archive_agenda_item_to_records(
 
         copied = len(copied_files)
         with pool.connection() as conn:
-            rec = returned_row(conn.execute(
-                "INSERT INTO repository_documents "
-                "(doc_number, category, title, counterparty, effective_date, expiration_date, "
-                " status, notes, is_public, created_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, 'active', %s, %s, %s) RETURNING id",
-                (
-                    rec_doc_num,
-                    rec_cat,
-                    rec_title,
-                    body.counterparty.strip(),
-                    eff_date,
-                    body.expiration_date.strip(),
-                    notes,
-                    body.is_public,
-                    user["username"],
-                ),
-            ))
-            rec_id = rec["id"]
+            rec_id = insert_record(conn, {
+                "doc_number": rec_doc_num,
+                "category": rec_cat,
+                "title": rec_title,
+                "counterparty": body.counterparty.strip(),
+                "effective_date": eff_date,
+                "expiration_date": body.expiration_date.strip(),
+                "status": "active",
+                "notes": notes,
+                "is_public": body.is_public,
+                "created_by": user["username"],
+            })
 
             for d_title, fname, file_ctype, size_bytes, file_sha, dest_key in copied_files:
-                conn.execute(
-                    "INSERT INTO repository_files "
-                    "(document_id, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-                    (rec_id, d_title, fname, file_ctype, size_bytes, file_sha, dest_key, user["username"]),
-                )
+                insert_record_file(conn, {
+                    "document_id": rec_id,
+                    "title": d_title,
+                    "filename": fname,
+                    "content_type": file_ctype,
+                    "size_bytes": size_bytes,
+                    "sha256": file_sha,
+                    "object_key": dest_key,
+                    "uploaded_by": user["username"],
+                })
 
             log_agenda_event(
                 conn,

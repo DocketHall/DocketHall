@@ -93,3 +93,10 @@ def record_audit(
                 c.execute(sql_stmt, params)
     except Exception:
         logger.warning("audit insert failed", exc_info=True)
+
+
+def delete_old_entries(conn: Conn, years: int) -> int:
+    """Delete entries older than the city's retention period. Returns how many."""
+    return conn.execute(
+        "DELETE FROM core_audit_log WHERE created_at < now() - make_interval(years => %s)", (years,)
+    ).rowcount or 0

@@ -38,6 +38,7 @@ from ..crypto import decrypt_config_secrets, decrypt_secret
 from ..db import pool
 from ..env import read_env_or_file
 from ..payments import _BILL_COLS, render_utility_statement_pdf, row_to_bill
+from ..payments.bill_queries import claim_for_mailing, mark_mailed, mark_mailing_failed, record_mail_progress
 from ..tenancy import is_multi_tenant
 from .common import require_utilities_staff
 from ..rows import Conn
@@ -298,13 +299,7 @@ def mail_utility_batch(
             remaining_count += 1
             continue
         with pool.connection() as conn, conn.transaction():
-            claimed = conn.execute(
-                "UPDATE municipal_bills SET mail_provider = %s, mail_status = 'sending', updated_at = now() "
-                "WHERE id = %s AND COALESCE(mail_job_id, '') = '' "
-                "AND COALESCE(mail_status, '') NOT IN ('sending', 'mailed', 'in_transit', 'delivered') "
-                "RETURNING id",
-                (vendor, b["id"]),
-            ).fetchone()
+            claimed = claim_for_mailing(conn, b["id"], vendor)
         if not claimed:
             skipped_count += 1
             continue
@@ -320,20 +315,13 @@ def mail_utility_batch(
                 b["reference_number"],
             )
             with pool.connection() as conn, conn.transaction():
-                conn.execute(
-                    "UPDATE municipal_bills SET mail_provider = %s, mail_job_id = %s, "
-                    "mail_status = 'mailed', mailed_at = now(), updated_at = now() WHERE id = %s",
-                    (vendor, job_id, b["id"]),
-                )
+                mark_mailed(conn, b["id"], vendor, job_id)
             sent_count += 1
         except Exception:
             logger.warning("Print & Mail dispatch failed for bill %s", b["reference_number"], exc_info=True)
             failed_count += 1
             with pool.connection() as conn, conn.transaction():
-                conn.execute(
-                    "UPDATE municipal_bills SET mail_provider = %s, mail_status = 'failed', updated_at = now() WHERE id = %s",
-                    (vendor, b["id"]),
-                )
+                mark_mailing_failed(conn, b["id"], vendor)
             errors.append({"reference_number": b["reference_number"], "error": "Print & Mail dispatch failed; check server logs"})
 
     record_audit(
@@ -471,12 +459,7 @@ async def print_mail_webhook(request: Request):  # noqa: C901, PLR0915
             new_status = "failed"
 
         with pool.connection() as conn:
-            row = conn.execute(
-                "UPDATE municipal_bills SET mail_status = %s, updated_at = now() "
-                "WHERE mail_job_id = %s AND COALESCE(mail_status, '') NOT IN ('delivered', 'returned') "
-                "RETURNING id",
-                (new_status, job_id),
-            ).fetchone()
-        return {"ok": True, "updated": bool(row), "mail_status": new_status}
+            updated = record_mail_progress(conn, job_id, new_status)
+        return {"ok": True, "updated": updated, "mail_status": new_status}
 
     return await run_in_threadpool(_process_webhook)

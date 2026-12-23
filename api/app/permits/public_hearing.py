@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 
 from ..audit import record_audit
+from ..agendas.queries import add_backlog_item
 from ..auth.roles import has_permission
 from ..auth.sessions import require_permission
 from ..civic_time import city_today
@@ -28,7 +29,6 @@ from ..db import pool
 from ..registry import is_module_enabled
 from .loading import get_permit_or_404
 from ..pdf.ua import data_table_html, esc, render_pdf_ua
-from ..rows import returned_row
 
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -119,16 +119,17 @@ def push_permit_to_agenda_backlog(
         target_date = pd.get("council_hearing_date") or pd.get("public_hearing_date") or pd.get("planning_commission_date") or None
         target_body = "City Council" if pd.get("council_hearing_date") else "Planning Commission"
         try:
-            row = returned_row(conn.execute(
-                "INSERT INTO agenda_items (agenda_id, position, title, description, section, target_body, target_date) "
-                "VALUES (NULL, COALESCE((SELECT MAX(position) FROM agenda_items WHERE agenda_id IS NULL), 0) + 1, %s, %s, 'Public Hearings', %s, %s) "
-                "RETURNING id",
-                (title, "\n".join(desc_parts), target_body, target_date),
-            ))
+            backlog_id = add_backlog_item(conn, {
+                "title": title,
+                "description": "\n".join(desc_parts),
+                "section": "Public Hearings",
+                "target_body": target_body,
+                "target_date": target_date,
+            })
         except Exception as exc:
             logger.warning("Agenda backlog unavailable when pushing permit %s", permit_id, exc_info=True)
             raise HTTPException(status_code=400, detail="Agenda backlog unavailable") from exc
-        pd["agenda_backlog_id"] = row["id"]
+        pd["agenda_backlog_id"] = backlog_id
         conn.execute(
             "UPDATE permits SET planning_data = %s::jsonb, updated_at = now() WHERE id = %s",
             (json.dumps(pd), permit_id),
@@ -136,14 +137,14 @@ def push_permit_to_agenda_backlog(
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
             "VALUES (%s, 'Pushed to Agenda Backlog', %s, %s)",
-            (permit_id, user["username"], f"Backlog item #{row['id']} ({target_body})"),
+            (permit_id, user["username"], f"Backlog item #{backlog_id} ({target_body})"),
         )
         record_audit(
             user["username"],
             "permits.pushed_to_agenda",
             "permits",
             str(permit_id),
-            f"Backlog item #{row['id']} ({target_body})",
+            f"Backlog item #{backlog_id} ({target_body})",
             conn=conn,
         )
         return get_permit_or_404(conn, permit_id, include_internal=True)

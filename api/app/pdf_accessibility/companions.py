@@ -1804,3 +1804,12 @@ def remediation_request_items(cur: Cursor) -> list[dict]:
             "created_at": created_at.isoformat() if created_at else "",
         })
     return items
+
+
+def forget_originals(conn: Conn, source_type: str, source_ids: list[int]) -> list[str]:
+    """Forget the kept earlier versions of deleted files and return their storage keys."""
+    rows = conn.execute(
+        "DELETE FROM pdf_original_versions WHERE source_type = %s AND source_id = ANY(%s) RETURNING object_key",
+        (source_type, source_ids),
+    ).fetchall()
+    return [r["object_key"] for r in rows]
