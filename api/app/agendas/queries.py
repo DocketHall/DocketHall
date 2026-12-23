@@ -144,20 +144,26 @@ def insert_template(conn: Conn, *, name: str, body: str, meeting_time: str, item
 def agenda_items(conn: Conn, agenda_id: int) -> list[Row]:
     """What staff typed about each item, in the order of the meeting."""
     return conn.execute(
-        "SELECT id, position, title, description, section, presenter, recommended_motion, fiscal_impact, source_item_id "
+        "SELECT id, position, title, description, section, presenter, recommended_motion, fiscal_impact "
         "FROM agenda_items WHERE agenda_id = %s ORDER BY position, id",
         (agenda_id,),
     ).fetchall()
 
 
 def item_is_elsewhere(conn: Conn, agenda_id: int, item: Row) -> bool:
-    """Whether the backlog or another agenda has the item's source, one made from it, or one with the same text."""
+    """Whether the backlog or another agenda has the same item, so that nothing is lost with this one.
+
+    An item with files is never a copy. Nor is a to-do made from an item: it only follows it up.
+    """
     return conn.execute(
         "SELECT 1 FROM agenda_items "
-        "WHERE (agenda_id IS NULL OR agenda_id <> %s) "
-        "  AND (id = %s OR source_item_id = %s "
-        "       OR (lower(trim(title)) = lower(trim(%s)) AND trim(description) = trim(%s))) LIMIT 1",
-        (agenda_id, item["source_item_id"], item["id"], item["title"], item["description"]),
+        "WHERE (agenda_id IS NULL OR agenda_id <> %(agenda_id)s) "
+        "  AND lower(trim(title)) = lower(trim(%(title)s)) AND trim(description) = trim(%(description)s) "
+        "  AND trim(presenter) = trim(%(presenter)s) AND trim(recommended_motion) = trim(%(recommended_motion)s) "
+        "  AND trim(fiscal_impact) = trim(%(fiscal_impact)s) "
+        "  AND NOT EXISTS (SELECT 1 FROM agenda_documents WHERE agenda_item_id = %(id)s) LIMIT 1",
+        {**{column: item[column] for column in ("id", "title", "description", "presenter", "recommended_motion", "fiscal_impact")},
+         "agenda_id": agenda_id},
     ).fetchone() is not None
 
 
@@ -174,11 +180,6 @@ def move_item_to_folder(conn: Conn, item_id: int, *, position: int, folder: str,
         "WHERE id = %s",
         (position, folder, target_body, item_id),
     )
-
-
-def document_object_keys(conn: Conn, item_ids: list[int]) -> list[str]:
-    rows = conn.execute("SELECT object_key FROM agenda_documents WHERE agenda_item_id = ANY(%s)", (item_ids,)).fetchall()
-    return [r["object_key"] for r in rows]
 
 
 def insert_item(conn: Conn, values: dict) -> int:

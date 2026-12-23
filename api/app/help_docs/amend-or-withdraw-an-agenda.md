@@ -45,7 +45,7 @@ To withdraw the agenda for a cancelled meeting (administrator):
 
 ## How to undo it
 
-Change the text back, or finalize the agenda again. A deleted agenda cannot be restored; its items that exist nowhere else are kept in the backlog.
+Change the text back, or finalize the agenda again. A deleted agenda cannot be restored; its items are kept in the backlog, except those without files that are also, unchanged, in the backlog or on another agenda.
 
 ## If something goes wrong
 
