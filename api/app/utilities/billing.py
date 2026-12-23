@@ -90,6 +90,9 @@ def _customer(body: GenerateBillIn, account: dict | None, settings: dict) -> _Cu
     )
     if not customer.account_number or not customer.name:
         raise HTTPException(status_code=400, detail="account_number and customer_name are required")
+    if account and customer.account_number != account["account_number"].strip().upper():
+        # The statement closes the open bills of its account number, but carries the balance of the chosen account.
+        raise HTTPException(status_code=400, detail="account_number is not the number of the chosen account")
     return customer
 
 
