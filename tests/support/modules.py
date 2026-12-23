@@ -21,6 +21,7 @@ from contextlib import contextmanager
 import sys
 
 from tests.support.paths import REPO
+from tests.support.payments import turn_off
 
 FOLDER = REPO / "tests" / "fixtures" / "modules"
 GARDEN_PLOTS = "app.modules.garden_plots"
@@ -51,6 +52,11 @@ def garden_plots_installed(app, monkeypatch):
         app.router.routes[:] = routes
         for name in [n for n in sys.modules if n.startswith(GARDEN_PLOTS)]:
             del sys.modules[name]
+
+
+def switch_off(_monkeypatch, module_id):
+    """The city turned the module off. Takes what ``leave_out`` takes, for tests of both."""
+    turn_off(module_id)
 
 
 def leave_out(monkeypatch, module_id):

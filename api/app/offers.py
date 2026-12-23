@@ -22,6 +22,38 @@ made of and the types they take. The module that offers it lists one in ``CivicM
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+from typing import NamedTuple, Protocol
+
+from .rows import Conn
+
 
 class Offer:
     """One kind of offer. Make each a frozen dataclass."""
+
+
+class AdoptedText(NamedTuple):
+    chapter_id: int
+    section_number: str
+    # Blank keeps the section's current title or text. A new section needs text, and may use `new_title`.
+    title: str
+    new_title: str
+    body: str
+    ordinance_number: str
+    effective_date: str
+    change_summary: str
+    # For a section that exists; None leaves it as it is.
+    is_published: bool | None
+    publish_new: bool
+
+
+class AdoptText(Protocol):
+    def __call__(self, conn: Conn, text: AdoptedText, *, edited_by: str) -> tuple[int, str]: ...
+
+
+@dataclass(frozen=True)
+class CodeAdoption(Offer):
+    """Putting adopted ordinance text into the City Code."""
+
+    # Updates the section, or creates it. Returns its ID and what was done.
+    adopt: AdoptText
