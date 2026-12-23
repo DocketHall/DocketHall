@@ -12,6 +12,6 @@
     "skipLibCheck": true,
     "types": ["vite/client"]
   },
-  "include": ["src/core/**/*.js", "src/core/**/*.jsx"],
-  "exclude": ["src/core/__tests__", "src/core/**/*.test.*"]
+  "include": ["src/**/*.js", "src/**/*.jsx"],
+  "exclude": ["src/**/__tests__", "src/**/*.test.*", "src/test"]
 }

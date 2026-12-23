@@ -18,7 +18,7 @@
 import { useEffect, useState } from 'react';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { announce } from '../../core/announce.js';
-import { postPublic } from '../postPublic.js';
+import { publicFetch } from '../../modules/records/shared/publicFetch.js';
 
 /** A job application or plan-holder registration. Kept by the tab, so it survives moving between notices. */
 export function useNoticeResponse(me) {
@@ -47,7 +47,7 @@ export function useNoticeResponse(me) {
     setRespErr(null);
     setResponding(true);
     try {
-      await postPublic(`/api/notices/public/${n.id}/respond`, { body: respForm, fallback: 'Submission failed' });
+      await publicFetch(`/api/notices/public/${n.id}/respond`, { body: respForm, fallback: 'Submission failed' });
       saveKnownContact({
         name: respForm.applicant_name,
         email: respForm.applicant_email,

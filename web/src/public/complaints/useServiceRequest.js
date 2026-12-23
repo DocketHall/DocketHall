@@ -17,7 +17,7 @@
 
 import { useEffect, useState } from 'react';
 import { loadKnownContact } from '../../core/contactPrefill.js';
-import { postPublic } from '../postPublic.js';
+
 import { publicFetch } from '../../modules/records/shared/publicFetch.js';
 
 /** A 311 service request and the status lookup. Kept by the tab, so switching views keeps what was typed. */
@@ -56,7 +56,7 @@ export function useServiceRequest(me) {
       longitude: woForm.longitude !== '' ? Number(woForm.longitude) : null,
     };
     try {
-      setWoDone(await postPublic('/api/complaints/work-orders/public', {
+      setWoDone(await publicFetch('/api/complaints/work-orders/public', {
         body: payload,
         fallback: 'Unable to submit 311 service request.',
       }));
