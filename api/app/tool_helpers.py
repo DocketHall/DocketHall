@@ -13,39 +13,23 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""AI Assistant model config, provider helpers, and Gemini tool declarations."""
+"""What modules use to write their assistant tools: reading arguments, finding records, and running what a screen runs."""
 from __future__ import annotations
 
-
-from defusedxml import ElementTree as ET
-from fastapi import HTTPException, Request
-from pydantic import BaseModel, ValidationError
-from psycopg import sql
-
-from ..rate_limit import get_client_ip, rate_limiter
-from ..slugs import slugify
-
-
-from .. import tenancy
-from ..rows import Conn, Row
 import io
 import zipfile
+from datetime import date
 
-_PUBLIC_AI_LIMITER = rate_limiter
-_PUBLIC_RATE_LOCK = rate_limiter._lock
-_PUBLIC_RATE_HITS = rate_limiter._hits
+from defusedxml import ElementTree as ET
+from fastapi import HTTPException
+from psycopg import sql
+from pydantic import BaseModel, ValidationError
 
-
-def check_public_ai_rate_limit(request: Request, limit: int = 20, window_sec: int = 300) -> None:
-    ip = get_client_ip(request)
-    slug = tenancy.get_current_tenant_slug() or "default"
-    allowed, _, retry_after = rate_limiter.check(f"{slug}:ai_public", ip, limit, window_sec)
-    if not allowed:
-        raise HTTPException(
-            status_code=429,
-            detail="Too many requests. Please wait a few minutes and try again.",
-            headers={"Retry-After": str(retry_after)},
-        )
+from .audit import record_audit
+from .db import pool
+from .rows import Conn, Row
+from .slugs import slugify
+from .tool_call import ToolAction, ToolResult
 
 
 def require_screen_limits(model: type[BaseModel], **values) -> None:
@@ -62,15 +46,6 @@ def require_text(value: str, detail: str) -> None:
     """The screens' refusal of a blank title, name or question."""
     if not value:
         raise HTTPException(status_code=400, detail=detail)
-
-
-def find_active_facility(conn: Conn, name: str) -> Row | None:
-    """Look up an active reservable facility by its exact name; a near match could book the wrong place."""
-    return conn.execute(
-        "SELECT id, name, daily_fee, hourly_fee, deposit_amount FROM reservable_facilities "
-        "WHERE is_active = TRUE AND LOWER(trim(name)) = LOWER(trim(%s)) ORDER BY id LIMIT 1",
-        (name,),
-    ).fetchone()
 
 
 def find_cms_record(conn: Conn, table: str, rec_id, title_match: str, *, has_slug: bool = True) -> Row | None:
@@ -107,13 +82,6 @@ def find_cms_record(conn: Conn, table: str, rec_id, title_match: str, *, has_slu
             if row:
                 return row
     return None
-
-
-def format_blog_body(body_txt: str) -> str:
-    txt = body_txt.strip()
-    if not txt:
-        return ""
-    return txt if txt.lstrip().startswith("<") else f"<p>{txt}</p>"
 
 
 _SEARCH_STOPWORDS = {
@@ -189,16 +157,78 @@ def extract_document_text(filename: str, content_type: str, data: bytes, max_cha
     return (text[:max_chars], len(text) > max_chars)
 
 
-__all__ = [
-    "_MAX_AI_DOCUMENT_BYTES",
-    "_PUBLIC_RATE_HITS",
-    "_PUBLIC_RATE_LOCK",
-    "_SEARCH_STOPWORDS",
-    "check_public_ai_rate_limit",
-    "extract_document_text",
-    "extract_search_terms",
-    "find_active_facility",
-    "find_cms_record",
-    "format_blog_body",
-    "read_storage_object_limited",
-]
+def text_arg(args: dict, key: str, default: str = "") -> str:
+    return str(args.get(key) or "").strip() or default
+
+
+def sent_args(args: dict, *keys: str) -> dict[str, str]:
+    """The named text arguments that were sent, including ones sent empty to clear a field."""
+    return {k: str(args[k]).strip() for k in keys if args.get(k) is not None}
+
+
+def date_arg(args: dict, key: str) -> str:
+    raw = text_arg(args, key)
+    if raw:
+        try:
+            date.fromisoformat(raw)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=f"{key} must be a valid YYYY-MM-DD date") from exc
+    return raw
+
+
+def id_by_number(table: str, column: str, number: str, label: str) -> int:
+    with pool.connection() as conn:
+        row = conn.execute(
+            sql.SQL("SELECT id FROM {} WHERE UPPER({}) = UPPER(%s)").format(sql.Identifier(table), sql.Identifier(column)),
+            (number,),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail=f"{label} {number} not found")
+    return row["id"]
+
+
+def require_new_title(table: str, title: str, kind: str, update_tool: str, *, has_slug: bool) -> None:
+    """Creating never edits or publishes something that is already there."""
+    if not title:
+        raise HTTPException(status_code=400, detail=f"A title is required for the {kind}")
+    with pool.connection() as conn:
+        found = find_cms_record(conn, table, None, title, has_slug=has_slug)
+    if found:
+        raise HTTPException(
+            status_code=409,
+            detail=f"A {kind} titled '{found['title']}' already exists (ID {found['id']}). Use {update_tool} to change or publish it.",
+        )
+
+
+def require_cms_record(table: str, rec_id, title: str, kind: str, list_tool: str, *, has_slug: bool) -> int:
+    with pool.connection() as conn:
+        found = find_cms_record(conn, table, rec_id, title, has_slug=has_slug)
+    if not found:
+        raise HTTPException(
+            status_code=404, detail=f"{kind} not found. Use {list_tool} to find its ID or exact title."
+        )
+    return found["id"]
+
+
+def rest_action(name: str, work: ToolAction) -> ToolAction:
+    """For ``AssistantTool.action``: do what a screen's request does, and report a refusal as a plain error message.
+
+    Checks, notifications and history then cannot differ between the assistant and the app. ``work`` manages its own
+    database connection, because some steps must happen after the commit.
+    """
+
+    def run(args: dict, user: dict) -> ToolResult:
+        try:
+            result, card = work(args, user)
+        except HTTPException as exc:
+            return {"ok": False, "error": str(exc.detail)}, None
+        except ValidationError as exc:
+            first = exc.errors()[0]
+            field = ".".join(str(p) for p in first.get("loc", ()))
+            return {"ok": False, "error": f"{field}: {first.get('msg', 'invalid value')}"}, None
+        if card:
+            card = {"tool": name, **card}
+            record_audit(user["username"], f"ai.{name}", "ai_tool", "", card["summary"])
+        return result, card
+
+    return run

@@ -130,6 +130,34 @@ class PerformanceReport:
 
 
 @dataclass(frozen=True)
+class NewTitle:
+    """What a tool creates must not have the title of something already in ``table``, which ``update_tool`` changes."""
+
+    table: str
+    kind: str
+    update_tool: str
+    has_slug: bool = True
+
+
+@dataclass(frozen=True)
+class RecordToChange:
+    """The record a tool changes, so that the person confirming is told its title and who can see it."""
+
+    table: str
+    id_arg: str
+    title_column: str
+    visible_column: str
+    # The argument that changes who can see it.
+    visible_arg: str
+    # Without an ID, it is found by its exact title (the ``title_match`` argument), or by its slug if it has one.
+    by_title: bool = False
+    has_slug: bool = True
+    # Or by this column, given in this argument.
+    name_column: str = ""
+    name_arg: str = ""
+
+
+@dataclass(frozen=True)
 class AssistantTool:
     """Something the AI assistant can do. A tool that changes data is always confirmed by a person first."""
 
@@ -156,6 +184,25 @@ class AssistantTool:
     unavailable: Callable[[], str | None] | None = None
     # What the person confirming is told it will do, given the arguments.
     title: Callable[[dict], str] | None = None
+    # And who will see the result, when ``publishes`` and ``changes`` do not say.
+    audience: Callable[[dict], str] | None = None
+    # Arguments that were left out, and what depends on the other arguments.
+    defaults: dict[str, Any] = field(default_factory=dict)
+    complete: Callable[[dict], dict] | None = None
+    # The argument that makes what it creates public. It stays private unless the person asked.
+    publishes: str = ""
+    new_title: NewTitle | None = None
+    changes: RecordToChange | None = None
+    # Given the arguments and the actions proposed before it ({"tool", "args"}). Returns the arguments that will run,
+    # or raises HTTPException when it cannot, so that nobody is asked to confirm it.
+    prepare: Callable[[dict, list[dict]], dict] | None = None
+    # Its own code writes the audit log entry.
+    records_own_audit: bool = False
+
+    @property
+    def flags(self) -> set[str]:
+        """The arguments that are yes or no."""
+        return {name for name, about in self.parameters["properties"].items() if about["type"] == "BOOLEAN"}
 
     @property
     def declaration(self) -> dict:

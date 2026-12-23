@@ -170,7 +170,7 @@ class DemoModeTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.agendas import preferences
-        from app.ai_assistant.agenda_tools import add_agenda_item_attachment_tool
+        from app.modules.agendas_handlers import add_agenda_item_attachment_tool
         from app.ai_assistant.executor import run_table_tool
         from app.site_settings import general, images
         from fastapi import HTTPException

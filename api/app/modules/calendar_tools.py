@@ -14,17 +14,16 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What the assistant can do with this module. The work is in ``ai_assistant/``."""
+"""What the assistant can do with this module. The work is in ``calendar_handlers.py``."""
 
-from ..ai_assistant import calendar_tools
-from ..module_parts import AssistantTool
-
+from ..module_parts import AssistantTool, RecordToChange
+from . import calendar_handlers as handlers
 
 TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_calendar_event",
         description="Add an event or meeting to the municipal calendar.",
-        handler=calendar_tools.TOOLS["create_calendar_event"],
+        handler=handlers.create_calendar_event_tool,
         permissions=("calendar.manage",),
         parameters={
             "type": "OBJECT",
@@ -39,11 +38,12 @@ TOOLS: list[AssistantTool] = [
             "required": ["title", "event_date"],
         },
         title=lambda a: f"Create calendar event '{a.get('title', '')}' on {a.get('event_date', '')}",
+        publishes="is_public",
     ),
     AssistantTool(
         name="list_calendar_events",
         description="List or search upcoming municipal calendar events.",
-        handler=calendar_tools.TOOLS["list_calendar_events"],
+        handler=handlers.list_calendar_events_tool,
         permissions=(),
         parameters={
             "type": "OBJECT",
@@ -59,7 +59,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_calendar_event",
         description="Update an existing municipal calendar event by event_id.",
-        handler=calendar_tools.TOOLS["update_calendar_event"],
+        handler=handlers.update_calendar_event_tool,
         permissions=("calendar.manage",),
         parameters={
             "type": "OBJECT",
@@ -75,11 +75,12 @@ TOOLS: list[AssistantTool] = [
             "required": ["event_id"],
         },
         title=lambda a: f"Update calendar event #{a.get('event_id', '')}",
+        changes=RecordToChange("calendar_events", "event_id", "title", "is_public", "is_public"),
     ),
     AssistantTool(
         name="delete_calendar_event",
         description="Delete a municipal calendar event by event_id.",
-        handler=calendar_tools.TOOLS["delete_calendar_event"],
+        handler=handlers.delete_calendar_event_tool,
         permissions=("calendar.manage",),
         parameters={
             "type": "OBJECT",

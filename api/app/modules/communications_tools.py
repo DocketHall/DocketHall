@@ -14,11 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What the assistant can do with this module. The work is in ``ai_assistant/``."""
+"""What the assistant can do with this module. The work is in ``communications_handlers.py``."""
 
-from ..ai_assistant import website_tools
-from ..ai_assistant.rest_actions import rest_action
-from ..module_parts import AssistantTool
+from ..module_parts import AssistantTool, NewTitle, RecordToChange
+from ..tool_helpers import rest_action
+from . import communications_handlers as handlers
 
 
 def _update_notice_title(a: dict) -> str:
@@ -45,7 +45,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_notice",
         description="Create a NEW public notice, news item, bid, or job posting. Do not use to edit or publish an existing notice; use update_notice instead.",
-        action=rest_action("create_notice"),
+        action=rest_action("create_notice", handlers.create_notice_tool),
         permissions=("notices.manage",),
         parameters={
             "type": "OBJECT",
@@ -59,11 +59,14 @@ TOOLS: list[AssistantTool] = [
             "required": ["title", "body"],
         },
         title=lambda a: f"{'Publish' if a.get('is_public') else 'Create draft'} notice '{a.get('title', '')}' ({a.get('category') or 'general'})",
+        publishes="is_public",
+        defaults={"category": "Notice"},
+        new_title=NewTitle("city_notices", "notice", "update_notice", has_slug=False),
     ),
     AssistantTool(
         name="list_notices",
         description="List or search existing City Notices, News, Bids/RFPs, and Job Postings (including drafts).",
-        handler=website_tools.TOOLS["list_notices"],
+        handler=handlers.list_notices_tool,
         permissions=("notices.manage",),
         parameters={
             "type": "OBJECT",
@@ -80,7 +83,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_notice",
         description="Update, publish, or unpublish an existing City Notice by notice_id or title_match.",
-        action=rest_action("update_notice"),
+        action=rest_action("update_notice", handlers.update_notice_tool),
         permissions=("notices.manage",),
         parameters={
             "type": "OBJECT",
@@ -95,11 +98,12 @@ TOOLS: list[AssistantTool] = [
             },
         },
         title=_update_notice_title,
+        changes=RecordToChange("city_notices", "notice_id", "title", "is_published", "is_public", by_title=True, has_slug=False),
     ),
     AssistantTool(
         name="create_blog_post",
         description="Create a NEW City Blog article (draft or published). Do not use to publish or edit an existing post; use list_blog_posts and update_blog_post instead.",
-        action=rest_action("create_blog_post"),
+        action=rest_action("create_blog_post", handlers.create_blog_post_tool),
         permissions=("blog.manage",),
         parameters={
             "type": "OBJECT",
@@ -113,11 +117,13 @@ TOOLS: list[AssistantTool] = [
         },
         features=("blog",),
         title=_create_blog_post_title,
+        publishes="is_published",
+        new_title=NewTitle("blog_posts", "blog post", "update_blog_post"),
     ),
     AssistantTool(
         name="list_blog_posts",
         description="List or search existing City Blog posts (including drafts and published articles).",
-        handler=website_tools.TOOLS["list_blog_posts"],
+        handler=handlers.list_blog_posts_tool,
         permissions=("blog.manage",),
         parameters={
             "type": "OBJECT",
@@ -135,7 +141,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_blog_post",
         description="Update, publish, or unpublish an existing City Blog post by post_id or title_match.",
-        action=rest_action("update_blog_post"),
+        action=rest_action("update_blog_post", handlers.update_blog_post_tool),
         permissions=("blog.manage",),
         parameters={
             "type": "OBJECT",
@@ -150,11 +156,12 @@ TOOLS: list[AssistantTool] = [
         },
         features=("blog",),
         title=_update_blog_post_title,
+        changes=RecordToChange("blog_posts", "post_id", "title", "is_published", "is_published", by_title=True),
     ),
     AssistantTool(
         name="update_urgent_alert",
         description="Enable, update, or clear the site-wide urgent alert banner on the public portal.",
-        handler=website_tools.TOOLS["update_urgent_alert"],
+        handler=handlers.update_urgent_alert_tool,
         permissions=("settings.manage",),
         parameters={
             "type": "OBJECT",
@@ -165,11 +172,13 @@ TOOLS: list[AssistantTool] = [
             "required": ["enabled"],
         },
         title=lambda a: f"{'Enable' if a.get('enabled') else 'Clear'} urgent alert banner" + (f": {a.get('message')}" if a.get("enabled") and a.get("message") else ""),
+        defaults={"enabled": False},
+        audience=lambda a: "Public: shown at the top of the public site." if a.get("enabled") else "Removes the alert from the public site.",
     ),
     AssistantTool(
         name="search_portal_info",
         description="Search City Info Pages, FAQs, Public Notices, Blog Posts, and Forms for answers to resident or admin questions.",
-        handler=website_tools.TOOLS["search_portal_info"],
+        handler=handlers.search_portal_info_tool,
         permissions=(),
         parameters={
             "type": "OBJECT",
@@ -184,7 +193,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_directory_entry",
         description="Add a staff member, department, or elected official to the City Directory.",
-        handler=website_tools.TOOLS["create_directory_entry"],
+        handler=handlers.create_directory_entry_tool,
         permissions=("directory.manage",),
         parameters={
             "type": "OBJECT",
@@ -200,11 +209,12 @@ TOOLS: list[AssistantTool] = [
             "required": ["name"],
         },
         title=lambda a: f"Add directory contact '{a.get('name', '')}'",
+        publishes="is_public",
     ),
     AssistantTool(
         name="create_faq",
         description="Add a Frequently Asked Question to the City Directory / FAQ section.",
-        handler=website_tools.TOOLS["create_faq"],
+        handler=handlers.create_faq_tool,
         permissions=("directory.manage",),
         parameters={
             "type": "OBJECT",
@@ -217,11 +227,13 @@ TOOLS: list[AssistantTool] = [
             "required": ["question", "answer"],
         },
         title=lambda a: f"Add FAQ: '{a.get('question', '')}'",
+        publishes="is_public",
+        defaults={"category": "General"},
     ),
     AssistantTool(
         name="create_page",
         description="Create a NEW custom City Information Page. Do not use to publish or edit an existing page; use list_pages and update_page instead.",
-        handler=website_tools.TOOLS["create_page"],
+        handler=handlers.create_page_tool,
         permissions=("pages.manage",),
         parameters={
             "type": "OBJECT",
@@ -234,11 +246,13 @@ TOOLS: list[AssistantTool] = [
             "required": ["title", "body"],
         },
         title=lambda a: f"Create info page '{a.get('title', '')}'",
+        publishes="is_public",
+        new_title=NewTitle("city_pages", "page", "update_page"),
     ),
     AssistantTool(
         name="list_pages",
         description="List or search existing City Information Pages (including unpublished drafts).",
-        handler=website_tools.TOOLS["list_pages"],
+        handler=handlers.list_pages_tool,
         permissions=("pages.manage",),
         parameters={
             "type": "OBJECT",
@@ -254,7 +268,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_page",
         description="Update, publish, or unpublish an existing City Information Page by page_id or title_match.",
-        handler=website_tools.TOOLS["update_page"],
+        handler=handlers.update_page_tool,
         permissions=("pages.manage",),
         parameters={
             "type": "OBJECT",
@@ -268,11 +282,12 @@ TOOLS: list[AssistantTool] = [
             },
         },
         title=_update_page_title,
+        changes=RecordToChange("city_pages", "page_id", "title", "is_public", "is_public", by_title=True),
     ),
     AssistantTool(
         name="search_directory",
         description="Search City Directory contacts (staff, departments, elected officials).",
-        handler=website_tools.TOOLS["search_directory"],
+        handler=handlers.search_directory_tool,
         permissions=(),
         parameters={
             "type": "OBJECT",
@@ -287,7 +302,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="list_forms",
         description="List or search published City Forms and Polls.",
-        handler=website_tools.TOOLS["list_forms"],
+        handler=handlers.list_forms_tool,
         permissions=(),
         parameters={
             "type": "OBJECT",
@@ -302,7 +317,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_directory_entry",
         description="Update a City Directory contact (staff, department, or official).",
-        handler=website_tools.TOOLS["update_directory_entry"],
+        handler=handlers.update_directory_entry_tool,
         permissions=("directory.manage",),
         parameters={
             "type": "OBJECT",
@@ -318,11 +333,12 @@ TOOLS: list[AssistantTool] = [
             },
         },
         title=lambda a: f"Update directory contact {a.get('name_match') or '#' + str(a.get('entry_id', ''))}",
+        changes=RecordToChange("city_directory_entries", "entry_id", "name", "is_public", "is_public", name_column="name", name_arg="name_match"),
     ),
     AssistantTool(
         name="list_faqs",
         description="List or search City Frequently Asked Questions.",
-        handler=website_tools.TOOLS["list_faqs"],
+        handler=handlers.list_faqs_tool,
         permissions=(),
         parameters={
             "type": "OBJECT",
@@ -338,7 +354,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_faq",
         description="Update an existing City FAQ by faq_id.",
-        handler=website_tools.TOOLS["update_faq"],
+        handler=handlers.update_faq_tool,
         permissions=("directory.manage",),
         parameters={
             "type": "OBJECT",
@@ -352,11 +368,12 @@ TOOLS: list[AssistantTool] = [
             "required": ["faq_id"],
         },
         title=lambda a: f"Update FAQ #{a.get('faq_id', '')}",
+        changes=RecordToChange("city_faqs", "faq_id", "question", "is_public", "is_public"),
     ),
     AssistantTool(
         name="list_form_submissions",
         description="List citizen submissions for a City Form or Poll.",
-        handler=website_tools.TOOLS["list_form_submissions"],
+        handler=handlers.list_form_submissions_tool,
         permissions=("forms.manage",),
         parameters={
             "type": "OBJECT",
@@ -371,7 +388,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_form",
         description="Update an existing City Form or Poll (title, description, fields, forward_emails, visibility). Call list_forms first to inspect current fields before modifying.",
-        handler=website_tools.TOOLS["update_form"],
+        handler=handlers.update_form_tool,
         permissions=("forms.manage",),
         parameters={
             "type": "OBJECT",
@@ -388,5 +405,7 @@ TOOLS: list[AssistantTool] = [
             },
         },
         title=lambda a: f"Update form {a.get('slug') or '#' + str(a.get('form_id', ''))}",
+        changes=RecordToChange("city_forms", "form_id", "title", "is_public", "is_public", name_column="slug", name_arg="slug"),
+        records_own_audit=True,
     ),
 ]

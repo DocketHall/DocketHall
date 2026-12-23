@@ -22,7 +22,7 @@ from decimal import Decimal
 
 from fastapi import HTTPException
 
-from ...ai_assistant.tool_helpers import require_screen_limits
+from ...tool_helpers import require_screen_limits
 from ...civic_time import city_today
 from ...module_parts import AssistantTool
 from ...money import format_cents, read_cents
@@ -118,6 +118,7 @@ TOOLS: list[AssistantTool] = [
         },
         open_in_demo=True,
         title=lambda a: f"Create utility bill (${a.get('amount_due', '')}) for {a.get('payer_name', '')}",
+        defaults={"description": "Quarterly Utility Bill"},
     ),
     AssistantTool(
         name="list_utility_bills",

@@ -14,11 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What the assistant can do with this module. The work is in ``ai_assistant/``."""
+"""What the assistant can do with this module. The work is in ``agendas_handlers.py``."""
 
-from ..ai_assistant import agenda_tools, records_tools
-from ..ai_assistant.rest_actions import rest_action
 from ..module_parts import AssistantTool
+from ..tool_helpers import rest_action
+from . import agendas_handlers as handlers
 
 
 def _create_todo_title(a: dict) -> str:
@@ -30,7 +30,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_agenda",
         description="Create a new meeting agenda (draft) in DocketHall.",
-        handler=agenda_tools.TOOLS["create_agenda"],
+        handler=handlers.create_agenda_tool,
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -44,11 +44,12 @@ TOOLS: list[AssistantTool] = [
         },
         open_in_demo=True,
         title=lambda a: f"Create agenda '{a.get('title') or 'Meeting Agenda'}' on {a.get('meeting_date', '')} at {a.get('meeting_time') or '6:30 PM'}",
+        defaults={"title": "Meeting Agenda", "body": "City Council", "meeting_time": "6:30 PM"},
     ),
     AssistantTool(
         name="add_agenda_item",
         description="Add an agenda item to an existing agenda by agenda_id.",
-        handler=agenda_tools.TOOLS["add_agenda_item"],
+        handler=handlers.add_agenda_item_tool,
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -62,11 +63,12 @@ TOOLS: list[AssistantTool] = [
         },
         open_in_demo=True,
         title=lambda a: f"Add agenda item '{a.get('title', '')}' to agenda #{a.get('agenda_id', '')} ({a.get('section_name') or 'New Business'})",
+        defaults={"section_name": "New Business"},
     ),
     AssistantTool(
         name="create_todo",
         description="Create an item in Agenda Todos & Item Backlog for future meetings.",
-        handler=agenda_tools.TOOLS["create_todo"],
+        handler=handlers.create_todo_tool,
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -84,7 +86,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_agenda_item",
         description="Update an existing item on an in-progress agenda (title, description, section, presenter, recommended_motion, fiscal_impact). Use get_agenda_details first to find item_id.",
-        handler=agenda_tools.TOOLS["update_agenda_item"],
+        handler=handlers.update_agenda_item_tool,
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -106,7 +108,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="add_agenda_item_attachment",
         description="Attach a text document, memo, or code-research note to an agenda item (creates a downloadable text attachment on the item).",
-        action=agenda_tools.add_agenda_item_attachment_tool,
+        action=handlers.add_agenda_item_attachment_tool,
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -123,7 +125,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="list_agendas",
         description="List recent or upcoming agendas in DocketHall.",
-        handler=agenda_tools.TOOLS["list_agendas"],
+        handler=handlers.list_agendas_tool,
         permissions=("agendas.manage", "agendas.view"),
         parameters={
             "type": "OBJECT",
@@ -139,7 +141,7 @@ TOOLS: list[AssistantTool] = [
         name="search_agendas",
         description="Search municipal meeting agendas, agenda items, uploaded PDF agenda packets, and uploaded PDF minutes "
                     "by keyword or phrase. Returns matching agendas with text excerpts.",
-        handler=agenda_tools.TOOLS["search_agendas"],
+        handler=handlers.search_agendas_tool,
         permissions=(),
         parameters={
             "type": "OBJECT",
@@ -156,7 +158,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="finalize_agenda",
         description="Finalize and publish an agenda by agenda_id so it appears on the public portal.",
-        action=rest_action("finalize_agenda"),
+        action=rest_action("finalize_agenda", handlers.finalize_agenda_tool),
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -167,11 +169,12 @@ TOOLS: list[AssistantTool] = [
         },
         open_in_demo=True,
         title=lambda a: f"Finalize agenda #{a.get('agenda_id', '')}",
+        audience=lambda _a: "Public: the finalized agenda is published and subscribers may be notified.",
     ),
     AssistantTool(
         name="get_agenda_details",
         description="Fetch full details and agenda items for a specific meeting agenda by agenda_id.",
-        handler=agenda_tools.TOOLS["get_agenda_details"],
+        handler=handlers.get_agenda_details_tool,
         permissions=("agendas.manage", "agendas.view"),
         parameters={
             "type": "OBJECT",
@@ -187,7 +190,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="list_backlog_todos",
         description="List or search agenda backlog / todo items.",
-        handler=agenda_tools.TOOLS["list_backlog_todos"],
+        handler=handlers.list_backlog_todos_tool,
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -202,7 +205,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="delete_agenda_item",
         description="Remove an item from an in-progress agenda by agenda_id and item_id.",
-        action=agenda_tools.delete_agenda_item_tool,
+        action=handlers.delete_agenda_item_tool,
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -217,7 +220,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="merge_agenda_items",
         description="Merge two items on an in-progress agenda into a single item: updates keep_item_id with the combined content, moves any attachments, and deletes remove_item_id.",
-        handler=agenda_tools.TOOLS["merge_agenda_items"],
+        handler=handlers.merge_agenda_items_tool,
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -237,7 +240,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_todo",
         description="Update an agenda backlog todo item (title, todo_status, assigned_to, due_date, notes).",
-        handler=agenda_tools.TOOLS["update_todo"],
+        handler=handlers.update_todo_tool,
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -258,7 +261,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="assign_todo_to_agenda",
         description="Assign a backlog todo item onto a specific agenda.",
-        action=rest_action("assign_todo_to_agenda"),
+        action=rest_action("assign_todo_to_agenda", handlers.assign_todo_to_agenda_tool),
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -272,11 +275,12 @@ TOOLS: list[AssistantTool] = [
         features=("backlog",),
         open_in_demo=True,
         title=lambda a: f"Assign todo #{a.get('todo_id', '')} to agenda #{a.get('agenda_id', '')}",
+        defaults={"section_name": "New Business"},
     ),
     AssistantTool(
         name="list_council_submissions",
         description="List council/staff agenda item submissions (pending, accepted, or declined).",
-        handler=agenda_tools.TOOLS["list_council_submissions"],
+        handler=handlers.list_council_submissions_tool,
         features=("council_submissions",),
         permissions=("agendas.manage", "agendas.submit"),
         parameters={
@@ -291,7 +295,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="propose_agenda_item",
         description="Submit a NEW agenda item proposal (council submission) for clerk/staff review. To revise an existing pending proposal, use update_council_submission instead.",
-        handler=agenda_tools.TOOLS["propose_agenda_item"],
+        handler=handlers.propose_agenda_item_tool,
         features=("council_submissions",),
         permissions=("agendas.submit", "agendas.manage"),
         parameters={
@@ -309,11 +313,12 @@ TOOLS: list[AssistantTool] = [
         },
         open_in_demo=True,
         title=lambda a: f"Submit agenda proposal '{a.get('title', '')}'",
+        defaults={"section": "New Business"},
     ),
     AssistantTool(
         name="update_council_submission",
         description="Revise or update an existing pending agenda item proposal (council submission) in place instead of creating a duplicate.",
-        handler=agenda_tools.TOOLS["update_council_submission"],
+        handler=handlers.update_council_submission_tool,
         features=("council_submissions",),
         permissions=("agendas.submit", "agendas.manage"),
         parameters={
@@ -336,7 +341,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="decide_council_submission",
         description="Accept a council submission onto an agenda or decline it.",
-        action=rest_action("decide_council_submission"),
+        action=rest_action("decide_council_submission", handlers.decide_council_submission_tool),
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -354,7 +359,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="archive_item_to_records",
         description="Archive an agenda item (and its attachments) into the Public Records repository.",
-        handler=records_tools.TOOLS["archive_item_to_records"],
+        handler=handlers.archive_item_to_records_tool,
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -368,5 +373,7 @@ TOOLS: list[AssistantTool] = [
         },
         also_needs=("records", "records.manage"),
         title=lambda a: f"Archive agenda #{a.get('agenda_id', '')} item #{a.get('item_id', '')} to Public Records",
+        publishes="is_public",
+        defaults={"category": "Resolution"},
     ),
 ]

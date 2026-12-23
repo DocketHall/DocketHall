@@ -68,7 +68,7 @@ class StorageTests(unittest.TestCase):
                     client._resolve("records", bad_key)
 
     def test_bounded_storage_object_reader(self):
-        from app.ai_assistant.tool_helpers import read_storage_object_limited
+        from app.tool_helpers import read_storage_object_limited
 
         class _FakeObj:
             def __init__(self, payload: bytes):

@@ -56,6 +56,13 @@ def command(client, path="/api/ai/command/stream", **request):
     raise AssertionError(f"The answer never ended: {res.text}")
 
 
+def act(tool, args, user):
+    """The answer and the action card of a tool that does what a screen does, without checking who may use it."""
+    from app.ai_assistant.catalog import find_tool
+
+    return find_tool(tool)[1].action(args, user)
+
+
 def run(tool, /, user=ADMIN, **args):
     """What the model is told after the tool ran."""
     from app import ai_assistant

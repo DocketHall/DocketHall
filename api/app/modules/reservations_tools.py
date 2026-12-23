@@ -14,11 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What the assistant can do with this module. The work is in ``ai_assistant/``."""
+"""What the assistant can do with this module. The work is in ``reservations_handlers.py``."""
 
-from ..ai_assistant import calendar_tools
-from ..ai_assistant.rest_actions import rest_action
 from ..module_parts import AssistantTool
+from ..tool_helpers import rest_action
+from . import reservations_handlers as handlers
 
 
 def _create_facility_reservation_title(a: dict) -> str:
@@ -30,7 +30,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="list_facility_reservations",
         description="List or search municipal facility reservations by reservation number, facility name, event title, or requester.",
-        handler=calendar_tools.TOOLS["list_facility_reservations"],
+        handler=handlers.list_facility_reservations_tool,
         permissions=("calendar.manage",),
         parameters={
             "type": "OBJECT",
@@ -45,7 +45,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="list_facilities",
         description="List available reservable municipal facilities (parks, pavilions, halls) and their fees.",
-        handler=calendar_tools.TOOLS["list_facilities"],
+        handler=handlers.list_facilities_tool,
         permissions=(),
         parameters={"type": "OBJECT", "properties": {}},
         changes_data=False,
@@ -56,7 +56,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_facility",
         description="Add a new reservable municipal facility (only after the user confirms they want to create it).",
-        handler=calendar_tools.TOOLS["create_facility"],
+        handler=handlers.create_facility_tool,
         permissions=("calendar.manage",),
         parameters={
             "type": "OBJECT",
@@ -71,11 +71,13 @@ TOOLS: list[AssistantTool] = [
         },
         features=("reservations",),
         title=lambda a: f"Add reservable facility '{a.get('name', '')}'",
+        defaults={"daily_fee": "$0.00"},
+        audience=lambda _a: "Public: people can request this facility as soon as you confirm.",
     ),
     AssistantTool(
         name="create_facility_reservation",
         description="Create a municipal facility reservation request (e.g. park pavilion or hall booking).",
-        handler=calendar_tools.TOOLS["create_facility_reservation"],
+        handler=handlers.create_facility_reservation_tool,
         permissions=("calendar.manage",),
         parameters={
             "type": "OBJECT",
@@ -95,11 +97,12 @@ TOOLS: list[AssistantTool] = [
         features=("reservations",),
         open_in_demo=True,
         title=_create_facility_reservation_title,
+        prepare=handlers.name_facility,
     ),
     AssistantTool(
         name="decide_facility_reservation",
         description="Approve, decline, or cancel a facility reservation request.",
-        action=rest_action("decide_facility_reservation"),
+        action=rest_action("decide_facility_reservation", handlers.decide_facility_reservation_tool),
         permissions=("calendar.manage",),
         parameters={
             "type": "OBJECT",

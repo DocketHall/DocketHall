@@ -14,18 +14,17 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What the assistant can do with this module. The work is in ``ai_assistant/``."""
+"""What the assistant can do with this module. The work is in ``records_handlers.py``."""
 
-from ..ai_assistant import records_tools
-from ..ai_assistant.rest_actions import rest_action
-from ..module_parts import AssistantTool
-
+from ..module_parts import AssistantTool, RecordToChange
+from ..tool_helpers import rest_action
+from . import records_handlers as handlers
 
 TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_public_record",
         description="Add a document to the Public Records repository (Policy, Contract, Resolution, Ordinance, Agreement, Guide).",
-        action=rest_action("create_public_record"),
+        action=rest_action("create_public_record", handlers.create_public_record_tool),
         permissions=("records.manage",),
         parameters={
             "type": "OBJECT",
@@ -39,11 +38,13 @@ TOOLS: list[AssistantTool] = [
             "required": ["title", "category"],
         },
         title=lambda a: f"Create {a.get('category', 'Record')}: '{a.get('title', '')}'",
+        publishes="is_public",
+        defaults={"category": "Policy"},
     ),
     AssistantTool(
         name="search_records",
         description="Search Public Records / City Documents (policies, guides, ordinances, forms) by keyword and list their attached files.",
-        handler=records_tools.TOOLS["search_records"],
+        handler=handlers.search_records_tool,
         permissions=("records.manage", "records.view"),
         parameters={
             "type": "OBJECT",
@@ -59,7 +60,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="read_record_file",
         description="Extract and read the text content of an attached file (PDF, DOCX, TXT, etc.) from Public Records using its file_id from search_records.",
-        action=records_tools.read_record_file_tool,
+        action=handlers.read_record_file_tool,
         permissions=("records.manage", "records.view"),
         parameters={
             "type": "OBJECT",
@@ -73,7 +74,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="list_foia_requests",
         description="List or search Public Records / FOIA requests.",
-        handler=records_tools.TOOLS["list_foia_requests"],
+        handler=handlers.list_foia_requests_tool,
         permissions=("records.manage", "records.view"),
         parameters={
             "type": "OBJECT",
@@ -88,7 +89,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_foia_request",
         description="Update a Public Records / FOIA request (status, assigned_to, response_notes, estimated_fee).",
-        action=rest_action("update_foia_request"),
+        action=rest_action("update_foia_request", handlers.update_foia_request_tool),
         permissions=("records.manage",),
         parameters={
             "type": "OBJECT",
@@ -107,7 +108,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_public_record",
         description="Update an existing Public Records repository document (title, category, is_public, notes).",
-        action=rest_action("update_public_record"),
+        action=rest_action("update_public_record", handlers.update_public_record_tool),
         permissions=("records.manage",),
         parameters={
             "type": "OBJECT",
@@ -121,5 +122,6 @@ TOOLS: list[AssistantTool] = [
             "required": ["doc_id"],
         },
         title=lambda a: f"Update public record #{a.get('doc_id', '')}",
+        changes=RecordToChange("repository_documents", "doc_id", "title", "is_public", "is_public"),
     ),
 ]

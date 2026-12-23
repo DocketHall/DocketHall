@@ -13,30 +13,50 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Assistant tools for agendas, to-dos and council submissions."""
+
+"""What the assistant's tools for this module do. ``agendas_tools.py`` says who may use each."""
 from __future__ import annotations
 
+import secrets
 from datetime import date
-from psycopg import sql
-from fastapi import HTTPException
 
-from ..agendas.helpers import require_minutes_editable, require_agenda_not_finalized
+from fastapi import HTTPException
+from psycopg import sql
+
+from .. import agendas as _agendas
+from .. import audit, db, registry, storage
+from ..agendas import helpers, queries
+from ..agendas.backlog import assign_backlog_item_to_agenda
+from ..agendas.council_submissions import (
+    AcceptSubmissionIn,
+    CouncilSubmissionIn,
+    CouncilSubmissionPatch,
+    DeclineSubmissionIn,
+    accept_submission,
+    decline_submission,
+)
+from ..agendas.helpers import require_agenda_not_finalized, require_minutes_editable
+from ..agendas.models import AgendaIn, BacklogItemIn, BacklogItemPatch, ItemIn, ItemPatch
+from ..agendas.publishing import finalize_agenda, notify_agenda_finalized
+from ..agendas.services import add_backlog_item, remove_item, require_configured_body
+from ..auth import config as auth_config
+from ..auth import roles as auth_roles
 from ..auth.roles import has_permission
-from .tool_helpers import (
+from ..auth.sessions import db_user_id
+from ..civic_time import city_today
+from ..db import pool
+from ..record_queries import insert_record, number_record
+from ..records import (
+    RecordCreateIn,
+)
+from ..rows import Conn, returned_row
+from ..tool_call import ToolCall, ToolResult
+from ..tool_helpers import (
     extract_search_terms,
     require_screen_limits,
     require_text,
 )
 from ..untrusted_text import wrap_untrusted
-from ..tool_call import ToolCall, ToolHandler, ToolResult
-from .. import agendas as _agendas, audit, db, storage
-from ..auth import config as auth_config, roles as auth_roles
-from ..agendas import helpers, queries
-from ..agendas.council_submissions import CouncilSubmissionIn, CouncilSubmissionPatch
-from ..agendas.models import AgendaIn, BacklogItemIn, BacklogItemPatch, ItemIn, ItemPatch
-from ..agendas.services import add_backlog_item, remove_item, require_configured_body
-from ..auth.sessions import db_user_id
-from ..rows import Conn, returned_row
 
 
 def add_agenda_item_attachment_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
@@ -81,7 +101,7 @@ def add_agenda_item_attachment_tool(args: dict, user: dict) -> tuple[dict, dict 
     )
 
 
-def _create_agenda(call: ToolCall) -> ToolResult:
+def create_agenda_tool(call: ToolCall) -> ToolResult:
     conn, name, args = call.conn, call.name, call.args
     title = str(args.get("title") or "").strip() or "Meeting Agenda"
     body = str(args.get("body") or "City Council").strip() or "City Council"
@@ -103,7 +123,7 @@ def _create_agenda(call: ToolCall) -> ToolResult:
     )
 
 
-def _add_agenda_item(call: ToolCall) -> ToolResult:
+def add_agenda_item_tool(call: ToolCall) -> ToolResult:
     conn, name, args, user = call.conn, call.name, call.args, call.user
     ag_id = int(args["agenda_id"])
     ag_exists = conn.execute(
@@ -148,7 +168,7 @@ def _add_agenda_item(call: ToolCall) -> ToolResult:
     )
 
 
-def _update_agenda_item(call: ToolCall) -> ToolResult:
+def update_agenda_item_tool(call: ToolCall) -> ToolResult:
     conn, name, args, user = call.conn, call.name, call.args, call.user
     ag_id = int(args["agenda_id"])
     item_id = int(args["item_id"])
@@ -193,7 +213,7 @@ def _update_agenda_item(call: ToolCall) -> ToolResult:
     )
 
 
-def _create_todo(call: ToolCall) -> ToolResult:
+def create_todo_tool(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
     title = str(args.get("title") or "").strip()
     due_raw = str(args.get("due_date") or "").strip()
@@ -211,7 +231,7 @@ def _create_todo(call: ToolCall) -> ToolResult:
     )
 
 
-def _list_agendas(call: ToolCall) -> ToolResult:
+def list_agendas_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     lim = max(1, min(int(args.get("limit") or 8), 20))
     where_sql = sql.SQL("") if has_permission(user, "agendas.manage") else sql.SQL("WHERE (finalized_at IS NOT NULL OR STARTS_WITH(LOWER(status), 'finalized')) ")
@@ -238,7 +258,7 @@ def _list_agendas(call: ToolCall) -> ToolResult:
     )
 
 
-def _search_agendas(call: ToolCall) -> ToolResult:
+def search_agendas_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     q = str(args.get("query") or "").strip()
     lim = max(1, min(int(args.get("limit") or 6), 15))
@@ -337,7 +357,7 @@ def _search_agendas(call: ToolCall) -> ToolResult:
     return ({"ok": True, "agendas": agendas_out}, None)
 
 
-def _get_agenda_details(call: ToolCall) -> ToolResult:
+def get_agenda_details_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     ag_id = int(args["agenda_id"])
     fin_and = "" if has_permission(user, "agendas.manage") else " AND (finalized_at IS NOT NULL OR STARTS_WITH(LOWER(status), 'finalized'))"
@@ -375,7 +395,7 @@ def _get_agenda_details(call: ToolCall) -> ToolResult:
     )
 
 
-def _list_backlog_todos(call: ToolCall) -> ToolResult:
+def list_backlog_todos_tool(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     q = str(args.get("query") or "").strip()
     st_f = str(args.get("status") or "").strip().lower()
@@ -457,7 +477,7 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     )
 
 
-def _merge_agenda_items(call: ToolCall) -> ToolResult:
+def merge_agenda_items_tool(call: ToolCall) -> ToolResult:
     conn, name, args, user = call.conn, call.name, call.args, call.user
     if auth_config.is_demo_mode():
         return {"ok": False, "error": "Merging agenda items is disabled in demo mode"}, None
@@ -493,7 +513,7 @@ def _merge_agenda_items(call: ToolCall) -> ToolResult:
     )
 
 
-def _update_todo(call: ToolCall) -> ToolResult:
+def update_todo_tool(call: ToolCall) -> ToolResult:
     conn, name, args = call.conn, call.name, call.args
     tid = int(args["todo_id"])
     changes: dict = {}
@@ -522,7 +542,7 @@ def _update_todo(call: ToolCall) -> ToolResult:
     )
 
 
-def _list_council_submissions(call: ToolCall) -> ToolResult:
+def list_council_submissions_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     lim = max(1, min(int(args.get("limit") or 12), 25))
     st = str(args.get("status") or "").strip().lower()
@@ -550,7 +570,7 @@ def _list_council_submissions(call: ToolCall) -> ToolResult:
     )
 
 
-def _propose_agenda_item(call: ToolCall) -> ToolResult:
+def propose_agenda_item_tool(call: ToolCall) -> ToolResult:
     conn, name, args, user, username = call.conn, call.name, call.args, call.user, call.username
     title = str(args.get("title") or "").strip()
     if not title:
@@ -586,7 +606,7 @@ def _propose_agenda_item(call: ToolCall) -> ToolResult:
     )
 
 
-def _update_council_submission(call: ToolCall) -> ToolResult:
+def update_council_submission_tool(call: ToolCall) -> ToolResult:
     conn, name, args, user = call.conn, call.name, call.args, call.user
     sid = int(args["submission_id"])
     sub = conn.execute(
@@ -620,18 +640,90 @@ def _update_council_submission(call: ToolCall) -> ToolResult:
     )
 
 
-TOOLS: dict[str, ToolHandler] = {
-    "create_agenda": _create_agenda,
-    "add_agenda_item": _add_agenda_item,
-    "update_agenda_item": _update_agenda_item,
-    "create_todo": _create_todo,
-    "list_agendas": _list_agendas,
-    "search_agendas": _search_agendas,
-    "get_agenda_details": _get_agenda_details,
-    "list_backlog_todos": _list_backlog_todos,
-    "merge_agenda_items": _merge_agenda_items,
-    "update_todo": _update_todo,
-    "list_council_submissions": _list_council_submissions,
-    "propose_agenda_item": _propose_agenda_item,
-    "update_council_submission": _update_council_submission,
-}
+def archive_item_to_records_tool(call: ToolCall) -> ToolResult:
+    conn, name, args, user, username = call.conn, call.name, call.args, call.user, call.username
+    if auth_config.is_demo_mode():
+        return {"ok": False, "error": "Archiving agenda items is disabled in demo mode"}, None
+    if not registry.is_module_enabled("records"):
+        return {"ok": False, "error": "The 'records' module is currently disabled."}, None
+    if not auth_roles.has_permission(user, "records.manage"):
+        return {"ok": False, "error": "Insufficient permissions: records.manage required"}, None
+    ag_id, item_id = int(args["agenda_id"]), int(args["item_id"])
+    cat = str(args.get("category") or "").strip() or "Resolution"
+    is_public = bool(args["is_public"]) if args.get("is_public") is not None else False
+    it = conn.execute(
+        "SELECT i.title, i.description, a.finalized_at, a.status "
+        "FROM agenda_items i JOIN agendas a ON a.id = i.agenda_id "
+        "WHERE i.id = %s AND i.agenda_id = %s",
+        (item_id, ag_id),
+    ).fetchone()
+    if not it:
+        return {"ok": False, "error": f"Item #{item_id} not found on agenda #{ag_id}"}, None
+    is_finalized = bool(it["finalized_at"] is not None or str(it["status"] or "").lower().startswith("finalized"))
+    if is_public and not is_finalized:
+        return {"ok": False, "error": "Cannot publish an unfinalized draft agenda item publicly; finalize the agenda first or set is_public=false."}, None
+    notes = it["description"] or ""
+    require_screen_limits(RecordCreateIn, title=it["title"], category=cat, notes=notes)
+    year = city_today(conn).year
+    doc_id = insert_record(conn, {
+        "doc_number": f"REC-{year}-TMP-{secrets.token_hex(4).upper()}",
+        "category": cat,
+        "title": it["title"],
+        "notes": notes,
+        "is_public": is_public,
+        "created_by": username,
+    })
+    dnum = number_record(conn, doc_id, year)
+    return (
+        {"ok": True, "doc_id": doc_id, "doc_number": dnum, "title": it["title"], "is_public": is_public},
+        {"tool": name, "summary": f"Archived '{it['title']}' to Records ({dnum})", "route": "/app/records-repo"},
+    )
+
+
+def finalize_agenda_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
+    with pool.connection() as conn, conn.transaction():
+        agenda, newly_finalized = finalize_agenda(conn, int(args["agenda_id"]), user)
+        if newly_finalized:
+            notify_agenda_finalized(agenda, user, conn=conn)
+    verb = "Finalized agenda" if newly_finalized else "Already finalized: agenda"
+    return (
+        {"ok": True, "agenda_id": agenda["id"], "title": agenda["title"], "status": agenda["status"]},
+        {"summary": f"{verb} #{agenda['id']}: {agenda['title']}", "route": f"/app/agendas/{agenda['id']}"},
+    )
+
+
+def assign_todo_to_agenda_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
+    agenda_id = int(args["agenda_id"])
+    section = str(args.get("section_name") or "").strip() or "New Business"
+    with pool.connection() as conn, conn.transaction():
+        item_id = assign_backlog_item_to_agenda(conn, int(args["todo_id"]), agenda_id, user, section=section)
+        title = returned_row(conn.execute("SELECT title FROM agenda_items WHERE id = %s", (item_id,)))["title"]
+    return (
+        {"ok": True, "item_id": item_id, "agenda_id": agenda_id, "title": title},
+        {"summary": f"Assigned '{title}' to agenda #{agenda_id}", "route": f"/app/agendas/{agenda_id}"},
+    )
+
+
+def decide_council_submission_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
+    decision = str(args["decision"]).strip().lower()
+    if decision not in ("accept", "decline"):
+        return {"ok": False, "error": "Invalid decision. Must be 'accept' or 'decline'."}, None
+    sub_id = int(args["submission_id"])
+    if decision == "decline":
+        decline_submission(
+            sub_id, DeclineSubmissionIn(review_note=str(args.get("review_note") or "")), user
+        )
+        return (
+            {"ok": True, "submission_id": sub_id, "status": "declined"},
+            {"summary": f"Declined submission #{sub_id}", "route": "/app/council"},
+        )
+    if args.get("agenda_id") is None:
+        return {"ok": False, "error": "agenda_id is required to accept a submission"}, None
+    res = accept_submission(sub_id, AcceptSubmissionIn(agenda_id=int(args["agenda_id"])), user)
+    return (
+        {"ok": True, "submission_id": sub_id, **res},
+        {
+            "summary": f"Accepted submission #{sub_id} onto agenda #{res['agenda_id']}",
+            "route": f"/app/agendas/{res['agenda_id']}",
+        },
+    )

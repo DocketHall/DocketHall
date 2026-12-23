@@ -65,7 +65,7 @@ from .providers import (
     load_provider_keys,
     stream_gemini_or_meta,
 )
-from .tool_helpers import check_public_ai_rate_limit
+from .question_limit import check_public_ai_rate_limit
 from .executor import execute_tool
 from .proposals import action_details, resolve_action
 from .models import PublicAiStatusOut
@@ -325,11 +325,8 @@ def _proposed_action_title(name: str, args: dict) -> str:
 
 def _propose_action(name: str, args: dict, user: dict, pending_actions: list[dict]) -> dict:
     """Queue a write action for the user to confirm, and return what the model is told about it."""
-    planned = frozenset(
-        str(p["args"].get("name") or "").strip().lower() for p in pending_actions if p["tool"] == "create_facility"
-    )
     try:
-        final_args, record, visibility = resolve_action(name, args, planned_facilities=planned)
+        final_args, record, visibility = resolve_action(name, args, pending_actions)
     except HTTPException as exc:
         return {"ok": False, "error": str(exc.detail)}
     except (TypeError, ValueError):

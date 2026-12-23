@@ -41,7 +41,7 @@ Detects recurring vulnerability classes audited across security hardening rounds
  20. Raw `.put_object(` calls in transactional upload handlers instead of `staged_object(...)`.
  21. Legacy `_EMAIL_RE` regexes in `api/app/` (must use canonical `EmailStr` / `validate_optional_email`).
  22. `Depends(require_not_demo_mode)` dependency usage (must call `require_not_demo_mode()` or use middleware).
- 23. Structural Demo-Mode invariants in `main.py` and `ai_assistant/tool_helpers.py`.
+ 23. Structural Demo-Mode invariants in `main.py`.
  24. Public AI command audit-log suppression (`if not public_mode: record_audit(...)`).
  25. Scheduled/background job `is_demo_mode` & `is_module_enabled` invariants.
  26. Admin/infra mutating endpoints must emit `record_audit(...)`.
@@ -1017,7 +1017,7 @@ def _checked_files() -> set[str]:
         | {rel for rel, *_ in _JOB_CHECKS}
         | {rel for rel, _ in _ROW_LOCK_CHECKS}
         | {"main.py", "rate_limit.py", "ai_assistant/providers.py", "ai_assistant/routes.py",
-           "ai_assistant/tool_helpers.py", "middleware/demo_mode.py"}
+           "middleware/demo_mode.py"}
     )
     nginx_files = set(NGINX_CONFIGS) | set(_NGINX_INCLUDES.values())
     nginx_files |= {source for extras in _NGINX_OPTIONAL_INCLUDES.values() for source in extras.values()}

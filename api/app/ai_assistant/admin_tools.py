@@ -27,7 +27,7 @@ from ..site_settings.models import GeneralPreferencesIn
 from ..site_settings.queries import save_preference_columns
 from ..auth import config as auth_config
 from ..module_queries import save_module
-from .tool_helpers import require_screen_limits
+from ..tool_helpers import require_screen_limits
 
 
 def _toggle_module(call: ToolCall) -> ToolResult:

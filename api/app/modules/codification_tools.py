@@ -14,18 +14,17 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What the assistant can do with this module. The work is in ``ai_assistant/``."""
+"""What the assistant can do with this module. The work is in ``codification_handlers.py``."""
 
-from ..ai_assistant import codification_tools
-from ..ai_assistant.rest_actions import rest_action
-from ..module_parts import AssistantTool
-
+from ..module_parts import AssistantTool, RecordToChange
+from ..tool_helpers import rest_action
+from . import codification_handlers as handlers
 
 TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="search_city_code",
         description="Search the Municipal City Code by keyword(s) or section number. Returns matching sections with their chapter, parent topic, and text. Always check the chapter/parent to ensure a section applies (e.g. don't cite Floodplain § 405 for general zoning unless floodplain is relevant), and cite the exact section_number returned.",
-        handler=codification_tools.TOOLS["search_city_code"],
+        handler=handlers.search_city_code_tool,
         permissions=(),
         parameters={
             "type": "OBJECT",
@@ -41,7 +40,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="get_city_code_section",
         description="Fetch the full text of a specific Municipal City Code section by section_number.",
-        handler=codification_tools.TOOLS["get_city_code_section"],
+        handler=handlers.get_city_code_section_tool,
         permissions=(),
         parameters={
             "type": "OBJECT",
@@ -57,7 +56,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_code_chapter",
         description="Create a new Municipal City Code chapter/title.",
-        action=rest_action("create_code_chapter"),
+        action=rest_action("create_code_chapter", handlers.create_code_chapter_tool),
         permissions=("codification.manage",),
         parameters={
             "type": "OBJECT",
@@ -70,11 +69,12 @@ TOOLS: list[AssistantTool] = [
             "required": ["code_prefix", "title"],
         },
         title=lambda a: f"Create code chapter {a.get('code_prefix', '')}: {a.get('title', '')}",
+        publishes="is_published",
     ),
     AssistantTool(
         name="create_code_section",
         description="Create a new Municipal City Code section inside a chapter.",
-        action=rest_action("create_code_section"),
+        action=rest_action("create_code_section", handlers.create_code_section_tool),
         permissions=("codification.manage",),
         parameters={
             "type": "OBJECT",
@@ -90,11 +90,12 @@ TOOLS: list[AssistantTool] = [
             "required": ["chapter_id", "section_number", "title", "body"],
         },
         title=lambda a: f"Create code section {a.get('section_number', '')}: {a.get('title', '')}",
+        publishes="is_published",
     ),
     AssistantTool(
         name="update_code_section",
         description="Amend or update an existing Municipal City Code section.",
-        action=rest_action("update_code_section"),
+        action=rest_action("update_code_section", handlers.update_code_section_tool),
         permissions=("codification.manage",),
         parameters={
             "type": "OBJECT",
@@ -109,5 +110,6 @@ TOOLS: list[AssistantTool] = [
             },
         },
         title=lambda a: f"Update code section {a.get('section_number') or '#' + str(a.get('section_id', ''))}",
+        changes=RecordToChange("code_sections", "section_id", "title", "is_published", "is_published", name_column="section_number", name_arg="section_number"),
     ),
 ]

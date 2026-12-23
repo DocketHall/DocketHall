@@ -13,17 +13,33 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Assistant tools for complaints and work orders."""
+"""What the assistant's tools for this module do. ``complaints_tools.py`` says who may use each."""
 from __future__ import annotations
 
 import re
 
 from ..auth.roles import has_permission
+from ..complaints.helpers import ComplaintCreateIn, ComplaintPatchIn, create_complaint_row
+from ..complaints.public import (
+    WorkOrderIn,
+    WorkOrderPatch,
+    add_work_order,
+    edit_work_order,
+)
+from ..complaints.routes import edit_complaint
+from ..tool_call import ToolCall, ToolResult
+from ..tool_helpers import id_by_number, sent_args, text_arg
 from ..untrusted_text import wrap_untrusted
-from ..tool_call import ToolCall, ToolHandler, ToolResult
 
 
-def _list_complaints(call: ToolCall) -> ToolResult:
+def anonymous_without_a_name(args: dict) -> dict:
+    """A complaint with no name on it is anonymous, unless it was said either way."""
+    if args.get("is_anonymous") is None:
+        args["is_anonymous"] = not str(args.get("complainant_name") or "").strip()
+    return args
+
+
+def list_complaints_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     q = str(args.get("query") or "").strip()
     st_f = str(args.get("status") or "").strip().lower()
@@ -59,7 +75,7 @@ def _list_complaints(call: ToolCall) -> ToolResult:
     )
 
 
-def _get_complaint_details(call: ToolCall) -> ToolResult:
+def get_complaint_details_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     cnum = str(args.get("complaint_number") or "").strip()
     candidates = [cnum]
@@ -120,7 +136,7 @@ def _get_complaint_details(call: ToolCall) -> ToolResult:
     )
 
 
-def _list_work_orders(call: ToolCall) -> ToolResult:
+def list_work_orders_tool(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     q = str(args.get("query") or "").strip()
     st_f = str(args.get("status") or "").strip().lower()
@@ -144,8 +160,72 @@ def _list_work_orders(call: ToolCall) -> ToolResult:
     )
 
 
-TOOLS: dict[str, ToolHandler] = {
-    "list_complaints": _list_complaints,
-    "get_complaint_details": _get_complaint_details,
-    "list_work_orders": _list_work_orders,
-}
+def create_complaint_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
+    name, address = text_arg(args, "complainant_name"), text_arg(args, "property_address")
+    anonymous = args.get("is_anonymous")
+    is_staff = has_permission(user, "complaints.manage")
+    row = create_complaint_row(
+        ComplaintCreateIn(
+            intake_channel="oral" if is_staff else "written",
+            is_anonymous=(not name) if anonymous is None else bool(anonymous),
+            complainant_name=name,
+            subject_property_address=address,
+            ordinance_section=text_arg(args, "ordinance_section"),
+            conduct_description=text_arg(args, "description"),
+        ),
+        user,
+        allow_staff_channel=is_staff,
+    )
+    return (
+        {"ok": True, "complaint_id": row["id"], "complaint_number": row["complaint_number"], "property_address": address},
+        {"summary": f"Logged complaint {row['complaint_number']}" + (f" ({address})" if address else ""), "route": "/app/complaints-manage"},
+    )
+
+
+def update_complaint_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
+    fields = sent_args(args, "status", "enforcement_stage", "assigned_to", "investigation_report", "final_resolution")
+    if not fields:
+        return {"ok": False, "error": "No fields provided to update"}, None
+    if "status" in fields:
+        fields["status"] = fields["status"].lower()
+    complaint_id = id_by_number("complaints", "complaint_number", text_arg(args, "complaint_number"), "Complaint")
+    row = edit_complaint(complaint_id, ComplaintPatchIn.model_validate(fields), user)
+    return (
+        {"ok": True, "complaint_id": complaint_id, "complaint_number": row["complaint_number"], "status": row["status"]},
+        {"summary": f"Updated complaint {row['complaint_number']} ({row['status']})", "route": "/app/complaints-manage"},
+    )
+
+
+def create_work_order_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
+    row = add_work_order(
+        WorkOrderIn(
+            category=text_arg(args, "category", "Pothole / Street"),
+            location=text_arg(args, "location"),
+            description=text_arg(args, "description"),
+            priority=_work_order_priority(args) or "normal",
+        ),
+        user,
+    )
+    return (
+        {"ok": True, "work_order_id": row["id"], "work_order_number": row["work_order_number"], "location": row["location"]},
+        {"summary": f"Created work order {row['work_order_number']} ({row['location']})", "route": "/app/complaints-manage"},
+    )
+
+
+def _work_order_priority(args: dict) -> str:
+    priority = text_arg(args, "priority").lower()
+    return "emergency" if priority == "urgent" else priority
+
+
+def update_work_order_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
+    fields = sent_args(args, "status", "assigned_crew", "completion_notes")
+    if _work_order_priority(args):
+        fields["priority"] = _work_order_priority(args)
+    if not fields:
+        return {"ok": False, "error": "No fields provided to update"}, None
+    wo_id = id_by_number("public_works_orders", "work_order_number", text_arg(args, "work_order_number"), "Work order")
+    row = edit_work_order(wo_id, WorkOrderPatch.model_validate(fields), user)
+    return (
+        {"ok": True, "work_order_id": row["id"], "work_order_number": row["work_order_number"], "status": row["status"]},
+        {"summary": f"Updated work order {row['work_order_number']} ({row['status']})", "route": "/app/complaints-manage"},
+    )
