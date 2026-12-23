@@ -1,0 +1,54 @@
+---
+slug: inspect-in-the-field
+title: Inspect in the field, including offline
+category: Permits & Licensing
+audience: staff
+type: howto
+sort_order: 440
+routes: [field-inspector]
+---
+
+Schedule an inspection, then record the checklist, photos, signature and result on a phone or tablet, with or without a connection.
+
+## Who can do this
+
+Staff with the **Review Permits & Manage Permit Catalog** permission. **Permit Inspections** and **Field Inspector Mode** must be turned on under [**Manage Modules**](/app/modules).
+
+## Before you start
+
+The permit exists. Applicants can also ask for an inspection once their permit is approved or issued.
+
+## Steps
+
+1. To schedule, open the permit from [**Permit Review Queue**](/app/permits-review), open **Inspections**, enter the **Inspection Type**, date, **Preferred Window** and **Inspector** (use their username), and select **Schedule Inspection**.
+2. In the office, open [**Field Inspector Mode**](/app/field-inspector) while connected. Leave the page open.
+3. Choose **Today's Queue**, **Assigned to Me**, **All Scheduled** or **Route Map**, and select **Inspect**.
+4. Mark each checklist item **Pass**, **Fail** or **N/A**.
+5. Add photos with the photo control. Online, they upload right away. Offline, they wait on the device.
+6. Write in **Field Notes & Corrections**. Fill in **Signed By (Inspector / Representative)**, then draw the signature, or type a name and select **Apply Typed Signature**.
+7. Choose the result and select **Submit Result**, or select **Pass & Complete**. Check the checklist first: **Pass & Complete** marks the visit passed whatever the items say.
+8. With no connection, select **Save Offline Draft** or submit as usual. The draft stays on the device.
+9. When you are back online with the page open, drafts are sent. You can also select the **Sync** button.
+
+## What happens next
+
+- The result appears on the permit, and staff who follow activity are told.
+- The applicant is emailed when an inspection is scheduled by staff and when its result or time changes.
+- When the latest inspection of every type has passed, an issued permit is ready to close.
+
+## How to undo it
+
+Submit a different result, or on the permit's **Inspections** tab change the **Result** menu, which saves at once. **Remove** deletes an inspection and its checklist. Emails already sent stay sent. A photo that has not uploaded can be removed from the waiting list.
+
+## If something goes wrong
+
+- **Not synced yet (kept on this device)**: read the reason listed, restore the connection and sync again.
+- "The server cannot be reached. Showing the inspections last saved on this device.": keep working; save drafts.
+- "This device's storage is full, so the draft was not saved.": keep the page open and submit when connected.
+- Signing out with unsent work asks what to do. On a shared device, sync first. Work kept for later is deleted after 30 days if you do not come back.
+- **Route Map** is empty: the properties have no latitude and longitude. See [Look up a property](look-up-a-property.md).
+
+## Related
+
+- [Your first day as an inspector](inspector-first-day.md)
+- [Review and issue a permit](review-a-permit.md)

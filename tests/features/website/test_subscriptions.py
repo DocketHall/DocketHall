@@ -15,10 +15,9 @@
 
 """Signing up for email alerts: what a stranger can and cannot change, and when mail is held back."""
 
-import threading
-
 import pytest
 
+from tests.support.outbox import deliver
 from tests.support.payments import ok, sql
 from tests.support.website import outgoing_mail, subscribe
 
@@ -63,6 +62,7 @@ def notify():
 
     with tenant_context("default", "public"):
         subscriptions.notify_topic_subscribers("notices", "Subject", "Body")
+    deliver()
 
 
 def test_demo_sites_send_no_alerts(anon_client, sent, monkeypatch):
@@ -73,33 +73,6 @@ def test_demo_sites_send_no_alerts(anon_client, sent, monkeypatch):
     notify()
     assert sign_up(anon_client)["email_sent"] is False
     assert len(sent) == 1
-
-
-def test_alerts_are_dropped_while_the_mail_queue_is_full(anon_client, sent, monkeypatch):
-    from app import subscriptions
-
-    monkeypatch.setattr(subscriptions, "_SUBSCRIPTION_PENDING_SEM", threading.Semaphore(0))
-    subscribe("notices")
-    notify()
-    assert sign_up(anon_client)["email_sent"] is False
-    assert not sent
-
-
-def test_a_finished_or_failed_mail_job_frees_its_place(monkeypatch):
-    from app import subscriptions
-
-    monkeypatch.setattr(subscriptions, "_SUBSCRIPTION_PENDING_SEM", threading.Semaphore(1))
-    held = []
-    monkeypatch.setattr(subscriptions._SUBSCRIPTION_EXECUTOR, "submit", held.append)
-
-    def fail():
-        raise RuntimeError("mail server is down")
-
-    assert subscriptions._submit_subscription_job(fail) is True
-    assert subscriptions._submit_subscription_job(fail) is False
-    with pytest.raises(RuntimeError):
-        held.pop()()
-    assert subscriptions._submit_subscription_job(fail) is True
 
 
 def test_demo_sites_keep_their_subscribers(admin_client, monkeypatch):

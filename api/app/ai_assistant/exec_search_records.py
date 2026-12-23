@@ -16,16 +16,19 @@
 """AI Assistant tool execution handlers."""
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date
 import logging
 import secrets
 
+from fastapi import HTTPException
 from psycopg import sql
 
 from ..auth import has_permission
 from ..blog_utils import validate_optional_email
 from ..civic_time import CITY_TODAY_SQL, city_today
+from ..money import require_fee, require_plain_amount
 from ..registry import is_public_card_enabled
+from ..slugs import slugify
 from .declarations import *  # noqa: F401,F403
 from .tool_helpers import *  # noqa: F401,F403
 from .tool_helpers import _extract_document_text, _read_storage_object_limited, _wrap_untrusted
@@ -82,7 +85,7 @@ def read_record_file_tool(args: dict, user: dict) -> tuple[dict, None]:
     return _read_record_file_from_storage(fid, frow[0], frow[1] or "", frow[2])
 
 
-def execute_search_records_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
+def execute_search_records_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:  # noqa: C901, PLR0912, PLR0915
     if name == "search_records":
         q = str(args.get("query") or "").strip()
         terms = _extract_search_terms(q)
@@ -412,7 +415,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         summary = str(args.get("summary") or "").strip()
         body_txt = str(args.get("body") or "").strip()
         is_pub = bool(args.get("is_public"))
-        slug = _slugify(title, "page")
+        slug = slugify(title, "page", 80)
         existing = conn.execute(
             "SELECT id, is_public, slug FROM city_pages WHERE slug = %s OR LOWER(trim(title)) = LOWER(%s) ORDER BY id DESC LIMIT 1",
             (slug, title),
@@ -740,6 +743,11 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         dfee = str(args.get("daily_fee") or "$0.00").strip() or "$0.00"
         hfee = str(args.get("hourly_fee") or "").strip()
         cap = str(args.get("capacity") or "").strip()
+        try:
+            require_fee(dfee, "daily_fee")
+            require_plain_amount(hfee, "hourly_fee")
+        except HTTPException as exc:
+            return {"ok": False, "error": exc.detail[0]["msg"]}, None
         existing = conn.execute("SELECT id, name FROM reservable_facilities WHERE LOWER(name) = LOWER(%s)", (fac_name,)).fetchone()
         if existing:
             return {
@@ -757,7 +765,6 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
         )
 
     if name == "create_facility_reservation":
-        from fastapi import HTTPException
         from ..calendar_mod import _compute_reservation_fee, _find_reservation_conflict, _parse_hhmm_minutes
         fname_req = str(args.get("facility_name") or "").strip()
         ev_date = date.fromisoformat(str(args["event_date"]).strip())
@@ -804,7 +811,7 @@ def execute_search_records_tool(conn, name: str, args: dict, user: dict, usernam
             return {"ok": False, "error": f"Cannot reserve: {fac[1]} {conflict[1]}"}, None
         deposit = (fac[4] if len(fac) > 4 else "") or ""
         fee_amt = _compute_reservation_fee(rental_mode, st_min, en_min, fac[2] or "", fac[3] or "", deposit)
-        year = datetime.now(timezone.utc).year
+        year = city_today(conn).year
         temp_num = f"RES-{year}-{secrets.token_hex(6).upper()}"
         row = conn.execute(
             "INSERT INTO facility_reservations "

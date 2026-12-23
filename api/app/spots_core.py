@@ -301,14 +301,12 @@ def order_email(conn, order_id: int) -> tuple[str, str, str]:
     return head[0], head[1], f"{head[2]}: " + ", ".join(f"{m} #{s}" for m, s in lines)
 
 
-def send_confirmation(order_id: int) -> None:
-    """Email the buyer and staff after an order is paid online. Best effort."""
-    from .db import pool
+def send_confirmation(order_id: int, *, conn) -> None:
+    """Queue mail to the buyer and staff after an order is paid online, in the payment's transaction."""
     from .integrations import send_direct_email, send_notification_email
 
-    with pool.connection() as conn:
-        email, number, summary = order_email(conn, order_id)
-        page = spot_order_page(conn, order_id)
+    email, number, summary = order_email(conn, order_id)
+    page = spot_order_page(conn, order_id)
     if not number:
         return
     send_notification_email(
@@ -316,6 +314,7 @@ def send_confirmation(order_id: int) -> None:
         f"[DocketHall] Spot reservation paid: {number}",
         f"{summary}\nThe order is paid. Review its details and attachment.",
         link_path="/app#calendar-manage/spots",
+        conn=conn,
     )
     if email:
         send_direct_email(
@@ -323,4 +322,5 @@ def send_confirmation(order_id: int) -> None:
             f"[DocketHall] Your reservation is confirmed: {number}",
             f"{summary}\nReference number: {number}",
             link_path=page,
+            conn=conn,
         )

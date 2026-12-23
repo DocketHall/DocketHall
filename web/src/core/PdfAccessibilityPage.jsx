@@ -167,14 +167,14 @@ export default function PdfAccessibilityPage() {
   const [requests, setRequests] = useState([]);
   const [requestsErr, setRequestsErr] = useState('');
   const [loadingReqs, setLoadingReqs] = useState(false);
-  const [reqNoteById, setReqNoteById] = useState({});
+  const [reqNoteById, setReqNoteById] = useState(/** @type {Record<string, string>} */ ({}));
 
   // Policy settings state
   const [policy, setPolicy] = useState(null); // null until loaded, so an unread policy is never saved over
   const [settingsErr, setSettingsErr] = useState('');
   const [slaDays, setSlaDays] = useState(5);
   const [settingsBusy, setSettingsBusy] = useState(false);
-  const [settings, setSettings] = useState({});
+  const [settings, setSettings] = useState(/** @type {Record<string, any>} */ ({}));
   const [saveError, setSaveError] = useState(null);
   const [uploadError, setUploadError] = useState(null);
   const requestsHeadingRef = useRef(null);

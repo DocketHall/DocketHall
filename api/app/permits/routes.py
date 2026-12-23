@@ -16,7 +16,7 @@
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Core permit catalog, application, review, workflow, inspection, and message routes."""
 from contextlib import contextmanager
-from datetime import date, datetime, timezone
+from datetime import date
 import io
 import json
 import logging
@@ -31,6 +31,7 @@ from fastapi.responses import Response
 from psycopg import sql
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 
+from ..civic_time import CITY_TODAY_SQL, city_today
 from ..agendas import _remove_storage_objects
 from ..audit import record_audit
 from ..auth import effective_permissions, has_permission, require_not_demo_mode, require_permission
@@ -280,6 +281,8 @@ def _send_submission_emails(
     applicant_email: str,
     pay_ctx: dict,
     initial_reviewer_emails: list[tuple[str, str]],
+    *,
+    conn=None,
 ) -> None:
     for r_email, r_dept in initial_reviewer_emails:
         send_direct_email(
@@ -288,6 +291,7 @@ def _send_submission_emails(
             f"New permit {final_num} ({property_address}) was assigned to you ({r_dept}) for review.",
             link_path=f"/app#permits-review/{permit_id}",
             request=request,
+            conn=conn,
         )
     send_notification_email(
         "permits_submitted",
@@ -295,9 +299,10 @@ def _send_submission_emails(
         f"Permit {final_num} ({type_name} — {use_name}) was submitted by {user['username']} for {property_address}.",
         link_path=f"/app#permits-review/{permit_id}",
         request=request,
+        conn=conn,
     )
     from ..webhooks import dispatch_webhook_event
-    dispatch_webhook_event("permit.created", {"id": permit_id, "permit_number": final_num, "status": "submitted"})
+    dispatch_webhook_event("permit.created", {"id": permit_id, "permit_number": final_num, "status": "submitted"}, conn=conn)
     if applicant_email and _applicant_notice_allowed(applicant_email):
         email_body = (
             f"Your permit application {final_num} ({type_name} — {use_name}) for {property_address} "
@@ -318,6 +323,7 @@ def _send_submission_emails(
             email_body,
             link_path="/app#my-permits",
             request=request,
+            conn=conn,
         )
 
 
@@ -326,7 +332,7 @@ _MAX_ACTIVE_PERMITS_PER_USER = int(os.environ.get("MAX_ACTIVE_PERMITS_PER_USER",
 
 
 @router.post("", status_code=201)
-def create_permit(
+def create_permit(  # noqa: C901, PLR0912, PLR0915
     body: PermitCreateIn,
     request: Request,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
@@ -404,7 +410,7 @@ def create_permit(
                 if not project_name and ref_row[2]:
                     project_name = ref_row[2]
 
-        year = datetime.now(timezone.utc).year
+        year = city_today(conn).year
         temp_num = f"PRM-{year}-{uuid.uuid4().hex[:8].upper()}"
         init_status = "draft" if is_draft else "submitted"
         row = conn.execute(
@@ -480,19 +486,20 @@ def create_permit(
         result = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         applicant_email = _resolve_applicant_email(conn, result)
         pay_ctx = _build_payment_context(conn, result)
-    _send_submission_emails(
-        request,
-        permit_id,
-        final_num,
-        t_row[1],
-        u_row[1],
-        body.property_address.strip(),
-        user,
-        result,
-        applicant_email,
-        pay_ctx,
-        initial_reviewer_emails,
-    )
+        _send_submission_emails(
+            request,
+            permit_id,
+            final_num,
+            t_row[1],
+            u_row[1],
+            body.property_address.strip(),
+            user,
+            result,
+            applicant_email,
+            pay_ctx,
+            initial_reviewer_emails,
+            conn=conn,
+        )
     return result
 
 
@@ -550,7 +557,7 @@ def _change_draft_prerequisite(conn, permit_id: int, new_id: int | None, user: d
 
 
 @router.patch("/{permit_id}/draft")
-def update_draft_permit(
+def update_draft_permit(  # noqa: C901
     permit_id: int,
     body: PermitDraftPatchIn,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
@@ -678,14 +685,15 @@ def resubmit_corrected_permit(
             _validate_submission_fields(t_row, cur)
         _reopen_on_applicant_resubmission(conn, permit_id, user["username"])
         result = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
-    _notify_permit_staff(
-        "permits_activity",
-        result,
-        "Applicant Resubmitted",
-        "The applicant sent the application back after the city asked for changes.",
-        user["username"],
-        request=request,
-    )
+        _notify_permit_staff(
+            "permits_activity",
+            result,
+            "Applicant Resubmitted",
+            "The applicant sent the application back after the city asked for changes.",
+            user["username"],
+            request=request,
+            conn=conn,
+        )
     return result
 
 
@@ -739,19 +747,20 @@ def submit_draft_permit(
         result = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         applicant_email = _resolve_applicant_email(conn, result)
         pay_ctx = _build_payment_context(conn, result)
-    _send_submission_emails(
-        request,
-        permit_id,
-        result["permit_number"],
-        t_row[1],
-        u_row[1],
-        (cur.get("property_address") or "").strip(),
-        user,
-        result,
-        applicant_email,
-        pay_ctx,
-        initial_reviewer_emails,
-    )
+        _send_submission_emails(
+            request,
+            permit_id,
+            result["permit_number"],
+            t_row[1],
+            u_row[1],
+            (cur.get("property_address") or "").strip(),
+            user,
+            result,
+            applicant_email,
+            pay_ctx,
+            initial_reviewer_emails,
+            conn=conn,
+        )
     return result
 
 
@@ -765,7 +774,7 @@ _QUEUE_FILTER_SQL = {
     + " OR (assigned_to = %s AND status NOT IN ('approved', 'issued', 'denied', 'closed')))",
     "outstanding_review": _ACTIVE_STEP_SQL.format("(w.department <> '' OR w.assigned_to <> '')"),
     "statutory_clock": "COALESCE(planning_data->>'complete_date', '') <> ''",
-    "expiring": "expires_at <= CURRENT_DATE + 30",
+    "expiring": f"expires_at <= {CITY_TODAY_SQL} + 30",
     "annual_license": "permit_kind = 'annual_license'",
 }
 
@@ -849,7 +858,7 @@ def list_all_permits(_: dict = Depends(require_permission("permits.manage"))):
 
 
 @router.patch("/{permit_id}")
-def update_permit(
+def update_permit(  # noqa: C901, PLR0912, PLR0915
     permit_id: int,
     body: PermitPatchIn,
     request: Request,
@@ -878,7 +887,7 @@ def update_permit(
                 try:
                     date.fromisoformat(exp_val)
                 except ValueError:
-                    raise HTTPException(status_code=400, detail="Expiration date must be YYYY-MM-DD")
+                    raise HTTPException(status_code=400, detail="Expiration date must be YYYY-MM-DD") from None
                 exp_clause = sql.SQL(", expires_at = %s")
                 exp_params = (exp_val,)
         if body.assessment_final_date is not None:
@@ -886,9 +895,11 @@ def update_permit(
             conn.execute("UPDATE permits SET assessment_final_date = %s WHERE id = %s", (final_date, permit_id))
         # Before the update below, so that a payment status sent with the new fee wins over the recomputed one.
         next_fee = body.fee_amount.strip() if body.fee_amount is not None else None
-        if next_fee is not None and next_fee != cur["fee_amount"]:
-            if _override_assessed_fee(conn, permit_id, cur["status"], next_fee, user["username"]):
-                next_fee = None  # the ledger has set the formatted total
+        if (
+            next_fee is not None and next_fee != cur["fee_amount"]
+            and _override_assessed_fee(conn, permit_id, cur["status"], next_fee, user["username"])
+        ):
+            next_fee = None  # the ledger has set the formatted total
         conn.execute(
             sql.SQL(
                 "UPDATE permits SET "
@@ -1013,10 +1024,9 @@ def update_permit(
             email_changes.append("Closed with unpaid balance override")
         if next_status == "issued":
             _maybe_trigger_as_built_pending(conn, permit_id)
-        if body.payment_status == "paid":
-            if _maybe_auto_issue_permit(conn, permit_id, user["username"]):
-                changes.append("Auto-Issued on Payment")
-                email_changes.append("Status: Auto-Issued upon payment confirmation")
+        if body.payment_status == "paid" and _maybe_auto_issue_permit(conn, permit_id, user["username"]):
+            changes.append("Auto-Issued on Payment")
+            email_changes.append("Status: Auto-Issued upon payment confirmation")
         if changes or notes_changed:
             conn.execute(
                 "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
@@ -1038,21 +1048,22 @@ def update_permit(
         result = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
         approved = bool(status_change) and next_status == "approved"
         pay_ctx = _build_payment_context(conn, result) if fee_changed or approved else {"payable": False}
-    if status_change:
-        owed = f"{payment_request_text(result, pay_ctx)}{escrow_notice(result)}".strip() if approved else ""
-        notify_permit_status_change(status_change, request=request, payment_text=owed)
-    if fee_changed and not approved and pay_ctx["payable"] and applicant_email:
-        _send_permit_payment_request(applicant_email, result, pay_ctx, request=request)
-    if email_changes:
-        action_summary = f"Status: {body.status}" if status_changed else "Details Updated"
-        _notify_permit_staff(
-            "permits_updated",
-            result,
-            action_summary,
-            "\n".join(email_changes),
-            user["username"],
-            request=request,
-        )
+        if status_change:
+            owed = f"{payment_request_text(result, pay_ctx)}{escrow_notice(result)}".strip() if approved else ""
+            notify_permit_status_change(status_change, request=request, payment_text=owed, conn=conn)
+        if fee_changed and not approved and pay_ctx["payable"] and applicant_email:
+            _send_permit_payment_request(applicant_email, result, pay_ctx, request=request, conn=conn)
+        if email_changes:
+            action_summary = f"Status: {body.status}" if status_changed else "Details Updated"
+            _notify_permit_staff(
+                "permits_updated",
+                result,
+                action_summary,
+                "\n".join(email_changes),
+                user["username"],
+                request=request,
+                conn=conn,
+            )
     return result
 
 
@@ -1345,15 +1356,16 @@ def review_as_built(
             record_audit(user["username"], "permits.as_built_revision", "permits", permit_id, f"Requested As-Built revisions for {cur['permit_number']}", conn=conn)
         updated = _get_permit_or_404(conn, permit_id, include_internal=True)
         applicant_email = _resolve_applicant_email(conn, updated)
-    if applicant_email:
-        subj_action = "As-Built Approved" if body.action == "approve" else "As-Built Revisions Requested"
-        send_direct_email(
-            [applicant_email],
-            f"[DocketHall] {subj_action} — Permit {updated['permit_number']}",
-            f"Your As-Built drawing for permit {updated['permit_number']} ({updated['property_address']}) status is now: {updated['as_built_status'].replace('_', ' ')}.\n\n{notes_txt}",
-            link_path=f"/app#my-permits/{permit_id}",
-            request=request,
-        )
+        if applicant_email:
+            subj_action = "As-Built Approved" if body.action == "approve" else "As-Built Revisions Requested"
+            send_direct_email(
+                [applicant_email],
+                f"[DocketHall] {subj_action} — Permit {updated['permit_number']}",
+                f"Your As-Built drawing for permit {updated['permit_number']} ({updated['property_address']}) status is now: {updated['as_built_status'].replace('_', ' ')}.\n\n{notes_txt}",
+                link_path=f"/app#my-permits/{permit_id}",
+                request=request,
+                conn=conn,
+            )
     return updated
 
 

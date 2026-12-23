@@ -25,7 +25,7 @@ from tests.support.payments import sql
 def test_a_backup_leaves_out_webhook_signing_keys(admin_client):
     sql("INSERT INTO outbound_webhooks (name, target_url, secret, events) VALUES ('CRM', 'https://crm.example.com/hook', 'hunter2', '[]')")
     archive = admin_client.get("/api/backup/export").content
-    assert b"PK" == archive[:2]
+    assert archive[:2] == b"PK"
     with zipfile.ZipFile(io.BytesIO(archive)) as z:
         saved = json.loads(z.read("data/outbound_webhooks.json"))
     assert [(w["name"], w["secret"]) for w in saved] == [("CRM", "")]

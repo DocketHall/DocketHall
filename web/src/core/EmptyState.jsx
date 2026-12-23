@@ -19,6 +19,9 @@ import React from 'react';
 
 /**
  * Consistent empty-state callout using the shared .empty-state CSS primitive.
+ *
+ * @param {{ icon?: import('react').ReactNode, title?: import('react').ReactNode, description?: import('react').ReactNode, action?: import('react').ReactNode,
+ *   className?: string, style?: import('react').CSSProperties, role?: string, children?: import('react').ReactNode }} props
  */
 export default function EmptyState({ icon, title, description, action, className = '', style, role, children }) {
   return (

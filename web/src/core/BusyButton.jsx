@@ -21,8 +21,10 @@ import React, { forwardRef } from 'react';
  * A button that stays focusable while unavailable. The native `disabled` attribute
  * drops keyboard focus to <body> (WCAG 2.4.3); `aria-disabled` does not. Use `busy`
  * for in-flight work and `unavailable` for states such as "already at the top".
+ *
+ * @typedef {import('react').ComponentPropsWithoutRef<'button'> & { busy?: unknown, unavailable?: unknown }} BusyButtonProps
  */
-const BusyButton = forwardRef(function BusyButton(
+const BusyButton = forwardRef(/** @param {BusyButtonProps} props */ function BusyButton(
   { busy = false, unavailable = false, onClick, type = 'button', children, ...rest },
   ref,
 ) {

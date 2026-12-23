@@ -16,7 +16,7 @@
 """Municipal Blog categories, rich-text posts, custom header text, RSS feeds, and resident comment moderation."""
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 import re
 from typing import Annotated, Literal
 
@@ -29,9 +29,9 @@ from ..blog_utils import (
     compute_post_status,
     effective_comment_policy,
     post_included_in_rss,
-    slugify,
 )
 from ..public_names import public_author_name
+from ..slugs import slugify
 
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -134,7 +134,7 @@ def _unique_slug(conn, table: str, raw: str, fallback: str, exclude_id: int | No
         if not hit:
             return candidate
         suffix = f"-{n}"
-        candidate = f"{base[: max(1, 64 - len(suffix))]}{suffix}"
+        candidate = f"{base[: max(1, 64 - len(suffix))].rstrip('-')}{suffix}"
         n += 1
 
 
@@ -147,16 +147,16 @@ def _parse_publish_at(raw: str | None) -> datetime | None:
     if len(s) == 10:
         try:
             d = date.fromisoformat(s)
-            return datetime(d.year, d.month, d.day, 0, 0, 0, tzinfo=timezone.utc)
+            return datetime(d.year, d.month, d.day, 0, 0, 0, tzinfo=UTC)
         except ValueError:
-            raise HTTPException(status_code=400, detail=f"Invalid publish date '{s}'; expected ISO date or datetime")
+            raise HTTPException(status_code=400, detail=f"Invalid publish date '{s}'; expected ISO date or datetime") from None
     normalized = s[:-1] + "+00:00" if s.endswith("Z") else s
     try:
         dt = datetime.fromisoformat(normalized)
     except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid publish date '{s}'; expected ISO date or datetime")
+        raise HTTPException(status_code=400, detail=f"Invalid publish date '{s}'; expected ISO date or datetime") from None
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
+        dt = dt.replace(tzinfo=UTC)
     return dt
 
 
@@ -169,7 +169,7 @@ def _parse_expires_at(raw: str | None) -> date | None:
     try:
         return date.fromisoformat(s[:10])
     except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid stop date '{s}'; expected YYYY-MM-DD")
+        raise HTTPException(status_code=400, detail=f"Invalid stop date '{s}'; expected YYYY-MM-DD") from None
 
 
 def _row_to_category(r, post_count: int = 0, published_count: int = 0) -> dict:

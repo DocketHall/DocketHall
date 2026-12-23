@@ -4,3 +4,6 @@ httpx>=0.29.0
 ruff>=0.17.8
 pip-audit>=2.10.1
 pytest-randomly>=3.16.0
+pytest-xdist>=3.8.0
+pytest-cov>=7.0.0
+mypy>=1.18.0

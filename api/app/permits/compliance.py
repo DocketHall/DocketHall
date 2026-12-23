@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from psycopg import sql
 
+from ..civic_time import CITY_TIMEZONE_SQL, city_today
 from ..audit import record_audit
 from ..auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
 from ..db import pool
@@ -62,8 +63,7 @@ def _add_months(d: date, months: int) -> date:
     return date(yr, mo, day)
 
 
-def _row_to_comp_program(r) -> dict:
-    today = date.today()
+def _row_to_comp_program(r, today: date) -> dict:
     next_d = r[11]
     days_until = (next_d - today).days if next_d else None
     if r[15] != "active":
@@ -122,7 +122,8 @@ def list_compliance_programs(
             ).format(sql.SQL(_COMP_COLS)),
             (pt, pt, st, st, ql, ql, ql, ql, ql, ql),
         ).fetchall()
-    return [_row_to_comp_program(r) for r in rows]
+    today = city_today()
+    return [_row_to_comp_program(r, today) for r in rows]
 
 
 @router.post("/compliance-programs", status_code=201)
@@ -167,7 +168,7 @@ def create_compliance_program(body: ComplianceProgramIn, user: dict = Depends(re
             ),
         ).fetchone()
     record_audit(user["username"], "permits.compliance_create", "recurring_compliance_programs", str(row[0]), f"{body.program_type}: {addr}")
-    return _row_to_comp_program(row)
+    return _row_to_comp_program(row, city_today())
 
 
 @router.patch("/compliance-programs/{prog_id}")
@@ -230,7 +231,7 @@ def update_compliance_program(
             ),
         ).fetchone()
     record_audit(user["username"], "permits.compliance_update", "recurring_compliance_programs", str(prog_id), f"Updated compliance program #{prog_id}")
-    return _row_to_comp_program(row)
+    return _row_to_comp_program(row, city_today())
 
 
 @router.post("/compliance-programs/{prog_id}/record-inspection")
@@ -242,8 +243,9 @@ def record_compliance_inspection(
     res = body.result.strip().lower()
     if res not in ("passed", "failed", "conditional"):
         raise HTTPException(status_code=400, detail="Result must be passed, failed, or conditional")
-    insp_d = _parse_optional_date(body.inspected_date, "Inspection date") or date.today()
+    given_d = _parse_optional_date(body.inspected_date, "Inspection date")
     with pool.connection() as conn:
+        insp_d = given_d or city_today(conn)
         cur = conn.execute(
             sql.SQL("SELECT {} FROM recurring_compliance_programs WHERE id = %s").format(sql.SQL(_COMP_COLS)),
             (prog_id,),
@@ -263,7 +265,7 @@ def record_compliance_inspection(
             (insp_d, next_d, res, body.inspector.strip() or user["username"], next_status, cert_no, notes_val, prog_id),
         ).fetchone()
     record_audit(user["username"], "permits.compliance_inspect", "recurring_compliance_programs", str(prog_id), f"Program #{prog_id} -> {res}")
-    return _row_to_comp_program(row)
+    return _row_to_comp_program(row, city_today())
 
 
 def _qr_verification_html(label: str, verify_url: str) -> str:
@@ -326,7 +328,7 @@ def get_compliance_certificate_pdf(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Compliance program not found")
-    pdf_bytes = _render_certificate_pdf(_row_to_comp_program(row), resolve_tenant_base_url())
+    pdf_bytes = _render_certificate_pdf(_row_to_comp_program(row, city_today()), resolve_tenant_base_url())
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -364,7 +366,7 @@ def _address_match_pattern(address: str) -> str:
 
 
 @router.get("/parcels/profile")
-def get_property_profile(
+def get_property_profile(  # noqa: C901
     parcel_id: str = "",
     address: str = "",
     user: dict = Depends(require_permission("permits.manage")),
@@ -376,6 +378,7 @@ def get_property_profile(
         raise HTTPException(status_code=400, detail="Provide parcel_id or address")
 
     with pool.connection() as conn:
+        today = city_today(conn)
         parcel_row = None
         if pid:
             parcel_row = conn.execute(
@@ -472,7 +475,7 @@ def get_property_profile(
                 "FROM property_surveys ps "
                 "LEFT JOIN permits p ON p.id = ps.permit_id "
                 "WHERE ps.property_id = %s "
-                "ORDER BY COALESCE(ps.survey_date, ps.created_at::date) DESC, ps.id DESC",
+                f"ORDER BY COALESCE(ps.survey_date, (ps.created_at AT TIME ZONE {CITY_TIMEZONE_SQL})::date) DESC, ps.id DESC",
                 (parcel_row[0],),
             ).fetchall()
             for sr in s_rows:
@@ -559,7 +562,7 @@ def get_property_profile(
             }
             for r in insp_rows
         ],
-        "compliance_programs": [_row_to_comp_program(r) for r in comp_rows],
+        "compliance_programs": [_row_to_comp_program(r, today) for r in comp_rows],
         "code_enforcement": code_cases,
     }
 
@@ -586,7 +589,8 @@ def send_contractor_renewal_reminders(
         rows = conn.execute(
             sql.SQL("SELECT {} FROM contractor_licenses").format(sql.SQL(_CONTRACTOR_COLS))
         ).fetchall()
-    ctrs = [_row_to_contractor(r) for r in rows]
+    today = city_today()
+    ctrs = [_row_to_contractor(r, today) for r in rows]
     sent: list[str] = []
     skipped = 0
     for c in ctrs:
@@ -638,7 +642,8 @@ def send_compliance_program_reminders(
                 sql.SQL(_COMP_COLS)
             )
         ).fetchall()
-    progs = [_row_to_comp_program(r) for r in rows]
+    today = city_today()
+    progs = [_row_to_comp_program(r, today) for r in rows]
     sent: list[str] = []
     skipped = 0
     for p in progs:

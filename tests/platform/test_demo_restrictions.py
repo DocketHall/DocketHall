@@ -137,6 +137,7 @@ ALLOWED = """
     PATCH /api/permits/{permit_id}/workflow/{step_id}
     POST /api/platform/tenants
     PATCH /api/platform/tenants/{slug}
+    POST /api/docs/feedback
     POST /api/reauth
     POST /api/records/requests/public
     POST /api/session/extend

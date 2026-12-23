@@ -16,7 +16,8 @@
 """CSV export helpers with spreadsheet formula-injection neutralization."""
 import csv
 import re
-from typing import Any, Iterable
+from typing import Any
+from collections.abc import Iterable
 
 _NEG_NUM_RE = re.compile(r"-\d+(?:\.\d+)?")
 

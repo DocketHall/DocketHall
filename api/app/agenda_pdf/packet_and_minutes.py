@@ -18,7 +18,7 @@ import io
 import logging
 import os
 import re
-from typing import Callable
+from collections.abc import Callable
 
 from pypdf import PdfReader
 
@@ -64,7 +64,7 @@ def _group_by_section(records: list[dict], *, key: str = "section") -> list[tupl
     return list(grouped.items())
 
 
-def _render_agenda_summary(
+def _render_agenda_summary(  # noqa: C901, PLR0912
     agenda: dict,
     prefs: dict,
     logo_bytes: bytes | None = None,
@@ -176,7 +176,7 @@ def _attachment_html(agenda: dict, doc: dict, raw: bytes, base_url: str) -> str:
     return f'<p class="meta">Source file: {filename}</p>' + _render_docx_body_html(raw, heading_tag="h4")
 
 
-def _render_full_html_packet(
+def _render_full_html_packet(  # noqa: C901, PLR0912, PLR0915
     agenda: dict,
     prefs: dict,
     logo_bytes: bytes | None,
@@ -316,7 +316,7 @@ def _resolve_minutes_base_url() -> str:
         return app_base
 
 
-def build_minutes_pdf(
+def build_minutes_pdf(  # noqa: C901, PLR0912, PLR0915
     agenda: dict,
     fetch_doc_bytes: Callable[[str], bytes],
     include_page_numbers: bool = True,

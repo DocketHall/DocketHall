@@ -40,7 +40,8 @@ from ..integrations import get_app_base_url
 from ..tenancy import get_current_tenant_slug, is_multi_tenant, resolve_active_tenant_by_slug, tenant_context
 
 
-from .schema import _get_external_payment_url, _load_stripe_row, _parse_cents
+from ..money import parse_fee_cents
+from .schema import _get_external_payment_url, _load_stripe_row
 
 
 def _get_active_stripe_secrets():
@@ -82,7 +83,7 @@ def get_stripe_config(_: dict = Depends(require_admin)):
 
 
 @router.put("/admin/stripe")
-def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_admin_recent_reauth)):
+def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_admin_recent_reauth)):  # noqa: C901, PLR0912, PLR0915
     require_not_demo_mode("Modifying Stripe configuration")
     with pool.connection() as conn:
         existing = conn.execute(
@@ -191,7 +192,7 @@ def _compute_permit_balance_cents(conn, permit_id: int, fallback_fee_amount: str
     summary = compute_permit_ledger_cents(rows)
     if summary["fees_assessed_cents"] > 0:
         return summary["balance_due_cents"]
-    return _parse_cents(fallback_fee_amount)
+    return parse_fee_cents(fallback_fee_amount)
 
 
 def _load_payable_item(conn, item_type: str, item_id: int) -> tuple[str, str, str, str, int]:
@@ -211,7 +212,7 @@ def _load_payable_item(conn, item_type: str, item_id: int) -> tuple[str, str, st
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Bill not found")
-        rem = max(0, _parse_cents(row[2]) - _parse_cents(row[3]))
+        rem = max(0, parse_fee_cents(row[2]) - parse_fee_cents(row[3]))
         return row[0], row[1], row[4] or row[0], "#pay", rem
     if item_type == "program_registration":
         row = conn.execute(
@@ -222,7 +223,7 @@ def _load_payable_item(conn, item_type: str, item_id: int) -> tuple[str, str, st
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Program registration not found")
-        return row[0], row[1], row[3] or row[0], "#calendar", _parse_cents(row[2])
+        return row[0], row[1], row[3] or row[0], "#calendar", parse_fee_cents(row[2])
     if item_type == "spot_order":
         row = conn.execute(
             "SELECT order_number, payment_status, total_cents, status FROM spot_orders WHERE id = %s", (item_id,)
@@ -237,7 +238,7 @@ def _load_payable_item(conn, item_type: str, item_id: int) -> tuple[str, str, st
     ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Reservation not found")
-    return row[0], row[1], row[3] or row[0], "#calendar", _parse_cents(row[2])
+    return row[0], row[1], row[3] or row[0], "#calendar", parse_fee_cents(row[2])
 
 
 _TERMINAL_PERMIT_STATUSES = frozenset({"denied", "withdrawn", "expired", "cancelled", "revoked", "closed"})
@@ -255,7 +256,7 @@ def _claim_stripe_session(conn, session_id: str, item_type: str, item_id: int) -
         raise HTTPException(status_code=409, detail="Checkout session has already been redeemed")
 
 
-def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid_amount_cents: int | None = None) -> bool:
+def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid_amount_cents: int | None = None) -> bool:  # noqa: C901, PLR0912, PLR0915
     if item_type == "permit":
         prev = conn.execute(
             "SELECT fee_amount FROM permits "
@@ -351,7 +352,7 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
         ).fetchone()
         if not prev:
             return False
-        bal_cents = _parse_cents(prev[0])
+        bal_cents = parse_fee_cents(prev[0])
         if paid_amount_cents is not None and paid_amount_cents < bal_cents:
             raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
         _claim_stripe_session(conn, session_id, item_type, item_id)
@@ -388,7 +389,7 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
         ).fetchone()
         if not prev:
             return False
-        bal_cents = _parse_cents(prev[0])
+        bal_cents = parse_fee_cents(prev[0])
         if paid_amount_cents is not None and paid_amount_cents < bal_cents:
             raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
         _claim_stripe_session(conn, session_id, item_type, item_id)
@@ -410,8 +411,8 @@ def _mark_item_paid(conn, item_type: str, item_id: int, session_id: str, *, paid
         ).fetchone()
         if not prev:
             return False
-        due_cents = _parse_cents(prev[0])
-        prev_paid_cents = _parse_cents(prev[1])
+        due_cents = parse_fee_cents(prev[0])
+        prev_paid_cents = parse_fee_cents(prev[1])
         pay_cents = max(0, due_cents - prev_paid_cents)
         if paid_amount_cents is not None and paid_amount_cents <= 0:
             raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
@@ -484,7 +485,7 @@ def _hold_unapplied_payment(
     return reference, reason, bill_type
 
 
-def _settle_captured_payment(
+def _settle_captured_payment(  # noqa: C901, PLR0912
     item_type: str,
     item_id: int,
     session_id: str,
@@ -529,6 +530,31 @@ def _settle_captured_payment(
                     )
             if not changed:
                 held = _hold_unapplied_payment(conn, item_type, item_id, session_id, amount_cents, currency, reason)
+            if held:
+                from ..integrations import send_notification_email
+                from .bills import bill_ledger_route
+
+                reference, reason, bill_type = held
+                send_notification_email(
+                    "payment_unapplied",
+                    f"[DocketHall] Online payment needs attention: {reference or item_type}",
+                    f"A payment of ${amount_cents / 100:.2f} was received but could not be credited ({reason}).\n"
+                    f"Payment session: {session_id}\nApply it to a bill or refund it in Stripe.",
+                    link_path=f"/app/{bill_ledger_route(bill_type)}",
+                    conn=conn,
+                )
+            if changed:
+                if item_type == "spot_order":
+                    from ..spots_core import send_confirmation
+
+                    send_confirmation(applied_id, conn=conn)
+                from ..webhooks import dispatch_webhook_event
+
+                dispatch_webhook_event(
+                    "payment.succeeded",
+                    {"id": applied_id, "bill_type": item_type, "reference_number": session_id, "status": "paid"},
+                    conn=conn,
+                )
     except HTTPException as exc:
         if exc.status_code == 409:
             return "duplicate"
@@ -536,31 +562,11 @@ def _settle_captured_payment(
     if held:
         reference, reason, bill_type = held
         logger.error("Stripe payment %s for %s #%s could not be credited: %s", session_id, item_type, item_id, reason)
-        from ..integrations import send_notification_email
-        from .bills import bill_ledger_route
-
-        send_notification_email(
-            "payment_unapplied",
-            f"[DocketHall] Online payment needs attention: {reference or item_type}",
-            f"A payment of ${amount_cents / 100:.2f} was received but could not be credited ({reason}).\n"
-            f"Payment session: {session_id}\nApply it to a bill or refund it in Stripe.",
-            link_path=f"/app/{bill_ledger_route(bill_type)}",
-        )
         return "unapplied"
     detail = f"{item_type} #{applied_id} {source}"
     if applied_id != item_id:
         detail += f" (paid on rolled-over bill #{item_id})"
     record_audit("stripe", f"payment.{item_type}_paid", item_type, str(applied_id), detail)
-    if item_type == "spot_order":
-        from ..spots_core import send_confirmation
-
-        send_confirmation(applied_id)
-    from ..webhooks import dispatch_webhook_event
-
-    dispatch_webhook_event(
-        "payment.succeeded",
-        {"id": applied_id, "bill_type": item_type, "reference_number": session_id, "status": "paid"},
-    )
     return "applied"
 
 
@@ -573,7 +579,7 @@ def _is_verified_owner(user: dict | None, record_email: str | None) -> bool:
 
 
 @router.post("/checkout")
-def create_checkout_session(
+def create_checkout_session(  # noqa: C901, PLR0912, PLR0915
     body: CheckoutIn,
     request: Request,
 ):
@@ -693,7 +699,7 @@ def create_checkout_session(
                 raise HTTPException(status_code=400, detail="This bill has been certified to county property taxes")
             if row[6] == "refunded":
                 raise HTTPException(status_code=400, detail="This bill was refunded and cancelled")
-            cents = max(0, _parse_cents(row[5]) - _parse_cents(row[7]))
+            cents = max(0, parse_fee_cents(row[5]) - parse_fee_cents(row[7]))
             if cents <= 0:
                 raise HTTPException(status_code=400, detail="No payable dollar amount is set on this bill")
             desc = f"{row[2].title()} {row[1]}" + (f" — {row[4]}" if row[4] else "")
@@ -732,7 +738,7 @@ def create_checkout_session(
                 raise HTTPException(status_code=400, detail=f"Cannot pay a {row[7]} program registration")
             if row[7] != "confirmed":
                 raise HTTPException(status_code=400, detail="Waitlisted registrations cannot be paid until confirmed")
-            cents = _parse_cents(row[4])
+            cents = parse_fee_cents(row[4])
             if cents <= 0:
                 raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this registration")
             desc = f"Program Registration {row[1]} — {row[2]}"
@@ -771,7 +777,7 @@ def create_checkout_session(
                 raise HTTPException(status_code=400, detail=f"Cannot pay a {row[7]} reservation")
             if row[7] not in ("approved", "confirmed"):
                 raise HTTPException(status_code=400, detail="Reservation must be approved by staff before payment")
-            cents = _parse_cents(row[4])
+            cents = parse_fee_cents(row[4])
             if cents <= 0:
                 raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this reservation")
             desc = f"Facility Reservation {row[1]} — {row[2]} ({row[3]})"
@@ -825,7 +831,7 @@ def verify_checkout_session(body: VerifySessionIn):
         if raw_total is None or int(raw_total) <= 0:
             raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
         _settle_captured_payment(
-            item_type, item_id, sid, int(raw_total), session.get("currency"), expected_currency, source=f"via {sid}"
+            item_type, item_id, sid, int(raw_total), session.get("currency"), expected_currency, source=f"via {sid}"  # type: ignore[arg-type]  # is_ours
         )
     return {"paid": paid and is_ours, "item_type": item_type, "item_id": item_id}
 
@@ -850,7 +856,7 @@ def _verify_stripe_sig(payload: bytes, sig_header: str, secret: str) -> bool:
             return False
     except ValueError:
         return False
-    signed = f"{ts}.".encode("utf-8") + payload
+    signed = f"{ts}.".encode() + payload
     expected = hmac.new(secret.encode("utf-8"), signed, hashlib.sha256).hexdigest()
     return any(hmac.compare_digest(expected, v1) for v1 in v1_sigs)
 
@@ -859,7 +865,7 @@ MAX_STRIPE_WEBHOOK_BYTES = 1024 * 1024
 
 
 @router.post("/webhook")
-async def stripe_webhook(request: Request):
+async def stripe_webhook(request: Request):  # noqa: C901
     buf = bytearray()
     async for chunk in request.stream():
         buf.extend(chunk)
@@ -869,8 +875,8 @@ async def stripe_webhook(request: Request):
     def _process_stripe_webhook() -> dict:
         try:
             event = json.loads(raw.decode("utf-8"))
-        except Exception:
-            raise HTTPException(status_code=400, detail="Invalid JSON payload")
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Invalid JSON payload") from exc
 
         obj = ((event.get("data") or {}).get("object") or {}) if isinstance(event, dict) else {}
         meta = obj.get("metadata") or {}

@@ -1,0 +1,48 @@
+---
+slug: pay-a-citation
+title: Pay a citation
+category: For residents
+audience: all
+type: howto
+sort_order: 112
+routes: []
+---
+
+Look up a parking or city code citation and pay it.
+
+## Who can do this
+
+Anyone with the citation. You do not need an account. The city must offer citations online.
+
+## Before you start
+
+Have the citation number and one more detail from it, such as your street number or last name. If you want to dispute it, [contest it](contest-a-citation.md) before you pay.
+
+## Steps
+
+1. Go to [Pay Citation](/citations).
+2. Enter the number under **Account # or Reference / Citation #**.
+3. Enter the **Second detail from your bill**.
+4. Select **Look Up Balance**.
+5. Select **Pay Online**.
+6. Finish on the payment page.
+
+## What happens next
+
+A card payment made through this site is confirmed on screen. A payment made on another site shows after the city records it.
+
+## How to undo it
+
+You cannot reverse a payment here. Contact City Hall. A paid citation can no longer be contested online.
+
+## If something goes wrong
+
+- "No matching utility bills, citations, or fees found": check both details against the paper bill.
+- "Too many attempts for this bill or account. Try again in 15 minutes, or contact the city.": wait, then try again.
+- "Pay at City Hall": your city does not take this payment online.
+- "We could not confirm your payment yet. If you were charged, please do not pay again; contact the city.": follow that advice.
+
+## Related
+
+- [Contest a citation or ask for a hearing](contest-a-citation.md)
+- [Find a receipt](find-a-receipt.md)

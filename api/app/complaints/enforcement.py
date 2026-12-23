@@ -17,6 +17,7 @@
 data protection (MN Stat. 13.44), public complaint log book, investigation reports,
 Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 """
+import contextlib
 import hashlib
 import hmac
 import io
@@ -66,14 +67,14 @@ def issue_notice_of_violation(
     try:
         dl = date.fromisoformat(deadline_str)
     except ValueError:
-        raise HTTPException(status_code=400, detail="Deadline must be YYYY-MM-DD")
+        raise HTTPException(status_code=400, detail="Deadline must be YYYY-MM-DD") from None
     happened = body.violation_datetime.strip()
     if not VIOLATION_TIME_RE.fullmatch(happened):
         raise HTTPException(status_code=400, detail="Enter the date of the violation, and the time if it is known")
     try:
         happened_at = datetime.fromisoformat(happened)
     except ValueError:
-        raise HTTPException(status_code=400, detail="The violation date or time is not a real one")
+        raise HTTPException(status_code=400, detail="The violation date or time is not a real one") from None
 
     with pool.connection() as conn:
         today = city_today(conn)
@@ -129,13 +130,14 @@ def issue_notice_of_violation(
                 conn=conn,
             )
             res = _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
-    send_notification_email(
-        "complaints_escalated",
-        f"[DocketHall] Notice of Violation Issued: {res['complaint_number']}",
-        f"A Notice of Violation was issued for complaint {res['complaint_number']} by {official}. Compliance deadline: {deadline_str}.",
-        link_path=f"/app#complaints-manage/{complaint_id}",
-        request=request,
-    )
+            send_notification_email(
+                "complaints_escalated",
+                f"[DocketHall] Notice of Violation Issued: {res['complaint_number']}",
+                f"A Notice of Violation was issued for complaint {res['complaint_number']} by {official}. Compliance deadline: {deadline_str}.",
+                link_path=f"/app#complaints-manage/{complaint_id}",
+                request=request,
+                conn=conn,
+            )
     return res
 
 
@@ -184,7 +186,7 @@ def _preflight_complaint_upload(
 
 
 @router.post("/{complaint_id}/documents")
-async def upload_complaint_document(
+async def upload_complaint_document(  # noqa: C901
     complaint_id: int,
     request: Request,
     file: UploadFile = File(...),
@@ -210,7 +212,7 @@ async def upload_complaint_document(
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
 
     def _store(raw: bytes) -> dict:
-        if user and (is_staff or is_owner):
+        if user and (is_staff or is_owner):  # noqa: SIM108
             uploader = user["username"]
         else:
             # Someone who filed signed out and has since signed in still filed anonymously.
@@ -226,7 +228,7 @@ async def upload_complaint_document(
         sha = hashlib.sha256(raw).hexdigest()
         object_key = tenant_object_key(f"complaints/{complaint_id}/{secrets.token_hex(8)}_{safe_name}")
 
-        with staged_object(
+        with staged_object(  # noqa: SIM117
             _storage(),
             _bucket(),
             object_key,
@@ -448,7 +450,7 @@ _TERMINAL_COMPLAINT_STATUSES = frozenset({"resolved", "dismissed"})
 
 
 @router.post("/{complaint_id}/messages", status_code=201)
-def post_complaint_message(
+def post_complaint_message(  # noqa: C901
     complaint_id: int,
     body: ComplaintMessageIn,
     request: Request,
@@ -520,25 +522,27 @@ def post_complaint_message(
                     include_internal=False,
                     include_complainant_private=can_priv,
                 )
+            if is_mgr and not internal and recipient_email and "@" in recipient_email and user["id"] != row[5]:
+                from ..integrations import send_direct_email
 
-    if is_mgr and not internal and recipient_email and "@" in recipient_email and user["id"] != row[5]:
-        from ..integrations import send_direct_email
+                send_direct_email(
+                    [recipient_email],
+                    f"[DocketHall] Update on Complaint {row[1]}",
+                    f"City staff posted an update regarding complaint {row[1]}:\n\n{text}",
+                    link_path="/app#my-complaints" if row[5] else "/#complaints",
+                    request=request,
+                    conn=conn,
+                )
+            elif not is_mgr:
+                send_notification_email(
+                    "complaints_submitted",
+                    f"[DocketHall] Resident Reply on Complaint {row[1]}",
+                    f"The complainant posted a reply on complaint {row[1]}:\n\n{text}",
+                    link_path=f"/app#complaints-manage/{complaint_id}",
+                    request=request,
+                    conn=conn,
+                )
 
-        send_direct_email(
-            [recipient_email],
-            f"[DocketHall] Update on Complaint {row[1]}",
-            f"City staff posted an update regarding complaint {row[1]}:\n\n{text}",
-            link_path="/app#my-complaints" if row[5] else "/#complaints",
-            request=request,
-        )
-    elif not is_mgr:
-        send_notification_email(
-            "complaints_submitted",
-            f"[DocketHall] Resident Reply on Complaint {row[1]}",
-            f"The complainant posted a reply on complaint {row[1]}:\n\n{text}",
-            link_path=f"/app#complaints-manage/{complaint_id}",
-            request=request,
-        )
 
     return case
 
@@ -546,30 +550,27 @@ def post_complaint_message(
 @router.delete("/{complaint_id}")
 def delete_complaint(complaint_id: int, user: dict = Depends(require_permission("complaints.manage"))):
     require_not_demo_mode("Deleting complaints")
-    with pool.connection() as conn:
-        with conn.transaction():
-            locked = conn.execute(
-                "SELECT id, complaint_number FROM complaints WHERE id = %s FOR UPDATE",
+    with pool.connection() as conn, conn.transaction():
+        locked = conn.execute(
+            "SELECT id, complaint_number FROM complaints WHERE id = %s FOR UPDATE",
+            (complaint_id,),
+        ).fetchone()
+        if not locked:
+            raise HTTPException(status_code=404, detail="Complaint not found")
+        keys = [
+            r[0]
+            for r in conn.execute(
+                "SELECT object_key FROM complaint_documents WHERE complaint_id = %s",
                 (complaint_id,),
-            ).fetchone()
-            if not locked:
-                raise HTTPException(status_code=404, detail="Complaint not found")
-            keys = [
-                r[0]
-                for r in conn.execute(
-                    "SELECT object_key FROM complaint_documents WHERE complaint_id = %s",
-                    (complaint_id,),
-                ).fetchall()
-            ]
-            row = conn.execute("DELETE FROM complaints WHERE id = %s RETURNING id, complaint_number", (complaint_id,)).fetchone()
-            if not row:
-                raise HTTPException(status_code=404, detail="Complaint not found")
+            ).fetchall()
+        ]
+        row = conn.execute("DELETE FROM complaints WHERE id = %s RETURNING id, complaint_number", (complaint_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Complaint not found")
     mc = _storage()
     bkt = _bucket()
     for k in keys:
-        try:
+        with contextlib.suppress(Exception):
             mc.remove_object(bkt, k)
-        except Exception:
-            pass
     record_audit(user["username"], "complaint.deleted", "complaints", row[1], f"Deleted complaint {row[1]}")
     return {"deleted": True, "id": complaint_id}

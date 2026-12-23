@@ -135,6 +135,7 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("GET", "/api/directory/public", 60, 60),
     ("GET", "/api/directory/locations/public", 60, 60),
     ("GET", "/api/docs/public", 60, 60),
+    ("POST", "/api/docs/feedback", 30, 300),
     ("POST", "/api/utilities/accounts/apply", 15, 300),
     ("PUT", "/api/my-account/profile", 10, 300),
     ("POST", "/api/notifications/resolve", 30, 60),
@@ -200,11 +201,10 @@ def is_rate_limiting_enabled() -> bool:
     return os.environ.get("CIVICDESK_TEST_PG", "").strip() != "1"
 
 
-def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None:
+def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None:  # noqa: C901, PLR0912
     m = method.upper()
-    if m == "GET":
-        if path.startswith("/api/notices/public/") and path.endswith("/attachment"):
-            return "/api/notices/public/attachment", 30, 60
+    if m == "GET" and path.startswith("/api/notices/public/") and path.endswith("/attachment"):
+        return "/api/notices/public/attachment", 30, 60
     if m == "POST" and path.startswith("/api/agendas/council/submissions/") and path.endswith("/documents"):
         return "/api/agendas/council/submissions/documents", 20, 60
     for rule_m, prefix, limit, window in _RULES:
@@ -270,9 +270,8 @@ def match_rate_limit_rule(method: str, path: str) -> tuple[str, int, int] | None
             return "/api/complaints/documents", 15, 60
         if path == "/api/permits/contractors/mine/coi":
             return "/api/permits/contractors/mine/coi", 5, 600
-    if m == "PATCH":
-        if path == "/api/permits/contractors/mine":
-            return "/api/permits/contractors/mine", 10, 300
+    if m == "PATCH" and path == "/api/permits/contractors/mine":
+        return "/api/permits/contractors/mine", 10, 300
     return None
 
 

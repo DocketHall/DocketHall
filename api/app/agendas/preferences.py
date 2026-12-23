@@ -273,7 +273,7 @@ _LOGO_MEDIA = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg"}
 
 
 @router.post("/preferences/logo")
-async def upload_preferences_logo(
+async def upload_preferences_logo(  # noqa: C901, PLR0915
     file: UploadFile = File(...),
     _: dict = Depends(require_permission("settings.manage")),
 ):
@@ -282,7 +282,7 @@ async def upload_preferences_logo(
     if not raw:
         raise HTTPException(status_code=400, detail="Uploaded logo file is empty")
 
-    def _process_and_store_logo() -> dict:
+    def _process_and_store_logo() -> dict:  # noqa: C901, PLR0912, PLR0915
         try:
             with PILImage.open(io.BytesIO(raw)) as im:
                 fmt = (im.format or "").upper()
@@ -298,8 +298,8 @@ async def upload_preferences_logo(
                 im.verify()
         except HTTPException:
             raise
-        except Exception:
-            raise HTTPException(status_code=400, detail="Uploaded file is not a valid image")
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Uploaded file is not a valid image") from exc
 
         if fmt == "JPEG":
             ext = "jpg"
@@ -325,15 +325,15 @@ async def upload_preferences_logo(
                     out_bytes = buf.getvalue()
             except HTTPException:
                 raise
-            except Exception:
-                raise HTTPException(status_code=400, detail="Invalid or unsupported image file")
+            except Exception as exc:
+                raise HTTPException(status_code=400, detail="Invalid or unsupported image file") from exc
             ext = "png"
             content_type = "image/png"
         else:
             raise HTTPException(status_code=400, detail="Unsupported image format; use PNG or JPEG")
 
         new_key = tenant_object_key(f"preferences/city_logo_{uuid.uuid4().hex[:12]}.{ext}")
-        with staged_object(
+        with staged_object(  # noqa: SIM117
             _storage(),
             _bucket(),
             new_key,
@@ -390,8 +390,8 @@ def get_preferences_logo():
             obj.release_conn()
     except HTTPException:
         raise
-    except Exception:
-        raise HTTPException(status_code=404, detail="City logo file not found")
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail="City logo file not found") from exc
 
     return Response(
         content=data,
@@ -435,7 +435,7 @@ _HERO_MEDIA = {
 }
 
 
-async def upload_preferences_hero(
+async def upload_preferences_hero(  # noqa: C901, PLR0915
     file: UploadFile = File(...),
     _: dict = Depends(require_permission("settings.manage")),
 ):
@@ -444,7 +444,7 @@ async def upload_preferences_hero(
     if not raw:
         raise HTTPException(status_code=400, detail="Uploaded hero image file is empty")
 
-    def _process_and_store_hero() -> dict:
+    def _process_and_store_hero() -> dict:  # noqa: C901
         try:
             with PILImage.open(io.BytesIO(raw)) as im:
                 fmt = (im.format or "").upper()
@@ -460,8 +460,8 @@ async def upload_preferences_hero(
                 im.verify()
         except HTTPException:
             raise
-        except Exception:
-            raise HTTPException(status_code=400, detail="Uploaded file is not a valid image")
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Uploaded file is not a valid image") from exc
 
         if fmt in ("JPEG", "PNG", "WEBP"):
             ext = "jpg" if fmt == "JPEG" else fmt.lower()
@@ -480,14 +480,14 @@ async def upload_preferences_hero(
                     out_bytes = buf.getvalue()
             except HTTPException:
                 raise
-            except Exception:
-                raise HTTPException(status_code=400, detail="Invalid or unsupported image file")
+            except Exception as exc:
+                raise HTTPException(status_code=400, detail="Invalid or unsupported image file") from exc
             ext, content_type = "png", "image/png"
         else:
             raise HTTPException(status_code=400, detail="Unsupported image format; use WebP, PNG, or JPEG")
 
         new_key = tenant_object_key(f"preferences/hero_banner_{uuid.uuid4().hex[:12]}.{ext}")
-        with staged_object(
+        with staged_object(  # noqa: SIM117
             _storage(),
             _bucket(),
             new_key,
@@ -543,8 +543,8 @@ def get_preferences_hero():
             obj.release_conn()
     except HTTPException:
         raise
-    except Exception:
-        raise HTTPException(status_code=404, detail="Hero banner file not found")
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail="Hero banner file not found") from exc
 
     return Response(
         content=data,
@@ -580,7 +580,7 @@ def delete_preferences_hero(user: dict = Depends(require_permission("settings.ma
 
 
 @router.put("/preferences")
-def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff_user)):
+def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff_user)):  # noqa: C901, PLR0912
     """Change only the agenda settings that were sent."""
     require_not_demo_mode("Updating agenda preferences")
     updates: dict = {}

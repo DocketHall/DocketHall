@@ -8,6 +8,7 @@
 #   +self-hosted    refused to the city when a provider hosts the site
 
 [everyone]
+POST /api/docs/feedback
 GET /api/agendas/preferences/branding
 GET /api/agendas/preferences/logo
 GET /api/agendas/public
@@ -464,6 +465,7 @@ POST /api/records/{doc_id}/files
 DELETE /api/records/{doc_id}/files/{file_id}
 
 [any of: settings.manage]
+GET /api/docs/feedback
 PUT /api/agendas/preferences/general
 DELETE /api/agendas/preferences/logo
 POST /api/agendas/preferences/logo
@@ -475,8 +477,8 @@ POST /api/branding/hero
 DELETE /api/branding/logo
 POST /api/branding/logo
 POST /api/docs
-DELETE /api/docs/{doc_id}
-PUT /api/docs/{doc_id}
+DELETE /api/docs/{slug}
+PUT /api/docs/{slug}
 PUT /api/payments/automation-settings
 GET /api/pdf/audit
 POST /api/pdf/audit/remediate
@@ -570,13 +572,15 @@ GET /api/utilities/tax-certification.pdf
 POST /api/utilities/tax-certification/certify
 
 [any of: agendas.manage, agendas.submit]
-GET /api/agendas/council
 GET /api/agendas/council/submissions
 POST /api/agendas/council/submissions
 DELETE /api/agendas/council/submissions/{sub_id}
 PATCH /api/agendas/council/submissions/{sub_id}
 POST /api/agendas/council/submissions/{sub_id}/documents
 GET /api/agendas/council/targets
+
+[any of: agendas.manage, agendas.submit, agendas.view]
+GET /api/agendas/council
 GET /api/agendas/{agenda_id}/minutes.pdf
 GET /api/agendas/{agenda_id}/minutes.pdf/compliance
 GET /api/agendas/{agenda_id}/packet.pdf
@@ -663,6 +667,8 @@ DELETE /api/integrations/o365 +password
 GET /api/integrations/o365
 PUT /api/integrations/o365 +password
 DELETE /api/integrations/print-mail +password +self-hosted
+GET /api/integrations/outbox
+POST /api/integrations/outbox/{message_id}/retry
 GET /api/integrations/print-mail
 PUT /api/integrations/print-mail +password +self-hosted
 GET /api/integrations/webhooks
@@ -679,6 +685,7 @@ PUT /api/payments/admin/stripe +password
 GET /api/system/updates +self-hosted
 POST /api/system/upgrade +password +self-hosted
 GET /api/users
+GET /api/users/positions
 POST /api/users +password
 DELETE /api/users/{user_id} +password
 PATCH /api/users/{user_id} +password

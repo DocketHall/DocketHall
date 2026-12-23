@@ -1,0 +1,115 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Money written as text, such as "$50.00 + $100.00 deposit".
+
+`parse_fee_cents` is the only reader of what is charged: registration, checkout and balances must
+agree on it. It reads any stored text. The stricter checks below are for text being saved.
+
+web/src/core/money.js repeats `parse_fee_cents` for the browser. Both are tested against
+tests/fixtures/fee_texts.json.
+"""
+
+from __future__ import annotations
+
+import re
+from decimal import ROUND_HALF_UP, Decimal
+
+from .field_errors import field_error
+
+_NUM = r"(?:[0-9]+(?:\.[0-9]{1,2})?|\.[0-9]{1,2})"
+_END = r"(?![0-9]|\.[0-9])"
+_DOLLAR_RE = re.compile(rf"\$\s*({_NUM}){_END}")
+_LEADING_RE = re.compile(rf"({_NUM}){_END}")
+_LATER_RE = re.compile(rf"({_NUM})(?:\s*deposit)?$", re.IGNORECASE)
+_NEGATIVE_RE = re.compile(r"(?:^\s*-\s*\$?\s*\.?[0-9]|-\s*\$\s*\.?[0-9])")
+
+# A number with no "$" is only clear when nothing but a unit follows it.
+_BARE_RE = re.compile(rf"{_NUM}\s*(?:deposit|each|/\s*[a-z]+|per [a-z]+)?", re.IGNORECASE)
+_FREE_RE = re.compile(r"(?:free(?: of charge)?|no (?:charge|fee|cost)|none|n/a|waived)\.?", re.IGNORECASE)
+_PLAIN_RE = re.compile(rf"\$?\s*({_NUM})")
+
+
+def _cents(amount: str) -> int:
+    return int((Decimal(amount) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def _segments(text: str | None) -> list[str]:
+    return [s.strip() for s in str(text or "").replace(",", "").split("+")]
+
+
+def parse_fee_cents(text: str | None) -> int:
+    """The cents a fee text asks for; 0 when it names no amount or a negative one.
+
+    `+` adds amounts (`"$50.00 + $100.00 deposit"`). Other numbers in prose are not added
+    (`"$50.00 for 4 hours"`, `"ages 6-12"`). Without a "$", the first part counts only a number it
+    starts with, and a later part only a number standing alone or before "deposit".
+    """
+    total = 0
+    for index, segment in enumerate(_segments(text)):
+        if _NEGATIVE_RE.search(segment):
+            return 0
+        match = _DOLLAR_RE.search(segment) or (_LEADING_RE if index == 0 else _LATER_RE).match(segment)
+        if match:
+            total += _cents(match.group(1))
+    return total
+
+
+def parse_plain_cents(text: str | None) -> int | None:
+    """The cents of one amount with no words ("$25", ".50"), 0 for empty or "Free", else None.
+
+    For rates and deposits, which are multiplied or added rather than shown and charged as written.
+    """
+    clean = str(text or "").replace(",", "").strip()
+    if not clean or _FREE_RE.fullmatch(clean):
+        return 0
+    match = _PLAIN_RE.fullmatch(clean)
+    return _cents(match.group(1)) if match else None
+
+
+def _is_clear_fee(text: str) -> bool:
+    """Whether `parse_fee_cents` reads all of what this text says about money."""
+    if not text.strip():
+        return True
+    understood = False
+    for index, segment in enumerate(_segments(text)):
+        if not any(c.isalnum() or c == "$" for c in segment):
+            continue  # what is left of "ages 6+)"
+        if _FREE_RE.fullmatch(segment):
+            understood = True
+            continue
+        if _NEGATIVE_RE.search(segment):
+            return False
+        if "$" in segment:
+            if segment.count("$") != 1 or not _DOLLAR_RE.search(segment):
+                return False
+        elif not (_BARE_RE if index == 0 else _LATER_RE).fullmatch(segment):
+            return False
+        understood = True
+    return understood
+
+
+def require_fee(text: str, field: str) -> None:
+    """Refuse to save a fee that would not be charged as written."""
+    if not _is_clear_fee(text):
+        raise field_error(
+            'Enter a fee such as "$25.00" or "$50.00 + $100.00 deposit", or "Free"', field
+        )
+
+
+def require_plain_amount(text: str, field: str) -> None:
+    """Refuse to save a rate or deposit that is not one amount."""
+    if parse_plain_cents(text) is None:
+        raise field_error('Enter one amount such as "$25.00", or "Free"', field)

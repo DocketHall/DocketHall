@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
+from ..civic_time import CITY_TODAY_SQL, city_today
 from ..audit import record_audit
 from ..auth import require_not_demo_mode, require_permission
 from ..db import pool
@@ -75,16 +76,16 @@ def _parse_opt_date(raw: str | None, label: str = "Date") -> date | None:
         raise HTTPException(status_code=400, detail=f"Invalid {label} (expected YYYY-MM-DD)") from exc
 
 
-def _compute_next_due(interval_days: int, last_maint: date | None, installed: date | None) -> date | None:
+def _compute_next_due(interval_days: int, last_maint: date | None, installed: date | None, today: date) -> date | None:
     if interval_days <= 0:
         return None
-    anchor = last_maint or installed or date.today()
+    anchor = last_maint or installed or today
     return anchor + timedelta(days=interval_days)
 
 
-def _row_to_asset(r) -> dict:
+def _row_to_asset(r, today: date) -> dict:
     next_due = r[13]
-    is_pm_due = bool(next_due and next_due <= date.today() and r[5] != "retired")
+    is_pm_due = bool(next_due and next_due <= today and r[5] != "retired")
     return {
         "id": r[0],
         "asset_tag": r[1],
@@ -132,7 +133,8 @@ def list_assets(
         rows = conn.execute(
             _ASSET_SELECT + "GROUP BY a.id ORDER BY a.id DESC"
         ).fetchall()
-    all_assets = [_row_to_asset(r) for r in rows]
+    today = city_today()
+    all_assets = [_row_to_asset(r, today) for r in rows]
     summary = {
         "total": len(all_assets),
         "operational": sum(1 for a in all_assets if a["status"] == "operational"),
@@ -158,7 +160,8 @@ def create_asset(body: AssetIn, user: dict = Depends(require_permission("complai
     inst_date = _parse_opt_date(body.installed_date, "installed_date")
     war_date = _parse_opt_date(body.warranty_expires, "warranty_expires")
     last_maint = _parse_opt_date(body.last_maintained_at, "last_maintained_at")
-    next_due = _compute_next_due(body.maintenance_interval_days, last_maint, inst_date)
+    today = city_today()
+    next_due = _compute_next_due(body.maintenance_interval_days, last_maint, inst_date, today)
     custom_tag = body.asset_tag.strip()
     tmp_tag = custom_tag or f"AST-TMP-{secrets.token_hex(4).upper()}"
 
@@ -195,7 +198,7 @@ def create_asset(body: AssetIn, user: dict = Depends(require_permission("complai
                 (f"AST-{row[0]:04d}", row[0]),
             )
         full = conn.execute(_ASSET_SELECT + "WHERE a.id = %s GROUP BY a.id", (row[0],)).fetchone()
-    asset = _row_to_asset(full)
+    asset = _row_to_asset(full, today)
     record_audit(user["username"], "complaints.asset_create", "municipal_assets", str(asset["id"]), f"Created asset {asset['asset_tag']} ({asset['name']})")
     return asset
 
@@ -220,7 +223,7 @@ def update_asset(
         next_interval = body.maintenance_interval_days if body.maintenance_interval_days is not None else int(cur[0] or 0)
         next_last = last_maint if body.last_maintained_at is not None else cur[1]
         next_inst = inst_date if body.installed_date is not None else cur[2]
-        next_due = _compute_next_due(next_interval, next_last, next_inst)
+        next_due = _compute_next_due(next_interval, next_last, next_inst, city_today(conn))
 
         try:
             conn.execute(
@@ -266,7 +269,7 @@ def update_asset(
             raise HTTPException(status_code=409, detail="Asset tag already exists") from exc
         full = conn.execute(_ASSET_SELECT + "WHERE a.id = %s GROUP BY a.id", (asset_id,)).fetchone()
         record_audit(user["username"], "complaints.asset_update", "municipal_assets", str(asset_id), f"Updated asset #{asset_id}", conn=conn)
-    return _row_to_asset(full)
+    return _row_to_asset(full, city_today())
 
 
 @router.delete("/assets/{asset_id}")
@@ -303,7 +306,7 @@ def generate_due_pm_work_orders(user: dict = Depends(require_permission("complai
             "WHERE a.maintenance_interval_days > 0 "
             "AND a.status != 'retired' "
             "AND a.next_maintenance_due IS NOT NULL "
-            "AND a.next_maintenance_due <= CURRENT_DATE "
+            f"AND a.next_maintenance_due <= {CITY_TODAY_SQL} "
             "AND NOT EXISTS ("
             "  SELECT 1 FROM public_works_orders w "
             "  WHERE w.asset_record_id = a.id AND w.status IN ('open', 'assigned', 'in_progress')"

@@ -17,10 +17,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import zipfile
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 
 import pytest
 
@@ -90,10 +91,8 @@ def test_offsite_archive_failure_is_recorded(admin_client, clean_policy, monkeyp
         raise OSError("No space left on device")
 
     monkeypatch.setattr(offsite, "_build_backup_zip", broken)
-    try:
+    with contextlib.suppress(Exception):
         offsite.run_scheduled_offsite_backup(force=True)
-    except Exception:
-        pass
     assert _policy(admin_client)["last_offsite_error"]
 
 
@@ -111,7 +110,7 @@ def test_archives_are_written_next_to_the_stored_files(tmp_path, monkeypatch):
 def test_restore_without_users_matches_people_by_username():
     from app.backup.archive import _map_archived_user_ids
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     current = [(4, "Clerk", now), (9, "admin", now)]
     assert _map_archived_user_ids({"user_names": {"1": "admin", "2": "gone", "3": "clerk"}}, current) == {1: 9, 3: 4}
 
@@ -119,7 +118,7 @@ def test_restore_without_users_matches_people_by_username():
 def test_older_archive_ids_are_trusted_only_for_accounts_that_existed_then():
     from app.backup.archive import _map_archived_user_ids
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     current = [(1, "admin", now - timedelta(days=30)), (2, "new.person", now)]
     manifest = {"exported_at": (now - timedelta(days=5)).isoformat()}
     assert _map_archived_user_ids(manifest, current) == {1: 1}

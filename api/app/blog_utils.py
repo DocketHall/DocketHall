@@ -16,7 +16,7 @@
 """Pure helper functions for municipal blog posts, moderation, images, and RSS feeds."""
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 from email.utils import format_datetime
 import re
 import xml.etree.ElementTree as ET
@@ -25,17 +25,6 @@ COMMENT_POLICIES = ("disabled", "moderated", "open")
 POST_COMMENT_OVERRIDES = ("inherit", "disabled", "moderated", "open")
 RSS_POLICIES = ("always_ask", "include", "exclude")
 COMMENT_STATUSES = ("pending", "approved", "rejected")
-
-_NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
-
-
-def slugify(raw: str, fallback: str = "post", max_len: int = 72) -> str:
-    """Return a URL-safe lowercase slug trimmed to max_len characters."""
-    cleaned = _NON_ALNUM_RE.sub("-", (raw or "").strip().lower()).strip("-")
-    if max_len > 0:
-        cleaned = cleaned[:max_len].strip("-")
-    return cleaned or fallback
-
 
 def normalize_tags(raw: list[str] | str | None) -> list[str]:
     """Normalize tags from comma-separated text or list into deduplicated labels."""
@@ -69,8 +58,8 @@ def effective_comment_policy(category_policy: str, post_override: str = "inherit
 
 def _as_utc(dt: datetime) -> datetime:
     if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
 
 
 def compute_post_status(
@@ -86,7 +75,7 @@ def compute_post_status(
     """
     if not is_published:
         return "draft"
-    ref = _as_utc(now_utc) if now_utc is not None else datetime.now(timezone.utc)
+    ref = _as_utc(now_utc) if now_utc is not None else datetime.now(UTC)
     if publish_at is not None and _as_utc(publish_at) > ref:
         return "scheduled"
     if expires_at is not None and expires_at < (today or ref.date()):
@@ -136,7 +125,7 @@ MAX_IMAGE_PIXELS = 25_000_000
 MAX_IMAGE_DIMENSION = 10_000
 
 
-def strip_image_metadata(raw: bytes, ext: str, *, strict: bool = False) -> bytes:
+def strip_image_metadata(raw: bytes, ext: str, *, strict: bool = False) -> bytes:  # noqa: C901, PLR0912
     """Strip EXIF/GPS/camera metadata and embedded comments from uploaded images while preserving orientation."""
     import io
 
@@ -144,7 +133,7 @@ def strip_image_metadata(raw: bytes, ext: str, *, strict: bool = False) -> bytes
         from PIL import Image, ImageOps
     except ImportError:
         if strict:
-            raise ValueError("Image sanitization library unavailable")
+            raise ValueError("Image sanitization library unavailable") from None
         return raw
     Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
     try:
@@ -260,7 +249,7 @@ def build_rss_xml(
     ET.SubElement(channel, "title").text = channel_title or "Community Blog"
     ET.SubElement(channel, "link").text = channel_link or "/"
     ET.SubElement(channel, "description").text = channel_description or "Municipal updates and community articles."
-    ET.SubElement(channel, "lastBuildDate").text = format_datetime(datetime.now(timezone.utc))
+    ET.SubElement(channel, "lastBuildDate").text = format_datetime(datetime.now(UTC))
 
     for it in items:
         item_el = ET.SubElement(channel, "item")

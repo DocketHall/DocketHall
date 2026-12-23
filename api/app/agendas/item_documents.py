@@ -99,7 +99,7 @@ async def upload_document(
                 )
 
         object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
-        with staged_object(
+        with staged_object(  # noqa: SIM117
             _storage(),
             _bucket(),
             object_key,
@@ -171,7 +171,7 @@ def create_text_document(
             raise HTTPException(status_code=404, detail="Agenda item not found")
 
     object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
-    with staged_object(
+    with staged_object(  # noqa: SIM117
         _storage(),
         _bucket(),
         object_key,
@@ -270,7 +270,7 @@ def generate_document_from_template(
     safe_name = f"{slug[:60]}.pdf"
     digest = hashlib.sha256(pdf_bytes).hexdigest()
     object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
-    with staged_object(
+    with staged_object(  # noqa: SIM117
         _storage(),
         _bucket(),
         object_key,
@@ -331,7 +331,7 @@ def _item_did_not_pass(minutes_action: str | None, roll_call: list | None) -> bo
 
 
 @router.post("/{agenda_id}/items/{item_id}/adopt-to-code")
-def adopt_ordinance_to_code(
+def adopt_ordinance_to_code(  # noqa: C901
     agenda_id: int,
     item_id: int,
     body: AdoptToCodeIn,
@@ -576,7 +576,7 @@ def archive_agenda_item_to_records(
 
 
 @router.patch("/{agenda_id}/items/{item_id}/documents/{doc_id}")
-def update_document(
+def update_document(  # noqa: C901, PLR0912, PLR0915
     agenda_id: int,
     item_id: int,
     doc_id: int,
@@ -765,8 +765,8 @@ def download_document(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_u
     filename, content_type, object_key = row
     try:
         obj = _storage().get_object(_bucket(), object_key)
-    except Exception:
-        raise HTTPException(status_code=404, detail="Document file not found")
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail="Document file not found") from exc
     from ..storage import safe_inline_media_type
 
     head = obj.read(4096)
@@ -781,8 +781,7 @@ def download_document(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_u
         try:
             if head:
                 yield head
-            for chunk in obj.stream(65536):
-                yield chunk
+            yield from obj.stream(65536)
         finally:
             obj.close()
             obj.release_conn()
@@ -829,8 +828,8 @@ def view_document_as_pdf(agenda_id: int, doc_id: int, _: dict = Depends(get_staf
             obj.release_conn()
     except HTTPException:
         raise
-    except Exception:
-        raise HTTPException(status_code=404, detail="Document file not found")
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail="Document file not found") from exc
 
     pdf_bytes = render_single_document_pdf(target_item, target_doc, raw)
     raw_base = os.path.splitext(os.path.basename(target_doc["filename"] or "document"))[0]

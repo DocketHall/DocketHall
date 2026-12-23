@@ -1,0 +1,49 @@
+---
+slug: run-renewals
+title: Bill and remind for renewals
+category: Permits & Licensing
+audience: staff
+type: howto
+sort_order: 485
+routes: [renewals]
+---
+
+Create renewal bills for annual licenses, compliance inspections and contractor registrations that are coming due.
+
+## Who can do this
+
+You need two permissions: **Manage Contractors, Compliance Programs & Renewals** to see the menu, and **Review Permits & Manage Permit Catalog** to load and save the records.
+
+## Before you start
+
+Records need expiration or next inspection dates. Email must be set up if notices should go out.
+
+The server also does this by itself once a day, looking 60 days ahead, with email on and default fees of $100 for licenses and contractors and $75 for inspections. An annual license uses the fee on the permit. Keep your records right even if you never use the button.
+
+## Steps
+
+1. Open [**Recurring Renewals**](/app/renewals).
+2. Choose the **Lookahead Window**. Items that expired in the last 90 days are included.
+3. Set **Default License Fee ($)**, **Default Inspection Fee ($)** and **Default Contractor Fee ($)**.
+4. Leave **Send Email Notices** checked to email each payer who has an address.
+5. Read the list, then select **Generate Renewal Bills & Notices** and confirm.
+
+## What happens next
+
+- A bill is created once per item per year. Items that already have one are skipped.
+- Bills appear under [**License & Other Fees**](/app/license-fees).
+- Paying a bill does not change an expiration date. Update the license, program or permit yourself. For an annual license permit, select **Renew** in the [**Permit Review Queue**](/app/permits-review).
+
+## How to undo it
+
+Waive or delete an unwanted bill under [**License & Other Fees**](/app/license-fees). Notices already sent cannot be recalled. Because the daily run can create a deleted bill again while the item is still due, waiving is safer than deleting.
+
+## If something goes wrong
+
+- The button is unavailable: everything listed already has a bill.
+- Someone got no notice: add their email to the record. The bill is still created.
+
+## Related
+
+- [Bill and collect license and other fees](license-and-other-fees.md)
+- [Keep contractor licenses up to date](manage-contractors.md)

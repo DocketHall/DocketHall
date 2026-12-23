@@ -352,7 +352,7 @@ def _in_final_category(conn, agenda_id: int) -> bool:
     return bool(row) and row[0] in _final_category_names(conn)
 
 
-def _upload_standalone_agenda_pdf(
+def _upload_standalone_agenda_pdf(  # noqa: C901, PLR0912, PLR0915
     agenda_id: int,
     file: UploadFile,
     user: dict,
@@ -582,7 +582,7 @@ def get_packet_attachment_file(agenda_id: int, doc_id: int, request: Request):
         user = current_user(request)
         allowed = bool(user) and (
             has_permission(user, "agendas.manage")
-            or (finalized and has_permission(user, "agendas.submit"))
+            or (finalized and has_permission(user, "agendas.view"))
         )
         if not allowed:
             raise HTTPException(status_code=404, detail="Attachment not found")
@@ -606,17 +606,16 @@ def generate_agenda_pdf(
     agenda_id: int,
     download: bool = False,
     summary: bool = False,
-    user: dict = Depends(get_council_or_staff_user),
+    user: dict = Depends(get_agenda_viewer_user),
 ):
     with pool.connection() as conn:
         agenda = _load_agenda(conn, agenda_id)
         if not agenda:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        if not has_permission(user, "agendas.manage"):
-            if not _is_council_finalized(conn, agenda_id):
-                raise HTTPException(
-                    status_code=403, detail="Access restricted to finalized agendas"
-                )
+        if not has_permission(user, "agendas.manage") and not _is_council_finalized(conn, agenda_id):
+            raise HTTPException(
+                status_code=403, detail="Access restricted to finalized agendas"
+            )
         prefs = _load_preferences(conn)
     return _build_packet_response(agenda, prefs, agenda_id, summary, download)
 
@@ -625,7 +624,7 @@ def generate_agenda_pdf(
 def generate_minutes_pdf(
     agenda_id: int,
     download: bool = False,
-    user: dict = Depends(get_council_or_staff_user),
+    user: dict = Depends(get_agenda_viewer_user),
 ):
     with pool.connection() as conn:
         agenda = _load_agenda(conn, agenda_id)
@@ -662,7 +661,7 @@ def _run_guarded_pdf_compliance(render_and_check):
 def check_agenda_packet_pdf_compliance(
     agenda_id: int,
     summary: bool = False,
-    user: dict = Depends(get_council_or_staff_user),
+    user: dict = Depends(get_agenda_viewer_user),
 ):
     with pool.connection() as conn:
         agenda = _load_agenda(conn, agenda_id)
@@ -688,7 +687,7 @@ def check_agenda_packet_pdf_compliance(
 @router.get("/{agenda_id}/minutes.pdf/compliance")
 def check_agenda_minutes_pdf_compliance(
     agenda_id: int,
-    user: dict = Depends(get_council_or_staff_user),
+    user: dict = Depends(get_agenda_viewer_user),
 ):
     with pool.connection() as conn:
         agenda = _load_agenda(conn, agenda_id)
@@ -911,15 +910,16 @@ def submit_public_comment(
                 comment_text,
             ),
         ).fetchone()
+        if _should_send_comment_notification(agenda_id):
+            send_notification_email(
+                "agendas_public_comment",
+                f"[DocketHall] New Public Comment on Agenda #{agenda_id}",
+                f"Author: {author_name}\nAccount: {user['username']}\nItem: {item_title or 'General Comment'}\nComment: {comment_text}",
+                link_path=f"/app#agendas/{agenda_id}",
+                request=request,
+                conn=conn,
+            )
     record_audit(user["username"], "agenda.public_comment_submitted", "agendas", agenda_id, f"Submitted public comment #{row[0]}")
-    if _should_send_comment_notification(agenda_id):
-        send_notification_email(
-            "agendas_public_comment",
-            f"[DocketHall] New Public Comment on Agenda #{agenda_id}",
-            f"Author: {author_name}\nAccount: {user['username']}\nItem: {item_title or 'General Comment'}\nComment: {comment_text}",
-            link_path=f"/app#agendas/{agenda_id}",
-            request=request,
-        )
     return {
         "id": row[0],
         "agenda_item_id": body.agenda_item_id,
@@ -1024,7 +1024,7 @@ def _notes_outside_draft(notes: str) -> str:
 
 
 @router.post("/{agenda_id}/generate-minutes-draft")
-def generate_minutes_draft(
+def generate_minutes_draft(  # noqa: C901
     agenda_id: int,
     user: dict = Depends(get_staff_user),
 ):
@@ -1118,7 +1118,7 @@ def send_minutes_for_approval(
     digest = hashlib.sha256(pdf_bytes).hexdigest()
 
     obj_key = tenant_object_key(f"agendas/{body.target_agenda_id}/minutes/{uuid.uuid4().hex[:8]}_{filename}")
-    with staged_object(
+    with staged_object(  # noqa: SIM117
         _storage(),
         _bucket(),
         obj_key,

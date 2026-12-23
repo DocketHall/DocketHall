@@ -16,7 +16,7 @@
 """Admin user management endpoints."""
 import re
 import secrets
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg.errors import UniqueViolation
@@ -37,7 +37,8 @@ from .auth import (
 )
 from .blog_utils import validate_optional_email
 from .db import pool
-from .registry import get_all_registered_modules
+from .positions import positions_for
+from .registry import all_permissions_catalog, get_all_registered_modules
 
 
 def _validate_permissions(perms: list[str]) -> list[str]:
@@ -146,8 +147,17 @@ def list_users(_: dict = Depends(require_admin)):
     return [_row_to_user(r) for r in rows]
 
 
+@router.get("/positions")
+def list_positions(_: dict = Depends(require_admin)):
+    """Suggested access by job, and what each user type already allows."""
+    return {
+        "positions": positions_for({p["key"] for p in all_permissions_catalog()}),
+        "type_permissions": {role: effective_permissions(role) for role in get_args(UserRole)},
+    }
+
+
 @router.post("", status_code=201)
-def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_reauth), request: Request = None):
+def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_reauth), request: Request = None):  # noqa: C901
     require_not_demo_mode("Creating user accounts")
     clean_email = _validate_optional_email(body.email)
     username = body.username.strip() or clean_email
@@ -171,7 +181,7 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
     base_url = get_app_base_url(request, require_configured=True) if clean_email else ""
     pending_verify_email: tuple[list[str], str, str] | None = None
     try:
-        with pool.connection() as conn:
+        with pool.connection() as conn, conn.transaction():
             if clean_email:
                 dup = conn.execute(
                     "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND email <> ''",
@@ -197,17 +207,14 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
             ).fetchone()
             if clean_email and base_url:
                 pending_verify_email = issue_email_verification_token(conn, row[0], username, clean_email, base_url)
+            if pending_verify_email:
+                send_direct_email(*pending_verify_email, conn=conn)
     except UniqueViolation as exc:
         constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
         if "email" in constraint.lower() or "email" in str(exc).lower():
             raise HTTPException(status_code=409, detail="Email address is already registered") from exc
         raise HTTPException(status_code=409, detail="Username already exists") from exc
 
-    if pending_verify_email:
-        try:
-            send_direct_email(*pending_verify_email)
-        except Exception:
-            pass
 
     user = _row_to_user(row)
     user["generated_password"] = password
@@ -216,7 +223,7 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
 
 
 @router.patch("/{user_id}")
-def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_admin_recent_reauth)):
+def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_admin_recent_reauth)):  # noqa: C901, PLR0912
     require_not_demo_mode("Updating user accounts")
     if body.is_active is None and body.role is None and body.email is None and body.first_name is None and body.last_name is None and body.title is None and body.permissions is None:
         raise HTTPException(status_code=400, detail="No fields to update")
@@ -239,9 +246,8 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
                 raise HTTPException(status_code=404, detail="User not found")
             if existing[1] == "admin" and body.role is not None:
                 raise HTTPException(status_code=400, detail="Cannot change admin role")
-            if existing[1] == "admin" and body.is_active is False:
-                if not any(r[0] != user_id for r in active_admins):
-                    raise HTTPException(status_code=400, detail="Cannot disable the last active administrator")
+            if existing[1] == "admin" and body.is_active is False and not any(r[0] != user_id for r in active_admins):
+                raise HTTPException(status_code=400, detail="Cannot disable the last active administrator")
 
             new_email = _validate_optional_email(body.email) if body.email is not None else None
             email_changed = False
@@ -383,7 +389,7 @@ def admin_send_verification_email(
             f"Sent email verification link to '{target[1]}' ({target_email})",
             conn=conn,
         )
-    send_direct_email(*email_msg)
+        send_direct_email(*email_msg, conn=conn)
     return {"ok": True, "already_verified": False, "message": f"Verification link sent to {target_email}."}
 
 

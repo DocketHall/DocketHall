@@ -20,7 +20,7 @@ import pytest
 from tests.support.payments import ok, uid
 from tests.support.website import at_the_same_moment, picture, stored
 
-GUIDE = ("INSERT INTO core_help_docs (slug, title) VALUES ('parking', 'Parking')",)
+GUIDE = ("INSERT INTO core_help_guides (slug, title) VALUES ('parking', 'Parking')",)
 
 
 def test_albums_with_the_same_title_get_their_own_addresses(admin_client):
@@ -39,7 +39,7 @@ def test_a_guide_cannot_take_an_address_someone_else_just_took(admin_client):
 def test_a_guide_cannot_move_to_an_address_someone_else_just_took(admin_client):
     guide = ok(admin_client.post("/api/docs", json={"title": "Permits", "slug": f"g-{uid().lower()}", "body": "Text"}), 201)
     body = {"title": "Permits", "slug": "parking", "body": "Text"}
-    moved = at_the_same_moment(GUIDE, lambda: admin_client.put(f"/api/docs/{guide['id']}", json=body))[0]
+    moved = at_the_same_moment(GUIDE, lambda: admin_client.put(f"/api/docs/{guide['slug']}", json=body))[0]
     assert moved.status_code == 409, moved.text
 
 

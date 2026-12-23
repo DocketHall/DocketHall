@@ -33,7 +33,7 @@ def _resolve(obj: Any) -> Any:
         return obj
 
 
-def _walk_struct(node: Any, state: dict[str, Any], visited: set[int]) -> None:
+def _walk_struct(node: Any, state: dict[str, Any], visited: set[int]) -> None:  # noqa: C901
     if isinstance(node, list):
         for child in node:
             _walk_struct(child, state, visited)
@@ -112,7 +112,7 @@ def _run_verapdf(pdf_path: pathlib.Path) -> dict[str, Any]:
         return {"available": True, "error": str(exc)}
 
 
-def validate_pdf(pdf_path: pathlib.Path) -> dict[str, Any]:
+def validate_pdf(pdf_path: pathlib.Path) -> dict[str, Any]:  # noqa: C901
     raw = pdf_path.read_bytes()
     reader = PdfReader(io.BytesIO(raw))
     root = _resolve(reader.trailer.get("/Root")) or {}

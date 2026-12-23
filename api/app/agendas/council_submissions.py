@@ -235,7 +235,7 @@ def create_council_submission(
     title = body.title.strip()
     if not title:
         raise HTTPException(status_code=400, detail="Item title is required")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         pending_cnt = conn.execute(
             "SELECT COUNT(*) FROM council_submissions WHERE submitted_by = %s AND status = 'pending'",
             (user["id"],),
@@ -267,21 +267,23 @@ def create_council_submission(
         if not proposer_email and user.get("id"):
             erow = conn.execute("SELECT email FROM users WHERE id = %s", (user["id"],)).fetchone()
             proposer_email = (erow[0] or "").strip() if erow else ""
-    send_notification_email(
-        "agendas_council_submission",
-        f"[DocketHall] New Council Submission: {title}",
-        f"{user['username']} submitted a proposed agenda item: {title}.",
-        link_path="/app#council",
-        request=request,
-    )
-    if proposer_email:
-        send_direct_email(
-            [proposer_email],
-            f"[DocketHall] Agenda Item Proposal Received: {title}",
-            f"Your proposed agenda item '{title}' has been submitted and is pending clerk review.",
+        send_notification_email(
+            "agendas_council_submission",
+            f"[DocketHall] New Council Submission: {title}",
+            f"{user['username']} submitted a proposed agenda item: {title}.",
             link_path="/app#council",
             request=request,
+            conn=conn,
         )
+        if proposer_email:
+            send_direct_email(
+                [proposer_email],
+                f"[DocketHall] Agenda Item Proposal Received: {title}",
+                f"Your proposed agenda item '{title}' has been submitted and is pending clerk review.",
+                link_path="/app#council",
+                request=request,
+                conn=conn,
+            )
     return {
         "id": row[0],
         "submitted_username": user["username"],
@@ -338,7 +340,7 @@ def _attach_submission_doc_to_item(
 
 
 @router.post("/council/submissions/{sub_id}/documents", status_code=201)
-async def upload_council_submission_document(
+async def upload_council_submission_document(  # noqa: C901, PLR0915
     sub_id: int,
     file: UploadFile = File(...),
     title: str = Form("", max_length=300),
@@ -354,7 +356,7 @@ async def upload_council_submission_document(
     doc_title = title.strip() or os.path.splitext(safe_name)[0].replace("_", " ").strip() or safe_name
     sha = hashlib.sha256(data).hexdigest()
 
-    def _store() -> dict:
+    def _store() -> dict:  # noqa: C901, PLR0912
         with pool.connection() as conn:
             sub = conn.execute(
                 "SELECT submitted_by, status, accepted_agenda_id, accepted_item_id FROM council_submissions WHERE id = %s",
@@ -539,7 +541,7 @@ def decline_council_submission_document(
 
 
 @router.post("/council/submissions/{sub_id}/accept")
-def accept_council_submission(
+def accept_council_submission(  # noqa: C901, PLR0912, PLR0915
     sub_id: int, body: AcceptSubmissionIn, request: Request, user: dict = Depends(get_staff_user)
 ):
     """Accept a pending council submission onto an existing or newly created agenda."""
@@ -652,18 +654,19 @@ def accept_council_submission(
             if sub[9]:
                 erow = conn.execute("SELECT email FROM users WHERE id = %s", (sub[9],)).fetchone()
                 proposer_email = (erow[0] or "").strip() if erow else ""
+            if proposer_email:
+                send_direct_email(
+                    [proposer_email],
+                    f"[DocketHall] Agenda Item Proposal Accepted: {sub[1]}",
+                    f"Your proposed agenda item '{sub[1]}' has been accepted onto an agenda by {user['username']}.",
+                    link_path=f"/app#agendas/{agenda_id}",
+                    request=request,
+                    conn=conn,
+                )
     except Exception:
         if copied_keys:
             _remove_storage_objects(list(copied_keys.values()))
         raise
-    if proposer_email:
-        send_direct_email(
-            [proposer_email],
-            f"[DocketHall] Agenda Item Proposal Accepted: {sub[1]}",
-            f"Your proposed agenda item '{sub[1]}' has been accepted onto an agenda by {user['username']}.",
-            link_path=f"/app#agendas/{agenda_id}",
-            request=request,
-        )
     return {"status": "accepted", "agenda_id": agenda_id, "item_id": item_id}
 
 
@@ -700,17 +703,18 @@ def decline_council_submission(
         if sub[2]:
             erow = conn.execute("SELECT email FROM users WHERE id = %s", (sub[2],)).fetchone()
             proposer_email = (erow[0] or "").strip() if erow else ""
-    if proposer_email:
-        msg = f"Your proposed agenda item '{sub[1]}' was declined by {user['username']}."
-        if note:
-            msg += f"\n\nReview note: {note}"
-        send_direct_email(
-            [proposer_email],
-            f"[DocketHall] Agenda Item Proposal Declined: {sub[1]}",
-            msg,
-            link_path="/app#council",
-            request=request,
-        )
+        if proposer_email:
+            msg = f"Your proposed agenda item '{sub[1]}' was declined by {user['username']}."
+            if note:
+                msg += f"\n\nReview note: {note}"
+            send_direct_email(
+                [proposer_email],
+                f"[DocketHall] Agenda Item Proposal Declined: {sub[1]}",
+                msg,
+                link_path="/app#council",
+                request=request,
+                conn=conn,
+            )
     return {"status": "declined"}
 
 

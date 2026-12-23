@@ -38,7 +38,7 @@ EXPECTED_MODULES = {
     "calendar", "reservations", "communications", "utilities", "citations", "ai_assistant", "gallery",
 }
 
-EPHEMERAL_TABLES = {
+EPHEMERAL_TABLES = {"core_help_feedback",
     "sessions",
     "password_reset_tokens",
     "email_verification_tokens",
@@ -50,6 +50,8 @@ EPHEMERAL_TABLES = {
     "rate_limit_hits",
     "ai_quota_usage",
     "login_lockout_state",
+    # Waiting mail and webhooks: restoring them would send old messages again.
+    "core_outbox",
 }
 
 _CREATE_TABLE_RE = re.compile(
@@ -65,7 +67,7 @@ _ALTER_ADD_COL_RE = re.compile(
 _SQL_KEYWORDS = {"PRIMARY", "UNIQUE", "CHECK", "FOREIGN", "CONSTRAINT"}
 
 def _extract_backup_var(path: str, var_name: str) -> list[tuple[str, list[str], set[str], bool]]:
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         tree = ast.parse(f.read(), filename=path)
     for node in tree.body:
         target_id = None
@@ -83,7 +85,7 @@ def _extract_backup_var(path: str, var_name: str) -> list[tuple[str, list[str], 
 def _extract_schema_columns() -> dict[str, set[str]]:
     tables: dict[str, set[str]] = {}
     for py_path in sorted(glob.glob(os.path.join(API_APP, "**", "*.py"), recursive=True)):
-        with open(py_path, "r", encoding="utf-8") as f:
+        with open(py_path, encoding="utf-8") as f:
             txt = f.read()
         for m in _CREATE_TABLE_RE.finditer(txt):
             tname = m.group(1).lower()
@@ -135,7 +137,7 @@ class DatabaseTests(unittest.TestCase):
     def test_no_hardcoded_numeric_advisory_locks_in_api_app(self):
         offenders: list[str] = []
         for py_path in sorted(glob.glob(os.path.join(ROOT, "api", "app", "**", "*.py"), recursive=True)):
-            with open(py_path, "r", encoding="utf-8") as f:
+            with open(py_path, encoding="utf-8") as f:
                 txt = f.read()
             if _LITERAL_LOCK_RE.search(txt):
                 offenders.append(os.path.relpath(py_path, ROOT))

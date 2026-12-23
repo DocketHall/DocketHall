@@ -114,7 +114,7 @@ def _update_permit_status(args: dict, user: dict) -> tuple[dict, dict | None]:
             user,
             review_notes=str(args.get("notes") or "").strip() or None,
         )
-    notify_permit_status_change(change)
+        notify_permit_status_change(change, conn=conn)
     return (
         {"ok": True, "permit_id": change["id"], "permit_number": change["permit_number"], "status": change["status"]},
         {"summary": f"Updated {change['permit_number']} status to {change['status']}", "route": "/app/permits-review"},
@@ -156,12 +156,14 @@ def _add_permit_fee(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _finalize_agenda(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..agendas.routes import finalize_agenda, notify_agenda_finalized
+    from ..agendas.routes import finalize_agenda, notify_agenda_finalized, prewarm_agenda_pdfs
 
     with pool.connection() as conn, conn.transaction():
         agenda, newly_finalized = finalize_agenda(conn, int(args["agenda_id"]), user)
+        if newly_finalized:
+            notify_agenda_finalized(agenda, user, conn=conn)
     if newly_finalized:
-        notify_agenda_finalized(agenda, user)
+        prewarm_agenda_pdfs(agenda["id"])
     verb = "Finalized agenda" if newly_finalized else "Already finalized: agenda"
     return (
         {"ok": True, "agenda_id": agenda["id"], "title": agenda["title"], "status": agenda["status"]},
@@ -791,7 +793,8 @@ def _update_blog_post(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..payments.bills import BillPatchIn, _parse_cents, update_bill
+    from ..money import parse_fee_cents
+    from ..payments.bills import BillPatchIn, update_bill
     from ..payments.bills import bill_ledger_route
 
     ref = _text(args, "reference_number")
@@ -803,7 +806,7 @@ def _update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
     if module and not is_module_enabled(module):
         return {"ok": False, "error": f"The '{module}' module is currently disabled."}, None
     fields = _sent(args, "amount_due", "dispute_status", "notes")
-    if "amount_due" in fields and _parse_cents(str(fields["amount_due"])) > 100_000_000:
+    if "amount_due" in fields and parse_fee_cents(str(fields["amount_due"])) > 100_000_000:
         return {"ok": False, "error": "amount_due must be at most $1,000,000"}, None
     if _text(args, "due_date"):
         fields["due_date"] = _iso_date(args, "due_date")

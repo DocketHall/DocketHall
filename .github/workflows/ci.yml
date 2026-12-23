@@ -46,6 +46,13 @@ jobs:
         run: |
           python scripts/security_guard.py
           ruff check api/app tests/ scripts/
+      - name: Type check (mypy; the files are listed in pyproject.toml)
+        run: mypy
+      - name: ShellCheck the install, upgrade and backup scripts
+        run: |
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
+            mirror.gcr.io/koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            -x scripts/*.sh .githooks/*
       - name: Audit Python dependencies
         # Temporary: CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), a crash in Pillow's ImageMath divide/modulo.
         # No fixed release yet and our code does not call ImageMath. Remove once Pillow ships a fix.
@@ -58,7 +65,8 @@ jobs:
           POSTGRES_DB: civicdesk_test
           POSTGRES_USER: civicdesk
           POSTGRES_PASSWORD: testpassword
-        run: pytest
+        # One database per process. The coverage floor is in pyproject.toml.
+        run: pytest -n 4 --cov --cov-report=term
 
   frontend-tests-and-build:
     runs-on: ubuntu-latest
@@ -73,11 +81,12 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Install dependencies, lint, typecheck, audit, test & build
         working-directory: web
-        run: npm ci && npm run lint && npm run typecheck && npm audit --audit-level=high && npm test && npm run build
+        run: npm ci && npm run lint && npm run typecheck && npm audit --audit-level=high && npm run test:coverage && npm run build
 
   playwright-e2e:
     runs-on: ubuntu-24.04
-    needs: [backend-and-static-tests, frontend-tests-and-build]
+    # Not the backend tests, which are the slowest job. Nothing here is published; release.yml runs its own tests.
+    needs: [frontend-tests-and-build]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

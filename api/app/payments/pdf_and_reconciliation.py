@@ -20,6 +20,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg import sql
 
+from ..civic_time import CITY_TIMEZONE_SQL
 from ..auth import has_permission
 from ..csv_utils import safe_csv_writer
 from ..db import pool
@@ -35,7 +36,7 @@ from .bills import (
     _row_to_bill,
     load_verified_public_bill,
 )
-from .schema import _parse_cents
+from ..money import parse_fee_cents
 
 router = APIRouter()
 
@@ -256,7 +257,7 @@ def _parse_iso_date_param(raw: str, name: str) -> str:
     try:
         return date.fromisoformat(cleaned).isoformat()
     except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid {name}: expected YYYY-MM-DD")
+        raise HTTPException(status_code=400, detail=f"Invalid {name}: expected YYYY-MM-DD") from None
 
 
 _RECONCILIATION_TOTAL_COLS = ("bill_type", "gl_account_code", "payment_status", "amount_due", "amount_paid")
@@ -266,7 +267,7 @@ _RECONCILIATION_BILL_COLS = (
 )
 
 
-def _query_reconciliation_rows(
+def _query_reconciliation_rows(  # noqa: C901, PLR0912, PLR0915
     date_from: str = "",
     date_to: str = "",
     bill_type: str = "",
@@ -300,10 +301,10 @@ def _query_reconciliation_rows(
             clauses.append(sql.SQL("payment_status = %s"))
             params.append(payment_status.strip())
         if clean_from:
-            clauses.append(sql.SQL("COALESCE(paid_at, created_at) >= %s::date"))
+            clauses.append(sql.SQL(f"COALESCE(paid_at, created_at) >= (%s::date)::timestamp AT TIME ZONE {CITY_TIMEZONE_SQL}"))
             params.append(clean_from)
         if clean_to:
-            clauses.append(sql.SQL("COALESCE(paid_at, created_at) < (%s::date + INTERVAL '1 day')"))
+            clauses.append(sql.SQL(f"COALESCE(paid_at, created_at) < (%s::date + 1)::timestamp AT TIME ZONE {CITY_TIMEZONE_SQL}"))
             params.append(clean_to)
         where = sql.SQL(" AND ").join(clauses)
         cols = _RECONCILIATION_TOTAL_COLS if totals else _RECONCILIATION_BILL_COLS
@@ -329,12 +330,12 @@ def _query_reconciliation_rows(
             p_params.append(payment_status.strip())
         if clean_from:
             p_clauses.append(
-                sql.SQL("COALESCE(paid_ts, p.created_at) >= %s::date")
+                sql.SQL(f"COALESCE(paid_ts, p.created_at) >= (%s::date)::timestamp AT TIME ZONE {CITY_TIMEZONE_SQL}")
             )
             p_params.append(clean_from)
         if clean_to:
             p_clauses.append(
-                sql.SQL("COALESCE(paid_ts, p.created_at) < (%s::date + INTERVAL '1 day')")
+                sql.SQL(f"COALESCE(paid_ts, p.created_at) < (%s::date + 1)::timestamp AT TIME ZONE {CITY_TIMEZONE_SQL}")
             )
             p_params.append(clean_to)
         select_sql, tail_sql = (
@@ -404,8 +405,8 @@ def get_gl_reconciliation(
             {"gl_account_code": gl, "count": 0, "billed_cents": 0, "collected_cents": 0},
         )
         g["count"] += b["count"]
-        billed_c = _parse_cents(b.get("amount_due") or "")
-        paid_c = _parse_cents(b.get("amount_paid") or "")
+        billed_c = parse_fee_cents(b.get("amount_due") or "")
+        paid_c = parse_fee_cents(b.get("amount_paid") or "")
         if b.get("payment_status") == "paid" and paid_c < billed_c:
             paid_c = billed_c
         if b.get("payment_status") == "rolled_over":

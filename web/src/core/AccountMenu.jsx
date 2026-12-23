@@ -28,6 +28,16 @@ function getInitials(user) {
 
 /**
  * Unified Account Avatar Popover replacing loose header auth links/buttons.
+ *
+ * @param {{
+ *   me?: any,
+ *   onSignIn?: () => void,
+ *   onRegister?: () => void,
+ *   onSignOut?: () => unknown,
+ *   onChangePassword?: () => void,
+ *   onNavigate?: (targetHash: string) => void,
+ *   inWorkspace?: boolean,
+ * }} props
  */
 export default function AccountMenu({
   me,
@@ -143,10 +153,16 @@ export default function AccountMenu({
                 </a>
               </>
             ) : (
-              <a className="account-menu-item" href="/app" onClick={() => setOpen(false)}>
-                <ServiceIcon id="workspace" size={16} />
-                <span>{isStaff ? 'Staff Workspace' : 'My Workspace'}</span>
-              </a>
+              <>
+                <a className="account-menu-item" href="/app" onClick={() => setOpen(false)}>
+                  <ServiceIcon id="workspace" size={16} />
+                  <span>{isStaff ? 'Staff Workspace' : 'My Workspace'}</span>
+                </a>
+                <a className="account-menu-item" href="/help" onClick={() => setOpen(false)}>
+                  <ServiceIcon id="help" size={16} />
+                  <span>Help</span>
+                </a>
+              </>
             )}
             {onChangePassword && (
               <button

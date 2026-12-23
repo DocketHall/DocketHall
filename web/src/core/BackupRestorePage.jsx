@@ -43,6 +43,11 @@ const NUMBER_FIELDS = new Set([
   'retain_backups_count', 'retention_complaints_years', 'retention_foia_years', 'retention_audit_years',
 ]);
 
+/**
+ * @typedef {{ [key: string]: any, last_offsite_error?: string, last_offsite_error_at?: string,
+ *   last_backup_warning?: string }} BackupPolicy
+ */
+
 export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner, onRestored, user = null, initialTab = '' }) {
   // Archives, policies and storage need infrastructure access; the reminder needs an administrator.
   const isManagedLocked = user?.can_manage_infra === false;
@@ -54,9 +59,9 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
   const [days, setDays] = useState(String(reminderDays ?? 0));
   const [msg, setMsg] = useState('');
   // One per form: { reminder, restore, offsite, retention }
-  const [formErrors, setFormErrors] = useState({});
+  const [formErrors, setFormErrors] = useState(/** @type {Record<string, any>} */ ({}));
   const setFormError = (form, error) => setFormErrors((prev) => ({ ...prev, [form]: error }));
-  const [policy, setPolicy] = useState({
+  const [policy, setPolicy] = useState(/** @type {BackupPolicy} */ ({
     enabled: false,
     schedule_frequency: 'daily',
     target_type: 'local_s3',
@@ -74,7 +79,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
     has_s3_secret: false,
     last_offsite_backup_at: null,
     last_retention_run_at: null,
-  });
+  }));
   // What the server has. Only fields that differ from it are sent, so the two forms cannot undo each other.
   const [savedPolicy, setSavedPolicy] = useState(null);
   const [policyError, setPolicyError] = useState('');

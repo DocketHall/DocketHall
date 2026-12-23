@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from psycopg import sql
 
-def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
+def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:  # noqa: C901, PLR0912, PLR0915
     if name == "delete_calendar_event":
         from ..audit import record_audit
         from ..auth import is_demo_mode
@@ -277,9 +277,8 @@ def execute_admin_ext_tool(conn, name: str, args: dict, user: dict, username: st
         valid_roles = ("council_member", "admin_staff", "non_admin_staff", "applicant", "read_only")
         if new_role is not None and new_role not in valid_roles:
             return {"ok": False, "error": f"Invalid role '{new_role}'. Must be one of: {', '.join(valid_roles)}"}, None
-        if target_id == user.get("id"):
-            if (new_role is not None and new_role != cur_role) or new_active is False:
-                return {"ok": False, "error": "You cannot change your own role or disable your own account"}, None
+        if target_id == user.get("id") and ((new_role is not None and new_role != cur_role) or new_active is False):
+            return {"ok": False, "error": "You cannot change your own role or disable your own account"}, None
         if cur_role == "admin":
             if new_role is not None and new_role != "admin":
                 return {"ok": False, "error": "Cannot change an administrator's role via the AI assistant"}, None

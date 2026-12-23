@@ -179,7 +179,7 @@ class RateLimitsTests(unittest.TestCase):
             cfg = (ROOT / "web" / name).read_text(encoding="utf-8")
             self.assertIn("include /etc/nginx/nginx_rate_limits.conf;", cfg)
 
-    def test_public_mutating_routes_covered_by_rate_limit_and_nginx(self) -> None:
+    def test_public_mutating_routes_covered_by_rate_limit_and_nginx(self) -> None:  # noqa: C901
         if str(API_ROOT) not in sys.path:
             pass
         from app.main import app
@@ -222,7 +222,7 @@ class RateLimitsTests(unittest.TestCase):
             has_auth_dep = any(
                 k in name
                 for name in dep_names
-                for k in ("require_", "get_current_user", "get_staff_user", "get_council_or_staff_user", "_dep")
+                for k in ("require_", "get_current_user", "get_staff_user", "get_council_or_staff_user", "get_agenda_viewer_user", "_dep")
                 if name != "require_public_card_enabled"
             )
             if has_auth_dep:

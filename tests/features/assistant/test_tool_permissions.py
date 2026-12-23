@@ -35,7 +35,8 @@ RULES = [
      "create_agenda add_agenda_item update_agenda_item add_agenda_item_attachment create_todo finalize_agenda list_backlog_todos "
      "delete_agenda_item merge_agenda_items update_todo assign_todo_to_agenda decide_council_submission"),
     ([("agendas", ["agendas.manage", "agendas.submit"])],
-     "list_agendas get_agenda_details list_council_submissions propose_agenda_item update_council_submission"),
+     "list_council_submissions propose_agenda_item update_council_submission"),
+    ([("agendas", ["agendas.manage", "agendas.view"])], "list_agendas get_agenda_details"),
     ([("agendas", EVERYONE)], "search_agendas"),
     ([AGENDAS, RECORDS], "archive_item_to_records"),
     ([PERMITS, AGENDAS], "push_permit_to_agenda"),
@@ -70,6 +71,7 @@ RULES = [
     ([("citations", ["citations.manage"])], "create_citation list_citations"),
     ([(None, ["utilities.manage", "citations.manage"])], "record_bill_payment update_bill"),
     ([("ai_assistant", EVERYONE)], "search_external_website"),
+    ([(None, EVERYONE)], "search_help"),
 ]
 ADMIN_ONLY = "toggle_module update_branding list_users update_user_role list_audit_log".split()
 PUBLIC_TOOLS = {
@@ -77,7 +79,7 @@ PUBLIC_TOOLS = {
     "search_directory": "directory", "list_faqs": "directory", "list_calendar_events": "calendar", "list_facilities": "reservations",
     "list_forms": "forms", "list_agendas": "agendas", "search_agendas": "agendas", "get_agenda_details": "agendas",
     "list_notices": "notices", "list_blog_posts": "blog", "list_pages": "pages", "search_records": "records",
-    "search_external_website": None,
+    "search_external_website": None, "search_help": None,
 }
 CLOSED_IN_DEMO = (
     "search_external_website toggle_module update_branding update_urgent_alert delete_calendar_event update_user_role "

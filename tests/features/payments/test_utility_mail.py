@@ -105,13 +105,13 @@ class UtilityMailTests(unittest.TestCase):
             self.assertEqual(ctx.exception.status_code, 401)
 
             ts = str(int(time.time()))
-            sig = hmac.new(secret.encode("utf-8"), f"{ts}.".encode("utf-8") + body, hashlib.sha256).hexdigest()
+            sig = hmac.new(secret.encode("utf-8"), f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
             req_hmac = _FakeRequest({"X-Webhook-Signature": sig, "X-Webhook-Timestamp": ts}, body)
             res = asyncio.run(utilities.print_mail_webhook(req_hmac))
             self.assertTrue(res["ok"])
 
             old_ts = str(int(time.time()) - 600)
-            old_sig = hmac.new(secret.encode("utf-8"), f"{old_ts}.".encode("utf-8") + body, hashlib.sha256).hexdigest()
+            old_sig = hmac.new(secret.encode("utf-8"), f"{old_ts}.".encode() + body, hashlib.sha256).hexdigest()
             req_old = _FakeRequest({"X-Webhook-Signature": old_sig, "X-Webhook-Timestamp": old_ts}, body)
             with self.assertRaises(HTTPException) as ctx_old:
                 asyncio.run(utilities.print_mail_webhook(req_old))

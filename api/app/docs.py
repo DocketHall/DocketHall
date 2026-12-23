@@ -13,28 +13,37 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Built-in and admin-editable software user documentation."""
+"""Software user documentation.
+
+Built-in guides are the Markdown files in `help_docs/`, so they change with each release. The
+database holds only what a city writes itself: its own guides, and its versions of built-in ones.
+A row whose slug matches a built-in replaces it until it is reverted.
+"""
+import hashlib
 import re
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
+from . import registry
 from .audit import record_audit
-from .auth import current_user, has_permission, require_not_demo_mode, require_permission
+from .auth import current_user, has_permission, is_demo_mode, require_not_demo_mode, require_permission
 from .db import pool
+from .slugs import slugify
 
 router = APIRouter(prefix="/api/docs", tags=["docs"])
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,63}$")
-# A deleted or renamed built-in guide keeps an empty row with this audience, so that startup
-# seeding does not add it again. These rows are never returned by the API.
-_REMOVED_AUDIENCE = "removed"
 AUDIENCE_VALUES = ("all", "public", "council", "staff", "admin")
+BUILTIN_DIR = Path(__file__).parent / "help_docs"
 
 SCHEMA = """
-CREATE TABLE IF NOT EXISTS core_help_docs (
+CREATE TABLE IF NOT EXISTS core_help_guides (
     id           BIGSERIAL PRIMARY KEY,
     slug         TEXT NOT NULL UNIQUE,
     title        TEXT NOT NULL,
@@ -43,134 +52,78 @@ CREATE TABLE IF NOT EXISTS core_help_docs (
     sort_order   INTEGER NOT NULL DEFAULT 100,
     body         TEXT NOT NULL DEFAULT '',
     is_published BOOLEAN NOT NULL DEFAULT TRUE,
+    base_hash    TEXT NOT NULL DEFAULT '',
     updated_by   TEXT NOT NULL DEFAULT '',
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS core_help_docs_order_idx ON core_help_docs(sort_order, id);
+CREATE TABLE IF NOT EXISTS core_help_feedback (
+    kind       TEXT NOT NULL,
+    subject    TEXT NOT NULL,
+    hits       INTEGER NOT NULL DEFAULT 1,
+    last_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (kind, subject)
+);
 """
 
-_SEED_DOCS: list[tuple[str, str, str, str, int, str]] = [
-    (
-        "getting-started",
-        "Getting Started with DocketHall",
-        "General",
-        "all",
-        10,
-        """## Overview
-DocketHall brings meeting agendas, permits, city code, public records, complaints, and calendar reservations into one portal.
+# Anyone may send feedback, so the number of different search phrases kept has a ceiling.
+_MAX_SEARCHES_KEPT = 500
 
-## Public Portal vs. Workspace
-- **Public Portal**: Anyone can browse finalized meeting agendas, City Code, public records, permit fee schedules, the public calendar, and submit complaints or subscribe to email alerts.
-- **Workspace**: Sign in with your account to access role-specific tools in the left navigation menu.
+_COLUMNS = "id, slug, title, category, audience, sort_order, body, is_published, base_hash, updated_by, created_at, updated_at"
 
-## Account Basics
-- Open your account menu (top right) and choose **Change Password** to update your password.
-- Choose **Help & Docs** in the account menu from any page to return to these instructions.""",
-    ),
-    (
-        "council-guide",
-        "Council Members: Packets & Proposing Agenda Items",
-        "Agendas & Meetings",
-        "council",
-        20,
-        """## Viewing Finalized Agendas & Packets
-1. Open **Member → Agendas → Finalized Agendas** in the left menu.
-2. For any finalized meeting, use:
-   - **Summary** for a quick cover-sheet & item overview PDF.
-   - **Full Packet** to open the complete combined packet PDF in your browser.
-   - **Download** to save the packet PDF offline.
-   - **Minutes / Minutes (Draft)** to review meeting minutes.
 
-## Proposing an Agenda Item
-1. Open **Member → Agendas → Propose Agenda Item**.
-2. Enter an **Item Title**, optional **Suggested Section**, **Target Meeting** (or target date), **Recommended Motion**, **Fiscal Impact**, and **Description**.
-3. Attach supporting PDFs or documents by dragging them into the upload area or clicking to browse.
-4. Click **Submit Agenda Item**. Staff will review and place it on the appropriate agenda. You can track approval status under **My Proposed Items** on the same page.""",
-    ),
-    (
-        "staff-agendas",
-        "Staff: Building Agendas, Packets & Minutes",
-        "Agendas & Meetings",
-        "staff",
-        30,
-        """## Creating & Organizing an Agenda
-1. Go to **Staff → Agenda Management → Manage Agendas**.
-2. Click **New Agenda** (or start from a saved template) and set the meeting title, body, date, and time.
-3. Open the agenda to add items, attach supporting files (PDF, Word, Excel, images, or text), and **drag and drop** items or attachments to reorder them.
-4. Use **Todos & Backlog** to queue future or recurring items and move them onto an upcoming agenda when ready.
+@dataclass(frozen=True)
+class BuiltinGuide:
+    slug: str
+    title: str
+    category: str
+    audience: str
+    sort_order: int
+    body: str
+    kind: str
+    routes: tuple[str, ...]
+    # Modules, or `module.feature`, without which the guide is no use.
+    needs: tuple[str, ...] = ()
 
-## Finalizing & Publishing
-- Click **Finalize Agenda** to lock the packet and publish it to council members and the Public Portal.
-- Use **Summary PDF** or **Full Packet PDF** to verify page numbering, cover sheets, and table of contents.
-- After the meeting, open the **Minutes** tab to record attendance, motions, seconds, and votes, then mark minutes **Approved** when adopted.""",
-    ),
-    (
-        "permits-guide",
-        "Permits & Licensing Workflow",
-        "Permits & Licensing",
-        "all",
-        40,
-        """## Applying for a Permit (Applicants)
-1. Open **Apply for Permit** (or choose **Permits & Fees** on the public website).
-2. Select the **Permit Type** and **Use / Category** to see required documents and fees.
-3. Fill out the application fields (required fields are marked with `*`), attach plans/COI/surveys if needed, and submit.
-4. Track application status, staff messages, inspections, and payment status under **My Permits**.
+    @property
+    def digest(self) -> str:
+        text = "\x00".join((self.title, self.category, self.audience, self.body))
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
-## Reviewing Permits (Staff)
-- Open **Permit Review Queue** to filter applications, assign reviewers, manage workflow steps and inspections, message applicants, update payment status, and issue or close permits.
-- Configure permit types, uses, fees, and required fields under **Permit Preferences**.""",
-    ),
-    (
-        "complaints-guide",
-        "Reporting Issues & Code Enforcement",
-        "311 & Code Enforcement",
-        "all",
-        50,
-        """## Reporting an Issue
-- Choose **Report an Issue** on the Public Portal, then **Request a City Service (311)** for repairs and maintenance, or **File a Code Complaint** for a possible code violation.
-- Signed-in residents can also use **File a Code Complaint** in the menu.
-- Use **My Reports** to check status updates and exchange messages with staff.
 
-## Staff Investigation & Enforcement
-- Open **Complaint Queue & Investigations** to assign an investigator, log confidential or public activity notes, issue Notices of Violation, schedule hearings/council review, and record final resolutions.
-- Open **Complaint Log Book** for the public-facing log (confidential complainant details are withheld automatically).""",
-    ),
-    (
-        "records-code-calendar",
-        "City Code, Public Records & Calendar",
-        "Records, Code & Calendar",
-        "all",
-        60,
-        """## City Code
-- Browse chapters and sections or search full text from **Public Portal → City Code** (or `/code`).
-- Staff with codification permissions can add/edit sections, upload official PDFs, and track ordinance revision history.
+def parse_guide(text: str) -> BuiltinGuide:
+    """Read a guide file: `key: value` front matter between `---` lines, then Markdown."""
+    match = re.match(r"\A---\n(.*?)\n---\n(.*)\Z", text, re.S)
+    if not match:
+        raise ValueError("A guide starts with front matter between --- lines")
+    meta = {}
+    for line in match.group(1).splitlines():
+        key, _, value = line.partition(":")
+        value = value.strip()
+        # A title holding a colon is often quoted, as YAML would need.
+        if len(value) > 1 and value[0] == value[-1] == '"':
+            value = value[1:-1]
+        meta[key.strip()] = value
+    def listed(key: str) -> tuple[str, ...]:
+        return tuple(r.strip() for r in meta.get(key, "").strip("[]").split(",") if r.strip())
 
-## Public Records & Contracts
-- Staff can catalog contracts, resolutions, easements, and insurance certificates with expiration alerts, and publish public documents to the portal.
+    return BuiltinGuide(
+        slug=meta["slug"],
+        title=meta["title"],
+        category=meta["category"],
+        audience=meta["audience"],
+        sort_order=int(meta["sort_order"]),
+        kind=meta.get("type", "overview"),
+        routes=listed("routes"),
+        needs=listed("needs"),
+        body=match.group(2).strip(),
+    )
 
-## Calendar & Reservations
-- Finalized meetings appear automatically on the Public Calendar.
-- Staff can add community events and manage reservable municipal facilities and reservation requests.""",
-    ),
-    (
-        "admin-setup",
-        "Administrators: Users, Branding, Theme & Backups",
-        "Administration",
-        "admin",
-        70,
-        """## Users & Permissions
-- Manage accounts, roles (`admin`, `admin_staff`, `non_admin_staff`, `council_member`, `applicant`), and per-user module permissions under **Administration → Manage Users**.
 
-## General Preferences & Color Theme
-- Set the **City Title**, **City Logo**, **Urgent Public Alert Banner**, **Footer**, **Contact / Directory** header link, and **Color Theme** presets/colors under **Administration → General Preferences**.
-
-## Modules, Email Alerts & Backups
-- Enable or disable modules under **Manage Modules**.
-- Configure SMTP email delivery under **Integrations**.
-- Download a complete `.zip` archive (database JSON + human-readable Markdown/CSV + all uploaded files) or restore from an archive under **Backup & Restore**.""",
-    ),
-]
+@lru_cache(maxsize=1)
+def builtin_guides() -> dict[str, BuiltinGuide]:
+    guides = [parse_guide(path.read_text(encoding="utf-8")) for path in sorted(BUILTIN_DIR.glob("*.md"))]
+    return {guide.slug: guide for guide in guides}
 
 
 def bootstrap() -> None:
@@ -178,32 +131,6 @@ def bootstrap() -> None:
         from .locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.DOCS_SCHEMA,))
         conn.execute(SCHEMA)
-        for slug, title, category, audience, sort_order, body in _SEED_DOCS:
-            conn.execute(
-                "INSERT INTO core_help_docs "
-                "(slug, title, category, audience, sort_order, body, is_published, updated_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, TRUE, 'system') "
-                "ON CONFLICT (slug) DO NOTHING",
-                (slug, title, category, audience, sort_order, body),
-            )
-
-
-_SEED_SLUGS = {seed[0] for seed in _SEED_DOCS}
-
-
-def _mark_seed_removed(conn, slug: str, username: str) -> None:
-    """Remember that a built-in guide was deleted or renamed."""
-    if slug not in _SEED_SLUGS:
-        return
-    conn.execute(
-        "INSERT INTO core_help_docs (slug, title, audience, is_published, updated_by) "
-        "VALUES (%s, '', %s, FALSE, %s) ON CONFLICT (slug) DO NOTHING",
-        (slug, _REMOVED_AUDIENCE, username),
-    )
-
-
-def _clear_removed_marker(conn, slug: str) -> None:
-    conn.execute("DELETE FROM core_help_docs WHERE slug = %s AND audience = %s", (slug, _REMOVED_AUDIENCE))
 
 
 class DocIn(BaseModel):
@@ -216,27 +143,82 @@ class DocIn(BaseModel):
     is_published: bool = True
 
 
-def _slugify(text: str) -> str:
-    s = re.sub(r"[^a-z0-9]+", "-", (text or "").strip().lower()).strip("-")
-    return s[:64] or "guide"
-
-
-def _row_to_dict(r, public_only: bool = False) -> dict:
-    out = {
-        "id": r[0],
-        "slug": r[1],
-        "title": r[2],
-        "category": r[3],
-        "audience": r[4],
-        "sort_order": r[5],
-        "body": r[6],
-        "is_published": bool(r[7]),
-        "created_at": r[9].isoformat() if r[9] else None,
-        "updated_at": r[10].isoformat() if r[10] else None,
+def _city_guide(row, builtin: BuiltinGuide | None) -> dict:
+    return {
+        "slug": row[1],
+        "title": row[2],
+        "category": row[3],
+        "audience": row[4],
+        "sort_order": row[5],
+        "body": row[6],
+        "is_published": bool(row[7]),
+        "source": "customized" if builtin else "city",
+        "routes": list(builtin.routes) if builtin else [],
+        "builtin_changed": bool(builtin and row[8] != builtin.digest),
+        "updated_by": row[9],
+        "updated_at": row[11].isoformat() if row[11] else None,
     }
-    if not public_only:
-        out["updated_by"] = r[8]
-    return out
+
+
+def _builtin_guide(guide: BuiltinGuide) -> dict:
+    return {
+        "slug": guide.slug,
+        "title": guide.title,
+        "category": guide.category,
+        "audience": guide.audience,
+        "sort_order": guide.sort_order,
+        "body": guide.body,
+        "is_published": True,
+        "source": "builtin",
+        "routes": list(guide.routes),
+        "builtin_changed": False,
+        "updated_by": "",
+        "updated_at": None,
+    }
+
+
+def _all_guides() -> list[dict]:
+    """Built-in guides with the city's versions laid over them, then the city's own."""
+    with pool.connection() as conn:
+        rows = conn.execute(f"SELECT {_COLUMNS} FROM core_help_guides").fetchall()
+    builtins = builtin_guides()
+    merged = {slug: _builtin_guide(guide) for slug, guide in builtins.items()}
+    for row in rows:
+        merged[row[1]] = _city_guide(row, builtins.get(row[1]))
+    return sorted(merged.values(), key=lambda g: (g["sort_order"], g["title"].lower()))
+
+
+def _screen_switches() -> dict[str, tuple[str, str]]:
+    """Which module, and which of its features, each menu screen belongs to."""
+    return {
+        item["section"]: (module.id, item.get("feature", ""))
+        for module in registry.get_all_registered_modules()
+        for group in module.nav_groups
+        for item in group.get("items", [])
+    }
+
+
+def _in_use(guides: list[dict]) -> list[dict]:
+    """Leave out guides about parts of the app this city has turned off."""
+    enabled = set(registry.get_enabled_module_ids())
+    features = registry.get_all_module_features()
+    screens = _screen_switches()
+
+    def on(module: str, feature: str = "") -> bool:
+        return module in enabled and (not feature or features.get(module, {}).get(feature, True))
+
+    def useful(guide: dict) -> bool:
+        builtin = builtin_guides().get(guide["slug"])
+        if builtin and not all(on(*need.split(".", 1)) for need in builtin.needs):
+            return False
+        # A screen outside every module is always there.
+        return not guide["routes"] or any(route not in screens or on(*screens[route]) for route in guide["routes"])
+
+    return [g for g in guides if useful(g)]
+
+
+def _without_editor_fields(guide: dict) -> dict:
+    return {k: v for k, v in guide.items() if k not in ("updated_by", "builtin_changed", "source")}
 
 
 def _allowed_audiences_for_user(user: dict) -> tuple[str, ...]:
@@ -250,43 +232,99 @@ def _allowed_audiences_for_user(user: dict) -> tuple[str, ...]:
     return ("all", "public")
 
 
+_FILLER = {"a", "an", "the", "i", "do", "how", "to", "can", "my", "of", "in", "on", "is", "for", "and", "what", "where"}
+
+
+def search_guides(user: dict, query: str, limit: int = 3) -> list[dict]:
+    """The guides this reader may see that best answer a question, for the assistant."""
+    signed_in = bool(user.get("id"))
+    audiences = _allowed_audiences_for_user(user) if signed_in else ("all", "public")
+    terms = [w for w in re.findall(r"[a-z0-9]+", (query or "").lower()) if w not in _FILLER]
+    scored = []
+    for guide in _in_use(_all_guides()):
+        if not guide["is_published"] or guide["audience"] not in audiences:
+            continue
+        title, body = guide["title"].lower(), guide["body"].lower()
+        # A question holds words no guide has, so any match counts and more matches rank higher.
+        score = sum(10 if term in title else 1 if term in body else 0 for term in terms)
+        if score:
+            scored.append((-score, guide["sort_order"], guide["slug"], guide))
+    base = "/app/help" if signed_in else "/help"
+    return [
+        {"title": guide["title"], "url": f"{base}/{slug}", "text": guide["body"][:6000]}
+        for _, _, slug, guide in sorted(scored, key=lambda hit: hit[:3])[:limit]
+    ]
+
+
 @router.get("/public")
 def list_public_docs():
+    return [
+        _without_editor_fields(g) for g in _in_use(_all_guides())
+        if g["is_published"] and g["audience"] in ("all", "public")
+    ][:200]
+
+
+class FeedbackIn(BaseModel):
+    kind: Literal["helpful", "unhelpful", "no_results"]
+    # The guide's slug, or the words that found nothing.
+    subject: str = Field(..., min_length=1, max_length=80)
+
+
+@router.post("/feedback", status_code=204)
+def send_feedback(body: FeedbackIn):
+    """Count a reader's answer. Nothing about who sent it is kept."""
+    # audit-exempt: an anonymous count, not a change to city records
+    if is_demo_mode():
+        return
+    subject = " ".join(body.subject.lower().split())
+    if body.kind != "no_results" and subject not in {g["slug"] for g in _all_guides() if g["is_published"]}:
+        raise HTTPException(status_code=404, detail="Documentation page not found")
+    # Search boxes get pasted addresses and account numbers, which are not worth keeping.
+    if not subject or (body.kind == "no_results" and ("@" in subject or re.search(r"\d{3}", subject))):
+        return
+    with pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO core_help_feedback (kind, subject) "
+            "SELECT %s, %s WHERE %s <> 'no_results' OR "
+            "(SELECT count(*) FROM core_help_feedback WHERE kind = 'no_results') < %s "
+            "ON CONFLICT (kind, subject) DO UPDATE SET hits = core_help_feedback.hits + 1, last_at = now()",
+            (body.kind, subject, body.kind, _MAX_SEARCHES_KEPT),
+        )
+
+
+@router.get("/feedback")
+def read_feedback(_: dict = Depends(require_permission("settings.manage"))):
     with pool.connection() as conn:
         rows = conn.execute(
-            "SELECT id, slug, title, category, audience, sort_order, body, "
-            "       is_published, updated_by, created_at, updated_at "
-            "FROM core_help_docs "
-            "WHERE is_published = TRUE AND audience IN ('all', 'public') "
-            "ORDER BY sort_order ASC, id ASC LIMIT 200"
+            "SELECT kind, subject, hits FROM core_help_feedback ORDER BY hits DESC, subject LIMIT 200"
         ).fetchall()
-    return [_row_to_dict(r, public_only=True) for r in rows]
+    return [{"kind": r[0], "subject": r[1], "hits": r[2]} for r in rows]
 
 
 @router.get("")
 def list_docs(user: dict | None = Depends(current_user)):
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    can_manage = has_permission(user, "settings.manage")
+    if has_permission(user, "settings.manage"):
+        return _all_guides()
     audiences = _allowed_audiences_for_user(user)
-    with pool.connection() as conn:
-        if can_manage:
-            rows = conn.execute(
-                "SELECT id, slug, title, category, audience, sort_order, body, "
-                "       is_published, updated_by, created_at, updated_at "
-                "FROM core_help_docs WHERE audience <> %s ORDER BY sort_order ASC, id ASC",
-                (_REMOVED_AUDIENCE,),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                "SELECT id, slug, title, category, audience, sort_order, body, "
-                "       is_published, updated_by, created_at, updated_at "
-                "FROM core_help_docs "
-                "WHERE is_published = TRUE AND audience = ANY(%s) "
-                "ORDER BY sort_order ASC, id ASC",
-                (list(audiences),),
-            ).fetchall()
-    return [_row_to_dict(r) for r in rows]
+    return [_without_editor_fields(g) for g in _in_use(_all_guides()) if g["is_published"] and g["audience"] in audiences]
+
+
+def _checked(body: DocIn) -> tuple[str, str]:
+    title = (body.title or "").strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="Title is required")
+    return title, (body.category or "").strip() or "General"
+
+
+def _check_slug(slug: str) -> None:
+    if not _SLUG_RE.match(slug):
+        raise HTTPException(status_code=400, detail="Slug must be 2-64 lowercase letters, digits, or hyphens")
+
+
+def _taken(slug: str) -> HTTPException:
+    return HTTPException(status_code=409, detail=f"A documentation page with slug '{slug}' already exists")
 
 
 @router.post("", status_code=201)
@@ -295,87 +333,83 @@ def create_doc(
     user: dict = Depends(require_permission("settings.manage")),
 ):
     require_not_demo_mode("Creating help documentation")
-    title = (body.title or "").strip()
-    if not title:
-        raise HTTPException(status_code=400, detail="Title is required")
-    slug = _slugify(body.slug or title)
-    if not _SLUG_RE.match(slug):
-        raise HTTPException(status_code=400, detail="Slug must be 2-64 lowercase letters, digits, or hyphens")
-    category = (body.category or "").strip() or "General"
-    with pool.connection() as conn:
-        exists = conn.execute("SELECT 1 FROM core_help_docs WHERE slug = %s AND audience <> %s", (slug, _REMOVED_AUDIENCE)).fetchone()
-        if exists:
-            raise HTTPException(status_code=409, detail=f"A documentation page with slug '{slug}' already exists")
-        try:
-            with conn.transaction():
-                _clear_removed_marker(conn, slug)
-                row = conn.execute(
-                    "INSERT INTO core_help_docs "
-                    "(slug, title, category, audience, sort_order, body, is_published, updated_by) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
-                    "RETURNING id, slug, title, category, audience, sort_order, body, "
-                    "          is_published, updated_by, created_at, updated_at",
-                    (slug, title, category, body.audience, int(body.sort_order), body.body or "", bool(body.is_published), user["username"]),
-                ).fetchone()
-        except UniqueViolation as exc:
-            raise HTTPException(status_code=409, detail=f"A documentation page with slug '{slug}' already exists") from exc
-    record_audit(user["username"], "doc.create", "help_doc", str(row[0]), f"Created doc '{title}'")
-    return _row_to_dict(row)
+    title, category = _checked(body)
+    slug = slugify(body.slug or title, "guide", 64)
+    _check_slug(slug)
+    if slug in builtin_guides():
+        raise _taken(slug)
+    try:
+        with pool.connection() as conn:
+            row = conn.execute(
+                "INSERT INTO core_help_guides "
+                "(slug, title, category, audience, sort_order, body, is_published, updated_by) "
+                f"VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING {_COLUMNS}",
+                (slug, title, category, body.audience, int(body.sort_order), body.body or "", bool(body.is_published), user["username"]),
+            ).fetchone()
+    except UniqueViolation as exc:
+        raise _taken(slug) from exc
+    record_audit(user["username"], "doc.create", "help_doc", slug, f"Created doc '{title}'")
+    return _city_guide(row, None)
 
 
-@router.put("/{doc_id}")
+@router.put("/{slug}")
 def update_doc(
-    doc_id: int,
+    slug: str,
     body: DocIn,
     user: dict = Depends(require_permission("settings.manage")),
 ):
+    """Save a city guide, or the city's version of a built-in one."""
     require_not_demo_mode("Updating help documentation")
-    title = (body.title or "").strip()
-    if not title:
-        raise HTTPException(status_code=400, detail="Title is required")
-    category = (body.category or "").strip() or "General"
-    with pool.connection() as conn:
-        cur = conn.execute("SELECT slug FROM core_help_docs WHERE id = %s AND audience <> %s", (doc_id, _REMOVED_AUDIENCE)).fetchone()
-        if not cur:
-            raise HTTPException(status_code=404, detail="Documentation page not found")
-        slug = _slugify(body.slug) if (body.slug or "").strip() else cur[0]
-        if not _SLUG_RE.match(slug):
-            raise HTTPException(status_code=400, detail="Slug must be 2-64 lowercase letters, digits, or hyphens")
-        conflict = conn.execute("SELECT 1 FROM core_help_docs WHERE slug = %s AND id <> %s AND audience <> %s", (slug, doc_id, _REMOVED_AUDIENCE)).fetchone()
-        if conflict:
-            raise HTTPException(status_code=409, detail=f"A documentation page with slug '{slug}' already exists")
-        try:
-            with conn.transaction():
-                _clear_removed_marker(conn, slug)
+    title, category = _checked(body)
+    values = (title, category, body.audience, int(body.sort_order), body.body or "", bool(body.is_published), user["username"])
+    builtin = builtin_guides().get(slug)
+    # A built-in keeps its address, so that links to it go on working.
+    # The editor sends the saved address back; only a changed one is rebuilt.
+    typed = (body.slug or "").strip()
+    new_slug = slug if builtin or not typed or typed == slug else slugify(typed, "guide", 64)
+    _check_slug(new_slug)
+    if new_slug != slug and new_slug in builtin_guides():
+        raise _taken(new_slug)
+    try:
+        with pool.connection() as conn:
+            if builtin:
                 row = conn.execute(
-                    "UPDATE core_help_docs "
-                    "SET slug = %s, title = %s, category = %s, audience = %s, sort_order = %s, "
-                    "    body = %s, is_published = %s, updated_by = %s, updated_at = now() "
-                    "WHERE id = %s "
-                    "RETURNING id, slug, title, category, audience, sort_order, body, "
-                    "          is_published, updated_by, created_at, updated_at",
-                    (slug, title, category, body.audience, int(body.sort_order), body.body or "", bool(body.is_published), user["username"], doc_id),
+                    "INSERT INTO core_help_guides "
+                    "(slug, title, category, audience, sort_order, body, is_published, updated_by, base_hash) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                    "ON CONFLICT (slug) DO UPDATE SET title = EXCLUDED.title, category = EXCLUDED.category, "
+                    "audience = EXCLUDED.audience, sort_order = EXCLUDED.sort_order, body = EXCLUDED.body, "
+                    "is_published = EXCLUDED.is_published, updated_by = EXCLUDED.updated_by, "
+                    f"base_hash = EXCLUDED.base_hash, updated_at = now() RETURNING {_COLUMNS}",
+                    (slug, *values, builtin.digest),
                 ).fetchone()
-                if slug != cur[0]:
-                    _mark_seed_removed(conn, cur[0], user["username"])
-        except UniqueViolation as exc:
-            raise HTTPException(status_code=409, detail=f"A documentation page with slug '{slug}' already exists") from exc
-    record_audit(user["username"], "doc.update", "help_doc", str(doc_id), f"Updated doc '{title}'")
-    return _row_to_dict(row)
+            else:
+                row = conn.execute(
+                    "UPDATE core_help_guides SET slug = %s, title = %s, category = %s, audience = %s, "
+                    "sort_order = %s, body = %s, is_published = %s, updated_by = %s, updated_at = now() "
+                    f"WHERE slug = %s RETURNING {_COLUMNS}",
+                    (new_slug, *values, slug),
+                ).fetchone()
+    except UniqueViolation as exc:
+        raise _taken(new_slug) from exc
+    if not row:
+        raise HTTPException(status_code=404, detail="Documentation page not found")
+    record_audit(user["username"], "doc.update", "help_doc", new_slug, f"Updated doc '{title}'")
+    return _city_guide(row, builtin)
 
 
-@router.delete("/{doc_id}", status_code=204)
+@router.delete("/{slug}", status_code=204)
 def delete_doc(
-    doc_id: int,
+    slug: str,
     user: dict = Depends(require_permission("settings.manage")),
 ):
+    """Delete a city guide, or revert a built-in one to the version that ships with the app."""
     require_not_demo_mode("Deleting help documentation")
-    with pool.connection() as conn, conn.transaction():
-        row = conn.execute(
-            "DELETE FROM core_help_docs WHERE id = %s AND audience <> %s RETURNING title, slug",
-            (doc_id, _REMOVED_AUDIENCE),
-        ).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="Documentation page not found")
-        _mark_seed_removed(conn, row[1], user["username"])
-    record_audit(user["username"], "doc.delete", "help_doc", str(doc_id), f"Deleted doc '{row[0]}'")
+    with pool.connection() as conn:
+        row = conn.execute("DELETE FROM core_help_guides WHERE slug = %s RETURNING title", (slug,)).fetchone()
+    if not row:
+        if slug in builtin_guides():
+            raise HTTPException(status_code=400, detail="Built-in guides cannot be deleted. Unpublish it instead.")
+        raise HTTPException(status_code=404, detail="Documentation page not found")
+    action = ("doc.revert", "Reverted doc") if slug in builtin_guides() else ("doc.delete", "Deleted doc")
+    record_audit(user["username"], action[0], "help_doc", slug, f"{action[1]} '{row[0]}'")

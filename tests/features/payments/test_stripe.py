@@ -37,7 +37,7 @@ from tests.support.paths import REPO
 
 def _sign_stripe_payload(payload_bytes: bytes, secret: str) -> str:
     ts = str(int(time.time()))
-    sig = hmac.new(secret.encode("utf-8"), f"{ts}.".encode("utf-8") + payload_bytes, hashlib.sha256).hexdigest()
+    sig = hmac.new(secret.encode("utf-8"), f"{ts}.".encode() + payload_bytes, hashlib.sha256).hexdigest()
     return f"t={ts},v1={sig}"
 
 WEBHOOK_SECRET = "whsec_test_billing"
@@ -473,7 +473,7 @@ class StripeTests(unittest.TestCase):
         self.assertFalse(_is_verified_owner({"email": "", "email_verified": True}, ""))
         self.assertTrue(_is_verified_owner({"email": "Alice@Example.com", "email_verified": True}, "alice@example.com"))
 
-    def test_compute_balance_checkout_and_settlement_with_partial_payment_and_waiver(self):
+    def test_compute_balance_checkout_and_settlement_with_partial_payment_and_waiver(self):  # noqa: C901
         if str(API_ROOT) not in sys.path:
             pass
         from app.payments import stripe_routes as sr

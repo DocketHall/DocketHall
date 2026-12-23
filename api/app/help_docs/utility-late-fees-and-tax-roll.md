@@ -1,0 +1,59 @@
+---
+slug: utility-late-fees-and-tax-roll
+title: Apply utility late fees and prepare the tax roll
+category: Utilities & Citations
+audience: staff
+type: howto
+sort_order: 640
+routes: [utilities-manage/delinquency]
+---
+
+Add late fees to overdue utility bills, and at year end certify unpaid balances to property taxes.
+
+## Who can do this
+
+Staff with the **Manage Utility Accounts & Billing Statements** permission. The utility billing module must be turned on under [**Manage Modules**](/app/modules). Late fees also need the **Automated Late-Fee Aging** feature. Without it the screen shows only the tax roll.
+
+## Before you start
+
+- [Check the late fee and tax roll rules](set-utility-rates.md).
+- Record all payments you have received.
+- Know your city's and county's dates and requirements. DocketHall does not check them.
+
+## Steps
+
+Open [**Late Fees & Tax Roll**](/app/utilities-manage/delinquency).
+
+To add late fees:
+
+1. Read **City Rule** under **Late-Fee Aging**.
+2. Select **Apply Late Fees to Overdue Utility Bills**.
+3. Check the total, the number of bills and the number of emails, then select **Apply late fees**.
+
+To certify to property taxes:
+
+1. Under **Year-End Delinquent Utility Roll (Certify to Property Taxes)**, set **Tax Year**.
+2. Check every account listed. Use **Export CSV** or **Generate Tax Roll PDF** to review it.
+3. Select the **Certify** button, which shows the number of accounts.
+4. Read the message and select **Certify accounts**.
+
+## What happens next
+
+- A bill gets at most one late fee. Bills past the due date and grace period qualify. Customers with an email address on the bill are emailed.
+- Certifying sets those balances to zero and marks their open bills **Certified to property tax**. Customers are not emailed.
+- Download **Certified roll CSV** or **Certified roll PDF** and send it to the county. DocketHall does not send it.
+
+## How to undo it
+
+Certification cannot be undone. A late fee cannot be removed with a single button. The bill can be waived from [**Statements & Ledger**](/app/utilities-manage/ledger), but that waives the whole bill, not just the fee.
+
+## If something goes wrong
+
+- "No overdue utility bills need a late fee": nothing is past due, or the fee was already added.
+- The roll is empty: no account is over **Tax Cert Minimum Balance ($)**, or they are already certified for that year.
+- An account is missing or wrong: fix payments first, then reload the page.
+
+## Related
+
+- [Set utility rates and city rules](set-utility-rates.md)
+- [Find utility statements and record payments](utility-statements-and-payments.md)

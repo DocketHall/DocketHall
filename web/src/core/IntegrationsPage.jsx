@@ -27,6 +27,7 @@ import Pagination, { usePagination } from './Pagination.jsx';
 
 import { BulletinComposer, PrintMailCard, StripePaymentsCard } from './IntegrationsCards.jsx';
 import WebhooksTab from './WebhooksTab.jsx';
+import UnsentMessagesCard from './UnsentMessagesCard.jsx';
 import BusyButton from './BusyButton.jsx';
 import RequiredMark from './RequiredMark.jsx';
 import FormError from './FormError.jsx';
@@ -68,7 +69,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
   const [subData, setSubData] = useState({ topics: [], counts: {}, subscribers: [], total: 0 });
   const [loadingSubs, setLoadingSubs] = useState(false);
   // Sections whose saved settings could not be read. Saving one would overwrite what is stored.
-  const [loadErrors, setLoadErrors] = useState({});
+  const [loadErrors, setLoadErrors] = useState(/** @type {Record<string, any>} */ ({}));
   const subPg = usePagination(subData.subscribers || [], 25);
 
   // Gemini AI Assistant state
@@ -1055,6 +1056,8 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
         </form>
       </div>
       )}
+
+      {tab === 'email' && <UnsentMessagesCard />}
 
       {tab === 'subscribers' && (
       <div className="card">

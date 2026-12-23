@@ -1,0 +1,48 @@
+---
+slug: review-reservations
+title: Review reservations and rentals
+category: Calendar & Reservations
+audience: staff
+type: howto
+sort_order: 780
+routes: [calendar-manage/reservations]
+---
+
+Approve or decline requests to rent a facility and keep track of payment.
+
+## Who can do this
+
+Staff with the **Manage City Calendar, Events & Reservations** permission. The reservations and rentals module must be turned on under [**Manage Modules**](/app/modules), with the **Municipal Facility Reservations** feature.
+
+## Before you start
+
+[Facilities must be set up](set-up-reservable-facilities.md).
+
+## Steps
+
+1. Open [**Reservations & Rentals**](/app/calendar-manage/reservations). Use the status list to show **Pending** requests.
+2. Read the facility, date, time, requester and notes.
+3. Select **Approve** or **Decline**.
+4. When money arrives, set the payment list to **Paid**, or **Waived** if the city does not charge.
+5. To change the fee or add a note, open the menu at the end of the row and select **Edit Notes & Fee**.
+6. To cancel a booking, choose **Cancel Reservation** from the same menu.
+
+## What happens next
+
+- When the status changes, the requester is emailed, if email is set up. The email includes your staff notes, so write them for the requester to read.
+- Changing only the payment or the fee sends no email.
+- **Waiting for Email Confirmation** means the requester has not confirmed their email yet. The request does not hold the date.
+- Status and payment changes save at once.
+
+## How to undo it
+
+Choose **Approve** again to restore a declined or cancelled request, if the time is still free. Emails cannot be recalled. **Delete** removes a reservation for good.
+
+## If something goes wrong
+
+- "Cannot approve": another booking takes that time. Decline this one or contact the requester.
+- "Cannot delete a paid reservation": cancel it instead.
+
+## Related
+
+- [Set up reservable facilities](set-up-reservable-facilities.md)

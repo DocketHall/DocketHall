@@ -108,7 +108,7 @@ def main() -> int:
     args = parser.parse_args()
 
     sha = _git_sha()
-    now_iso = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    now_iso = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     evidence = _load_json_dir(pathlib.Path(args.input))
     out_dir = pathlib.Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)

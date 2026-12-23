@@ -1,0 +1,51 @@
+---
+slug: handle-citation-contests
+title: Decide a contested citation
+category: Utilities & Citations
+audience: staff
+type: howto
+sort_order: 670
+routes: [citations-manage/contests]
+---
+
+Review a resident's online contest, record the hearing decision, and uphold, reduce or dismiss the citation.
+
+## Who can do this
+
+Staff with the **Issue & Manage Municipal Citations** permission. The citations module must be turned on under [**Manage Modules**](/app/modules).
+
+## Before you start
+
+- Residents can contest only unpaid citations, and only when the **Online Citation Contest / Hearing Request** feature is on.
+- DocketHall does not schedule the hearing. Arrange it by your city's process.
+
+## Steps
+
+1. Open [**Contested & Hearings**](/app/citations-manage/contests). The list starts on **Pending Hearing / Contested**.
+2. Select **Review / Resolve** and read the **Resident’s reason:**.
+3. To reduce the fine, change **Adjusted Fine Amount ($)**.
+4. Write the outcome in **Hearing Decision & Notes**.
+5. Select **Uphold Citation** or **Dismiss & Waive Citation**.
+
+To be told about new contests, set up **Citation Contested / Hearing Requested** under **Citation Notifications** at the bottom of the screen, then save.
+
+## What happens next
+
+- Upheld: the citation is still owed, at the adjusted amount if you changed it.
+- Dismissed: the citation is waived.
+- The resident is **not** emailed the decision. Contact them yourself.
+- The resident's reason is kept above your notes.
+- While contested, a citation gets no late fee.
+
+## How to undo it
+
+Find the citation under **Resolved (Upheld / Dismissed)** and review it again. To make a dismissed citation owed again, use **Reopen** in the [**Citations Ledger**](/app/citations-manage).
+
+## If something goes wrong
+
+- The list is empty: check the filter. **All Dispute Activity** shows everything.
+- The amount cannot be changed: a paid citation cannot have its amount or payment status changed.
+
+## Related
+
+- [Issue a citation and use the ledger](issue-a-citation.md)

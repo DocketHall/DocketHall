@@ -28,7 +28,7 @@ def test_city_today_uses_the_configured_time_zone(api_client, monkeypatch):
     class Clock(dt.datetime):
         @classmethod
         def now(cls, tz=None):
-            return dt.datetime(2026, 12, 22, 1, 30, tzinfo=dt.timezone.utc).astimezone(tz)
+            return dt.datetime(2026, 12, 22, 1, 30, tzinfo=dt.UTC).astimezone(tz)
 
     monkeypatch.setattr(civic_time, "datetime", Clock)
     monkeypatch.delenv("CITY_TIMEZONE", raising=False)

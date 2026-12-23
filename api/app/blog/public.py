@@ -219,7 +219,7 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
             body.author_name, body.author_email, body.body
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
@@ -252,19 +252,20 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
             "RETURNING id, post_id, author_name, body, status, created_at",
             (post_id, author_name, author_email, text, status),
         ).fetchone()
+        if status == "pending":
+            if _should_send_blog_comment_notification(post_id):
+                send_notification_email(
+                    "blog_comment_pending",
+                    f"[DocketHall] Blog Comment Awaiting Moderation: {row[1]}",
+                    f"A new resident comment was submitted by {author_name} on \"{row[1]}\":\n\n{text}",
+                    link_path="/app#blog-manage",
+                    request=request,
+                    conn=conn,
+                )
+            msg = "Thank you! Your comment has been submitted and is awaiting staff approval."
+        else:
+            msg = "Your comment has been published."
 
-    if status == "pending":
-        if _should_send_blog_comment_notification(post_id):
-            send_notification_email(
-                "blog_comment_pending",
-                f"[DocketHall] Blog Comment Awaiting Moderation: {row[1]}",
-                f"A new resident comment was submitted by {author_name} on \"{row[1]}\":\n\n{text}",
-                link_path="/app#blog-manage",
-                request=request,
-            )
-        msg = "Thank you! Your comment has been submitted and is awaiting staff approval."
-    else:
-        msg = "Your comment has been published."
 
     return {
         "id": inserted[0],

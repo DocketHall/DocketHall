@@ -122,6 +122,14 @@ export function parseImportantNumbers(text) {
     .filter((item) => item.label || item.number);
 }
 
+/**
+ * @param {{
+ *   branding?: any,
+ *   onSelectTab?: (tab: string) => void,
+ *   isTabAllowed?: (tab: string) => boolean,
+ *   features?: Record<string, Record<string, boolean>>,
+ * }} props
+ */
 export function PublicFooter({ branding, onSelectTab, isTabAllowed, features = {} }) {
   const footerText = (branding?.footer_text || '').trim();
   const cityTitle = (branding?.city_title || '').trim();
@@ -133,11 +141,14 @@ export function PublicFooter({ branding, onSelectTab, isTabAllowed, features = {
     href,
     onClick: onSelectTab ? (e) => { e.preventDefault(); onSelectTab(tab); } : undefined,
   };
+  /** @typedef {{ label: string, href: string, external?: boolean, onClick?: import('react').MouseEventHandler }} FooterLink */
+  /** @type {Array<[string, (FooterLink | false | '')[]]>} */
   const columns = [
     ['City Hall', [
       navLink('Directory & Contacts', 'directory'),
       navLink('City Info & Quick Links', 'pages'),
       navLink('Performance Dashboard', 'transparency'),
+      navLink('Help', 'help'),
       websiteUrl && { label: websiteLabel, href: websiteUrl, external: true },
     ]],
     ['City Government', [
@@ -171,7 +182,7 @@ export function PublicFooter({ branding, onSelectTab, isTabAllowed, features = {
           <div key={heading} className="doormat-col">
             <h2>{heading}</h2>
             <ul>
-              {links.filter(Boolean).map((link) => (
+              {/** @type {FooterLink[]} */ (links.filter(Boolean)).map((link) => (
                 <li key={link.label}>
                   {link.external ? (
                     <a href={link.href} target="_blank" rel="noreferrer">

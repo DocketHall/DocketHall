@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .audit import record_audit
 from .auth import current_user, has_permission, is_demo_mode, require_not_demo_mode, require_permission
-from .civic_time import city_today
+from .civic_time import city_timezone, city_today
 from .db import pool
 from .forms import normalize_forward_emails, parse_and_validate_forward_emails
 from .integrations import send_direct_email, send_notification_email
@@ -52,17 +52,16 @@ _DEFAULT_RULES = [
 
 
 def bootstrap() -> None:
-    with pool.connection() as conn:
-        with conn.transaction():
-            from .locks import AdvisoryLock
-            conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.SLA_SCHEMA,))
-            conn.execute(SCHEMA)
-            for key, label, mod_id, target_days, warning_days in _DEFAULT_RULES:
-                conn.execute(
-                    "INSERT INTO core_sla_rules (rule_key, label, module_id, target_days, warning_days) "
-                    "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (rule_key) DO NOTHING",
-                    (key, label, mod_id, target_days, warning_days),
-                )
+    with pool.connection() as conn, conn.transaction():
+        from .locks import AdvisoryLock
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.SLA_SCHEMA,))
+        conn.execute(SCHEMA)
+        for key, label, mod_id, target_days, warning_days in _DEFAULT_RULES:
+            conn.execute(
+                "INSERT INTO core_sla_rules (rule_key, label, module_id, target_days, warning_days) "
+                "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (rule_key) DO NOTHING",
+                (key, label, mod_id, target_days, warning_days),
+            )
 
 
 def _row_to_rule(r) -> dict:
@@ -118,9 +117,10 @@ def _load_rules_map(conn) -> dict[str, dict]:
     return {r[0]: _row_to_rule(r) for r in rows}
 
 
-def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:
+def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
     rules = _load_rules_map(conn)
     today = city_today(conn)
+    tz = city_timezone(conn)
     alerts: list[dict] = []
 
     # 1. FOIA / Public Records Requests
@@ -133,7 +133,7 @@ def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:
             "ORDER BY created_at ASC LIMIT 500"
         ).fetchall()
         for r in rows:
-            created_d = r[7].date() if r[7] else today
+            created_d = r[7].astimezone(tz).date() if r[7] else today
             due_d = _parse_iso_date(r[5]) or (created_d + timedelta(days=r_foia["target_days"]))
             days_rem = (due_d - today).days
             if days_rem < 0:
@@ -168,7 +168,7 @@ def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:
             "ORDER BY created_at ASC LIMIT 500"
         ).fetchall()
         for r in rows:
-            created_d = r[8].date() if r[8] else today
+            created_d = r[8].astimezone(tz).date() if r[8] else today
             target_d = created_d + timedelta(days=r_comp["target_days"])
             for d_str in (r[6], r[7]):
                 parsed = _parse_iso_date(d_str)
@@ -207,7 +207,7 @@ def evaluate_sla_alerts(conn, allowed_modules: set[str] | None = None) -> dict:
             "ORDER BY COALESCE(updated_at, created_at) ASC LIMIT 500"
         ).fetchall()
         for r in rows:
-            touch_d = r[5].date() if r[5] else today
+            touch_d = r[5].astimezone(tz).date() if r[5] else today
             due_d = touch_d + timedelta(days=r_perm["target_days"])
             days_rem = (due_d - today).days
             if days_rem < 0:

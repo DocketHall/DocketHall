@@ -20,12 +20,12 @@ Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 import hashlib
 import math
 import secrets
-from datetime import date
 
 from fastapi import HTTPException, Request
 from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
 
+from ..civic_time import city_today
 from ..blog_utils import validate_optional_email
 from ..db import pool
 from ..field_errors import field_error
@@ -128,9 +128,11 @@ def _mask_message_sender(
 ) -> str:
     if not include_sender:
         return "City Staff" if sender_role != "applicant" else "Resident"
-    if not include_complainant_private:
-        if sender_role == "applicant" or (complainant_username and sender.lower() == complainant_username.lower()):
-            return "Resident"
+    if (
+        not include_complainant_private
+        and (sender_role == "applicant" or (complainant_username and sender.lower() == complainant_username.lower()))
+    ):
+        return "Resident"
     return sender
 
 
@@ -641,79 +643,79 @@ def _create_complaint_row(
         uid = user["id"]
         uname = user["username"]
 
-    year = date.today().year
+    year = city_today().year
     temp_cnum = f"CMP-{year}-{secrets.token_hex(6)}"
     raw_upload_token = secrets.token_urlsafe(32) if uid is None else ""
     upload_token_hash = _hash_upload_token(raw_upload_token) if raw_upload_token else ""
 
-    with pool.connection() as conn:
-        with conn.transaction():
-            inserted = conn.execute(
-                """
-                INSERT INTO complaints (
-                    complaint_number, intake_channel, is_anonymous, is_real_property_complaint,
-                    complainant_user_id, complainant_username,
-                    complainant_name, complainant_email, complainant_phone, complainant_address,
-                    subject_property_address, subject_person_name, ordinance_section,
-                    conduct_description, date_observed, latitude, longitude, upload_token_hash
-                )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                RETURNING id
-                """,
-                (
-                    temp_cnum,
-                    "anonymous" if is_anon else channel,
-                    is_anon,
-                    body.is_real_property_complaint,
-                    uid,
-                    uname,
-                    cname,
-                    cemail,
-                    cphone,
-                    caddr,
-                    body.subject_property_address.strip(),
-                    body.subject_person_name.strip(),
-                    body.ordinance_section.strip(),
-                    conduct,
-                    body.date_observed.strip(),
-                    body.latitude,
-                    body.longitude,
-                    upload_token_hash,
-                ),
-            ).fetchone()
-            cid = inserted[0]
-            cnum = f"CMP-{year}-{cid:04d}-{secrets.token_hex(4).upper()}"
-            row = conn.execute(
-                sql.SQL("UPDATE complaints SET complaint_number = %s WHERE id = %s RETURNING {}").format(
-                    sql.SQL(_SELECT_COLS)
-                ),
-                (cnum, cid),
-            ).fetchone()
-            actor = "anonymous" if is_anon else (user["username"] if user else "public")
-            conn.execute(
-                """
-                INSERT INTO complaint_activity_log (complaint_id, action, actor_username, is_internal, note)
-                VALUES (%s, 'submitted', %s, FALSE, %s)
-                """,
-                (
-                    cid,
-                    actor,
-                    f"Complaint {cnum} filed ({'anonymous' if is_anon else channel}). No filing fee.",
-                ),
+    with pool.connection() as conn, conn.transaction():
+        inserted = conn.execute(
+            """
+            INSERT INTO complaints (
+                complaint_number, intake_channel, is_anonymous, is_real_property_complaint,
+                complainant_user_id, complainant_username,
+                complainant_name, complainant_email, complainant_phone, complainant_address,
+                subject_property_address, subject_person_name, ordinance_section,
+                conduct_description, date_observed, latitude, longitude, upload_token_hash
             )
-            docs = _fetch_docs(conn, cid, include_confidential=True)
-            act = _fetch_activity(conn, cid, include_internal=False)
-    send_notification_email(
-        "complaints_submitted",
-        f"[DocketHall] New Complaint {cnum}",
-        f"Complaint {cnum} ({'anonymous' if is_anon else channel}) was filed"
-        + (f" regarding {body.subject_property_address.strip()}" if body.subject_property_address.strip() else "")
-        + ".\n\n(Complainant identity is kept confidential in DocketHall per applicable public-records law.)",
-        link_path=f"/app#complaints-manage/{cid}",
-        request=request,
-    )
-    from ..webhooks import dispatch_webhook_event
-    dispatch_webhook_event("complaint.created", {"id": cid, "reference_number": cnum, "status": "submitted", "category": channel})
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (
+                temp_cnum,
+                "anonymous" if is_anon else channel,
+                is_anon,
+                body.is_real_property_complaint,
+                uid,
+                uname,
+                cname,
+                cemail,
+                cphone,
+                caddr,
+                body.subject_property_address.strip(),
+                body.subject_person_name.strip(),
+                body.ordinance_section.strip(),
+                conduct,
+                body.date_observed.strip(),
+                body.latitude,
+                body.longitude,
+                upload_token_hash,
+            ),
+        ).fetchone()
+        cid = inserted[0]
+        cnum = f"CMP-{year}-{cid:04d}-{secrets.token_hex(4).upper()}"
+        row = conn.execute(
+            sql.SQL("UPDATE complaints SET complaint_number = %s WHERE id = %s RETURNING {}").format(
+                sql.SQL(_SELECT_COLS)
+            ),
+            (cnum, cid),
+        ).fetchone()
+        actor = "anonymous" if is_anon else (user["username"] if user else "public")
+        conn.execute(
+            """
+            INSERT INTO complaint_activity_log (complaint_id, action, actor_username, is_internal, note)
+            VALUES (%s, 'submitted', %s, FALSE, %s)
+            """,
+            (
+                cid,
+                actor,
+                f"Complaint {cnum} filed ({'anonymous' if is_anon else channel}). No filing fee.",
+            ),
+        )
+        docs = _fetch_docs(conn, cid, include_confidential=True)
+        act = _fetch_activity(conn, cid, include_internal=False)
+        send_notification_email(
+            "complaints_submitted",
+            f"[DocketHall] New Complaint {cnum}",
+            f"Complaint {cnum} ({'anonymous' if is_anon else channel}) was filed"
+            + (f" regarding {body.subject_property_address.strip()}" if body.subject_property_address.strip() else "")
+            + ".\n\n(Complainant identity is kept confidential in DocketHall per applicable public-records law.)",
+            link_path=f"/app#complaints-manage/{cid}",
+            request=request,
+            conn=conn,
+        )
+        from ..webhooks import dispatch_webhook_event
+        dispatch_webhook_event("complaint.created", {"id": cid, "reference_number": cnum, "status": "submitted", "category": channel}, conn=conn)
     out = _serialize_private(row, docs=docs, activity=act, include_internal=False)
     if out.get("complainant_user_id") is None and raw_upload_token:
         out["upload_token"] = raw_upload_token

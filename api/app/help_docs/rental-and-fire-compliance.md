@@ -1,0 +1,49 @@
+---
+slug: rental-and-fire-compliance
+title: Rental and fire compliance inspections
+category: Permits & Licensing
+audience: staff
+type: howto
+sort_order: 480
+routes: [compliance-programs]
+---
+
+Track properties that are inspected on a repeating cycle, such as rentals and commercial fire safety, and record each result.
+
+## Who can do this
+
+You need two permissions: **Manage Contractors, Compliance Programs & Renewals** to see the menu, and **Review Permits & Manage Permit Catalog** to load and save the records. **Rental & Fire Compliance Programs** must be turned on.
+
+## Before you start
+
+Know the address, the owner or local agent, and how often your city inspects this kind of property.
+
+## Steps
+
+1. Open [**Rental & Fire Compliance**](/app/compliance-programs).
+2. Select **+ Register Property**, choose **Program Type**, fill in the address and contacts, set **Cycle (Months)** and **Next Inspection Due**, and select **Add Program**.
+3. After a visit, select **Record Inspection**, choose **Result**, enter the date and inspector, and select **Save Result**.
+4. Open the **Cert** PDF link to print the certificate for a property that has passed.
+5. To remind local agents, select **Send 30-Day Reminders**.
+
+## What happens next
+
+- **Passed**: the next date moves ahead by the cycle and a certificate number is given if there was none.
+- **Failed**: the program is marked **Non-Compliant** and is due again in 30 days.
+- **Conditional**: it is due again in 30 days and its status does not change.
+- Reminders go to the local agent's email for active programs that are overdue or due within 30 days.
+- Active programs that are coming due also appear under [**Recurring Renewals**](/app/renewals).
+
+## How to undo it
+
+Select **Edit** to correct dates, status or certificate number, then **Save Program**. **Delete** removes the program for good. Sent reminders cannot be recalled.
+
+## If something goes wrong
+
+- No reminder reached someone: check **Agent Email**. Owners without one are skipped.
+- "Compliance program reminders were recently sent.": wait a few minutes.
+
+## Related
+
+- [Run renewals](run-renewals.md)
+- [Look up a property](look-up-a-property.md)

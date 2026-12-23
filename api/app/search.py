@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Global Public Portal search and performance transparency across all enabled modules."""
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 from html import escape as _html_escape
 import io
 import logging
@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
 from .csv_utils import safe_csv_writer
-from .civic_time import CITY_TODAY_SQL, city_today
+from .civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_today
 from .db import pool
 from .feature_gate import off_notice_categories
 from .registry import get_enabled_module_ids, is_feature_enabled, is_public_card_enabled, require_public_card_enabled
@@ -51,7 +51,7 @@ _VISIBLE_SECTIONS_CTE = (
 
 
 @router.get("/search")
-def global_public_search(q: str = Query("", max_length=200)):
+def global_public_search(q: str = Query("", max_length=200)):  # noqa: C901, PLR0912
     term = q.strip()
     if len(term) < 2:
         return {"query": term, "results": []}
@@ -321,7 +321,7 @@ def global_public_search(q: str = Query("", max_length=200)):
 
 
 @router.get("/transparency", dependencies=[Depends(require_public_card_enabled("transparency"))])
-def public_transparency_snapshot():
+def public_transparency_snapshot():  # noqa: C901
     """Return anonymized YTD & active civic metrics across enabled public modules (no PII)."""
     enabled = set(get_enabled_module_ids())
     metrics: list[dict] = []
@@ -330,11 +330,11 @@ def public_transparency_snapshot():
             try:
                 with conn.transaction():
                     p_sub = conn.execute(
-                        f"SELECT COUNT(*) FROM permits WHERE EXTRACT(YEAR FROM created_at) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
+                        f"SELECT COUNT(*) FROM permits WHERE EXTRACT(YEAR FROM created_at AT TIME ZONE {CITY_TIMEZONE_SQL}) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
                     ).fetchone()[0]
                     p_iss = conn.execute(
                         "SELECT COUNT(*) FROM permits WHERE status IN ('issued','closed') "
-                        f"AND EXTRACT(YEAR FROM COALESCE(issued_at, created_at)) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
+                        f"AND EXTRACT(YEAR FROM COALESCE(issued_at, created_at) AT TIME ZONE {CITY_TIMEZONE_SQL}) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
                     ).fetchone()[0]
                     metrics.append({"label": "Permits Issued (YTD)", "value": int(p_iss), "tab": "permits"})
                     metrics.append({"label": "Permit Applications (YTD)", "value": int(p_sub), "tab": "permits"})
@@ -356,7 +356,7 @@ def public_transparency_snapshot():
                 with conn.transaction():
                     ce = conn.execute(
                         "SELECT COUNT(*) FROM complaints WHERE status IN ('resolved','dismissed') "
-                        f"AND EXTRACT(YEAR FROM COALESCE(resolved_at, updated_at)) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
+                        f"AND EXTRACT(YEAR FROM COALESCE(resolved_at, updated_at) AT TIME ZONE {CITY_TIMEZONE_SQL}) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
                     ).fetchone()[0]
                     metrics.append({"label": "Code Cases Resolved (YTD)", "value": int(ce), "tab": "complaints"})
             except Exception:
@@ -449,7 +449,7 @@ def _code_section_groups(conn) -> tuple[list[str], list[str]]:
     return typed, labels
 
 
-def _build_performance_metrics() -> dict:
+def _build_performance_metrics() -> dict:  # noqa: C901
     enabled = set(get_enabled_module_ids())
     complaints_by_cat: list[dict] = []
     permits_by_type: list[dict] = []
@@ -533,7 +533,7 @@ def _build_performance_metrics() -> dict:
                         "       COUNT(*) FILTER (WHERE status IN ('fulfilled', 'closed', 'ready')), "
                         "       COUNT(*) FILTER (WHERE status IN ('fulfilled', 'closed', 'ready') "
                         "             AND (due_date = '' OR (due_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' "
-                        "                  AND COALESCE(fulfilled_at, updated_at)::date <= (CASE WHEN due_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN due_date::date END)))), "
+                        "                  AND (COALESCE(fulfilled_at, updated_at) AT TIME ZONE " + CITY_TIMEZONE_SQL + ")::date <= (CASE WHEN due_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN due_date::date END)))), "
                         "       ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(fulfilled_at, updated_at) - created_at)) / 86400.0) "
                         "             FILTER (WHERE status IN ('fulfilled', 'closed', 'ready'))::numeric, 1) "
                         "FROM public_records_requests "
@@ -572,7 +572,7 @@ def _build_performance_metrics() -> dict:
                 logger.debug("Optional search/metrics query skipped", exc_info=True)
 
     return {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "summary": {
             "complaints_avg_resolution_days": overall_311_avg,
             "permits_avg_turnaround_days": overall_permit_avg,
@@ -646,7 +646,7 @@ def public_performance_csv():
 
 
 @router.get("/share-card", response_class=HTMLResponse)
-def public_share_card(request: Request, path: str = Query("/", max_length=512)):
+def public_share_card(request: Request, path: str = Query("/", max_length=512)):  # noqa: C901, PLR0912, PLR0915
     """Return OpenGraph / link-preview HTML metadata for social & chat crawlers."""
     raw_clean = urllib.parse.unquote((path or "/").split("?")[0]).replace("\\", "/")
     raw_clean = "".join(c for c in raw_clean if ord(c) >= 32 and c != "\x7f")

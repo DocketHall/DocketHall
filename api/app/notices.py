@@ -14,7 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """News Flash, Public Notices, Bids/RFPs, and Job Postings module."""
-from datetime import date
+from datetime import date, UTC
+import contextlib
 import hashlib
 import os
 import re
@@ -178,11 +179,11 @@ def _parse_optional_date(val: str | None) -> date | None:
     try:
         return date.fromisoformat(s)
     except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid date format '{s}'; expected YYYY-MM-DD")
+        raise HTTPException(status_code=400, detail=f"Invalid date format '{s}'; expected YYYY-MM-DD") from None
 
 
 def _parse_optional_ts(val: str | None):
-    from datetime import datetime, timezone
+    from datetime import datetime
     if val is None:
         return None
     s = val.strip()
@@ -191,10 +192,10 @@ def _parse_optional_ts(val: str | None):
     try:
         dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
         if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
+            dt = dt.replace(tzinfo=UTC)
         return dt
     except ValueError:
-        raise HTTPException(status_code=400, detail="publish_at must be an ISO-8601 date/time")
+        raise HTTPException(status_code=400, detail="publish_at must be an ISO-8601 date/time") from None
 
 
 def _row_to_notice(r, public_only: bool = False) -> dict:
@@ -313,7 +314,7 @@ def create_notice(
     dead_date = _parse_optional_date(body.deadline_at)
     pub_dt = _parse_optional_ts(body.publish_at)
     sched_dt = pub_dt if (not body.is_published and pub_dt is not None) else None
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         row = conn.execute(
             sql.SQL(
                 "INSERT INTO city_notices "
@@ -341,21 +342,22 @@ def create_notice(
                 body.attachment_alt.strip(),
             ),
         ).fetchone()
-    notice = _row_to_notice(row)
+        notice = _row_to_notice(row)
+        if body.is_published:
+            send_notification_email(
+                "notices_published",
+                f"[DocketHall] {title}",
+                f"A new {body.category.replace('_', ' ')} was published: {title}\n\n{body.summary.strip()}",
+                link_path="/#notices",
+                request=request,
+                conn=conn,
+            )
     record_audit(user["username"], "notice.create", "city_notices", str(notice["id"]), f"[{body.category}] {title}")
-    if body.is_published:
-        send_notification_email(
-            "notices_published",
-            f"[DocketHall] {title}",
-            f"A new {body.category.replace('_', ' ')} was published: {title}\n\n{body.summary.strip()}",
-            link_path="/#notices",
-            request=request,
-        )
     return notice
 
 
 @router.patch("/{notice_id}")
-def update_notice(
+def update_notice(  # noqa: C901
     notice_id: int,
     body: NoticePatch,
     request: Request,
@@ -382,9 +384,7 @@ def update_notice(
         new_url = _validate_attachment_url(body.attachment_url) if body.attachment_url is not None else None
         drop_file = bool(prev[2]) and new_url is not None and new_url != _uploaded_attachment_url(notice_id)
         target_published = body.is_published if body.is_published is not None else was_published
-        if target_published:
-            next_sched = None
-        elif clear_pub:
+        if target_published or clear_pub:
             next_sched = None
         elif pub_dt is not None:
             next_sched = pub_dt
@@ -447,17 +447,18 @@ def update_notice(
         if drop_file:
             from .pdf_companions import mark_companion_stale_if_changed
             mark_companion_stale_if_changed(conn, "notice", notice_id, "removed")
+        if not was_published and row[12]:
+            send_notification_email(
+                "notices_published",
+                f"[DocketHall] {row[1]}",
+                f"A {row[2].replace('_', ' ')} was published: {row[1]}\n\n{row[3] or ''}",
+                link_path="/#notices",
+                request=request,
+                conn=conn,
+            )
     if drop_file:
         _remove_storage_objects([prev[2]])
     record_audit(user["username"], "notice.update", "city_notices", str(notice_id), f"Updated notice #{notice_id}")
-    if not was_published and row[12]:
-        send_notification_email(
-            "notices_published",
-            f"[DocketHall] {row[1]}",
-            f"A {row[2].replace('_', ' ')} was published: {row[1]}\n\n{row[3] or ''}",
-            link_path="/#notices",
-            request=request,
-        )
     return _row_to_notice(row)
 
 
@@ -465,7 +466,7 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
     """Publish draft notices whose explicit scheduled_publish_at timestamp has arrived."""
     if is_demo_mode() or not is_module_enabled("communications"):
         return 0
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         rows = conn.execute(
             sql.SQL(
                 "UPDATE city_notices SET is_published = TRUE, "
@@ -476,15 +477,16 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
                 "RETURNING {}"
             ).format(sql.SQL(_COLS))
         ).fetchall()
-    for r in rows:
-        record_audit("system", "notice.scheduled_publish", "city_notices", str(r[0]), f"[{r[2]}] {r[1]}")
-        send_notification_email(
-            "notices_published",
-            f"[DocketHall] {r[1]}",
-            f"A scheduled {r[2].replace('_', ' ')} was published: {r[1]}\n\n{r[3] or ''}",
-            link_path="/#notices",
-            request=request,
-        )
+        for r in rows:
+            record_audit("system", "notice.scheduled_publish", "city_notices", str(r[0]), f"[{r[2]}] {r[1]}", conn=conn)
+            send_notification_email(
+                "notices_published",
+                f"[DocketHall] {r[1]}",
+                f"A scheduled {r[2].replace('_', ' ')} was published: {r[1]}\n\n{r[3] or ''}",
+                link_path="/#notices",
+                request=request,
+                conn=conn,
+            )
     return len(rows)
 
 
@@ -502,10 +504,8 @@ def delete_notice(
         if not row:
             raise HTTPException(status_code=404, detail="Notice not found")
     if row[2]:
-        try:
+        with contextlib.suppress(Exception):
             _storage().remove_object(_bucket(), row[2])
-        except Exception:
-            pass
     record_audit(user["username"], "notice.delete", "city_notices", str(notice_id), f"Deleted notice #{notice_id}: {row[1]}")
     return {"deleted": True, "id": notice_id}
 
@@ -566,7 +566,7 @@ async def upload_notice_attachment(
                 )
         obj_key = tenant_object_key(f"notices/{notice_id}/{uuid.uuid4().hex[:12]}-{orig}")
         public_url = _uploaded_attachment_url(notice_id)
-        with staged_object(_storage(), _bucket(), obj_key, __import__("io").BytesIO(cleaned), length=len(cleaned), content_type=ctype):
+        with staged_object(_storage(), _bucket(), obj_key, __import__("io").BytesIO(cleaned), length=len(cleaned), content_type=ctype):  # noqa: SIM117
             with pool.connection() as conn, conn.transaction():
                 locked = conn.execute(
                     "SELECT attachment_key FROM city_notices WHERE id = %s FOR UPDATE",
@@ -706,14 +706,15 @@ def submit_notice_response(notice_id: int, body: NoticeResponseIn, request: Requ
                 body.cover_note.strip(),
             ),
         ).fetchone()
-    if _should_send_notice_response_notification(notice_id):
-        send_notification_email(
-            "notices_responses",
-            f"[DocketHall] New {'Job Application' if n[1] == 'job' else 'Bid Plan-Holder'}: {n[3]}",
-            f"Submitted by {name} ({body.applicant_email.strip() or body.applicant_phone.strip() or 'no contact'}).",
-            link_path=f"/app#notices-manage/{notice_id}",
-            request=request,
-        )
+        if _should_send_notice_response_notification(notice_id):
+            send_notification_email(
+                "notices_responses",
+                f"[DocketHall] New {'Job Application' if n[1] == 'job' else 'Bid Plan-Holder'}: {n[3]}",
+                f"Submitted by {name} ({body.applicant_email.strip() or body.applicant_phone.strip() or 'no contact'}).",
+                link_path=f"/app#notices-manage/{notice_id}",
+                request=request,
+                conn=conn,
+            )
     return {
         "id": row[0],
         "notice_id": row[1],

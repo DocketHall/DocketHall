@@ -1,0 +1,51 @@
+---
+slug: propose-an-agenda-item
+title: Propose an agenda item
+category: Agendas & Meetings
+audience: council
+type: howto
+sort_order: 365
+routes: [council]
+---
+
+Ask for a topic to be put on a coming agenda.
+
+## Who can do this
+
+Council and board members and staff with permission to submit agenda items. Proposals must be turned on for your city.
+
+## Before you start
+
+Your account needs permission to propose agenda items. Council members have it. For others, an administrator grants it.
+
+Have a title, and any background and files.
+
+## Steps
+
+1. Open [**Propose Agenda Item**](/app/council).
+2. Fill in **Item Title**.
+3. If you like, choose a **Requested Agenda** or **Requested Meeting Date**, or write a **Timing Note**.
+4. Add a **Recommended Motion**, **Fiscal Impact** and **Description / Background**.
+5. Add files under **Attachments**.
+6. Select **Submit Item**.
+
+## What happens next
+
+- Your proposal appears under **My Submissions** as waiting for staff review.
+- Staff are told, and you get a confirmation email if your account has an address and the city has email set up.
+- Staff accept it onto an agenda or decline it. You are emailed either way. They may pick a different meeting from the one you asked for.
+- Submitting does not guarantee a place on an agenda.
+
+## How to undo it
+
+While it is waiting, use **Edit** to change it or **Delete** to withdraw it, under **My Submissions**. After staff decide, ask the clerk.
+
+## If something goes wrong
+
+- "Pending council submission limit reached": wait for staff to act on your earlier proposals.
+- "Only pending submissions can be edited": it has been decided.
+- "The item was saved, but these attachments were not uploaded": save again to retry, or remove those files.
+
+## Related
+
+- [Read a meeting packet](read-a-council-packet.md)

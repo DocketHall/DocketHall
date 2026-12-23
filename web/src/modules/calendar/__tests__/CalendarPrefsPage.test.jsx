@@ -193,6 +193,18 @@ describe('adding a facility', () => {
     expect(box).toHaveValue('$20.00');
   });
 
+  it('marks the box of a fee the server cannot read and keeps what was typed', async () => {
+    const message = 'Enter one amount such as "$25.00", or "Free"';
+    const refusal = Object.assign(new Error(message), { detail: [{ loc: ['body', 'hourly_fee'], msg: message }] });
+    await openPage([pavilion], { [`PATCH ${FACILITIES}/4`]: refusal });
+    const box = editFee('Hourly fee for Oakridge Pavilion', 'lots');
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(box).toHaveValue('lots');
+    expect(box).toHaveAttribute('aria-invalid', 'true');
+    expect(box).toHaveAccessibleDescription(message);
+    expect(mockToast).not.toHaveBeenCalled();
+  });
+
   it('keeps everything typed when the server refuses', async () => {
     await openPage([pavilion], { [`POST ${FACILITIES}`]: new Error("Facility 'Fire Hall' already exists") });
     fill();

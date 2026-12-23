@@ -21,7 +21,7 @@ import io
 import sys
 import unittest
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
@@ -243,7 +243,7 @@ class ToolRulesTests(unittest.TestCase):
                     self.assertFalse(res["ok"])
                     self.assertIsNone(action)
 
-    def test_create_facility_reservation_rejects_conflict_and_uses_random_suffix(self):
+    def test_create_facility_reservation_rejects_conflict_and_uses_random_suffix(self):  # noqa: C901
         if str(API_ROOT) not in sys.path:
             pass
         from app.ai_assistant.exec_search_records import execute_search_records_tool
@@ -432,15 +432,15 @@ class ToolRulesTests(unittest.TestCase):
 
         # 4. CSV imports skip rows with invalid emails and record errors
         contractor_csv = (
-            "license_number,business_name,email\n"
-            "LIC-BAD,Bad Co,not-an-email\n"
-            "LIC-OK,Good Co,ok@example.com\n"
-        ).encode("utf-8")
+            b"license_number,business_name,email\n"
+            b"LIC-BAD,Bad Co,not-an-email\n"
+            b"LIC-OK,Good Co,ok@example.com\n"
+        )
         permit_csv = (
-            "permit_number,applicant_name,applicant_email,property_address\n"
-            "PRM-BAD-1,Jane,not-an-email,10 Main St\n"
-            "PRM-OK-1,John,john@example.com,20 Main St\n"
-        ).encode("utf-8")
+            b"permit_number,applicant_name,applicant_email,property_address\n"
+            b"PRM-BAD-1,Jane,not-an-email,10 Main St\n"
+            b"PRM-OK-1,John,john@example.com,20 Main St\n"
+        )
 
         class _CsvImportConn(_FakeConnBase):
             def execute(self, q, params=()):
@@ -578,6 +578,7 @@ class ToolRulesTests(unittest.TestCase):
         # Draft agenda defaults to is_public=False
         conn_draft = _FakeConn_2([
             [("Draft Item", "Internal notes", None, "Draft")],
+            [],  # no saved time zone
             [(12,)],
             [],
         ])
@@ -595,7 +596,7 @@ class ToolRulesTests(unittest.TestCase):
             )
         self.assertTrue(res_draft["ok"])
         self.assertFalse(res_draft["is_public"])
-        insert_sql, insert_params = conn_draft.executed[1]
+        insert_sql, insert_params = conn_draft.executed[2]
         self.assertIn("INSERT INTO repository_documents", insert_sql)
         self.assertFalse(insert_params[4])
 
@@ -617,7 +618,8 @@ class ToolRulesTests(unittest.TestCase):
 
         # Finalized agenda allows is_public=True
         conn_final = _FakeConn_2([
-            [("Adopted Item", "Approved notes", datetime.now(timezone.utc), "Finalized Agendas")],
+            [("Adopted Item", "Approved notes", datetime.now(UTC), "Finalized Agendas")],
+            [],  # no saved time zone
             [(13,)],
             [],
         ])
@@ -635,7 +637,7 @@ class ToolRulesTests(unittest.TestCase):
             )
         self.assertTrue(res_final["ok"])
         self.assertTrue(res_final["is_public"])
-        self.assertTrue(conn_final.executed[1][1][4])
+        self.assertTrue(conn_final.executed[2][1][4])
 
     def test_delete_agenda_item_tool_skips_shared_storage_keys(self):
         user = {"id": 1, "username": "clerk", "role": "admin"}

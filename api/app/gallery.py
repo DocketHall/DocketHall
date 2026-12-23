@@ -16,7 +16,8 @@
 """Photo Gallery module: albums, captions/credits, alt text, display schedules, likes, and slideshow."""
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
+import contextlib
 import io
 import os
 import re
@@ -38,6 +39,7 @@ from .db import pool
 from .public_limits import within_limit
 from .rate_limit import get_client_ip
 from .registry import require_public_card_enabled
+from .slugs import slugify
 from .storage import get_object_or_404, read_object_limited, staged_object
 from .tenancy import tenant_object_key
 
@@ -45,7 +47,6 @@ router = APIRouter(prefix="/api/gallery", tags=["gallery"])
 
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
-_SLUG_RE = re.compile(r"[^a-z0-9]+")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS photo_albums (
@@ -93,8 +94,7 @@ def bootstrap() -> None:
 
 
 def _slugify(text: str) -> str:
-    base = _SLUG_RE.sub("-", (text or "").lower()).strip("-")
-    return base[:64] or f"album-{uuid.uuid4().hex[:6]}"
+    return slugify(text, max_len=64) or f"album-{uuid.uuid4().hex[:6]}"
 
 
 def _unique_album_slug(conn, title: str, exclude_id: int | None = None) -> str:
@@ -108,7 +108,7 @@ def _unique_album_slug(conn, title: str, exclude_id: int | None = None) -> str:
         ).fetchone()
         if not row or (exclude_id is not None and row[0] == exclude_id):
             return candidate
-        candidate = f"{base[:58]}-{suffix}"
+        candidate = f"{base[:58].rstrip('-')}-{suffix}"
         suffix += 1
 
 
@@ -118,7 +118,7 @@ def _parse_optional_ts(val: str | None) -> datetime | None:
     s = str(val).strip()
     try:
         dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
-        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+        return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=f"Invalid datetime format '{s}'") from exc
 
@@ -413,7 +413,7 @@ def create_album(body: AlbumIn, user: dict = Depends(require_permission("gallery
     with pool.connection() as conn:
         row = None
         for attempt in range(5):
-            slug = _unique_album_slug(conn, title) if attempt == 0 else f"{_slugify(title)[:56]}-{uuid.uuid4().hex[:6]}"
+            slug = _unique_album_slug(conn, title) if attempt == 0 else f"{_slugify(title)[:56].rstrip('-')}-{uuid.uuid4().hex[:6]}"
             try:
                 with conn.transaction():
                     row = conn.execute(
@@ -487,10 +487,8 @@ def delete_album(album_id: int, user: dict = Depends(require_permission("gallery
         if not row:
             raise HTTPException(status_code=404, detail="Album not found")
     for k in keys:
-        try:
+        with contextlib.suppress(Exception):
             _storage().remove_object(_bucket(), k)
-        except Exception:
-            pass
     record_audit(user["username"], "gallery.album_deleted", "photo_albums", album_id, f"Deleted album '{row[0]}'")
     return {"deleted": True, "id": album_id}
 
@@ -562,7 +560,7 @@ async def upload_photo(
             raw = _strip_image_metadata(raw, ext, strict=True)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        pub_ts = _parse_optional_ts(publish_at) or datetime.now(timezone.utc)
+        pub_ts = _parse_optional_ts(publish_at) or datetime.now(UTC)
         exp_dt = _parse_optional_date(expires_at)
 
         with pool.connection() as conn:
@@ -573,7 +571,7 @@ async def upload_photo(
         orig = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or f"photo.{ext}")) or f"photo.{ext}"
         clean_title = title.strip() or os.path.splitext(orig)[0]
         obj_key = tenant_object_key(f"gallery/{album_id}/{uuid.uuid4().hex[:12]}-{orig}")
-        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
+        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
             with pool.connection() as conn, conn.transaction():
                 locked_alb = conn.execute(
                     "SELECT id, cover_photo_id FROM photo_albums WHERE id = %s FOR UPDATE",
@@ -671,9 +669,7 @@ def delete_photo(photo_id: int, user: dict = Depends(require_permission("gallery
             (row[2], photo_id),
         )
     if row[0]:
-        try:
+        with contextlib.suppress(Exception):
             _storage().remove_object(_bucket(), row[0])
-        except Exception:
-            pass
     record_audit(user["username"], "gallery.photo_deleted", "photo_items", photo_id, f"Deleted photo '{row[1]}'")
     return {"deleted": True, "id": photo_id}

@@ -15,16 +15,21 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { confirmAction } from './ConfirmDialog.jsx';
 import { api, hasPermission } from './api.js';
 import { DocketHallLogo } from './PublicChrome.jsx';
-import { safeHttpUrl } from './safeUrl.js';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
 import RequiredMark from './RequiredMark.jsx';
 import FormError from './FormError.jsx';
-import { useViewFocus } from './useViewFocus.js';
+import { focusElement, useViewFocus } from './useViewFocus.js';
+import HelpMarkdown, { guideSections, guideUrl } from './HelpMarkdown.jsx';
+import { APP_NAVIGATED_EVENT, pushAppUrl } from './useUrlTab.js';
+import { guidesForScreen, searchGuides, snippet } from './helpSearch.js';
+import HelpFeedback from './HelpFeedback.jsx';
+import HelpFeedbackSummary from './HelpFeedbackSummary.jsx';
+import { useRecordMiss } from './helpFeedback.js';
 
 const AUDIENCE_LABELS = {
   all: 'All Users',
@@ -34,97 +39,8 @@ const AUDIENCE_LABELS = {
   admin: 'Administrators',
 };
 
-function renderInline(text) {
-  const tokens = [];
-  const re = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)]+\))/g;
-  let last = 0;
-  let m;
-  let key = 0;
-  while ((m = re.exec(text)) !== null) {
-    if (m.index > last) tokens.push(text.slice(last, m.index));
-    const tok = m[0];
-    if (tok.startsWith('**') && tok.endsWith('**')) {
-      tokens.push(<strong key={key++}>{tok.slice(2, -2)}</strong>);
-    } else if (tok.startsWith('`') && tok.endsWith('`')) {
-      tokens.push(
-        <code key={key++} style={{ background: '#f1f5f9', padding: '1px 5px', borderRadius: 4, fontSize: '.88em' }}>
-          {tok.slice(1, -1)}
-        </code>,
-      );
-    } else if (tok.startsWith('[')) {
-      const lm = tok.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
-      const safeHref = lm ? safeHttpUrl(lm[2]) : '';
-      if (lm && safeHref) {
-        tokens.push(
-          <a key={key++} href={safeHref} target="_blank" rel="noreferrer" style={{ color: 'var(--cd-primary)' }}>
-            {lm[1]}
-          <span className="sr-only"> (opens in new tab)</span></a>,
-        );
-      } else {
-        tokens.push(tok);
-      }
-    }
-    last = re.lastIndex;
-  }
-  if (last < text.length) tokens.push(text.slice(last));
-  return tokens;
-}
-
-function SimpleMarkdown({ text }) {
-  const lines = (text || '').split(/\r?\n/);
-  const blocks = [];
-  let i = 0;
-  let k = 0;
-
-  while (i < lines.length) {
-    const line = lines[i];
-    const trimmed = line.trim();
-    if (!trimmed) {
-      i += 1;
-      continue;
-    }
-    // `\s` also matches the non-breaking spaces that word processors paste after a marker.
-    const heading = trimmed.match(/^(#{1,3})\s+(.*)$/);
-    if (heading) {
-      const content = renderInline(heading[2]);
-      if (heading[1].length === 3) blocks.push(<h4 key={k++} style={{ margin: '1rem 0 .4rem' }}>{content}</h4>);
-      else if (heading[1].length === 2) blocks.push(<h3 key={k++} style={{ margin: '1.15rem 0 .45rem', fontSize: '1.05rem' }}>{content}</h3>);
-      else blocks.push(<h2 key={k++} style={{ margin: '1.2rem 0 .5rem', fontSize: '1.2rem' }}>{content}</h2>);
-      i += 1;
-    } else if (/^[-*]\s+/.test(trimmed)) {
-      const items = [];
-      while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
-        items.push(<li key={items.length} style={{ marginBottom: '.25rem' }}>{renderInline(lines[i].trim().replace(/^[-*]\s+/, ''))}</li>);
-        i += 1;
-      }
-      blocks.push(<ul key={k++} style={{ margin: '.4rem 0 .85rem', paddingLeft: '1.35rem' }}>{items}</ul>);
-    } else if (/^\d+\.\s+/.test(trimmed)) {
-      const start = parseInt(trimmed, 10);
-      const items = [];
-      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
-        items.push(<li key={items.length} style={{ marginBottom: '.25rem' }}>{renderInline(lines[i].trim().replace(/^\d+\.\s+/, ''))}</li>);
-        i += 1;
-      }
-      blocks.push(<ol key={k++} start={start === 1 ? undefined : start} style={{ margin: '.4rem 0 .85rem', paddingLeft: '1.35rem' }}>{items}</ol>);
-    } else {
-      // Always take the current line, so that unexpected text can never stall the loop.
-      const para = [trimmed];
-      i += 1;
-      while (
-        i < lines.length &&
-        lines[i].trim() &&
-        !/^(#{1,3}\s|[-*]\s|\d+\.\s)/.test(lines[i].trim())
-      ) {
-        para.push(lines[i].trim());
-        i += 1;
-      }
-      blocks.push(<p key={k++} style={{ margin: '.4rem 0 .85rem', lineHeight: 1.55 }}>{renderInline(para.join(' '))}</p>);
-    }
-  }
-
-  return <div>{blocks}</div>;
-}
-
+/** @type {{ slug: string, title: string, category: string, audience: string, sort_order: number | string,
+ *   body: string, is_published: boolean }} */
 const EMPTY_FORM = {
   slug: '',
   title: '',
@@ -135,26 +51,32 @@ const EMPTY_FORM = {
   is_published: true,
 };
 
+const slugInUrl = () => window.location.pathname.match(/^\/app\/(?:help|docs)\/([a-z0-9-]+)/)?.[1] || null;
+
 export default function HelpDocsPage({ me }) {
   const canManage = hasPermission(me, 'settings.manage');
   const [docs, setDocs] = useState([]);
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedSlug, setSelectedSlug] = useState(slugInUrl);
+  const headingRef = useRef(null);
+  // The guide a link just asked for: its heading takes focus once it is on screen.
+  const [opened, setOpened] = useState(null);
   const [search, setSearch] = useState('');
+  // Set by a screen's "?" button: show the guides for that screen.
+  const [screen, setScreen] = useState(() => new URLSearchParams(window.location.search).get('screen') || '');
   const [audienceFilter, setAudienceFilter] = useState('');
   const [editing, setEditing] = useState(false);
-  const [editingId, setEditingId] = useState(null);
+  const [editingGuide, setEditingGuide] = useState(null);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [form, setForm] = useState(EMPTY_FORM);
   const showToast = useToast();
-  const editorRef = useViewFocus(editing ? `edit-${editingId ?? 'new'}` : '');
+  const editorRef = useViewFocus(editing ? `edit-${editingGuide?.slug ?? 'new'}` : '');
 
   const loadDocs = useCallback(async () => {
     const rows = await api('/api/docs');
     const list = Array.isArray(rows) ? rows : [];
     setDocs(list);
     setLoadError('');
-    setSelectedId(prev => (prev && list.some(d => d.id === prev) ? prev : list[0]?.id ?? null));
   }, []);
 
   const retryLoad = useCallback(() => {
@@ -163,18 +85,13 @@ export default function HelpDocsPage({ me }) {
 
   useEffect(() => { retryLoad(); }, [retryLoad]);
 
+  const forScreen = useMemo(() => guidesForScreen(docs, screen), [docs, screen]);
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return docs.filter((d) => {
-      if (audienceFilter && d.audience !== audienceFilter) return false;
-      if (!q) return true;
-      return (
-        (d.title || '').toLowerCase().includes(q) ||
-        (d.category || '').toLowerCase().includes(q) ||
-        (d.body || '').toLowerCase().includes(q)
-      );
-    });
-  }, [docs, search, audienceFilter]);
+    const pool = forScreen.length && !search.trim() ? forScreen : docs;
+    return searchGuides(pool.filter((d) => !audienceFilter || d.audience === audienceFilter), search);
+  }, [docs, forScreen, search, audienceFilter]);
+
+  useRecordMiss(search, docs.length ? filtered.length : 1);
 
   const grouped = useMemo(() => {
     const map = new Map();
@@ -187,14 +104,46 @@ export default function HelpDocsPage({ me }) {
   }, [filtered]);
 
   const selectedDoc = useMemo(
-    () => docs.find(d => d.id === selectedId) || filtered[0] || null,
-    [docs, filtered, selectedId],
+    () => docs.find(d => d.slug === selectedSlug) || filtered[0] || null,
+    [docs, filtered, selectedSlug],
   );
+  const sections = useMemo(() => guideSections(selectedDoc?.body), [selectedDoc]);
+
+  useEffect(() => {
+    const onRoute = () => { setSelectedSlug(slugInUrl()); setEditing(false); };
+    window.addEventListener('popstate', onRoute);
+    window.addEventListener(APP_NAVIGATED_EVENT, onRoute);
+    return () => {
+      window.removeEventListener('popstate', onRoute);
+      window.removeEventListener(APP_NAVIGATED_EVENT, onRoute);
+    };
+  }, []);
+
+  const openGuide = (slug, anchor) => {
+    setEditing(false);
+    pushAppUrl(guideUrl(slug, anchor));
+    setSelectedSlug(slug);
+    setOpened({ slug, anchor });
+  };
+
+  const shownSlug = selectedDoc?.slug;
+  // A link to a heading, followed or loaded directly: the guide has to render before it can scroll.
+  useEffect(() => {
+    if (!shownSlug || editing) return;
+    const anchor = opened?.anchor || window.location.hash.slice(1);
+    const target = anchor ? document.getElementById(anchor) : null;
+    if (target) {
+      target.scrollIntoView?.();
+      focusElement(target);
+    } else if (opened) {
+      focusElement(headingRef.current);
+    }
+  }, [shownSlug, opened, editing]);
 
   const startNew = () => {
     setSaveError(null);
     setForm({ ...EMPTY_FORM });
-    setEditingId(null);
+    setEditingGuide(null);
     setEditing(true);
   };
 
@@ -209,7 +158,7 @@ export default function HelpDocsPage({ me }) {
       body: doc.body || '',
       is_published: doc.is_published !== false,
     });
-    setEditingId(doc.id);
+    setEditingGuide(doc);
     setEditing(true);
   };
 
@@ -224,13 +173,13 @@ export default function HelpDocsPage({ me }) {
         ...form,
         sort_order: String(form.sort_order).trim() === '' ? 100 : Number(form.sort_order),
       };
-      const saved = editingId
-        ? await api(`/api/docs/${editingId}`, { method: 'PUT', body: JSON.stringify(payload) })
+      const saved = editingGuide
+        ? await api(`/api/docs/${editingGuide.slug}`, { method: 'PUT', body: JSON.stringify(payload) })
         : await api('/api/docs', { method: 'POST', body: JSON.stringify(payload) });
       showToast('Documentation saved', 'ok');
       setEditing(false);
       await loadDocs();
-      if (saved?.id) setSelectedId(saved.id);
+      if (saved?.slug) openGuide(saved.slug);
     } catch (err) {
       setSaveError(err);
     } finally {
@@ -238,13 +187,21 @@ export default function HelpDocsPage({ me }) {
     }
   };
 
-  const handleDelete = async (doc) => {
-    if (!(await confirmAction({ message: `Delete "${doc.title}"?`, confirmLabel: 'Delete', danger: true }))) return;
+  // For a city's own guide this deletes it; for a built-in one it puts the shipped text back.
+  const handleRemove = async (doc) => {
+    const revert = doc.source === 'customized';
+    const ok = await confirmAction(revert
+      ? { message: `Replace your version of "${doc.title}" with the built-in guide? Your changes are deleted.`, confirmLabel: 'Revert', danger: true }
+      : { message: `Delete "${doc.title}"?`, confirmLabel: 'Delete', danger: true });
+    if (!ok) return;
     try {
-      await api(`/api/docs/${doc.id}`, { method: 'DELETE' });
-      showToast('Documentation deleted', 'ok');
+      await api(`/api/docs/${doc.slug}`, { method: 'DELETE' });
+      showToast(revert ? 'Built-in guide restored' : 'Documentation deleted', 'ok');
       setEditing(false);
-      setSelectedId(null);
+      if (!revert) {
+        pushAppUrl('/app/help', { replace: true });
+        setSelectedSlug(null);
+      }
       await loadDocs();
     } catch (err) {
       showToast(err.message, 'error');
@@ -271,7 +228,7 @@ export default function HelpDocsPage({ me }) {
       </div>
 
       <div className="help-split-layout">
-        <div className="card" style={{ marginBottom: 0 }}>
+        <div className="card help-index" style={{ marginBottom: 0 }}>
           <div className="field" style={{ marginBottom: '.65rem' }}>
             <input
               aria-label="Search help guides"
@@ -289,6 +246,13 @@ export default function HelpDocsPage({ me }) {
             </select>
           </div>
 
+          {screen && docs.length > 0 && (
+            <p className="muted" style={{ marginTop: 0 }}>
+              {forScreen.length ? 'Showing help for the screen you came from. ' : 'No guide covers that screen yet. '}
+              <button type="button" className="link-btn" onClick={() => setScreen('')}>Show all guides</button>
+            </p>
+          )}
+
           {loadError ? (
             <div role="alert" className="error-msg">
               Could not load the guides: {loadError}{' '}
@@ -303,12 +267,13 @@ export default function HelpDocsPage({ me }) {
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '.25rem' }}>
                 {list.map((d) => {
-                  const active = !editing && selectedDoc?.id === d.id;
+                  const active = !editing && selectedDoc?.slug === d.slug;
                   return (
                     <button
-                      key={d.id}
+                      key={d.slug}
                       type="button"
-                      onClick={() => { setEditing(false); setSelectedId(d.id); }}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => openGuide(d.slug)}
                       style={{
                         textAlign: 'left',
                         border: 0,
@@ -323,19 +288,21 @@ export default function HelpDocsPage({ me }) {
                     >
                       {d.title}
                       {!d.is_published && <span className="badge draft" style={{ marginLeft: 6 }}>Draft</span>}
+                      {search.trim() && <span className="help-snippet">{snippet(d, search)}</span>}
                     </button>
                   );
                 })}
               </div>
             </div>
           ))}
+          {canManage && <HelpFeedbackSummary />}
         </div>
 
         <div className="card" style={{ marginBottom: 0 }}>
           {editing ? (
             <form onSubmit={handleSave}>
               <FormError error={saveError} fields={{ title: 'doc-title', category: 'doc-category', audience: 'doc-audience', slug: 'doc-slug', sort_order: 'doc-order', body: 'doc-body' }} />
-              <h2 ref={editorRef} style={{ marginTop: 0 }}>{editingId ? 'Edit Guide' : 'New Guide'}</h2>
+              <h2 ref={editorRef} style={{ marginTop: 0 }}>{editingGuide ? 'Edit Guide' : 'New Guide'}</h2>
               <div className="row" style={{ marginBottom: '.75rem' }}>
                 <div className="field" style={{ flex: 2, minWidth: 220 }}>
                   <label htmlFor="doc-title">Title<RequiredMark /></label>
@@ -373,6 +340,7 @@ export default function HelpDocsPage({ me }) {
                   <input
                     id="doc-slug"
                     placeholder="auto-generated"
+                    disabled={Boolean(editingGuide) && editingGuide.source !== 'city'}
                     value={form.slug}
                     onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, slug: value })); }}
                   />
@@ -388,7 +356,7 @@ export default function HelpDocsPage({ me }) {
                 </div>
               </div>
               <div className="field" style={{ marginBottom: '.75rem' }}>
-                <label htmlFor="doc-body">Content (supports ## headings, - bullets, 1. numbered steps, **bold**, `code`, [links](https://...))</label>
+                <label htmlFor="doc-body">Content (Markdown: ## headings, lists, tables, **bold**, [links](https://...), [another guide](guide-slug.md))</label>
                 <textarea
                   id="doc-body"
                   rows={14}
@@ -411,10 +379,10 @@ export default function HelpDocsPage({ me }) {
               </div>
             </form>
           ) : selectedDoc ? (
-            <div>
+            <article>
               <div className="between" style={{ marginBottom: '.75rem', borderBottom: '1px solid var(--cd-border)', paddingBottom: '.75rem' }}>
                 <div>
-                  <h2 style={{ margin: '0 0 .35rem', fontSize: '1.2rem' }}>{selectedDoc.title}</h2>
+                  <h2 ref={headingRef} style={{ margin: '0 0 .35rem', fontSize: '1.2rem' }}>{selectedDoc.title}</h2>
                   <div className="actions">
                     <span className="badge" style={{ background: 'var(--cd-tint)', color: '#1e293b' }}>
                       {selectedDoc.category}
@@ -423,17 +391,49 @@ export default function HelpDocsPage({ me }) {
                       {AUDIENCE_LABELS[selectedDoc.audience] || selectedDoc.audience}
                     </span>
                     {!selectedDoc.is_published && <span className="badge draft">Draft</span>}
+                    {canManage && selectedDoc.source === 'customized' && <span className="badge neutral">Your city’s version</span>}
                   </div>
                 </div>
-                {canManage && (
-                  <div className="actions">
-                    <button type="button" className="btn sm" onClick={() => startEdit(selectedDoc)}>Edit</button>
-                    <button type="button" className="btn sm danger" onClick={() => handleDelete(selectedDoc)}>Delete</button>
-                  </div>
-                )}
+                <div className="actions help-no-print">
+                  <button type="button" className="btn sm" onClick={() => window.print()}>Print</button>
+                  {canManage && (
+                    <>
+                      <button type="button" className="btn sm" onClick={() => startEdit(selectedDoc)}>Edit</button>
+                      {selectedDoc.source === 'customized' && (
+                        <button type="button" className="btn sm danger" onClick={() => handleRemove(selectedDoc)}>Revert to built-in</button>
+                      )}
+                      {selectedDoc.source === 'city' && (
+                        <button type="button" className="btn sm danger" onClick={() => handleRemove(selectedDoc)}>Delete</button>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
-              <SimpleMarkdown text={selectedDoc.body} />
-            </div>
+              {canManage && selectedDoc.builtin_changed && (
+                <p role="note" className="help-changed">
+                  The built-in guide has changed since your city edited it. Revert to read the new text, or edit and save to keep yours.
+                </p>
+              )}
+              {sections.length > 3 && (
+                <nav className="help-toc help-no-print" aria-label="In this guide">
+                  <strong>In this guide</strong>
+                  <ul>
+                    {sections.map((section) => (
+                      <li key={section.id}>
+                        <a
+                          href={guideUrl(selectedDoc.slug, section.id)}
+                          onClick={(e) => { e.preventDefault(); openGuide(selectedDoc.slug, section.id); }}
+                        >
+                          {section.title}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+              )}
+              <HelpMarkdown body={selectedDoc.body} onOpenGuide={openGuide} />
+              <HelpFeedback key={selectedDoc.slug} slug={selectedDoc.slug} />
+            </article>
           ) : (
             <p className="muted" style={{ margin: 0 }}>Select a guide on the left to read.</p>
           )}

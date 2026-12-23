@@ -17,7 +17,7 @@
 
 import logging
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg.errors import UndefinedTable
@@ -145,7 +145,7 @@ def _add_ref(refs: dict[str, list[str]], key: str, label: str) -> None:
         bucket.append(label)
 
 
-def _collect_referenced_keys(conn) -> tuple[dict[str, list[str]], str]:
+def _collect_referenced_keys(conn) -> tuple[dict[str, list[str]], str]:  # noqa: C901, PLR0912
     """Return (referenced_key -> [labels], offsite_backup_prefix) for the active tenant."""
     refs: dict[str, list[str]] = {}
     for sql_query, fmt in _KEY_REF_SPECS:
@@ -281,7 +281,7 @@ def _scan_storage(grace_hours: int) -> tuple[dict, list[dict]]:
                     existing_agenda_ids.add(int(row[0]))
         except UndefinedTable:
             logger.debug("Skipping agendas table lookup in storage scan", exc_info=True)
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=max(0, grace_hours))
+    cutoff = datetime.now(UTC) - timedelta(hours=max(0, grace_hours))
     items: list[dict] = []
     summary = {
         "total_count": 0,
@@ -302,17 +302,18 @@ def _scan_storage(grace_hours: int) -> tuple[dict, list[dict]]:
         size = int(getattr(obj, "size", 0) or 0)
         lm = getattr(obj, "last_modified", None)
         if isinstance(lm, datetime) and lm.tzinfo is None:
-            lm = lm.replace(tzinfo=timezone.utc)
+            lm = lm.replace(tzinfo=UTC)
 
         ref_labels = list(refs.get(key, []))
         rel_key = _strip_tenant_prefix(key)
-        if rel_key.startswith(backup_prefix) or rel_key.startswith("backups/"):
-            if "Offsite backup snapshot" not in ref_labels:
-                ref_labels.append("Offsite backup snapshot")
+        if (
+            (rel_key.startswith(backup_prefix) or rel_key.startswith("backups/"))
+            and "Offsite backup snapshot" not in ref_labels
+        ):
+            ref_labels.append("Offsite backup snapshot")
         cache_m = _AGENDA_PDF_CACHE_RE.match(rel_key)
-        if cache_m and int(cache_m.group(1)) in existing_agenda_ids:
-            if "Finalized agenda PDF cache" not in ref_labels:
-                ref_labels.append("Finalized agenda PDF cache")
+        if cache_m and int(cache_m.group(1)) in existing_agenda_ids and "Finalized agenda PDF cache" not in ref_labels:
+            ref_labels.append("Finalized agenda PDF cache")
 
         if ref_labels:
             status = "referenced"

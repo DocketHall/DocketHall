@@ -1,0 +1,49 @@
+---
+slug: set-up-reservable-facilities
+title: Set up reservable facilities
+category: Calendar & Reservations
+audience: staff
+type: howto
+sort_order: 760
+routes: [preferences-calendar]
+---
+
+Add the halls, pavilions and other spaces residents can ask to reserve, with their fees.
+
+## Who can do this
+
+Staff with the **Manage City Calendar, Events & Reservations** permission. The reservations and rentals module must be turned on under [**Manage Modules**](/app/modules), with the **Municipal Facility Reservations** feature.
+
+## Before you start
+
+Have the city's rental fees, deposit, capacity and rules.
+
+## Steps
+
+1. Open [**Calendar & Rental Settings**](/app/preferences-calendar).
+2. Under **Reservable Facilities**, enter **Facility Name** and **Daily Fee**.
+3. Add **Hourly Fee (opt.)** to allow hourly rental. Add **Deposit (opt.)**, **Capacity (optional)**, **Description** and **Rental Rules / Notes**.
+4. Select **Add Reservable Facility**.
+5. Select **View page** to check the public page, or **Copy link** to share it.
+6. To change a fee later, type in its box in the table. It saves when you leave the box.
+7. Under **Reservation Email Notifications**, choose who is told about **New Facility Reservation Request**, then save.
+
+## What happens next
+
+- Active facilities can be requested on the [public reservation page](/reserve).
+- Without an hourly fee, a facility rents only by the full day.
+- New fees apply to new requests.
+
+## How to undo it
+
+Select **Hide** to stop new requests, and **Enable** to restore. **Delete** also deletes the facility's reservations, and is refused if any is paid.
+
+## If something goes wrong
+
+- "Facility ... already exists": use a different name.
+- A fee is refused: enter one amount, such as $75.00. The box keeps your text with the reason under it.
+- "Cannot delete a facility with paid reservations": hide it instead.
+
+## Related
+
+- [Review reservations and rentals](review-reservations.md)

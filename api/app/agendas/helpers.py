@@ -24,6 +24,7 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException, Request
 from psycopg import sql
 
+from ..civic_time import city_timezone
 from ..auth import current_user, has_permission
 from ..pdf_ua import is_placeholder_alt
 from .models import *  # noqa: F401,F403
@@ -51,13 +52,23 @@ def get_staff_user(request: Request) -> dict:
     return user
 
 
+def get_agenda_viewer_user(request: Request) -> dict:
+    """Require someone who may open finalized agendas in the workspace."""
+    user = current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if not (_is_agenda_staff(user) or has_permission(user, "agendas.view")):
+        raise HTTPException(status_code=403, detail="Permission to view agendas required")
+    return user
+
+
 def get_council_or_staff_user(request: Request) -> dict:
-    """Require an authenticated council member, staff member, or admin."""
+    """Require someone who may propose agenda items, or agenda staff."""
     user = current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
     if not (_is_agenda_staff(user) or has_permission(user, "agendas.submit")):
-        raise HTTPException(status_code=403, detail="Council or staff access required")
+        raise HTTPException(status_code=403, detail="Permission to propose agenda items required")
     return user
 
 
@@ -269,7 +280,7 @@ def _log_agenda_event(conn, agenda_id: int, action: str, actor: str = "", note: 
     )
 
 
-def _doc_type_label(filename: str, content_type: str = "") -> str:
+def _doc_type_label(filename: str, content_type: str = "") -> str:  # noqa: ARG001
     fname_l = (filename or "").lower()
     if fname_l.endswith(".pdf"):
         return "PDF"
@@ -389,6 +400,8 @@ def _load_agenda(conn, agenda_id: int) -> dict | None:
         "meeting_time": row[4],
         "status": row[5],
         "finalized_at": row[6].isoformat() if row[6] else None,
+        # The city's date, for printing.
+        "finalized_date": row[6].astimezone(city_timezone(conn)).date().isoformat() if row[6] else "",
         "created_at": row[7].isoformat() if row[7] else None,
         "updated_at": row[8].isoformat() if row[8] else None,
         "minutes_attendance": row[9],

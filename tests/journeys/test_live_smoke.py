@@ -38,7 +38,7 @@ class LiveSmokeTests(unittest.TestCase):
             ct = r.headers.get("Content-Type", "")
             return r.status, ct, raw
 
-    def test_health_and_public_endpoints(self):
+    def test_health_and_public_endpoints(self):  # noqa: C901
         st, _, raw = self._get("/api/health")
         self.assertEqual(st, 200)
         self.assertEqual(json.loads(raw.decode())["status"], "ok")

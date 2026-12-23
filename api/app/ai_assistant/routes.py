@@ -16,7 +16,7 @@
 """AI Assistant FastAPI routes and command loop."""
 from __future__ import annotations
 
-from datetime import date
+import contextlib
 import hashlib
 import hmac
 import json
@@ -30,7 +30,8 @@ import threading
 
 _AI_STREAM_EXECUTOR = ThreadPoolExecutor(max_workers=16, thread_name_prefix="ai-stream")
 import time
-from typing import Annotated, Any, Callable, Literal
+from typing import Annotated, Any, Literal
+from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -38,6 +39,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 from psycopg.types.json import Jsonb
 
+from ..civic_time import city_today
 from ..ai_tools_ext import (
     EXT_READ_ONLY_TOOLS,
     describe_action_values,
@@ -181,7 +183,7 @@ def get_ai_status(user: dict = Depends(_require_ai_user)):
 
 
 @router.put("/config")
-def save_ai_config(
+def save_ai_config(  # noqa: C901
     body: AiConfigIn,
     user: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),
@@ -307,6 +309,7 @@ def delete_ai_config(
 
 
 _READ_ONLY_TOOLS = {
+    "search_help",
     "list_agendas",
     "search_agendas",
     "get_agenda_details",
@@ -347,7 +350,7 @@ def _describe_proposed_action(name: str, args: dict) -> str:
     return f"{title} — {values}" if values else title
 
 
-def _proposed_action_title(name: str, args: dict) -> str:
+def _proposed_action_title(name: str, args: dict) -> str:  # noqa: C901, PLR0912
     a = args or {}
     if name == "create_agenda":
         return f"Create agenda '{a.get('title') or 'Meeting Agenda'}' on {a.get('meeting_date', '')} at {a.get('meeting_time') or '6:30 PM'}"
@@ -446,7 +449,7 @@ def _propose_action(name: str, args: dict, user: dict, pending_actions: list[dic
     return {"ok": True, "status": "pending_confirmation", "proposed": title, "visibility": visibility}
 
 
-def _run_ai_command(
+def _run_ai_command(  # noqa: C901, PLR0912, PLR0915
     prompt: str,
     history: list[dict],
     user: dict,
@@ -468,9 +471,9 @@ def _run_ai_command(
     if not allowed_decls:
         raise HTTPException(status_code=403, detail="Your account does not have permission to use any AI Assistant tools.")
 
-    today_str = date.today().isoformat()
     city_label = "the municipality"
     with pool.connection() as conn:
+        today_str = city_today(conn).isoformat()
         crow = conn.execute(
             "SELECT COALESCE(NULLIF(trim(city_title), ''), NULLIF(trim(city_name), ''), '') FROM agenda_preferences WHERE id = 1"
         ).fetchone()
@@ -485,6 +488,7 @@ def _run_ai_command(
             "Politely decline any unrelated requests. You are READ-ONLY: never claim to create, edit, or submit anything on the user's behalf; "
             "instead guide them to the relevant portal tab (e.g., Permits, Complaints, Calendar) or contact city hall. "
             "Always search using your tools and cite the exact Code Section number or document title returned. "
+            "For how to do something on this website, use search_help and link the guide it returns. "
             "Whenever you mention a portal page, directory, calendar, blog post, notice, agenda, permit, complaint, or City Code section, "
             "format it as a clickable Markdown link using the `url` returned by your tools or the standard portal routes: "
             "[City Directory](/directory), [Calendar](/calendar), [Reservations & Rentals](/reserve), [City Code](/code), [Agendas & Minutes](/agendas), "
@@ -506,6 +510,8 @@ def _run_ai_command(
             "ALWAYS search the relevant data using your read/search tools (search_city_code, get_city_code_section, "
             "search_records, read_record_file, search_portal_info, list_agendas, search_agendas, list_permits, get_permit_details, list_complaints, get_complaint_details), "
             "read the returned text, and give a clear, accurate answer citing the specific Code Section or document title. "
+            "For how to do something in DocketHall itself, use search_help, answer from the guide and link it with its url; "
+            "if no guide covers it, say so rather than guessing at menu names. "
             "2) When the user asks to CREATE, UPDATE, or DO something, call the appropriate action tool(s) with clean, properly "
             "formatted arguments (YYYY-MM-DD dates, '6:00 PM' times; if the year is omitted for a future date like 'December 1', "
             "choose the next upcoming occurrence relative to today). When asked to PUBLISH, UNPUBLISH, or EDIT an existing "
@@ -815,7 +821,7 @@ _STAFF_AI_STREAM_SEM = threading.Semaphore(8)
 _MAX_SSE_QUEUE_ITEMS = 256
 
 
-def _sse_ai_stream(
+def _sse_ai_stream(  # noqa: C901, PLR0915
     prompt: str,
     hist: list[dict],
     user: dict,
@@ -845,7 +851,7 @@ def _sse_ai_stream(
             except queue.Full:
                 if time.monotonic() >= deadline:
                     cancel_ev.set()
-                    raise TimeoutError("AI SSE stream consumer stalled")
+                    raise TimeoutError("AI SSE stream consumer stalled") from None
 
     def _on_event(ev_name: str, data: dict) -> None:
         _safe_put((ev_name, data))
@@ -873,10 +879,8 @@ def _sse_ai_stream(
             if not cancel_ev.is_set():
                 _safe_put(("error", {"detail": "AI request failed", "status_code": 500}))
         finally:
-            try:
+            with contextlib.suppress(queue.Full):
                 q.put_nowait(None)
-            except queue.Full:
-                pass
             sem.release()
 
     try:

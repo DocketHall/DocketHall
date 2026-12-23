@@ -15,10 +15,11 @@
 
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Permits database schema, constants, and seed bootstrap."""
-from datetime import date, timedelta
+from datetime import timedelta
 import os
 from typing import Any
 
+from ..civic_time import city_today
 from ..db import pool
 
 PERMIT_STATUSES = ("draft", "submitted", "under_review", "needs_info", "approved", "issued", "denied", "closed")
@@ -488,7 +489,7 @@ def _add_parcel_verified_by(conn) -> None:
     )
 
 
-def bootstrap() -> None:
+def bootstrap() -> None:  # noqa: C901
     with pool.connection() as conn:
         from ..locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PERMITS_SCHEMA,))
@@ -554,7 +555,7 @@ def bootstrap() -> None:
                 (sc_id,),
             )
         if seed_samples and conn.execute("SELECT COUNT(*) FROM contractor_licenses").fetchone()[0] == 0:
-            today = date.today()
+            today = city_today(conn)
             next_year = (today + timedelta(days=365)).isoformat()
             six_mos = (today + timedelta(days=180)).isoformat()
             past_exp = (today - timedelta(days=30)).isoformat()
@@ -592,7 +593,7 @@ def bootstrap() -> None:
                 )
 
         if seed_samples and conn.execute("SELECT COUNT(*) FROM recurring_compliance_programs").fetchone()[0] == 0:
-            today = date.today()
+            today = city_today(conn)
             due_soon = (today + timedelta(days=20)).isoformat()
             past_ok = (today - timedelta(days=120)).isoformat()
             future_ok = (today + timedelta(days=245)).isoformat()

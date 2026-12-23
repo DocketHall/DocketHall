@@ -51,7 +51,7 @@ describe('HelpDocsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save Guide' }));
     await waitFor(() => expect(mockApi.mock.calls.some(([, o]) => o?.method)).toBe(true));
     const [path, opts] = mockApi.mock.calls.find(([, o]) => o?.method);
-    expect([path, opts.method]).toEqual(['/api/docs/7', 'PUT']);
+    expect([path, opts.method]).toEqual(['/api/docs/intro', 'PUT']);
     expect(JSON.parse(opts.body).sort_order).toBe(0);
   });
 
@@ -62,5 +62,56 @@ describe('HelpDocsPage', () => {
     expect(alert).toHaveTextContent('Server unavailable');
     fireEvent.click(within(alert).getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByText('Hello')).toBeInTheDocument();
+  });
+});
+
+describe('HelpDocsPage guides', () => {
+  const show = () => render(<ToastProvider><HelpDocsPage me={admin} /></ToastProvider>);
+  const first = { ...guide, slug: 'first', title: 'First guide', source: 'customized', builtin_changed: true, body: 'See [the other](second.md#steps).' };
+  const second = { ...guide, slug: 'second', title: 'Second guide', source: 'city', body: '## Steps\n\n| Role | Can |\n| --- | --- |\n| Clerk | Publish |\n\n<img src=x onerror=alert(1)>' };
+
+  beforeEach(() => {
+    mockApi.mockReset();
+    mockApi.mockImplementation(async (path, opts) => (opts?.method ? null : [first, second]));
+    window.history.replaceState(null, '', '/app/help');
+  });
+
+  it('opens a linked guide at its own address and renders tables, not raw HTML', async () => {
+    const { container } = show();
+    fireEvent.click(await screen.findByRole('link', { name: 'the other' }));
+    expect(window.location.pathname + window.location.hash).toBe('/app/help/second#steps');
+    expect(screen.getByRole('table')).toHaveTextContent('Publish');
+    expect(container.querySelector('img[onerror]')).toBeNull();
+  });
+
+  it('drops a link that would run script, and keeps a web link', async () => {
+    mockApi.mockResolvedValue([{ ...second, body: '[run](javascript:alert(1)) and [site](https://example.gov)' }]);
+    show();
+    expect(await screen.findByRole('link', { name: /site/ })).toHaveAttribute('href', 'https://example.gov');
+    expect(screen.queryByRole('link', { name: 'run' })).toBeNull();
+  });
+
+  it('sends an anonymous answer to "Was this helpful?"', async () => {
+    const send = vi.fn().mockResolvedValue({});
+    vi.stubGlobal('fetch', send);
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Yes' }));
+    expect(JSON.parse(send.mock.calls[0][1].body)).toEqual({ kind: 'helpful', subject: 'first' });
+    expect(screen.getByText('Thank you for telling us.')).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it('opens the guide named in the address', async () => {
+    window.history.replaceState(null, '', '/app/help/second');
+    show();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Second guide' })).toBeInTheDocument();
+  });
+
+  it('reverts a customized built-in guide, and says when the built-in has changed', async () => {
+    show();
+    expect(await screen.findByRole('note')).toHaveTextContent('has changed since your city edited it');
+    fireEvent.click(screen.getByRole('button', { name: 'Revert to built-in' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Revert' }));
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/docs/first', { method: 'DELETE' }));
   });
 });

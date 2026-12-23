@@ -15,8 +15,12 @@ Frontend tests live beside the code in `web/src/`; see [their README](../web/src
 ```bash
 ./scripts/test-docker.sh                                  # everything, with PostgreSQL
 ./scripts/test-docker.sh tests/features/payments          # one feature
+PYTEST_WORKERS=0 ./scripts/test-docker.sh                 # one process, for a debugger
 pytest -m "not db"                                        # quick run, no database
 ```
+
+The script runs four processes at once, each with its own database (`pytest -n`).
+Anything that lives on the database server rather than in a database, such as a login, is shared by all of them.
 
 Tests run in random order. The seed is printed first; repeat an order with `-p randomly --randomly-seed=N`.
 

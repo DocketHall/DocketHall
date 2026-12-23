@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field
 
 from ..audit import record_audit
 from ..auth import has_permission, require_permission
-from ..civic_time import city_now, city_timezone
+from ..civic_time import city_now, city_timezone, city_today
 from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..registry import is_module_enabled
@@ -64,7 +64,7 @@ def _parse_money_dollars(raw: str) -> float:
         return 0.0
 
 
-def _build_operational_report(conn, *, include_code_enforcement: bool | None = None) -> dict:
+def _build_operational_report(conn, *, include_code_enforcement: bool | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
     p_rows = conn.execute(
         "SELECT id, status, permit_type_name, estimated_value, created_at, issued_at, planning_data "
         "FROM permits ORDER BY id ASC"
@@ -76,6 +76,8 @@ def _build_operational_report(conn, *, include_code_enforcement: bool | None = N
     total_est_value = 0.0
     stat_overdue = 0
     stat_warning = 0
+    today = city_today(conn)
+    tz = city_timezone(conn)
 
     for pr in p_rows:
         st = pr[1] or "submitted"
@@ -85,13 +87,13 @@ def _build_operational_report(conn, *, include_code_enforcement: bool | None = N
         val = _parse_money_dollars(pr[3])
         total_est_value += val
         if pr[4]:
-            ym = pr[4].strftime("%Y-%m")
+            ym = pr[4].astimezone(tz).strftime("%Y-%m")
             bucket = by_month.setdefault(ym, {"month": ym, "count": 0, "estimated_value": 0.0})
             bucket["count"] += 1
             bucket["estimated_value"] += val
         if pr[4] and pr[5]:
             turnaround_days.append(max(0.0, (pr[5] - pr[4]).total_seconds() / 86400.0))
-        sc = _compute_statutory_clock(pr[6] if isinstance(pr[6], dict) else {}, st)
+        sc = _compute_statutory_clock(pr[6] if isinstance(pr[6], dict) else {}, st, today)
         if sc["urgency"] == "overdue":
             stat_overdue += 1
         elif sc["urgency"] == "warning":
@@ -114,19 +116,19 @@ def _build_operational_report(conn, *, include_code_enforcement: bool | None = N
     ctr_rows = conn.execute(
         sql.SQL("SELECT {} FROM contractor_licenses").format(sql.SQL(_CONTRACTOR_COLS))
     ).fetchall()
-    ctrs = [_row_to_contractor(r) for r in ctr_rows]
+    ctrs = [_row_to_contractor(r, today) for r in ctr_rows]
 
     comp_rows = conn.execute(
         sql.SQL("SELECT {} FROM recurring_compliance_programs").format(sql.SQL(_COMP_COLS))
     ).fetchall()
-    comps = [_row_to_comp_program(r) for r in comp_rows]
+    comps = [_row_to_comp_program(r, today) for r in comp_rows]
 
     code_enf = {"total": 0, "open": 0, "overdue": 0}
     if include_code_enforcement is None:
         include_code_enforcement = is_module_enabled("complaints")
     if include_code_enforcement:
         try:
-            today_s = date.today().isoformat()
+            today_s = today.isoformat()
             ce_rows = conn.execute(
                 "SELECT status, nov_compliance_deadline, reinspection_date FROM complaints"
             ).fetchall()
@@ -311,7 +313,7 @@ def _load_ledger_config(conn) -> dict:
         return dict(DEFAULT_LEDGER_CONFIG)
 
 
-def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
+def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
     cfg = _load_ledger_config(conn)
     tz = city_timezone(conn)
     q = quarter if quarter in (1, 2, 3, 4) else None
@@ -319,10 +321,7 @@ def _build_doli_report(conn, year: int, quarter: int | None = None) -> dict:
         start_month = (q - 1) * 3 + 1
         end_month = start_month + 3
         start_date = datetime(year, start_month, 1, tzinfo=tz)
-        if end_month > 12:
-            end_date = datetime(year + 1, 1, 1, tzinfo=tz)
-        else:
-            end_date = datetime(year, end_month, 1, tzinfo=tz)
+        end_date = datetime(year + 1, 1, 1, tzinfo=tz) if end_month > 12 else datetime(year, end_month, 1, tzinfo=tz)
         period_label = f"{year} Q{q}"
     else:
         start_date = datetime(year, 1, 1, tzinfo=tz)
@@ -518,7 +517,7 @@ def update_doli_report_config(
 
 
 @router.get("/reports/doli.csv")
-def export_doli_report_csv(
+def export_doli_report_csv(  # noqa: C901, PLR0912, PLR0915
     year: int | None = Query(default=None, ge=2000, le=2100),
     quarter: int | None = Query(default=None, ge=0, le=4),
     _: dict = Depends(require_permission("permits.manage")),
@@ -622,7 +621,7 @@ def export_doli_report_csv(
 
 
 @router.get("/reports/doli.pdf")
-def export_doli_report_pdf(
+def export_doli_report_pdf(  # noqa: C901, PLR0912, PLR0915
     year: int | None = Query(default=None, ge=2000, le=2100),
     quarter: int | None = Query(default=None, ge=0, le=4),
     _: dict = Depends(require_permission("permits.manage")),
@@ -739,7 +738,7 @@ def _parse_optional_date(raw: str) -> date | None:
     try:
         return date.fromisoformat(s)
     except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid date '{s}' (expected YYYY-MM-DD)")
+        raise HTTPException(status_code=400, detail=f"Invalid date '{s}' (expected YYYY-MM-DD)") from None
 
 
 def _get_city_title(conn) -> str:
@@ -902,7 +901,7 @@ def export_assessor_report_csv(
     )
 
 
-def _render_landscape_table_pdf(title: str, subtitle: str, headers: list[str], data_rows: list[list[str]], col_widths: list[int]) -> bytes:
+def _render_landscape_table_pdf(title: str, subtitle: str, headers: list[str], data_rows: list[list[str]], col_widths: list[int]) -> bytes:  # noqa: ARG001
     from ..pdf_ua import data_table_html, esc, render_pdf_ua
 
     rows = data_rows if data_rows else [["No matching permits."] + [""] * (len(headers) - 1)]
@@ -973,7 +972,7 @@ def export_assessor_report_pdf(
     )
 
 
-def _build_inspector_rows(
+def _build_inspector_rows(  # noqa: C901
     conn,
     inspector: str,
     status: str,

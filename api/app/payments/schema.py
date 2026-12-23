@@ -16,7 +16,6 @@
 """Configurable Native Online Payments via Stripe Checkout REST API."""
 import base64
 from datetime import date
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import json
 import logging
 import re
@@ -33,10 +32,6 @@ from ..integrations import _mask_key
 logger = logging.getLogger(__name__)
 _MAX_STRIPE_RESP_BYTES = 2 * 1024 * 1024
 _MAX_STRIPE_ERR_BYTES = 65536
-_DOLLAR_AMOUNT_RE = re.compile(r"\$\s*([0-9]+(?:\.[0-9]{1,2})?)(?![0-9]|\.[0-9])")
-_LEADING_AMOUNT_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]{1,2})?)(?![0-9]|\.[0-9])")
-_PURE_AMOUNT_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]{1,2})?)\s*$")
-_NEG_AMOUNT_RE = re.compile(r"(?:^\s*-\s*\$?\s*[0-9]|-\s*\$\s*[0-9])")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS municipal_bills (
@@ -180,36 +175,6 @@ def bootstrap() -> None:
         _backfill_due_dates(conn)
 
 
-def _parse_cents(fee_text: str) -> int:
-    """Parse a currency string (including `+`-delimited composite fees like
-    `"$50.00 + $100.00 deposit"`) into integer cents using exact Decimal math,
-    without summing unrelated prose numbers (`"$50.00 for 4 hours"`, `"ages 6-12"`).
-    """
-    cleaned = str(fee_text or "").replace(",", "").strip()
-    if not cleaned:
-        return 0
-    total = 0
-    for idx, seg in enumerate(cleaned.split("+")):
-        s = seg.strip()
-        if not s:
-            continue
-        if _NEG_AMOUNT_RE.search(s):
-            return 0
-        m = _DOLLAR_AMOUNT_RE.search(s)
-        if m is None:
-            m = _LEADING_AMOUNT_RE.match(s) if idx == 0 else _PURE_AMOUNT_RE.match(s)
-        if m is None:
-            continue
-        try:
-            cents = int((Decimal(m.group(1)) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
-        except (InvalidOperation, ValueError):
-            continue
-        if cents < 0:
-            return 0
-        total += cents
-    return total
-
-
 def _get_external_payment_url(conn) -> str:
     row = conn.execute(
         "SELECT config FROM core_integrations WHERE provider = 'stripe'"
@@ -287,7 +252,7 @@ def _stripe_request(
     method: str, path: str, secret_key: str, form_data: dict | None = None, idempotency_key: str = ""
 ) -> dict:
     url = f"https://api.stripe.com{path}"
-    auth_b64 = base64.b64encode(f"{secret_key}:".encode("utf-8")).decode("ascii")
+    auth_b64 = base64.b64encode(f"{secret_key}:".encode()).decode("ascii")
     headers = {
         "Authorization": f"Basic {auth_b64}",
         "User-Agent": "DocketHall-Payments",
@@ -312,9 +277,9 @@ def _stripe_request(
         except Exception:
             err_msg = raw
         logger.warning("Stripe API HTTP %s: %s", e.code, str(err_msg)[:240])
-        raise HTTPException(status_code=400, detail="Payment provider rejected the request")
-    except Exception:
+        raise HTTPException(status_code=400, detail="Payment provider rejected the request") from e
+    except Exception as exc:
         logger.warning("Stripe API request failed", exc_info=True)
-        raise HTTPException(status_code=502, detail="Could not reach Stripe")
+        raise HTTPException(status_code=502, detail="Could not reach Stripe") from exc
 
 

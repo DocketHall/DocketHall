@@ -397,6 +397,17 @@ _TOOL_DECLARATIONS = [
         },
     },
     {
+        "name": "search_help",
+        "description": "Search the DocketHall help guides for how to do something in the app. Use this for any 'how do I' question about using DocketHall.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "query": {"type": "STRING", "description": "What the person wants to do, in a few words"},
+            },
+            "required": ["query"],
+        },
+    },
+    {
         "name": "search_records",
         "description": "Search Public Records / City Documents (policies, guides, ordinances, forms) by keyword and list their attached files.",
         "parameters": {
@@ -798,7 +809,7 @@ _TOOL_ACCESS: dict[str, tuple[str | None, tuple[str, ...]]] = {
     "update_agenda_item": ("agendas", ("agendas.manage",)),
     "add_agenda_item_attachment": ("agendas", ("agendas.manage",)),
     "create_todo": ("agendas", ("agendas.manage",)),
-    "list_agendas": ("agendas", ("agendas.manage", "agendas.submit")),
+    "list_agendas": ("agendas", ("agendas.manage", "agendas.view")),
     "finalize_agenda": ("agendas", ("agendas.manage",)),
     "create_notice": ("communications", ("notices.manage",)),
     "list_notices": ("communications", ("notices.manage",)),
@@ -835,7 +846,7 @@ _TOOL_ACCESS: dict[str, tuple[str | None, tuple[str, ...]]] = {
     "create_citation": ("citations", ("citations.manage",)),
     "toggle_module": (None, ("__admin__",)),
     "update_branding": (None, ("__admin__",)),
-    "get_agenda_details": ("agendas", ("agendas.manage", "agendas.submit")),
+    "get_agenda_details": ("agendas", ("agendas.manage", "agendas.view")),
     "list_backlog_todos": ("agendas", ("agendas.manage",)),
     "list_inspections": ("permits", ("permits.manage",)),
     "list_work_orders": ("complaints", ("complaints.manage",)),
@@ -852,6 +863,7 @@ _TOOL_ACCESS: dict[str, tuple[str | None, tuple[str, ...]]] = {
     "create_facility": ("reservations", ("calendar.manage",)),
     "create_facility_reservation": ("reservations", ("calendar.manage",)),
     "search_external_website": ("ai_assistant", ()),
+    "search_help": (None, ()),
     **EXT_TOOL_ACCESS,
 }
 
@@ -859,6 +871,7 @@ _TOOL_ACCESS: dict[str, tuple[str | None, tuple[str, ...]]] = {
 _PUBLIC_USER: dict = {"id": 0, "username": "public", "role": "public", "permissions": []}
 
 _PUBLIC_TOOL_NAMES: frozenset[str] = frozenset({
+    "search_help",
     "search_city_code",
     "get_city_code_section",
     "search_portal_info",
@@ -892,7 +905,6 @@ __all__ = [
     "_MODEL_RATES_PER_M",
     "_PUBLIC_TOOL_NAMES",
     "_PUBLIC_USER",
-    "_SLUG_RE",
     "_TOOL_ACCESS",
     "_TOOL_DECLARATIONS",
     "_call_gemini",
@@ -913,7 +925,6 @@ __all__ = [
     "_parse_daily_limit",
     "_record_gemini_usage",
     "_record_token_usage",
-    "_slugify",
 ]
 
 

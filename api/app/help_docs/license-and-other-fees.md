@@ -1,0 +1,49 @@
+---
+slug: license-and-other-fees
+title: Bill and collect license and other fees
+category: Permits & Licensing
+audience: staff
+type: howto
+sort_order: 490
+routes: [license-fees]
+---
+
+Issue bills for licenses and miscellaneous city fees, record payments and refunds, and export totals for your accounts.
+
+## Who can do this
+
+Staff with the **Manage Contractors, Compliance Programs & Renewals** permission, or an administrator of city settings.
+
+## Before you start
+
+Have the payer's name and email, the amount and the due date.
+
+## Steps
+
+1. Open [**License & Other Fees**](/app/license-fees).
+2. To bill someone, select **Create License Bill or Fee**, fill in the form and submit it.
+3. On **Bills & Ledger**, search for a bill. Select **Record Payment**, choose the method, enter the check number and confirm.
+4. In the actions menu on a bill, choose **Mark Paid**, **Refund**, **Waive**, **Reopen** or **Delete** as needed.
+5. To bill many at once or add late fees, open **CSV Import & Late Fees**, if your city has it.
+6. For accounting, open **GL & Reconciliation** and select **Export Reconciliation CSV**.
+
+## What happens next
+
+- A payer whose email matches their account sees the bill under My Account.
+- CSV import and late fees can email payers when you leave that option checked. Late fees show the total before you confirm.
+- A receipt is available from **PDF** on the bill.
+
+## How to undo it
+
+**Reopen** a paid, waived or refunded bill and give a reason. **Delete** works only on an unpaid bill with no payment history, and cannot be undone. A refund is a record: send the money back yourself or through your payment processor. In a full refund, check **Also cancel this bill (nothing more is owed)** if the payer should not owe it again.
+
+## If something goes wrong
+
+- "This bill has payment history that must be kept.": waive it, or refund it and cancel the debt.
+- "Refund amount exceeds amount paid": enter less.
+- "No recorded payments to refund": there is nothing to give back.
+
+## Related
+
+- [Bill and remind for renewals](run-renewals.md)
+- [Permits and licensing](permits-guide.md)

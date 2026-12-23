@@ -14,14 +14,12 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Public citizen email subscriptions and alerts across enabled public modules."""
-from concurrent.futures import ThreadPoolExecutor
-import contextvars
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 import hashlib
 import logging
+import os
 import re
 import secrets
-import threading
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
@@ -36,36 +34,13 @@ from .confirm_pages import email_link_page
 from .crypto import decrypt_secret
 from .rate_limit import check_public_confirm_email_rate_limit
 from .db import pool
-from .integrations import _send_smtp_mail, get_app_base_url
+from .integrations import get_app_base_url, send_direct_email
+from . import outbox
 from .public_limits import enforce_visitor_limit
 from .registry import get_enabled_module_ids, is_module_enabled
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 logger = logging.getLogger(__name__)
-_SUBSCRIPTION_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="sub-mail")
-_SUBSCRIPTION_PENDING_SEM = threading.Semaphore(64)
-
-
-def _submit_subscription_job(fn) -> bool:
-    """Submit a background subscription mail job with bounded queue depth."""
-    if not _SUBSCRIPTION_PENDING_SEM.acquire(blocking=False):
-        logger.warning("Subscription mail queue full; dropping background job")
-        return False
-    ctx = contextvars.copy_context()
-
-    def _wrapped() -> None:
-        try:
-            ctx.run(fn)
-        finally:
-            _SUBSCRIPTION_PENDING_SEM.release()
-
-    try:
-        _SUBSCRIPTION_EXECUTOR.submit(_wrapped)
-        return True
-    except Exception:
-        _SUBSCRIPTION_PENDING_SEM.release()
-        raise
-
 PUBLIC_TOPICS = [
     {
         "id": "agendas",
@@ -99,6 +74,7 @@ PUBLIC_TOPICS = [
     },
 ]
 _VALID_TOPIC_IDS = {t["id"] for t in PUBLIC_TOPICS}
+_TOPIC_MODULES = {t["id"]: t["module_id"] for t in PUBLIC_TOPICS}
 _TOPIC_LABELS = {t["id"]: t["label"] for t in PUBLIC_TOPICS}
 
 SCHEMA = """
@@ -170,6 +146,22 @@ def _get_smtp_config(conn) -> tuple[str, int, str, str, str] | None:
     return smtp_host, smtp_port, sender, app_pw, smtp_user
 
 
+def _queue_subscriber_email(
+    conn, email: str, token: str, base: str, subject: str, body: str, *, label: str, module_id: str = ""
+) -> None:
+    """One message per subscriber, so a failure is retried for that address alone."""
+    outbox.enqueue(
+        conn,
+        "email",
+        {"to": [email], "subject": subject, "body": body, "headers": _one_click_headers(base, token),
+         "subscription_token": token},
+        label=label,
+        recipient=email,
+        subject=subject,
+        module_id=module_id,
+    )
+
+
 def notify_topic_subscribers(
     topic: str,
     subject: str,
@@ -177,76 +169,57 @@ def notify_topic_subscribers(
     *,
     link_path: str = "",
     request: Request | None = None,
+    conn=None,
 ) -> None:
-    """Best-effort background email to active public subscribers for a topic."""
+    """Queue email (and text) alerts to active public subscribers of a topic.
+
+    With ``conn`` the messages are saved in the caller's transaction and any error is raised.
+    Without it, this is best effort.
+    """
     if topic not in _VALID_TOPIC_IDS or is_demo_mode():
         return
     base = get_app_base_url(request, require_configured=True)
     path = link_path if (not link_path or link_path.startswith("/")) else f"/{link_path}"
     view_line = f"\n\nView on the Public Portal: {base}{path}" if (base and path) else ""
+    if conn is not None:
+        _queue_topic(conn, topic, subject, body, base, view_line)
+        return
     try:
-        with pool.connection() as conn:
-            smtp = _get_smtp_config(conn)
-            rows = conn.execute(
-                "SELECT email, token, phone, sms_enabled FROM public_subscriptions "
-                "WHERE topic = %s AND is_active = TRUE",
-                (topic,),
-            ).fetchall()
+        with pool.connection() as own, own.transaction():
+            _queue_topic(own, topic, subject, body, base, view_line)
     except Exception:
-        logger.warning("Failed loading subscribers/SMTP config for topic %s", topic, exc_info=True)
-        return
+        logger.warning("Could not queue subscriber alerts for topic %s", topic, exc_info=True)
 
-    if not rows:
-        return
 
-    import json as _json
-    import os as _os
-    import urllib.request as _urlreq
-
-    sms_webhook = (_os.environ.get("SMS_WEBHOOK_URL") or "").strip()
-    sms_phones = [r[2] for r in rows if r[3] and (r[2] or "").strip()]
-    if not smtp and not (sms_webhook and sms_phones):
-        return
-
-    def _worker():
-        if smtp:
-            smtp_host, smtp_port, sender, app_pw, smtp_user = smtp
-            for email, token, _, _ in rows:
-                unsub_line = (
-                    f"\n\nUnsubscribe from {_TOPIC_LABELS.get(topic, topic)}: {_unsubscribe_url(base, token)}"
-                    if base
-                    else ""
-                )
-                full_body = f"{body}{view_line}{unsub_line}"
-                try:
-                    _send_smtp_mail(
-                        smtp_host, smtp_port, sender, app_pw, [email], subject, full_body,
-                        smtp_username=smtp_user, extra_headers=_one_click_headers(base, token),
-                    )
-                except Exception:
-                    logger.warning("Subscriber notification email failed for topic %s", topic, exc_info=True)
-        if sms_webhook and sms_phones:
-            try:
-                payload = _json.dumps({
-                    "phones": sms_phones,
-                    "topic": topic,
-                    "subject": subject,
-                    "message": f"{subject}: {body[:160]}",
-                }).encode("utf-8")
-                from .external_search import ssrf_safe_urlopen
-
-                req = _urlreq.Request(
-                    sms_webhook,
-                    data=payload,
-                    headers={"Content-Type": "application/json"},
-                    method="POST",
-                )
-                with ssrf_safe_urlopen(req, timeout=8, max_redirects=0):
-                    pass
-            except Exception:
-                logger.warning("Subscriber SMS webhook failed for topic %s", topic, exc_info=True)
-
-    _submit_subscription_job(_worker)
+def _queue_topic(conn, topic: str, subject: str, body: str, base: str, view_line: str) -> None:
+    smtp = _get_smtp_config(conn)
+    rows = conn.execute(
+        "SELECT email, token, phone, sms_enabled FROM public_subscriptions WHERE topic = %s AND is_active = TRUE",
+        (topic,),
+    ).fetchall()
+    label = f"subscription:{topic}"
+    module_id = _TOPIC_MODULES[topic]
+    if smtp:
+        for email, token, _, _ in rows:
+            unsub_line = (
+                f"\n\nUnsubscribe from {_TOPIC_LABELS.get(topic, topic)}: {_unsubscribe_url(base, token)}"
+                if base
+                else ""
+            )
+            _queue_subscriber_email(
+                conn, email, token, base, subject, f"{body}{view_line}{unsub_line}", label=label, module_id=module_id
+            )
+    phones = [r[2] for r in rows if r[3] and (r[2] or "").strip()]
+    if phones and (os.environ.get("SMS_WEBHOOK_URL") or "").strip():
+        outbox.enqueue(
+            conn,
+            "sms",
+            {"phones": phones, "topic": topic, "subject": subject, "message": f"{subject}: {body[:160]}"},
+            label=label,
+            recipient=f"{len(phones)} phone number(s)",
+            subject=subject,
+            module_id=module_id,
+        )
 
 
 class SubscribeIn(BaseModel):
@@ -265,7 +238,7 @@ def list_public_topics():
 
 
 @router.post("/subscribe")
-def subscribe(body: SubscribeIn, request: Request):
+def subscribe(body: SubscribeIn, request: Request):  # noqa: C901
     try:
         email = validate_optional_email(body.email).lower()
     except ValueError as exc:
@@ -299,19 +272,13 @@ def subscribe(body: SubscribeIn, request: Request):
     allowed_email = can_mail and check_public_confirm_email_rate_limit(email)
     email_sent = False
     if allowed_email:
-        smtp_host, smtp_port, sender, app_pw, smtp_user = smtp
         pending = [sub for sub in subs if not sub[3]]
         lines = []
+        tokens = []
+        now = datetime.now(UTC)
         if pending:
             confirm_token = secrets.token_urlsafe(32)
-            now = datetime.now(timezone.utc)
-            with pool.connection() as conn, conn.transaction():
-                conn.execute("DELETE FROM subscription_confirm_tokens WHERE expires_at < %s", (now,))
-                for sub_id, _, _, _ in pending:
-                    conn.execute(
-                        "INSERT INTO subscription_confirm_tokens (token_hash, subscription_id, expires_at) VALUES (%s, %s, %s)",
-                        (_hash_token(confirm_token), sub_id, now + timedelta(hours=_CONFIRM_LINK_HOURS)),
-                    )
+            tokens = [(_hash_token(confirm_token), sub[0], now + timedelta(hours=_CONFIRM_LINK_HOURS)) for sub in pending]
             lines += [
                 f"Someone asked for DocketHall public email alerts ({base}) to be sent to this address:",
                 "",
@@ -328,18 +295,20 @@ def subscribe(body: SubscribeIn, request: Request):
             lines += [f"- {_TOPIC_LABELS.get(t, t)} (Unsubscribe: {_unsubscribe_url(base, tok)})" for _, t, tok, _ in active]
         msg_body = "\n".join(lines)
 
-        def _confirm():
-            try:
-                _send_smtp_mail(
-                    smtp_host, smtp_port, sender, app_pw, [email],
-                    "[DocketHall] Confirm Your Public Email Alert Subscription",
-                    msg_body,
-                    smtp_username=smtp_user,
+        with pool.connection() as conn, conn.transaction():
+            conn.execute("DELETE FROM subscription_confirm_tokens WHERE expires_at < %s", (now,))
+            for token_row in tokens:
+                conn.execute(
+                    "INSERT INTO subscription_confirm_tokens (token_hash, subscription_id, expires_at) VALUES (%s, %s, %s)",
+                    token_row,
                 )
-            except Exception:
-                logger.warning("Subscriber confirmation email failed for %s", email, exc_info=True)
-
-        email_sent = _submit_subscription_job(_confirm)
+            email_sent = bool(send_direct_email(
+                [email],
+                "[DocketHall] Confirm Your Public Email Alert Subscription",
+                msg_body,
+                conn=conn,
+                expires_in=timedelta(hours=_CONFIRM_LINK_HOURS),
+            ))
 
     if email_sent:
         message = f"Confirmation email sent to {email} for {len(subs)} alert topic(s)."
@@ -516,7 +485,7 @@ _TOPIC_BULLETIN_POLICY: dict[str, tuple[str | None, tuple[str, ...]]] = {
 
 
 @router.post("/bulletin")
-def send_email_bulletin(
+def send_email_bulletin(  # noqa: C901, PLR0912
     body: BulletinIn,
     request: Request,
     user: dict = Depends(
@@ -567,27 +536,16 @@ def send_email_bulletin(
         elif base:
             extra_link = f"{base}{clean_link}"
 
-    def _bg():
+    with pool.connection() as conn, conn.transaction():
         for em, tok in rows:
-            try:
-                parts = [msg_body]
-                if extra_link:
-                    parts.append(f"More details: {extra_link}")
-                if base:
-                    unsub_url = _unsubscribe_url(base, tok)
-                    parts.append(f"---\nUnsubscribe: {unsub_url}")
-                _send_smtp_mail(
-                    smtp_host, smtp_port, sender, app_pw, [em], subj, "\n\n".join(parts),
-                    smtp_username=smtp_user, extra_headers=_one_click_headers(base, tok),
-                )
-            except Exception:
-                logger.warning("Subscriber confirmation email failed for %s", em, exc_info=True)
-
-    if not _submit_subscription_job(_bg):
-        raise HTTPException(
-            status_code=503,
-            detail="Too many emails are waiting to be sent, so this bulletin was not sent. Try again in a few minutes.",
-        )
+            parts = [msg_body]
+            if extra_link:
+                parts.append(f"More details: {extra_link}")
+            if base:
+                parts.append(f"---\nUnsubscribe: {_unsubscribe_url(base, tok)}")
+            _queue_subscriber_email(
+                conn, em, tok, base, subj, "\n\n".join(parts), label=f"subscription:{topic}", module_id=mod_id or ""
+            )
     record_audit(
         user["username"],
         "subscription.bulletin_sent",

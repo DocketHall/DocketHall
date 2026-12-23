@@ -22,7 +22,7 @@ import io
 import unittest
 import uuid
 from contextlib import contextmanager
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, UTC
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -130,7 +130,7 @@ def test_scheduled_notice_and_agenda_auto_publishing(admin_client):
     """Scheduled notices and agendas with past publish timestamps auto-publish when runner runs."""
     from app import agendas, notices
 
-    past_iso = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+    past_iso = (datetime.now(UTC) - timedelta(minutes=5)).isoformat()
 
     # 1. Draft notice with past publish_at
     n = admin_client.post(
@@ -505,7 +505,7 @@ class RecordsAndNoticesTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             records.RecordPatchIn(renewal_notice_days=5000000)
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         conn = _FakeConn([[]])  # repository_files query
         rows = [(
             1, "REC-1", "Resolution", "Overflow Row", "", "", "2026-12-31",

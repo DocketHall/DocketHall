@@ -15,7 +15,7 @@
 
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Itemized fee ledger, escrow, receipts, neighbor notices, and recurring renewals."""
-from datetime import date, timedelta
+from datetime import timedelta
 import json
 import logging
 import os
@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
 from ..auth import has_permission, is_demo_mode, require_not_demo_mode, require_permission
-from ..civic_time import city_today
+from ..civic_time import city_date_text, city_timezone, city_today
 from ..db import pool
 from ..integrations import send_direct_email
 from ..registry import is_module_enabled
@@ -65,7 +65,7 @@ def _lock_mutable_permit(conn, permit_id: int) -> None:
         raise HTTPException(status_code=409, detail="Cannot modify fee ledger on a closed, denied, withdrawn, or expired permit")
 
 
-def _require_mutable_fee_entry(entry_type: str, status: str, payment_method: str, *, action: str) -> None:
+def _require_mutable_fee_entry(entry_type: str, status: str, payment_method: str, *, action: str) -> None:  # noqa: ARG001
     if (payment_method or "").strip().lower() == "stripe":
         raise HTTPException(status_code=409, detail=f"Cannot {action} an online Stripe payment ledger entry")
     if (entry_type or "").strip().lower() in ("payment", "refund"):
@@ -73,7 +73,7 @@ def _require_mutable_fee_entry(entry_type: str, status: str, payment_method: str
 
 
 @router.post("/{permit_id}/fees", status_code=201)
-def add_fee_entry(
+def add_fee_entry(  # noqa: C901
     permit_id: int,
     body: FeeEntryIn,
     request: Request,
@@ -158,23 +158,25 @@ def add_fee_entry(
             if etype == "fee" and updated["fee_summary"]["balance_due_cents"] > 0
             else {"payable": False}
         )
-    _notify_permit_staff(
-        "permits_activity",
-        updated,
-        f"Fee Ledger: {etype.replace('_', ' ').title()}",
-        f"{desc} (${cents / 100:,.2f})",
-        user["username"],
-        request=request,
-    )
-    if etype == "fee" and applicant_email and pay_ctx["payable"]:
-        bal_cents = updated["fee_summary"]["balance_due_cents"]
-        _send_permit_payment_request(
-            applicant_email,
+        _notify_permit_staff(
+            "permits_activity",
             updated,
-            pay_ctx,
+            f"Fee Ledger: {etype.replace('_', ' ').title()}",
+            f"{desc} (${cents / 100:,.2f})",
+            user["username"],
             request=request,
-            balance_due_text=f"${bal_cents / 100:,.2f}",
+            conn=conn,
         )
+        if etype == "fee" and applicant_email and pay_ctx["payable"]:
+            bal_cents = updated["fee_summary"]["balance_due_cents"]
+            _send_permit_payment_request(
+                applicant_email,
+                updated,
+                pay_ctx,
+                request=request,
+                balance_due_text=f"${bal_cents / 100:,.2f}",
+                conn=conn,
+            )
     return updated
 
 
@@ -254,14 +256,15 @@ def update_fee_entry(
         )
         record_audit(user["username"], "permits.fee_updated", "permits", permit_id, f"{row[0]} (${row[1] / 100:,.2f}, {row[2]})", conn=conn)
         updated = _get_permit_or_404(conn, permit_id, include_internal=True)
-    _notify_permit_staff(
-        "permits_activity",
-        updated,
-        "Fee Ledger Entry Updated",
-        f"{row[0]} (${row[1] / 100:,.2f}, {row[2]})",
-        user["username"],
-        request=request,
-    )
+        _notify_permit_staff(
+            "permits_activity",
+            updated,
+            "Fee Ledger Entry Updated",
+            f"{row[0]} (${row[1] / 100:,.2f}, {row[2]})",
+            user["username"],
+            request=request,
+            conn=conn,
+        )
     return updated
 
 
@@ -296,14 +299,15 @@ def delete_fee_entry(
         )
         record_audit(user["username"], "permits.fee_deleted", "permits", permit_id, f"{row[0]} (${row[1] / 100:,.2f})", conn=conn)
         updated = _get_permit_or_404(conn, permit_id, include_internal=True)
-    _notify_permit_staff(
-        "permits_activity",
-        updated,
-        "Fee Ledger Entry Removed",
-        f"{row[0]} (${row[1] / 100:,.2f})",
-        user["username"],
-        request=request,
-    )
+        _notify_permit_staff(
+            "permits_activity",
+            updated,
+            "Fee Ledger Entry Removed",
+            f"{row[0]} (${row[1] / 100:,.2f})",
+            user["username"],
+            request=request,
+            conn=conn,
+        )
     return updated
 
 
@@ -328,9 +332,10 @@ def get_permit_receipt_pdf(
     summary = permit.get("fee_summary") or {}
     ledger_html = ""
     if entries:
+        tz = city_timezone()
         t_rows = [
             [
-                (e.get("created_at") or "")[:10] or "—",
+                city_date_text(e.get("created_at"), tz) or "—",
                 e["entry_type"].replace("_", " ").title(),
                 e["description"],
                 " / ".join(x for x in (e.get("payment_method"), e.get("reference_number")) if x) or "—",
@@ -353,7 +358,7 @@ def get_permit_receipt_pdf(
     ]
     body = (
         "<h1>Fee &amp; Escrow Payment Receipt</h1>"
-        f'<p class="meta">Permit Number: <strong>{esc(permit["permit_number"] or "")}</strong> · Receipt Generated: {date.today().isoformat()}</p>'
+        f'<p class="meta">Permit Number: <strong>{esc(permit["permit_number"] or "")}</strong> · Receipt Generated: {city_today().isoformat()}</p>'
         f"{kv_table_html(meta_rows, caption='Permit Details')}"
         f"{ledger_html}"
         "<h2>Summary</h2>"
@@ -473,14 +478,15 @@ def calculate_permit_fees(
         )
         record_audit(user["username"], "permits.fee_calculated", "permits", permit_id, f"Total ${total_fee:,.2f} ({basis_label})", conn=conn)
         updated = _get_permit_or_404(conn, permit_id, include_internal=True)
-    _notify_permit_staff(
-        "permits_activity",
-        updated,
-        "Calculated Fees Added",
-        f"Total ${total_fee:,.2f} ({basis_label})",
-        user["username"],
-        request=request,
-    )
+        _notify_permit_staff(
+            "permits_activity",
+            updated,
+            "Calculated Fees Added",
+            f"Total ${total_fee:,.2f} ({basis_label})",
+            user["username"],
+            request=request,
+            conn=conn,
+        )
     return updated
 
 
@@ -500,6 +506,7 @@ def get_neighbor_notices_pdf(
         raise HTTPException(status_code=400, detail="Add at least one abutting neighbor in Planning & Zoning before generating notice letters.")
 
     hearing_dt = pd.get("public_hearing_date") or pd.get("planning_commission_date") or pd.get("council_hearing_date") or "TBD"
+    notice_date = city_today().isoformat()
     sections = []
     for idx, ow in enumerate(owners):
         pb = ' class="page-break"' if idx > 0 else ""
@@ -507,7 +514,7 @@ def get_neighbor_notices_pdf(
         sections.append(
             f"<section{pb}>"
             "<h1>Notice of Public Hearing — Zoning &amp; Land Use</h1>"
-            f'<p class="meta">Date: {date.today().isoformat()}</p>'
+            f'<p class="meta">Date: {notice_date}</p>'
             f"<p><strong>To:</strong> {esc(ow.get('name') or 'Property Owner')}<br/>"
             f"{esc(ow.get('address') or '')}{parcel_txt}</p>"
             f"<p>Dear {esc(ow.get('name') or 'Neighbor')},</p>"
@@ -574,9 +581,9 @@ def push_permit_to_agenda_backlog(
                 "RETURNING id",
                 (title, "\n".join(desc_parts), target_body, target_date),
             ).fetchone()
-        except Exception:
+        except Exception as exc:
             logger.warning("Agenda backlog unavailable when pushing permit %s", permit_id, exc_info=True)
-            raise HTTPException(status_code=400, detail="Agenda backlog unavailable")
+            raise HTTPException(status_code=400, detail="Agenda backlog unavailable") from exc
         pd["agenda_backlog_id"] = row[0]
         conn.execute(
             "UPDATE permits SET planning_data = %s::jsonb, updated_at = now() WHERE id = %s",
@@ -771,7 +778,7 @@ def run_recurring_renewals(
             "items": [],
         }
     pending_emails: list[tuple[str, str, str]] = []
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         items = _collect_upcoming_renewals(conn, days_ahead=days_ahead)
         pay_note = (_load_settings(conn).get("payment_instructions") or "").strip() if send_emails and items else ""
         has_bills = conn.execute("SELECT to_regclass('municipal_bills')").fetchone()
@@ -833,10 +840,10 @@ def run_recurring_renewals(
                     "or contact City Hall and quote the Payment Reference #."
                     + (f"\n\n{pay_note}" if pay_note else ""),
                 ))
+        for recipient, subject, body_txt in pending_emails:
+            send_direct_email([recipient], subject, body_txt, link_path="/app/my-account", request=request, conn=conn)
+            emailed += 1
 
-    for recipient, subject, body_txt in pending_emails:
-        send_direct_email([recipient], subject, body_txt, link_path="/app/my-account", request=request)
-        emailed += 1
 
     return {
         "days_ahead": days_ahead,

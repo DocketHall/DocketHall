@@ -21,7 +21,7 @@ import logging
 import os
 import re
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
@@ -59,7 +59,7 @@ def _read_env_or_file(name: str) -> str:
     file_path = os.environ.get(f"{name}_FILE", "").strip()
     if file_path and os.path.isfile(file_path):
         try:
-            with open(file_path, "r", encoding="utf-8") as fh:
+            with open(file_path, encoding="utf-8") as fh:
                 val = fh.read().strip()
                 if val:
                     return val
@@ -168,7 +168,7 @@ def _platform_signing_key() -> bytes:
                     "per-process signing key. Set SESSION_SECRET for persistent signed tokens."
                 )
         secret = _PROCESS_FALLBACK_SIGNING_SECRET
-    return hashlib.sha256(f"dockethall-platform-support:{secret}:{pw}".encode("utf-8")).digest()
+    return hashlib.sha256(f"dockethall-platform-support:{secret}:{pw}".encode()).digest()
 
 
 def _issue_platform_token(tenant_slug: str | None = None, auth_time: int | None = None) -> str:
@@ -251,8 +251,8 @@ ROLE_PRESET_PERMISSIONS: dict[str, list[str]] = {
         "utilities.manage", "citations.manage",
         "settings.manage",
     ],
-    "council_member": ["agendas.submit", "complaints.submit", "complaints.log"],
-    "non_admin_staff": ["agendas.submit", "complaints.submit", "complaints.log"],
+    "council_member": ["agendas.submit", "agendas.view", "complaints.submit", "complaints.log"],
+    "non_admin_staff": ["agendas.view", "complaints.submit", "complaints.log"],
     "applicant": ["permits.submit", "complaints.submit", "complaints.log"],
     "read_only": ["complaints.log"],
 }
@@ -263,6 +263,8 @@ def effective_permissions(role: str, explicit: list[str] | None = None) -> list[
     perms = set(ROLE_PRESET_PERMISSIONS.get(role, []))
     if explicit:
         perms.update(str(p).strip() for p in explicit if str(p).strip())
+    if "agendas.submit" in perms:
+        perms.add("agendas.view")  # whoever proposes for a meeting can read it
     return sorted(perms)
 
 
@@ -483,7 +485,7 @@ def verify_totp_step(secret_b32: str, code: str, *, min_step: int = 0, window: i
     clean = (code or "").strip().replace(" ", "")
     if not secret_b32 or len(clean) != 6 or not clean.isdigit():
         return None
-    step = int(datetime.now(timezone.utc).timestamp()) // 30
+    step = int(datetime.now(UTC).timestamp()) // 30
     for delta in range(-window, window + 1):
         cand_step = step + delta
         if cand_step > min_step and hmac.compare_digest(_totp_code(secret_b32, cand_step), clean):
@@ -550,7 +552,7 @@ def current_user(request: Request) -> dict | None:
     if token.startswith("ps.") and _verify_platform_token(token):
         support_user, _ = _platform_support_creds()
         try:
-            exp_iso = datetime.fromtimestamp(int(token.split(".")[2]), tz=timezone.utc).isoformat()
+            exp_iso = datetime.fromtimestamp(int(token.split(".")[2]), tz=UTC).isoformat()
         except Exception:
             exp_iso = None
         return {
@@ -657,15 +659,15 @@ def _verify_recent_reauth_for_user(
         if not _verify_platform_token(token):
             raise HTTPException(status_code=401, detail="Not authenticated")
         try:
-            if int(datetime.now(timezone.utc).timestamp()) - _platform_token_auth_time(token) > max_age_seconds:
+            if int(datetime.now(UTC).timestamp()) - _platform_token_auth_time(token) > max_age_seconds:
                 raise HTTPException(
                     status_code=403,
                     detail="Recent password confirmation required. Please re-authenticate and retry.",
                 )
         except HTTPException:
             raise
-        except Exception:
-            raise HTTPException(status_code=403, detail="Recent password confirmation required.")
+        except Exception as exc:
+            raise HTTPException(status_code=403, detail="Recent password confirmation required.") from exc
         return user
     if conn is not None:
         row = conn.execute(
@@ -683,7 +685,7 @@ def _verify_recent_reauth_for_user(
             status_code=403,
             detail="Recent password confirmation required. Please re-authenticate and retry.",
         )
-    age = (datetime.now(timezone.utc) - row[0]).total_seconds()
+    age = (datetime.now(UTC) - row[0]).total_seconds()
     if age > max_age_seconds:
         raise HTTPException(
             status_code=403,
@@ -723,7 +725,7 @@ def is_reserved_platform_username(username: str) -> bool:
 
 
 @router.post("/login")
-def login(body: LoginIn, request: Request, response: Response):
+def login(body: LoginIn, request: Request, response: Response):  # noqa: C901, PLR0912, PLR0915
     from .rate_limit import get_client_ip, is_rate_limiting_enabled, login_tracker
 
     client_ip = get_client_ip(request)
@@ -900,8 +902,9 @@ def demo_login(body: DemoLoginIn, response: Response):
     return {"username": uname, "role": db_role}
 
 
+# FastAPI injects only a plain `Request` annotation, so the None default is ignored by mypy.
 @router.post("/register", status_code=201)
-def register(body: RegisterIn, response: Response, request: Request = None):
+def register(body: RegisterIn, response: Response, request: Request = None):  # noqa: C901, PLR0912, PLR0915  # type: ignore[assignment]
     """Self-service registration for citizen/contractor permit applicants."""
     require_not_demo_mode("Self-service registration")
     from psycopg.errors import UniqueViolation
@@ -968,7 +971,7 @@ def register(body: RegisterIn, response: Response, request: Request = None):
         raise HTTPException(status_code=409, detail=detail)
 
     try:
-        with pool.connection() as conn:
+        with pool.connection() as conn, conn.transaction():
             dup_user = conn.execute(
                 "SELECT 1 FROM users WHERE LOWER(username) = LOWER(%s) LIMIT 1",
                 (username,),
@@ -998,17 +1001,14 @@ def register(body: RegisterIn, response: Response, request: Request = None):
             from .audit import record_audit
 
             record_audit(username, "auth.register", "user", str(row[0]), "Self-registered applicant account", conn=conn)
+            if pending_verify_email:
+                send_direct_email(*pending_verify_email, conn=conn)
     except UniqueViolation as exc:
         constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
         if "email" in constraint.lower() or "email" in str(exc).lower():
             raise HTTPException(status_code=409, detail="Email address is already registered") from exc
         raise HTTPException(status_code=409, detail="Username is already taken") from exc
 
-    if pending_verify_email:
-        try:
-            send_direct_email(*pending_verify_email)
-        except Exception:
-            pass
 
     response.set_cookie(
         SESSION_COOKIE, token,
@@ -1037,7 +1037,7 @@ class ReauthIn(BaseModel):
 
 
 @router.post("/reauth")
-def reauthenticate_session(body: ReauthIn, request: Request, response: Response, user: dict = Depends(require_authenticated)):
+def reauthenticate_session(body: ReauthIn, request: Request, response: Response, user: dict = Depends(require_authenticated)):  # noqa: C901, PLR0912, PLR0915
     """Confirm the current user's password to refresh recent-reauth timestamp on the session."""
     from .rate_limit import get_client_ip, is_rate_limiting_enabled, login_tracker
 
@@ -1145,7 +1145,7 @@ def setup_totp(user: dict = Depends(require_admin)):
 
 
 @router.post("/auth/totp/enable")
-def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(require_admin)):
+def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(require_admin)):  # noqa: C901
     """Verify password + initial TOTP code and enable 2FA on the admin account."""
     require_not_demo_mode("Enabling TOTP 2FA")
     if user.get("is_platform_support"):
@@ -1263,7 +1263,7 @@ def extend_session(request: Request, response: Response, user: dict = Depends(re
             max_age=int(SESSION_TTL.total_seconds()),
             httponly=True, secure=COOKIE_SECURE, samesite="strict", path="/",
         )
-        exp_iso = datetime.fromtimestamp(int(new_ps.split(".")[2]), tz=timezone.utc).isoformat()
+        exp_iso = datetime.fromtimestamp(int(new_ps.split(".")[2]), tz=UTC).isoformat()
         return {"ok": True, "session_expires_at": exp_iso}
     with pool.connection() as conn:
         row = conn.execute(
@@ -1460,7 +1460,7 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
         return generic
 
     pending_emails: list[tuple[list[str], str, str]] = []
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         rows = conn.execute(
             "SELECT id, username, email FROM users "
             "WHERE is_active = TRUE AND email <> '' "
@@ -1504,10 +1504,10 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
                     "If you did not request this, you can safely ignore this email."
                 ),
             ))
+        if pending_emails:
+            for to_list, subj, msg_body in pending_emails:
+                send_direct_email(to_list, subj, msg_body, conn=conn)
 
-    if pending_emails:
-        for to_list, subj, msg_body in pending_emails:
-            send_direct_email(to_list, subj, msg_body)
     return generic
 
 
@@ -1522,46 +1522,45 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
         raise HTTPException(status_code=400, detail="New password must be at least 8 characters")
 
     thash = _token_hash(raw_token)
-    with pool.connection() as conn:
-        with conn.transaction():
-            trow = conn.execute(
-                "SELECT t.user_id, u.username, u.role, COALESCE(t.email, ''), COALESCE(u.email, '') "
-                "FROM password_reset_tokens t "
-                "JOIN users u ON u.id = t.user_id "
-                "WHERE t.token_hash = %s AND t.used_at IS NULL AND t.expires_at > now() AND u.is_active = TRUE "
-                "FOR UPDATE OF t",
-                (thash,),
-            ).fetchone()
-            if not trow:
-                raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
-            uid, uname, role = trow[0], trow[1], trow[2] or "applicant"
-            tok_email, cur_email = (trow[3] or "").strip(), (trow[4] or "").strip()
-            if tok_email and tok_email.lower() != cur_email.lower():
-                raise HTTPException(
-                    status_code=400,
-                    detail="The email address on this account has changed since this link was sent. Request a new one.",
-                )
-            if body.new_password.strip().lower() == uname.lower():
-                raise HTTPException(status_code=400, detail="New password cannot be the same as your username")
-            validate_password_strength(body.new_password, uname, role=role)
-            claimed = conn.execute(
-                "UPDATE password_reset_tokens SET used_at = now() "
-                "WHERE token_hash = %s AND used_at IS NULL AND expires_at > now() "
-                "RETURNING user_id",
-                (thash,),
-            ).fetchone()
-            if not claimed:
-                raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
-            verified_via_reset = bool(cur_email)
-            conn.execute(
-                "UPDATE users SET password_hash = %s, is_default_password = %s, "
-                "email_verified = CASE WHEN %s THEN TRUE ELSE email_verified END "
-                "WHERE id = %s",
-                (hash_password(body.new_password), body.new_password == "admin", verified_via_reset, uid),
+    with pool.connection() as conn, conn.transaction():
+        trow = conn.execute(
+            "SELECT t.user_id, u.username, u.role, COALESCE(t.email, ''), COALESCE(u.email, '') "
+            "FROM password_reset_tokens t "
+            "JOIN users u ON u.id = t.user_id "
+            "WHERE t.token_hash = %s AND t.used_at IS NULL AND t.expires_at > now() AND u.is_active = TRUE "
+            "FOR UPDATE OF t",
+            (thash,),
+        ).fetchone()
+        if not trow:
+            raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
+        uid, uname, role = trow[0], trow[1], trow[2] or "applicant"
+        tok_email, cur_email = (trow[3] or "").strip(), (trow[4] or "").strip()
+        if tok_email and tok_email.lower() != cur_email.lower():
+            raise HTTPException(
+                status_code=400,
+                detail="The email address on this account has changed since this link was sent. Request a new one.",
             )
-            if verified_via_reset:
-                conn.execute("DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL", (uid,))
-            conn.execute("DELETE FROM sessions WHERE user_id = %s", (uid,))
+        if body.new_password.strip().lower() == uname.lower():
+            raise HTTPException(status_code=400, detail="New password cannot be the same as your username")
+        validate_password_strength(body.new_password, uname, role=role)
+        claimed = conn.execute(
+            "UPDATE password_reset_tokens SET used_at = now() "
+            "WHERE token_hash = %s AND used_at IS NULL AND expires_at > now() "
+            "RETURNING user_id",
+            (thash,),
+        ).fetchone()
+        if not claimed:
+            raise HTTPException(status_code=400, detail="Invalid or expired password reset link")
+        verified_via_reset = bool(cur_email)
+        conn.execute(
+            "UPDATE users SET password_hash = %s, is_default_password = %s, "
+            "email_verified = CASE WHEN %s THEN TRUE ELSE email_verified END "
+            "WHERE id = %s",
+            (hash_password(body.new_password), body.new_password == "admin", verified_via_reset, uid),
+        )
+        if verified_via_reset:
+            conn.execute("DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL", (uid,))
+        conn.execute("DELETE FROM sessions WHERE user_id = %s", (uid,))
 
     from .audit import record_audit
 

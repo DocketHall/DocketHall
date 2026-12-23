@@ -20,7 +20,7 @@ from __future__ import annotations
 import unittest
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from unittest.mock import MagicMock, patch
 
 from app import calendar_programs
@@ -271,7 +271,7 @@ class ProgramsTests(unittest.TestCase):
         self.assertEqual(ctx_cap.exception.status_code, 409)
 
     def test_program_roster_export_audits_and_sets_nosniff(self):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         conn = _FakeConn([
             [("Swim Lessons",)],
             [("REG-1", "Child", "8", "Parent", "p@example.com", "555-0100", "EC", "confirmed", "$0.00", "waived", "", now)],

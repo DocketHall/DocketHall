@@ -16,7 +16,7 @@
 """AI Assistant tool execution handlers."""
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date
 from decimal import Decimal
 import json
 import logging
@@ -26,6 +26,7 @@ import secrets
 
 from psycopg import sql
 
+from ..civic_time import city_today
 from ..auth import has_permission
 from ..registry import is_feature_enabled
 from .declarations import *  # noqa: F401,F403
@@ -68,7 +69,7 @@ def _extract_permit_docs_from_storage(canonical_pnum: str, doc_rows: list[tuple]
     return ({"ok": True, "permit_number": canonical_pnum, "documents": extracted}, None)
 
 
-def read_permit_document_tool(args: dict, user: dict) -> tuple[dict, None]:
+def read_permit_document_tool(args: dict, user: dict) -> tuple[dict, None]:  # noqa: ARG001
     from ..db import pool
 
     if not is_feature_enabled("ai_assistant", "permit_document_reading"):
@@ -101,7 +102,7 @@ def read_permit_document_tool(args: dict, user: dict) -> tuple[dict, None]:
     return _extract_permit_docs_from_storage(canonical_pnum, doc_rows)
 
 
-def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
+def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:  # noqa: C901, PLR0912, PLR0915
     if name == "list_permits":
         q = str(args.get("query") or "").strip()
         st_f = str(args.get("status") or "").strip().lower()
@@ -283,7 +284,7 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
             except ValueError:
                 return {"ok": False, "error": "due_date must be a valid YYYY-MM-DD date"}, None
         desc = str(args.get("description") or "Quarterly Utility Bill").strip()
-        year = datetime.now(timezone.utc).year
+        year = city_today(conn).year
         temp_ref = f"UTL-{year}-{secrets.token_hex(6).upper()}"
         row = conn.execute(
             "INSERT INTO municipal_bills (reference_number, bill_type, account_number, payer_name, service_address, description, amount_due, due_date, created_by) "
@@ -323,7 +324,7 @@ def execute_ops_permits_tool(conn, name: str, args: dict, user: dict, username: 
                 date.fromisoformat(due)
             except ValueError:
                 return {"ok": False, "error": "due_date must be a valid YYYY-MM-DD date"}, None
-        year = datetime.now(timezone.utc).year
+        year = city_today(conn).year
         temp_ref = f"CIT-{year}-{secrets.token_hex(6).upper()}"
         row = conn.execute(
             "INSERT INTO municipal_bills (reference_number, bill_type, payer_name, service_address, description, amount_due, due_date, created_by) "

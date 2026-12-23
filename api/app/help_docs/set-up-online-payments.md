@@ -1,0 +1,50 @@
+---
+slug: set-up-online-payments
+title: Set up online payments
+category: Administration
+audience: admin
+type: howto
+sort_order: 220
+routes: [integrations]
+---
+
+Let residents pay the city online, through Stripe or a payment page you already use.
+
+## Who can do this
+
+An administrator.
+
+## Before you start
+
+- A Stripe account, or the address of your payment provider's page.
+- Try Stripe's test keys first. They start with `sk_test_`.
+
+## Steps
+
+1. Open [**Email & Integrations**](/app/integrations) and the **Payments (Stripe)** tab.
+2. Enter the **Stripe Secret Key (sk_test_... or sk_live_...)** and choose the **Currency**.
+3. In your Stripe account, add a webhook that points to the address shown in **Webhook Endpoint URL (for Stripe Dashboard)**. Choose the events `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
+4. Copy Stripe's signing secret into **Webhook Signing Secret (whsec_..., required for online payments)**.
+5. Check **Enable Stripe online payments for Permits and Facility Rentals**.
+6. Select **Save & Validate Stripe**.
+7. Make a test payment before you use live keys.
+
+If you do not use Stripe, enter your provider's page in **External Payment Portal URL (CPTeller / Hosted Checkout, optional)** and save. Residents are sent there to pay.
+
+## What happens next
+
+Residents see **Pay Online** on what they owe. Stripe payments are recorded when Stripe confirms them. Payments made on an outside page are not recorded automatically; record them yourself.
+
+## How to undo it
+
+Uncheck the enable box and save. Payments already made stay recorded. Refunds are made in your payment provider's system and recorded in DocketHall.
+
+## If something goes wrong
+
+- A paid bill still shows unpaid: check the webhook address, events and signing secret in Stripe.
+- A payment cannot be matched to a bill: look for unapplied payments on the [**Statements & Ledger**](/app/utilities-manage/ledger), [**License & Other Fees**](/app/license-fees) or [**Citations Ledger**](/app/citations-manage) screen. DocketHall does not email you about these, so check after a problem is reported.
+
+## Related
+
+- [Record statuses](record-statuses.md)
+- [Settings reference](settings-reference.md)

@@ -20,7 +20,7 @@ import io
 import logging
 import re
 import secrets
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from typing import Literal
 from urllib.parse import urlencode
 
@@ -35,6 +35,7 @@ from .csv_utils import safe_csv_writer
 from .civic_time import city_today
 from .db import pool
 from .field_errors import field_error
+from .money import parse_fee_cents, require_fee
 from .integrations import send_direct_email, send_notification_email
 from .registry import require_public_card_enabled
 from .reserve_links import program_path
@@ -95,9 +96,6 @@ CREATE INDEX IF NOT EXISTS idx_program_registrations_hold
     ON program_registrations(hold_expires_at) WHERE hold_expires_at IS NOT NULL;
 """
 
-_MONEY_RE = re.compile(r"([0-9]+(?:\.[0-9]{1,2})?)")
-
-
 def _parse_date_opt(val: str | None, label: str = "Date") -> date | None:
     s = (val or "").strip()
     if not s:
@@ -106,13 +104,6 @@ def _parse_date_opt(val: str | None, label: str = "Date") -> date | None:
         return date.fromisoformat(s)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=f"Invalid {label} (expected YYYY-MM-DD)") from exc
-
-
-def _parse_money_cents(raw: str | None) -> int:
-    m = _MONEY_RE.search(str(raw or "").replace(",", ""))
-    if not m:
-        return 0
-    return int(round(float(m.group(1)) * 100))
 
 
 def _row_to_program(r) -> dict:
@@ -158,7 +149,7 @@ def _hash_token(token: str) -> str:
 
 def _hold_note(fee_amount: str, days: int, has_link: bool) -> str:
     """What the registrant must do to keep a held spot."""
-    if _parse_money_cents(fee_amount) > 0:
+    if parse_fee_cents(fee_amount) > 0:
         return f"Your spot is held for {days} days. Pay the fee online or at City Hall to keep it."
     if has_link:
         return f"Your spot is held for {days} days. Open the link below and choose Confirm My Spot to keep it."
@@ -212,8 +203,8 @@ def _sweep_program_holds() -> None:
                 (program_id,),
             ).fetchone()
             promoted = _expire_program_holds(conn, program_id, int(prog[0] or 0)) if prog else []
-        if promoted:
-            _email_promotions(promoted, prog[1])
+            if promoted:
+                _email_promotions(promoted, prog[1], conn=conn)
 
 
 def _promote_waitlist(conn, program_id: int, capacity: int, limit: int | None = None) -> list[tuple]:
@@ -242,7 +233,7 @@ def _promote_waitlist(conn, program_id: int, capacity: int, limit: int | None = 
     for reg_id, reg_num, participant, email, fee, pay_status, confirmed_at in waiting:
         email = (email or "").strip()
         held = confirmed_at is None and pay_status != "paid"
-        token = secrets.token_urlsafe(24) if held and email and _parse_money_cents(fee) == 0 else ""
+        token = secrets.token_urlsafe(24) if held and email and parse_fee_cents(fee) == 0 else ""
         conn.execute(
             "UPDATE program_registrations SET status = 'confirmed', confirm_token_hash = %s, "
             "hold_expires_at = CASE WHEN %s THEN now() + make_interval(days => %s) END, updated_at = now() WHERE id = %s",
@@ -253,24 +244,22 @@ def _promote_waitlist(conn, program_id: int, capacity: int, limit: int | None = 
     return promoted
 
 
-def _email_promotions(promoted: list[tuple], program_title: str) -> None:
+def _email_promotions(promoted: list[tuple], program_title: str, *, conn=None) -> None:
     for reg_num, participant, email, note, link in promoted:
         if not email:
             continue
-        try:
-            send_direct_email(
-                to_emails=[email],
-                subject=f"Waitlist Spot Open: {reg_num} — {program_title}",
-                body=(
-                    f"Good news! A spot has opened up in {program_title}.\n\n"
-                    f"Participant: {participant}\n"
-                    f"Registration #: {reg_num}\n"
-                    f"{note}\n"
-                ),
-                link_path=link,
-            )
-        except Exception:
-            logger.debug("Waitlist promotion email failed", exc_info=True)
+        send_direct_email(
+            to_emails=[email],
+            subject=f"Waitlist Spot Open: {reg_num} — {program_title}",
+            body=(
+                f"Good news! A spot has opened up in {program_title}.\n\n"
+                f"Participant: {participant}\n"
+                f"Registration #: {reg_num}\n"
+                f"{note}\n"
+            ),
+            link_path=link,
+            conn=conn,
+        )
 
 
 def _row_to_registration(r) -> dict:
@@ -407,7 +396,7 @@ def _confirm_registration(program_id: int, token: str) -> dict:
 
 
 @router.post("/programs/{program_id}/register", status_code=201, dependencies=[Depends(require_public_card_enabled("reservations"))])
-def register_for_program(program_id: int, body: PublicProgramRegisterIn, request: Request):
+def register_for_program(program_id: int, body: PublicProgramRegisterIn, request: Request):  # noqa: C901, PLR0912, PLR0915
     """Register a participant for a public program (automatically waitlists if full).
 
     A new spot is held for a limited time until it is paid, confirmed from the emailed link, or
@@ -475,7 +464,7 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
         else:
             reg_status = "confirmed"
         fee_str = (prog[6] or "$0.00").strip()
-        is_free = _parse_money_cents(fee_str) == 0
+        is_free = parse_fee_cents(fee_str) == 0
         pay_status = "waived" if is_free else "unpaid"
         user = current_user(request) or {}
         email_proven = bool(
@@ -486,7 +475,7 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
         token = secrets.token_urlsafe(24) if held and is_free and contact_email else ""
         hold_days = _EMAIL_CONFIRM_DAYS if token else _HOLD_DAYS
 
-        yr = datetime.now(timezone.utc).year
+        yr = city_today(conn).year
         tmp_num = f"REG-{yr}-{secrets.token_hex(6).upper()}"
         inserted = conn.execute(
             "INSERT INTO program_registrations "
@@ -519,22 +508,18 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
             "staff_notes, created_at, updated_at, hold_expires_at",
             (reg_num, _hash_token(token) if token else "", confirmed_now, held, hold_days, reg_id),
         ).fetchone()
-    _email_promotions(promoted, prog[1])
+        _email_promotions(promoted, prog[1], conn=conn)
 
-    out = _row_to_registration(row[:16])
-    hold_expires_at = row[16]
-    out["program_title"] = prog[1]
-    out["schedule_summary"] = prog[7]
-    out["start_date"] = prog[8].isoformat() if prog[8] else ""
-    try:
+        out = _row_to_registration(row[:16])
+        hold_expires_at = row[16]
+        out["program_title"] = prog[1]
+        out["schedule_summary"] = prog[7]
+        out["start_date"] = prog[8].isoformat() if prog[8] else ""
         from .webhooks import dispatch_webhook_event
-        dispatch_webhook_event("program.registered", {"registration_number": reg_num, "program_id": program_id, "program_title": prog[1], "status": reg_status})
-    except Exception:
-        pass
+        dispatch_webhook_event("program.registered", {"registration_number": reg_num, "program_id": program_id, "program_title": prog[1], "status": reg_status}, conn=conn)
 
-    emailed = 0
-    if body.contact_email.strip():
-        try:
+        emailed = 0
+        if body.contact_email.strip():
             from .rate_limit import check_public_confirm_email_rate_limit
             if check_public_confirm_email_rate_limit(body.contact_email):
                 if held:
@@ -556,26 +541,25 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
                         f"{status_note}\n"
                     ),
                     link_path=_confirm_link(program_id, token),
+                    conn=conn,
                 )
-        except Exception:
-            logger.debug("Program confirmation email failed", exc_info=True)
-    if token and not emailed:
-        # No link went out, so staff must confirm this spot: allow them the longer hold.
-        hold_expires_at += timedelta(days=_HOLD_DAYS - _EMAIL_CONFIRM_DAYS)
-        with pool.connection() as conn:
+        if token and not emailed:
+            # No link went out, so staff must confirm this spot: allow them the longer hold.
+            hold_expires_at += timedelta(days=_HOLD_DAYS - _EMAIL_CONFIRM_DAYS)
             conn.execute(
                 "UPDATE program_registrations SET hold_expires_at = %s WHERE id = %s AND hold_expires_at IS NOT NULL",
                 (hold_expires_at, reg_id),
             )
-    out["hold_expires_at"] = _hold_until(hold_expires_at, reg_status, pay_status)
-    out["confirmation_emailed"] = bool(token and emailed)
-    send_notification_email(
-        "calendar_program_registration",
-        f"[DocketHall] New Program Registration: {reg_num} — {prog[1]}",
-        f"Participant: {participant_name}\nStatus: {reg_status.title()}\nContact: {body.contact_email.strip() or body.contact_phone.strip()}",
-        link_path="/app#calendar-manage/programs",
-        request=request,
-    )
+        out["hold_expires_at"] = _hold_until(hold_expires_at, reg_status, pay_status)
+        out["confirmation_emailed"] = bool(token and emailed)
+        send_notification_email(
+            "calendar_program_registration",
+            f"[DocketHall] New Program Registration: {reg_num} — {prog[1]}",
+            f"Participant: {participant_name}\nStatus: {reg_status.title()}\nContact: {body.contact_email.strip() or body.contact_phone.strip()}",
+            link_path="/app#calendar-manage/programs",
+            request=request,
+            conn=conn,
+        )
 
     return out
 
@@ -634,6 +618,7 @@ def create_program(body: ProgramIn, user: dict = Depends(require_permission("cal
         raise HTTPException(status_code=400, detail="Start date is required")
     e_date = _parse_date_opt(body.end_date, "end_date")
     d_date = _parse_date_opt(body.registration_deadline, "registration_deadline")
+    require_fee(body.fee_amount, "fee_amount")
     with pool.connection() as conn:
         row = conn.execute(
             "INSERT INTO recreation_programs "
@@ -680,6 +665,11 @@ def update_program(
 
     promoted: list[tuple] = []
     with pool.connection() as conn, conn.transaction():
+        if body.fee_amount is not None:
+            stored = conn.execute("SELECT fee_amount FROM recreation_programs WHERE id = %s FOR UPDATE", (program_id,)).fetchone()
+            # A fee saved before it was checked must not stop other changes.
+            if stored and body.fee_amount.strip() != stored[0]:
+                require_fee(body.fee_amount, "fee_amount")
         row = conn.execute(
             "UPDATE recreation_programs SET "
             "title = COALESCE(%s, title), "
@@ -723,7 +713,7 @@ def update_program(
         if body.capacity is not None and row[2] != "cancelled":
             promoted = _promote_waitlist(conn, program_id, int(row[1] or 0))
         full = conn.execute(_PROG_SELECT + "WHERE p.id = %s GROUP BY p.id", (program_id,)).fetchone()
-    _email_promotions(promoted, row[3])
+        _email_promotions(promoted, row[3], conn=conn)
     record_audit(user["username"], "calendar.program_update", "recreation_programs", str(program_id), f"Updated program #{program_id}" + (f"; confirmed {len(promoted)} from the waitlist" if promoted else ""))
     out = _row_to_program(full)
     if promoted:
@@ -891,7 +881,7 @@ def update_program_registration(
         promoted = []
         if old_status == "confirmed" and body.status == "cancelled":
             promoted = _promote_waitlist(conn, prog_id, int(prog[0] or 0) if prog else 0, limit=1)
-    _email_promotions(promoted, prog[1] if prog else "")
+        _email_promotions(promoted, prog[1] if prog else "", conn=conn)
 
     record_audit(user["username"], "calendar.registration_update", "program_registrations", str(reg_id), f"Updated registration #{reg_id}")
     out = _row_to_registration(row[:16])
@@ -930,7 +920,7 @@ def delete_program_registration(reg_id: int, user: dict = Depends(require_permis
         promoted = []
         if old_status == "confirmed":
             promoted = _promote_waitlist(conn, prog_id, int(prog[0] or 0) if prog else 0, limit=1)
-    _email_promotions(promoted, prog[1] if prog else "")
+        _email_promotions(promoted, prog[1] if prog else "", conn=conn)
     record_audit(user["username"], "calendar.registration_delete", "program_registrations", str(reg_id), f"Deleted registration {cur[1]}")
     out = {"deleted": True, "id": reg_id}
     if promoted:

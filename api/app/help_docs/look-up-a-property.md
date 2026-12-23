@@ -1,0 +1,47 @@
+---
+slug: look-up-a-property
+title: Look up a property
+category: Permits & Licensing
+audience: staff
+type: howto
+sort_order: 450
+routes: [properties]
+---
+
+See everything the city holds about one parcel: permits, surveys, inspections, compliance programs and code cases. You can also add or correct parcel records.
+
+## Who can do this
+
+Staff with the **Review Permits & Manage Permit Catalog** permission. **Property & Parcel Profile** must be turned on.
+
+## Before you start
+
+You need a parcel ID or a street address.
+
+## Steps
+
+1. Open [**Property & Parcel Profile**](/app/properties).
+2. Enter the **Parcel ID** or **Street Address** and select **Open Property Profile**. You can also select **Browse Saved Parcels** and pick one.
+3. Read the sections. **Open** beside a permit or code case takes you to it.
+4. To add a parcel, select **+ Add Property**, fill it in and select **Save Property**. To correct one, select **Edit Property**.
+5. To file an old survey, select **+ Upload Historical Survey**, choose the file and select **Save Survey**.
+6. To see parcels on a map, select **Interactive Parcel / GIS Map**.
+
+## What happens next
+
+Saved changes show at once. An applicant can see a property's survey records only after the city confirms the property on their permit, by approving it or selecting **Confirm Property**.
+
+## How to undo it
+
+Edit the parcel again. You can delete a parcel from **Parcel Directory** on the [**Permit Review Queue**](/app/permits-review). If it has surveys, you are asked again, and they are deleted with it for good.
+
+## If something goes wrong
+
+- "Parcel ID is required": every saved parcel needs one.
+- A permit or case is missing from the profile: check that its parcel ID or address is spelled the same way.
+- Parcels are missing from the map: add coordinates under **Parcel Directory** on the review queue.
+
+## Related
+
+- [Review and issue a permit](review-a-permit.md)
+- [Rental and fire compliance inspections](rental-and-fire-compliance.md)

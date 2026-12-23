@@ -103,16 +103,19 @@ normalize_sha_tag() {
   fi
 }
 if [ -n "${CIVICDESK_UPGRADE_COMMIT:-}" ]; then
-  export CIVICDESK_TAG="$(normalize_sha_tag "$CIVICDESK_UPGRADE_COMMIT")"
+  CIVICDESK_TAG="$(normalize_sha_tag "$CIVICDESK_UPGRADE_COMMIT")"
+  export CIVICDESK_TAG
 elif [ "$CIVICDESK_PULL_ONLY" = "true" ] && [ "$CIVICDESK_TAG" = "latest" ] && [ "${CIVICDESK_ALLOW_MUTABLE_LATEST:-false}" != "true" ]; then
   HEAD_COMMIT="$(git rev-parse HEAD 2>/dev/null || true)"
   if [ -z "$HEAD_COMMIT" ]; then
     echo "ERROR: CIVICDESK_PULL_ONLY=true with CIVICDESK_TAG=latest requires a Git commit SHA or CIVICDESK_ALLOW_MUTABLE_LATEST=true." >&2
     exit 1
   fi
-  export CIVICDESK_TAG="$(normalize_sha_tag "$HEAD_COMMIT")"
+  CIVICDESK_TAG="$(normalize_sha_tag "$HEAD_COMMIT")"
+  export CIVICDESK_TAG
 elif [ "$CIVICDESK_PULL_ONLY" = "true" ]; then
-  export CIVICDESK_TAG="$(normalize_sha_tag "$CIVICDESK_TAG")"
+  CIVICDESK_TAG="$(normalize_sha_tag "$CIVICDESK_TAG")"
+  export CIVICDESK_TAG
 fi
 
 # 1. Swarm mode

@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Postgres connection pool with schema-per-tenant search_path isolation."""
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 import hashlib
 import hmac
 import logging
@@ -103,7 +103,7 @@ def _prepare_app_role_once() -> None:
     if os.environ.get("POSTGRES_USE_APP_ROLE", "true").strip().lower() in ("0", "false", "no"):
         return
     with psycopg.connect(conninfo()) as conn:
-        if not conn.execute("SELECT rolsuper FROM pg_roles WHERE rolname = current_user").fetchone()[0]:
+        if not conn.execute("SELECT rolsuper FROM pg_roles WHERE rolname = current_user").fetchone()[0]:  # type: ignore[index]  # always one row
             return
         conn.execute("SET LOCAL statement_timeout = 0")
         conn.execute("SELECT pg_advisory_xact_lock(hashtext('dockethall_app_role'))")
@@ -185,10 +185,8 @@ class _TenantAwarePool:
                             conn.commit()
                 except Exception:
                     logger.warning("Failed cleaning up transaction state; closing connection", exc_info=True)
-                    try:
+                    with suppress(Exception):
                         conn.close()
-                    except Exception:
-                        pass
                 if schema != "public":
                     try:
                         conn.execute("SET search_path TO public")
@@ -196,10 +194,8 @@ class _TenantAwarePool:
                             conn.commit()
                     except Exception:
                         logger.warning("Failed resetting tenant search_path; closing connection", exc_info=True)
-                        try:
+                        with suppress(Exception):
                             conn.close()
-                        except Exception:
-                            pass
 
     def open(self, *args, **kwargs):
         return _raw_pool.open(*args, **kwargs)

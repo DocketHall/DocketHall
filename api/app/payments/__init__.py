@@ -31,7 +31,7 @@ from .pdf_and_reconciliation import (
     _render_utility_statement_pdf,
     router as pdf_router,
 )
-from .schema import SCHEMA, _get_active_stripe_secrets, _parse_cents, _stripe_request, bootstrap
+from .schema import SCHEMA, _get_active_stripe_secrets, _stripe_request, bootstrap
 from .stripe_routes import router as stripe_router
 
 router = APIRouter()
@@ -43,7 +43,6 @@ __all__ = [
     "SCHEMA",
     "_BILL_COLS",
     "_get_active_stripe_secrets",
-    "_parse_cents",
     "_render_utility_statement_pdf",
     "_render_bill_pdf",
     "_render_utility_batch_pdf",

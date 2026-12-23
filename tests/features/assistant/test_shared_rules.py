@@ -75,7 +75,7 @@ def test_assistant_finalize_notifies_subscribers_once(admin_client, run, monkeyp
 
     sent = []
     monkeypatch.setattr(routes, "notify_topic_subscribers", lambda topic, *a, **k: sent.append(topic))
-    monkeypatch.setattr(webhooks, "dispatch_webhook_event", lambda event, data: sent.append(event))
+    monkeypatch.setattr(webhooks, "dispatch_webhook_event", lambda event, data, **_: sent.append(event))
     agenda = _agenda(admin_client)
     assert run("finalize_agenda", agenda_id=agenda["id"])[0]["ok"]
     assert run("finalize_agenda", agenda_id=agenda["id"])[0]["ok"]

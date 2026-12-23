@@ -74,7 +74,7 @@ def add_agenda_item_attachment_tool(args: dict, user: dict) -> tuple[dict, dict 
     )
 
 
-def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
+def execute_agendas_cms_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:  # noqa: C901, PLR0912, PLR0915
     if name == "create_agenda":
         title = str(args.get("title") or "").strip() or "Meeting Agenda"
         body = str(args.get("body") or "City Council").strip() or "City Council"

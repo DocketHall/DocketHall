@@ -24,9 +24,10 @@ from psycopg import sql
 from ..auth import has_permission, is_demo_mode
 from ..rate_limit import get_client_ip, rate_limiter
 from ..registry import is_feature_enabled, is_module_enabled, is_public_card_enabled
+from ..slugs import slugify
 
 
-from .providers import _load_external_search_urls, _slugify
+from .providers import _load_external_search_urls
 from .declarations import _PUBLIC_TOOL_NAMES, _TOOL_ACCESS, _TOOL_DECLARATIONS
 
 _PUBLIC_AI_LIMITER = rate_limiter
@@ -159,7 +160,7 @@ def _wrap_untrusted(text: object) -> str:
     return f"<untrusted_document_content>\n{safe}\n</untrusted_document_content>"
 
 
-def _check_tool_access(name: str, user: dict) -> str | None:
+def _check_tool_access(name: str, user: dict) -> str | None:  # noqa: C901, PLR0912
     """Return None if user may run tool `name`, otherwise a human-readable denial reason."""
     policy = _TOOL_ACCESS.get(name)
     if policy is None:
@@ -243,12 +244,15 @@ def _find_cms_record(conn, table: str, rec_id, title_match: str, *, has_slug: bo
         raise HTTPException(status_code=409, detail=f"Several records are titled '{match}' (IDs {ids}). Use the ID.")
     if rows:
         return rows[0]
-    slug_guess = _slugify(match, "") if has_slug else ""
-    if not slug_guess:
+    if not has_slug:
         return None
-    return conn.execute(
-        sql.SQL("SELECT id, title FROM {} WHERE slug = %s").format(tbl), (slug_guess,)
-    ).fetchone()
+    # As typed first: addresses saved under earlier rules may keep accents.
+    for guess in (match.lower(), slugify(match)):
+        if guess:
+            row = conn.execute(sql.SQL("SELECT id, title FROM {} WHERE slug = %s").format(tbl), (guess,)).fetchone()
+            if row:
+                return row
+    return None
 
 
 def _format_blog_body(body_txt: str) -> str:

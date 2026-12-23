@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import unittest
 import xml.etree.ElementTree as ET
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 
 from app.blog_utils import (
     build_rss_xml,
@@ -29,9 +29,9 @@ from app.blog_utils import (
     is_post_publicly_visible,
     normalize_tags,
     post_included_in_rss,
-    slugify,
     validate_comment_input,
 )
+from app.slugs import slugify
 
 
 class BlogRulesTests(unittest.TestCase):
@@ -49,9 +49,9 @@ class BlogRulesTests(unittest.TestCase):
         self.assertEqual(effective_comment_policy("invalid", "inherit"), "moderated")
 
     def test_scheduling_window_and_visibility(self):
-        now = datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc)
-        past = datetime(2026, 6, 10, 12, 0, tzinfo=timezone.utc)
-        future = datetime(2026, 6, 20, 12, 0, tzinfo=timezone.utc)
+        now = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
+        past = datetime(2026, 6, 10, 12, 0, tzinfo=UTC)
+        future = datetime(2026, 6, 20, 12, 0, tzinfo=UTC)
 
         self.assertEqual(compute_post_status(False, past, None, now), "draft")
         self.assertEqual(compute_post_status(True, future, None, now), "scheduled")
@@ -98,7 +98,7 @@ class BlogRulesTests(unittest.TestCase):
                     "title": "Water Main & Valve Work",
                     "link": "https://example.gov/#blog/water-work",
                     "guid": "https://example.gov/#blog/water-work",
-                    "pub_date": datetime(2026, 6, 15, 14, 30, tzinfo=timezone.utc),
+                    "pub_date": datetime(2026, 6, 15, 14, 30, tzinfo=UTC),
                     "author": "Public Works",
                     "category": "City Updates",
                     "tags": ["Water", "Streets"],

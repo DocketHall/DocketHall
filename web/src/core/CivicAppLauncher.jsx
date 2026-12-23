@@ -34,6 +34,15 @@ const DEFAULT_PUBLIC_APPS = [
 /**
  * 9-Dots "City Services & Apps" Launcher popover with Escape dismissal,
  * outside-click close, focus restoration, and active-route highlighting.
+ *
+ * @param {{
+ *   activeId?: string,
+ *   me?: any,
+ *   publicApps?: typeof DEFAULT_PUBLIC_APPS,
+ *   onSelectApp?: (app: { id: string, label: string, href: string, external?: boolean }) => void,
+ *   isAppAllowed?: (id: string) => boolean,
+ *   ecosystemLinks?: any[],
+ * }} props
  */
 export default function CivicAppLauncher({
   activeId = '',

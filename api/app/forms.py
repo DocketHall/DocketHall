@@ -39,6 +39,7 @@ from .csv_utils import safe_csv_writer
 from .db import pool
 from .field_errors import field_error
 from .registry import require_public_card_enabled
+from .slugs import slugify
 from .integrations import send_notification_email
 from .tenancy import get_current_tenant_slug
 
@@ -251,17 +252,10 @@ router = APIRouter(prefix="/api/forms", tags=["forms"])
 _VALID_FIELD_TYPES = {"text", "textarea", "number", "date", "select", "radio", "yes_no_explain", "impervious_table"}
 
 
-def _slugify(raw: str) -> str:
-    s = "".join(c if c.isalnum() else "-" for c in (raw or "").strip().lower()).strip("-")
-    while "--" in s:
-        s = s.replace("--", "-")
-    return s[:60] or "form"
-
-
 _MAX_FORM_FIELDS_BYTES = 64 * 1024
 
 
-def _clean_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+def _clean_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]]:  # noqa: C901, PLR0912
     if not isinstance(fields, list):
         return []
     out: list[dict[str, Any]] = []
@@ -314,7 +308,7 @@ def _parse_optional_date(val: str | None) -> date | None:
     try:
         return date.fromisoformat(str(val).strip())
     except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid date format '{val}'; expected YYYY-MM-DD")
+        raise HTTPException(status_code=400, detail=f"Invalid date format '{val}'; expected YYYY-MM-DD") from None
 
 
 def _compute_poll_results(conn, form_id: int, fields: list[dict[str, Any]]) -> dict:
@@ -517,7 +511,7 @@ def _should_send_form_notification(form_id: int) -> bool:
 
 def _voter_key(form_id: int, kind: str, value: str) -> str:
     """Per-poll key that recognises a repeat vote without storing who voted next to the answers."""
-    return hashlib.sha256(f"poll:{form_id}:{kind}:{value}".encode("utf-8")).hexdigest() if value else ""
+    return hashlib.sha256(f"poll:{form_id}:{kind}:{value}".encode()).hexdigest() if value else ""
 
 
 def _mail_is_configured(conn) -> bool:
@@ -553,7 +547,7 @@ def _check_poll_voter(conn, form_id: int, allow_anonymous: bool, user: dict | No
 
 
 @router.post("/public/{form_id}/submit", status_code=201, dependencies=[Depends(require_public_card_enabled("forms"))])
-def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
+def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):  # noqa: C901, PLR0912, PLR0915
     user = current_user(request)
     with pool.connection() as conn, conn.transaction():
         f_row = conn.execute(
@@ -629,49 +623,52 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
             (form_id, sname, semail, serialized_resp, voter_user_key, voter_email_key),
         ).fetchone()
         poll_res = _compute_poll_results(conn, form_id, fields) if (f_row[3] == "poll" and f_row[7]) else None
-
-    if _should_send_form_notification(form_id):
-        send_notification_email(
-            "forms_submitted",
-            f"[DocketHall] New Submission: {f_row[2]}",
-            f"A new response was submitted for '{f_row[2]}' by {sname or 'Anonymous'}.",
-            link_path="/app#forms-manage",
-            request=request,
-        )
-    fwd_raw = (f_row[14] or "").strip() if len(f_row) > 14 else ""
-    fwd_recipients = parse_and_validate_forward_emails(fwd_raw, strict=False)
-    if fwd_recipients:
-        from .integrations import send_direct_email
-        from .rate_limit import check_form_forward_email_rate_limit
-        if check_form_forward_email_rate_limit(form_id):
-            lines = [
-                f"Form: {f_row[2]}",
-                f"Submission ID: #{s_row[0]}",
-                f"Submitted By: {sname or 'Anonymous'}" + (f" ({semail})" if semail else ""),
-                "",
-                "Responses:",
-            ]
-            for fld in fields:
-                val = _format_response_value(resp.get(fld["key"], ""))
-                lines.append(f"- {fld.get('label', fld['key'])}: {val}")
-            send_direct_email(
-                fwd_recipients,
-                f"[DocketHall] Form Submission: {f_row[2]} (#{s_row[0]})",
-                "\n".join(lines),
+        if _should_send_form_notification(form_id):
+            send_notification_email(
+                "forms_submitted",
+                f"[DocketHall] New Submission: {f_row[2]}",
+                f"A new response was submitted for '{f_row[2]}' by {sname or 'Anonymous'}.",
                 link_path="/app#forms-manage",
                 request=request,
+                conn=conn,
             )
-    if semail and "@" in semail:
-        from .integrations import send_direct_email
-        from .rate_limit import check_public_confirm_email_rate_limit
-        if check_public_confirm_email_rate_limit(semail):
-            send_direct_email(
-                [semail],
-                f"[DocketHall] Confirmation: {f_row[2]}",
-                f"Hello,\n\nThank you for submitting '{f_row[2]}'. Your confirmation ID is #{s_row[0]}.",
-                link_path="/#forms",
-                request=request,
-            )
+        fwd_raw = (f_row[14] or "").strip() if len(f_row) > 14 else ""
+        fwd_recipients = parse_and_validate_forward_emails(fwd_raw, strict=False)
+        if fwd_recipients:
+            from .integrations import send_direct_email
+            from .rate_limit import check_form_forward_email_rate_limit
+            if check_form_forward_email_rate_limit(form_id):
+                lines = [
+                    f"Form: {f_row[2]}",
+                    f"Submission ID: #{s_row[0]}",
+                    f"Submitted By: {sname or 'Anonymous'}" + (f" ({semail})" if semail else ""),
+                    "",
+                    "Responses:",
+                ]
+                for fld in fields:
+                    val = _format_response_value(resp.get(fld["key"], ""))
+                    lines.append(f"- {fld.get('label', fld['key'])}: {val}")
+                send_direct_email(
+                    fwd_recipients,
+                    f"[DocketHall] Form Submission: {f_row[2]} (#{s_row[0]})",
+                    "\n".join(lines),
+                    link_path="/app#forms-manage",
+                    request=request,
+                    conn=conn,
+                )
+        if semail and "@" in semail:
+            from .integrations import send_direct_email
+            from .rate_limit import check_public_confirm_email_rate_limit
+            if check_public_confirm_email_rate_limit(semail):
+                send_direct_email(
+                    [semail],
+                    f"[DocketHall] Confirmation: {f_row[2]}",
+                    f"Hello,\n\nThank you for submitting '{f_row[2]}'. Your confirmation ID is #{s_row[0]}.",
+                    link_path="/#forms",
+                    request=request,
+                    conn=conn,
+                )
+
     return {
         "id": s_row[0],
         "form_id": form_id,
@@ -706,7 +703,7 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
     title = body.title.strip()
     if not title:
         raise HTTPException(status_code=400, detail="Title is required")
-    base_slug = _slugify(body.slug or title)
+    base_slug = slugify(body.slug or title, "form", 60)
     fields = _clean_fields(body.fields)
     closes = _parse_optional_date(body.closes_at)
     with pool.connection() as conn:
@@ -714,7 +711,7 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
         row = None
         for _ in range(5):
             if conn.execute("SELECT 1 FROM city_forms WHERE slug = %s", (slug,)).fetchone():
-                dated = f"{base_slug}-{int(date.today().strftime('%m%d'))}"
+                dated = f"{base_slug}-{int(city_today(conn).strftime('%m%d'))}"
                 slug = dated
                 n = 2
                 while conn.execute("SELECT 1 FROM city_forms WHERE slug = %s", (slug,)).fetchone():
@@ -737,7 +734,7 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
                     ).fetchone()
                 break
             except UniqueViolation:
-                dated = f"{base_slug}-{int(date.today().strftime('%m%d'))}"
+                dated = f"{base_slug}-{int(city_today(conn).strftime('%m%d'))}"
                 slug = f"{dated}-{n}" if "n" in locals() else dated
         if row is None:
             raise HTTPException(status_code=409, detail="Form slug already exists")

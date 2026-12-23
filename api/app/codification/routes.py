@@ -24,7 +24,7 @@ import logging
 import os
 import re
 import threading
-from typing import Callable
+from collections.abc import Callable
 from urllib.parse import urlparse, urlsplit
 import uuid
 
@@ -164,7 +164,7 @@ def _image_alt_warnings(body: str | None) -> list[str]:
     return [f"{len(bad)} image(s) need a real description of what they show. Current text: {shown}"]
 
 
-def _load_tree(conn, published_only: bool, q: str = "") -> list[dict]:
+def _load_tree(conn, published_only: bool, q: str = "") -> list[dict]:  # noqa: C901
     c_where = sql.SQL("WHERE is_published = TRUE ") if published_only else sql.SQL("")
     c_rows = conn.execute(
         sql.SQL(
@@ -333,16 +333,15 @@ _CODE_PAREN_ROMAN_RE = re.compile(r"^\((i{1,3}|iv|vi{0,3}|ix|x)\)\s+", re.IGNORE
 _CODE_BULLET_RE = re.compile(r"^[•\-\*]\s+")
 
 
-def _code_paragraph_indent_level(line: str, state: dict[str, str | int]) -> int:
+def _code_paragraph_indent_level(line: str, state: dict[str, str | int]) -> int:  # noqa: C901
     """Return hanging-indent level (0-3) for municipal code outline paragraphs."""
     # Check multi-character roman numerals before single-letter alpha (e.g. 'ii.' vs 'a.')
     m_roman = _CODE_ROMAN_RE.match(line)
     if m_roman:
         roman_num = m_roman.group(1).lower()
-        if len(roman_num) > 1 or state.get("last_alpha") == "h":
-            if len(roman_num) > 1:
-                state["last_level"] = 2
-                return 2
+        if len(roman_num) > 1:
+            state["last_level"] = 2
+            return 2
         if roman_num == "i" and state.get("last_alpha") != "h" and int(state.get("last_level", 0)) >= 1:
             state["last_level"] = 2
             return 2
@@ -399,7 +398,7 @@ def _split_md_table_row(line: str) -> list[str]:
     return [cell.strip() for cell in trimmed.split("|")]
 
 
-def _render_code_body_html(body_txt: str) -> list[str]:
+def _render_code_body_html(body_txt: str) -> list[str]:  # noqa: C901, PLR0912, PLR0915
     """Render municipal code body text with outline indentation, Markdown tables, and embedded images."""
     out: list[str] = []
     lists = NestedLists(out)  # outline paragraphs; the legal numbering stays as typed
@@ -684,7 +683,7 @@ def _descendants_in_tree_order(conn, section_id: int, include_drafts: bool) -> l
 
 
 @router.get("/sections/{section_id}/pdf")
-def get_section_pdf(section_id: int, request: Request):
+def get_section_pdf(section_id: int, request: Request):  # noqa: C901
     """Section PDF: open to everyone once published, and to code managers while it is a draft."""
     with pool.connection() as conn:
         row = conn.execute(
@@ -798,7 +797,7 @@ def create_chapter(body: ChapterIn, user: dict = Depends(require_permission("cod
                 (prefix, title, body.description.strip(), body.sort_order, body.is_published),
             ).fetchone()
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail=f"Chapter prefix '{prefix}' already exists")
+            raise HTTPException(status_code=409, detail=f"Chapter prefix '{prefix}' already exists") from None
     record_audit(user["username"], "codification.chapter_created", "code_chapters", row[0], f"Created chapter {row[1]}: {row[2]}")
     return {"id": row[0], "code_prefix": row[1], "title": row[2], "description": row[3], "sort_order": row[4], "is_published": bool(row[5])}
 
@@ -827,7 +826,7 @@ def update_chapter(chapter_id: int, body: ChapterPatch, user: dict = Depends(req
                 ),
             ).fetchone()
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail="Chapter prefix already exists")
+            raise HTTPException(status_code=409, detail="Chapter prefix already exists") from None
         if not row:
             raise HTTPException(status_code=404, detail="Chapter not found")
     record_audit(user["username"], "codification.chapter_updated", "code_chapters", row[0], f"Updated chapter {row[1]}: {row[2]}")
@@ -906,7 +905,7 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
     clean_pdf_url = _validate_optional_source_pdf_url(body.source_pdf_url)
     ntype = _norm_node_type(body.node_type)
     from psycopg.errors import ForeignKeyViolation, UniqueViolation
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         _validate_parent_ref(conn, body.chapter_id, None, body.parent_id)
         try:
             row = conn.execute(
@@ -920,24 +919,25 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
                 ),
             ).fetchone()
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail=f"Section number '{sec_num}' already exists in this chapter")
+            raise HTTPException(status_code=409, detail=f"Section number '{sec_num}' already exists in this chapter") from None
         except ForeignKeyViolation:
-            raise HTTPException(status_code=404, detail="Chapter not found")
+            raise HTTPException(status_code=404, detail="Chapter not found") from None
         conn.execute(
             "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, new_body, edited_by) "
             "VALUES (%s, %s, %s, 'Section created', %s, %s)",
             (row[0], body.ordinance_ref.strip(), body.effective_date.strip(), body.body.strip(), user["username"]),
         )
         now_visible = _section_publicly_visible(conn, row[0])
+        if now_visible:
+            notify_topic_subscribers(
+                "codification",
+                f"[DocketHall] City Code Added: § {sec_num} — {title}",
+                f"Municipal Code Section {sec_num} ({title}) has been published.",
+                link_path="/#codification",
+                request=request,
+                conn=conn,
+            )
     record_audit(user["username"], "codification.section_created", "code_sections", row[0], f"Created section {sec_num}: {title}")
-    if now_visible:
-        notify_topic_subscribers(
-            "codification",
-            f"[DocketHall] City Code Added: § {sec_num} — {title}",
-            f"Municipal Code Section {sec_num} ({title}) has been published.",
-            link_path="/#codification",
-            request=request,
-        )
     return {"id": row[0], "section_number": sec_num, "title": title, "parent_id": body.parent_id, "node_type": ntype,
             "is_published": body.is_published, "updated_at": row[1].isoformat(),
             "warnings": _image_alt_warnings(body.body)}
@@ -979,7 +979,7 @@ def _require_unchanged(stored_updated_at, expected: str | None) -> None:
     )
 
 
-def apply_section_update(conn, section_id: int, changes: dict, user: dict) -> dict:
+def apply_section_update(conn, section_id: int, changes: dict, user: dict) -> dict:  # noqa: C901
     """Apply a partial edit to a code section. Shared by the REST route and the AI assistant.
 
     ``changes`` holds only the fields being edited, plus optional ``change_summary`` and
@@ -1053,7 +1053,7 @@ def apply_section_update(conn, section_id: int, changes: dict, user: dict) -> di
     return out
 
 
-def announce_section_update(section: dict, request: Request | None = None) -> None:
+def announce_section_update(section: dict, request: Request | None = None, *, conn=None) -> None:
     """Tell City Code subscribers about an edit residents can see. Call after the edit has committed."""
     if not section.get("announce"):
         return
@@ -1066,6 +1066,7 @@ def announce_section_update(section: dict, request: Request | None = None) -> No
         f"{'has been published' if added else 'was updated'}.",
         link_path="/#codification",
         request=request,
+        conn=conn,
     )
 
 
@@ -1077,14 +1078,14 @@ def update_section(section_id: int, body: SectionPatch, request: Request, user: 
     try:
         with pool.connection() as conn, conn.transaction():
             section = apply_section_update(conn, section_id, changes, user)
+            announce_section_update(section, request, conn=conn)
     except UniqueViolation:
-        raise HTTPException(status_code=409, detail="Section number already exists in this chapter")
+        raise HTTPException(status_code=409, detail="Section number already exists in this chapter") from None
     if section["changed_fields"]:
         record_audit(
             user["username"], "codification.section_updated", "code_sections", section_id,
             f"Updated section {section['section_number']}: {section['title']}",
         )
-    announce_section_update(section, request)
     result = {k: v for k, v in section.items() if k != "announce"}
     result["warnings"] = _image_alt_warnings(result.get("body"))
     return result
@@ -1146,7 +1147,7 @@ async def upload_section_image(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         fname = f"{uuid.uuid4().hex[:12]}.{ext}"
         key = tenant_object_key(f"codification/images/{section_id}/{fname}")
-        with staged_object(_storage(), _bucket(), key, io.BytesIO(cleaned), length=len(cleaned), content_type=mime):
+        with staged_object(_storage(), _bucket(), key, io.BytesIO(cleaned), length=len(cleaned), content_type=mime):  # noqa: SIM117
             with pool.connection() as conn, conn.transaction():
                 if not conn.execute("SELECT 1 FROM code_sections WHERE id = %s FOR SHARE", (section_id,)).fetchone():
                     raise HTTPException(status_code=404, detail="Section not found")

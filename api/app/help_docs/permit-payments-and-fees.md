@@ -1,0 +1,57 @@
+---
+slug: permit-payments-and-fees
+title: Record permit payments, fees and escrow
+category: Permits & Licensing
+audience: staff
+type: howto
+sort_order: 430
+routes: [permits-review]
+---
+
+Keep a permit's ledger right: add charges, record money received, waive or correct fees, and hold or release escrow.
+
+## Who can do this
+
+Staff with the **Review Permits & Manage Permit Catalog** permission.
+
+## Before you start
+
+Have the amount and the check or receipt number. The permit must not be closed, denied, withdrawn or expired. The ledger records money; it does not move it.
+
+## Steps
+
+1. Open [**Permit Review Queue**](/app/permits-review), select **Manage** and open **Fees & Escrow**.
+2. To charge from project value or floor area, fill in the calculator and select **Calculate & Add to Ledger**.
+3. To add one line, choose **Entry Type**, enter a **Description** and an **Amount ($)**, add **Method** and **Ref / Check #**, and select **+ Add Fee / Entry**. The types are:
+   - **Fee Assessed**: a new charge.
+   - **Payment Received**: money taken at the counter or by mail.
+   - **Fee Waiver / Credit**: an amount you forgive.
+   - **Escrow Deposit**: a refundable deposit received.
+   - **Escrow Refund / Release**: a deposit you gave back.
+   - **Payment Refund / Correction**: money you returned, or a payment entered by mistake.
+4. To change an unpaid fee, select **Adjust**, edit it and select **Save**. To forgive it, select **Waive**.
+5. To give the payer proof, select **Download Receipt PDF**.
+
+## What happens next
+
+- The balance updates. A new fee emails the applicant a payment request when the city can take payment and there is a balance.
+- Staff who follow permit activity are told.
+- A payment can issue a fixed-fee permit automatically. See [Set up permit types](set-up-permit-types.md).
+- Issuance stays blocked while escrow is due.
+- Where online card payment is set up, the applicant can pay from the permit and the payment is recorded for you.
+
+## How to undo it
+
+Unpaid fees, waivers and escrow lines can be taken out with **Remove**. A payment cannot be removed: record a **Payment Refund / Correction**. Online card payments cannot be changed here. Recording a refund does not send money back to a card or bank; do that with your payment processor or by check.
+
+## If something goes wrong
+
+- "Refund is more than the $… received": enter no more than was paid.
+- "Cannot modify fee ledger on a closed, denied, withdrawn, or expired permit": the ledger is locked in those statuses.
+- "Cannot modify a paid payment ledger entry. Record a refund to correct it.": use a refund line.
+- The app does not stop an escrow release larger than the deposit held. Check **Escrow Held** first.
+
+## Related
+
+- [Review and issue a permit](review-a-permit.md)
+- [Permit reports and revenue](permit-reports.md)

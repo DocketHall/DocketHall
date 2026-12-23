@@ -40,6 +40,7 @@ from .auth import has_permission, is_demo_mode, require_not_demo_mode, require_p
 from .blog_utils import validate_optional_email
 from .csv_utils import safe_csv_writer
 from .db import pool
+from .money import parse_fee_cents
 from .registry import is_public_card_enabled
 from .tenancy import is_multi_tenant
 from .civic_time import city_today
@@ -267,23 +268,6 @@ def _row_to_account(r) -> dict:
     }
 
 
-_STRICT_MONEY_RE = re.compile(r"^\$?\s*(\d[\d,]*(?:\.\d{1,2})?)$")
-_LEADING_MONEY_RE = re.compile(r"^\$?\s*(\d[\d,]*(?:\.\d{1,2})?)\b")
-
-
-def _parse_money_cents(val: str | None) -> int:
-    raw = str(val or "").strip()
-    if not raw:
-        return 0
-    m = _STRICT_MONEY_RE.match(raw) or _LEADING_MONEY_RE.match(raw)
-    if not m:
-        return 0
-    try:
-        return max(0, int((Decimal(m.group(1).replace(",", "")) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP)))
-    except Exception:
-        return 0
-
-
 def lock_utility_accounts(conn, account_numbers=(), *, bill_id: int | None = None) -> None:
     """Lock these utility accounts, and the account of `bill_id`, before locking any of their bills.
 
@@ -320,8 +304,8 @@ def sync_utility_account_balance(conn, account_number: str) -> float | None:
     ).fetchall()
     total_cents = 0
     for due_str, paid_str in rows:
-        due_c = _parse_money_cents(due_str)
-        paid_c = _parse_money_cents(paid_str)
+        due_c = parse_fee_cents(due_str)
+        paid_c = parse_fee_cents(paid_str)
         total_cents += max(0, due_c - paid_c)
     bal = round(total_cents / 100.0, 2)
     conn.execute(
@@ -357,7 +341,7 @@ def _late_fee_label(settings: dict) -> str:
     return f"{amount} late payment penalty"
 
 
-def calculate_utility_charges(
+def calculate_utility_charges(  # noqa: C901, PLR0912, PLR0915
     settings: dict,
     water_consumption: float,
     sewer_consumption: float | None = None,
@@ -671,7 +655,7 @@ def create_utility_account(body: UtilityAccountIn, user: dict = Depends(_require
                     ),
                 ).fetchone()
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail=f"Account {acct} already exists")
+            raise HTTPException(status_code=409, detail=f"Account {acct} already exists") from None
     record_audit(user["username"], "utilities.create_account", "utility_account", acct, f"Created utility account {acct}")
     return _row_to_account(r)
 
@@ -786,7 +770,7 @@ class GenerateBillIn(BaseModel):
 
 
 @router.post("/generate-bill", status_code=201)
-def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_utilities_staff)):
+def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(_require_utilities_staff)):  # noqa: C901, PLR0915
     try:
         due_date = normalize_date(body.due_date)
     except ValueError as exc:
@@ -1025,7 +1009,7 @@ MAX_UTILITY_CSV_ROWS = 5000
 
 
 @router.post("/import-csv", status_code=201)
-async def import_utility_csv(
+async def import_utility_csv(  # noqa: C901, PLR0915
     file: UploadFile = File(...),
     user: dict = Depends(_require_utilities_staff),
 ):
@@ -1034,7 +1018,7 @@ async def import_utility_csv(
     if len(raw_bytes) > 5 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="CSV file exceeds 5 MB limit")
 
-    def _run_utility_import() -> dict:
+    def _run_utility_import() -> dict:  # noqa: C901, PLR0915
         try:
             text = raw_bytes.decode("utf-8-sig")
         except UnicodeDecodeError:
@@ -1436,7 +1420,7 @@ def _send_letter_to_print_mail_api(
             parts.append(
                 f"--{boundary}\r\n"
                 f'Content-Disposition: form-data; name="{name}"\r\n\r\n'
-                f"{value}\r\n".encode("utf-8")
+                f"{value}\r\n".encode()
             )
 
         _add_field("description", description[:255])
@@ -1450,13 +1434,13 @@ def _send_letter_to_print_mail_api(
         parts.append(
             f"--{boundary}\r\n"
             f'Content-Disposition: form-data; name="file"; filename="{reference_number}.pdf"\r\n'
-            f"Content-Type: application/pdf\r\n\r\n".encode("utf-8")
+            f"Content-Type: application/pdf\r\n\r\n".encode()
             + pdf_bytes
             + b"\r\n"
         )
-        parts.append(f"--{boundary}--\r\n".encode("utf-8"))
+        parts.append(f"--{boundary}--\r\n".encode())
         body_bytes = b"".join(parts)
-        auth_b64 = base64.b64encode(f"{api_key}:".encode("utf-8")).decode("ascii")
+        auth_b64 = base64.b64encode(f"{api_key}:".encode()).decode("ascii")
         req = urllib.request.Request(
             api_url,
             data=body_bytes,
@@ -1627,7 +1611,7 @@ MAX_MAIL_WEBHOOK_BYTES = 1024 * 1024  # 1 MiB
 
 
 @router.post("/mail-webhook")
-async def print_mail_webhook(request: Request):
+async def print_mail_webhook(request: Request):  # noqa: C901, PLR0915
     """Receive delivery/tracking updates from print-and-mail vendors (e.g., Lob)."""
     import hashlib
     import hmac
@@ -1652,16 +1636,13 @@ async def print_mail_webhook(request: Request):
         chunks.append(chunk)
     raw_body = b"".join(chunks)
 
-    def _process_webhook() -> dict:
+    def _process_webhook() -> dict:  # noqa: C901, PLR0912, PLR0915
         with pool.connection() as conn:
             enabled, vendor, _, cfg = _load_print_mail_runtime(conn)
         if not enabled:
             raise HTTPException(status_code=403, detail="Print & Mail integration is disabled")
         tenant_secret = (cfg.get("webhook_secret") or "").strip()
-        if is_multi_tenant():
-            secret = tenant_secret
-        else:
-            secret = tenant_secret or _read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")
+        secret = tenant_secret if is_multi_tenant() else tenant_secret or _read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")
         if not secret:
             raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
@@ -1694,7 +1675,7 @@ async def print_mail_webhook(request: Request):
             if ts and v1_sigs:
                 try:
                     if abs(time.time() - int(ts)) <= 300:
-                        signed_payload = f"{ts}.".encode("utf-8") + raw_body
+                        signed_payload = f"{ts}.".encode() + raw_body
                         expected = hmac.new(secret.encode("utf-8"), signed_payload, hashlib.sha256).hexdigest()
                         verified = any(hmac.compare_digest(v1, expected) for v1 in v1_sigs)
                 except ValueError:
@@ -1712,8 +1693,8 @@ async def print_mail_webhook(request: Request):
 
         try:
             payload = json.loads(raw_body)
-        except Exception:
-            raise HTTPException(status_code=400, detail="Invalid JSON payload")
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="Invalid JSON payload") from exc
         if not isinstance(payload, dict):
             raise HTTPException(status_code=400, detail="Invalid webhook payload")
 
@@ -1815,7 +1796,7 @@ def transfer_utility_account(
                 ),
             ).fetchone()
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail=f"Account {new_acct_num} already exists")
+            raise HTTPException(status_code=409, detail=f"Account {new_acct_num} already exists") from None
     record_audit(
         user["username"],
         "utilities.transfer_account",
@@ -1993,7 +1974,7 @@ def apply_utility_late_fees(
 
     deferred_emails: list[tuple[str, str, str]] = []
     preview: dict | None = {} if dry_run else None
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
         sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
         settings = _row_to_settings(sr)
@@ -2014,10 +1995,10 @@ def apply_utility_late_fees(
             combine=mode == "both",
             preview=preview,
         )
+        for recipient, subject, body_txt in deferred_emails:
+            send_direct_email([recipient], subject, body_txt, link_path="/#pay", request=request, conn=conn)
     if preview is not None:
         return {"dry_run": True, "mode": mode, **preview}
-    for recipient, subject, body_txt in deferred_emails:
-        send_direct_email([recipient], subject, body_txt, link_path="/#pay", request=request)
     return {"applied": applied, "emailed": emailed, "mode": mode, "late_penalty_pct": pct, "late_fee_flat": flat_cents / 100.0}
 
 

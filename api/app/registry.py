@@ -17,7 +17,7 @@
 from dataclasses import dataclass, field
 import logging
 import os
-from typing import Callable
+from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg.types.json import Jsonb

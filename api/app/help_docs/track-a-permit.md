@@ -1,0 +1,49 @@
+---
+slug: track-a-permit
+title: Check on your permit
+category: For residents
+audience: all
+type: howto
+sort_order: 105
+routes: [my-permits]
+---
+
+See where your application stands, read messages from the city and ask questions.
+
+## Who can do this
+
+The person who applied, signed in. Anyone can look up the public status of a permit without signing in.
+
+## Before you start
+
+Know your permit number, if you have more than one application.
+
+## Steps
+
+1. Open [**My Permits**](/app/my-permits).
+2. Find your application and select **Open**.
+3. Read the status near the top. **Overview & Review** shows staff notes and fees.
+4. Select **Status & Messages** to read messages.
+5. To ask a question, type it and select **Send Message**.
+
+Without signing in, go to [Check Permit Status](/permits#permit-status) and search by permit number or property address.
+
+## What happens next
+
+City staff can read your message. You also get email when the status changes, if the city has email set up.
+
+## How to undo it
+
+Nothing to undo. A message cannot be taken back once sent.
+
+## If something goes wrong
+
+- Your permit is not listed: check that you signed in with the account you applied from.
+- "Your permits could not be loaded.": select **Try Again**.
+- You want to withdraw an application you already sent: there is no button for this. Contact City Hall.
+
+## Related
+
+- [Answer a request for changes](answer-a-request-for-changes.md)
+- [Schedule or see an inspection](schedule-an-inspection.md)
+- [Apply for a permit](apply-for-a-permit.md)
