@@ -1,20 +1,20 @@
 # Repository Guidelines for AI Agents
 
-## Required Verification (Run Tests Before Finishing)
+## Testing: GitHub runs it
 
-Before finishing or committing any code change in this repository, you **must** run the full test suites and verify that all checks pass:
+Commit with `git commit --no-verify`, push, and open a pull request. CI runs the lint, type checks, tests and build on every pull request. **Do not run the test suites locally before committing** unless the user asks.
 
-1. **Backend & API test suite (Docker + PostgreSQL):**
-   ```bash
-   ./scripts/test-docker.sh
-   ```
-   This runs every backend test with `pytest` against a real PostgreSQL container. `pytest -m "not db"` is the quick run without a database. Read `tests/README.md` before adding a test.
+After pushing, check the pull request's checks and fix what fails. A branch with no pull request is not tested.
 
-2. **Frontend tests and production build:**
-   ```bash
-   cd web && npm test && npm run build
-   ```
-   This runs the Vitest unit/component suite and verifies that the Vite production bundle compiles cleanly.
+To run tests when asked, or to debug a CI failure:
+
+```bash
+./scripts/test-docker.sh          # every backend test, against a real PostgreSQL container
+pytest -m "not db"                # backend tests that need no database
+cd web && npm test && npm run build
+```
+
+Read `tests/README.md` before adding a test.
 
 ## Key Conventions
 
