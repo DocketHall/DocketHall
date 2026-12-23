@@ -1,0 +1,132 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The answers people sent, for staff: reading, marking and exporting them."""
+import io
+import json
+from typing import Any
+
+from fastapi import HTTPException, Response
+
+from .. import form_queries as queries
+from ..csv_utils import safe_csv_writer
+from ..db import pool
+from ..paging import cut_page
+from ..pdf.ua import esc, kv_table_html, render_pdf_ua
+from ..rows import Cursor, Row
+from .models import SubmissionPatch
+from .questions import answer_text, questions_on
+
+
+def _answers_in(row: Row) -> dict[str, Any]:
+    return dict(row["responses"]) if isinstance(row["responses"], dict) else {}
+
+
+def page_of(form_id: int, response: Response, limit: int, offset: int) -> list[dict]:
+    with pool.connection() as conn:
+        rows = cut_page(response, queries.submissions_page(conn, form_id, limit + 1, offset), limit, offset)
+    return [
+        {
+            "id": r["id"],
+            "form_id": r["form_id"],
+            "submitter_name": r["submitter_name"],
+            "submitter_email": r["submitter_email"],
+            "responses": _answers_in(r),
+            "status": r["status"],
+            "staff_notes": r["staff_notes"],
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        }
+        for r in rows
+    ]
+
+
+def update(sub_id: int, body: SubmissionPatch) -> dict:
+    notes = body.staff_notes.strip() if body.staff_notes is not None else None
+    with pool.connection() as conn:
+        row = queries.update_submission(conn, sub_id, body.status, notes)
+        if not row:
+            raise HTTPException(status_code=404, detail="Submission not found")
+    return {"id": row["id"], "status": row["status"], "staff_notes": row["staff_notes"]}
+
+
+def as_csv(form_id: int) -> tuple[bytes, str, int]:
+    """The answers to a form as a spreadsheet, the form's title, and how many answers there are."""
+    with pool.connection() as conn:
+        form = queries.title_and_fields(conn, form_id)
+        if not form:
+            raise HTTPException(status_code=404, detail="Form not found")
+        rows = queries.submissions_to_export(conn, form_id)
+    questions = [q for q in questions_on(form) if isinstance(q, dict) and q.get("key")]
+    buf = io.StringIO()
+    w = safe_csv_writer(buf)
+    w.writerow(["ID", "Submitted", "Name", "Email", "Status", *[q.get("label", q["key"]) for q in questions]])
+    for r in rows:
+        answers = _answers_in(r)
+        w.writerow([
+            r["id"], r["created_at"].isoformat() if r["created_at"] else "", r["submitter_name"], r["submitter_email"],
+            r["status"], *[answer_text(answers.get(q["key"], "")) for q in questions],
+        ])
+    return buf.getvalue().encode("utf-8"), form["title"], len(rows)
+
+
+def _printed(answer: Any) -> str:
+    if not isinstance(answer, dict):
+        return str(answer or "—")
+    if "answer" in answer:
+        return f"{str(answer.get('answer') or '—').upper()} — {answer.get('explanation') or ''}".strip(" —")
+    return json.dumps(answer)
+
+
+def as_pdf(sub_id: int) -> tuple[bytes, str]:
+    """One answer to print, and the title of its form."""
+    with pool.connection() as conn:
+        row = queries.submission_with_form(conn, sub_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Submission not found")
+    answers = _answers_in(row)
+    labels = {q["key"]: q.get("label") or q["key"] for q in questions_on(row) if isinstance(q, dict) and q.get("key")}
+    meta_rows = [
+        ("Submitter", row["submitter_name"] or "Anonymous"),
+        ("Email", row["submitter_email"] or "—"),
+        ("Submitted At", row["created_at"].isoformat() if row["created_at"] else "—"),
+    ]
+    # Questions in the order of the form, then answers to those it no longer has.
+    ordered_keys = [k for k in labels if k in answers] + [k for k in answers if k not in labels]
+    response_rows = [(str(labels.get(k, k.replace("_", " ").title())), _printed(answers[k])) for k in ordered_keys]
+    body = (
+        f"<h1>{esc(row['title'])}</h1>"
+        f'<p class="meta">Submission #{sub_id} · Status: <strong>{esc(row['status'])}</strong></p>'
+        f"{kv_table_html(meta_rows, caption='Submission Details')}"
+        "<h2>Submitted Responses</h2>"
+        f"{kv_table_html(response_rows) if response_rows else '<p>No responses recorded.</p>'}"
+    )
+    return render_pdf_ua(f"{row['title']} — Submission #{sub_id}", body), row["title"]
+
+
+def form_submission_items(cur: Cursor) -> list[dict]:
+    """Unreviewed form submissions, for the notification bell."""
+    return [
+        {
+            "key": f"form-sub-{r['id']}",
+            "category": "forms",
+            "badge": "Form Submission",
+            "severity": "action",
+            "title": r["title"],
+            "detail": f"Submitted by {(r['submitter_name'] or '').strip() or (r['submitter_email'] or '').strip() or 'resident'} — ready for review.",
+            "route": f"#forms-manage/{r['form_id']}/submissions",
+            "created_at": r["created_at"].isoformat() if r["created_at"] else "",
+        }
+        for r in queries.new_submissions(cur)
+    ]

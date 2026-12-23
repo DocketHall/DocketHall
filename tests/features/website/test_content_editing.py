@@ -161,8 +161,8 @@ def test_poll_results_name_their_questions(admin_client, anon_client):
 
 
 def test_poll_answers_are_counted_by_the_database(admin_client, anon_client):
-    from app import forms
     from app.db import pool
+    from app.forms.polls import poll_results
 
     form = _form(admin_client)
     for answer in ["North"] * 3 + ["South"]:
@@ -183,7 +183,7 @@ def test_poll_answers_are_counted_by_the_database(admin_client, anon_client):
             "INSERT INTO city_form_submissions (form_id, responses) VALUES (%s, '{\"q1\": \"Elsewhere\"}'), (%s, '[]')",
             (form["id"], form["id"]),
         )
-        out = forms._compute_poll_results(Watched(conn), form["id"], form["fields"])
+        out = poll_results(Watched(conn), form["id"], form["fields"])
     assert (out["total_votes"], out["tallies"]) == (6, {"q1": {"North": 3, "South": 1}})
     assert len(fetched) == 4  # the total, and one row for each different answer
 
@@ -194,9 +194,9 @@ def test_form_closing_date_follows_the_city_and_can_be_cleared(admin_client, ano
     def listed():
         return any(f["id"] == form["id"] for f in anon_client.get("/api/forms/public").json())
 
-    with patch("app.forms.city_today", return_value=date(2030, 1, 10)):
+    with patch("app.forms.definitions.city_today", return_value=date(2030, 1, 10)):
         assert listed()
-    with patch("app.forms.city_today", return_value=date(2030, 1, 11)):
+    with patch("app.forms.definitions.city_today", return_value=date(2030, 1, 11)):
         assert not listed()
         assert anon_client.post(f"/api/forms/public/{form['id']}/submit", json={"responses": {}}).status_code == 404
     url = f"/api/forms/{form['id']}"
