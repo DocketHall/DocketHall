@@ -21,21 +21,21 @@ export function QueueStats({ stats }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
       <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
-        <div className="muted" style={{ fontSize: 12 }}>Total Complaints</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Total Complaints</div>
         <div style={{ fontSize: '1.35rem', fontWeight: 700 }}>{stats.total}</div>
       </div>
       <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
-        <div className="muted" style={{ fontSize: 12 }}>Open Cases</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Open Cases</div>
         <div style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--cd-blue-600)' }}>{stats.open_count}</div>
       </div>
       <div className="card" style={{ margin: 0, padding: '.75rem 1rem', borderColor: stats.overdue_nov_count > 0 ? 'var(--cd-red-300)' : undefined }}>
-        <div className="muted" style={{ fontSize: 12 }}>Overdue NOV Deadlines</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Overdue NOV Deadlines</div>
         <div style={{ fontSize: '1.35rem', fontWeight: 700, color: stats.overdue_nov_count > 0 ? 'var(--cd-red-600)' : undefined }}>
           {stats.overdue_nov_count}
         </div>
       </div>
       <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
-        <div className="muted" style={{ fontSize: 12 }}>Avg. Resolution</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Avg. Resolution</div>
         <div style={{ fontSize: '1.35rem', fontWeight: 700 }}>
           {stats.avg_resolution_days != null ? `${stats.avg_resolution_days}d` : '—'}
         </div>

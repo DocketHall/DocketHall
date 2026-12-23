@@ -28,7 +28,7 @@ export default function NewRecordFields({ newForm, setNewForm }) {
       }}
     >
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>Document #</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Document #</div>
         <input
           className="input"
           name="doc_number"
@@ -38,7 +38,7 @@ export default function NewRecordFields({ newForm, setNewForm }) {
         />
       </label>
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>Category</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Category</div>
         <select
           className="input"
           name="category"
@@ -51,7 +51,7 @@ export default function NewRecordFields({ newForm, setNewForm }) {
         </select>
       </label>
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>Status</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Status</div>
         <select
           className="input"
           name="status"
@@ -64,7 +64,7 @@ export default function NewRecordFields({ newForm, setNewForm }) {
         </select>
       </label>
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>Title (required)</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Title (required)</div>
         <input
           className="input"
           required
@@ -75,7 +75,7 @@ export default function NewRecordFields({ newForm, setNewForm }) {
         />
       </label>
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>Counterparty / Vendor</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Counterparty / Vendor</div>
         <input
           className="input"
           name="counterparty"
@@ -85,7 +85,7 @@ export default function NewRecordFields({ newForm, setNewForm }) {
         />
       </label>
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>Effective Date</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Effective Date</div>
         <input
           type="date"
           className="input"
@@ -95,7 +95,7 @@ export default function NewRecordFields({ newForm, setNewForm }) {
         />
       </label>
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>Expiration Date</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Expiration Date</div>
         <input
           type="date"
           className="input"
@@ -105,7 +105,7 @@ export default function NewRecordFields({ newForm, setNewForm }) {
         />
       </label>
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>Renewal Notice (days)</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Renewal Notice (days)</div>
         <input
           type="number"
           min="0"
@@ -118,7 +118,7 @@ export default function NewRecordFields({ newForm, setNewForm }) {
         />
       </label>
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>Tags</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Tags</div>
         <input
           className="input"
           name="tags"

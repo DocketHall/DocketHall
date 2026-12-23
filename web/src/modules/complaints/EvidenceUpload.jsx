@@ -25,8 +25,8 @@ const EVIDENCE_NOTICE = 'City staff review attachments before anyone else can se
 export function EvidencePrivacy({ id, confidential, onChange }) {
   return (
     <div style={{ display: 'grid', gap: 4, marginTop: 4 }}>
-      <div id={id} className="muted" style={{ fontSize: 12 }}>{EVIDENCE_NOTICE}</div>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
+      <div id={id} className="muted" style={{ fontSize: '.75rem' }}>{EVIDENCE_NOTICE}</div>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '.8125rem' }}>
         <input
           type="checkbox"
           style={{ width: 'auto', flexShrink: 0 }}
@@ -73,7 +73,7 @@ export function AttachmentRetry({ complaint, failed, busy, onRetry, onReplace, o
         </ul>
       </div>
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>Choose different files (optional)</div>
+        <div className="muted" style={{ fontSize: '.75rem' }}>Choose different files (optional)</div>
         <input type="file" multiple aria-disabled={busy || undefined} onClick={(e) => { if (busy) e.preventDefault(); }} onChange={(e) => onReplace(Array.from(e.target.files || []))} />
       </label>
       <div className="actions">

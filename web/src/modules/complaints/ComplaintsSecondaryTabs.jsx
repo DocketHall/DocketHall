@@ -55,9 +55,9 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
               <tbody>
                 {woList.map((wo) => (
                   <tr key={wo.id} style={{ borderBottom: '1px solid var(--cd-gray-100)' }}>
-                    <td style={{ padding: 6 }}><strong>{wo.work_order_number}</strong><div className="muted" style={{ fontSize: 11 }}>{wo.priority}</div></td>
-                    <td style={{ padding: 6 }}>{wo.category}{wo.asset_id && <div className="muted" style={{ fontSize: 11 }}>Asset: {wo.asset_id}</div>}</td>
-                    <td style={{ padding: 6 }}><strong>{wo.location || '—'}</strong><div className="muted" style={{ fontSize: 11 }}>{wo.description}</div></td>
+                    <td style={{ padding: 6 }}><strong>{wo.work_order_number}</strong><div className="muted" style={{ fontSize: '.6875rem' }}>{wo.priority}</div></td>
+                    <td style={{ padding: 6 }}>{wo.category}{wo.asset_id && <div className="muted" style={{ fontSize: '.6875rem' }}>Asset: {wo.asset_id}</div>}</td>
+                    <td style={{ padding: 6 }}><strong>{wo.location || '—'}</strong><div className="muted" style={{ fontSize: '.6875rem' }}>{wo.description}</div></td>
                     <td style={{ padding: 6 }}>{wo.assigned_crew || 'Unassigned'}</td>
                     <td style={{ padding: 6 }}>
                       <select
@@ -187,7 +187,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
           <h2 style={{ margin: 0 }}>Log Oral, Anonymous, or Written Complaint</h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 10 }}>
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Intake Channel</div>
+              <div className="muted" style={{ fontSize: '.75rem' }}>Intake Channel</div>
               <select
                 className="input"
                 data-field="intake_channel"
@@ -200,7 +200,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
               </select>
             </label>
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Complainant Name (Confidential)</div>
+              <div className="muted" style={{ fontSize: '.75rem' }}>Complainant Name (Confidential)</div>
               <input
                 className="input"
                 data-field="complainant_name"
@@ -209,7 +209,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
               />
             </label>
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Complainant Phone (Confidential)</div>
+              <div className="muted" style={{ fontSize: '.75rem' }}>Complainant Phone (Confidential)</div>
               <input
                 className="input"
                 data-field="complainant_phone"
@@ -218,7 +218,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
               />
             </label>
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Property / Location</div>
+              <div className="muted" style={{ fontSize: '.75rem' }}>Property / Location</div>
               <input
                 className="input"
                 data-field="subject_property_address"
@@ -227,7 +227,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
               />
             </label>
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Ordinance Section</div>
+              <div className="muted" style={{ fontSize: '.75rem' }}>Ordinance Section</div>
               <input
                 className="input"
                 list="staff-ordinance-presets"
@@ -241,7 +241,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
             </label>
           </div>
           <label>
-            <div className="muted" style={{ fontSize: 12 }}>Conduct Description (required)</div>
+            <div className="muted" style={{ fontSize: '.75rem' }}>Conduct Description (required)</div>
             <textarea
               className="input"
               rows={3}

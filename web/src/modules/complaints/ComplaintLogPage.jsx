@@ -195,7 +195,7 @@ export default function ComplaintLogPage({ initialId = null }) {
             </div>
             <div><ComplaintStatusBadge status={selected.status} /></div>
 
-            <div style={{ display: 'grid', gap: 6, fontSize: 14 }}>
+            <div style={{ display: 'grid', gap: 6, fontSize: '.875rem' }}>
               <div><strong>Property / Location:</strong> {selected.subject_property_address || '—'}</div>
               <div><strong>Person(s) Involved:</strong> {selected.subject_person_name || '—'}</div>
               <div><strong>Ordinance:</strong> {selected.ordinance_section || '—'}</div>
@@ -204,13 +204,13 @@ export default function ComplaintLogPage({ initialId = null }) {
             </div>
 
             <div>
-              <div className="muted" style={{ fontSize: 12 }}>Conduct Complained About</div>
+              <div className="muted" style={{ fontSize: '.75rem' }}>Conduct Complained About</div>
               <div style={{ whiteSpace: 'pre-wrap' }}>{selected.conduct_description}</div>
             </div>
 
             {selected.investigation_report && (
               <div style={{ borderTop: '1px solid var(--cd-gray-200)', paddingTop: 10 }}>
-                <div className="muted" style={{ fontSize: 12 }}>
+                <div className="muted" style={{ fontSize: '.75rem' }}>
                   Written Investigation Report
                 </div>
                 <div style={{ whiteSpace: 'pre-wrap' }}>{selected.investigation_report}</div>
@@ -224,7 +224,7 @@ export default function ComplaintLogPage({ initialId = null }) {
                   border: '1px solid var(--cd-red-200)',
                   borderRadius: 6,
                   padding: 10,
-                  fontSize: 13,
+                  fontSize: '.8125rem',
                 }}
               >
                 <strong>Notice of Violation</strong>
@@ -244,7 +244,7 @@ export default function ComplaintLogPage({ initialId = null }) {
                   border: '1px solid var(--cd-green-200)',
                   borderRadius: 6,
                   padding: 10,
-                  fontSize: 13,
+                  fontSize: '.8125rem',
                 }}
               >
                 <strong>Final Resolution</strong>
@@ -254,7 +254,7 @@ export default function ComplaintLogPage({ initialId = null }) {
 
             {(selected.documents || []).length > 0 && (
               <div style={{ borderTop: '1px solid var(--cd-gray-200)', paddingTop: 10 }}>
-                <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>
+                <div className="muted" style={{ fontSize: '.75rem', marginBottom: 6 }}>
                   Public Documents
                 </div>
                 <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 4 }}>
@@ -267,7 +267,7 @@ export default function ComplaintLogPage({ initialId = null }) {
                       >
                         {d.filename}
                       <span className="sr-only"> (opens in new tab)</span></a>{' '}
-                      <span className="muted" style={{ fontSize: 12 }}>
+                      <span className="muted" style={{ fontSize: '.75rem' }}>
                         ({d.doc_category}, {formatSize(d.size_bytes)})
                       </span>
                     </li>

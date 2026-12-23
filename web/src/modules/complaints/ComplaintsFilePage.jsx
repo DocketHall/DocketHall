@@ -150,7 +150,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
           <div ref={outcomeRef} tabIndex={-1}>
             <strong>Complaint Filed:</strong> {submittedRec.complaint_number}
           </div>
-          <div className="muted" style={{ fontSize: 14 }}>
+          <div className="muted" style={{ fontSize: '.875rem' }}>
             Your complaint has been logged for staff review.
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -237,7 +237,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
               }}
             >
               <label>
-                <div className="muted" style={{ fontSize: 12 }}>Your Name (Private)</div>
+                <div className="muted" style={{ fontSize: '.75rem' }}>Your Name (Private)</div>
                 <input
                   className="input"
                   autoComplete="name"
@@ -248,7 +248,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
                 />
               </label>
               <label>
-                <div className="muted" style={{ fontSize: 12 }}>Email (Private)</div>
+                <div className="muted" style={{ fontSize: '.75rem' }}>Email (Private)</div>
                 <input
                   type="email"
                   autoComplete="email"
@@ -260,7 +260,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
                 />
               </label>
               <label>
-                <div className="muted" style={{ fontSize: 12 }}>Phone (Private)</div>
+                <div className="muted" style={{ fontSize: '.75rem' }}>Phone (Private)</div>
                 <input
                   type="tel"
                   autoComplete="tel"
@@ -272,7 +272,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
                 />
               </label>
               <label>
-                <div className="muted" style={{ fontSize: 12 }}>Your Address (Private)</div>
+                <div className="muted" style={{ fontSize: '.75rem' }}>Your Address (Private)</div>
                 <input
                   className="input"
                   autoComplete="street-address"
@@ -295,7 +295,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
           }}
         >
           <label>
-            <div className="muted" style={{ fontSize: 12 }}>Property / Location Involved</div>
+            <div className="muted" style={{ fontSize: '.75rem' }}>Property / Location Involved</div>
             <input
               className="input"
               data-field="subject_property_address"
@@ -305,7 +305,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
             />
           </label>
           <label>
-            <div className="muted" style={{ fontSize: 12 }}>Person(s) Involved (if known)</div>
+            <div className="muted" style={{ fontSize: '.75rem' }}>Person(s) Involved (if known)</div>
             <input
               className="input"
               data-field="subject_person_name"
@@ -315,7 +315,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
             />
           </label>
           <label>
-            <div className="muted" style={{ fontSize: 12 }}>Ordinance Provision (if known)</div>
+            <div className="muted" style={{ fontSize: '.75rem' }}>Ordinance Provision (if known)</div>
             <input
               className="input"
               list="ordinance-presets"
@@ -331,7 +331,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
             </datalist>
           </label>
           <label>
-            <div className="muted" style={{ fontSize: 12 }}>Date Observed</div>
+            <div className="muted" style={{ fontSize: '.75rem' }}>Date Observed</div>
             <input
               type="date"
               className="input"
@@ -343,7 +343,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
         </div>
 
         <label style={{ display: 'block', width: '100%' }}>
-          <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>Specific Conduct Complained About (required)</div>
+          <div className="muted" style={{ fontSize: '.75rem', marginBottom: 4 }}>Specific Conduct Complained About (required)</div>
           <textarea
             className="input"
             rows={8}
@@ -357,7 +357,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
         </label>
 
         <label>
-          <div className="muted" style={{ fontSize: 12 }}>Supporting Photos or Documents (optional)</div>
+          <div className="muted" style={{ fontSize: '.75rem' }}>Supporting Photos or Documents (optional)</div>
           <input
             key={fileInputKey}
             type="file"
@@ -366,7 +366,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
             onChange={(e) => setFiles(Array.from(e.target.files || []))}
           />
           {files.length > 0 && (
-            <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+            <div className="muted" style={{ fontSize: '.75rem', marginTop: 4 }}>
               {files.length} file(s) selected
             </div>
           )}
