@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from security_guard import read_nginx_config
 from app import docs, main  # noqa: F401  (importing the app registers every module)
 from app.registry import get_all_registered_modules
 
@@ -73,7 +74,7 @@ def test_links_between_guides_lead_somewhere():
 
 
 def test_links_into_the_app_lead_to_a_real_page():
-    nginx = (ROOT / "web/nginx.conf").read_text(encoding="utf-8")
+    nginx = read_nginx_config("web/nginx.conf")
     public = set(re.search(r"location ~ \^/\(([a-z|]+)\)\(/\.\*\)", nginx)[1].split("|")) | {"code"}
     screens = _screens()
     for guide in GUIDES.values():

@@ -27,6 +27,8 @@ from pathlib import Path
 
 import check_action_pins
 
+from security_guard import read_nginx_config
+
 from tests.support.paths import REPO
 
 ROOT = REPO
@@ -157,7 +159,7 @@ esac
         self.assertIn("\n.*_initial-admin-password\n", read(ROOT / ".gitignore"))
 
     def test_demo_fallback_location_sends_security_headers(self) -> None:
-        block = read(ROOT / "web" / "nginx.demo.conf").split("    location / {", 1)[1].split("}", 1)[0]
+        block = read_nginx_config("web/nginx.demo.conf").split("    location / {", 1)[1].split("}", 1)[0]
         self.assertIn("include /etc/nginx/security_headers.conf;", block)
 
     def test_docs_do_not_pipe_a_download_into_a_shell(self) -> None:
