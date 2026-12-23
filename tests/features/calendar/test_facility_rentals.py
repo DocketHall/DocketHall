@@ -1,0 +1,275 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+"""Reserving a facility: what is refused, what it costs, who is told, and what staff do with a request."""
+
+import json
+from datetime import date, timedelta
+
+import pytest
+
+from tests.support.outbox import mail_settings
+from tests.support.payments import make_reservation, ok, sql
+
+URL = "/api/calendar"
+PUBLIC = f"{URL}/reservations/public"
+
+
+def day(days=30):
+    return (date.today() + timedelta(days=days)).isoformat()
+
+
+@pytest.fixture()
+def hall(admin_client):
+    return ok(admin_client.post(f"{URL}/facilities", json={
+        "name": "Hall", "daily_fee": "$100.00", "hourly_fee": "$25.00", "deposit_amount": "$50.00"}), 201)["id"]
+
+
+def ask(client, hall, **fields):
+    return client.post(PUBLIC, json={
+        "facility_id": hall, "event_date": day(), "requester_name": "Pat", "requester_phone": "555-0100", **fields})
+
+
+def refusal(res):
+    detail = res.json()["detail"]
+    return res.status_code, detail[0]["msg"] if isinstance(detail, list) else detail
+
+
+def change(admin, made, **fields):
+    return admin.patch(f"{URL}/reservations/{made['id']}", json=fields)
+
+
+@pytest.fixture()
+def mail():
+    """Turns outgoing mail on, with the office told of requests. Returns the (address, subject, body) of what waits to be sent."""
+    from app.crypto import decrypt_secret
+    from app.db import pool
+
+    mail_settings()
+    sql("INSERT INTO core_integrations (provider, enabled, config) VALUES ('email_routing', TRUE, %s::jsonb)",
+        json.dumps({"calendar_reservation_requested": {"extra_emails": "office@example.com"}}))
+
+    def waiting():
+        with pool.connection() as conn:
+            found = conn.execute("SELECT payload FROM core_outbox WHERE kind = 'email' ORDER BY id").fetchall()
+        return [(m["to"][0], m["subject"], m["body"]) for m in (json.loads(decrypt_secret(r["payload"])) for r in found)]
+
+    return waiting
+
+
+# ------------------------------------------------------------------ asking
+
+
+@pytest.mark.parametrize(("fields", "message"), [
+    ({"requester_name": " "}, "Your name is required"),
+    ({"requester_phone": " "}, "Please provide an email address or phone number"),
+    ({"event_date": "soon"}, "Reservation date must be YYYY-MM-DD"),
+    ({"event_date": day(-3)}, "Reservation date cannot be in the past"),
+    ({"event_date": day(400)}, "Reservations cannot be requested more than 365 days in advance"),
+    ({"rental_mode": "hourly", "start_time": "10:00"}, "Start time and end time are required for hourly rentals"),
+    ({"rental_mode": "hourly", "start_time": "ten", "end_time": "12:00"}, "Start time must be HH:MM"),
+    ({"rental_mode": "hourly", "start_time": "10:00", "end_time": "25:00"}, "End time must be a valid 24-hour time"),
+    ({"rental_mode": "hourly", "start_time": "12:00", "end_time": "12:00"}, "End time must be after start time"),
+    ({"facility_id": 999999}, "Selected facility is not available for reservation"),
+])
+def test_what_is_refused(anon_client, hall, fields, message):
+    assert refusal(ask(anon_client, hall, **fields)) == (400, message)
+    assert sql("SELECT count(*) FROM facility_reservations") == (0,)
+
+
+def test_the_fields_that_are_wrong_are_named(anon_client, hall):
+    res = ask(anon_client, hall, rental_mode="hourly", start_time="10:00")
+    assert [d["loc"] for d in res.json()["detail"]] == [["body", "end_time"]]
+
+
+def test_a_facility_must_be_open_and_rent_by_the_hour(admin_client, anon_client, hall):
+    ok(admin_client.patch(f"{URL}/facilities/{hall}", json={"hourly_fee": ""}))
+    hourly = {"rental_mode": "hourly", "start_time": "10:00", "end_time": "12:00"}
+    assert refusal(ask(anon_client, hall, **hourly)) == (400, "Hall only supports full-day rentals")
+    ok(admin_client.patch(f"{URL}/facilities/{hall}", json={"is_active": False}))
+    assert refusal(ask(anon_client, hall)) == (400, "Selected facility is not available for reservation")
+
+
+def test_what_it_costs(anon_client, hall):
+    whole = ok(ask(anon_client, hall, start_time="10:00", end_time="11:00"), 201)
+    assert (whole["fee_amount"], whole["start_time"], whole["end_time"]) == ("$100.00 + $50.00 deposit", "", "")
+    hourly = ok(ask(anon_client, hall, rental_mode="hourly", start_time="9:00", end_time="11:30"), 201)
+    assert (hourly["fee_amount"], hourly["start_time"], hourly["end_time"]) == ("$62.50 + $50.00 deposit", "09:00", "11:30")
+
+
+def test_hours_may_touch_but_not_overlap(admin_client, anon_client, hall):
+    hours = lambda start, end: {"rental_mode": "hourly", "start_time": start, "end_time": end}  # noqa: E731
+    ok(ask(admin_client, hall, **hours("10:00", "12:00")), 201)
+    ok(ask(anon_client, hall, **hours("12:00", "13:00")), 201)
+    assert refusal(ask(anon_client, hall, **hours("11:00", "13:00"))) == (
+        409, f"Hall is already reserved from 10:00 to 12:00 on {day()}")
+    assert refusal(ask(anon_client, hall)) == (409, f"Hall already has a conflicting reservation on {day()}")
+
+
+def test_only_so_many_requests_may_wait(admin_client, anon_client, hall):
+    for n in range(3):
+        ok(ask(anon_client, hall, event_date=day(n + 1)), 201)
+    assert refusal(ask(anon_client, hall)) == (429, "You already have the maximum number of pending reservation requests")
+    sql("INSERT INTO facility_reservations (facility_id, reservation_number, event_date, requester_name, status) "
+        "SELECT %s, 'RES-' || n, CURRENT_DATE + n, 'Kim', 'pending' FROM generate_series(100, 124) n", hall)
+    assert refusal(ask(anon_client, hall, requester_phone="555-0199")) == (
+        429, "Too many pending reservation requests for this facility; please try again later")
+
+
+# ------------------------------------------------------------------ mail
+
+
+def test_the_mail_about_a_request_that_must_be_confirmed(anon_client, hall, mail, monkeypatch):
+    monkeypatch.setenv("APP_BASE_URL", "https://city.example")
+    made = ok(ask(anon_client, hall, requester_email="pat@example.com"), 201)
+    ((to, subject, body),) = mail()
+    number = made["reservation_number"]
+    assert (to, subject) == ("pat@example.com", f"[DocketHall] Confirm Your Reservation Request: {number}")
+    assert body.startswith(f"Someone used this address to ask to reserve Hall on {day()} (Full Day / 24hrs) (Fee: $100.00 + $50.00 deposit).\n\n")
+    link = body.split("press Confirm: ")[1].split()[0]
+    assert link.startswith("https://city.example/api/calendar/reservations/public/confirm?token=")
+
+    path = link.removeprefix("https://city.example")
+    page = anon_client.get(path)
+    assert f"Send your request to reserve Hall on {day()} (Full Day / 24hrs)" in page.text
+    done = anon_client.post(path)
+    assert f"Your reservation number is {number}." in done.text
+    _, (office, told, detail), (requester, received, _) = mail()
+    assert (office, told) == ("office@example.com", f"[DocketHall] New Facility Reservation Request {number}: Hall")
+    assert "have not been verified" not in detail
+    assert (requester, received) == ("pat@example.com", f"[DocketHall] Reservation Request Received: {number}")
+    again = anon_client.post(path)
+    assert again.status_code == 404 and "Confirmation Link Invalid" in again.text
+
+
+def test_a_request_is_not_confirmed_once_the_facility_closes(admin_client, anon_client, hall, mail, monkeypatch):
+    monkeypatch.setenv("APP_BASE_URL", "https://city.example")
+    ok(ask(anon_client, hall, requester_email="pat@example.com"), 201)
+    path = mail()[0][2].split("https://city.example")[1].split()[0]
+    ok(admin_client.patch(f"{URL}/facilities/{hall}", json={"is_active": False}))
+    res = anon_client.post(path)
+    assert res.status_code == 409
+    assert "Request Not Sent" in res.text and "Hall is no longer available on that date." in res.text
+
+
+def test_the_office_is_told_when_nobody_checked_the_contact(anon_client, hall, mail):
+    hours = {"rental_mode": "hourly", "start_time": "10:00", "end_time": "12:00"}
+    made = ok(ask(anon_client, hall, **hours), 201)
+    ((to, _, body),) = mail()
+    assert to == "office@example.com"
+    assert body.startswith(f"Pat requested to reserve Hall on {day()} (10:00–12:00) (Fee: {made['fee_amount']}).")
+    assert "contact details have not been verified, so this request does not hold the date" in body
+
+
+def test_the_requester_is_told_of_a_new_status_once(admin_client, mail):
+    made = make_reservation(status="pending")
+    ok(change(admin_client, made, status="approved", staff_notes=" Bring the key back "))
+    ok(change(admin_client, made, status="approved"))
+    ok(change(admin_client, made, payment_status="waived"))
+    ((to, subject, body),) = mail()
+    assert (to, subject) == ("pat@example.com", f"[DocketHall] Reservation {made['number']} Approved")
+    assert f"Your reservation ({made['number']}) for Hall on {date.today()} has been marked 'approved'." in body
+    assert "Fee: $80.00 (unpaid)\nNote: Bring the key back" in body
+    assert "To see whether you can pay online" in body
+    assert "/reserve/facility-" in body
+
+
+# ------------------------------------------------------------------ staff
+
+
+def test_two_approved_bookings_cannot_share_a_day(admin_client, hall):
+    first = ok(ask(admin_client, hall), 201)
+    sql("INSERT INTO facility_reservations (facility_id, facility_name, reservation_number, event_date, requester_name, status) "
+        "VALUES (%s, 'Hall', 'RES-2', %s, 'Kim', 'approved')", hall, day())
+    assert refusal(change(admin_client, first, status="approved")) == (
+        409, f"Cannot approve: Hall already has a conflicting reservation (RES-2) on {day()}")
+
+
+def test_what_staff_save_on_a_reservation(admin_client):
+    made = make_reservation(fee="see the clerk")
+    kept = ok(change(admin_client, made, fee_amount="see the clerk", staff_notes=" Paid cash "))
+    assert (kept["staff_notes"], kept["reviewed_by"], kept["status"]) == ("Paid cash", "admin", "approved")
+    assert change(admin_client, made, fee_amount="lots").status_code == 400
+    assert ok(change(admin_client, made, fee_amount=" $5.00 "))["fee_amount"] == "$5.00"
+    missing = {"id": 999999}
+    assert refusal(change(admin_client, missing, status="approved")) == (404, "Reservation not found")
+    assert refusal(change(admin_client, missing, status="declined")) == (404, "Reservation not found")
+    assert refusal(admin_client.delete(f"{URL}/reservations/999999")) == (404, "Reservation not found")
+
+
+def test_the_list_of_reservations(admin_client):
+    made = {status: make_reservation(status=status)["id"] for status in ("approved", "pending", "unconfirmed")}
+    sql("UPDATE facility_reservations SET confirm_expires_at = now() + interval '1 hour' WHERE status = 'unconfirmed'")
+
+    def listed(**params):
+        return [r["id"] for r in ok(admin_client.get(f"{URL}/reservations", params=params))]
+
+    assert listed() == listed(status="all") == [made["pending"], made["approved"]]
+    assert listed(limit=1, offset=1) == [made["approved"]]
+    assert listed(status="approved") == [made["approved"]]
+    assert listed(status="unconfirmed") == [made["unconfirmed"]]
+    sql("UPDATE facility_reservations SET confirm_expires_at = now() - interval '1 hour' WHERE status = 'unconfirmed'")
+    assert listed(status="unconfirmed") == []
+
+
+def test_looking_up_a_number(anon_client):
+    made = make_reservation()
+    found = ok(anon_client.get(f"{URL}/reservations/public-lookup", params={"reservation_number": f" {made['number'].lower()} "}))
+    assert found == {
+        "id": made["id"], "reservation_number": made["number"], "facility_name": "Hall", "event_date": date.today().isoformat(),
+        "rental_mode": "full_day", "start_time": "", "end_time": "", "event_title": "", "fee_amount": "$80.00",
+        "payment_status": "unpaid", "status": "approved"}
+    lookup = lambda number: refusal(anon_client.get(f"{URL}/reservations/public-lookup", params={"reservation_number": number}))  # noqa: E731
+    assert lookup(" ") == (400, "Reservation number is required")
+    assert lookup("RES-0") == (404, "Reservation not found")
+
+
+def test_facilities_staff_keep(admin_client, anon_client):
+    made = ok(admin_client.post(f"{URL}/facilities", json={"name": " Hall ", "daily_fee": " ", "rules": " Quiet ", "sort_order": 5}), 201)
+    assert (made["name"], made["daily_fee"], made["rules"], made["is_active"]) == ("Hall", "$0.00", "Quiet", True)
+    first = ok(admin_client.post(f"{URL}/facilities", json={"name": "Annex", "is_active": False}), 201)
+    url = f"{URL}/facilities/{made['id']}"
+    changed = ok(admin_client.patch(url, json={"capacity": " 40 ", "daily_fee": "$20.00"}))
+    assert changed == {**made, "capacity": "40", "daily_fee": "$20.00"}
+    assert [f["id"] for f in ok(admin_client.get(f"{URL}/facilities"))] == [first["id"], made["id"]]
+    assert [f["id"] for f in ok(anon_client.get(f"{URL}/facilities/public"))["facilities"]] == [made["id"]]
+
+    refused = [
+        admin_client.post(f"{URL}/facilities", json={"name": " "}),
+        admin_client.post(f"{URL}/facilities", json={"name": "Hall"}),
+        admin_client.patch(url, json={"name": " "}),
+        admin_client.patch(url, json={"name": "Annex"}),
+        admin_client.patch(f"{URL}/facilities/999999", json={"name": "Barn"}),
+        admin_client.delete(f"{URL}/facilities/999999"),
+    ]
+    assert [refusal(r) for r in refused] == [
+        (400, "Facility name is required"), (409, "Facility 'Hall' already exists"), (400, "Facility name cannot be empty"),
+        (409, "A facility with that name already exists"), (404, "Facility not found"), (404, "Facility not found")]
+
+
+def test_a_facility_with_a_paid_reservation_stays(admin_client):
+    made = make_reservation(payment_status="paid")
+    hall = sql("SELECT facility_id FROM facility_reservations WHERE id = %s", made["id"])[0]
+    assert refusal(admin_client.delete(f"{URL}/facilities/{hall}")) == (
+        409, "Cannot delete a facility with paid reservations; deactivate it instead")
+
+
+def test_the_bell_shows_requests_that_wait(admin_client):
+    made = make_reservation(status="pending")
+    make_reservation(status="approved")
+    items = [i for i in ok(admin_client.get("/api/notifications/pending"))["items"] if i["key"].startswith("reservation-")]
+    assert [(i["key"], i["title"], i["detail"], i["route"]) for i in items] == [
+        (f"reservation-{made['id']}", f"{made['number']} · Hall ({date.today()})", "Requested by Pat", "#calendar-manage/reservations")]
