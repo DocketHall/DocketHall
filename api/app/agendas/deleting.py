@@ -49,13 +49,9 @@ def delete_agenda(conn: Conn, agenda_id: int, user: dict) -> DeletedAgenda:
             status_code=403,
             detail="Only an administrator can delete a finalized agenda or approved minutes",
         )
-    kept: list[int] = []
-    duplicates: list[int] = []
-    for item in queries.agenda_items(conn, agenda_id):
-        (duplicates if queries.item_is_elsewhere(conn, agenda_id, item) else kept).append(item["id"])
-
-    keys = queries.document_object_keys(conn, duplicates)
-    keys += [key for key in (agenda["uploaded_packet_key"], agenda["uploaded_minutes_key"]) if key]
+    items = queries.agenda_items(conn, agenda_id)
+    kept = [item["id"] for item in items if not queries.item_is_elsewhere(conn, agenda_id, item)]
+    keys = [key for key in (agenda["uploaded_packet_key"], agenda["uploaded_minutes_key"]) if key]
     folder = ""
     if kept:
         date = agenda["meeting_date"]

@@ -43,7 +43,7 @@ To start from a past meeting, open the ⋯ menu next to it in the list and selec
 ## How to undo it
 
 - **Remove Item** deletes an item and its files. **To Backlog** takes it off this agenda and keeps it.
-- **Delete**, in the ⋯ menu next to an agenda in the list, removes it. Items found nowhere else move to the backlog.
+- **Delete**, in the ⋯ menu next to an agenda in the list, removes it. Its items move to the backlog, except those without files that are also, unchanged, in the backlog or on another agenda.
 
 ## If something goes wrong
 
