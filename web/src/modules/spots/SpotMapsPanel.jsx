@@ -17,7 +17,7 @@
 
 import React, { useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import SpotDiagram from '../../core/SpotDiagram.jsx';
+import SpotDiagram from './SpotDiagram.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 

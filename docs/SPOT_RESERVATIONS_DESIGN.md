@@ -1,6 +1,8 @@
 # Spot reservations: design
 
-Status: built. Staff screens are under Calendar & Rentals → Pick-a-Spot.
+Status: built, as a module of its own: `api/app/modules/spots/` and `web/src/modules/spots/`. A city has it once it
+is given to it with `python -m app.city_modules give spots --city <slug>`. Staff screens are under Pick-a-Spot, and
+residents find it on the Reservations & Rentals page.
 
 ## Goal
 

@@ -18,7 +18,7 @@
 import { handleTabListKeyDown } from '../../core/a11y.js';
 
 export default function CalendarTabList({
-  tab, setTab, rentalsOn, eventsOn, programsOn, spotsOn, reservationCount, eventCount, programCount,
+  tab, setTab, rentalsOn, eventsOn, programsOn, reservationCount, eventCount, programCount,
 }) {
   return (
     <div className="tabs" role="tablist" aria-label="Calendar management sections" onKeyDown={handleTabListKeyDown}>
@@ -35,11 +35,6 @@ export default function CalendarTabList({
       {programsOn && (
         <button role="tab" aria-selected={tab === 'programs'} tabIndex={tab === 'programs' ? 0 : -1} type="button" className={`btn sm${tab === 'programs' ? ' active' : ''}`} onClick={() => setTab('programs')}>
           Programs &amp; Activities ({programCount})
-        </button>
-      )}
-      {spotsOn && (
-        <button role="tab" aria-selected={tab === 'spots'} tabIndex={tab === 'spots' ? 0 : -1} type="button" className={`btn sm${tab === 'spots' ? ' active' : ''}`} onClick={() => setTab('spots')}>
-          Pick-a-Spot
         </button>
       )}
     </div>

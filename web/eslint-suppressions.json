@@ -142,7 +142,7 @@
       "count": 1
     }
   },
-  "src/modules/calendar/SpotOrdersPanel.jsx": {
+  "src/modules/spots/SpotOrdersPanel.jsx": {
     "complexity": {
       "count": 1
     },
@@ -290,7 +290,7 @@
       "count": 1
     }
   },
-  "src/public/SpotsPublicSection.jsx": {
+  "src/modules/spots/SpotsPublicSection.jsx": {
     "complexity": {
       "count": 1
     },

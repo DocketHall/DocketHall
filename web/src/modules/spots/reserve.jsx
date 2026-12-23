@@ -1,0 +1,46 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { formatCents } from './SpotDiagram.jsx';
+import SpotsPublicSection from './SpotsPublicSection.jsx';
+
+/** Periods that share a link name are one page; it shows the one on sale, else the next. */
+function pages(periods) {
+  const byLink = new Map();
+  for (const p of periods) byLink.set(p.link_name, [...(byLink.get(p.link_name) || []), p]);
+  return [...byLink].map(([slug, list]) => ({ slug, current: list.find((p) => p.on_sale) || list[0] }));
+}
+
+function SpotRental({ me, slug, stripeEnabled, paymentChecks }) {
+  return <SpotsPublicSection me={me} stripeEnabled={stripeEnabled} paymentChecks={paymentChecks} linkName={slug} />;
+}
+
+/** What this module adds to Reservations & Rentals. See public/moduleRentals.js. */
+const spotRentals = {
+  heading: 'Spot rentals',
+  url: '/api/calendar/spots/public',
+  items: (answer) => pages(answer?.periods || []).map(({ slug, current }) => ({
+    slug,
+    name: current.name,
+    description: current.maps.map((m) => m.description).filter(Boolean).join(' '),
+    price: `${formatCents(current.price_cents)} per spot`,
+  })),
+  Page: SpotRental,
+};
+
+export default spotRentals;

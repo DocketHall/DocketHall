@@ -22,12 +22,13 @@ from __future__ import annotations
 
 from psycopg.errors import ExclusionViolation
 
-from ..civic_time import city_timezone
-from ..reserve_links import spot_order_page
-from .. import mail
-from .. import registry
-from ..permits.sold_permits import SoldPermit, issue_sold_permit
-from ..rows import Conn
+from ...civic_time import city_timezone
+from ... import mail, migrations, registry
+from ...permits.sold_permits import SoldPermit, issue_sold_permit
+from ...db import pool
+from ...locks import AdvisoryLock
+from ...rows import Conn
+from .links import spot_order_page
 
 SPOT_SCHEMA = """
 CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public;
@@ -133,19 +134,42 @@ CREATE INDEX IF NOT EXISTS spot_orders_hold_idx ON spot_orders(status, hold_expi
 # An order in one of these states has not been paid for but still keeps its spots until its hold runs out.
 UNPAID_STATES = ("held", "awaiting_payment")
 
+# Kept on the permit's own records. See SoldPermit.
+PERMIT_SOURCE = "Spot reservation"
+
+
+def bootstrap() -> None:
+    with pool.connection() as conn:
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.CALENDAR_SCHEMA,))
+        migrations.run_baseline(conn, SPOT_SCHEMA)
+
+
+def give_to_city_that_uses_it(conn: Conn) -> None:
+    """This was a switch of the reservations module. A city that has set up a map or a season keeps it, on or off."""
+    if not conn.execute("SELECT 1 FROM spot_maps UNION ALL SELECT 1 FROM spot_periods LIMIT 1").fetchone():
+        return
+    # Before that, reservations were part of the calendar.
+    before = conn.execute(
+        "SELECT enabled, features FROM core_modules WHERE module_id IN ('reservations', 'calendar') "
+        "ORDER BY module_id DESC LIMIT 1"
+    ).fetchone()
+    was_on = not before or (before["enabled"] and before["features"].get("spot_reservations", True))
+    registry.give_module(conn, "spots", enabled=bool(was_on))
+
 
 def spot_sold_permit_types(conn: Conn) -> set[int]:
     """Permit types that are only issued by buying a spot on a map."""
-
-    if not registry.is_feature_enabled("reservations", "spot_reservations"):
-        return set()
-    table = conn.execute("SELECT to_regclass('spot_maps')").fetchone()
-    if not table or not table[0]:
+    if not registry.is_module_enabled("spots"):
         return set()
     rows = conn.execute(
         "SELECT DISTINCT permit_type_id FROM spot_maps WHERE is_active AND permit_type_id IS NOT NULL"
     ).fetchall()
     return {r[0] for r in rows}
+
+
+def permits_sold(conn: Conn) -> set[int]:
+    """The permits issued with a spot, whether or not the module is on."""
+    return {r[0] for r in conn.execute("SELECT permit_id FROM spot_bookings WHERE permit_id IS NOT NULL").fetchall()}
 
 
 def expire_holds(conn: Conn) -> None:
@@ -188,6 +212,7 @@ def _issue_permit(conn: Conn, booking_id: int, actor: str) -> None:
             price_cents=row["price_cents"],
             payment_method=row["payment_method"],
             payment_ref=row["payment_ref"],
+            source=PERMIT_SOURCE,
             expires_on=row["ends_at"].astimezone(city_timezone(conn)).date(),
         ),
         actor=actor,
@@ -259,7 +284,7 @@ def send_confirmation(order_id: int, *, conn: Conn) -> None:
         "calendar_reservation_requested",
         f"[DocketHall] Spot reservation paid: {number}",
         f"{summary}\nThe order is paid. Review its details and attachment.",
-        link_path="/app#calendar-manage/spots",
+        link_path="/app#spots",
         conn=conn,
     )
     if email:

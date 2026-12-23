@@ -65,7 +65,7 @@ function CivicTabs({ activeTab, activeItemSlug, selectTab, me, openAuth, brandin
   );
 }
 
-function BookingTabs({ activeTab, activeItemSlug, selectTab, me, switches, tabAllowed, setReserveTitle }) {
+function BookingTabs({ activeTab, activeItemSlug, selectTab, me, enabledModules, switches, tabAllowed, setReserveTitle }) {
   return (
     <>
       {activeTab === 'calendar' && (
@@ -80,6 +80,7 @@ function BookingTabs({ activeTab, activeItemSlug, selectTab, me, switches, tabAl
         <ReservePublicTab
           me={me}
           features={switches.reservations}
+          modules={enabledModules}
           slug={activeItemSlug}
           onSelect={(slug) => selectTab('reserve', slug)}
           onTitle={setReserveTitle}

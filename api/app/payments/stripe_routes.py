@@ -23,12 +23,11 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ..rows import Conn
 from ..audit import record_audit
@@ -66,9 +65,16 @@ class StripeConfigIn(BaseModel):
 
 
 class CheckoutIn(BaseModel):
-    item_type: Literal["permit", "reservation", "bill", "program_registration", "spot_order"]
+    item_type: str = Field(max_length=64)
     item_id: int
     reference_number: str = Field(default="", max_length=64)
+
+    @field_validator("item_type")
+    @classmethod
+    def _known_kind(cls, value: str) -> str:
+        if not _payable_kind(value):
+            raise ValueError("Unknown kind of payment")
+        return value
 
 
 class VerifySessionIn(BaseModel):
@@ -353,15 +359,15 @@ def verify_checkout_session(body: VerifySessionIn):
     meta_tenant = (meta.get("tenant_slug") or "").strip()
     if (meta_tenant and meta_tenant != current_tenant) or (not meta_tenant and current_tenant != "default"):
         raise HTTPException(status_code=403, detail="Checkout session does not belong to this tenant")
-    item_type = meta.get("item_type")
+    item_type = str(meta.get("item_type") or "")
     item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
-    is_ours = item_type in ("permit", "reservation", "bill", "program_registration", "spot_order") and item_id > 0
+    is_ours = _payable_kind(item_type) is not None and item_id > 0
     if paid and is_ours:
         raw_total = session.get("amount_total")
         if raw_total is None or int(raw_total) <= 0:
             raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
         _settle_captured_payment(
-            item_type, item_id, sid, int(raw_total), session.get("currency"), expected_currency, source=f"via {sid}"  # type: ignore[arg-type]  # is_ours
+            item_type, item_id, sid, int(raw_total), session.get("currency"), expected_currency, source=f"via {sid}"
         )
     return {"paid": paid and is_ours, "item_type": item_type, "item_id": item_id}
 
@@ -437,9 +443,9 @@ async def stripe_webhook(request: Request):  # noqa: C901
                 or event_type == "checkout.session.async_payment_succeeded"
             )
             if is_settled_checkout:
-                item_type = meta.get("item_type")
+                item_type = str(meta.get("item_type") or "")
                 item_id = int(meta["item_id"]) if str(meta.get("item_id") or "").isdigit() else 0
-                if item_type in ("permit", "reservation", "bill", "program_registration", "spot_order") and item_id > 0:
+                if _payable_kind(item_type) is not None and item_id > 0:
                     raw_total = obj.get("amount_total")
                     if raw_total is None or int(raw_total) <= 0:
                         raise HTTPException(status_code=400, detail="Paid amount does not match item balance")

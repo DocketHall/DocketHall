@@ -33,7 +33,6 @@ def test_every_gated_pattern_still_matches_a_route(api_app, module, feature, pat
         ("agendas", "backlog", "/api/agendas/backlog"),
         ("agendas", "council_submissions", "/api/agendas/council/submissions"),
         ("reservations", "reservations", "/api/calendar/reservations"),
-        ("reservations", "spot_reservations", "/api/calendar/spots/maps"),
         ("communications", "blog", "/api/blog/posts"),
         ("communications", "resources", "/api/directory/resources"),
         ("complaints", "work_orders", "/api/complaints/work-orders"),
@@ -98,11 +97,11 @@ def _first_start(sql, *, keep_calendar_row=None):
 def test_a_new_city_starts_with_the_optional_programs_off(api_app):
     features, enabled = _first_start(sql)
     assert enabled
-    assert features == {"reservations": True, "programs": False, "spot_reservations": False}
+    assert features == {"reservations": True, "programs": False}
 
 
 @pytest.mark.parametrize("was_on", [True, False])
 def test_an_existing_city_keeps_what_its_calendar_had(api_app, was_on):
     features, enabled = _first_start(sql, keep_calendar_row=(was_on, '{"reservations": false}'))
     assert enabled is was_on
-    assert features == {"reservations": False, "programs": True, "spot_reservations": True}
+    assert features == {"reservations": False, "programs": True}

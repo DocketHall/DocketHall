@@ -52,6 +52,11 @@ def _listed(client):
     return "garden_plots" in {m["id"] for m in ok(client.get(MODULES))}
 
 
+def _given():
+    """Which city has the made-up module. The app's own modules of this kind are left out."""
+    return [line for line in city_modules.list_modules() if line.startswith("garden_plots")]
+
+
 @pytest.mark.usefixtures("shipped")
 def test_a_city_without_it_sees_nothing_of_it(admin_client):
     assert admin_client.get("/api/garden-plots").status_code == 404
@@ -103,10 +108,10 @@ def test_the_smaller_presets_leave_it_as_it_is(admin_client):
 
 @pytest.mark.usefixtures("garden_plots")
 def test_it_can_be_taken_away_and_each_change_is_logged(admin_client):
-    assert city_modules.list_modules() == ["garden_plots: default"]
+    assert _given() == ["garden_plots: default"]
     assert city_modules.change("give", "garden_plots", "default").startswith("No change")
     assert city_modules.change("take", "garden_plots", "default") == "Taken from default: garden_plots"
-    assert city_modules.list_modules() == ["garden_plots: no city"]
+    assert _given() == ["garden_plots: no city"]
     assert not _listed(admin_client)
     assert audits("module.") == [
         ("server", "module.given", "modules", "garden_plots"), ("server", "module.taken", "modules", "garden_plots"),
@@ -117,7 +122,7 @@ def test_it_can_be_taken_away_and_each_change_is_logged(admin_client):
 def test_only_the_named_city_gets_it(monkeypatch):
     with another_city(monkeypatch) as (slug, schema):
         city_modules.change("give", "garden_plots", slug)
-        assert city_modules.list_modules() == [f"garden_plots: {slug}"]
+        assert _given() == [f"garden_plots: {slug}"]
         assert not registry.is_module_enabled("garden_plots")
         with tenancy.tenant_context(slug, schema):
             assert registry.is_module_enabled("garden_plots")

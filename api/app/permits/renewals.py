@@ -29,7 +29,7 @@ from ..auth.sessions import require_permission
 from ..db import pool
 from ..payments.bill_queries import insert_bill_if_new
 from ..mail import send_direct_email, send_notification_email
-from ..registry import is_module_enabled, permit_types_sold_by_modules
+from ..registry import is_module_enabled, permit_types_sold_by_modules, permits_sold_by_modules
 from .sold_permits import refuse_if_sold_by_spot
 from .notices import (
     applicant_notice_allowed,
@@ -240,23 +240,17 @@ def _collect_upcoming_renewals(conn: Conn, days_ahead: int = 60) -> list[dict]:
     items: list[dict] = []
 
     # 1. Expiring annual licenses. Construction permits expire too, but they are not renewed yearly.
-
-    # Spot permits are not renewed: the holder picks a spot again when sales reopen.
-    not_from_spots = (
-        "AND NOT EXISTS (SELECT 1 FROM spot_bookings b WHERE b.permit_id = permits.id) "
-        if returned_row(conn.execute("SELECT to_regclass('spot_bookings')"))[0]
-        else ""
-    )
+    # Nor are those that came with a purchase: the holder buys again when sales reopen.
     p_rows = conn.execute(
         "SELECT id, permit_number, permit_type_name, permit_kind, applicant_name, applicant_email, "
         "       property_address, fee_amount, expires_at "
         "FROM permits "
         "WHERE permit_kind = 'annual_license' AND expires_at BETWEEN %s AND %s AND status IN ('approved', 'issued') "
         "AND NOT EXISTS (SELECT 1 FROM permits n WHERE n.renewed_from_id = permits.id AND n.status NOT IN ('denied', 'withdrawn')) "
-        + not_from_spots
-        + "AND (permit_type_id IS NULL OR NOT permit_type_id = ANY(%s)) "
+        "AND NOT permits.id = ANY(%s) "
+        "AND (permit_type_id IS NULL OR NOT permit_type_id = ANY(%s)) "
         "ORDER BY expires_at ASC, id ASC",
-        (earliest, cutoff, list(permit_types_sold_by_modules(conn))),
+        (earliest, cutoff, list(permits_sold_by_modules(conn)), list(permit_types_sold_by_modules(conn))),
     ).fetchall()
     for r in p_rows:
         exp_d = r["expires_at"]

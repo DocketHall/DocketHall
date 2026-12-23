@@ -5,14 +5,14 @@ category: Calendar & Reservations
 audience: staff
 type: howto
 sort_order: 765
-routes: [calendar-manage/reservations]
+routes: [spots]
 ---
 
 Draw a map of numbered spots, such as storage racks or seats, and put them on sale for a season or show.
 
 ## Who can do this
 
-Staff with the **Manage City Calendar, Events & Reservations** permission. The reservations and rentals module must be turned on under [**Manage Modules**](/app/modules), with the **Pick-a-Spot Reservations** feature. The feature is off on new installations.
+Staff with the **Manage City Calendar, Events & Reservations** permission. The **Pick-a-Spot Reservations** module must be turned on under [**Manage Modules**](/app/modules).
 
 ## Before you start
 
@@ -21,7 +21,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The r
 
 ## Steps
 
-1. Open [**Reservations & Rentals**](/app/calendar-manage/reservations), select the **Pick-a-Spot** tab, then **Maps & Layout**.
+1. Open [**Pick-a-Spot**](/app/spots) and select **Maps & Layout**.
 2. Enter **New map name** and select **Add map**.
 3. Under **Add a group of spots**, set the name, **Rows**, **Spots per row**, **First number**, any **Number prefix** and the diagram position. Select **Add spots**. To draw a map's surroundings, set **Picture above the spots**, **Picture below the spots** and **Draw groups as** under **Maps**.
 4. Check the diagram. Select a spot to block it from sale.

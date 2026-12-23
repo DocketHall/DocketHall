@@ -18,7 +18,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import DataTable from '../../core/DataTable.jsx';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import SpotDiagram, { formatCents } from '../../core/SpotDiagram.jsx';
+import SpotDiagram, { formatCents } from './SpotDiagram.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import RowActions from '../../core/RowActions.jsx';

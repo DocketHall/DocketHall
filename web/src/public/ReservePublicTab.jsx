@@ -5,12 +5,11 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import LoadingSkeleton from '../core/LoadingSkeleton.jsx';
-import { formatCents } from '../core/SpotDiagram.jsx';
 import { formatDateOnly } from '../core/api.js';
 import { facilitySlug, programSlug, reservePath } from '../core/reservePaths.js';
 import CalendarPublicTab from './CalendarPublicTab.jsx';
 import ProgramsPublicSection from './ProgramsPublicSection.jsx';
-import SpotsPublicSection from './SpotsPublicSection.jsx';
+import { anyOf, useModuleRentals } from './moduleRentals.js';
 import { publicJson } from './publicJson.js';
 import { useCheckoutReturn } from './useCheckoutReturn.js';
 
@@ -31,23 +30,13 @@ function useOffered(on, url, pick) {
 }
 
 const pickFacilities = (d) => d?.facilities;
-const pickPeriods = (d) => d?.periods;
 const pickPrograms = (d) => (Array.isArray(d) ? d : []);
-
-/** Periods that share a link name are one page; it shows the one on sale, else the next. */
-function spotPages(periods) {
-  const byLink = new Map();
-  for (const p of periods) byLink.set(p.link_name, [...(byLink.get(p.link_name) || []), p]);
-  return [...byLink].map(([slug, list]) => ({ slug, current: list.find((p) => p.on_sale) || list[0] }));
-}
 
 const facilityPrice = (f) => [
   `${f.daily_fee || 'Free'} per day`,
   f.hourly_fee ? `${f.hourly_fee} per hour` : '',
   f.deposit_amount ? `${f.deposit_amount} deposit` : '',
 ].filter(Boolean).join(' · ');
-const spotDescription = (period) => period.maps.map((m) => m.description).filter(Boolean).join(' ');
-const spotPrice = (period) => `${formatCents(period.price_cents)} per spot`;
 const programPrice = (p) => [p.fee_amount, p.start_date ? `Starts ${formatDateOnly(p.start_date)}` : ''].filter(Boolean).join(' · ');
 
 function LoadFailed({ what, source }) {
@@ -90,21 +79,22 @@ function ItemHeader({ name, description, price }) {
   );
 }
 
-export default function ReservePublicTab({ me = null, features = /** @type {Record<string, boolean>} */ ({}), slug = '', onSelect, onTitle }) {
+export default function ReservePublicTab({ me = null, features = /** @type {Record<string, boolean>} */ ({}), modules = /** @type {string[]} */ ([]), slug = '', onSelect, onTitle }) {
   const { paymentsEnabled, paymentChecks, payMsg } = useCheckoutReturn();
   const facilities = useOffered(features.reservations !== false, '/api/calendar/facilities/public', pickFacilities);
-  const spots = useOffered(features.spot_reservations !== false, '/api/calendar/spots/public', pickPeriods);
+  const rentals = useModuleRentals(modules);
   const programs = useOffered(features.programs !== false, '/api/calendar/programs/public', pickPrograms);
 
   const match = /^(facility|program)-(\d+)(?:-|$)/.exec(slug);
-  const kind = !slug ? '' : match ? match[1] : 'spot';
+  const kind = !slug ? '' : match ? match[1] : 'module';
   const id = match ? Number(match[2]) : null;
-  const source = { facility: facilities, program: programs, spot: spots }[kind];
+  const source = { facility: facilities, program: programs, module: anyOf(rentals) }[kind];
 
   const facility = kind === 'facility' ? facilities.list?.find((f) => f.id === id) : null;
   const program = kind === 'program' ? programs.list?.find((p) => p.id === id) : null;
-  const spot = kind === 'spot' ? spotPages(spots.list || []).find((s) => s.slug === slug)?.current : null;
-  const item = facility || program || spot;
+  const rental = kind === 'module' ? rentals.find((r) => r.list?.some((i) => i.slug === slug)) : null;
+  const rented = rental?.list.find((i) => i.slug === slug);
+  const item = facility || program || rented;
   // Switched off counts as not offered; a failed load does not.
   const missing = Boolean(slug) && !item && (!source.on || Boolean(source.list));
   const title = item ? (item.title || item.name) : missing ? 'Not available' : '';
@@ -124,23 +114,20 @@ export default function ReservePublicTab({ me = null, features = /** @type {Reco
 
   if (!slug) {
     const facilityCards = (facilities.list || []).map((f) => ({ slug: facilitySlug(f), name: f.name, description: f.description, price: facilityPrice(f) }));
-    const spotCards = spotPages(spots.list || []).map(({ slug: link, current }) => ({
-      slug: link, name: current.name, description: spotDescription(current), price: spotPrice(current),
-    }));
     const programCards = (programs.list || []).map((p) => ({ slug: programSlug(p), name: p.title, description: p.description, price: programPrice(p) }));
-    const loading = facilities.loading || spots.loading || programs.loading;
-    const failed = facilities.error || spots.error || programs.error;
+    const loading = facilities.loading || programs.loading || rentals.some((r) => r.loading);
+    const failed = facilities.error || programs.error || rentals.some((r) => r.error);
     return (
       <div style={column}>
         {banner}
         {loading && <LoadingSkeleton variant="table" label="Loading reservations…" />}
         <LoadFailed what="Facilities" source={facilities} />
-        <LoadFailed what="Spot rentals" source={spots} />
+        {rentals.map((r) => <LoadFailed key={r.id} what={r.heading} source={r} />)}
         <LoadFailed what="Programs" source={programs} />
         <CardGroup heading="Facilities" cards={facilityCards} onSelect={onSelect} />
-        <CardGroup heading="Spot rentals" cards={spotCards} onSelect={onSelect} />
+        {rentals.map((r) => <CardGroup key={r.id} heading={r.heading} cards={r.list || []} onSelect={onSelect} />)}
         <CardGroup heading="Programs" cards={programCards} onSelect={onSelect} />
-        {!loading && !failed && !facilityCards.length && !spotCards.length && !programCards.length && (
+        {!loading && !failed && !facilityCards.length && !programCards.length && !rentals.some((r) => r.list?.length) && (
           <div className="card">
             <p className="muted" style={{ margin: 0 }}>There is nothing to reserve online right now.</p>
           </div>
@@ -153,8 +140,8 @@ export default function ReservePublicTab({ me = null, features = /** @type {Reco
     <div style={column}>
       <p style={{ margin: 0 }}>{indexLink('All reservations & rentals')}</p>
       {banner}
-      {source.loading && <LoadingSkeleton variant="table" label="Loading…" />}
-      <LoadFailed what={PAGE_TITLE} source={source} />
+      {source.loading && !item && <LoadingSkeleton variant="table" label="Loading…" />}
+      {!item && <LoadFailed what={PAGE_TITLE} source={source} />}
       {missing && (
         <div className="card">
           <h1 style={{ marginTop: 0 }}>Not available</h1>
@@ -175,10 +162,10 @@ export default function ReservePublicTab({ me = null, features = /** @type {Reco
         <ProgramsPublicSection key={id} me={me} stripeEnabled={paymentsEnabled} programId={id} />
       )}
 
-      {spot && (
+      {rented && (
         <>
-          <ItemHeader name={spot.name} description={spotDescription(spot)} price={spotPrice(spot)} />
-          <SpotsPublicSection key={slug} me={me} stripeEnabled={paymentsEnabled} paymentChecks={paymentChecks} linkName={slug} />
+          <ItemHeader name={rented.name} description={rented.description} price={rented.price} />
+          <rental.Page key={slug} me={me} slug={slug} stripeEnabled={paymentsEnabled} paymentChecks={paymentChecks} />
         </>
       )}
     </div>

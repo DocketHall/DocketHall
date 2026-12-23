@@ -28,7 +28,7 @@ Decide which programs you will run this year. You can add more later.
 
 ## What happens next
 
-The menus and the public website change to match. Some features start off in a new city, such as recreation programs, pick-a-spot reservations and the public assistant.
+The menus and the public website change to match. Some features start off in a new city, such as recreation programs and the public assistant.
 
 ## How to undo it
 

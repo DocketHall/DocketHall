@@ -61,6 +61,7 @@ A module can also add to these shared screens and jobs, each through a field of 
 | --- | --- |
 | A page on the city's website, with a card on the home page | `public_page`, and `web/src/modules/<name>/PublicPage.jsx`. It is at `/services/<name>` |
 | Results in the public search | `search` |
+| Something to rent on the Reservations & Rentals page | `web/src/modules/<name>/reserve.jsx`; see `web/src/public/moduleRentals.js` |
 | A list on a resident's My Account page | `account_items` |
 | Items under the staff bell | `action_items` |
 | A choice of who is emailed about an event | `has_alerts`; name the events `<name>_<event>` |
@@ -68,9 +69,11 @@ A module can also add to these shared screens and jobs, each through a field of 
 | Files in storage | `stored_files` |
 | A limit on requests, or an upload without an account | `rate_limits`, `public_uploads` |
 | Something the AI assistant can do | `assistant_tools` |
+| Permits that come with a purchase | `sold_permit_types`, `sold_permits`, with `permits/sold_permits.py` |
+| Help guides | `help_docs/` in the module's folder. Only cities that have the module see them |
 | Addresses that close with a feature switch | `routes` in that entry of `features` |
 
-Shared code asks every module for what it supplies and does not name one. `tests/rules/module_names.txt` lists where it still does; the list only gets shorter. `tests/fixtures/modules/garden_plots/` is a small made-up module that the tests add and use without a change to shared code.
+Shared code asks every module for what it supplies and does not name one. `tests/rules/module_names.txt` lists where it still does; the list only gets shorter. `modules/spots/` (Pick-a-Spot) is a real module of this kind. `tests/fixtures/modules/garden_plots/` is a small made-up module that the tests add and use without a change to shared code.
 
 Code every city needs, such as sign-in, users, payments and backups, is not a module. It is included directly in `main.py`.
 
@@ -79,7 +82,7 @@ Some areas of that shared code are split by job; import each name from the modul
 - `auth/`: `config.py` (cookies, demo mode), `roles.py`, `passwords.py`, `two_factor.py`, `platform_support.py`, `sessions.py` (who is signed in and what a request requires), and `schema.py`. The sign-in, registration and password routes are in `sign_in/`, which may use features such as permits.
 - `permits/`: `loading.py` (reading), `fees.py`, `contractors.py`, `workflow.py`, `status_changes.py` and `notices.py`.
 - Webhooks: `webhooks.py` is the settings and queues events; `webhook_delivery.py` sends them.
-- Stripe: `stripe_api.py` holds the settings and sends requests; `payments/` starts a checkout and records what Stripe collected. What can be paid for is in each feature's `online_payments.py` (bills: `payments/bill_checkout.py`), listed in `CivicModule.payables` using the types in `payable.py`.
+- Stripe: `stripe_api.py` holds the settings and sends requests; `payments/` starts a checkout and records what Stripe collected. What can be paid for is in each feature's `online_payments.py` (bills: `payments/bill_checkout.py`), or a module's own folder, listed in `CivicModule.payables` using the types in `payable.py`.
 - Permits that come with a purchase, such as a reserved spot, are issued and revoked through `permits/sold_permits.py`.
 - PDFs: `pdf/` checks and builds them; `pdf_accessibility/` repairs stored ones and publishes web versions.
 - Email: `mail.py` queues messages, `mail_server.py` holds the saved server settings and SMTP delivery, and `integrations.py` is the provider settings screens.
@@ -107,7 +110,7 @@ The AI assistant (`ai_assistant/`, one `*_tools.py` file for each subject) can c
 
 ## Database changes
 
-The startup SQL of each core feature and module is a frozen baseline. A city runs it until it has recorded the baseline in `schema_migrations`, and never again; `tests/rules/test_schema_baseline.py` fails if it changes. Every later change to a table, including a new one, is a migration: in the module's `migrations` if it has a folder of its own, otherwise in `migrations.py`. A module numbers its own from `0001`, and `schema_migrations` records them as `<module>:0001`. They run after the shared ones, in every city, including those without the module. Add a new table or column to the module's list of backup tables too (`tests/rules/test_database.py` checks this), and if a column is renamed or converted, convert it when an older backup archive is restored.
+The startup SQL of each core feature and module is a frozen baseline. A city runs it until it has recorded the baseline in `schema_migrations`, and never again; `tests/rules/test_schema_baseline.py` fails if it changes. Every later change to a table, including a new one, is a migration: in the module's `migrations` if it has a folder of its own, otherwise in `migrations.py`. A module numbers its own from `0001`, and `schema_migrations` records them as `<module>:0001`. One that changes data can set `repeat_on_restore`, to run again after an older backup is restored. They run after the shared ones, in every city, including those without the module. Add a new table or column to the module's list of backup tables too (`tests/rules/test_database.py` checks this), and if a column is renamed or converted, convert it when an older backup archive is restored.
 
 The database itself refuses unknown statuses and types, negative amounts and references to missing rows (`constraints.py`, migration 0010). A new status or type needs a migration that widens its rule before any code writes it.
 

@@ -20,7 +20,6 @@ import { usePagination } from '../../core/Pagination.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import ProgramsManageTab from './ProgramsManageTab.jsx';
-import SpotsManageTab from './SpotsManageTab.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useFeature } from '../../core/features.js';
 import CalendarTabList from './CalendarTabList.jsx';
@@ -36,11 +35,10 @@ export default function CalendarManagePage({ initialTab = '' }) {
   const showToast = useToast();
   const rentalsOn = useFeature('reservations', 'reservations');
   const programsOn = useFeature('reservations', 'programs');
-  const spotsOn = useFeature('reservations', 'spot_reservations');
   const eventsOn = useFeature('calendar', 'events');
   const tabs = useMemo(
-    () => [rentalsOn && 'reservations', eventsOn && 'events', programsOn && 'programs', spotsOn && 'spots'].filter(Boolean),
-    [rentalsOn, eventsOn, programsOn, spotsOn],
+    () => [rentalsOn && 'reservations', eventsOn && 'events', programsOn && 'programs'].filter(Boolean),
+    [rentalsOn, eventsOn, programsOn],
   );
   const [tab, setTab] = useUrlTab('calendar-manage', tabs, tabs[0], initialTab);
   const [programCount, setProgramCount] = useState(0);
@@ -80,22 +78,19 @@ export default function CalendarManagePage({ initialTab = '' }) {
         rentalsOn={rentalsOn}
         eventsOn={eventsOn}
         programsOn={programsOn}
-        spotsOn={spotsOn}
         reservationCount={reservations.length}
         eventCount={events.length}
         programCount={programCount}
       />
 
-      {loadError && tab !== 'programs' && tab !== 'spots' && (
+      {loadError && tab !== 'programs' && (
         <div role="alert" className="error-msg">
           {rentalsOn ? 'Reservations and events' : 'Events'} could not be loaded: {loadError}{' '}
           <button type="button" className="btn sm" onClick={loadAll}>Try Again</button>
         </div>
       )}
 
-      {tab === 'spots' ? (
-        <SpotsManageTab />
-      ) : tab === 'programs' ? (
+      {tab === 'programs' ? (
         <ProgramsManageTab onCountChange={setProgramCount} />
       ) : tab === 'reservations' ? (
         <ReservationsPanel

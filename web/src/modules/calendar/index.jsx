@@ -29,7 +29,7 @@ const calendarModule = {
     {
       match: (hash) => {
         if (hash === 'calendar-manage') return {};
-        const m = hash.match(/^calendar-manage\/([a-z_]+)(?:\/(?:maps|periods))?$/);
+        const m = hash.match(/^calendar-manage\/(reservations|events|programs)$/);
         return m ? { initialTab: m[1] } : null;
       },
       permission: 'calendar.manage',

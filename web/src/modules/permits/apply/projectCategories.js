@@ -25,8 +25,8 @@ export const PROJECT_CATEGORIES = [
   {
     id: 'business',
     title: 'Run a business, animal, or special event',
-    examples: 'Home occupation, chickens, dog license, canoe rack',
-    match: /\b(home occupation|chicken|dog|pig|animal|canoe|kayak|small craft|recreation|business|event|conditional)\b/i,
+    examples: 'Home occupation, chickens, dog license, boat rack',
+    match: /\b(home occupation|chicken|dog|pig|animal|boat|small craft|recreation|business|event|conditional)\b/i,
   },
   {
     id: 'street',
@@ -44,9 +44,6 @@ function scoreUse(use, typeName, q, words) {
   }
   if (q.includes('fence') && /fence.*under 7|fence/i.test(use.name)) score += 10;
   if (q.includes('shed') && /shed/i.test(use.name)) score += 10;
-  if (q.includes('canoe') || q.includes('kayak')) {
-    if (/canoe|kayak/i.test(use.name)) score += 12;
-  }
   return score;
 }
 

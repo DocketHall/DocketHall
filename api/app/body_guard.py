@@ -43,8 +43,6 @@ BACKUP_IMPORT_BODY_BYTES = 513 * _MIB
 _PUBLIC_UPLOADS = (
     # Complaint evidence, sent with a short-lived upload token (25 MB files)
     (re.compile(r"^/api/complaints/[0-9]+/documents/?$"), 26 * _MIB),
-    # Spot reservation attachment, sent with the order number (8 MB files)
-    (re.compile(r"^/api/calendar/spots/public/orders/[^/]+/details/?$"), 9 * _MIB),
 )
 
 # Bodies above this size share a small number of slots.

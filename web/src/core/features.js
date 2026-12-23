@@ -13,7 +13,7 @@ export function isFeatureOn(features, moduleId, key) {
   return features?.[moduleId]?.[key] !== false;
 }
 
-export const RESERVATIONS_OFF = { reservations: false, programs: false, spot_reservations: false };
+export const RESERVATIONS_OFF = { reservations: false, programs: false };
 
 /**
  * The switches in the `modules` list of GET /api/modules. The calendar page is shared with

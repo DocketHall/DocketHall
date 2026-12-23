@@ -45,7 +45,7 @@ from ..integration_queries import merge_provider_config
 from ..site_settings.queries import load_backup_reminder, record_backup_time, save_preference_columns
 from ..csv_utils import safe_csv_writer
 from ..db import pool
-from ..registry import get_all_registered_modules, get_module_backup_tables
+from ..registry import get_all_registered_modules, get_module_backup_tables, module_migrations
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from .. import external_search, storage
 from ..webhooks import validate_target_url
@@ -493,7 +493,6 @@ _OBJECT_KEY_COLUMNS: dict[str, tuple[str, ...]] = {
     "repository_files": ("object_key",),
     "complaint_documents": ("object_key",),
     "permit_documents": ("object_key",),
-    "spot_orders": ("attachment_key",),
     "property_surveys": ("object_key",),
     "code_sections": ("object_key",),
     "public_records_requests": ("fulfillment_object_key",),
@@ -1214,6 +1213,10 @@ def _restore_database(
             if not rows:
                 continue
             _restore_table(conn, tname, cols, jsonb_cols, has_serial, rows, has_users, user_id_map)
+        made_with = {row.get("version") for row in table_rows.get("schema_migrations", [])}
+        for migration in module_migrations():
+            if migration.repeat_on_restore and migration.version not in made_with:
+                migration.apply(conn)
 
 
 def _restore_stored_files(zf: zipfile.ZipFile, file_keys_to_restore: list[tuple[str, str, int]]) -> int:

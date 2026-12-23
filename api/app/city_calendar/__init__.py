@@ -13,8 +13,8 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The city calendar and what it takes reservations for: facilities, programs and spots.
+"""The city calendar and what it takes reservations for: facilities and programs.
 
-Import the module you need. This file imports none of them, so that using the spot
-rules does not load the calendar routes.
+Import the module you need. This file imports none of them, so that using one
+feature's rules does not load the calendar routes.
 """

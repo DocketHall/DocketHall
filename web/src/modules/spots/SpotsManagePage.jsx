@@ -22,14 +22,16 @@ import SpotMapsPanel from './SpotMapsPanel.jsx';
 import SpotOrdersPanel from './SpotOrdersPanel.jsx';
 import SpotPeriodsPanel from './SpotPeriodsPanel.jsx';
 import { useLoad } from '../../core/useLoad.js';
+import { usePageTitle } from '../../core/pageTitle.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
 
 const BASE = '/api/calendar/spots';
 const VIEWS = [['orders', 'Reservations'], ['maps', 'Maps & Layout'], ['periods', 'Seasons & Sales']];
 const VIEW_IDS = VIEWS.map(([id]) => id);
 
-export default function SpotsManageTab() {
-  const [view, setView] = useUrlTab('calendar-manage/spots', VIEW_IDS, 'orders');
+export default function SpotsManagePage({ initialTab = '' }) {
+  const [view, setView] = useUrlTab('spots', VIEW_IDS, 'orders', initialTab);
+  usePageTitle(VIEWS.find(([id]) => id === view)?.[1]);
   const [maps, setMaps] = useState([]);
   const [periods, setPeriods] = useState([]);
   const [permitTypes, setPermitTypes] = useState([]);
@@ -43,7 +45,8 @@ export default function SpotsManageTab() {
   const { loading, loadError: error, reload } = useLoad(fetchAll, 'Spot sales could not be loaded.', { quiet: true });
 
   return (
-    <div>
+    <section id="section-spots">
+      <h1>Pick-a-Spot</h1>
       <div className="row" role="group" aria-label="Spot reservation views" style={{ marginBottom: '1rem' }}>
         {VIEWS.map(([id, label]) => (
           <button key={id} type="button" className={`category-chip${view === id ? ' active' : ''}`} aria-pressed={view === id} onClick={() => setView(id)}>
@@ -56,6 +59,6 @@ export default function SpotsManageTab() {
         : view === 'maps' ? <SpotMapsPanel maps={maps} permitTypes={permitTypes} onChange={reload} />
           : view === 'periods' ? <SpotPeriodsPanel maps={maps} periods={periods} onChange={reload} />
             : <SpotOrdersPanel maps={maps} periods={periods} />}
-    </div>
+    </section>
   );
 }

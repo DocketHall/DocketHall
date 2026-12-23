@@ -16,7 +16,7 @@
 
 import pytest
 
-from app import migrations, tenancy
+from app import migrations, registry, tenancy
 from app.db import pool
 from app.startup import bootstrap_tenant_schema
 from tests.support.backup import download_archive, rebuild, restore, rows
@@ -48,7 +48,7 @@ def older_city(api_client):
 def test_a_new_install_has_every_migration(api_client):
     with pool.connection() as conn:
         applied = {row[0] for row in conn.execute("SELECT version FROM schema_migrations").fetchall()}
-    assert applied == {m.version for m in migrations.MIGRATIONS}
+    assert applied == {m.version for m in (*migrations.MIGRATIONS, *registry.module_migrations())}
 
 
 def test_an_older_database_is_upgraded_and_the_startup_sql_then_stops(older_city):
@@ -56,7 +56,7 @@ def test_an_older_database_is_upgraded_and_the_startup_sql_then_stops(older_city
     # Something an older install never got: the startup SQL still adds it on the way to the baseline.
     _query("ALTER TABLE complaints DROP COLUMN upload_token_hash")
     bootstrap_tenant_schema(SLUG, SCHEMA)
-    assert _applied() == [m.version for m in migrations.MIGRATIONS]
+    assert _applied() == [m.version for m in (*migrations.MIGRATIONS, *registry.module_migrations())]
     assert _query("SELECT count(upload_token_hash) FROM complaints") == [(0,)]
 
     # From here on only migrations change tables.
