@@ -350,10 +350,10 @@ class DemoModeTests(unittest.TestCase):
             self.assertEqual(compliance.run_daily_compliance_digest(), {"sent": False, "items": 0})
 
     def test_daily_jobs_short_circuit_in_demo_mode(self):
-        from app import main
+        from app import background
 
-        with patch.dict(os.environ, {"DEMO_MODE": "true"}), patch.object(main, "_advisory_lock") as mock_lock:
-            main._run_daily_jobs_for_all_tenants()
+        with patch.dict(os.environ, {"DEMO_MODE": "true"}), patch.object(background, "advisory_lock") as mock_lock:
+            background.run_daily_jobs_for_all_tenants()
             mock_lock.assert_not_called()
 
     def test_ai_tool_access_blocks_demo_tools_centrally(self):

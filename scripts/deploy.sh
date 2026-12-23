@@ -47,7 +47,7 @@ load_stack_env_defaults() {
             WEB_TRUSTED_PROXIES TRUST_DOCKER_HOST_GATEWAY \
             DEFAULT_FEE_SCHEDULE_URL DEFAULT_FEE_SCHEDULE_LABEL \
             SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_SENDER_EMAIL MANAGED_HOSTING \
-            DAILY_DIGEST_ENABLED PLATFORM_SUPPORT_USERNAME CIVICDESK_GITHUB_REPO \
+            DAILY_DIGEST_ENABLED WORKER_REPLICAS PLATFORM_SUPPORT_USERNAME CIVICDESK_GITHUB_REPO \
             CIVICDESK_UPGRADE_SOURCE CIVICDESK_SECRET_PREFIX \
             PLATFORM_ADMIN_TOKEN_FILE SESSION_SECRET_FILE SECRETS_ENCRYPTION_KEY_FILE \
             SMTP_PASSWORD_FILE GEMINI_API_KEY_FILE PLATFORM_SUPPORT_PASSWORD_FILE; do
@@ -91,6 +91,7 @@ if [ -z "${CIVICDESK_PORT:-}" ] && command -v docker >/dev/null 2>&1; then
 fi
 export CIVICDESK_PORT="${CIVICDESK_PORT:-8080}"
 export S3_REPLICAS="${S3_REPLICAS:-1}"
+export WORKER_REPLICAS="${WORKER_REPLICAS:-0}"
 export CIVICDESK_TAG="${CIVICDESK_TAG:-latest}"
 export CIVICDESK_REGISTRY="${CIVICDESK_REGISTRY:-}"
 CIVICDESK_PULL_ONLY="${CIVICDESK_PULL_ONLY:-false}"
@@ -264,7 +265,8 @@ if [ "$CIVICDESK_PULL_ONLY" = "true" ]; then
   done
   IMAGE_OVERRIDE="$(mktemp)"
   trap 'rm -f "$IMAGE_OVERRIDE"' EXIT
-  printf 'services:\n  api:\n    image: "%s"\n  web:\n    image: "%s"\n' "$IMAGE_api" "$IMAGE_web" > "$IMAGE_OVERRIDE"
+  printf 'services:\n  api:\n    image: "%s"\n  worker:\n    image: "%s"\n  web:\n    image: "%s"\n' \
+    "$IMAGE_api" "$IMAGE_api" "$IMAGE_web" > "$IMAGE_OVERRIDE"
   STACK_FILES+=(-c "$IMAGE_OVERRIDE")
 else
   echo "==> Building images (web/Dockerfile compiles frontend in multi-stage build)"
@@ -300,7 +302,8 @@ fi
 docker stack deploy "${DEPLOY_FLAGS[@]}" "${STACK_FILES[@]}" "$STACK_NAME"
 
 # Force services onto freshly built/pulled images
-UPDATE_SVCS="api web"
+IMAGE_worker="$IMAGE_api"
+UPDATE_SVCS="api worker web"
 for svc in $UPDATE_SVCS; do
   IMAGE_VAR="IMAGE_${svc}"
   docker service update --detach=true --force --quiet \

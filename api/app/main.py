@@ -13,13 +13,11 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-from contextlib import asynccontextmanager, contextmanager, suppress
-import asyncio
+from contextlib import asynccontextmanager
 import logging
 import os
 
 from fastapi import Depends, FastAPI, Request
-from fastapi.concurrency import run_in_threadpool
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -28,31 +26,25 @@ from psycopg import DataError
 from . import (
     agendas as agendas_mod,
     ai_assistant,
-    audit,
     audit_routes,
+    background,
     backup,
-    blog,
     body_guard,
     branding,
     docs,
     env,
     feature_gate,
     integrations,
-    job_runs,
-    metrics,
-    migrations,
     my_account,
-    notices,
     notifications,
     observability,
     outbox,
     payments,
-    permits,
-    rate_limit,
     registry,
     search,
     sla,
     sso,
+    startup,
     storage,
     subscriptions,
     tenancy,
@@ -61,111 +53,19 @@ from . import (
 )
 from .pdf import check as pdf_check, companions as pdf_companions, remediate as pdf_remediate
 from .auth import (
-    config as auth_config,
     roles as auth_roles,
     routes as auth_routes,
-    schema as auth_schema,
     sessions as auth_sessions,
 )
-from .db import open_pool, pool, raw_connection
+from .db import pool
 from .env import settings as env_settings
 from .middleware.csrf import origin_csrf_middleware
 from .middleware.demo_mode import demo_mode_infra_guard_middleware
 from .middleware.request_log import observability_and_rate_limit_middleware
 from .middleware.tenant import tenant_middleware
-from .modules import register_builtin_modules
-from .locks import AdvisoryLock
 
 observability.configure_structured_logging()
 logger = logging.getLogger(__name__)
-register_builtin_modules()
-
-
-def _bootstrap_tenant_schema(slug: str, schema: str) -> None:
-    with tenancy.tenant_context(slug, schema):
-        auth_schema.bootstrap()
-        audit.bootstrap()
-        job_runs.bootstrap()
-        integrations.bootstrap()
-        sla.bootstrap()
-        payments.bootstrap()
-        subscriptions.bootstrap()
-        docs.bootstrap()
-        notifications.bootstrap()
-        registry.bootstrap()
-        pdf_companions.bootstrap()
-        for mod in registry.get_all_registered_modules():
-            mod.bootstrap()
-        migrations.run_migrations()
-
-
-tenancy.register_schema_bootstrapper(_bootstrap_tenant_schema)
-
-
-@contextmanager
-def _advisory_lock(lock_id: int):
-    """Acquire a non-blocking Postgres advisory lock so multi-replica jobs do not duplicate."""
-    with raw_connection() as conn:
-        row = conn.execute("SELECT pg_try_advisory_lock(%s)", (lock_id,)).fetchone()
-        if not conn.autocommit:
-            conn.commit()
-        acquired = bool(row and row[0])
-        try:
-            yield acquired
-        finally:
-            if acquired:
-                try:
-                    conn.execute("SELECT pg_advisory_unlock(%s)", (lock_id,))
-                    if not conn.autocommit:
-                        conn.commit()
-                except Exception:
-                    logger.warning("Failed to release advisory lock %s; closing connection", lock_id, exc_info=True)
-                    with suppress(Exception):
-                        conn.close()
-
-
-def _run_scheduled_publishing_for_all_tenants() -> None:
-    with _advisory_lock(AdvisoryLock.SCHEDULED_PUBLISH) as acquired:
-        if not acquired:
-            return
-        tenants = tenancy.list_active_tenants() if tenancy.is_multi_tenant() else [("default", "public")]
-        for slug, schema in tenants:
-            with tenancy.tenant_context(slug, schema):
-                for label, fn in (
-                    ("scheduled_notices", notices.run_scheduled_publishing),
-                    ("scheduled_agendas", agendas_mod.run_scheduled_publishing),
-                    ("scheduled_blog_posts", blog.run_scheduled_publishing),
-                ):
-                    try:
-                        fn()
-                    except Exception:
-                        logger.exception("Scheduled publish %s failed for tenant %s", label, slug)
-
-
-def _run_daily_jobs_for_all_tenants() -> None:
-    if auth_config.is_demo_mode():
-        return
-
-    with _advisory_lock(AdvisoryLock.DAILY_JOBS) as acquired:
-        if not acquired:
-            return
-        tenants = tenancy.list_active_tenants() if tenancy.is_multi_tenant() else [("default", "public")]
-        for slug, schema in tenants:
-            with tenancy.tenant_context(slug, schema):
-                for label, fn in (
-                    ("compliance_digest", permits.run_daily_compliance_digest),
-                    ("sla_escalation_digest", sla.run_sla_escalation_digest),
-                    ("late_fees_and_delinquency", payments.run_daily_late_fees_and_delinquency),
-                    ("recurring_renewals", lambda: permits.run_recurring_renewals(days_ahead=60, send_emails=True)),
-                    ("scheduled_offsite_backup", backup.run_scheduled_offsite_backup),
-                    ("retention_policies", backup.run_retention_policies),
-                ):
-                    try:
-                        if job_runs.claim_daily_run(label):
-                            fn()
-                    except Exception as exc:
-                        logger.exception("Daily job %s failed for tenant %s", label, slug)
-                        job_runs.record_failure(label, f"{type(exc).__name__}: {exc}")
 
 
 def _warn_plaintext_managed_secrets() -> None:
@@ -191,65 +91,16 @@ def _warn_plaintext_managed_secrets() -> None:
             )
 
 
-DAILY_JOB_CHECK_SECONDS = 600
-
-
 @asynccontextmanager
-async def lifespan(app: FastAPI):  # noqa: ARG001, C901
-    env_settings.validate()
+async def lifespan(app: FastAPI):  # noqa: ARG001
+    startup.prepare()
     _warn_plaintext_managed_secrets()
-    body_guard.configure_upload_spool()
-    open_pool()
-    tenancy.bootstrap()
-    rate_limit.ensure_shared_schema()
-    tenants = tenancy.list_active_tenants() if tenancy.is_multi_tenant() else [("default", "public")]
-    for slug, schema in tenants:
-        _bootstrap_tenant_schema(slug, schema)
-    digest_task = None
-    publish_task = None
-    metrics_task = None
+    jobs, send_messages = background.configured()
     is_test = env_settings.civicdesk_test_pg.strip() == "1"
-    digest = env_settings.daily_digest_enabled
-    if digest is True or (not is_test and digest is not False):
-        async def _digest_loop():
-            while True:
-                # Each job runs at most once a day; checking often means a restart cannot skip one.
-                await asyncio.sleep(DAILY_JOB_CHECK_SECONDS)
-                try:
-                    await run_in_threadpool(_run_daily_jobs_for_all_tenants)
-                except Exception:
-                    logger.exception("Daily digest loop failed")
-
-        async def _publish_loop():
-            while True:
-                await asyncio.sleep(60)
-                try:
-                    await run_in_threadpool(_run_scheduled_publishing_for_all_tenants)
-                except Exception:
-                    logger.exception("Scheduled publish loop failed")
-
-        async def _metrics_loop():
-            while True:
-                await asyncio.sleep(metrics.LOG_SECONDS)
-                try:
-                    await run_in_threadpool(metrics.log_snapshot)
-                except Exception:
-                    logger.exception("Recording metrics failed")
-
-        metrics_task = asyncio.create_task(_metrics_loop())
-        digest_task = asyncio.create_task(_digest_loop())
-        publish_task = asyncio.create_task(_publish_loop())
-    dispatch = env_settings.outbox_dispatch_enabled
-    if dispatch is True or (not is_test and dispatch is not False):
-        outbox.start_dispatcher()
+    work = background.BackgroundWork(jobs=jobs, send_messages=send_messages, log_metrics=jobs or not is_test)
+    work.start()
     yield
-    if digest_task:
-        digest_task.cancel()
-    if publish_task:
-        publish_task.cancel()
-    if metrics_task:
-        metrics_task.cancel()
-    await run_in_threadpool(outbox.stop_dispatcher)
+    await work.stop()
     pool.close()
 
 

@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Basic numbers, written to the log every few minutes: request times, failed jobs, waiting
-messages and database pool use. Request numbers cover this process since the last line.
+messages and database pool use. Request and pool numbers cover the process that writes the line.
 """
 from dataclasses import dataclass, replace
 import json
@@ -81,8 +81,7 @@ def pool_use() -> dict:
 def _city_numbers() -> dict:
     """Failed jobs and unsent messages, added up over every city."""
     totals = {"failed_jobs": 0, "messages_waiting": 0, "messages_failed": 0}
-    tenants = tenancy.list_active_tenants() if tenancy.is_multi_tenant() else [("default", "public")]
-    for slug, schema in tenants:
+    for slug, schema in tenancy.all_cities():
         with tenancy.tenant_context(slug, schema), pool.connection() as conn:
             row = conn.execute(
                 "SELECT (SELECT count(*) FROM core_job_runs WHERE last_error <> ''), "
@@ -95,10 +94,14 @@ def _city_numbers() -> dict:
     return totals
 
 
-def log_snapshot() -> None:
-    numbers = {"requests": take_requests(), "db_pool": pool_use()}
+def log_snapshot(*, requests: bool = True, cities: bool = True) -> None:
+    """``requests`` is for the web server; ``cities`` for the one process that counts over all of them."""
+    numbers: dict = {"db_pool": pool_use()}
+    if requests:
+        numbers["requests"] = take_requests()
     try:
-        numbers.update(_city_numbers())
+        if cities:
+            numbers.update(_city_numbers())
     except Exception:
         logger.warning("Could not count failed jobs and waiting messages", exc_info=True)
     if not logger.handlers and not logging.getLogger().handlers:

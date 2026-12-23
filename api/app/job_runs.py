@@ -17,7 +17,7 @@
 
 import logging
 
-from .db import pool
+from .db import pool, raw_connection
 from .locks import AdvisoryLock
 
 logger = logging.getLogger(__name__)
@@ -65,3 +65,21 @@ def record_failure(job_key: str, error: str) -> None:
             )
     except Exception:
         logger.warning("Could not record the failure of daily job %s", job_key, exc_info=True)
+
+
+def record_heartbeat(key: str) -> None:
+    """Note that a worker is alive. Kept once for the whole server, not for each city."""
+    with raw_connection() as conn:
+        conn.execute(
+            "INSERT INTO core_job_runs (job_key) VALUES (%s) ON CONFLICT (job_key) DO UPDATE SET last_run_at = now()",
+            (key,),
+        )
+
+
+def seen_within(key: str, seconds: int) -> bool:
+    with raw_connection() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM core_job_runs WHERE job_key = %s AND last_run_at > now() - make_interval(secs => %s)",
+            (key, seconds),
+        ).fetchone()
+    return row is not None

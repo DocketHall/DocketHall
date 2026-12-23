@@ -140,6 +140,16 @@ def test_secrets_reach_the_app_as_files(name):
     assert name not in settings
 
 
+def test_the_worker_runs_with_the_settings_of_the_api():
+    services = _compose("docker-stack.yml")
+    api, worker = services["api"], services["worker"]
+    assert worker["image"] == api["image"]
+    assert worker["secrets"] == api["secrets"]
+    assert {k: v for k, v in worker["environment"].items() if k != "DB_POOL_MAX_SIZE"} == api["environment"]
+    assert "records_data:/data/records" in worker["volumes"]
+    assert worker["deploy"]["replicas"] == "${WORKER_REPLICAS:-0}"
+
+
 def test_updates_are_accepted_only_when_signed_unless_the_city_says_otherwise():
     assert 'if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]' in (REPO / "scripts" / "upgrade.sh").read_text(encoding="utf-8")
 

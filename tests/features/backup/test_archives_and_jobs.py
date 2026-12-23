@@ -167,17 +167,17 @@ def test_daily_job_runs_once_a_day_across_restarts(db):
 
 
 def test_daily_jobs_are_not_repeated_by_the_next_check(api_client, db, monkeypatch):
-    from app import main
+    from app import background
 
     calls = []
     monkeypatch.setenv("DEMO_MODE", "")
-    monkeypatch.setattr(main.permits, "run_daily_compliance_digest", lambda: calls.append("digest"))
-    monkeypatch.setattr(main.sla, "run_sla_escalation_digest", lambda: calls.append("sla"))
-    monkeypatch.setattr(main.payments, "run_daily_late_fees_and_delinquency", lambda: calls.append("fees"))
-    monkeypatch.setattr(main.permits, "run_recurring_renewals", lambda **k: calls.append("renewals"))
-    monkeypatch.setattr(main.backup, "run_scheduled_offsite_backup", lambda: calls.append("offsite"))
-    monkeypatch.setattr(main.backup, "run_retention_policies", lambda: calls.append("retention"))
+    monkeypatch.setattr(background.permits, "run_daily_compliance_digest", lambda: calls.append("digest"))
+    monkeypatch.setattr(background.sla, "run_sla_escalation_digest", lambda: calls.append("sla"))
+    monkeypatch.setattr(background.payments, "run_daily_late_fees_and_delinquency", lambda: calls.append("fees"))
+    monkeypatch.setattr(background.permits, "run_recurring_renewals", lambda **k: calls.append("renewals"))
+    monkeypatch.setattr(background.backup, "run_scheduled_offsite_backup", lambda: calls.append("offsite"))
+    monkeypatch.setattr(background.backup, "run_retention_policies", lambda: calls.append("retention"))
     db("DELETE FROM core_job_runs")
-    main._run_daily_jobs_for_all_tenants()
-    main._run_daily_jobs_for_all_tenants()
+    background.run_daily_jobs_for_all_tenants()
+    background.run_daily_jobs_for_all_tenants()
     assert sorted(calls) == ["digest", "fees", "offsite", "renewals", "retention", "sla"]

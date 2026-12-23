@@ -23,6 +23,7 @@ A sent message is deleted at once. The body is encrypted (it may hold one-time l
 when it expires. SMTP settings and webhook addresses and secrets are read when sending, not stored here.
 The table is left out of backups: restoring one would send old messages again.
 """
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 import contextvars
 from datetime import timedelta
@@ -223,9 +224,8 @@ _runner: ThreadPoolExecutor | None = None
 
 
 def _dispatch_all_tenants(workers: ThreadPoolExecutor) -> int:
-    tenants = tenancy.list_active_tenants() if tenancy.is_multi_tenant() else [("default", "public")]
     total = 0
-    for slug, schema in tenants:
+    for slug, schema in tenancy.all_cities():
         try:
             with tenancy.tenant_context(slug, schema):
                 jobs = [
@@ -238,23 +238,24 @@ def _dispatch_all_tenants(workers: ThreadPoolExecutor) -> int:
     return total
 
 
-def _run() -> None:
+def _run(may_send: Callable[[], bool]) -> None:
     with ThreadPoolExecutor(max_workers=_WORKERS, thread_name_prefix="outbox") as workers:
         while not _stop.is_set():
             _wake.wait(_POLL_SECONDS)
             _wake.clear()
             try:
-                while not _stop.is_set() and _dispatch_all_tenants(workers):
+                while not _stop.is_set() and may_send() and _dispatch_all_tenants(workers):
                     pass
             except Exception:
                 logger.exception("Sending saved messages failed")
 
 
-def start_dispatcher() -> None:
+def start_dispatcher(may_send: Callable[[], bool] = lambda: True) -> None:
+    """Send saved messages in the background, pausing while ``may_send`` answers False."""
     global _runner
     _stop.clear()
     _runner = ThreadPoolExecutor(max_workers=1, thread_name_prefix="outbox-loop")
-    _runner.submit(_run)
+    _runner.submit(_run, may_send)
 
 
 def stop_dispatcher() -> None:

@@ -69,7 +69,8 @@ services:
   # ------------------------------------------------------------------------ api
   api:
     image: ${CIVICDESK_REGISTRY:-}civicdesk-api:${CIVICDESK_TAG:-latest}
-    environment:
+    # The worker uses the same settings, secrets and files.
+    environment: &app_environment
       # Postgres (password read from the secret file, never from env)
       POSTGRES_HOST: db
       POSTGRES_PORT: "5432"
@@ -115,7 +116,7 @@ services:
       S3_SECRET_KEY_FILE: /run/secrets/s3_secret_key
       CIVICDESK_UPGRADE_DIR: /upgrade
       CIVICDESK_GITHUB_REPO: "${CIVICDESK_GITHUB_REPO:-DocketHall/DocketHall}"
-    secrets:
+    secrets: &app_secrets
       - postgres_password
       - admin_initial_password
       - s3_access_key
@@ -155,6 +156,46 @@ services:
         limits:
           memory: 1536M
           cpus: "2.0"
+
+  # --------------------------------------------------------------------- worker
+  # Optional. With WORKER_REPLICAS=1 it runs the scheduled jobs and sends messages;
+  # with 0 (the default) the api does that itself. The api notices which it is.
+  worker:
+    image: ${CIVICDESK_REGISTRY:-}civicdesk-api:${CIVICDESK_TAG:-latest}
+    command: ["python3", "-m", "app.worker"]
+    environment:
+      <<: *app_environment
+      # Keeps the api's and worker's connections together under the database's limit.
+      DB_POOL_MAX_SIZE: "8"
+    secrets: *app_secrets
+    volumes:
+      - records_data:/data/records
+      - type: tmpfs
+        target: /tmp
+        tmpfs:
+          mode: 01777
+          size: 268435456
+    cap_drop: [ALL]
+    read_only: true
+    networks: [frontend, backend]
+    # Time to finish the job in progress.
+    stop_grace_period: 120s
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/worker-alive') > 90)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    deploy:
+      replicas: ${WORKER_REPLICAS:-0}
+      restart_policy: { condition: any, delay: 5s }
+      update_config: { order: stop-first, failure_action: rollback }
+      placement:
+        constraints: [node.role == manager]   # the records volume is on this node
+      resources:
+        limits:
+          memory: 1024M
+          cpus: "1.0"
 
   # ------------------------------------------------------------------- database
   db:

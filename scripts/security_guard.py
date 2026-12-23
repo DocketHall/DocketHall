@@ -908,10 +908,9 @@ def check_demo_mode_in_main() -> list[str]:
         findings.append("api/app/main.py: missing demo_mode_infra_guard_middleware")
     if _find_function(_app_source("middleware/demo_mode.py"), "demo_mode_infra_guard_middleware") is None:
         findings.append("api/app/middleware/demo_mode.py: missing demo_mode_infra_guard_middleware()")
-    if "def _run_daily_jobs_for_all_tenants" in main_src:
-        idx = main_src.index("def _run_daily_jobs_for_all_tenants")
-        if "is_demo_mode()" not in main_src[idx : idx + 200]:
-            findings.append("api/app/main.py: _run_daily_jobs_for_all_tenants must short-circuit on is_demo_mode()")
+    daily = _find_function(_app_source("background.py"), "run_daily_jobs_for_all_tenants")
+    if daily is None or "is_demo_mode()" not in daily[:300]:
+        findings.append("api/app/background.py: run_daily_jobs_for_all_tenants must short-circuit on is_demo_mode()")
     return findings
 
 

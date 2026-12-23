@@ -150,9 +150,15 @@ update_persisted_tag() {
 wait_for_stack() {  # stack
   local stack="$1" deadline=$((SECONDS + ${CIVICDESK_UPGRADE_TIMEOUT:-900}))
   local svc state image replicas cid commit pending
+  local services
   while :; do
     pending=""
-    for svc in "${stack}_api" "${stack}_web"; do
+    services=("${stack}_api" "${stack}_web")
+    # The worker is optional: watched only when this stack runs one.
+    replicas="$(docker service ls --filter "label=com.docker.stack.namespace=${stack}" --format '{{.Name}} {{.Replicas}}' \
+      | awk -v s="${stack}_worker" '$1==s {print $2; exit}')"
+    if [ -n "$replicas" ] && [ "${replicas##*/}" != "0" ]; then services+=("${stack}_worker"); fi
+    for svc in "${services[@]}"; do
       state="$(docker service inspect --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}' "$svc" 2>/dev/null || true)"
       case "$state" in
         rollback*|paused)
