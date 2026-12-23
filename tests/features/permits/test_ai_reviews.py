@@ -18,7 +18,7 @@
 import pytest
 
 from tests.support.assistant import fake_provider, sql
-from tests.support.payments import make_permit
+from tests.support.payments import make_permit, turn_off
 
 CHECKS = ("completeness", "code_check")
 
@@ -106,6 +106,14 @@ def test_there_are_no_checks_while_the_assistant_is_off(admin_client, permit, mo
     }
     assert check(admin_client, permit).status_code == 403
     assert len(sent) == 1
+
+
+def test_there_are_no_checks_while_permits_are_off(admin_client, permit, monkeypatch):
+    sent = fake_provider(monkeypatch, "Nothing is missing.")
+    turn_off("permits")
+    assert check(admin_client, permit).status_code == 404
+    assert admin_client.get(f"/api/ai/permits/{permit['id']}/reviews").status_code == 404
+    assert sent == []
 
 
 def test_a_missing_permit_or_an_unknown_check_is_refused(admin_client, permit, monkeypatch):

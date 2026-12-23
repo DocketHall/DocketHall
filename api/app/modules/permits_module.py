@@ -20,7 +20,7 @@ from ..permits.reconciliation import PERMIT_FEE_LINES
 from ..permits.sold_permits import PERMIT_SALES
 from ..module_parts import StoredFiles
 from ..registry import CivicModule
-from . import permits_parts as parts, permits_tools
+from . import permits_parts as parts, permits_reviews, permits_tools
 
 PERMITS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -172,7 +172,7 @@ MODULE = CivicModule(
     public_paths={"permits": "/permits"},
     name="City Permitting",
     description="Online permit catalog, applications, document uploads, field inspections, and staff review.",
-    routers=[permits.router],
+    routers=[permits.router, permits_reviews.router],
     bootstrap=permits.bootstrap,
     payables=[PERMIT_PAYMENTS],
     fee_lines=PERMIT_FEE_LINES,
