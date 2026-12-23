@@ -57,10 +57,10 @@ export function TypeAndUseSelects({ catalog, form, availableUses, selectedType }
 export function PermitNotices({ selectedType, selectedUse }) {
   return (
     <>
-      {selectedType?.sold_by_spot && (
+      {selectedType?.comes_with_purchase && (
         <div role="alert" style={{ marginBottom: '.85rem' }}>
-          This permit comes with a reserved spot, so there is no application here.{' '}
-          <a href="/reserve">Choose your spot</a> to get it.
+          This permit comes with a reservation, so there is no application here.{' '}
+          <a href="/reserve">Make a reservation</a> to get it.
         </div>
       )}
 

@@ -30,7 +30,7 @@ from ..db import pool
 from ..payments.bill_queries import insert_bill_if_new
 from ..mail import send_direct_email, send_notification_email
 from ..registry import is_module_enabled, permit_types_sold_by_modules, permits_sold_by_modules
-from .sold_permits import refuse_if_sold_by_spot
+from .sold_permits import refuse_if_sold_by_module
 from .notices import (
     applicant_notice_allowed,
     build_payment_context,
@@ -67,7 +67,7 @@ def renew_permit(
                 status_code=400,
                 detail="Only approved, issued, closed, or expired permits can be renewed",
             )
-        refuse_if_sold_by_spot(conn, src.get("permit_type_id"))
+        refuse_if_sold_by_module(conn, src.get("permit_type_id"))
         conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
         existing_renewal = conn.execute(
             "SELECT id, permit_number FROM permits "

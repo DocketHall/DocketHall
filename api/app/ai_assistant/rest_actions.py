@@ -36,7 +36,7 @@ from ..db import pool
 from ..registry import is_module_enabled
 from ..tool_call import ToolAction
 from ..rows import Row, returned_row
-from ..permits.sold_permits import refuse_if_sold_by_spot
+from ..permits.sold_permits import refuse_if_sold_by_module
 from .tool_helpers import find_cms_record, format_blog_body
 from ..permits.status_changes import apply_permit_status_change, notify_permit_status_change
 from ..permits.fee_routes import record_fee_entry
@@ -323,7 +323,7 @@ def find_permit_choice(args: dict) -> tuple[Row, Row]:
                 status_code=400,
                 detail=f"Permit type '{type_name}' not found. Available types: {', '.join(t['name'] for t in types) or 'none'}",
             )
-        refuse_if_sold_by_spot(conn, ptype["id"])
+        refuse_if_sold_by_module(conn, ptype["id"])
         uses = conn.execute(
             "SELECT id, name FROM permit_uses WHERE permit_type_id = %s AND is_active = TRUE ORDER BY sort_order, id",
             (ptype["id"],),

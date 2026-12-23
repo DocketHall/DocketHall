@@ -234,7 +234,7 @@ describe('filling in an application', () => {
   const annual = { id: 2, name: 'Rack Space', kind: 'annual_license' };
   const catalog = {
     settings: { required_documents_note: 'Bring a site plan.' },
-    types: [building, annual, { id: 3, name: 'Reserved Rack', sold_by_spot: true }],
+    types: [building, annual, { id: 3, name: 'Reserved Rack', comes_with_purchase: true }],
     uses: [
       { id: 11, permit_type_id: 1, name: 'Deck', requires_plans: true },
       { id: 12, permit_type_id: 1, name: 'Shed', requires_survey: true },
@@ -420,9 +420,9 @@ describe('filling in an application', () => {
     expect(summary.queryByRole('listitem')).toBeNull();
   });
 
-  it('sends applicants to the reservation pages for permits sold by spot', async () => {
+  it('sends applicants to the reservation pages for permits that come with a reservation', async () => {
     await show({}, { initialTypeId: 3, initialUseId: 31 });
-    expect(screen.getByRole('link', { name: 'Choose your spot' })).toHaveAttribute('href', '/reserve');
+    expect(screen.getByRole('link', { name: 'Make a reservation' })).toHaveAttribute('href', '/reserve');
     for (const name of ['Submit Permit Application', 'Save Draft']) expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
     click('Save Draft');
     await act(async () => {});

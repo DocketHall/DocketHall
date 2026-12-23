@@ -32,7 +32,7 @@ const ITEM_LABELS = {
   program_registration: 'Program registration',
 };
 
-/** "Spot order" from spot_order, for what a module sells. */
+/** "Garden plot" from garden_plot, for what a module sells. */
 const itemLabel = (type) => type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ');
 
 /** Online payments that were received but could not be credited, with a way to settle each. */

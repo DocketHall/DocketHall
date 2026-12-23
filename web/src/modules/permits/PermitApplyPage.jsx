@@ -133,7 +133,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
           <SubmitSection
             form={form}
             forSomeoneElse={forSomeoneElse}
-            unavailable={selectedType?.sold_by_spot}
+            unavailable={selectedType?.comes_with_purchase}
             onSaveDraft={() => saveOrSubmit(true)}
           />
         </form>

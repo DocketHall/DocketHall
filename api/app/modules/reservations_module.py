@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Reservations & Rentals module definition: facilities, programs and pick-a-spot."""
+"""Reservations & Rentals module definition: facilities and programs."""
 from ..city_calendar import routes as calendar_routes
 from ..city_calendar.online_payments import CALENDAR_PAYMENTS
 from ..registry import CivicModule
