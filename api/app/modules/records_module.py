@@ -15,7 +15,9 @@
 
 """Contracts, Resolutions & Document Repository module definition."""
 from .. import records
+from ..module_parts import AlertTopic
 from ..registry import CivicModule, StoredPdfKind
+from . import records_parts as parts
 
 RECORDS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -80,4 +82,14 @@ MODULE = CivicModule(
         },
     ],
     backup_tables=RECORDS_BACKUP_TABLES,
+    search=parts.search,
+    public_figures=parts.public_figures,
+    performance=parts.PERFORMANCE,
+    alert_topics=[AlertTopic("records", "Public Contracts & Records", "Get notified when new public contracts, resolutions, or records are published.", "records.manage")],
+    account_lists={"records_requests": parts.account_requests},
+    account_counts=parts.account_counts,
+    action_items=parts.action_items,
+    action_item_keys=("foia-",),
+    alert_groups=("records",),
+    own_events=("records_",),
 )

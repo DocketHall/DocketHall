@@ -60,6 +60,8 @@ AUTH_DEP_NAMES = {
     "require_billing_staff",
     "_require_platform_token",
     "_require_sla_viewer",
+    "_require_alert_manager",
+    "_require_bulletin_writer",
     "require_utilities_staff",
 }
 

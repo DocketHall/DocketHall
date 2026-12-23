@@ -16,8 +16,11 @@
 """What a module can add to the shared parts of the app. ``CivicModule`` in registry.py lists them all."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 
+from .rows import Conn
 from .tool_call import ToolHandler
 
 
@@ -55,6 +58,43 @@ class AccountItem:
     status: str = ""
     # An address on this site.
     href: str = ""
+
+
+@dataclass(frozen=True)
+class AccountPage:
+    """Whose My Account page is being read, and which part of each list."""
+
+    conn: Conn
+    user: dict
+    # Empty until the person has verified it, so nothing may be matched by email before that.
+    email: str
+    limit: int
+    offset: int
+
+
+@dataclass(frozen=True)
+class AlertTopic:
+    """Something people can sign up to be emailed about, and what staff need to write to those who did."""
+
+    id: str
+    label: str
+    description: str
+    permission: str
+
+
+@dataclass(frozen=True)
+class PerformanceReport:
+    """A table on the public performance page, and its figure in the summary above. It may name nobody."""
+
+    # The names of the table and of the figure in the answer.
+    key: str
+    summary_key: str
+    # The figure when there is nothing to measure.
+    no_summary: Any
+    measure: Callable[[Conn], tuple[list[dict], Any]]
+    csv_label: str
+    # The rest of a line in the download: group, total, completed, on-time rate, average days.
+    csv_row: Callable[[dict], list]
 
 
 @dataclass(frozen=True)

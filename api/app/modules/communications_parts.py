@@ -1,0 +1,247 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+"""What the website and communications add to the shared pages: search, figures, the bell and My Account."""
+from ..blog.notifications import blog_comment_items
+from ..civic_time import CITY_TODAY_SQL
+from ..feature_gate import off_notice_categories
+from ..forms import form_submission_items
+from ..module_parts import AccountPage
+from ..notices import notice_response_items
+from ..notification_items import Bell, table_exists
+from ..registry import is_feature_enabled, is_public_card_enabled
+from ..rows import Conn, returned_row
+
+
+def _search_pages(conn: Conn, like: str) -> list[dict]:
+    """City pages and quick links."""
+    results: list[dict] = []
+    for r in conn.execute(
+        "SELECT title, summary, category FROM city_pages "
+        "WHERE is_public = TRUE AND (title ILIKE %s OR summary ILIKE %s OR body ILIKE %s) "
+        "ORDER BY sort_order ASC, title ASC LIMIT 6",
+        (like, like, like),
+    ).fetchall():
+        results.append({
+            "module_id": "pages",
+            "module_label": "City Info",
+            "title": r["title"],
+            "subtitle": r["summary"] or r["category"] or "",
+            "tab": "pages",
+        })
+    for r in conn.execute(
+        "SELECT label, description, url FROM city_quick_links "
+        "WHERE is_public = TRUE AND (label ILIKE %s OR description ILIKE %s) "
+        "ORDER BY sort_order ASC LIMIT 4",
+        (like, like),
+    ).fetchall():
+        results.append({
+            "module_id": "pages",
+            "module_label": "Quick Link",
+            "title": r["label"],
+            "subtitle": r["description"] or r["url"],
+            "tab": "pages",
+            "href": r["url"],
+        })
+    return results
+
+
+def _search_notices(conn: Conn, like: str) -> list[dict]:
+    """Published notices and news."""
+    results: list[dict] = []
+    for r in conn.execute(
+        "SELECT title, summary, category FROM city_notices "
+        f"WHERE is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) "
+        "AND (title ILIKE %s OR summary ILIKE %s OR body ILIKE %s) AND NOT (category = ANY(%s)) "
+        "ORDER BY is_pinned DESC, publish_at DESC LIMIT 6",
+        (like, like, like, off_notice_categories()),
+    ).fetchall():
+        results.append({
+            "module_id": "notices",
+            "module_label": "Notice / News",
+            "title": r["title"],
+            "subtitle": r["summary"] or r["category"].replace("_", " ").title(),
+            "tab": "notices",
+        })
+    return results
+
+
+def _search_blog(conn: Conn, like: str) -> list[dict]:
+    """Published posts in public categories."""
+    results: list[dict] = []
+    for r in conn.execute(
+        "SELECT p.title, p.lead_in, c.name, p.slug FROM blog_posts p "
+        "JOIN blog_categories c ON c.id = p.category_id "
+        "WHERE c.is_public = TRUE AND p.is_published = TRUE "
+        f"AND p.publish_at <= now() AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) "
+        "AND (p.title ILIKE %s OR p.lead_in ILIKE %s OR p.body ILIKE %s OR p.tags::text ILIKE %s) "
+        "ORDER BY p.is_featured DESC, p.publish_at DESC LIMIT 6",
+        (like, like, like, like),
+    ).fetchall():
+        results.append({
+            "module_id": "blog",
+            "module_label": "Blog Post",
+            "title": r["title"],
+            "subtitle": r["lead_in"] or r["name"],
+            "tab": "blog",
+            "slug": r["slug"],
+        })
+    return results
+
+
+def _search_forms(conn: Conn, like: str) -> list[dict]:
+    """Open public forms and polls."""
+    results: list[dict] = []
+    for r in conn.execute(
+        "SELECT title, description, form_kind FROM city_forms "
+        f"WHERE is_public = TRUE AND (closes_at IS NULL OR closes_at >= {CITY_TODAY_SQL}) "
+        "AND (title ILIKE %s OR description ILIKE %s) "
+        "ORDER BY sort_order ASC LIMIT 6",
+        (like, like),
+    ).fetchall():
+        results.append({
+            "module_id": "forms",
+            "module_label": "Poll" if r["form_kind"] == "poll" else "Form",
+            "title": r["title"],
+            "subtitle": r["description"] or "",
+            "tab": "forms",
+        })
+    return results
+
+
+def _search_directory(conn: Conn, like: str) -> list[dict]:
+    """Contacts, FAQs, community resources and board seats."""
+    results: list[dict] = []
+    for r in conn.execute(
+        "SELECT name, title_role, department FROM city_directory_entries "
+        "WHERE is_public = TRUE AND (name ILIKE %s OR title_role ILIKE %s OR department ILIKE %s) "
+        "ORDER BY is_elected DESC, sort_order ASC LIMIT 5",
+        (like, like, like),
+    ).fetchall():
+        results.append({
+            "module_id": "directory",
+            "module_label": "Directory",
+            "title": r["name"],
+            "subtitle": " · ".join(x for x in (r["title_role"], r["department"]) if x),
+            "tab": "directory",
+        })
+    for r in conn.execute(
+        "SELECT question, category FROM city_faqs "
+        "WHERE is_public = TRUE AND (question ILIKE %s OR answer ILIKE %s) "
+        "ORDER BY sort_order ASC LIMIT 5",
+        (like, like),
+    ).fetchall():
+        results.append({
+            "module_id": "directory",
+            "module_label": "FAQ",
+            "title": r["question"],
+            "subtitle": r["category"],
+            "tab": "directory",
+        })
+    if is_feature_enabled("communications", "resources"):
+        for r in conn.execute(
+            "SELECT name, category, address FROM city_community_resources "
+            "WHERE is_public = TRUE AND (name ILIKE %s OR category ILIKE %s OR description ILIKE %s OR address ILIKE %s) "
+            "ORDER BY is_featured DESC, sort_order ASC, name ASC LIMIT 5",
+            (like, like, like, like),
+        ).fetchall():
+            results.append({
+                "module_id": "directory",
+                "module_label": "Community Resource",
+                "title": r["name"],
+                "subtitle": " · ".join(x for x in (r["category"], r["address"]) if x),
+                "tab": "directory",
+            })
+    for r in conn.execute(
+        "SELECT board_name, seat_name, member_name, is_vacant FROM city_board_members "
+        "WHERE is_public = TRUE AND (board_name ILIKE %s OR seat_name ILIKE %s OR member_name ILIKE %s) "
+        "ORDER BY board_name ASC, sort_order ASC LIMIT 5",
+        (like, like, like),
+    ).fetchall():
+        results.append({
+            "module_id": "directory",
+            "module_label": "Board / Commission",
+            "title": f"{r['board_name']}{f' — {r["seat_name"]}' if r['seat_name'] else ''}",
+            "subtitle": "Vacant Seat (Open)" if r["is_vacant"] else (r["member_name"] or "Appointed Seat"),
+            "tab": "directory",
+        })
+    return results
+
+
+def search(conn: Conn, like: str) -> list[dict]:
+    """Each public section of the website that is showing."""
+    results: list[dict] = []
+    if is_public_card_enabled("pages"):
+        results += _search_pages(conn, like)
+    if is_public_card_enabled("notices"):
+        results += _search_notices(conn, like)
+    if is_public_card_enabled("blog") and is_feature_enabled("communications", "blog"):
+        results += _search_blog(conn, like)
+    if is_public_card_enabled("forms"):
+        results += _search_forms(conn, like)
+    if is_public_card_enabled("directory"):
+        results += _search_directory(conn, like)
+    return results
+
+
+def public_figures(conn: Conn) -> list[dict]:
+    """Counts for the public transparency page. They name nobody."""
+    nt = returned_row(conn.execute(
+        "SELECT COUNT(*) FROM city_notices WHERE is_published = TRUE AND publish_at <= now() AND category IN ('bid','bid_rfp','job') "
+        f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL})"
+    ))[0]
+    return [{"label": "Open RFPs / Bids & Jobs", "value": int(nt), "tab": "notices"}]
+
+
+def action_items(bell: Bell) -> list[dict]:
+    """Form submissions, blog comments and notice responses."""
+    if bell.is_resident:
+        return []
+    items: list[dict] = []
+    if table_exists(bell.cur, "city_form_submissions") and bell.shows("forms_submitted", "forms.manage"):
+        items += form_submission_items(bell.cur)
+    if table_exists(bell.cur, "blog_comments") and bell.shows("blog_comment_pending", "blog.manage"):
+        items += blog_comment_items(bell.cur)
+    if table_exists(bell.cur, "city_notice_responses") and bell.shows("notices_responses", "notices.manage"):
+        items += notice_response_items(bell.cur)
+    return items
+
+
+def account_submissions(page: AccountPage) -> list[dict]:
+    """Forms submitted with this address."""
+    if not page.email:
+        return []
+    f_rows = page.conn.execute(
+        "SELECT s.id, s.form_id, f.title, f.form_kind, s.status, s.created_at "
+        "FROM city_form_submissions s JOIN city_forms f ON f.id = s.form_id "
+        "WHERE LOWER(s.submitter_email) = LOWER(%s) ORDER BY s.id DESC LIMIT %s OFFSET %s",
+        (page.email, page.limit, page.offset),
+    ).fetchall()
+    return [
+        {
+            "id": r["id"],
+            "form_id": r["form_id"],
+            "form_title": r["title"],
+            "form_kind": r["form_kind"],
+            "status": r["status"],
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        }
+        for r in f_rows
+    ]
+
+
+def account_counts(lists: dict[str, list[dict]]) -> dict[str, int]:
+    return {"form_submissions": len(lists["form_submissions"])}

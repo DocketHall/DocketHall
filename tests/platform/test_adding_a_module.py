@@ -196,6 +196,30 @@ def test_staff_choose_who_is_told_of_its_events(admin_client):
     assert admin_client.get("/api/integrations/notifications/gallery").status_code == 404
 
 
+def test_its_figures_topics_and_events_close_with_it(garden_plots, admin_client, anon_client):
+    def shown():
+        return [
+            "Garden Plots Kept" in {m["label"] for m in ok(anon_client.get("/api/public/transparency"))["metrics"]},
+            "garden_plots" in {t["id"] for t in ok(anon_client.get("/api/subscriptions/topics"))["topics"]},
+            "garden_plot.requested" in {e["key"] for e in ok(admin_client.get("/api/integrations/webhooks"))["events"]},
+        ]
+
+    assert shown() == [True, True, True]
+    assert registry.module_of_event("garden_plot.requested") == garden_plots.id
+    assert registry.module_of_event("payment.succeeded") == ""
+    ok(admin_client.patch(SWITCH, json={"enabled": False}))
+    assert shown() == [False, False, False]
+
+
+@pytest.mark.usefixtures("garden_plots")
+def test_its_staff_may_write_to_the_people_who_signed_up():
+    bulletin = {"topic": "garden_plots", "subject": "New plots", "body": "Three are free."}
+    refused = staff("permits.manage").post("/api/subscriptions/bulletin", json=bulletin)
+    assert refused.status_code == 403
+    allowed = staff("garden_plots.manage").post("/api/subscriptions/bulletin", json=bulletin)
+    assert (allowed.status_code, "SMTP" in allowed.json()["detail"]) == (400, True)
+
+
 def test_its_jobs_run_while_it_is_on(garden_plots, admin_client):
     [counted] = {id(job): job.__globals__["counted"] for job in garden_plots.daily_jobs.values()}.values()
     background.run_daily_jobs_for_all_tenants()

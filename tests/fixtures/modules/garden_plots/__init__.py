@@ -17,7 +17,7 @@
 
 If adding something here needs a change to a shared file under api/app, the module is not pluggable.
 """
-from app.module_parts import AssistantTool, PublicPage
+from app.module_parts import AlertTopic, AssistantTool, PublicPage
 from app.migrations import Migration
 from app.registry import CivicModule
 
@@ -42,9 +42,13 @@ MODULE = CivicModule(
     features=[{"key": "waitlist", "label": "Waiting List", "description": "Keep a list for full gardens.", "default": True, "routes": [r"^/api/garden-plots/waitlist(/|$)"]}],
     public_page=PublicPage("Garden Plots", "Look after a plot in the community garden.", "See the Gardens", category="city_info"),
     search=parts.search,
+    public_figures=parts.public_figures,
+    alert_topics=[AlertTopic("garden_plots", "Garden News", "Hear about new plots.", "garden_plots.manage")],
+    webhook_events={"garden_plot.requested": "Garden Plot Requested"},
     account_items=parts.account_items,
     action_items=parts.action_items,
-    has_alerts=True,
+    alert_groups=("garden_plots",),
+    own_events=("garden_plots_", "garden_plot."),
     daily_jobs={"count_plots": parts.count_plots},
     minute_jobs={"open_gardens": parts.count_plots},
     rate_limits=[("GET", "/api/garden-plots/public", 7, 60)],

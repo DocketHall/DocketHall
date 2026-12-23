@@ -34,9 +34,18 @@ from .module_queries import save_module
 from .locks import AdvisoryLock
 from . import migrations, rate_limit
 from .registry_models import ModulesOut, PublicModulesOut
-from .module_parts import AccountItem, AssistantTool, PublicPage, StoredFiles
+from .module_parts import (
+    AccountItem,
+    AccountPage,
+    AlertTopic,
+    AssistantTool,
+    PerformanceReport,
+    PublicPage,
+    StoredFiles,
+)
+from .notification_items import Bell
 from .payable import PayableKind
-from .rows import Conn, Cursor
+from .rows import Conn
 from .site_settings.queries import hidden_home_cards, hide_reservations_card_with_calendar
 
 logger = logging.getLogger(__name__)
@@ -101,14 +110,32 @@ class CivicModule:
     # Sections of the home page, by the name in the hidden-cards setting, that close with the module.
     public_cards: tuple[str, ...] = ()
     public_page: PublicPage | None = None
-    # Public search: given a connection and an ILIKE pattern, results in the shape search.py builds.
+    # Public search: given a connection and an ILIKE pattern, results in the shape of ``SearchHitOut``. Not asked
+    # while the section of the home page with the module's id is hidden.
     search: Callable[[Conn, str], list[dict]] | None = None
+    # Lines on the public transparency page, each with a ``label``, a whole-number ``value`` and the ``tab`` it opens.
+    public_figures: Callable[[Conn], list[dict]] | None = None
+    # A table on the public performance page. Its fields must also be in ``PerformanceOut`` (search_models.py).
+    performance: PerformanceReport | None = None
+    # Topics people can sign up to hear about by email.
+    alert_topics: list[AlertTopic] = field(default_factory=list)
     # My Account: the signed-in person's own things. Match by email only if ``user["email_verified"]``.
     account_items: Callable[[Conn, dict], list[AccountItem]] | None = None
-    # The bell: what waits for this person, as notifications.py builds it. Each key starts with the module's id and "-".
-    action_items: Callable[[Cursor, dict], list[dict]] | None = None
-    # Whether staff can choose who is told of the module's events, which are named ``<module id>_<event>``.
-    has_alerts: bool = False
+    # The same for a module whose lists have their own design on that page (web/src/core/myAccount), and the totals
+    # above them, which are added up when two modules supply the same one.
+    account_lists: dict[str, Callable[[AccountPage], list[dict]]] = field(default_factory=dict)
+    account_counts: Callable[[dict[str, list[dict]]], dict[str, int]] | None = None
+    # The bell: what waits for this person, as notifications.py builds it. Each key starts with the module's id and
+    # "-", or with one of ``action_item_keys``.
+    action_items: Callable[[Bell], list[dict]] | None = None
+    action_item_keys: tuple[str, ...] = ()
+    # Groups of events for which staff choose who is told. Events are named ``<group>_<event>``, and the choice needs
+    # the permission ``<group>.manage``.
+    alert_groups: tuple[str, ...] = ()
+    # Events that other systems can be told of, by name, with the label on the webhook screen.
+    webhook_events: dict[str, str] = field(default_factory=dict)
+    # How the names of its emails and webhook events start. Those still waiting are not sent once the module is off.
+    own_events: tuple[str, ...] = ()
     # Run once a day, or every minute, in each city that has the module on. Skipped in a demo. Name to function.
     daily_jobs: dict[str, Callable[[], None]] = field(default_factory=dict)
     minute_jobs: dict[str, Callable[[], None]] = field(default_factory=dict)
@@ -235,6 +262,17 @@ def get_enabled_module_ids() -> list[str]:
 
 def get_all_registered_modules() -> list[CivicModule]:
     return list(_REGISTERED.values())
+
+
+def modules_shown() -> list[CivicModule]:
+    """Modules this city may be told about, on or off: all but the city-only ones that are not on here."""
+    enabled = set(get_enabled_module_ids())
+    return [m for m in _REGISTERED.values() if not m.city_only or m.id in enabled]
+
+
+def module_of_event(name: str) -> str:
+    """The module that an email or webhook event certainly belongs to, or an empty string."""
+    return next((m.id for m in _REGISTERED.values() if m.own_events and name.startswith(m.own_events)), "")
 
 
 def modules_of_city(conn: Conn) -> list[CivicModule]:

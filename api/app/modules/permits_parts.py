@@ -1,0 +1,194 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+"""What permits add to the shared pages: search, transparency figures, the bell and My Account."""
+from ..auth.roles import has_permission
+from ..civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_today
+from ..module_parts import AccountPage, PerformanceReport
+from ..money import parse_fee_cents
+from ..notification_items import Bell, table_exists
+from ..permits.notifications import (
+    as_built_items,
+    permit_feedback_items,
+    resident_permit_items,
+    routed_step_items,
+    submitted_permit_items,
+)
+from ..rows import Conn, returned_row
+
+
+def search(conn: Conn, like: str) -> list[dict]:
+    """Permit types and uses open for application."""
+    results: list[dict] = []
+    for r in conn.execute(
+        "SELECT t.name AS type_name, u.name AS use_name, u.fee_amount FROM permit_uses u "
+        "JOIN permit_types t ON t.id = u.permit_type_id "
+        "WHERE t.is_active = TRUE AND u.is_active = TRUE AND (t.name ILIKE %s OR u.name ILIKE %s) "
+        "ORDER BY t.sort_order ASC, u.sort_order ASC LIMIT 6",
+        (like, like),
+    ).fetchall():
+        results.append({
+            "module_id": "permits",
+            "module_label": "Permit",
+            "title": f"{r['type_name']} — {r['use_name']}",
+            "subtitle": f"Fee: {r['fee_amount']}" if r["fee_amount"] else "Apply online",
+            "tab": "permits",
+        })
+    return results
+
+
+def public_figures(conn: Conn) -> list[dict]:
+    """Counts for the public transparency page. They name nobody."""
+    p_sub = returned_row(conn.execute(
+        f"SELECT COUNT(*) FROM permits WHERE EXTRACT(YEAR FROM created_at AT TIME ZONE {CITY_TIMEZONE_SQL}) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
+    ))[0]
+    p_iss = returned_row(conn.execute(
+        "SELECT COUNT(*) FROM permits WHERE status IN ('issued','closed') "
+        f"AND EXTRACT(YEAR FROM COALESCE(issued_at, created_at) AT TIME ZONE {CITY_TIMEZONE_SQL}) = EXTRACT(YEAR FROM {CITY_TODAY_SQL})"
+    ))[0]
+    return [
+        {"label": "Permits Issued (YTD)", "value": int(p_iss), "tab": "permits"},
+        {"label": "Permit Applications (YTD)", "value": int(p_sub), "tab": "permits"},
+    ]
+
+
+def _turnaround(conn: Conn) -> tuple[list[dict], float | None]:
+    """Applications and days to decide, by type of permit."""
+    rows = conn.execute(
+        "SELECT COALESCE(NULLIF(TRIM(permit_type_name), ''), 'General Permit') AS ptype, "
+        "       COUNT(*) AS total, "
+        "       COUNT(*) FILTER (WHERE status IN ('approved', 'issued', 'closed')) AS issued, "
+        "       ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(issued_at, closed_at, updated_at) - created_at)) / 86400.0) "
+        "             FILTER (WHERE status IN ('approved', 'issued', 'closed'))::numeric, 1) AS avg_days "
+        "FROM permits "
+        "GROUP BY 1 ORDER BY 2 DESC, 1 ASC"
+    ).fetchall()
+    out = []
+    for r in rows:
+        out.append({
+            "permit_type": r["ptype"],
+            "total_applications": int(r["total"]),
+            "issued_count": int(r["issued"]),
+            "avg_turnaround_days": float(r["avg_days"]) if r["avg_days"] is not None else None,
+        })
+    ov = conn.execute(
+        "SELECT ROUND(AVG(EXTRACT(EPOCH FROM (COALESCE(issued_at, closed_at, updated_at) - created_at)) / 86400.0)::numeric, 1) "
+        "FROM permits WHERE status IN ('approved', 'issued', 'closed')"
+    ).fetchone()
+    return out, float(ov[0]) if ov and ov[0] is not None else None
+
+
+PERFORMANCE = PerformanceReport(
+    key="permits_by_type",
+    summary_key="permits_avg_turnaround_days",
+    no_summary=None,
+    measure=_turnaround,
+    csv_label="Permit Turnaround",
+    csv_row=lambda r: [r["permit_type"], r["total_applications"], r["issued_count"], "", r["avg_turnaround_days"]],
+)
+
+
+def action_items(bell: Bell) -> list[dict]:
+    """A person's own permits, steps routed to them, and the clerk queue."""
+    if not table_exists(bell.cur, "permits"):
+        return []
+    can_manage = has_permission(bell.user, "permits.manage")
+    has_messages = table_exists(bell.cur, "permit_messages")
+    items: list[dict] = []
+    if bell.is_resident or not can_manage:
+        items += resident_permit_items(bell.cur, bell.uid, bell.username, has_messages)
+    if bell.is_resident:
+        return items
+    if can_manage and table_exists(bell.cur, "permit_workflow_steps"):
+        items += routed_step_items(bell.cur, bell.username, bell.user_title)
+    if bell.shows("permits_submitted", "permits.manage"):
+        items += submitted_permit_items(bell.cur)
+    if bell.shows("permits_updated", "permits.manage"):
+        items += as_built_items(bell.cur)
+        if has_messages:
+            items += permit_feedback_items(bell.cur, bell.username)
+    return items
+
+
+def account_permits(page: AccountPage) -> list[dict]:
+    """The person's own permit applications."""
+    p_rows = page.conn.execute(
+        "SELECT id, permit_number, permit_type_name, permit_use_name, property_address, "
+        "status, fee_amount, payment_status, created_at, updated_at "
+        "FROM permits WHERE applicant_user_id = %s ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
+        (page.user["id"], page.limit, page.offset),
+    ).fetchall()
+    return [
+        {
+            "id": r["id"],
+            "permit_number": r["permit_number"],
+            "permit_type_name": r["permit_type_name"],
+            "permit_use_name": r["permit_use_name"],
+            "property_address": r["property_address"],
+            "status": r["status"],
+            "fee_amount": r["fee_amount"] or "",
+            "payment_status": r["payment_status"] or "unpaid",
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+            "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
+        }
+        for r in p_rows
+    ]
+
+
+def account_inspections(page: AccountPage) -> list[dict]:
+    """Inspections on the person's own permits."""
+    i_rows = page.conn.execute(
+        "SELECT i.id, i.permit_id, p.permit_number, p.property_address, i.inspection_type, "
+        "i.scheduled_date, i.requested_window, i.result, i.inspector "
+        "FROM permit_inspections i JOIN permits p ON p.id = i.permit_id "
+        "WHERE p.applicant_user_id = %s "
+        "ORDER BY (i.scheduled_date = ''), i.scheduled_date DESC, i.id DESC LIMIT %s OFFSET %s",
+        (page.user["id"], page.limit, page.offset),
+    ).fetchall()
+    return [
+        {
+            "id": r["id"],
+            "permit_id": r["permit_id"],
+            "permit_number": r["permit_number"],
+            "property_address": r["property_address"] or "",
+            "inspection_type": r["inspection_type"],
+            "scheduled_date": r["scheduled_date"] or "",
+            "scheduled_time": r["requested_window"] or "",
+            "status": r["result"] or "scheduled",
+            "inspector_name": r["inspector"] or "",
+        }
+        for r in i_rows
+    ]
+
+
+def account_counts(lists: dict[str, list[dict]]) -> dict[str, int]:
+    """The totals shown above the lists."""
+    permits, inspections = lists["permits"], lists["inspections"]
+    today = city_today().isoformat()
+    return {
+        "open_permits": sum(1 for p in permits if p["status"] not in ("closed", "denied", "withdrawn", "expired")),
+        "total_permits": len(permits),
+        "unpaid_items": sum(
+            1 for p in permits
+            if p["payment_status"] == "unpaid"
+            and p["status"] not in ("denied", "withdrawn", "expired", "cancelled", "revoked", "closed")
+            and parse_fee_cents(p["fee_amount"]) > 0
+        ),
+        "upcoming_inspections": sum(
+            1 for i in inspections
+            if i["status"] in ("scheduled", "pending") and (not i["scheduled_date"] or i["scheduled_date"] >= today)
+        ),
+    }

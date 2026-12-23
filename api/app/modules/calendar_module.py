@@ -16,6 +16,7 @@
 """City Calendar module definition."""
 from ..city_calendar import routes as calendar_routes
 from ..registry import CivicModule
+from . import calendar_parts as parts
 
 CALENDAR_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -50,4 +51,6 @@ MODULE = CivicModule(
         },
     ],
     backup_tables=CALENDAR_BACKUP_TABLES,
+    search=parts.search,
+    alert_groups=("calendar",),
 )

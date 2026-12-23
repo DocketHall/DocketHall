@@ -39,7 +39,8 @@ from .mail import get_app_base_url, send_direct_email
 from . import outbox
 from .mail_server import get_smtp_config
 from .public_limits import enforce_visitor_limit
-from .registry import get_enabled_module_ids, is_module_enabled
+from .module_parts import AlertTopic
+from .registry import get_all_registered_modules, get_enabled_module_ids, is_module_enabled, modules_shown
 from .paging import cut_page
 from . import migrations
 from .subscriptions_models import SubscribeOut, TopicsOut
@@ -47,41 +48,28 @@ from .rows import Conn, returned_row
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 logger = logging.getLogger(__name__)
-PUBLIC_TOPICS = [
-    {
-        "id": "agendas",
-        "module_id": "agendas",
-        "label": "Meeting Agendas & Minutes",
-        "description": "Get notified when finalized meeting agendas are published.",
-    },
-    {
-        "id": "codification",
-        "module_id": "codification",
-        "label": "City Code Updates",
-        "description": "Get notified when municipal code sections are added or amended.",
-    },
-    {
-        "id": "records",
-        "module_id": "records",
-        "label": "Public Contracts & Records",
-        "description": "Get notified when new public contracts, resolutions, or records are published.",
-    },
-    {
-        "id": "notices",
-        "module_id": "communications",
-        "label": "News, Notices & Bids",
-        "description": "Get notified when city news, public notices, RFPs/bids, or job postings are published.",
-    },
-    {
-        "id": "blog",
-        "module_id": "communications",
-        "label": "City Blog & Community Articles",
-        "description": "Get notified when new blog articles and community updates are published.",
-    },
-]
-_VALID_TOPIC_IDS = {t["id"] for t in PUBLIC_TOPICS}
-_TOPIC_MODULES = {t["id"]: t["module_id"] for t in PUBLIC_TOPICS}
-_TOPIC_LABELS = {t["id"]: t["label"] for t in PUBLIC_TOPICS}
+
+
+def _topics() -> dict[str, tuple[str, AlertTopic]]:
+    """Every topic by its id, with the module it belongs to."""
+    return {topic.id: (m.id, topic) for m in modules_shown() for topic in m.alert_topics}
+
+
+def _topic_label(topic_id: str) -> str:
+    return next((t.label for m in get_all_registered_modules() for t in m.alert_topics if t.id == topic_id), topic_id)
+
+
+def _topic_answers(topics: dict[str, tuple[str, AlertTopic]]) -> list[dict]:
+    return [
+        {"id": t.id, "module_id": module_id, "label": t.label, "description": t.description}
+        for module_id, t in topics.values()
+    ]
+
+
+def _require_bulletin_writer(request: Request) -> dict:
+    """Someone who may write to the people signed up to at least one topic."""
+    return require_permission("settings.manage", *(topic.permission for _, topic in _topics().values()))(request)
+
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS public_subscriptions (
@@ -164,34 +152,35 @@ def notify_topic_subscribers(
     With ``conn`` the messages are saved in the caller's transaction and any error is raised.
     Without it, this is best effort.
     """
-    if topic not in _VALID_TOPIC_IDS or is_demo_mode():
+    topics = _topics()
+    if topic not in topics or is_demo_mode():
         return
+    module_id = topics[topic][0]
     base = get_app_base_url(request, require_configured=True)
     path = link_path if (not link_path or link_path.startswith("/")) else f"/{link_path}"
     view_line = f"\n\nView on the Public Portal: {base}{path}" if (base and path) else ""
     if conn is not None:
-        _queue_topic(conn, topic, subject, body, base, view_line)
+        _queue_topic(conn, topic, module_id, subject, body, base, view_line)
         return
     try:
         with pool.connection() as own, own.transaction():
-            _queue_topic(own, topic, subject, body, base, view_line)
+            _queue_topic(own, topic, module_id, subject, body, base, view_line)
     except Exception:
         logger.warning("Could not queue subscriber alerts for topic %s", topic, exc_info=True)
 
 
-def _queue_topic(conn: Conn, topic: str, subject: str, body: str, base: str, view_line: str) -> None:
+def _queue_topic(conn: Conn, topic: str, module_id: str, subject: str, body: str, base: str, view_line: str) -> None:
     smtp = get_smtp_config(conn)
     rows = conn.execute(
         "SELECT email, token, phone, sms_enabled FROM public_subscriptions WHERE topic = %s AND is_active = TRUE",
         (topic,),
     ).fetchall()
     label = f"subscription:{topic}"
-    module_id = _TOPIC_MODULES[topic]
     if smtp:
         for db_row in rows:
             email, token = db_row["email"], db_row["token"]
             unsub_line = (
-                f"\n\nUnsubscribe from {_TOPIC_LABELS.get(topic, topic)}: {_unsubscribe_url(base, token)}"
+                f"\n\nUnsubscribe from {_topic_label(topic)}: {_unsubscribe_url(base, token)}"
                 if base
                 else ""
             )
@@ -221,9 +210,7 @@ class SubscribeIn(BaseModel):
 @router.get("/topics", response_model=TopicsOut, response_model_exclude_unset=True)
 def list_public_topics():
     enabled = set(get_enabled_module_ids())
-    return {
-        "topics": [t for t in PUBLIC_TOPICS if t["module_id"] in enabled],
-    }
+    return {"topics": [t for t in _topic_answers(_topics()) if t["module_id"] in enabled]}
 
 
 @router.post("/subscribe", response_model=SubscribeOut, response_model_exclude_unset=True)
@@ -235,7 +222,7 @@ def subscribe(body: SubscribeIn, request: Request):  # noqa: C901
     if not email:
         raise HTTPException(status_code=400, detail="Please enter a valid email address")
     enabled = set(get_enabled_module_ids())
-    allowed = {t["id"] for t in PUBLIC_TOPICS if t["module_id"] in enabled}
+    allowed = {topic_id for topic_id, (module_id, _) in _topics().items() if module_id in enabled}
     chosen = [t for t in dict.fromkeys(body.topics) if t in allowed]
     if not chosen:
         raise HTTPException(status_code=400, detail="Please select at least one notification topic")
@@ -271,7 +258,7 @@ def subscribe(body: SubscribeIn, request: Request):  # noqa: C901
             lines += [
                 f"Someone asked for DocketHall public email alerts ({base}) to be sent to this address:",
                 "",
-                *(f"- {_TOPIC_LABELS.get(t, t)}" for _, t, _, _ in pending),
+                *(f"- {_topic_label(t)}" for _, t, _, _ in pending),
                 "",
                 f"To start them, open this link and press Confirm: {base}/api/subscriptions/confirm?token={confirm_token}",
                 "",
@@ -281,7 +268,7 @@ def subscribe(body: SubscribeIn, request: Request):  # noqa: C901
         if active:
             lines += [""] if lines else []
             lines.append(f"You already receive these DocketHall public email alerts ({base}):")
-            lines += [f"- {_TOPIC_LABELS.get(t, t)} (Unsubscribe: {_unsubscribe_url(base, tok)})" for _, t, tok, _ in active]
+            lines += [f"- {_topic_label(t)} (Unsubscribe: {_unsubscribe_url(base, tok)})" for _, t, tok, _ in active]
         msg_body = "\n".join(lines)
 
         with pool.connection() as conn, conn.transaction():
@@ -320,7 +307,7 @@ def subscribe(body: SubscribeIn, request: Request):  # noqa: C901
 
 
 def _topic_list(topics: list[str]) -> str:
-    return ", ".join(_TOPIC_LABELS.get(t, t) for t in topics)
+    return ", ".join(_topic_label(t) for t in topics)
 
 
 def _confirm_link_invalid():
@@ -425,7 +412,8 @@ def list_subscribers(
             (limit + 1, offset),
         ).fetchall()
         rows = cut_page(response, rows, limit, offset)
-    counts: dict[str, int] = {t["id"]: 0 for t in PUBLIC_TOPICS}
+    topics = _topics()
+    counts: dict[str, int] = dict.fromkeys(topics, 0)
     for db_row in cnt_rows:
         topic_id, cnt = db_row["topic"], db_row["subscribers"]
         if topic_id in counts:
@@ -435,13 +423,13 @@ def list_subscribers(
             "id": r["id"],
             "email": r["email"],
             "topic": r["topic"],
-            "topic_label": _TOPIC_LABELS.get(r["topic"], r["topic"]),
+            "topic_label": _topic_label(r["topic"]),
             "is_active": bool(r["is_active"]),
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         }
         for r in rows
     ]
-    return {"topics": PUBLIC_TOPICS, "counts": counts, "subscribers": subs, "total": int(total)}
+    return {"topics": _topic_answers(topics), "counts": counts, "subscribers": subs, "total": int(total)}
 
 
 class BulletinIn(BaseModel):
@@ -466,25 +454,11 @@ def _validate_bulletin_link(raw: str) -> str:
     raise HTTPException(status_code=400, detail="Bulletin link must start with https://, http://, or /")
 
 
-_TOPIC_BULLETIN_POLICY: dict[str, tuple[str | None, tuple[str, ...]]] = {
-    "all": (None, ("settings.manage",)),
-    "agendas": ("agendas", ("agendas.manage", "settings.manage")),
-    "codification": ("codification", ("codification.manage", "settings.manage")),
-    "records": ("records", ("records.manage", "settings.manage")),
-    "notices": ("communications", ("notices.manage", "settings.manage")),
-    "blog": ("communications", ("blog.manage", "settings.manage")),
-}
-
-
 @router.post("/bulletin")
 def send_email_bulletin(  # noqa: C901, PLR0912
     body: BulletinIn,
     request: Request,
-    user: dict = Depends(
-        require_permission(
-            "settings.manage", "notices.manage", "agendas.manage", "blog.manage", "codification.manage", "records.manage"
-        )
-    ),
+    user: dict = Depends(_require_bulletin_writer),
 ):
     require_not_demo_mode("Sending email bulletins")
     subj = body.subject.strip()
@@ -492,10 +466,13 @@ def send_email_bulletin(  # noqa: C901, PLR0912
     if not subj or not msg_body:
         raise HTTPException(status_code=400, detail="Subject and message body are required")
     topic = (body.topic or "all").strip()
-    policy = _TOPIC_BULLETIN_POLICY.get(topic)
-    if policy is None:
-        raise HTTPException(status_code=400, detail="Invalid subscriber topic")
-    mod_id, req_perms = policy
+    mod_id = ""
+    req_perms = ["settings.manage"]
+    if topic != "all":
+        if topic not in (topics := _topics()):
+            raise HTTPException(status_code=400, detail="Invalid subscriber topic")
+        mod_id, about = topics[topic]
+        req_perms.append(about.permission)
     if mod_id and not is_module_enabled(mod_id):
         raise HTTPException(status_code=404, detail=f'Module "{mod_id}" is disabled')
     if not any(has_permission(user, p) for p in req_perms):
@@ -537,7 +514,7 @@ def send_email_bulletin(  # noqa: C901, PLR0912
             if base:
                 parts.append(f"---\nUnsubscribe: {_unsubscribe_url(base, tok)}")
             _queue_subscriber_email(
-                conn, em, tok, base, subj, "\n\n".join(parts), label=f"subscription:{topic}", module_id=mod_id or ""
+                conn, em, tok, base, subj, "\n\n".join(parts), label=f"subscription:{topic}", module_id=mod_id
             )
     record_audit(
         user["username"],

@@ -16,7 +16,9 @@
 """Municipal Codification module definition."""
 from .. import codification
 from ..codification.stored_pdfs import STORED_PDFS
+from ..module_parts import AlertTopic
 from ..registry import CivicModule
+from . import codification_parts as parts
 
 CODIFICATION_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -70,4 +72,6 @@ MODULE = CivicModule(
         },
     ],
     backup_tables=CODIFICATION_BACKUP_TABLES,
+    search=parts.search,
+    alert_topics=[AlertTopic("codification", "City Code Updates", "Get notified when municipal code sections are added or amended.", "codification.manage")],
 )

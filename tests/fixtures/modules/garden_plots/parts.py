@@ -32,12 +32,16 @@ def search(_conn, like):
     }]
 
 
+def public_figures(_conn):
+    return [{"label": "Garden Plots Kept", "value": 1, "tab": "garden_plots"}]
+
+
 def account_items(_conn, user):
     return [AccountItem(PLOT, f"Kept by {user['username']}", "active", "/services/garden_plots")]
 
 
-def action_items(_cur, user):
-    if not has_permission(user, "garden_plots.manage"):
+def action_items(bell):
+    if not has_permission(bell.user, "garden_plots.manage"):
         return []
     return [{
         "key": "garden_plots-1", "category": "garden_plots", "badge": "Garden Plot", "severity": "action",

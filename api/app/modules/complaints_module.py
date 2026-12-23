@@ -16,6 +16,7 @@
 """Administrative & Code Complaints module definition."""
 from .. import complaints
 from ..registry import CivicModule
+from . import complaints_parts as parts
 
 COMPLAINTS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -139,4 +140,17 @@ MODULE = CivicModule(
         },
     ],
     backup_tables=COMPLAINTS_BACKUP_TABLES,
+    public_figures=parts.public_figures,
+    performance=parts.PERFORMANCE,
+    account_lists={"complaints": parts.account_complaints},
+    account_counts=parts.account_counts,
+    webhook_events={
+        "complaint.created": "311 / Code Complaint Filed",
+        "work_order.created": "Public Works Order Created",
+        "work_order.completed": "Public Works Order Completed",
+    },
+    action_items=parts.action_items,
+    action_item_keys=("complaint-", "work-order-"),
+    alert_groups=("complaints",),
+    own_events=("complaints_", "complaint.", "work_order."),
 )

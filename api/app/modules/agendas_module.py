@@ -16,7 +16,9 @@
 """Agendas & Council Submissions module definition."""
 from .. import agendas
 from ..agendas.stored_pdfs import STORED_PDFS
+from ..module_parts import AlertTopic
 from ..registry import CivicModule
+from . import agendas_parts as parts
 
 AGENDAS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -184,4 +186,12 @@ MODULE = CivicModule(
         },
     ],
     backup_tables=AGENDAS_BACKUP_TABLES,
+    search=parts.search,
+    public_figures=parts.public_figures,
+    alert_topics=[AlertTopic("agendas", "Meeting Agendas & Minutes", "Get notified when finalized meeting agendas are published.", "agendas.manage")],
+    webhook_events={"agenda.finalized": "Agenda Finalized / Published"},
+    action_items=parts.action_items,
+    action_item_keys=("agenda-proposal-", "agenda-comment-", "agenda-speaker-"),
+    alert_groups=("agendas",),
+    own_events=("agendas_", "agenda."),
 )

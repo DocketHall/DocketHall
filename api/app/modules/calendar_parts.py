@@ -1,0 +1,37 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+"""What the calendar adds to the public search."""
+from ..rows import Conn
+
+
+def search(conn: Conn, like: str) -> list[dict]:
+    """Public calendar events."""
+    results: list[dict] = []
+    for r in conn.execute(
+        "SELECT title, event_date, location FROM calendar_events "
+        "WHERE is_public = TRUE AND (title ILIKE %s OR description ILIKE %s OR location ILIKE %s) "
+        "ORDER BY event_date DESC LIMIT 5",
+        (like, like, like),
+    ).fetchall():
+        results.append({
+            "module_id": "calendar",
+            "module_label": "Calendar",
+            "title": r["title"],
+            "subtitle": " · ".join(x for x in (r["event_date"].isoformat() if r["event_date"] else "", r["location"]) if x),
+            "tab": "calendar",
+        })
+    return results
