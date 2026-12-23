@@ -27,7 +27,7 @@ import urllib.request
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 from ..rows import Conn
 from ..audit import record_audit
@@ -68,13 +68,6 @@ class CheckoutIn(BaseModel):
     item_type: str = Field(max_length=64)
     item_id: int
     reference_number: str = Field(default="", max_length=64)
-
-    @field_validator("item_type")
-    @classmethod
-    def _known_kind(cls, value: str) -> str:
-        if not _payable_kind(value):
-            raise ValueError("Unknown kind of payment")
-        return value
 
 
 class VerifySessionIn(BaseModel):
@@ -302,6 +295,9 @@ def create_checkout_session(
     request: Request,
 ):
     require_not_demo_mode("Online payments")
+    kind = _payable_kind(body.item_type)
+    if not kind:
+        raise HTTPException(status_code=422, detail="Unknown kind of payment")
     user = current_user(request)
     secrets = stripe_api.get_active_stripe_secrets()
     if not secrets:
@@ -316,9 +312,6 @@ def create_checkout_session(
     t_slug = get_current_tenant_slug() or "default"
 
     with pool.connection() as conn:
-        kind = _payable_kind(body.item_type)
-        if not kind:
-            raise HTTPException(status_code=404, detail="Online payment is not available for this item")
         charge = kind.charge(conn, body.item_id, body.reference_number, user, base)
 
     session = stripe_api.stripe_request(
