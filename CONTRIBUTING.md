@@ -1,0 +1,54 @@
+# Contributing to DocketHall
+
+Start with [the architecture guide](docs/ARCHITECTURE.md): it shows how the parts fit and where new code goes. `civicdesk`, which you will see in settings and paths, is the project's old name.
+
+## Set up
+
+You need Docker, Python 3.15 and Node 26, the versions CI uses.
+
+```bash
+python3.15 -m venv .venv && . .venv/bin/activate
+pip install --require-hashes -r api/requirements-dev.txt
+(cd web && npm ci)
+./scripts/deploy.sh        # builds and starts the site at http://localhost:8080
+```
+
+Run `./scripts/deploy.sh` again to redeploy; it keeps your data.
+
+## Sending a change
+
+1. Work on a branch.
+2. Commit with `git commit --no-verify`.
+3. Push and open a pull request.
+4. Let CI run the lint, type checks, tests and build, then fix what fails. A branch with no pull request is not tested.
+
+You do not need to run the test suites before committing. `scripts/install-hooks.sh` installs a pre-commit hook of fast checks, but `--no-verify` skips it.
+
+Keep a refactor in its own pull request, separate from fixes.
+
+## Running checks
+
+For debugging a CI failure, or when you are asked to:
+
+```bash
+./scripts/test-docker.sh          # every backend test, against a real PostgreSQL container
+pytest -m "not db"                # backend tests that need no database
+ruff check api/app tests/ scripts/ && mypy && python3 scripts/security_guard.py
+cd web && npm run lint && npm run typecheck && npm test && npm run build
+```
+
+Browser tests are in `e2e/`. Read [`tests/README.md`](tests/README.md) or [`web/src/test/README.md`](web/src/test/README.md) before adding a test. Every bug fix comes with a test that fails without the fix.
+
+## Naming and code rules
+
+- Name files for their subject, not `helpers`, `utils`, `mod` or `X_and_Y`. Name a test for the behavior, never for a review or ticket.
+- No star imports, and no imports of another feature's private (`_name`) functions.
+- Money is whole cents. Dates use the city's time zone (`civic_time.py`).
+- Read database rows by name. Change the schema only through a migration.
+- Never hide an error: handle it, log it, or show it.
+- Search for an existing helper before writing one.
+- Never add to the lists of lint, type or coverage exceptions.
+- A change to a screen updates its guide in `api/app/help_docs/`. Bold is only for on-screen names.
+- Python dependencies: edit `api/requirements*.in`, then run `./scripts/lock-requirements.sh`.
+
+Existing code does not meet all of these yet; the [engineering checklist](docs/ENGINEERING_CHECKLIST.md) tracks that.

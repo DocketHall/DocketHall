@@ -10,6 +10,7 @@ updates:
         patterns:
           - "*"
     ignore:
+      # Review by 2027-03-22.
       # PyMuPDF 2.x requires onnxruntime, which has no Python 3.15 release
       - dependency-name: "pymupdf"
         versions: [">=2.0.0"]
@@ -24,14 +25,12 @@ updates:
         patterns:
           - "*"
     ignore:
+      # Review by 2027-03-22.
       # eslint-plugin-react@7.37.5 supports up to eslint ^9.7
       - dependency-name: "eslint"
         versions: [">=10.0.0"]
       - dependency-name: "@eslint/js"
         versions: [">=10.0.0"]
-      # jsdom 31+ pulls undici incompatible with Node 20 CI
-      - dependency-name: "jsdom"
-        versions: [">=31.0.0"]
 
   - package-ecosystem: "npm"
     directory: "/e2e"

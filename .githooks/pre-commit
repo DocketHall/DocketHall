@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fast checks only. CI runs the full suites, and AGENTS.md says how to run them before finishing.
+# Fast checks only, and optional: CI runs the full suites. See CONTRIBUTING.md.
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
