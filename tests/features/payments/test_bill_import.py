@@ -228,7 +228,7 @@ def test_a_failure_late_in_the_file_saves_none_of_it(admin_client, monkeypatch):
     def fail(*_):
         raise RuntimeError("cannot save the balance")
 
-    monkeypatch.setattr("app.payments.bill_imports.sync_utility_account_balance", fail)
+    monkeypatch.setattr("app.payments.bill_imports.carry_charge_forward", fail)
     with pytest.raises(RuntimeError):
         upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,,,,5,\n,misc,,,,5,\nIMP-2,utility,A-1,,,5,\n")
     assert bills() == 0 and audits() is None

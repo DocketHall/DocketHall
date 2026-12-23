@@ -19,6 +19,7 @@ import csv
 import io
 import secrets
 import uuid
+from decimal import Decimal
 from itertools import chain, islice
 from typing import NamedTuple
 
@@ -30,7 +31,7 @@ from ..db import pool
 from ..money import read_cents
 from ..registry import is_feature_enabled
 from ..rows import Conn
-from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
+from ..utility_balances import carry_charge_forward, lock_utility_accounts, open_utility_cents
 from .bill_queries import bill_by_reference, insert_numbered_bill, upsert_open_bill, utility_accounts_billed
 from .bills import _TERMINAL_BILL_STATUSES, lookup_hint, pay_link, require_bill_type_permission, validate_bill_amount
 from .schema import normalize_date
@@ -63,7 +64,6 @@ class _ImportRow(NamedTuple):
 class _Saved(NamedTuple):
     reference_number: str
     is_new: bool
-    utility_accounts: set[str]  # whose balance this changes
 
 
 def _text(row: dict, column: str) -> str:
@@ -122,19 +122,16 @@ def _add_numbered(conn: Conn, bill: _ImportRow, username: str) -> str:
 
 
 def _save_row(conn: Conn, bill: _ImportRow, user: dict) -> _Saved:
-    accounts = {bill.account_number} if bill.bill_type == "utility" and bill.account_number else set()
     if not bill.reference_number:
-        return _Saved(_add_numbered(conn, bill, user["username"]), True, accounts)
+        return _Saved(_add_numbered(conn, bill, user["username"]), True)
     existing = bill_by_reference(conn, bill.reference_number)
     if existing:
         require_bill_type_permission(user, existing["bill_type"])
         if (existing["payment_status"] or "").strip().lower() in _TERMINAL_BILL_STATUSES:
             raise _RowProblem(f"Bill is already {existing['payment_status']} and was not changed")
-        if existing["bill_type"] == "utility" and existing["account_number"]:
-            accounts.add(existing["account_number"])
     if not upsert_open_bill(conn, _bill_values(bill, user["username"])):
         raise _RowProblem("Bill is already settled and was not changed")
-    return _Saved(bill.reference_number, not existing, accounts)
+    return _Saved(bill.reference_number, not existing)
 
 
 def _email_text(bill: _ImportRow, reference_number: str) -> tuple[str, str]:
@@ -148,10 +145,21 @@ def _email_text(bill: _ImportRow, reference_number: str) -> tuple[str, str]:
     return subject, body
 
 
-def _lock_accounts(conn: Conn, rows: list[dict]) -> None:
-    """Lock every utility account the file names, or that a bill it names belongs to now."""
+def _lock_accounts(conn: Conn, rows: list[dict]) -> set[str]:
+    """Lock every utility account the file names, or that a bill it names belongs to now. Returns their numbers."""
     billed = utility_accounts_billed(conn, [_text(r, "reference_number").upper() for r in rows])
-    lock_utility_accounts(conn, [r.get("account_number") for r in rows] + billed)
+    numbers = {number.strip().upper() for number in [_text(r, "account_number") for r in rows] + billed}
+    lock_utility_accounts(conn, numbers)
+    return numbers - {""}
+
+
+def _update_balances(conn: Conn, accounts: set[str], owed_before: dict[str, int]) -> None:
+    """Add what the import changed, so that an opening balance or credit with no bill behind it is kept."""
+    owed = open_utility_cents(conn, accounts)
+    for number in sorted(accounts):
+        change = owed.get(number, 0) - owed_before.get(number, 0)
+        if change:
+            carry_charge_forward(conn, number, Decimal(change) / 100)
 
 
 def import_bills(raw: bytes, user: dict, *, send_emails: bool, request: Request) -> dict:
@@ -161,7 +169,8 @@ def import_bills(raw: bytes, user: dict, *, send_emails: bool, request: Request)
     errors: list[dict] = []
     with pool.connection() as conn, conn.transaction():
         listed = list(islice(reader, MAX_BILLS_CSV_ROWS))
-        _lock_accounts(conn, listed)
+        accounts = _lock_accounts(conn, listed)
+        owed_before = open_utility_cents(conn, accounts)
         for row_number, row in enumerate(chain(listed, reader), start=2):
             if row_number - 1 > MAX_BILLS_CSV_ROWS:
                 raise HTTPException(status_code=400, detail=f"CSV import exceeds maximum of {MAX_BILLS_CSV_ROWS} rows")
@@ -172,8 +181,7 @@ def import_bills(raw: bytes, user: dict, *, send_emails: bool, request: Request)
             except _RowProblem as problem:
                 label = _text(row, "reference_number").upper() or (row.get("account_number") or row.get("payer_name") or "").strip()
                 errors.append({"row": row_number, "reference_number": label, "error": str(problem)})
-        for account_number in sorted(set().union(*(done.utility_accounts for _, done in saved))):
-            sync_utility_account_balance(conn, account_number)
+        _update_balances(conn, accounts, owed_before)
         to_email = [(bill, done.reference_number) for bill, done in saved if send_emails and bill.payer_email][:MAX_BILLS_CSV_EMAILS]
         for bill, reference_number in to_email:
             subject, body = _email_text(bill, reference_number)
