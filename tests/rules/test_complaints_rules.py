@@ -23,9 +23,9 @@ import pytest
 from tests.support.paths import REPO
 
 
-@pytest.mark.parametrize("function", ["_preflight_complaint_upload", "download_complaint_document"])
+@pytest.mark.parametrize("function", ["check_sender", "_check_reader"])
 def test_tokens_and_numbers_are_compared_in_constant_time(function):
     """An ordinary comparison ends at the first wrong letter, and its duration tells how much of a guess is right."""
-    source = (REPO / "api" / "app" / "complaints" / "enforcement.py").read_text(encoding="utf-8")
+    source = (REPO / "api" / "app" / "complaints" / "documents.py").read_text(encoding="utf-8")
     node = next(n for n in ast.parse(source).body if getattr(n, "name", "") == function)
     assert "hmac.compare_digest(" in ast.get_source_segment(source, node)

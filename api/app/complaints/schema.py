@@ -231,7 +231,7 @@ CREATE INDEX IF NOT EXISTS pwo_status_idx ON public_works_orders(status, id DESC
 CREATE INDEX IF NOT EXISTS idx_pwo_asset_record ON public_works_orders(asset_record_id);
 """
 
-_DEFAULT_ORDINANCE_PRESETS = [
+DEFAULT_ORDINANCE_PRESETS = [
     "Zoning / Land Use",
     "Property Maintenance / Nuisance",
     "Noise / Animal Control",
@@ -256,14 +256,14 @@ def load_complaint_settings(conn: Conn) -> dict:
             "code_citation": "",
             "privacy_statute": "",
             "max_compliance_days": 60,
-            "ordinance_presets": list(_DEFAULT_ORDINANCE_PRESETS),
+            "ordinance_presets": list(DEFAULT_ORDINANCE_PRESETS),
         }
     presets = [str(p).strip() for p in (row["ordinance_presets"] or []) if str(p).strip()]
     return {
         "code_citation": row["code_citation"] or "",
         "privacy_statute": row["privacy_statute"] or "",
         "max_compliance_days": int(row["max_compliance_days"]) if row["max_compliance_days"] is not None else 60,
-        "ordinance_presets": presets or list(_DEFAULT_ORDINANCE_PRESETS),
+        "ordinance_presets": presets or list(DEFAULT_ORDINANCE_PRESETS),
     }
 
 

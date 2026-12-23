@@ -1,0 +1,215 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Changing and deleting a case."""
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from fastapi import HTTPException, Request
+
+from .. import mail
+from ..audit import record_audit
+from ..auth.roles import has_permission
+from ..db import pool
+from ..money import read_cents
+from ..payments import upsert_citation_bill
+from ..rows import Conn, Row
+from ..storage import remove_storage_objects
+from . import queries
+from .case_view import load_staff_case
+from .city_code import section_exists
+from .models import ComplaintPatchIn
+from .schema import VALID_ENFORCEMENT_STAGES, VALID_STATUSES
+
+logger = logging.getLogger(__name__)
+
+_MAX_FINE_CENTS = 100_000_000
+_TEXTS = (
+    "assigned_to",
+    "assisting_agency",
+    "investigation_report",
+    "internal_notes",
+    "ordinance_section",
+    "subject_property_address",
+    "subject_person_name",
+    "council_meeting_date",
+    "final_resolution",
+    "reinspection_date",
+)
+
+Changes = list[tuple[str, Any]]
+
+
+def _fine_cents(text: str) -> int | None:
+    """The cents of a fine typed as "50" or "$1,250.00"; None when the box is empty."""
+    try:
+        cents = read_cents(text)
+    except ValueError:
+        cents = -1
+    if cents is not None and not 0 <= cents <= _MAX_FINE_CENTS:
+        raise HTTPException(status_code=400, detail="Invalid citation_amount: enter an amount such as $150.00, up to $1,000,000")
+    return cents
+
+
+def _status_changes(typed: str | None) -> Changes:
+    if typed is None:
+        return []
+    status = typed.strip()
+    if status not in VALID_STATUSES:
+        raise HTTPException(status_code=400, detail="Invalid status")
+    changes: Changes = [("status", status)]
+    if status in ("resolved", "dismissed"):
+        changes.append(("resolved_at", queries.now_unless_set("resolved_at")))
+    return changes
+
+
+def _section_changes(section_id: int | None) -> Changes:
+    """Link the case to a section of the City Code, or to none when the ID is 0."""
+    if section_id is None:
+        return []
+    if section_id <= 0:
+        return [("code_section_id", None)]
+    with pool.connection() as conn:
+        if not section_exists(conn, section_id):
+            raise HTTPException(status_code=400, detail="Code section not found")
+    return [("code_section_id", section_id)]
+
+
+def _stage_changes(typed: str | None) -> Changes:
+    if typed is None:
+        return []
+    stage = typed.strip().lower()
+    if stage not in VALID_ENFORCEMENT_STAGES:
+        raise HTTPException(status_code=400, detail="Invalid enforcement stage")
+    changes: Changes = [("enforcement_stage", stage)]
+    if stage == "citation":
+        changes.append(("citation_issued_at", queries.now_unless_set("citation_issued_at")))
+    return changes
+
+
+def _fine_changes(typed: str | None) -> tuple[Changes, int | None]:
+    """The changes, and the fine to bill."""
+    if typed is None:
+        return [], None
+    fine = _fine_cents(typed)
+    changes: Changes = [("citation_amount_cents", fine)]
+    if fine is not None:
+        changes.append(("citation_issued_at", queries.now_unless_set("citation_issued_at")))
+    return changes, fine
+
+
+def _hearing_changes(body: ComplaintPatchIn) -> Changes:
+    if not body.hearing_requested:
+        return []
+    changes: Changes = [("hearing_requested_at", queries.now_unless_set("hearing_requested_at"))]
+    if body.status is None:
+        changes.append(("status", "hearing_requested"))
+    return changes
+
+
+def _bill_fine(conn: Conn, row: Row, fine_cents: int, actor: str) -> None:
+    try:
+        with conn.transaction():
+            upsert_citation_bill(
+                conn,
+                complaint_number=row["complaint_number"],
+                property_address=row["subject_property_address"] or "",
+                ordinance_section=row["ordinance_section"] or "",
+                fine_cents=fine_cents,
+                due_date=row["nov_compliance_deadline"] or "",
+                actor_username=actor,
+            )
+    except Exception:
+        logger.warning("Failed to upsert citation bill for complaint #%s", row["id"], exc_info=True)
+
+
+def _what_changed(prev: Row, row: Row, *, status_changed: bool, hearing_requested: bool) -> str:
+    """What the history says of the edit; empty when nothing the public should hear of changed."""
+    parts = []
+    if status_changed:
+        parts.append(f"Status set to {row['status']}")
+    if row["final_resolution"] and row["final_resolution"] != prev["final_resolution"]:
+        parts.append("Final resolution updated")
+    if row["investigation_report"] != prev["investigation_report"]:
+        parts.append("Investigation report updated")
+    if hearing_requested:
+        parts.append("Public hearing requested")
+    return "; ".join(parts)
+
+
+def _tell_complainant(conn: Conn, row: Row, request: Request | None) -> None:
+    mail.send_direct_email(
+        [row["complainant_email"]],
+        f"[DocketHall] Code Complaint {row['complaint_number']} Status Updated: {row['status']}",
+        f"Your complaint {row['complaint_number']} status has been updated to: {row['status']}.\n\n{row['final_resolution'] or ''}".strip(),
+        link_path="/app#my-complaints" if row["complainant_user_id"] else "/#complaints",
+        request=request,
+        conn=conn,
+    )
+
+
+def edit_complaint(
+    complaint_id: int,
+    body: ComplaintPatchIn,
+    user: dict,
+    *,
+    request: Request | None = None,
+) -> dict:
+    """Change a case, keep its history and citation bill in step, and tell the complainant of a new status."""
+    changes = _status_changes(body.status)
+    changes += [(field, getattr(body, field).strip()) for field in _TEXTS if getattr(body, field) is not None]
+    changes += _section_changes(body.code_section_id)
+    changes += _stage_changes(body.enforcement_stage)
+    fine_changes, fine = _fine_changes(body.citation_amount)
+    changes += fine_changes + _hearing_changes(body)
+
+    with pool.connection() as conn, conn.transaction():
+        prev = queries.lock_before_change(conn, complaint_id)
+        if not prev:
+            raise HTTPException(status_code=404, detail="Complaint not found")
+        row = queries.update_case(conn, complaint_id, changes)
+        # Re-saving the same fine must not reset a bill that has since gained a late fee.
+        if fine is not None and fine != prev["citation_amount_cents"]:
+            _bill_fine(conn, row, fine, user["username"])
+        status_changed = body.status is not None and row["status"] != prev["status"]
+        note = _what_changed(prev, row, status_changed=status_changed, hearing_requested=bool(body.hearing_requested))
+        if note:
+            queries.add_activity(conn, complaint_id, "updated", user["username"], note)
+        record_audit(
+            user["username"],
+            "complaint.updated",
+            "complaints",
+            str(complaint_id),
+            f"Updated complaint {row['complaint_number']}" + (f": {note}" if note else ""),
+            conn=conn,
+        )
+        result = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
+        if status_changed and row["complainant_email"]:
+            _tell_complainant(conn, row, request)
+    return result
+
+
+def delete_case(complaint_id: int) -> str:
+    """Delete the case with its files, and return its number."""
+    with pool.connection() as conn, conn.transaction():
+        number = queries.lock_case_number(conn, complaint_id)
+        if number is None:
+            raise HTTPException(status_code=404, detail="Complaint not found")
+        files = queries.stored_files(conn, complaint_id)
+        queries.delete_case(conn, complaint_id)
+    remove_storage_objects(files)
+    return number

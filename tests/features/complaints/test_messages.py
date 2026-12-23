@@ -70,7 +70,7 @@ def test_a_message_and_its_mail_are_saved_together(admin_client, applicant_clien
     def cannot_save(*_, **__):
         raise RuntimeError("cannot save the message")
 
-    for name in ("app.complaints.enforcement.send_notification_email", "app.mail.send_direct_email"):
+    for name in ("app.complaints.messages.send_notification_email", "app.mail.send_direct_email"):
         monkeypatch.setattr(name, cannot_save)
     with pytest.raises(RuntimeError):
         say(applicant_client if sender == "resident" else admin_client, complaint)
