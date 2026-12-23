@@ -15,6 +15,8 @@
 
 """Reservations & Rentals module definition: facilities, programs and pick-a-spot."""
 from ..city_calendar import routes as calendar_routes, spot_routes
+from ..city_calendar.online_payments import CALENDAR_PAYMENTS
+from ..city_calendar.spots import spot_sold_permit_types
 from ..registry import CivicModule
 
 RESERVATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
@@ -127,4 +129,6 @@ MODULE = CivicModule(
         },
     ],
     backup_tables=RESERVATIONS_BACKUP_TABLES,
+    payables=CALENDAR_PAYMENTS,
+    sold_permit_types=spot_sold_permit_types,
 )

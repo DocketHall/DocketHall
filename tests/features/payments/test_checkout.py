@@ -49,9 +49,12 @@ def refused(res, status, words):
 
 
 def disable(monkeypatch, *modules):
-    from app.payments import stripe_routes
+    from app.city_calendar import online_payments as calendar_payments
+    from app.payments import bill_checkout
+    from app.permits import online_payments as permit_payments
 
-    monkeypatch.setattr(stripe_routes, "is_module_enabled", lambda m: m not in modules)
+    for module in (bill_checkout, calendar_payments, permit_payments):
+        monkeypatch.setattr(module, "is_module_enabled", lambda m: m not in modules)
 
 
 def test_checkout_charges_only_what_is_still_owed(admin_client, anon_client, stripe):

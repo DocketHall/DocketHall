@@ -1,0 +1,121 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Permits that come with a purchase from another module, such as a reserved spot.
+
+Other modules issue and revoke permits only through here, on their own connection, so the permit and the purchase
+are saved together.
+"""
+from __future__ import annotations
+
+import json
+import uuid
+from datetime import date
+from typing import NamedTuple
+
+from fastapi import HTTPException
+
+from ..civic_time import city_today
+from ..registry import permit_types_sold_by_modules
+from ..rows import Conn, returned_row
+
+
+class SoldPermit(NamedTuple):
+    permit_type_id: int
+    use_name: str
+    description: str
+    holder_name: str
+    holder_email: str
+    holder_phone: str
+    address: str
+    accepted_terms: bool
+    answers: dict
+    price_cents: int
+    payment_method: str
+    payment_ref: str
+    expires_on: date
+
+
+def refuse_if_sold_by_spot(conn: Conn, permit_type_id: int | None) -> None:
+    if permit_type_id in permit_types_sold_by_modules(conn):
+        raise HTTPException(
+            status_code=409,
+            detail="This permit comes with a reserved spot. Choose your spot under Reservations & Rentals to get it.",
+        )
+
+
+def issue_sold_permit(conn: Conn, sold: SoldPermit, *, actor: str) -> int | None:
+    """Issue a permit that is already paid for. None when its type no longer exists."""
+    ptype = conn.execute("SELECT id, name, kind FROM permit_types WHERE id = %s", (sold.permit_type_id,)).fetchone()
+    if not ptype:
+        return None
+    year = city_today(conn).year
+    permit_id = returned_row(conn.execute(
+        "INSERT INTO permits "
+        "(permit_number, permit_type_id, permit_type_name, permit_use_name, applicant_name, applicant_email, "
+        " applicant_phone, property_address, project_description, accepted_terms, status, fee_amount, "
+        " payment_status, permit_kind, custom_data, issued_at, expires_at) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'issued', %s, 'paid', %s, %s::jsonb, now(), %s) "
+        "RETURNING id",
+        (
+            f"PRM-{year}-{uuid.uuid4().hex[:8].upper()}", ptype["id"], ptype["name"], sold.use_name,
+            sold.holder_name, sold.holder_email, sold.holder_phone, sold.address, sold.description, sold.accepted_terms,
+            f"${sold.price_cents / 100:.2f}", ptype["kind"], json.dumps(sold.answers), sold.expires_on,
+        ),
+    ))[0]
+    conn.execute("UPDATE permits SET permit_number = %s WHERE id = %s", (f"PRM-{year}-{permit_id:04d}", permit_id))
+    conn.execute(
+        "INSERT INTO permit_fee_entries "
+        "(permit_id, entry_type, description, amount_cents, recorded_by, status, paid_at) "
+        "VALUES (%s, 'fee', 'Spot reservation fee', %s, %s, 'paid', now())",
+        (permit_id, sold.price_cents, actor),
+    )
+    conn.execute(
+        "INSERT INTO permit_fee_entries "
+        "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
+        "VALUES (%s, 'payment', 'Spot reservation payment', %s, %s, %s, %s, 'paid', now())",
+        (permit_id, sold.price_cents, sold.payment_method, sold.payment_ref, actor),
+    )
+    conn.execute(
+        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+        "VALUES (%s, 'Issued', %s, 'Issued for a paid spot reservation.')",
+        (permit_id, actor),
+    )
+    return permit_id
+
+
+def revoke_sold_permit(
+    conn: Conn, permit_id: int | None, *, actor: str, refund_cents: int, method: str, reference: str
+) -> None:
+    """Revoke the permit of a cancelled purchase and record its refund. Does nothing when there is no permit."""
+    if not permit_id:
+        return
+    found = conn.execute(
+        "UPDATE permits SET status = 'revoked', updated_at = now() WHERE id = %s RETURNING id", (permit_id,)
+    ).fetchone()
+    if not found:
+        return
+    if refund_cents:
+        conn.execute(
+            "INSERT INTO permit_fee_entries "
+            "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
+            "VALUES (%s, 'refund', 'Spot reservation refund', %s, %s, %s, %s, 'paid', now())",
+            (permit_id, refund_cents, method, reference, actor),
+        )
+    conn.execute(
+        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
+        "VALUES (%s, 'Revoked', %s, 'The spot reservation was cancelled.')",
+        (permit_id, actor),
+    )

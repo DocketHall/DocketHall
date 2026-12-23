@@ -42,6 +42,15 @@ def test_a_session_is_credited_only_once(admin_client):
     assert held(admin_client, session) == []
 
 
+def test_a_repeated_session_does_not_pay_a_fee_that_is_owed_again(admin_client):
+    reservation, session = make_reservation(), _session()
+    assert _settle("reservation", reservation["id"], session, 8000) == "applied"
+    sql("UPDATE facility_reservations SET payment_status = 'unpaid' WHERE id = %s", reservation["id"])
+    assert _settle("reservation", reservation["id"], session, 8000) == "duplicate"
+    assert _reservation_status(reservation) == "unpaid"
+    assert held(admin_client, session) == []
+
+
 def test_a_second_payment_for_a_paid_reservation_is_held(admin_client):
     reservation, second = make_reservation(), _session()
     assert _settle("reservation", reservation["id"], _session(), 8000) == "applied"

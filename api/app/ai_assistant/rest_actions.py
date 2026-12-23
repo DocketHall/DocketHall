@@ -34,7 +34,7 @@ from ..auth.roles import has_permission
 from ..db import pool
 from ..registry import is_module_enabled
 from ..rows import Row, returned_row
-from ..city_calendar.spots import refuse_if_sold_by_spot
+from ..permits.sold_permits import refuse_if_sold_by_spot
 from .tool_helpers import find_cms_record, format_blog_body
 from ..permits.status_changes import apply_permit_status_change, notify_permit_status_change
 from ..permits.fee_routes import add_fee_entry

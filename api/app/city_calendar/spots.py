@@ -20,17 +20,14 @@ A "period" is what is on sale: a season, a day, a time slot or a single show.
 """
 from __future__ import annotations
 
-import uuid
-
-from fastapi import HTTPException
 from psycopg.errors import ExclusionViolation
 
-from ..civic_time import city_timezone, city_today
+from ..civic_time import city_timezone
 from ..reserve_links import spot_order_page
-import json
 from .. import mail
 from .. import registry
-from ..rows import Conn, returned_row
+from ..permits.sold_permits import SoldPermit, issue_sold_permit
+from ..rows import Conn
 
 SPOT_SCHEMA = """
 CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public;
@@ -151,16 +148,6 @@ def spot_sold_permit_types(conn: Conn) -> set[int]:
     return {r[0] for r in rows}
 
 
-SOLD_BY_SPOT_MESSAGE = (
-    "This permit comes with a reserved spot. Choose your spot under Reservations & Rentals to get it."
-)
-
-
-def refuse_if_sold_by_spot(conn: Conn, permit_type_id: int | None) -> None:
-    if permit_type_id in spot_sold_permit_types(conn):
-        raise HTTPException(status_code=409, detail=SOLD_BY_SPOT_MESSAGE)
-
-
 def expire_holds(conn: Conn) -> None:
     """Free the spots of unpaid orders whose hold has run out."""
     conn.execute(
@@ -186,52 +173,28 @@ def _issue_permit(conn: Conn, booking_id: int, actor: str) -> None:
     ).fetchone()
     if not row or not row["permit_type_id"] or not registry.is_module_enabled("permits"):
         return
-    ptype = conn.execute("SELECT id, name, kind FROM permit_types WHERE id = %s", (row["permit_type_id"],)).fetchone()
-    if not ptype:
-        return
-    map_name, label, name = row["name"], row["label"], row["buyer_name"]
-    email, phone, address = row["buyer_email"], row["buyer_phone"], row["buyer_address"]
-    price, ends_at, answers = row["price_cents"], row["ends_at"], row["answers"]
-    method, ref, waived_at = row["payment_method"], row["payment_ref"], row["waiver_accepted_at"]
-    expires = ends_at.astimezone(city_timezone(conn)).date()
-    year = city_today(conn).year
-    fee_text = f"${price / 100:.2f}"
-    permit_id = returned_row(conn.execute(
-        "INSERT INTO permits "
-        "(permit_number, permit_type_id, permit_type_name, permit_use_name, applicant_name, applicant_email, "
-        " applicant_phone, property_address, project_description, accepted_terms, status, fee_amount, "
-        " payment_status, permit_kind, custom_data, issued_at, expires_at) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'issued', %s, 'paid', %s, %s::jsonb, now(), %s) "
-        "RETURNING id",
-        (
-            f"PRM-{year}-{uuid.uuid4().hex[:8].upper()}", ptype["id"], ptype["name"], f"{map_name} #{label}",
-            name, email, phone, address, f"Spot {label} at {map_name}", waived_at is not None,
-            fee_text, ptype["kind"], _json(answers), expires,
+    permit_id = issue_sold_permit(
+        conn,
+        SoldPermit(
+            permit_type_id=row["permit_type_id"],
+            use_name=f"{row['name']} #{row['label']}",
+            description=f"Spot {row['label']} at {row['name']}",
+            holder_name=row["buyer_name"],
+            holder_email=row["buyer_email"],
+            holder_phone=row["buyer_phone"],
+            address=row["buyer_address"],
+            accepted_terms=row["waiver_accepted_at"] is not None,
+            answers=row["answers"] or {},
+            price_cents=row["price_cents"],
+            payment_method=row["payment_method"],
+            payment_ref=row["payment_ref"],
+            expires_on=row["ends_at"].astimezone(city_timezone(conn)).date(),
         ),
-    ))[0]
-    conn.execute("UPDATE permits SET permit_number = %s WHERE id = %s", (f"PRM-{year}-{permit_id:04d}", permit_id))
-    conn.execute(
-        "INSERT INTO permit_fee_entries "
-        "(permit_id, entry_type, description, amount_cents, recorded_by, status, paid_at) "
-        "VALUES (%s, 'fee', 'Spot reservation fee', %s, %s, 'paid', now())",
-        (permit_id, price, actor),
+        actor=actor,
     )
-    conn.execute(
-        "INSERT INTO permit_fee_entries "
-        "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
-        "VALUES (%s, 'payment', 'Spot reservation payment', %s, %s, %s, %s, 'paid', now())",
-        (permit_id, price, method, ref, actor),
-    )
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'Issued', %s, 'Issued for a paid spot reservation.')",
-        (permit_id, actor),
-    )
+    if permit_id is None:
+        return
     conn.execute("UPDATE spot_bookings SET permit_id = %s WHERE id = %s", (permit_id, booking_id))
-
-
-def _json(value) -> str:
-    return json.dumps(value or {})
 
 
 def confirm_order(conn: Conn, order_id: int, *, method: str, reference: str, actor: str) -> bool:
@@ -266,28 +229,6 @@ def confirm_order(conn: Conn, order_id: int, *, method: str, reference: str, act
     for booking_id in sorted(booking_ids):
         _issue_permit(conn, booking_id, actor)
     return True
-
-
-def cancel_booking_permit(conn: Conn, permit_id: int | None, *, actor: str, refund_cents: int, method: str, reference: str) -> None:
-    if not permit_id:
-        return
-    found = conn.execute(
-        "UPDATE permits SET status = 'revoked', updated_at = now() WHERE id = %s RETURNING id", (permit_id,)
-    ).fetchone()
-    if not found:
-        return
-    if refund_cents:
-        conn.execute(
-            "INSERT INTO permit_fee_entries "
-            "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
-            "VALUES (%s, 'refund', 'Spot reservation refund', %s, %s, %s, %s, 'paid', now())",
-            (permit_id, refund_cents, method, reference, actor),
-        )
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'Revoked', %s, 'The spot reservation was cancelled.')",
-        (permit_id, actor),
-    )
 
 
 def order_email(conn: Conn, order_id: int) -> tuple[str, str, str]:

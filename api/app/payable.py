@@ -1,0 +1,73 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""What a feature tells the payment screens about the things it charges for.
+
+Payments takes money for permits, reservations and more. Each feature lists its own kinds in
+``CivicModule.payables``, and payments looks them up in the registry instead of importing the feature.
+"""
+from __future__ import annotations
+
+import hmac
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import NamedTuple
+
+from .rows import Conn
+
+# Raised with a 400 when a captured payment does not cover the fee. Staff see it as the reason the money was held.
+UNDERPAID = "Amount paid is less than the current fee"
+
+
+class Charge(NamedTuple):
+    """What one checkout session asks Stripe to collect, and where it sends the payer afterwards."""
+
+    cents: int
+    desc: str
+    success_url: str
+    cancel_url: str
+    extra_form: dict[str, str] | None = None
+
+
+class PayableItem(NamedTuple):
+    """An item that a captured payment could not be credited to, as staff should see it."""
+
+    reference: str
+    status: str
+    # Said instead of "<kind> is <status>" when the payment status does not explain it.
+    problem: str = ""
+
+
+@dataclass(frozen=True)
+class PayableKind:
+    """One kind of thing that can be paid for online, with its feature's own rules."""
+
+    item_type: str
+    # (conn, item ID, reference number given, user or None, site address). Refuses whoever may not pay, or an item
+    # that cannot be paid now.
+    charge: Callable[[Conn, int, str, dict | None, str], Charge]
+    # (conn, item ID, payment session, cents captured or None for the balance). Credits the payment in the caller's
+    # transaction and returns the ID credited, or None when the item can no longer be paid. Payments then records the
+    # session, and undoes the credit if the session was recorded before.
+    record_payment: Callable[[Conn, int, str, int | None], int | None]
+    describe: Callable[[Conn, int], PayableItem | None]
+
+
+def is_verified_owner(user: dict | None, record_email: str | None) -> bool:
+    if not user or not user.get("email_verified"):
+        return False
+    u_email = (user.get("email") or "").strip().lower()
+    r_email = (record_email or "").strip().lower()
+    return bool(u_email and r_email and hmac.compare_digest(u_email, r_email))

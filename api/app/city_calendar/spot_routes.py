@@ -44,7 +44,8 @@ from ..db import pool
 from ..registry import require_feature_enabled, require_public_card_enabled
 from ..reserve_links import LINK_NAME_MAX, is_link_name, new_link_name, period_link_name, spot_order_page
 from ..mail import send_direct_email, send_notification_email
-from .spots import UNPAID_STATES, cancel_booking_permit, confirm_order, expire_holds
+from ..permits.sold_permits import revoke_sold_permit
+from .spots import UNPAID_STATES, confirm_order, expire_holds
 from ..storage import get_object_or_404, get_storage_client, read_object_limited, staged_object, validate_document_upload
 from .. import tenancy
 from .. import stripe_api
@@ -1139,7 +1140,7 @@ def cancel_booking(booking_id: int, body: CancelIn, user: dict = Depends(require
         conn.execute(
             "UPDATE spot_bookings SET status = 'cancelled', refunded_cents = %s WHERE id = %s", (refunded, booking_id)
         )
-        cancel_booking_permit(
+        revoke_sold_permit(
             conn, permit_id, actor=user["username"], refund_cents=refunded, method=method, reference=ref
         )
         found = returned_row(conn.execute(

@@ -28,7 +28,7 @@ from .contractors import contractors_with_insurance
 from .fees import normalize_valuation_brackets, with_quoted_fee, compute_permit_ledger_cents
 from .schema import _DEFAULT_PORTAL_SETTINGS
 from .workflow import effective_workflow_template
-from ..city_calendar.spots import spot_sold_permit_types
+from ..registry import permit_types_sold_by_modules
 
 MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -97,7 +97,7 @@ def load_catalog(conn: Conn, active_only: bool) -> dict:
         for r in t_rows
     ]
 
-    sold_by_spot = spot_sold_permit_types(conn)
+    sold_by_spot = permit_types_sold_by_modules(conn)
     for t in types:
         t["sold_by_spot"] = t["id"] in sold_by_spot
     uses = [

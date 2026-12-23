@@ -466,18 +466,22 @@ class StripeTests(unittest.TestCase):
             TenantUpdateIn(custom_domain="a" * 254)
 
     def test_is_verified_owner_requires_verified_matching_email(self):
-        from app.payments.stripe_routes import _is_verified_owner
+        from app.payable import is_verified_owner
 
-        self.assertFalse(_is_verified_owner(None, "alice@example.com"))
-        self.assertFalse(_is_verified_owner({"email": "alice@example.com", "email_verified": False}, "alice@example.com"))
-        self.assertFalse(_is_verified_owner({"email": "alice@example.com", "email_verified": True}, "bob@example.com"))
-        self.assertFalse(_is_verified_owner({"email": "", "email_verified": True}, ""))
-        self.assertTrue(_is_verified_owner({"email": "Alice@Example.com", "email_verified": True}, "alice@example.com"))
+        self.assertFalse(is_verified_owner(None, "alice@example.com"))
+        self.assertFalse(is_verified_owner({"email": "alice@example.com", "email_verified": False}, "alice@example.com"))
+        self.assertFalse(is_verified_owner({"email": "alice@example.com", "email_verified": True}, "bob@example.com"))
+        self.assertFalse(is_verified_owner({"email": "", "email_verified": True}, ""))
+        self.assertTrue(is_verified_owner({"email": "Alice@Example.com", "email_verified": True}, "alice@example.com"))
 
     def test_compute_balance_checkout_and_settlement_with_partial_payment_and_waiver(self):  # noqa: C901
         if str(API_ROOT) not in sys.path:
             pass
+        from app.modules import register_builtin_modules
         from app.payments import stripe_routes as sr
+        from app.permits import online_payments as permit_payments
+
+        register_builtin_modules()
 
         # Fee $200.00, partial payment $50.00, partial waiver $25.00 => remaining $125.00 (12500 cents)
         ledger_rows = [
@@ -496,8 +500,6 @@ class StripeTests(unittest.TestCase):
                 res = MagicMock()
                 if "SELECT entry_type, amount_cents, status FROM permit_fee_entries" in s:
                     res.fetchall.return_value = self.entries
-                elif "SELECT permit_number, payment_status, fee_amount FROM permits" in s:
-                    res.fetchone.return_value = row(permit_number="PRM-2026-0001", payment_status="unpaid", fee_amount="$200.00")
                 elif "SELECT id, permit_number, permit_type_name" in s:
                     res.fetchone.return_value = row(
                         id=1, permit_number="PRM-2026-0001", permit_type_name="Building", permit_use_name="Deck",
@@ -514,15 +516,11 @@ class StripeTests(unittest.TestCase):
                 return res
 
         conn = _LedgerConn(ledger_rows)
-        self.assertEqual(sr._compute_permit_balance_cents(conn, 1, "$200.00"), 12500)
+        self.assertEqual(permit_payments.permit_balance_cents(conn, 1, "$200.00"), 12500)
 
         # Fallback to fee_amount when no fee entries exist
         empty_conn = _LedgerConn([])
-        self.assertEqual(sr._compute_permit_balance_cents(empty_conn, 1, "$150.00"), 15000)
-
-        # _load_payable_item returns remaining 12500 cents
-        _, _, _, _, expected_cents = sr._load_payable_item(conn, "permit", 1)
-        self.assertEqual(expected_cents, 12500)
+        self.assertEqual(permit_payments.permit_balance_cents(empty_conn, 1, "$150.00"), 15000)
 
         # create_checkout_session sends unit_amount = "12500"
         fake_pool = MagicMock()
@@ -535,7 +533,7 @@ class StripeTests(unittest.TestCase):
             patch.object(sr, "current_user", return_value=user),
             patch.object(stripe_api, "get_active_stripe_secrets", return_value=("sk_test_123", "whsec_1", "usd")),
             patch.object(sr, "get_app_base_url", return_value="http://localhost:8000"),
-            patch.object(sr, "is_module_enabled", return_value=True),
+            patch.object(permit_payments, "is_module_enabled", return_value=True),
             patch.object(sr, "pool", fake_pool),
             patch.object(stripe_api, "stripe_request", stripe_mock),
         ):
@@ -552,8 +550,11 @@ class StripeTests(unittest.TestCase):
         self.assertEqual(conn.inserted_payments[0], (1, 12500, "cs_test_123"))
 
     def test_mark_item_paid_rejects_underpayment_for_reservation_and_program_registration(self):
+        from app.modules import register_builtin_modules
         from app.payments import stripe_routes
         from fastapi import HTTPException
+
+        register_builtin_modules()
 
         for item_type in ("reservation", "program_registration"):
             conn = MagicMock()

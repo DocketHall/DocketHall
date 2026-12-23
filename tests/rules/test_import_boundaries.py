@@ -40,7 +40,7 @@ LAYERS = {
     """,
     "services": """
         auth body_guard feature_gate integrations job_runs mail mail_server module_queries notification_items outbox
-        pdf positions public_limits public_names rate_limit registry registry_models reserve_links site_settings
+        payable pdf positions public_limits public_names rate_limit registry registry_models reserve_links site_settings
         stripe_api subscriptions subscriptions_models user_queries webhook_delivery webhooks
     """,
     "features": """

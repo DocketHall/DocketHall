@@ -44,7 +44,7 @@ Each city has its own PostgreSQL schema. The default city uses `public`; others 
 
 ## Modules
 
-A module is a feature a city can turn off. `api/app/modules/<name>_module.py` defines each one as a `CivicModule` (`registry.py`): its routers, table setup, permissions, feature switches, menu entries, backup tables and the kinds of PDF it stores (`StoredPdfKind`: who may see one and when it is locked, for the accessibility tools). `modules/__init__.py` registers them.
+A module is a feature a city can turn off. `api/app/modules/<name>_module.py` defines each one as a `CivicModule` (`registry.py`): its routers, table setup, permissions, feature switches, menu entries, backup tables and the kinds of PDF it stores (`StoredPdfKind`: who may see one and when it is locked, for the accessibility tools), and the kinds of thing residents pay for online (`PayableKind`: who may pay, what is owed and how a payment is credited). `modules/__init__.py` registers them.
 
 In the web app, `web/src/core/registry.js` loads `web/src/modules/<name>/index.jsx` for each enabled module. That file lists the module's routes and the permission each needs. `core/` imports a feature only through the `registry*.js` files; ESLint enforces it.
 
@@ -55,7 +55,8 @@ Some areas of that shared code are split by job; import each name from the modul
 - `auth/`: `config.py` (cookies, demo mode), `roles.py`, `passwords.py`, `two_factor.py`, `platform_support.py`, `sessions.py` (who is signed in and what a request requires), and `schema.py`. The sign-in, registration and password routes are in `sign_in/`, which may use features such as permits.
 - `permits/`: `loading.py` (reading), `fees.py`, `contractors.py`, `workflow.py`, `status_changes.py` and `notices.py`.
 - Webhooks: `webhooks.py` is the settings and queues events; `webhook_delivery.py` sends them.
-- Stripe: `stripe_api.py` holds the settings and sends requests; `payments/` decides what is paid for.
+- Stripe: `stripe_api.py` holds the settings and sends requests; `payments/` starts a checkout and records what Stripe collected. What can be paid for is in each feature's `online_payments.py` (bills: `payments/bill_checkout.py`), listed in `CivicModule.payables` using the types in `payable.py`.
+- Permits that come with a purchase, such as a reserved spot, are issued and revoked through `permits/sold_permits.py`.
 - PDFs: `pdf/` checks and builds them; `pdf_accessibility/` repairs stored ones and publishes web versions.
 - Email: `mail.py` queues messages, `mail_server.py` holds the saved server settings and SMTP delivery, and `integrations.py` is the provider settings screens.
 
@@ -70,7 +71,7 @@ Each module or package directly under `api/app/` is in one layer, and may import
 | Services | What features share: `auth/`, `registry.py`, `site_settings/` (city name, logo, colors, home page text), email, the outbox, webhooks, rate limits |
 | Core | What everything uses, such as `db.py`, `tenancy.py`, `storage.py`, `audit.py` and `money.py` |
 
-`tests/rules/test_import_boundaries.py` lists every name by layer and fails on an import that goes up or makes a loop. A new module needs a line there. There are no exceptions: move the shared code down a layer, or have the feature register what a lower layer needs, as `StoredPdfKind` does. The rule covers Python imports only, not one feature reading another's tables in SQL.
+`tests/rules/test_import_boundaries.py` lists every name by layer and fails on an import that goes up or makes a loop. A new module needs a line there. There are no exceptions: move the shared code down a layer, or have the feature register what the other code needs, as `StoredPdfKind` and `PayableKind` do. The rule covers Python imports only, not one feature reading another's tables in SQL.
 
 ### Inside a feature
 
