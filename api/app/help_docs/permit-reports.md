@@ -1,0 +1,46 @@
+---
+slug: permit-reports
+title: Permit reports and revenue
+category: Permits & Licensing
+audience: staff
+type: howto
+sort_order: 460
+routes: [permits-reports]
+---
+
+Check workload and money at a glance, and export the reports you send to inspectors, the assessor or your state.
+
+## Who can do this
+
+Staff with the **Review Permits & Manage Permit Catalog** permission. **Reports & Revenue Analytics** must be turned on.
+
+## Before you start
+
+Reports use what is recorded on permits, so enter payments, issue dates and inspections first.
+
+## Steps
+
+1. Open [**Reports & Revenue**](/app/permits-reports).
+2. Read the totals: **Total Permits**, **Avg. Review Turnaround**, **Fees Collected** and **Outstanding Balance**. **Export Report CSV** saves the summary.
+3. For **Building Inspector Permit & Fee Report**, choose the year and period, then **Download CSV** or **Export PDF**. **Configure** sets the fee splits, surcharge and columns; select **Save Configuration**.
+4. For **Assessor Permit Log**, choose the date field, dates and **Permit Status**, then **Export CSV** or **Export PDF**.
+5. For **Active Building Inspection Summary**, choose the inspector and status, then **Export PDF** or **Export CSV**.
+6. To email the list of overdue and expiring items now, select **Send Daily Digest Now**.
+
+## What happens next
+
+Downloads stay on your computer and may contain names and addresses, so store them with care. The screen shows only the first 25 rows of long reports; the export has them all. The digest goes to the people chosen for permit update notices, and is also sent once a day by itself when there is something to report.
+
+## How to undo it
+
+Exports change nothing. A sent digest cannot be recalled. **Reset Defaults** puts the report settings back and saves them.
+
+## If something goes wrong
+
+- "No issued permits found for …": pick another year or period.
+- "Daily compliance digest was recently sent.": wait a few minutes.
+
+## Related
+
+- [Record permit payments, fees and escrow](permit-payments-and-fees.md)
+- [Look up a property](look-up-a-property.md)

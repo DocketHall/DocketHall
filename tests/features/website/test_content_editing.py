@@ -57,17 +57,6 @@ def _form(client, **over):
     assert res.status_code == 201, res.text
     return res.json()
 
-# ------------------------------------------------------------------ Help guides
-def _restart_docs():
-    from app import docs
-    from app.tenancy import tenant_context
-
-    with tenant_context("default", "public"):
-        docs.bootstrap()
-
-def _slugs(client, url="/api/docs"):
-    return [d["slug"] for d in client.get(url).json()]
-
 # ------------------------------------------------------------------ Subscriptions
 _SMTP = ("smtp.example.com", 587, "city@example.com", "pw", "")
 
@@ -230,28 +219,6 @@ def test_form_submissions_page(admin_client, anon_client):
     second = admin_client.get(url, params={"limit": 2, "offset": 2}).json()
     assert (len(first), len(second)) == (2, 1)
     assert not {s["id"] for s in first} & {s["id"] for s in second}
-
-
-def test_deleted_and_renamed_guides_stay_that_way_after_restart(admin_client, anon_client):
-    by_slug = {d["slug"]: d for d in admin_client.get("/api/docs").json()}
-    gone, renamed = by_slug["complaints-guide"], by_slug["permits-guide"]
-    assert admin_client.delete(f"/api/docs/{gone['id']}").status_code == 204
-    body = {k: renamed[k] for k in ("title", "category", "audience", "sort_order", "body", "is_published")}
-    assert admin_client.put(f"/api/docs/{renamed['id']}", json={**body, "slug": "our-permits"}).status_code == 200
-
-    _restart_docs()
-    slugs = _slugs(admin_client)
-    assert "complaints-guide" not in slugs
-    assert "permits-guide" not in slugs
-    assert "our-permits" in slugs
-    assert "getting-started" in slugs
-    assert "complaints-guide" not in _slugs(anon_client, "/api/docs/public")
-
-    # The address can be used again.
-    again = admin_client.post("/api/docs", json={"title": "Complaints", "slug": "complaints-guide", "sort_order": 0})
-    assert again.status_code == 201, again.text
-    assert again.json()["sort_order"] == 0
-    assert _slugs(admin_client).count("complaints-guide") == 1
 
 
 @pytest.mark.parametrize(

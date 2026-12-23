@@ -38,7 +38,7 @@ EXPECTED_MODULES = {
     "calendar", "reservations", "communications", "utilities", "citations", "ai_assistant", "gallery",
 }
 
-EPHEMERAL_TABLES = {
+EPHEMERAL_TABLES = {"core_help_feedback",
     "sessions",
     "password_reset_tokens",
     "email_verification_tokens",

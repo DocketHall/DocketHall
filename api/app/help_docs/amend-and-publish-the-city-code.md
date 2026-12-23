@@ -1,0 +1,52 @@
+---
+slug: amend-and-publish-the-city-code
+title: Amend and publish the city code
+category: Records, Code & Calendar
+audience: staff
+type: howto
+sort_order: 374
+routes: [codification-admin]
+---
+
+Change a section's text, keep a record of the change, and make sections public.
+
+## Who can do this
+
+Staff with permission to manage the city code.
+
+## Before you start
+
+Have the adopted ordinance and check the new wording against it.
+
+## Steps
+
+1. Open [**City Code Editor**](/app/codification-admin). Search for the section, then select **Edit / Codify**.
+2. Change **Codified Text**, **Ordinance Ref** and **Effective Date**.
+3. In **Amendment / Change Summary**, say what changed and why.
+4. Check **Published in Public City Code** to make the section public.
+5. Select **Save Section**.
+6. Select **Public Reader** to check what residents see.
+
+To publish several drafts, check their boxes on **Code Tree & Editor** and select **Publish**. A section shows only when it, its parent sections and its chapter are all published. Use **Publish** next to a hidden chapter.
+
+## What happens next
+
+- Published text appears on the public [city code](/code).
+- People subscribed to city code alerts are emailed when a section becomes public or its public text changes. Email must be set up.
+- The change is listed under **City Code Revision History** with your name.
+- The **Effective Date** is recorded. It does not hold the text back until that date.
+
+## How to undo it
+
+Open **View Snapshot** in the revision history, copy the earlier text back and save. To hide a section, uncheck **Published in Public City Code** and save, or select it and choose **Set Draft**. Emails already sent are not recalled.
+
+## If something goes wrong
+
+- "Someone else changed this section after you opened it.": copy your text, select **Reload Section**, then make your change again.
+- The section is not public: publish its parent and chapter.
+- "Saved, but check these:": read the warnings, such as an image without alternative text, and fix them.
+
+## Related
+
+- [Add to the city code](add-to-the-city-code.md)
+- [Import the city code and fix problems](import-the-city-code.md)

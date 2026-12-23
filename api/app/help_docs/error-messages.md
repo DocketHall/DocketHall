@@ -1,0 +1,75 @@
+---
+slug: error-messages
+title: Error messages and what to do
+category: Reference
+audience: all
+type: overview
+sort_order: 815
+---
+
+Find the message you saw and follow the advice. If it is not listed, note what you were doing and tell city staff.
+
+## Signing in and accounts
+
+| Message | What to do |
+| --- | --- |
+| Invalid username or password | Check both, or [reset your password](reset-your-password.md) |
+| Too many failed attempts | Wait the time shown, then try again |
+| TOTP verification code required | Enter the code from your authenticator app |
+| Invalid TOTP verification code | Check the clock on your phone and use the newest code |
+| Not authenticated, or Your session has ended | [Sign in](sign-in.md) again |
+| Password must be at least N characters | Use a longer password: 12 for staff and council, 8 for residents |
+| Password is too common; choose a stronger password | Choose a less common password |
+| Password must not match username | Choose a different password |
+| New password must differ from current password | Choose a new one |
+| Current password is incorrect | Retype it, or reset it |
+| Invalid or expired password reset link | Request a new link |
+| Invalid or expired email verification link | Ask for the verification email again |
+| Email address is already registered | Sign in, or reset the password |
+
+## Permission
+
+| Message | What to do |
+| --- | --- |
+| Admin access required, or Insufficient permissions | Ask an administrator for access |
+| Recent password confirmation required | Enter your password when asked |
+| This setting is managed by your hosting provider | Contact the provider |
+| A feature is disabled | An administrator can turn it on. See [modules](turn-modules-on-and-off.md) |
+
+## Permits
+
+| Message | What to do |
+| --- | --- |
+| Balance due remains unpaid | Record the payment, or check the override option to close |
+| Prerequisite permit(s) must be approved before issuance | Finish the listed permits first |
+| An escrow deposit is required before issuance | Record the deposit under Fees and Escrow |
+| Contractor Compliance Gate failed before issuance | Fix the contractor's license or insurance record |
+| Waiting on approved As-Built drawing | Submit or approve the drawing |
+
+## Bills
+
+| Message | What to do |
+| --- | --- |
+| This bill was paid online. Record a refund instead of reopening it | Record a refund |
+| Refund amount exceeds amount paid | Enter a smaller amount |
+| Only a full refund can also cancel the bill | Refund the full amount, or do not cancel |
+
+## Files and images
+
+| Message | What to do |
+| --- | --- |
+| Uploaded file exceeds 50 MB limit | Make the file smaller or split it |
+| File is too large | Make the file smaller |
+| Image dimensions exceed maximum allowed size | Reduce the picture's width and height |
+
+## Administrator messages
+
+| Message | What to do |
+| --- | --- |
+| APP_BASE_URL must be configured | Set the website address on the server |
+| AI API key is not configured | Add the key. See [AI assistant](set-up-the-ai-assistant.md) |
+| Daily AI spend limit reached | Wait a day or raise the cap |
+| No email was sent | [Set up outgoing email](set-up-outgoing-email.md) |
+| Cannot disable the last active administrator | Keep that account active |
+
+Backup messages are listed in [Back up and restore](back-up-and-restore.md).

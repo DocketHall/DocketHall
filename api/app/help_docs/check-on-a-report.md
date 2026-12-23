@@ -1,0 +1,54 @@
+---
+slug: check-on-a-report
+title: Check on a report
+category: For residents
+audience: all
+type: howto
+sort_order: 122
+routes: [my-complaints, complaints-log]
+---
+
+See the status of a code complaint or service request and reply to staff.
+
+## Who can do this
+
+- **My Reports**: you, for complaints you filed while signed in with your name.
+- The public log and work order lookup: anyone with the number.
+
+## Before you start
+
+Have your complaint or work order number.
+
+## Steps
+
+For a complaint you filed while signed in:
+
+1. Open [**My Reports**](/app/my-complaints).
+2. Find the complaint and read its status, report and messages.
+3. To answer staff, type in the reply box and select **Send**.
+
+For any complaint, including an anonymous one:
+
+1. Go to [Report an Issue](/complaints) and select **Complaint Log Book**.
+2. Enter the number under **Track complaint by number** and select **Look Up**.
+
+For a service request (number starting with WO), select **Request a City Service (311)**, enter the number and select **Check 311 Status**.
+
+## What happens next
+
+Staff can read your reply. If you gave an email, you get a message when staff post an update or change the status, if the city has email set up.
+
+## How to undo it
+
+Nothing to undo. A reply cannot be taken back once sent.
+
+## If something goes wrong
+
+- Your complaint is not under **My Reports**: it was anonymous or filed while signed out. Use the public log.
+- "Cannot post messages on a closed complaint": contact City Hall.
+- "Complaint not found": check the number.
+
+## Related
+
+- [File a code complaint](file-a-code-complaint.md)
+- [Report a problem (311)](request-a-city-service.md)

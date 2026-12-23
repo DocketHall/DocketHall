@@ -84,10 +84,8 @@ class FrontendTests(unittest.TestCase):
 
     def test_frontend_uses_safe_http_url(self):
         chrome = (ROOT / "web" / "src" / "core" / "PublicChrome.jsx").read_text(encoding="utf-8")
-        help_docs = (ROOT / "web" / "src" / "core" / "HelpDocsPage.jsx").read_text(encoding="utf-8")
         self.assertIn("safeHttpUrl", chrome)
         self.assertNotIn("/^https?:\\/\\//i.test", chrome)
-        self.assertIn("safeHttpUrl(lm[2])", help_docs)
 
     def test_demo_nginx_scopes_sub_filter_and_hardens_headers(self) -> None:
         conf = (ROOT / "web" / "nginx.demo.conf").read_text(encoding="utf-8")

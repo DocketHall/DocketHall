@@ -1,0 +1,43 @@
+---
+slug: sign-up-to-speak
+title: Sign up to speak or comment at a meeting
+category: For residents
+audience: all
+type: howto
+sort_order: 141
+routes: []
+---
+
+Add your name to the speaker list, or leave a written comment on a published agenda.
+
+## Who can do this
+
+Anyone can sign up to speak. A written comment needs an [account](create-an-account.md).
+
+## Before you start
+
+The agenda must be published. Check your city's rules for public comment.
+
+## Steps
+
+1. Go to [Agendas & Minutes](/agendas).
+2. Select **Items & Comments** beside the meeting.
+3. To speak, find **Public Speaker Sign-Up**. Enter your name, pick the agenda item and your stance, and select **Sign Up to Speak**.
+4. To comment in writing, select **Sign In to Comment** if you are signed out. Write your comment, check the name to be shown, and select **Submit Public Comment**.
+
+## What happens next
+
+You see your place in the speaker queue. The speaker list and comments are public, so others can read your name and what you wrote.
+
+## How to undo it
+
+You cannot remove your sign-up or comment yourself. Contact the City Clerk.
+
+## If something goes wrong
+
+- "Too many people have signed up from this connection.": ask the clerk to add you.
+- "Public speaker sign-up limit reached for this agenda": contact the clerk.
+
+## Related
+
+- [Find meetings, agendas and minutes](find-meetings-and-minutes.md)

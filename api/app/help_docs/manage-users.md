@@ -1,0 +1,60 @@
+---
+slug: manage-users
+title: Add and manage users
+category: Administration
+audience: admin
+type: howto
+sort_order: 205
+routes: [users]
+---
+
+Give each person their own account, with only the access they need.
+
+## Who can do this
+
+An administrator.
+
+## Before you start
+
+- You have the person's email address.
+- You know their job, so you can choose a user type. See [Who can do what](roles-and-permissions.md).
+
+## Steps
+
+1. Open [**Manage Users**](/app/users).
+2. Select **Add User**.
+3. Enter the email address, and if you like the name and department.
+4. Choose the **User Type**.
+5. Check any **Additional Module Permissions** the person needs on top of that type.
+6. Select **Create User**.
+7. Copy the temporary password. It is shown only once. Give it to the person in a safe way.
+
+## What happens next
+
+If email is set up, the person gets a message to verify their address. They sign in and should change the password with **Change Password** in the account menu.
+
+To change access later, use the **User Type** column or **Edit Grants** in the list. Changing the type removes extra permissions.
+
+The Actions menu in each row offers these:
+
+- **Reset Password**: signs the person out and shows a new temporary password once.
+- **Disable**: signs the person out at once and blocks sign-in. **Enable** reverses it.
+- **Send Verification Email**: sends the message again.
+
+The **Two-Factor Sign-In** tab turns on a second sign-in code for your own administrator account. You need an authenticator app.
+
+## How to undo it
+
+Disable an account instead of deleting it when someone leaves. **Delete** cannot be undone.
+
+## If something goes wrong
+
+- "Email address is already registered": the person already has an account. Search the list.
+- You cannot create another administrator: the app has no way to do this.
+- DocketHall asks for your password again: this protects sensitive changes. Enter it to go on.
+
+## Related
+
+- [Who can do what](roles-and-permissions.md)
+- [Yearly and staff-turnover tasks](yearly-admin-tasks.md)
+- [Set up Microsoft 365 sign-in](single-sign-on.md)

@@ -1,0 +1,44 @@
+---
+slug: fill-in-a-form
+title: Fill in a city form
+category: For residents
+audience: all
+type: howto
+sort_order: 150
+routes: []
+---
+
+Send the city an application or request using an online form.
+
+## Who can do this
+
+Anyone, while the form is open.
+
+## Before you start
+
+Gather the details the form asks about.
+
+## Steps
+
+1. Go to [Forms & Polls](/forms).
+2. Select **Open Form**.
+3. Enter your name and email. Some forms let you leave them out.
+4. Answer the questions. Those marked required must be filled in.
+5. Select **Submit Form**.
+
+## What happens next
+
+You see a thank-you message. City staff receive your answers. If you gave an email, you may get a confirmation. Submissions that use your verified email show under **Forms & Alerts** on [**My Account**](/app/my-account).
+
+## How to undo it
+
+You cannot edit or withdraw a form. Contact City Hall.
+
+## If something goes wrong
+
+- "Name and email are required for this form": fill in both.
+- "Form or poll not found or closed": it is no longer accepting answers.
+
+## Related
+
+- [Vote in an opinion poll](vote-in-a-poll.md)

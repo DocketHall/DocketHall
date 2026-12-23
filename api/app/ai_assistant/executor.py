@@ -105,6 +105,10 @@ def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]
         q = str(args.get("query") or "").strip()
         site_url = str(args.get("site_url") or "").strip()
         return search_external_websites(q, ext_urls, site_url), None
+    if name == "search_help":
+        from ..docs import search_guides
+
+        return {"ok": True, "guides": search_guides(user, str(args.get("query") or ""))}, None
     if name == "read_record_file":
         from .exec_search_records import read_record_file_tool
 

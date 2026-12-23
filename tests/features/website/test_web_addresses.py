@@ -78,8 +78,8 @@ def test_new_records_drop_accents(admin_client, path, kind):
 @pytest.mark.parametrize("saved", ["cafe-", "old-address"])
 def test_editing_a_help_page_keeps_its_saved_address(admin_client, saved):
     made = ok(admin_client.post("/api/docs", json={"title": "Hours", "body": "Text"}), 201)
-    sql("UPDATE core_help_docs SET slug = %s WHERE id = %s", saved, made["id"])
-    url = f"/api/docs/{made['id']}"
+    sql("UPDATE core_help_guides SET slug = %s WHERE slug = %s", saved, made["slug"])
+    url = f"/api/docs/{saved}"
     assert ok(admin_client.put(url, json={"title": "New hours", "slug": saved, "body": "Text"}))["slug"] == saved
     assert ok(admin_client.put(url, json={"title": "New hours", "slug": "Café Hours", "body": "Text"}))["slug"] == "cafe-hours"
 

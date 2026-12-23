@@ -552,7 +552,7 @@ export default function CoreShell() {
         activeSection: 'action-items',
       };
     }
-    if (routePath === 'help' || routePath === 'docs') {
+    if (basePath === 'help' || basePath === 'docs') {
       return {
         component: HelpDocsPage,
         props: { me },
@@ -1122,6 +1122,16 @@ export default function CoreShell() {
                 );
               });
             })()}
+
+            <button
+              type="button"
+              className={activeSection === 'help' ? 'active' : ''}
+              aria-current={activeSection === 'help' ? 'page' : undefined}
+              onClick={() => navigate('#help')}
+            >
+              <ServiceIcon id="help" size={15} />
+              <span>Help</span>
+            </button>
           </nav>
         )}
 
@@ -1208,6 +1218,19 @@ export default function CoreShell() {
               />
               {!activeNavMeta?.recordId && (
                 <GettingStartedCard section={activeSection} onNavigate={navigate} userRole={me?.role} setupDone={Boolean(branding.cityTitle)} />
+              )}
+              {activeSection !== 'help' && (
+                // A new tab, so that a half-filled form stays as it is.
+                <a
+                  className="btn sm help-screen-btn"
+                  href={`/app/help?screen=${encodeURIComponent(hash.split('?')[0] || activeSection)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Help for this screen"
+                >
+                  <span aria-hidden="true">?</span>
+                  <span className="sr-only">Help for this screen (opens in new tab)</span>
+                </a>
               )}
             </div>
           )}

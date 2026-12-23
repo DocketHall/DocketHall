@@ -1,0 +1,53 @@
+---
+slug: run-recreation-programs
+title: Run recreation programs
+category: Calendar & Reservations
+audience: staff
+type: howto
+sort_order: 755
+routes: [calendar-manage/reservations]
+---
+
+Publish a class or activity, take registrations and manage the roster and waitlist.
+
+## Who can do this
+
+Staff with the **Manage City Calendar, Events & Reservations** permission. The reservations and rentals module must be turned on under [**Manage Modules**](/app/modules), with the **Recreation Programs & Activities** feature. The feature is off on new installations.
+
+## Before you start
+
+Have the dates, capacity and fee.
+
+## Steps
+
+1. Open [**Reservations & Rentals**](/app/calendar-manage/reservations) and select the **Programs & Activities** tab.
+2. Enter **Program Title**, **Category**, **Age Group**, **Location**, **Instructor** and **Schedule Summary**.
+3. Set **Start Date**, and **End Date** and **Registration Deadline** if wanted.
+4. Set **Capacity**, or check **No limit**. Set **Fee Amount** and **Status**.
+5. Write **Description**, leave **Visible on public calendar & recreation portal** checked, and select **Create Program**.
+6. Select **View page** or **Copy link** to check or share the sign-up page.
+7. Select **Roster** on the program to see who registered. Change **Status** (**Confirmed**, **Waitlisted**, **Cancelled**) or **Payment** (**Unpaid**, **Paid**, **Waived**) as needed.
+
+## What happens next
+
+- Residents can register while the status is **Open** and the deadline has not passed. When the program is full they join a waitlist.
+- A new spot may be held until it is paid or confirmed. Select **Confirm** beside a held registration to keep it.
+- Cancelling a confirmed person, or raising capacity, moves people up from the waitlist. They are emailed if they gave an address.
+- Staff chosen for **New Program Registration** under [**Calendar & Rental Settings**](/app/preferences-calendar) are told.
+- Status and payment changes save at once.
+- **Export CSV** downloads the roster. It holds personal and emergency details, so keep it safe.
+
+## How to undo it
+
+Set the program's **Status** to **Closed** to stop registrations or **Cancelled** if it will not run. Tell the participants yourself. **Delete** removes the program and its registrations, and is refused if anyone has paid.
+
+## If something goes wrong
+
+- "Enter a capacity of at least 1, or choose \"No limit\"": fill in one of them.
+- "Program is already at capacity": raise the capacity or cancel someone first.
+- "Cannot delete a program with paid registrations": close or cancel it instead.
+
+## Related
+
+- [Set up reservable facilities](set-up-reservable-facilities.md)
+- [Add city events and closures](add-city-events.md)

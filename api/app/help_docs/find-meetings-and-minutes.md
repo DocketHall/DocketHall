@@ -1,0 +1,49 @@
+---
+slug: find-meetings-and-minutes
+title: Find meetings, agendas and minutes
+category: For residents
+audience: all
+type: howto
+sort_order: 140
+routes: []
+---
+
+Read what a board or council plans to discuss and what it decided.
+
+## Who can do this
+
+Anyone. No account is needed.
+
+## Before you start
+
+Nothing to do.
+
+## Steps
+
+1. Go to [Agendas & Minutes](/agendas).
+2. Narrow the list by board, year or search words.
+3. Select **Summary** or **Full Packet** to read the agenda.
+4. Select **Minutes**, where shown, to read what happened.
+5. Select **Watch Video** or **Listen Audio**, where shown.
+6. Select **Items & Comments** to see the items and public comments.
+
+Upcoming meetings are also on the [City Calendar](/calendar).
+
+## What happens next
+
+Documents open in a new tab. An agenda marked **Amended** changed after it was posted.
+
+## How to undo it
+
+Nothing to undo.
+
+## If something goes wrong
+
+- "No finalized agendas are currently published.": clear the filters, or check back later.
+- No **Minutes** link: minutes show only after they are approved.
+- You need a different format: select **Request an accessible version**.
+
+## Related
+
+- [Sign up to speak or comment](sign-up-to-speak.md)
+- [Get email alerts](subscribe-to-email-alerts.md)

@@ -1,0 +1,30 @@
+---
+slug: getting-started
+title: Getting started with DocketHall
+category: General
+audience: all
+sort_order: 10
+routes: [my-account, help, action-items]
+---
+
+DocketHall puts meeting agendas, permits, city code, public records, service requests and reservations in one place.
+
+## The public website and the workspace
+
+- The public website needs no account. Anyone can read published agendas and the city code, look up permit fees, see the calendar, report a problem and sign up for email alerts.
+- The workspace is where you sign in. The menu on the left shows only what your account is allowed to use.
+
+## Your account
+
+Open the account menu at the top right:
+
+- [**My Account**](/app/my-account) holds your details.
+- [**My Permits**](/app/my-permits) lists your permit applications.
+- **Change Password** changes your password.
+- **Help & Docs** brings you back to these guides.
+
+## Common tasks
+
+- [Apply for a permit](apply-for-a-permit.md)
+- [Publish a meeting agenda](publish-agenda.md)
+- [Report a problem](complaints-guide.md)

@@ -1,0 +1,36 @@
+---
+slug: keyboard-and-accessibility
+title: Keyboard shortcuts and accessibility features
+category: Reference
+audience: all
+type: overview
+sort_order: 825
+---
+
+You can use DocketHall with a keyboard. It has no special shortcuts to memorize.
+
+## Keys
+
+| Where | Keys | What happens |
+| --- | --- | --- |
+| Any page | Tab and Shift+Tab | Move forward and back |
+| Start of a page | Enter on the skip link | Jump to the main content |
+| Dialogs, menus and panels | Esc | Close and return to where you were |
+| Tabs | Left, Right, Home, End | Change tab |
+| Action menus | Up, Down, Home, End | Move through choices |
+| Editable values | Enter or Space | Start editing |
+| While editing one line | Enter, or Esc | Save, or cancel |
+| While editing several lines | Ctrl+Enter or Command+Enter | Save |
+| Address suggestions | Arrows, Enter, Esc | Choose or close |
+| Photo slideshow | Left, Right, Esc | Move or close |
+
+## Display
+
+- Pages reflow at narrow widths and at high zoom.
+- Reduced-motion and high-contrast settings on your device are respected.
+- A warning appears before you are signed out. Select **Stay Signed In** to continue.
+- Help pages can be printed, and headings can be linked to.
+
+## If a document is hard to use
+
+Ask the city for an accessible version. Look for the request button beside a document, or contact City Hall. The city aims to meet WCAG 2.1 level AA but some parts may not yet do so. Tell City Hall about any problem.

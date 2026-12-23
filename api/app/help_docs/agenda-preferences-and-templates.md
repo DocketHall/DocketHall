@@ -1,0 +1,54 @@
+---
+slug: agenda-preferences-and-templates
+title: Set up agenda preferences and templates
+category: Agendas & Meetings
+audience: staff
+type: howto
+sort_order: 310
+routes: [preferences-agenda]
+---
+
+Set your boards, standard sections, packet layout and reusable meeting templates once, so each new agenda starts right.
+
+## Who can do this
+
+Staff with permission to manage agendas. Agendas must be turned on.
+
+## Before you start
+
+- Know the names of your boards and committees and the section headings you use.
+- Know your city's posting notice rule. The app does not set it for you.
+
+## Steps
+
+1. Open [**Agenda Preferences**](/app/preferences-agenda).
+2. On **Cover Sheet & Timing**, choose whether packets have item cover sheets and page numbers. Fill in **City Name**, **Meeting Location**, **Meeting Time** and any standing notes or footer text.
+3. In **Open-Meeting Posting Notice Window**, enter the number of hours your city requires. Enter 0 to turn the warning off.
+4. Select **Save Preferences**.
+5. Open **Bodies, Sections & Categories**. Add boards with **Add Body** and headings with **Add Section**.
+6. Under **Agenda Categories**, keep at least one category marked **Final**. Moving an agenda into a **Final** category publishes it.
+7. Select **Save Preferences** again.
+8. To make a meeting template, open an agenda under [**Manage Agendas**](/app/agendas), open **More Actions** and select **Save as Template**. Your templates are listed under **Meeting Templates**.
+9. For resolution, ordinance, proclamation and memo wording, stay on the **Meeting Templates** tab and edit the entries under **Document Templates**.
+10. On **Email Notifications**, choose who is told about proposals, comments, speaker sign-ups and finalized agendas. Then select **Save Notification Routing**.
+
+## What happens next
+
+- Your boards appear when you create an agenda, and your sections are suggested when you add items.
+- **Start From Template** lists your meeting templates. A template keeps the items and their wording, not their attached files.
+- Packets made after this use the new cover sheet and footer settings.
+
+## How to undo it
+
+Change the setting and save again. A deleted template cannot be recovered; save a new one from an agenda.
+
+## If something goes wrong
+
+- A new agenda cannot use a board: add the board under **Governing Bodies** and save.
+- "Body must be one of the configured agenda bodies": the board was removed or renamed. Choose a listed one.
+- Settings did not save: select **Save Preferences** and look for "Preferences saved."
+
+## Related
+
+- [Build an agenda and packet](build-an-agenda.md)
+- [Publish a meeting agenda](publish-agenda.md)

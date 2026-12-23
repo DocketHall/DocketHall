@@ -1,0 +1,87 @@
+---
+slug: record-statuses
+title: Record statuses
+category: Reference
+audience: staff
+type: overview
+sort_order: 805
+routes: [agendas, permits-review, complaints-manage, citations-manage, utilities-manage/ledger, records-repo/foia]
+---
+
+What each status means and what moves a record to the next one.
+
+## Permits
+
+Screen: [**Permit Review Queue**](/app/permits-review).
+
+| Status | Meaning | What happens next |
+| --- | --- | --- |
+| Draft | Started, not sent | The applicant submits it |
+| Submitted | Waiting for staff | Starting a review step moves it to Under Review |
+| Under Review | Staff are reviewing | A step that requires revisions moves it to Needs Info |
+| Needs Info | Waiting for the applicant | Resubmitting returns it to Submitted |
+| Approved | Approved, not yet issued | Staff issue it |
+| Issued | Permit is in force | It expires by its type's rule, or is closed |
+| Denied | Refused | None |
+| Closed | Work finished | May be renewed |
+
+Issuing can be held by an unissued prerequisite permit, an unpaid escrow deposit or a contractor requirement. Closing can be held by an unpaid balance or a missing As-Built drawing. Staff with permission can override these. Payment is tracked separately as unpaid, paid or waived.
+
+## Complaints and code cases
+
+Screen: [**Complaint Queue & Investigations**](/app/complaints-manage).
+
+| Status | Meaning |
+| --- | --- |
+| Submitted | Newly filed |
+| Investigating | Being looked into |
+| Informal Resolution | Being settled without formal action |
+| Notice of Violation | Formal notice sent |
+| Hearing Requested | The person asked for a hearing |
+| Council / Board Review | Waiting for a decision |
+| Resolved | Finished |
+| Dismissed / No Violation | Finished, no violation |
+
+Staff change the status as the case moves. Resolved and dismissed are final. Work orders are open, assigned, in progress, completed or cancelled.
+
+## Agendas
+
+Screen: [**Manage Agendas**](/app/agendas). Categories are set in [**Agenda Preferences**](/app/preferences-agenda).
+
+| Category | Meaning |
+| --- | --- |
+| In-Progress Agendas | Being prepared, not public |
+| Finalized Agendas | Public and locked |
+
+Moving an agenda into a Final category publishes it. A later change marks it **Amended**.
+
+## Citations and bills
+
+Screens: [**Citations Ledger**](/app/citations-manage), [**Statements & Ledger**](/app/utilities-manage/ledger) and [**License & Other Fees**](/app/license-fees).
+
+| Status | Meaning | Allowed next |
+| --- | --- | --- |
+| Unpaid | Nothing paid | Record payment, waive, or delete if no payments |
+| Partially paid | Part paid | Record payment or refund |
+| Paid | Paid in full | Refund or reopen |
+| Waived | Forgiven | Reopen |
+| Refunded & cancelled | Returned and closed | Reopen |
+| Rolled over to next statement | Moved to a newer bill | Pay the newer bill |
+| Certified to property tax | Sent to the county for collection | No payments here |
+
+A bill paid online cannot be reopened; record a refund instead. A citation can also be contested, upheld, dismissed or waived.
+
+## Records requests
+
+Screen: [**FOIA / Public Records**](/app/records-repo/foia). Submitted, then in review, then ready, then fulfilled. A request can also be denied. The requester is emailed when it becomes ready, fulfilled or denied.
+
+## Other records
+
+| Record | Statuses |
+| --- | --- |
+| Reservations | Pending, approved, declined, cancelled |
+| Contracts and documents | Active, pending, expired, archived, superseded |
+| Contractors | Active, pending, suspended, expired |
+| Assets | Operational, needs maintenance, out of service, retired |
+| Blog comments | Pending, approved, rejected |
+| Accessibility requests | Open, in progress, fulfilled, declined |

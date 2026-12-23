@@ -42,6 +42,7 @@ const RichTextEditor = lazy(() => import('./core/RichTextEditor.jsx'));
 const PublicAiAssistant = lazy(() => import('./core/PublicAiAssistant.jsx'));
 const BlogPublicTab = lazy(() => import('./modules/blog/BlogPublicTab.jsx'));
 const GalleryPublicTab = lazy(() => import('./modules/gallery/GalleryPublicTab.jsx'));
+const HelpPublicTab = lazy(() => import('./public/HelpPublicTab.jsx'));
 const AgendasPublicTab = lazy(() => import('./public/AgendasPublicTab.jsx'));
 const ComplaintsPublicTab = lazy(() => import('./public/ComplaintsPublicTab.jsx'));
 const CalendarPublicTab = lazy(() => import('./public/CalendarPublicTab.jsx'));
@@ -195,7 +196,7 @@ const PUBLIC_I18N = {
 
 function isPublicTabAllowed(tabId, enabledList, publicFeatures = {}) {
   if (!tabId) return false;
-  if (['pay', 'utilities', 'citations', 'transparency', 'assistant'].includes(tabId)) return true;
+  if (['pay', 'utilities', 'citations', 'transparency', 'assistant', 'help'].includes(tabId)) return true;
   const list = Array.isArray(enabledList) ? enabledList : [];
   if (tabId === 'blog') {
     return list.includes('blog') || (list.includes('communications') && publicFeatures?.communications?.blog !== false);
@@ -553,6 +554,7 @@ function PublicHomePage() {
     const fallbackMap = {
       transparency: 'Performance Dashboard',
       assistant: 'Ask City Hall',
+      help: 'Help',
       pay: 'Pay Bills',
       utilities: 'Pay Utility Bill',
       citations: publicFeatures?.citations?.online_contest === false ? 'Pay Citation' : 'Pay or Contest Citation',
@@ -1054,6 +1056,7 @@ function PublicHomePage() {
                 <h1 style={{ margin: 0, fontSize: '1.75rem' }}>{activeTabHeading}</h1>
               </div>
             )}
+            {activeTab === 'help' && <HelpPublicTab />}
             {activeTab === 'agendas' && (
               <AgendasPublicTab
                 me={me}
