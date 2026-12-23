@@ -19,7 +19,7 @@ def test_the_self_hosting_guide_lists_every_setting_as_declared():
 
 def test_settings_are_read_only_through_env():
     # Passed on to a subprocess, or read by a name held in a variable.
-    allowed = {"db.py": 2, "main.py": 2, "pdf/check.py": 2, "codification_parser/ocr_and_clean.py": 2}
+    allowed = {"db.py": 2, "main.py": 2, "pdf/check.py": 2, "pdf/typesetting.py": 2, "codification_parser/ocr_and_clean.py": 2}
     found = {}
     for path in APP.rglob("*.py"):
         name = path.relative_to(APP).as_posix()

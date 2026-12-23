@@ -1,0 +1,131 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Turns HTML into a tagged PDF. A long document is typeset in a process of its own.
+
+A packet of a few hundred pages takes about a gigabyte. In the web server's own process, two at once took
+the whole site down. In a process of its own, running out of memory ends that one PDF.
+"""
+
+import contextlib
+import logging
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import threading
+import unicodedata
+
+from fastapi import HTTPException
+
+from ..render_limits import RenderFailed
+
+logger = logging.getLogger(__name__)
+
+# About 60 pages of text, or one photo. Starting a process takes about a second, so shorter ones stay here.
+LONG_HTML_CHARS = 250_000
+_MAX_HTML_BYTES = 200 * 1024 * 1024
+# Under the 300 seconds that nginx waits for an answer.
+_LONGEST_SECONDS = 240
+_WAIT_SECONDS = 30
+_one_at_a_time = threading.BoundedSemaphore(1)
+
+
+# Unicode Mathematical Alphanumeric Symbols (U+1D400..U+1D7FF) and letterlike
+# italic/script characters (e.g. U+210E Planck constant 'ℎ' -> 'h') are not
+# present in Liberation Sans and cause veraPDF ISO 14289-1:2014 7.21.8 (.notdef)
+# failures plus poor screen-reader pronunciation.
+_MATH_STYLE_RE = re.compile(r"[\u2100-\u214f\U0001d400-\U0001d7ff]")
+
+
+def normalize_pdf_text(text: str) -> str:
+    """Normalize mathematical-styled Unicode letters/digits to plain glyphs."""
+    if not text or not _MATH_STYLE_RE.search(text):
+        return text
+
+    def _repl(match: re.Match[str]) -> str:
+        ch = match.group(0)
+        norm = unicodedata.normalize("NFKC", ch)
+        return norm if norm.isascii() and norm.isalnum() else ch
+
+    return _MATH_STYLE_RE.sub(_repl, text)
+
+
+def restricted_weasyprint_url_fetcher(url: str, *args, **kwargs):
+    """Allow only inline data:image/ URIs during WeasyPrint PDF rendering; block file:// and network fetches."""
+    clean = str(url or "").strip()
+    if clean.lower().startswith("data:image/"):
+        # Imported here: slow to load.
+        from weasyprint import URLFetcher
+        return URLFetcher(allowed_protocols=("data",)).fetch(clean, *args, **kwargs)
+    raise ValueError(f"Blocked external or file URL in PDF rendering: {clean[:80]}")
+
+
+restricted_weasyprint_url_fetcher._fail_on_errors = False  # type: ignore[attr-defined]
+
+
+def _typeset(full_html: str) -> bytes:
+    # Imported here: slow to load.
+    from weasyprint import HTML
+
+    return HTML(string=full_html, url_fetcher=restricted_weasyprint_url_fetcher).write_pdf(pdf_variant="pdf/ua-1")
+
+
+def typeset(full_html: str) -> bytes:
+    """The document as PDF/UA. Raises ``RenderFailed`` when it is too large to make."""
+    full_html = normalize_pdf_text(full_html)
+    if len(full_html) < LONG_HTML_CHARS:
+        return _typeset(full_html)
+    html = full_html.encode("utf-8", "replace")
+    if len(html) > _MAX_HTML_BYTES:
+        raise RenderFailed("The document is too large to typeset")
+    if not _one_at_a_time.acquire(timeout=_WAIT_SECONDS):
+        raise HTTPException(
+            status_code=503, detail="Another long PDF is being created. Please try again shortly.", headers={"Retry-After": "15"}
+        )
+    try:
+        proc = subprocess.run(  # noqa: S603
+            [sys.executable, "-B", "-m", "app.pdf.typesetting"],
+            input=html,
+            capture_output=True,
+            timeout=_LONGEST_SECONDS,
+            check=False,
+            cwd=Path(__file__).parents[2],
+            # Only what finding Python's packages and the fonts needs: no passwords.
+            env={k: os.environ[k] for k in ("PATH", "LD_LIBRARY_PATH", "LANG", "HOME", "XDG_CACHE_HOME") if k in os.environ},
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RenderFailed(f"Typesetting took over {_LONGEST_SECONDS} seconds") from exc
+    finally:
+        _one_at_a_time.release()
+    if proc.returncode != 0 or not proc.stdout.startswith(b"%PDF-"):
+        why = "ran out of memory" if proc.returncode == -9 else f"failed (exit {proc.returncode})"
+        logger.error("Typesetting a PDF of %d characters %s: %s", len(full_html), why, proc.stderr[-500:].decode("utf-8", "replace"))
+        raise RenderFailed(f"Typesetting {why}")
+    return proc.stdout
+
+
+def main() -> None:
+    """Read HTML on stdin and write the PDF to stdout."""
+    # When memory runs out, Linux ends this process and not the web server. The site's visitors go first on the processor.
+    with contextlib.suppress(OSError):
+        Path("/proc/self/oom_score_adj").write_text("1000")
+    os.nice(10)
+    sys.stdout.buffer.write(_typeset(sys.stdin.buffer.read(_MAX_HTML_BYTES).decode("utf-8")))
+
+
+if __name__ == "__main__":
+    main()

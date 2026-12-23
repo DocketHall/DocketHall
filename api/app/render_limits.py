@@ -30,6 +30,10 @@ _LONGEST_PAUSE_SECONDS = 3600
 _MAX_FAILURES_KEPT = 500
 
 
+class RenderFailed(Exception):
+    """The document could not be made, and trying again at once would fail too."""
+
+
 def _busy(detail: str, retry_after: float) -> HTTPException:
     return HTTPException(status_code=503, detail=detail, headers={"Retry-After": str(max(1, int(retry_after)))})
 
@@ -102,6 +106,13 @@ class RenderGate:
             self._acquire(self._slots)
             try:
                 result = render()
+            except HTTPException as exc:
+                if exc.status_code != 503:  # Busy is not broken.
+                    self._note_failure(key)
+                raise
+            except RenderFailed as exc:
+                self._note_failure(key)
+                raise _busy("This PDF could not be created. Please try again later.", _FIRST_PAUSE_SECONDS) from exc
             except Exception:
                 self._note_failure(key)
                 raise
