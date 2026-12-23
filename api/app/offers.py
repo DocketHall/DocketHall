@@ -61,6 +61,27 @@ class CodeAdoption(Offer):
     adopt: AdoptText
 
 
+class CitedSection(NamedTuple):
+    """A section of the City Code, as shown beside what refers to it."""
+
+    id: int
+    section_number: str
+    title: str
+    summary: str
+    chapter_number: str
+    chapter_title: str
+
+
+@dataclass(frozen=True)
+class CodeCitations(Offer):
+    """Referring to sections of the City Code."""
+
+    # Those of the sections that exist, by ID, whether or not they are published.
+    sections: Callable[[Conn, list[int]], dict[int, CitedSection]]
+    # The number and title of each section the public may see, in the order of the code.
+    published: Callable[[Conn], list[tuple[str, str]]]
+
+
 class ArchivedFile(NamedTuple):
     """A file already copied into storage for the record."""
 

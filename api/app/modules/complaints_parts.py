@@ -21,7 +21,7 @@ import re
 
 from ..auth.roles import has_permission
 from ..civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL
-from ..codification.published import VISIBLE_SECTIONS_CTE
+from ..complaints.city_code import published_sections
 from ..complaints.notifications import complaint_items, work_order_items
 from ..complaints.schema import load_complaint_settings
 from ..dates import saved_date
@@ -47,13 +47,8 @@ def _code_section_groups(conn: Conn) -> tuple[list[str], list[str]]:
     """Map each code section typed on a complaint to a listed complaint type or a published section."""
     known = {group_key(p): p for p in load_complaint_settings(conn)["ordinance_presets"]}
     sections: dict[str, str] = {}
-    if returned_row(conn.execute("SELECT to_regclass('code_sections')"))[0]:
-        for db_row in conn.execute(
-            f"{VISIBLE_SECTIONS_CTE}"
-            "SELECT section_number, title FROM vis WHERE TRIM(section_number) <> '' ORDER BY sort_order, id"
-        ).fetchall():
-            number, title = db_row["section_number"], db_row["title"]
-            sections.setdefault(group_key(number), f"§ {number.strip()} — {title.strip()}")
+    for number, title in published_sections(conn):
+        sections.setdefault(group_key(number), f"§ {number.strip()} — {title.strip()}")
     typed = [
         r[0] for r in conn.execute(
             "SELECT DISTINCT TRIM(ordinance_section) FROM complaints WHERE TRIM(ordinance_section) <> ''"

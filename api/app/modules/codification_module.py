@@ -16,6 +16,7 @@
 """Municipal Codification module definition."""
 from .. import codification
 from ..codification.adoption import CODE_ADOPTION
+from ..codification.queries import CODE_CITATIONS
 from ..codification.stored_pdfs import STORED_PDFS
 from ..module_parts import AlertTopic, StoredFiles
 from ..codification.sample import add_sample
@@ -75,7 +76,7 @@ MODULE = CivicModule(
         },
     ],
     backup_tables=CODIFICATION_BACKUP_TABLES,
-    offers=(CODE_ADOPTION,),
+    offers=(CODE_ADOPTION, CODE_CITATIONS),
     search=parts.search,
     alert_topics=[AlertTopic("codification", "City Code Updates", "Get notified when municipal code sections are added or amended.", "codification.manage")],
     stored_files=[

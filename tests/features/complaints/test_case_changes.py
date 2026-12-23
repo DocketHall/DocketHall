@@ -24,6 +24,7 @@ from pypdf import PdfReader
 
 from app.civic_time import city_today
 from tests.support.complaints import audits, file_complaint
+from tests.support.modules import leave_out, switch_off
 from tests.support.payments import ok, sql
 
 URL = "/api/complaints"
@@ -65,6 +66,24 @@ def test_a_case_can_be_linked_to_a_section_of_the_city_code(admin_client, case):
     assert ok(admin_client.get(case))["code_section_id"] == number
     cleared = change(admin_client, case, code_section_id=0)
     assert (cleared["code_section_id"], cleared["linked_code_section"]) == (None, None)
+
+
+@pytest.mark.parametrize(("take_away", "still_read"), [(switch_off, True), (leave_out, False)])
+def test_a_case_keeps_its_section_while_the_city_code_is_off_or_gone(admin_client, case, monkeypatch, take_away, still_read):
+    number = code_section()
+    section = change(admin_client, case, code_section_id=number)["linked_code_section"]
+    take_away(monkeypatch, "codification")
+    shown = section if still_read else None
+    read = ok(admin_client.get(case))
+    assert (read["code_section_id"], read["linked_code_section"]) == (number, shown)
+    assert ok(admin_client.get(URL))["items"][0]["linked_code_section"] == shown
+    assert admin_client.get(f"{case}/nov-pdf").status_code == 200
+
+    linked = admin_client.patch(case, json={"code_section_id": number})
+    assert linked.status_code == (200 if still_read else 400)
+    if not still_read:
+        assert linked.json()["detail"] == "Code section not found"
+    assert change(admin_client, case, code_section_id=0)["code_section_id"] is None
 
 
 @pytest.mark.parametrize("fields", [{"status": "lost"}, {"enforcement_stage": "lost"}])

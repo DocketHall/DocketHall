@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from psycopg import sql
 
+from ..offers import CitedSection, CodeCitations
 from ..rows import Conn, Row, returned_row
 from ..writes import NOW, insert_row, update_row
 from .published import VISIBLE_SECTIONS_CTE
@@ -259,3 +260,41 @@ def section_and_descendants(conn: Conn, section_id: int) -> list[Row]:
 
 def delete_section(conn: Conn, section_id: int) -> Row:
     return returned_row(conn.execute("DELETE FROM code_sections WHERE id = %s RETURNING id, section_number, title", (section_id,)))
+
+
+# ------------------------------------------------------------------ for other modules
+
+
+def cited_sections(conn: Conn, section_ids: list[int]) -> dict[int, CitedSection]:
+    """Those of the sections that exist, published or not."""
+    rows = conn.execute(
+        "SELECT s.id, s.section_number, s.title, s.summary, c.code_prefix, c.title AS chapter_title "
+        "FROM code_sections s LEFT JOIN code_chapters c ON c.id = s.chapter_id "
+        "WHERE s.id = ANY(%s)",
+        (section_ids,),
+    ).fetchall()
+    return {
+        r["id"]: CitedSection(
+            id=r["id"],
+            section_number=r["section_number"] or "",
+            title=r["title"] or "",
+            summary=r["summary"] or "",
+            chapter_number=r["code_prefix"] or "",
+            chapter_title=r["chapter_title"] or "",
+        )
+        for r in rows
+    }
+
+
+def published_sections(conn: Conn) -> list[tuple[str, str]]:
+    """The number and title of each section the public may see."""
+    if not returned_row(conn.execute("SELECT to_regclass('code_sections')"))[0]:
+        return []
+    rows = conn.execute(
+        f"{VISIBLE_SECTIONS_CTE}"
+        "SELECT section_number, title FROM vis WHERE TRIM(section_number) <> '' ORDER BY sort_order, id"
+    ).fetchall()
+    return [(r["section_number"], r["title"]) for r in rows]
+
+
+CODE_CITATIONS = CodeCitations(sections=cited_sections, published=published_sections)
