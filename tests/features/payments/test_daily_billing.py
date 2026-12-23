@@ -44,6 +44,14 @@ def test_bills_of_a_module_that_is_off_get_no_late_fee(admin_client, daily_run, 
     assert charged == {"utility", "citation"} - {bill_type}
 
 
+@pytest.mark.parametrize(("off", "charged"), [(["licensing"], True), (["permits"], True), (["licensing", "permits"], False)])
+def test_licenses_and_other_fees_get_late_fees_while_licensing_or_permits_is_on(admin_client, daily_run, off, charged):
+    bills = [_overdue(admin_client, kind) for kind in ("license", "misc")]
+    sql("UPDATE core_modules SET enabled = FALSE WHERE module_id = ANY(%s)", off)
+    daily_run()
+    assert [sql("SELECT late_fee_applied FROM municipal_bills WHERE id = %s", bill)[0] for bill in bills] == [charged, charged]
+
+
 def test_a_late_notice_keeps_what_else_is_known_about_the_bill(admin_client, daily_run):
     bill = _overdue(admin_client)
     sql("UPDATE municipal_bills SET statement_meta = '{\"cycle\": \"Q4\"}' WHERE id = %s", bill)

@@ -24,6 +24,8 @@ import pytest
 from app import payments
 from app.db import pool
 
+from tests.support.payments import make_bill, ok, sql, turn_off
+
 
 def _uid() -> str:
     return uuid.uuid4().hex[:8].upper()
@@ -184,3 +186,53 @@ def test_contested_filter_and_paging_reach_older_bills(admin_client):
     first = admin_client.get("/api/payments/bills?limit=1").json()
     second = admin_client.get("/api/payments/bills?limit=1&offset=1").json()
     assert (first[0]["id"], second[0]["id"]) == (newer["id"], bill["id"])
+
+
+CONTEST = "/api/payments/public/bills/contest"
+
+
+def test_only_an_unpaid_citation_can_be_contested_and_only_with_a_reason(admin_client, anon_client):
+    def contest(bill, reason="Not my car"):
+        return anon_client.post(CONTEST, json={"reference_number": bill["reference_number"], "verify": "payer", "reason": reason})
+
+    citation = make_bill(admin_client)
+    assert contest(citation, "  ").status_code == 400
+    paid = make_bill(admin_client)
+    ok(admin_client.post(f"/api/payments/bills/{paid['id']}/record-payment", json={"payment_amount": "100.00"}))
+    for bill in (paid, make_bill(admin_client, bill_type="utility")):
+        res = contest(bill)
+        assert (res.status_code, res.json()["detail"]) == (404, "Unpaid citation not found")
+    answer = ok(contest(citation))
+    assert answer["dispute_status"] == "contested"
+    assert "dispute_notes" not in answer
+
+
+def test_staff_are_emailed_about_a_contest(admin_client, anon_client, monkeypatch):
+    sent = []
+    monkeypatch.setattr("app.mail.send_notification_email", lambda *a, **k: sent.append((a, k["link_path"], k["conn"] is not None)))
+    ref = make_bill(admin_client)["reference_number"]
+    ok(anon_client.post(CONTEST, json={"reference_number": ref, "verify": "payer", "reason": "Not my car"}))
+    message = ("citations_contested", f"[DocketHall] Citation Contested: {ref}", f"Citation {ref} was contested online.\nReason: Not my car")
+    assert sent == [(message, "/app#citations-manage", True)]
+
+
+@pytest.mark.parametrize("off", ["module", "switch"])
+def test_nothing_is_contested_online_while_that_is_turned_off(admin_client, anon_client, off):
+    ref = make_bill(admin_client)["reference_number"]
+    if off == "module":
+        turn_off("citations")
+    else:
+        sql("""UPDATE core_modules SET features = '{"online_contest": false}' WHERE module_id = 'citations'""")
+    res = anon_client.post(CONTEST, json={"reference_number": ref, "verify": "payer", "reason": "Not my car"})
+    assert (res.status_code, res.json()["detail"]) == (404, 'Feature "online_contest" in "citations" is disabled')
+
+
+def test_a_fine_is_billed_even_while_citations_are_turned_off(admin_client):
+    turn_off("citations")
+    complaint = f"CMP-{_uid()}"
+    _save_fine(complaint, 5000)
+    bill = sql("SELECT * FROM municipal_bills WHERE account_number = %s", complaint)
+    assert (bill["bill_type"], bill["amount_due_cents"], bill["payment_status"], bill["due_date"]) == ("citation", 5000, "unpaid", "")
+    assert (bill["service_address"], bill["description"], bill["created_by"]) == ("1 Elm St", "Code Enforcement Citation (4-2)", "system")
+    assert bill["line_items"] == [{"label": "Code Enforcement Citation (4-2)", "amount": "$50.00"}]
+    assert bill["statement_meta"] == {"citation_fine_cents": 5000}
