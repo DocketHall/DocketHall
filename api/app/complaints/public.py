@@ -34,10 +34,8 @@ from ..registry import is_public_card_enabled, require_public_card_enabled
 from ..integrations import send_notification_email
 
 
-from .schema import *
-from .schema import _DEFAULT_ORDINANCE_PRESETS, _load_complaint_settings, check_finite_coord
-from .helpers import *
 from .helpers import (
+    ComplaintCreateIn,
     _SELECT_COLS,
     _batch_fetch_activity,
     _batch_fetch_docs,
@@ -54,6 +52,10 @@ from .helpers import (
     _serialize_private,
     _serialize_public,
 )
+from .schema import _DEFAULT_ORDINANCE_PRESETS, _load_complaint_settings, check_finite_coord
+from psycopg.types.json import Jsonb
+from psycopg.errors import ForeignKeyViolation
+from .. import integrations, webhooks
 
 router = APIRouter()
 
@@ -79,7 +81,6 @@ def update_complaint_settings(
     body: ComplaintSettingsIn,
     user: dict = Depends(require_permission("complaints.manage")),
 ):
-    from psycopg.types.json import Jsonb
 
     with pool.connection() as conn, conn.transaction():
         # Settings left out of the request keep their saved value.
@@ -448,7 +449,6 @@ def _create_work_order_row(conn, body: WorkOrderIn) -> dict:
         prio = "normal"
     yr = city_today(conn).year
     tmp = f"WO-{yr}-{secrets.token_hex(4).upper()}"
-    from psycopg.errors import ForeignKeyViolation
 
     if (
         body.source_complaint_id is not None
@@ -495,8 +495,7 @@ def _create_work_order_row(conn, body: WorkOrderIn) -> dict:
         (final_num, row[0]),
     ).fetchone()
     wo = _row_to_wo(full)
-    from ..webhooks import dispatch_webhook_event
-    dispatch_webhook_event("work_order.created", {"id": wo["id"], "work_order_number": wo["work_order_number"], "category": wo["category"], "location": wo["location"]}, conn=conn)
+    webhooks.dispatch_webhook_event("work_order.created", {"id": wo["id"], "work_order_number": wo["work_order_number"], "category": wo["category"], "location": wo["location"]}, conn=conn)
     return wo
 
 
@@ -604,7 +603,6 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
         raise HTTPException(status_code=400, detail="Invalid work order status")
     if next_priority is not None and next_priority not in WO_PRIORITIES:
         raise HTTPException(status_code=400, detail="Invalid work order priority")
-    from psycopg.errors import ForeignKeyViolation
 
     comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())") if next_status == "completed" else sql.SQL("")
     with pool.connection() as conn, conn.transaction():
@@ -662,11 +660,9 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
             conn=conn,
         )
         if next_status == "completed":
-            from ..webhooks import dispatch_webhook_event
-            dispatch_webhook_event("work_order.completed", {"id": row[0], "work_order_number": row[1], "category": row[3], "location": row[5]}, conn=conn)
+            webhooks.dispatch_webhook_event("work_order.completed", {"id": row[0], "work_order_number": row[1], "category": row[3], "location": row[5]}, conn=conn)
         if row[12] and "@" in row[12] and next_status in ("in_progress", "completed"):
-            from ..integrations import send_direct_email
-            send_direct_email(
+            integrations.send_direct_email(
                 [row[12]],
                 f"[DocketHall] 311 Request {row[1]} — {row[8].replace('_', ' ').title()}",
                 f"Hello {row[11] or 'Resident'},\n\nYour 311 service request ({row[1]} at {row[5]}) is now '{row[8]}'.\n\n{row[13] or ''}",
@@ -692,5 +688,3 @@ def delete_work_order(wo_id: int, user: dict = Depends(require_permission("compl
             conn=conn,
         )
     return {"deleted": True, "id": wo_id}
-
-

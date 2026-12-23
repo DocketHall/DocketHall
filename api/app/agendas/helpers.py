@@ -27,7 +27,6 @@ from ..dates import add_months
 from ..civic_time import city_timezone
 from ..auth import current_user, has_permission
 from ..pdf_ua import is_placeholder_alt
-from .models import *  # noqa: F401,F403
 from .schema import (
     ALLOWED_DOCS,
     DEFAULT_BODIES,
@@ -616,5 +615,3 @@ def _advance_due_date(
         next_year = base.year + (1 if base.month >= recurrence_month else 0)
         return date(next_year, recurrence_month, 1)
     return d
-
-

@@ -39,6 +39,8 @@ from .blog_utils import checked_email
 from .db import pool
 from .positions import positions_for
 from .registry import all_permissions_catalog, get_all_registered_modules
+from .integrations import get_app_base_url
+from . import integrations, rate_limit, tenancy
 
 
 def _validate_permissions(perms: list[str]) -> list[str]:
@@ -170,7 +172,6 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
         raise HTTPException(status_code=400, detail="Username is reserved")
     clean_perms = _validate_permissions(body.permissions)
     password = generate_password()
-    from .integrations import get_app_base_url, send_direct_email
 
     base_url = get_app_base_url(request, require_configured=True) if clean_email else ""
     pending_verify_email: tuple[list[str], str, str] | None = None
@@ -202,13 +203,12 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
             if clean_email and base_url:
                 pending_verify_email = issue_email_verification_token(conn, row[0], username, clean_email, base_url)
             if pending_verify_email:
-                send_direct_email(*pending_verify_email, conn=conn)
+                integrations.send_direct_email(*pending_verify_email, conn=conn)
     except UniqueViolation as exc:
         constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
         if "email" in constraint.lower() or "email" in str(exc).lower():
             raise HTTPException(status_code=409, detail="Email address is already registered") from exc
         raise HTTPException(status_code=409, detail="Username already exists") from exc
-
 
     user = _row_to_user(row)
     user["generated_password"] = password
@@ -344,9 +344,6 @@ def admin_send_verification_email(
     admin: dict = Depends(require_admin_recent_reauth),
 ):
     require_not_demo_mode("Sending email verification links")
-    from .integrations import get_app_base_url, send_direct_email
-    from .rate_limit import rate_limiter
-    from .tenancy import get_current_tenant_slug
 
     base_url = get_app_base_url(request, require_configured=True)
     if not base_url:
@@ -366,8 +363,8 @@ def admin_send_verification_email(
             raise HTTPException(status_code=400, detail="User has no email address configured")
         if bool(target[4]):
             return {"ok": True, "already_verified": True, "message": "Email address is already verified."}
-        tenant_slug = (get_current_tenant_slug() or "default").lower().strip()
-        allowed_acct, _, retry_after = rate_limiter.check("email_verify_account", f"{tenant_slug}:{target[0]}", 3, 3600)
+        tenant_slug = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+        allowed_acct, _, retry_after = rate_limit.rate_limiter.check("email_verify_account", f"{tenant_slug}:{target[0]}", 3, 3600)
         if not allowed_acct:
             raise HTTPException(
                 status_code=429,
@@ -383,7 +380,7 @@ def admin_send_verification_email(
             f"Sent email verification link to '{target[1]}' ({target_email})",
             conn=conn,
         )
-        send_direct_email(*email_msg, conn=conn)
+        integrations.send_direct_email(*email_msg, conn=conn)
     return {"ok": True, "already_verified": False, "message": f"Verification link sent to {target_email}."}
 
 

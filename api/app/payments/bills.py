@@ -42,6 +42,12 @@ from ..registry import is_feature_enabled, is_module_enabled, is_public_card_ena
 from ..civic_time import city_today
 from ..money import parse_fee_cents
 from .schema import _load_stripe_row, normalize_date
+from datetime import date, timedelta
+from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
+import csv
+import io
+from fastapi.responses import Response
+from .. import integrations
 
 router = APIRouter()
 
@@ -556,8 +562,6 @@ def create_bill(body: BillIn, user: dict = Depends(_require_billing_staff)):
 
 
 def _validate_optional_iso_date(raw: str | None, field_name: str = "due_date") -> str:
-    from datetime import date
-
     cleaned = (raw or "").strip()
     if not cleaned:
         return ""
@@ -601,7 +605,6 @@ def update_bill(  # noqa: C901, PLR0912, PLR0915
             raise HTTPException(status_code=400, detail="Invalid dispute_status (must be none, contested, upheld, dismissed, or waived)")
         normalized_dispute = "" if dstat == "none" else dstat
     with pool.connection() as conn, conn.transaction():
-        from ..utilities import lock_utility_accounts
         lock_utility_accounts(conn, [body.account_number], bill_id=bill_id)
         existing = conn.execute(
             "SELECT bill_type, payment_status, amount_due, amount_paid, account_number "
@@ -687,7 +690,6 @@ def update_bill(  # noqa: C901, PLR0912, PLR0915
         if row[2] == "utility":
             accounts.add((row[3] or "").strip().upper())
         for acct in sorted(accounts - {""}):
-            from ..utilities import sync_utility_account_balance
             sync_utility_account_balance(conn, acct)
     record_audit(user["username"], "bill.updated", "municipal_bills", bill_id, f"Updated bill {row[1]}")
     return _row_to_bill(row, include_private=True)
@@ -697,7 +699,6 @@ def update_bill(  # noqa: C901, PLR0912, PLR0915
 def delete_bill(bill_id: int, user: dict = Depends(_require_billing_staff)):
     require_not_demo_mode("Deleting bills")
     with pool.connection() as conn, conn.transaction():
-        from ..utilities import lock_utility_accounts
         lock_utility_accounts(conn, bill_id=bill_id)
         existing = conn.execute(
             "SELECT reference_number, bill_type, account_number, payment_status, amount_paid, "
@@ -717,7 +718,6 @@ def delete_bill(bill_id: int, user: dict = Depends(_require_billing_staff)):
             )
         conn.execute("DELETE FROM municipal_bills WHERE id = %s", (bill_id,))
         if existing[1] == "utility" and existing[2]:
-            from ..utilities import sync_utility_account_balance
             sync_utility_account_balance(conn, existing[2])
     record_audit(user["username"], "bill.deleted", "municipal_bills", bill_id, f"Deleted bill {existing[0]}")
     return {"deleted": True}
@@ -785,8 +785,6 @@ def upsert_citation_bill(
 
 @router.get("/bills/import-template.csv")
 def download_bills_csv_template(_: dict = Depends(_require_billing_staff)):
-    import io
-    from fastapi.responses import Response
     buf = io.StringIO()
     w = safe_csv_writer(buf)
     w.writerow(["reference_number", "bill_type", "account_number", "payer_name", "payer_email", "service_address", "description", "amount_due", "due_date"])
@@ -816,9 +814,6 @@ async def import_bills_csv(  # noqa: C901, PLR0915
     user: dict = Depends(_require_billing_staff),
 ):
     require_not_demo_mode("Importing bills CSV")
-    import csv
-    import io
-    from ..integrations import send_direct_email
 
     raw = await file.read(MAX_BILLS_CSV_BYTES + 1)
     if not raw:
@@ -842,7 +837,6 @@ async def import_bills_csv(  # noqa: C901, PLR0915
         affected_utility_accounts: set[str] = set()
         pending_emails: list[tuple[str, str, str, str]] = []
         with pool.connection() as conn, conn.transaction():
-            from ..utilities import lock_utility_accounts
             listed = list(islice(csv.DictReader(io.StringIO(text)), MAX_BILLS_CSV_ROWS))
             current = conn.execute(
                 "SELECT account_number FROM municipal_bills WHERE bill_type = 'utility' AND reference_number = ANY(%s)",
@@ -947,11 +941,10 @@ async def import_bills_csv(  # noqa: C901, PLR0915
                         ref,
                     ))
             if affected_utility_accounts:
-                from ..utilities import sync_utility_account_balance
                 for util_acct in sorted(affected_utility_accounts):
                     sync_utility_account_balance(conn, util_acct)
             for recipient, subject, body_txt, ref_num in pending_emails:
-                send_direct_email(
+                integrations.send_direct_email(
                     [recipient],
                     subject,
                     body_txt,
@@ -990,7 +983,6 @@ def _apply_late_fees_impl(  # noqa: C901, PLR0912, PLR0915
 
     With `preview`, nothing is changed: it receives the number of bills, their fee total and emails.
     """
-    from datetime import timedelta
 
     if allowed_bill_types is None:
         raise ValueError("allowed_bill_types must be explicitly provided")
@@ -1013,7 +1005,6 @@ def _apply_late_fees_impl(  # noqa: C901, PLR0912, PLR0915
     overdue_params = (cutoff_str, sorted(allowed_bill_types))
     with conn.transaction():
         if preview is None and "utility" in allowed_bill_types:
-            from ..utilities import lock_utility_accounts
             accounts = conn.execute(
                 sql.SQL("SELECT DISTINCT account_number {} AND bill_type = 'utility'").format(overdue), overdue_params
             ).fetchall()
@@ -1048,7 +1039,6 @@ def _apply_late_fees_impl(  # noqa: C901, PLR0912, PLR0915
             if not updated:
                 continue
             if r[2] == "utility" and r[3]:
-                from ..utilities import sync_utility_account_balance
                 sync_utility_account_balance(conn, r[3])
             applied += 1
             if send_emails and r[5] and "@" in r[5]:
@@ -1070,7 +1060,6 @@ def apply_late_fees(
     user: dict = Depends(_require_billing_staff),
 ):
     # audit-exempt: _apply_late_fees_impl calls record_audit()
-    from ..integrations import send_direct_email
 
     _require_bill_type_permission(user, body.bill_type)
     if body.bill_type == "utility" and not is_feature_enabled("utilities", "late_fees"):
@@ -1095,7 +1084,7 @@ def apply_late_fees(
             preview=preview,
         )
         for recipient, subj, body_txt in deferred_emails:
-            send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request, conn=conn)
+            integrations.send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request, conn=conn)
     if preview is not None:
         return {"dry_run": True, **preview}
     return {"applied": applied, "emailed": emailed}
@@ -1165,8 +1154,6 @@ DELINQUENCY_NOTICE_REPEAT_DAYS = 30
 
 def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:  # noqa: C901
     """Apply configured automatic late fees and send delinquency notices for overdue bills."""
-    from datetime import timedelta
-    from ..integrations import send_direct_email
 
     if is_demo_mode():
         return {"enabled": False, "late_fees_applied": 0, "delinquency_notices": 0}
@@ -1238,10 +1225,10 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
                     if claimed:
                         pending_delinq_emails.append((r[5], r[1], r[4], r[9], r[8]))
         for recipient, subj, body_txt in deferred_late_fee_emails:
-            send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request, conn=conn)
+            integrations.send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request, conn=conn)
         delinq_sent = 0
         for recipient, ref_num, payer_name, orig_due, amt_due in pending_delinq_emails:
-            send_direct_email(
+            integrations.send_direct_email(
                 [recipient],
                 f"[DocketHall] Delinquency Notice — {ref_num}",
                 f"Hello {payer_name or 'Resident'},\n\nStatement {ref_num} (due {orig_due}) remains unpaid/partial. Current amount due: {amt_due}. Please remit payment promptly.",
@@ -1315,7 +1302,6 @@ def apply_bill_payment(
     allow_overpayment: bool = False,
 ):
     """Record a bill payment with partial-payment status, ledger transaction, utility sync, and audit."""
-    from ..utilities import lock_utility_accounts
     lock_utility_accounts(conn, bill_id=bill_id)
     r = conn.execute(
         sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s FOR UPDATE").format(sql.SQL(_BILL_COLS)),
@@ -1364,7 +1350,6 @@ def apply_bill_payment(
         (bill_id, pay_cents, method, payment_ref, actor_username),
     )
     if row[2] == "utility" and row[3]:
-        from ..utilities import sync_utility_account_balance
         sync_utility_account_balance(conn, row[3])
     record_audit(actor_username, "bill.payment_recorded", "municipal_bills", str(bill_id), f"{row[1]}: +${pay_cents / 100:.2f} via {method}", conn=conn)
     return row
@@ -1406,7 +1391,6 @@ def record_bill_refund(
     ref = body.refund_ref.strip()
     reason = body.reason.strip()
     with pool.connection() as conn, conn.transaction():
-        from ..utilities import lock_utility_accounts
         lock_utility_accounts(conn, bill_id=bill_id)
         r = conn.execute(
             sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s FOR UPDATE").format(sql.SQL(_BILL_COLS)),
@@ -1455,7 +1439,6 @@ def record_bill_refund(
             (bill_id, refund_cents, method, ref, reason, user["username"]),
         )
         if row[2] == "utility" and row[3]:
-            from ..utilities import sync_utility_account_balance
             sync_utility_account_balance(conn, row[3])
     record_audit(user["username"], "bill.refund_recorded", "municipal_bills", str(bill_id), f"{row[1]}: -${refund_cents / 100:.2f} via {method} ({reason or 'refund'}); bill is now {next_status}")
     return _row_to_bill(row, include_private=True)
@@ -1476,7 +1459,6 @@ class ReopenIn(BaseModel):
 def reopen_bill(bill_id: int, body: ReopenIn, user: dict = Depends(_require_billing_staff)):
     """Undo a mistaken paid, waived or refunded status. The last manual payment on a paid bill is voided."""
     with pool.connection() as conn, conn.transaction():
-        from ..utilities import lock_utility_accounts
         lock_utility_accounts(conn, bill_id=bill_id)
         r = conn.execute(
             sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s FOR UPDATE").format(sql.SQL(_BILL_COLS)),
@@ -1519,7 +1501,6 @@ def reopen_bill(bill_id: int, body: ReopenIn, user: dict = Depends(_require_bill
             (next_status, f"${paid_cents / 100:.2f}" if paid_cents or r[19] else "", next_status, bill_id),
         ).fetchone()
         if row[2] == "utility" and row[3]:
-            from ..utilities import sync_utility_account_balance
             sync_utility_account_balance(conn, row[3])
         record_audit(
             user["username"], "bill.reopened", "municipal_bills", str(bill_id),
@@ -1643,8 +1624,7 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
             if already:
                 raise HTTPException(status_code=409, detail="Citation has already been contested")
             raise HTTPException(status_code=404, detail="Unpaid citation not found")
-        from ..integrations import send_notification_email
-        send_notification_email(
+        integrations.send_notification_email(
             "citations_contested",
             f"[DocketHall] Citation Contested: {ref}",
             f"Citation {ref} was contested online.\nReason: {reason}",
@@ -1653,5 +1633,3 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
             conn=conn,
         )
     return _row_to_bill(row, include_private=False)
-
-

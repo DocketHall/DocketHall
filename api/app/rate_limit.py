@@ -10,6 +10,10 @@ import ipaddress
 import os
 import threading
 import time
+from .db import raw_connection
+from . import tenancy
+import json as _json
+from psycopg.types.json import Jsonb
 
 _TRUSTED_DEFAULT_NETS = (
     ipaddress.ip_network("127.0.0.0/8"),
@@ -183,7 +187,6 @@ ALTER TABLE public.login_lockout_state
 
 def ensure_shared_schema() -> None:
     """Create UNLOGGED tables in public schema for cluster-wide rate limits and lockouts."""
-    from .db import raw_connection
 
     with raw_connection() as conn:
         conn.execute(SHARED_SCHEMA)
@@ -278,9 +281,8 @@ def check_public_confirm_email_rate_limit(email: str, limit: int = 3, window_sec
     """Tenant-scoped rate limit for unauthenticated confirmation emails."""
     if not is_rate_limiting_enabled():
         return True
-    from .tenancy import get_current_tenant_slug
 
-    tenant = (get_current_tenant_slug() or "default").lower().strip()
+    tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
     key = f"{tenant}:{(email or '').strip().lower()}"
     allowed, _, _ = rate_limiter.check("public_confirm_email", key, limit, window_sec)
     return allowed
@@ -290,9 +292,8 @@ def check_form_forward_email_rate_limit(form_id: int, limit: int = 10, window_se
     """Tenant- and form-scoped rate limit for outbound form-forwarding emails."""
     if not is_rate_limiting_enabled():
         return True
-    from .tenancy import get_current_tenant_slug
 
-    tenant = (get_current_tenant_slug() or "default").lower().strip()
+    tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
     allowed, _, _ = rate_limiter.check(f"{tenant}:forms_forward", str(form_id), limit, window_sec)
     return allowed
 
@@ -311,8 +312,6 @@ class SlidingWindowLimiter:
             self._hits.clear()
         if is_shared_rate_limiting_enabled():
             try:
-                from .db import raw_connection
-
                 with raw_connection() as conn:
                     conn.execute("TRUNCATE TABLE public.rate_limit_hits")
                     if not conn.autocommit:
@@ -332,8 +331,6 @@ class SlidingWindowLimiter:
 
     def _check_shared(self, rule_key: str, client_ip: str, limit: int, window_sec: int) -> tuple[bool, int, int] | None:
         try:
-            from .db import raw_connection
-
             now = time.time()
             cutoff = now - window_sec
             with raw_connection() as conn, conn.transaction():
@@ -404,12 +401,11 @@ class LoginAttemptTracker:
     @staticmethod
     def _tenant_acct_key(username: str) -> str:
         from .auth import is_reserved_platform_username
-        from .tenancy import get_current_tenant_slug
 
         if is_reserved_platform_username(username):
             # One account serves every tenant, so its failures are counted together.
             return f"platform:{username.lower().strip()}"
-        tenant = (get_current_tenant_slug() or "default").lower().strip()
+        tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
         return f"{tenant}:{username.lower().strip()}"
 
     def reset(self) -> None:
@@ -420,8 +416,6 @@ class LoginAttemptTracker:
             self._account_locked_until.clear()
         if is_shared_rate_limiting_enabled():
             try:
-                from .db import raw_connection
-
                 with raw_connection() as conn:
                     conn.execute("TRUNCATE TABLE public.login_lockout_state")
                     if not conn.autocommit:
@@ -462,8 +456,6 @@ class LoginAttemptTracker:
         client_ip = client_rate_key(client_ip)
         if is_shared_rate_limiting_enabled():
             try:
-                from .db import raw_connection
-
                 now_w = time.time()
                 ip_key = f"ip:{acct}:{client_ip}"
                 acct_key = f"acct:{acct}"
@@ -503,10 +495,6 @@ class LoginAttemptTracker:
         client_ip = client_rate_key(client_ip)
         if is_shared_rate_limiting_enabled():
             try:
-                import json as _json
-                from psycopg.types.json import Jsonb
-                from .db import raw_connection
-
                 now_w = time.time()
                 cutoff_w = now_w - self.lockout_sec
                 ip_key = f"ip:{acct}:{client_ip}"
@@ -566,8 +554,6 @@ class LoginAttemptTracker:
         client_ip = client_rate_key(client_ip)
         if is_shared_rate_limiting_enabled():
             try:
-                from .db import raw_connection
-
                 ip_key = f"ip:{acct}:{client_ip}"
                 acct_key = f"acct:{acct}"
                 with raw_connection() as conn, conn.transaction():

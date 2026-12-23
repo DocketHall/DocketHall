@@ -54,6 +54,7 @@ def restricted_weasyprint_url_fetcher(url: str, *args, **kwargs):
     """Allow only inline data:image/ URIs during WeasyPrint PDF rendering; block file:// and network fetches."""
     clean = str(url or "").strip()
     if clean.lower().startswith("data:image/"):
+        # Imported here: slow to load.
         from weasyprint import URLFetcher
         return URLFetcher(allowed_protocols=("data",)).fetch(clean, *args, **kwargs)
     raise ValueError(f"Blocked external or file URL in PDF rendering: {clean[:80]}")
@@ -84,6 +85,7 @@ NO_DESCRIPTION_ALT = "Image without a description"
 def qr_img_html(verify_url: str, alt: str, *, size_pt: int = 64) -> str:
     """A QR code as an <img> with real alt text (WeasyPrint ignores labels on inline SVG). Empty on failure."""
     try:
+        # Imported here: slow to load.
         from reportlab.graphics import renderSVG
         from reportlab.graphics.barcode import qr
         from reportlab.graphics.shapes import Drawing
@@ -209,6 +211,7 @@ def render_pdf_ua(
   {body_html}
 </body>
 </html>"""
+    # Imported here: slow to load.
     from weasyprint import HTML
 
     return HTML(string=normalize_pdf_text(full_html), url_fetcher=restricted_weasyprint_url_fetcher).write_pdf(pdf_variant="pdf/ua-1")

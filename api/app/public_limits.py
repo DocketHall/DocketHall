@@ -17,15 +17,15 @@
 from fastapi import HTTPException
 
 from .rate_limit import get_client_ip, is_rate_limiting_enabled, rate_limiter
+from . import tenancy
 
 
 def within_limit(rule: str, who: str, limit: int, window_sec: int) -> bool:
     """Count one use of ``rule`` by ``who`` in the current city and say whether it is within the limit."""
     if not is_rate_limiting_enabled():
         return True
-    from .tenancy import get_current_tenant_slug
 
-    tenant = (get_current_tenant_slug() or "default").lower().strip()
+    tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
     allowed, _, _ = rate_limiter.check(rule, f"{tenant}:{who}", limit, window_sec)
     return allowed
 

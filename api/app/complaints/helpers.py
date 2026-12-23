@@ -35,6 +35,7 @@ from .schema import (
     check_finite_coord,
     VALID_CHANNELS,
 )
+from .. import webhooks
 
 def _iso(v) -> str:
     return v.isoformat() if v else ""
@@ -706,8 +707,7 @@ def _create_complaint_row(
             request=request,
             conn=conn,
         )
-        from ..webhooks import dispatch_webhook_event
-        dispatch_webhook_event("complaint.created", {"id": cid, "reference_number": cnum, "status": "submitted", "category": channel}, conn=conn)
+        webhooks.dispatch_webhook_event("complaint.created", {"id": cid, "reference_number": cnum, "status": "submitted", "category": channel}, conn=conn)
     out = _serialize_private(row, docs=docs, activity=act, include_internal=False)
     if out.get("complainant_user_id") is None and raw_upload_token:
         out["upload_token"] = raw_upload_token
@@ -716,5 +716,3 @@ def _create_complaint_row(
 
 def _hash_upload_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
-
-

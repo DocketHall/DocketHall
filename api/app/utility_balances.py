@@ -1,0 +1,65 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Utility account locks and balances, used by both utility billing and payments."""
+from .money import parse_fee_cents
+
+
+def lock_utility_accounts(conn, account_numbers=(), *, bill_id: int | None = None) -> None:
+    """Lock these utility accounts, and the account of `bill_id`, before locking any of their bills.
+
+    Everything that locks both must take accounts first, in id order. Otherwise two requests can
+    each hold what the other needs, and PostgreSQL cancels one of them.
+    """
+    numbers = {(n or "").strip().upper() for n in account_numbers}
+    if bill_id is not None:
+        row = conn.execute(
+            "SELECT account_number FROM municipal_bills WHERE id = %s AND bill_type = 'utility'", (bill_id,)
+        ).fetchone()
+        if row:
+            numbers.add((row[0] or "").strip().upper())
+    numbers.discard("")
+    if numbers:
+        conn.execute(
+            "SELECT id FROM utility_accounts WHERE UPPER(account_number) = ANY(%s) ORDER BY id FOR UPDATE",
+            (sorted(numbers),),
+        )
+
+
+def sync_utility_account_balance(conn, account_number: str) -> float | None:
+    """Recompute utility_accounts.previous_balance from open unpaid/partial utility bills."""
+    acct = (account_number or "").strip().upper()
+    if not acct:
+        return None
+    # Serialize per account: concurrent payments on two of its bills must not each miss the other.
+    conn.execute("SELECT id FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s) FOR UPDATE", (acct,))
+    rows = conn.execute(
+        "SELECT amount_due, amount_paid FROM municipal_bills "
+        "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
+        "AND payment_status IN ('unpaid', 'partial')",
+        (acct,),
+    ).fetchall()
+    total_cents = 0
+    for due_str, paid_str in rows:
+        due_c = parse_fee_cents(due_str)
+        paid_c = parse_fee_cents(paid_str)
+        total_cents += max(0, due_c - paid_c)
+    bal = round(total_cents / 100.0, 2)
+    conn.execute(
+        "UPDATE utility_accounts SET previous_balance = %s, updated_at = now() "
+        "WHERE UPPER(account_number) = UPPER(%s)",
+        (bal, acct),
+    )
+    return bal

@@ -37,6 +37,10 @@ OCR_SLOT_WAIT_SECONDS = float(os.environ.get("OCR_SLOT_WAIT_SECONDS", "30"))
 _MAX_OCR_PIXEL_SIDE = 3500
 _MAX_OCR_PIXEL_AREA = 12_000_000
 from ..pdf_check_worker import format_page_list
+from ..pdf_ua import normalize_pdf_text
+from ..pdf_limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
+from .. import tenancy
+from ..tenancy import get_current_tenant_schema, tenant_context
 logger = logging.getLogger(__name__)
 _DEFAULT_OCR_DPI = 200
 
@@ -130,7 +134,6 @@ def _collapse_long_whitespace(text: str) -> str:
 
 
 def _normalize_raw_text(raw: str) -> str:
-    from ..pdf_ua import normalize_pdf_text
 
     txt = (raw or "").replace("\r\n", "\n").replace("\r", "\n")
     txt = txt.replace("\xa0", " ").replace("\ufb01", "fi").replace("\ufb02", "fl").replace("\t", " ")
@@ -434,10 +437,8 @@ def _ocr_document_slot(already_held: bool = False):
         yield True
         return
 
-    from ..pdf_remediate import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
-    from ..tenancy import get_current_tenant_slug
 
-    tenant_slug = get_current_tenant_slug() or "default"
+    tenant_slug = tenancy.get_current_tenant_slug() or "default"
     give_up_at = time.monotonic() + OCR_SLOT_WAIT_SECONDS
     while not _TENANT_OCR_LIMITER.acquire(tenant_slug):
         if time.monotonic() >= give_up_at:
@@ -576,14 +577,13 @@ class _PageOcr:
     """Renders and reads scanned pages on worker threads, within one shared time budget."""
 
     def __init__(self, out: _Extraction, doc, fitz_mod, tmpdir: str, language: str, with_words: bool) -> None:
-        from ..tenancy import get_current_tenant_schema, get_current_tenant_slug
 
         self.out = out
         self.doc = doc
         self.fitz_mod = fitz_mod
         self.tmpdir = tmpdir
         self.with_words = with_words
-        self.tenant_slug, self.tenant_schema = get_current_tenant_slug(), get_current_tenant_schema()
+        self.tenant_slug, self.tenant_schema = tenancy.get_current_tenant_slug(), get_current_tenant_schema()
         self.ocr_lang = tesseract_language(language) if language else "eng"
         self.ocr_deadline = time.monotonic() + MAX_OCR_SECONDS
         self.render_lock = threading.Lock()
@@ -591,7 +591,6 @@ class _PageOcr:
         self.degenerate: list[int] = []
 
     def task(self, item: tuple[int, str]) -> str:
-        from ..tenancy import tenant_context
 
         # Worker threads do not inherit context variables, so set the tenant explicitly.
         with tenant_context(self.tenant_slug, self.tenant_schema):

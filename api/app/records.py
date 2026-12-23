@@ -32,7 +32,7 @@ from pydantic import BaseModel, Field, field_validator
 from .agendas import _bucket, _storage, _remove_storage_objects
 from .audit import record_audit
 from .blog_utils import validate_email_field
-from .pdf_check import check_office_compliance, check_pdf_compliance
+from .pdf_check import _TENANT_CHECK_LIMITER, check_office_compliance, check_pdf_compliance
 from .auth import has_permission, require_not_demo_mode, require_permission
 from .civic_time import CITY_TIMEZONE_SQL, city_today
 from .db import pool
@@ -50,6 +50,10 @@ from .tenancy import tenant_object_key
 logger = logging.getLogger(__name__)
 from .subscriptions import notify_topic_subscribers
 from .notification_items import snippet
+from .locks import AdvisoryLock
+from .pdf_companions import enforce_document_upload_policy, public_file_states, web_only_url
+from .sla import get_sla_target_days
+from . import integrations, pdf_check, pdf_companions, tenancy
 
 MAX_REPO_FILE_BYTES = int(os.environ.get("MAX_REPO_FILE_BYTES", str(50 * 1024 * 1024)))
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -117,7 +121,6 @@ CREATE INDEX IF NOT EXISTS prr_status_idx ON public_records_requests(status, id 
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        from .locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.RECORDS_SCHEMA,))
         conn.execute(SCHEMA)
 
@@ -312,7 +315,6 @@ def list_public_records(
             params,
         ).fetchall()
         items = _hydrate_records(conn, rows, include_internal=False)
-        from .pdf_companions import public_file_states
 
         states = public_file_states(conn, "record", [f["id"] for x in items for f in x.get("files") or []])
         for item in items:
@@ -335,7 +337,6 @@ def download_public_file(file_id: int):
             city_today(conn),
         ):
             raise HTTPException(status_code=404, detail="File not found")
-        from .pdf_companions import web_only_url
 
         page = web_only_url(conn, "record", file_id)
     if page:
@@ -421,7 +422,6 @@ def submit_public_foia_request(body: FoiaRequestIn):
         raise HTTPException(status_code=400, detail="Your name and request subject are required")
     today = city_today()
     yr = today.year
-    from .sla import get_sla_target_days
     due = (today + timedelta(days=get_sla_target_days("foia_deadline", 10))).isoformat()
     tmp = f"PRR-{yr}-{uuid.uuid4().hex[:8].upper()}"
     with pool.connection() as conn, conn.transaction():
@@ -438,8 +438,7 @@ def submit_public_foia_request(body: FoiaRequestIn):
             ),
             (final_num, row[0]),
         ).fetchone()
-        from .integrations import send_notification_email
-        send_notification_email(
+        integrations.send_notification_email(
             "records_foia",
             f"[DocketHall] New FOIA Request {full[1]}: {subj}",
             f"Requester: {name} ({body.requester_email.strip() or 'no email'})\nDue: {due}\n\n{body.description.strip()}",
@@ -486,8 +485,7 @@ def _email_foia_requester(row, *, conn=None) -> None:
     """Tell the requester their request was answered (packet ready, fulfilled or denied)."""
     if not row[3] or "@" not in row[3]:
         return
-    from .integrations import send_direct_email
-    send_direct_email(
+    integrations.send_direct_email(
         [row[3]],
         f"[DocketHall] Public Records Request {row[1]} — {row[8].replace('_', ' ').title()}",
         f"Hello {row[2]},\n\nYour public records request ({row[1]}: {row[5]}) is now marked '{row[8]}'.\n\n{row[12] or ''}",
@@ -847,7 +845,6 @@ def update_record(
         rec = _get_record_or_404(conn, doc_id)
         record_audit(user["username"], "records.updated", "repository_documents", doc_id, f"Updated record {rec['doc_number']}: {rec['title']}", conn=conn)
         if not was_public and rec.get("is_public"):
-            from .subscriptions import notify_topic_subscribers
             notify_topic_subscribers("records", f"New Public Record: {rec['title']}", f"{rec['category']} — {rec['title']}", link_path="/#records", conn=conn)
     return rec
 
@@ -897,12 +894,11 @@ async def upload_record_file(
     def _store_record_file() -> dict:
         orig_name = (file.filename or "document").strip() or "document"
         ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
-        from .pdf_companions import enforce_document_upload_policy, enforce_pdf_upload_policy
 
         # A new file has no approval or exemption yet, so no file id is passed
         with pool.connection() as conn:
             if ctype == "application/pdf":
-                enforce_pdf_upload_policy(
+                pdf_companions.enforce_pdf_upload_policy(
                     conn, user, "record", 0, raw, filename=orig_name, override_reason=override_reason,
                 )
             else:
@@ -968,8 +964,6 @@ def check_record_file_compliance(
     file_id: int,
     _: dict = Depends(require_permission("records.view", "records.manage")),
 ):
-    from .pdf_check import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER
-    from .tenancy import get_current_tenant_slug
 
     with pool.connection() as conn:
         row = conn.execute(
@@ -978,11 +972,11 @@ def check_record_file_compliance(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="File not found")
-    tenant_slug = get_current_tenant_slug() or "default"
+    tenant_slug = tenancy.get_current_tenant_slug() or "default"
     if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
         raise HTTPException(status_code=429, detail="Too many concurrent PDF compliance checks for this organization. Please retry shortly.")
     try:
-        if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
+        if not pdf_check._PDF_CHECK_SEMAPHORE.acquire(blocking=False):
             raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
         try:
             obj = get_object_or_404(_bucket(), row[2], detail="File not found")
@@ -996,7 +990,7 @@ def check_record_file_compliance(
                 return check_office_compliance(data, name)
             return check_pdf_compliance(data, name)
         finally:
-            _PDF_CHECK_SEMAPHORE.release()
+            pdf_check._PDF_CHECK_SEMAPHORE.release()
     finally:
         _TENANT_CHECK_LIMITER.release(tenant_slug)
 

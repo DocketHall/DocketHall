@@ -16,7 +16,6 @@
 """AI Assistant model config, provider helpers, and Gemini tool declarations."""
 from __future__ import annotations
 
-import re
 
 from fastapi import HTTPException, Request
 from psycopg import sql
@@ -29,6 +28,9 @@ from ..slugs import slugify
 
 from .providers import _load_external_search_urls
 from .declarations import _PUBLIC_TOOL_NAMES, _TOOL_ACCESS, _TOOL_DECLARATIONS
+from .. import tenancy
+import io
+import zipfile
 
 _PUBLIC_AI_LIMITER = rate_limiter
 _PUBLIC_RATE_LOCK = rate_limiter._lock
@@ -36,10 +38,8 @@ _PUBLIC_RATE_HITS = rate_limiter._hits
 
 
 def _check_public_ai_rate_limit(request: Request, limit: int = 20, window_sec: int = 300) -> None:
-    from ..tenancy import get_current_tenant_slug
-
     ip = get_client_ip(request)
-    slug = get_current_tenant_slug() or "default"
+    slug = tenancy.get_current_tenant_slug() or "default"
     allowed, _, retry_after = rate_limiter.check(f"{slug}:ai_public", ip, limit, window_sec)
     if not allowed:
         raise HTTPException(
@@ -144,20 +144,6 @@ _DEMO_BLOCKED_TOOLS = frozenset({
     "add_contractor_license",
     "update_contractor_license",
 })
-
-
-_UNTRUSTED_CLOSE_TAG_RE = re.compile(r"</\s*untrusted_document_content\s*>", re.IGNORECASE)
-_UNTRUSTED_OPEN_TAG_RE = re.compile(r"<\s*untrusted_document_content\s*>", re.IGNORECASE)
-
-
-def _wrap_untrusted(text: object) -> str:
-    """Wrap untrusted citizen-submitted or external text in prompt-injection delimiters."""
-    raw = str(text or "")
-    if not raw:
-        return ""
-    safe = _UNTRUSTED_CLOSE_TAG_RE.sub("[/untrusted_document_content]", raw)
-    safe = _UNTRUSTED_OPEN_TAG_RE.sub("[untrusted_document_content]", safe)
-    return f"<untrusted_document_content>\n{safe}\n</untrusted_document_content>"
 
 
 def _check_tool_access(name: str, user: dict) -> str | None:  # noqa: C901, PLR0912
@@ -294,6 +280,7 @@ def _extract_document_text(filename: str, content_type: str, data: bytes, max_ch
     ctype = (content_type or "").lower()
     text = ""
     if lower.endswith(".pdf") or "pdf" in ctype:
+        # Imported here: slow to load.
         import fitz
         doc = fitz.open(stream=data, filetype="pdf")
         try:
@@ -309,8 +296,6 @@ def _extract_document_text(filename: str, content_type: str, data: bytes, max_ch
         finally:
             doc.close()
     elif lower.endswith(".docx") or "wordprocessingml" in ctype:
-        import io
-        import zipfile
         from defusedxml import ElementTree as ET
         max_xml_bytes = 10 * 1024 * 1024
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
@@ -352,5 +337,3 @@ __all__ = [
     "_format_blog_body",
     "_read_storage_object_limited",
 ]
-
-

@@ -11,6 +11,7 @@ import os
 import threading
 import time
 import urllib.request
+from . import external_search
 
 _ALERT_LOCK = threading.Lock()
 _ALERT_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="obs-alert")
@@ -90,15 +91,13 @@ def send_error_alert(exc_type: str, path: str = "", request_id: str = "") -> Non
 
     def _post() -> None:
         try:
-            from .external_search import ssrf_safe_urlopen
-
             req = urllib.request.Request(
                 webhook_url,
                 data=body,
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            with ssrf_safe_urlopen(req, timeout=5, max_redirects=0):
+            with external_search.ssrf_safe_urlopen(req, timeout=5, max_redirects=0):
                 pass
         except Exception:
             pass

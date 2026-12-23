@@ -31,6 +31,9 @@ from fastapi import HTTPException
 
 from ..auth import is_demo_mode
 from ..db import pool
+from ..crypto import decrypt_secret
+from ..env import read_env_or_file
+from .. import tenancy
 
 logger = logging.getLogger(__name__)
 
@@ -96,10 +99,7 @@ def _load_provider_keys() -> tuple[str, str, str, str, str, float]:
     limit = _parse_daily_limit(cfg)
     demo = is_demo_mode()
 
-    from ..crypto import decrypt_secret
-    from ..auth import _read_env_or_file
-
-    env_gemini_key = _read_env_or_file("GEMINI_API_KEY")
+    env_gemini_key = read_env_or_file("GEMINI_API_KEY")
     if g_row and g_row[1] and (g_row[2] or "").strip():
         gemini_key, gemini_source = decrypt_secret(g_row[2].strip()), "integrations"
     elif env_gemini_key:
@@ -107,7 +107,7 @@ def _load_provider_keys() -> tuple[str, str, str, str, str, float]:
     else:
         gemini_key, gemini_source = "", "none"
 
-    env_meta_key = _read_env_or_file("META_API_KEY") or _read_env_or_file("META_AI_API_KEY")
+    env_meta_key = read_env_or_file("META_API_KEY") or read_env_or_file("META_AI_API_KEY")
     if m_row and m_row[1] and (m_row[2] or "").strip():
         meta_key, meta_source = decrypt_secret(m_row[2].strip()), "integrations"
     elif env_meta_key:
@@ -265,9 +265,7 @@ def _estimate_reserve_usd(model: str) -> float:
 
 
 def _inflight_tenant_key() -> str:
-    from ..tenancy import get_current_tenant_slug
-
-    return (get_current_tenant_slug() or "default").strip().lower() or "default"
+    return (tenancy.get_current_tenant_slug() or "default").strip().lower() or "default"
 
 
 def _enforce_daily_budget() -> None:
@@ -685,4 +683,3 @@ __all__ = [
     "_record_gemini_usage",
     "_record_token_usage",
 ]
-

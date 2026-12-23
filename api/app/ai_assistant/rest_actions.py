@@ -34,6 +34,58 @@ from ..db import pool
 from ..registry import is_module_enabled
 from ..spots_core import refuse_if_sold_by_spot
 from .tool_helpers import _find_cms_record, _format_blog_body
+from ..permits.helpers import apply_permit_status_change, notify_permit_status_change
+from ..permits.fees_and_renewals import add_fee_entry
+from ..permits.models import (
+    ComplianceProgramIn,
+    ComplianceRecordInspectionIn,
+    ContractorIn,
+    ContractorPatch,
+    FeeEntryIn,
+    InspectionIn,
+    InspectionPatch,
+    ParcelIn,
+    PermitCreateIn,
+    PermitMessageIn,
+)
+from ..agendas.routes import finalize_agenda, notify_agenda_finalized, prewarm_agenda_pdfs
+from ..agendas.backlog import assign_backlog_item_to_agenda
+from ..agendas.council_submissions import (
+    AcceptSubmissionIn,
+    DeclineSubmissionIn,
+    accept_council_submission,
+    decline_council_submission,
+)
+from ..codification.routes import ChapterIn, SectionIn, SectionPatch, create_chapter, create_section, update_section
+from ..records import (
+    FOIA_STATUSES,
+    FoiaRequestPatch,
+    RecordCreateIn,
+    RecordPatchIn,
+    create_record,
+    update_foia_request,
+    update_record,
+)
+from ..permits.routes import create_permit
+from ..permits.workflow_and_inspections import add_inspection, post_permit_message, update_inspection
+from ..permits import INSPECTION_RESULTS
+from ..permits.imports_and_contractors import create_contractor, create_or_update_parcel, update_contractor
+from ..permits.compliance import create_compliance_program, record_compliance_inspection
+from ..complaints.helpers import ComplaintCreateIn, ComplaintPatchIn
+from ..complaints.public import (
+    WorkOrderIn,
+    WorkOrderPatch,
+    create_work_order_staff,
+    file_complaint,
+    update_work_order,
+)
+from ..complaints.routes import update_complaint
+from ..notices import NoticeIn, NoticePatch, create_notice, update_notice
+from ..blog.helpers import PostIn, PostPatch
+from ..blog.routes import create_post, update_post
+from ..money import parse_fee_cents
+from ..payments.bills import BillPatchIn, bill_ledger_route, update_bill
+from ..calendar_mod import ReservationPatch, update_reservation
 
 _INSPECTION_RESULT_ALIASES = {"pass": "passed", "fail": "failed"}
 
@@ -99,8 +151,6 @@ def _find_permit(pnum: str) -> tuple[int, str] | None:
 
 
 def _update_permit_status(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..permits.helpers import apply_permit_status_change, notify_permit_status_change
-
     pnum = str(args.get("permit_number") or "").strip()
     permit = _find_permit(pnum)
     if not permit:
@@ -122,9 +172,6 @@ def _update_permit_status(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _add_permit_fee(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..permits.fees_and_renewals import add_fee_entry
-    from ..permits.models import FeeEntryIn
-
     try:
         amount = float(args["amount_dollars"])
     except (TypeError, ValueError):
@@ -156,8 +203,6 @@ def _add_permit_fee(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _finalize_agenda(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..agendas.routes import finalize_agenda, notify_agenda_finalized, prewarm_agenda_pdfs
-
     with pool.connection() as conn, conn.transaction():
         agenda, newly_finalized = finalize_agenda(conn, int(args["agenda_id"]), user)
         if newly_finalized:
@@ -172,8 +217,6 @@ def _finalize_agenda(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _assign_todo_to_agenda(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..agendas.backlog import assign_backlog_item_to_agenda
-
     agenda_id = int(args["agenda_id"])
     section = str(args.get("section_name") or "").strip() or "New Business"
     with pool.connection() as conn, conn.transaction():
@@ -186,13 +229,6 @@ def _assign_todo_to_agenda(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _decide_council_submission(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..agendas.council_submissions import (
-        AcceptSubmissionIn,
-        DeclineSubmissionIn,
-        accept_council_submission,
-        decline_council_submission,
-    )
-
     decision = str(args["decision"]).strip().lower()
     if decision not in ("accept", "decline"):
         return {"ok": False, "error": "Invalid decision. Must be 'accept' or 'decline'."}, None
@@ -218,8 +254,6 @@ def _decide_council_submission(args: dict, user: dict) -> tuple[dict, dict | Non
 
 
 def _update_code_section(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..codification.routes import SectionPatch, update_section
-
     section_id = args.get("section_id")
     number = str(args.get("section_number") or "").strip()
     if section_id is None and not number:
@@ -253,8 +287,6 @@ def _update_code_section(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _update_foia_request(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..records import FOIA_STATUSES, FoiaRequestPatch, update_foia_request
-
     fields = {k: str(args[k]) for k in ("status", "assigned_to", "response_notes") if args.get(k) is not None}
     status = fields.get("status", "").strip().lower()
     if "status" in fields and status not in FOIA_STATUSES:
@@ -305,9 +337,6 @@ def find_permit_choice(args: dict) -> tuple[tuple[int, str], tuple[int, str]]:
 
 
 def _create_permit(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..permits.models import PermitCreateIn
-    from ..permits.routes import create_permit
-
     ptype, puse = find_permit_choice(args)
     # The assistant cannot accept the application terms for anyone, so without them this is a draft.
     accepted = args.get("accepted_terms") is True
@@ -346,9 +375,6 @@ def _create_permit(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _schedule_inspection(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..permits.models import InspectionIn
-    from ..permits.workflow_and_inspections import add_inspection
-
     pnum = _text(args, "permit_number")
     permit = _find_permit(pnum)
     if not permit:
@@ -373,10 +399,6 @@ def _schedule_inspection(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _update_inspection(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..permits import INSPECTION_RESULTS
-    from ..permits.models import InspectionPatch
-    from ..permits.workflow_and_inspections import update_inspection
-
     insp_id = int(args["inspection_id"])
     fields = _sent(args, "inspector", "notes")
     if _text(args, "result"):
@@ -403,9 +425,6 @@ def _update_inspection(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _send_permit_message(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..permits.models import PermitMessageIn
-    from ..permits.workflow_and_inspections import post_permit_message
-
     pnum = _text(args, "permit_number")
     permit = _find_permit(pnum)
     if not permit:
@@ -419,9 +438,6 @@ def _send_permit_message(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _create_parcel(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..permits.imports_and_contractors import create_or_update_parcel
-    from ..permits.models import ParcelIn
-
     parcel_id, address = _text(args, "parcel_id"), _text(args, "address")
     with pool.connection() as conn:
         if conn.execute("SELECT 1 FROM permit_parcels WHERE parcel_id = %s", (parcel_id,)).fetchone():
@@ -443,9 +459,6 @@ def _create_parcel(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _add_contractor_license(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..permits.imports_and_contractors import create_contractor
-    from ..permits.models import ContractorIn
-
     row = create_contractor(
         ContractorIn(
             license_number=_text(args, "license_number"),
@@ -463,9 +476,6 @@ def _add_contractor_license(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _update_contractor_license(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..permits.imports_and_contractors import update_contractor
-    from ..permits.models import ContractorPatch
-
     fields = _sent(args, "status", "email", "phone", "license_type")
     if not fields:
         return {"ok": False, "error": "No fields provided"}, None
@@ -482,9 +492,6 @@ def _update_contractor_license(args: dict, user: dict) -> tuple[dict, dict | Non
 
 
 def _create_compliance_program(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..permits.compliance import create_compliance_program
-    from ..permits.models import ComplianceProgramIn
-
     row = create_compliance_program(
         ComplianceProgramIn(
             program_type=_text(args, "program_type"),
@@ -503,9 +510,6 @@ def _create_compliance_program(args: dict, user: dict) -> tuple[dict, dict | Non
 
 
 def _record_compliance_inspection(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..permits.compliance import record_compliance_inspection
-    from ..permits.models import ComplianceRecordInspectionIn
-
     result = _text(args, "result").lower()
     result = _INSPECTION_RESULT_ALIASES.get(result, result)
     row = record_compliance_inspection(
@@ -520,9 +524,6 @@ def _record_compliance_inspection(args: dict, user: dict) -> tuple[dict, dict | 
 
 
 def _create_complaint(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..complaints.helpers import ComplaintCreateIn
-    from ..complaints.public import file_complaint
-
     name, address = _text(args, "complainant_name"), _text(args, "property_address")
     anonymous = args.get("is_anonymous")
     row = file_complaint(
@@ -544,9 +545,6 @@ def _create_complaint(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _update_complaint(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..complaints.helpers import ComplaintPatchIn
-    from ..complaints.routes import update_complaint
-
     fields = _sent(args, "status", "enforcement_stage", "assigned_to", "investigation_report", "final_resolution")
     if not fields:
         return {"ok": False, "error": "No fields provided to update"}, None
@@ -561,8 +559,6 @@ def _update_complaint(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _create_work_order(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..complaints.public import WorkOrderIn, create_work_order_staff
-
     row = create_work_order_staff(
         WorkOrderIn(
             category=_text(args, "category", "Pothole / Street"),
@@ -584,8 +580,6 @@ def _work_order_priority(args: dict) -> str:
 
 
 def _update_work_order(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..complaints.public import WorkOrderPatch, update_work_order
-
     fields = _sent(args, "status", "assigned_crew", "completion_notes")
     if _work_order_priority(args):
         fields["priority"] = _work_order_priority(args)
@@ -600,8 +594,6 @@ def _update_work_order(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _create_public_record(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..records import RecordCreateIn, create_record
-
     row = create_record(
         RecordCreateIn(
             title=_text(args, "title"),
@@ -620,8 +612,6 @@ def _create_public_record(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _update_public_record(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..records import RecordPatchIn, update_record
-
     fields: dict = _sent(args, "title", "category", "notes")
     if args.get("is_public") is not None:
         fields["is_public"] = bool(args["is_public"])
@@ -635,8 +625,6 @@ def _update_public_record(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _create_code_chapter(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..codification.routes import ChapterIn, create_chapter
-
     with pool.connection() as conn:
         next_sort = conn.execute("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM code_chapters").fetchone()[0]
     row = create_chapter(
@@ -656,8 +644,6 @@ def _create_code_chapter(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _create_code_section(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..codification.routes import SectionIn, create_section
-
     chapter_id = int(args["chapter_id"])
     with pool.connection() as conn:
         if not conn.execute("SELECT 1 FROM code_chapters WHERE id = %s", (chapter_id,)).fetchone():
@@ -693,8 +679,6 @@ def _notice_category(args: dict) -> str:
 
 
 def _create_notice(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..notices import NoticeIn, create_notice
-
     title, summary = _text(args, "title"), _text(args, "summary")
     _require_new_title("city_notices", title, "notice", "update_notice", has_slug=False)
     row = create_notice(
@@ -715,8 +699,6 @@ def _create_notice(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _update_notice(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..notices import NoticePatch, update_notice
-
     notice_id = _require_cms_record(
         "city_notices", args.get("notice_id"), _text(args, "title_match") or _text(args, "title"),
         "Notice", "list_notices", has_slug=False,
@@ -746,9 +728,6 @@ def _state(published: bool) -> str:
 
 
 def _create_blog_post(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..blog.helpers import PostIn
-    from ..blog.routes import create_post
-
     title = _text(args, "title")
     _require_new_title("blog_posts", title, "blog post", "update_blog_post", has_slug=True)
     with pool.connection() as conn:
@@ -775,9 +754,6 @@ def _create_blog_post(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _update_blog_post(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..blog.helpers import PostPatch
-    from ..blog.routes import update_post
-
     post_id = _require_cms_record(
         "blog_posts", args.get("post_id"), _text(args, "title_match") or _text(args, "title"),
         "Blog post", "list_blog_posts", has_slug=True,
@@ -793,10 +769,6 @@ def _update_blog_post(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..money import parse_fee_cents
-    from ..payments.bills import BillPatchIn, update_bill
-    from ..payments.bills import bill_ledger_route
-
     ref = _text(args, "reference_number")
     with pool.connection() as conn:
         found = conn.execute("SELECT id, bill_type FROM municipal_bills WHERE reference_number = %s", (ref,)).fetchone()
@@ -820,8 +792,6 @@ def _update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _decide_facility_reservation(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..calendar_mod import ReservationPatch, update_reservation
-
     status = _text(args, "status").lower()
     row = update_reservation(
         int(args["reservation_id"]),

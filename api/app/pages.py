@@ -26,6 +26,8 @@ from .auth import is_demo_mode, require_not_demo_mode, require_permission
 from .db import pool
 from .registry import require_public_card_enabled
 from .slugs import slugify
+from .locks import AdvisoryLock
+from .pdf_companions import get_accessibility_contact
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS city_pages (
@@ -111,7 +113,6 @@ _SEED_LINKS = [
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        from .locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PAGES_SCHEMA,))
         conn.execute(SCHEMA)
         if is_demo_mode() and conn.execute("SELECT COUNT(*) FROM city_pages").fetchone()[0] == 0:
@@ -421,7 +422,6 @@ def _fill_statement_tokens(conn, pages: list[dict]) -> None:
     wanted = [p for p in pages if "{{accessibility_" in p["body"]]
     if not wanted:
         return
-    from .pdf_companions import get_accessibility_contact
 
     try:
         with conn.transaction():

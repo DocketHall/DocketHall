@@ -22,7 +22,6 @@ import io
 import logging
 import os
 import re
-import threading
 import time
 from typing import Any, NamedTuple
 import uuid
@@ -42,17 +41,27 @@ from .audit import record_audit
 from .auth import require_not_demo_mode, require_permission
 from .codification_parser.ocr_and_clean import extract_pdf_document, format_page_list
 from .db import pool
-from .pdf_check import _TenantConcurrencyLimiter
 from .registry import is_module_enabled
 from .storage import staged_object
 from .tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
+from . import pdf_check, storage
+from .agendas.helpers import _is_council_finalized, _require_agenda_not_finalized
+from .pdf_check import (
+    NEEDS_REVIEW,
+    _TENANT_CHECK_LIMITER,
+    analyze_structure,
+    check_office_compliance,
+    image_only_pages,
+    is_placeholder_alt,
+    table_needs_headers,
+)
+from .pdf_limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
+from .pdf_status import mark_companion_stale_if_changed, setup_warnings
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _MAX_PDF_BYTES = 50 * 1024 * 1024
-_PDF_OCR_SEMAPHORE = threading.Semaphore(2)
-_TENANT_OCR_LIMITER = _TenantConcurrencyLimiter(1)
 
 
 _MIN_SEARCHABLE_CHARS = 20
@@ -149,7 +158,6 @@ def remediate_pdf_bytes(  # noqa: C901, PLR0912, PLR0915
 
     An empty ``language`` keeps the language the document already declares.
     """
-    from .pdf_check import check_pdf_compliance
 
     if not pdf_bytes or not pdf_bytes.lstrip()[:8].startswith(b"%PDF-"):
         raise HTTPException(status_code=400, detail="File is not a valid PDF document")
@@ -166,7 +174,7 @@ def remediate_pdf_bytes(  # noqa: C901, PLR0912, PLR0915
     if page_count > 500:
         raise HTTPException(status_code=413, detail="PDF exceeds maximum supported page count (500 pages)")
 
-    before = check_pdf_compliance(pdf_bytes, filename=title or "document.pdf")
+    before = pdf_check.check_pdf_compliance(pdf_bytes, filename=title or "document.pdf")
     working_bytes = pdf_bytes
     actions: list[str] = []
 
@@ -244,7 +252,7 @@ def remediate_pdf_bytes(  # noqa: C901, PLR0912, PLR0915
     out_buf = io.BytesIO()
     writer.write(out_buf)
     remediated_bytes = out_buf.getvalue()
-    after = check_pdf_compliance(remediated_bytes, filename=clean_title)
+    after = pdf_check.check_pdf_compliance(remediated_bytes, filename=clean_title)
     if not after.get("is_tagged"):
         actions.insert(
             0,
@@ -283,12 +291,6 @@ def source_gaps(pdf_bytes: bytes) -> list[dict[str, str]]:  # noqa: C901, PLR091
 
     Computed from the file alone (no OCR), so conversion and approval always agree.
     """
-    from .pdf_check import (
-        analyze_structure,
-        image_only_pages,
-        is_placeholder_alt,
-        table_needs_headers,
-    )
 
     gaps: list[dict[str, str]] = []
 
@@ -458,7 +460,6 @@ def _tagged_block_html(block: dict, ctx: dict) -> str:  # noqa: C901, PLR0912, P
 
 def _tagged_body_html(pdf_bytes: bytes) -> str:
     """The document rebuilt from its tag tree, or '' when there is no usable tree."""
-    from .pdf_check import analyze_structure
 
     reader = PdfReader(io.BytesIO(pdf_bytes))
     if "/StructTreeRoot" not in reader.root_object:
@@ -660,9 +661,8 @@ def _collect_audit_targets(conn, module_filter: str = "all", limit: int | None =
 
 
 def _read_bounded_storage_pdf(bucket: str, object_key: str) -> bytes:
-    from .storage import get_object_or_404
 
-    obj = get_object_or_404(bucket, object_key, detail="Stored PDF not found")
+    obj = storage.get_object_or_404(bucket, object_key, detail="Stored PDF not found")
     try:
         raw = obj.read(_MAX_PDF_BYTES + 1)
     finally:
@@ -850,7 +850,6 @@ def _target_matches_triage(
 
 
 def _finalized_target_keys(conn, targets: list[dict[str, Any]]) -> set[tuple[str, int]]:
-    from .agendas.helpers import _is_council_finalized
 
     finalized_keys: set[tuple[str, int]] = set()
     for t in targets:
@@ -888,7 +887,6 @@ def _load_audit_context(conn, *, module: str, status: str, triage: str, limit: i
             "SELECT source_type, source_id, source_sha256, reviewed_by, reviewed_at FROM pdf_human_reviews"
         ).fetchall()
     }
-    from .pdf_companions import setup_warnings
 
     original_keys = {
         (str(r[0]), int(r[1]))
@@ -929,7 +927,6 @@ def _failed_read_report(filename: str, detail: str) -> dict[str, Any]:
 
 def _check_audit_target(bucket, target: dict[str, Any]) -> tuple[dict[str, Any], int, str]:
     """Read and check one stored document: its report, the bytes read, and its digest ("" if not checked)."""
-    from .pdf_check import check_office_compliance, check_pdf_compliance
 
     size = 0
     try:
@@ -943,7 +940,7 @@ def _check_audit_target(bucket, target: dict[str, Any]) -> tuple[dict[str, Any],
         else:
             # Agenda labels are composed by the app, so only record-style titles are compared
             expected = "" if target["source_type"].startswith("agenda") else target["title"]
-            rep = check_pdf_compliance(raw, filename=target["filename"], expected_title=expected)
+            rep = pdf_check.check_pdf_compliance(raw, filename=target["filename"], expected_title=expected)
         return rep, size, hashlib.sha256(raw).hexdigest()
     except HTTPException as exc:
         return _failed_read_report(target["filename"], str(exc.detail)), size, ""
@@ -954,7 +951,6 @@ def _check_audit_target(bucket, target: dict[str, Any]) -> tuple[dict[str, Any],
 
 def _audit_item(target: dict[str, Any], rep: dict[str, Any], digest: str, ctx: _AuditContext) -> dict[str, Any]:
     """One row of the audit list: the report plus what is known about the document."""
-    from .pdf_check import NEEDS_REVIEW
 
     key = (str(target["source_type"]), int(target["source_id"]))
     tr_status, tr_reason = ctx.triage_map.get(key, ("active", ""))
@@ -992,7 +988,6 @@ def _scan_audit_targets(ctx: _AuditContext, status: str, limit: int) -> tuple[li
 
     Returns the matching rows, how many documents were scanned, and whether a limit cut the scan short.
     """
-    from .pdf_check import NEEDS_REVIEW
 
     bucket = _bucket()
     items: list[dict[str, Any]] = []
@@ -1022,7 +1017,6 @@ def _scan_audit_targets(ctx: _AuditContext, status: str, limit: int) -> tuple[li
 
 
 def _filter_audit_items(items: list[dict[str, Any]], status: str, triage: str) -> list[dict[str, Any]]:
-    from .pdf_check import NEEDS_REVIEW
 
     wanted_summary = {"needs_review": NEEDS_REVIEW, "needs_attention": "Needs Attention", "non_compliant": "Non-Compliant"}
     if status in wanted_summary:
@@ -1046,7 +1040,6 @@ def _audit_report(
     scanned_count: int,
     truncated: bool,
 ) -> dict[str, Any]:
-    from .pdf_check import NEEDS_REVIEW
 
     # These counts cover everything scanned, before the status and triage filters.
     total = len(items)
@@ -1102,20 +1095,19 @@ def audit_stored_pdfs(
     _: dict = Depends(require_permission("settings.manage")),
 ):
     """Scan stored PDFs across modules and return WCAG 2.1 AA / PDF/UA compliance scores."""
-    from .pdf_check import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER
 
     tenant_slug = get_current_tenant_slug() or "default"
     if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
         raise HTTPException(status_code=503, detail="PDF compliance checker is busy for this organization. Please retry shortly.")
     try:
-        if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
+        if not pdf_check._PDF_CHECK_SEMAPHORE.acquire(blocking=False):
             raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
         try:
             with pool.connection() as conn:
                 ctx = _load_audit_context(conn, module=module, status=status, triage=triage, limit=limit, offset=offset)
             items, scanned_count, truncated = _scan_audit_targets(ctx, status, limit)
         finally:
-            _PDF_CHECK_SEMAPHORE.release()
+            pdf_check._PDF_CHECK_SEMAPHORE.release()
     finally:
         _TENANT_CHECK_LIMITER.release(tenant_slug)
 
@@ -1160,7 +1152,6 @@ def remediate_stored_pdf(  # noqa: PLR0915
 ):
     """Remediate a stored PDF via staged object key and return before/after scores."""
     require_not_demo_mode("Remediating stored PDFs")
-    from .agendas.helpers import _require_agenda_not_finalized
 
     with pool.connection() as conn:
         target = _resolve_single_target(conn, body.source_type, body.source_id)
@@ -1244,7 +1235,6 @@ def remediate_stored_pdf(  # noqa: PLR0915
                 "VALUES (%s, %s, %s, %s, %s, %s)",
                 (body.source_type, body.source_id, old_key, hashlib.sha256(raw).hexdigest(), len(raw), user["username"]),
             )
-            from .pdf_companions import mark_companion_stale_if_changed
 
             mark_companion_stale_if_changed(conn, body.source_type, body.source_id, new_digest)
             scope_note = "metadata/OCR only, tagged" if after.get("is_tagged") else "metadata/OCR only, untagged"

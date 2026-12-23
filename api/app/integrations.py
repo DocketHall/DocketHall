@@ -42,7 +42,12 @@ from .auth import (
 from .crypto import decrypt_config_secrets, decrypt_secret, encrypt_config_secrets, encrypt_secret
 from .blog_utils import validate_optional_email
 from .db import pool
-from . import outbox
+from . import external_search, outbox, tenancy
+from .locks import AdvisoryLock
+from .env import read_env_or_file
+import ipaddress
+import socket
+import ssl
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 logger = logging.getLogger(__name__)
@@ -68,14 +73,12 @@ def bootstrap() -> None:
     from .webhooks import WEBHOOK_SCHEMA
 
     with pool.connection() as conn, conn.transaction():
-        from .locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.INTEGRATIONS_SCHEMA,))
         conn.execute(SCHEMA)
         conn.execute(WEBHOOK_SCHEMA)
-        from .auth import _read_env_or_file
 
         smtp_email = os.environ.get("SMTP_SENDER_EMAIL", "").strip()
-        smtp_pass = _read_env_or_file("SMTP_PASSWORD")
+        smtp_pass = read_env_or_file("SMTP_PASSWORD")
         smtp_user = os.environ.get("SMTP_USERNAME", "").strip()
         if smtp_email and smtp_pass:
             smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip() or "smtp.gmail.com"
@@ -408,8 +411,6 @@ def _load_email_state(conn) -> dict:
 
 
 def _resolve_smtp_target(raw_host: str, *, resolve_dns: bool = True) -> tuple[str, str | None]:  # noqa: C901, PLR0912
-    import ipaddress
-    import socket
 
     host = (raw_host or "").strip()
     if not host:
@@ -441,8 +442,7 @@ def _resolve_smtp_target(raw_host: str, *, resolve_dns: bool = True) -> tuple[st
         return str(ip)
 
     if not allow_private:
-        from .external_search import validate_public_url
-        validate_public_url(f"https://{host}", resolve_dns=False)
+        external_search.validate_public_url(f"https://{host}", resolve_dns=False)
 
     try:
         checked = _check_ip(low)
@@ -485,7 +485,6 @@ class _PinnedSMTP(smtplib.SMTP):
         super().__init__(host=host, port=port, timeout=timeout)
 
     def _get_socket(self, host, port, timeout):  # noqa: ARG002
-        import socket
         return socket.create_connection((self._pinned_ip, port), timeout, self.source_address)
 
 
@@ -497,7 +496,6 @@ class _PinnedSMTP_SSL(smtplib.SMTP_SSL):
         super().__init__(host=host, port=port, timeout=timeout, context=context)
 
     def _get_socket(self, host, port, timeout):  # noqa: ARG002
-        import socket
         new_socket = socket.create_connection((self._pinned_ip, port), timeout, self.source_address)
         return self.context.wrap_socket(new_socket, server_hostname=self._host)
 
@@ -525,7 +523,6 @@ def _send_smtp_mail(
     for name, value in (extra_headers or {}).items():
         msg[name] = value
     msg.set_content(body)
-    import ssl
     login_user = (smtp_username or "").strip() or sender_email
     port_num = int(smtp_port)
     tls_ctx = ssl.create_default_context()
@@ -618,13 +615,12 @@ def _is_allowed_host(netloc: str) -> bool:
 
 def get_app_base_url(request: Request | None = None, *, require_configured: bool = True) -> str:  # noqa: C901, PLR0912
     """Resolve the public base URL for links in notification emails."""
-    from .tenancy import get_current_tenant_slug, is_multi_tenant, resolve_tenant_base_url
 
-    if is_multi_tenant():
-        tenant_url = resolve_tenant_base_url()
+    if tenancy.is_multi_tenant():
+        tenant_url = tenancy.resolve_tenant_base_url()
         if tenant_url:
             return tenant_url
-        if (get_current_tenant_slug() or "default").lower() != "default":
+        if (tenancy.get_current_tenant_slug() or "default").lower() != "default":
             return ""
     env_url = os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
     if env_url:
@@ -855,7 +851,6 @@ def update_email_config(
     if body.sender_email is None:
         new_sender = cur_sender
     else:
-        from .blog_utils import validate_optional_email
         try:
             new_sender = validate_optional_email(body.sender_email)
         except ValueError as exc:
@@ -1109,8 +1104,6 @@ def update_print_mail_config(  # noqa: C901, PLR0912, PLR0915
     if body.api_url is not None:
         raw_api_url = body.api_url.strip()
         if raw_api_url:
-            from .external_search import validate_public_url
-
             parsed_url = urlparse(raw_api_url)
             allow_http = os.environ.get("ALLOW_INSECURE_HTTP_WEBHOOKS", "").strip().lower() in ("1", "true", "yes")
             if parsed_url.scheme != "https" and not (allow_http and parsed_url.scheme == "http"):
@@ -1123,7 +1116,7 @@ def update_print_mail_config(  # noqa: C901, PLR0912, PLR0915
                         detail=f"API URL host must match official {active_vendor} endpoint ({', '.join(sorted(_VENDOR_ALLOWED_HOSTS[active_vendor]))})",
                     )
             try:
-                raw_api_url = validate_public_url(raw_api_url, resolve_dns=True)
+                raw_api_url = external_search.validate_public_url(raw_api_url, resolve_dns=True)
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
         cur_cfg["api_url"] = raw_api_url or _PRINT_VENDOR_DEFAULT_URLS.get(active_vendor, "https://api.lob.com/v1/letters")

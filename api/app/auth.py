@@ -28,6 +28,15 @@ from pydantic import BaseModel, Field
 
 from .crypto import decrypt_secret, encrypt_secret
 from .db import pool, raw_connection
+from .env import constant_time_equal, is_managed_hosting, read_env_or_file
+from . import audit, tenancy
+import struct
+import time as _time
+from .locks import AdvisoryLock
+from urllib.parse import quote
+from psycopg.types.json import Jsonb
+from psycopg.errors import UniqueViolation
+from .blog_utils import validate_optional_email
 
 SESSION_COOKIE = "cg_session"
 SESSION_TTL = timedelta(hours=int(os.environ.get("SESSION_TTL_HOURS", "8")))
@@ -50,38 +59,15 @@ def is_demo_mode() -> bool:
     return os.environ.get("DEMO_MODE", "").strip().lower() in ("1", "true", "yes")
 
 
-def is_managed_hosting() -> bool:
-    """Return True when infrastructure (SMTP, S3, Gemini, Google Cloud) is managed by the host."""
-    return os.environ.get("MANAGED_HOSTING", "").strip().lower() in ("1", "true", "yes")
-
-
-def _read_env_or_file(name: str) -> str:
-    file_path = os.environ.get(f"{name}_FILE", "").strip()
-    if file_path and os.path.isfile(file_path):
-        try:
-            with open(file_path, encoding="utf-8") as fh:
-                val = fh.read().strip()
-                if val:
-                    return val
-        except OSError:
-            pass
-    return os.environ.get(name, "").strip()
-
-
-def _constant_time_equal(a: str, b: str) -> bool:
-    """compare_digest() raises on non-ASCII str, so always compare encoded bytes."""
-    return hmac.compare_digest(a.encode("utf-8", "surrogatepass"), b.encode("utf-8", "surrogatepass"))
-
-
 def _platform_support_creds() -> tuple[str, str]:
-    user = _read_env_or_file("PLATFORM_SUPPORT_USERNAME")
-    pw = _read_env_or_file("PLATFORM_SUPPORT_PASSWORD")
+    user = read_env_or_file("PLATFORM_SUPPORT_USERNAME")
+    pw = read_env_or_file("PLATFORM_SUPPORT_PASSWORD")
     return user, pw
 
 
 def _verify_platform_totp(code: str) -> str:
     """Check the support account's second factor: "" when accepted or not configured, else the problem."""
-    secret = _read_env_or_file("PLATFORM_SUPPORT_TOTP_SECRET")
+    secret = read_env_or_file("PLATFORM_SUPPORT_TOTP_SECRET")
     if not secret:
         return ""
     if not (code or "").strip():
@@ -103,7 +89,7 @@ def _check_platform_password(password: str) -> bool:
     _, support_pw = _platform_support_creds()
     # Spend the same time as a normal sign-in, so timing does not reveal the support username.
     verify_password(password, _DUMMY_HASH)
-    return bool(support_pw) and _constant_time_equal(password, support_pw)
+    return bool(support_pw) and constant_time_equal(password, support_pw)
 
 
 def _raise_platform_totp(problem: str) -> None:
@@ -112,9 +98,7 @@ def _raise_platform_totp(problem: str) -> None:
 
 
 def _device_signature(account: str, nonce: str) -> str:
-    from .tenancy import get_current_tenant_slug
-
-    slug = (get_current_tenant_slug() or "default").strip().lower()
+    slug = (tenancy.get_current_tenant_slug() or "default").strip().lower()
     msg = f"device:{slug}:{account.strip().lower()}:{nonce}"
     return hmac.new(_platform_signing_key(), msg.encode("utf-8", "surrogatepass"), hashlib.sha256).hexdigest()
 
@@ -122,7 +106,7 @@ def _device_signature(account: str, nonce: str) -> str:
 def _is_known_device(request: Request, account: str) -> bool:
     """Whether this browser has signed in to `account` before (see LoginAttemptTracker.is_locked)."""
     nonce, _, sig = (request.cookies.get(DEVICE_COOKIE) or "").partition(".")
-    return bool(nonce and sig) and _constant_time_equal(sig, _device_signature(account, nonce))
+    return bool(nonce and sig) and constant_time_equal(sig, _device_signature(account, nonce))
 
 
 def _remember_device(response: Response, account: str) -> None:
@@ -142,7 +126,7 @@ _logger = logging.getLogger(__name__)
 def _platform_signing_key() -> bytes:
     global _FALLBACK_SIGNING_WARNED
     _, pw = _platform_support_creds()
-    secret = _read_env_or_file("SESSION_SECRET") or _read_env_or_file("PLATFORM_ADMIN_TOKEN") or ""
+    secret = read_env_or_file("SESSION_SECRET") or read_env_or_file("PLATFORM_ADMIN_TOKEN") or ""
     if is_managed_hosting() and os.environ.get("CIVICDESK_TEST_PG", "").strip() != "1" and len(secret) < 16:
         raise RuntimeError("SESSION_SECRET must be set to at least 16 characters when MANAGED_HOSTING=true")
     if not secret:
@@ -173,9 +157,7 @@ def _platform_signing_key() -> bytes:
 
 def _issue_platform_token(tenant_slug: str | None = None, auth_time: int | None = None) -> str:
     """Sign a platform-support token. `auth_time` is when the password was last confirmed."""
-    import time as _time
-    from .tenancy import get_current_tenant_slug
-    slug = (tenant_slug or get_current_tenant_slug() or "default").strip().lower()
+    slug = (tenant_slug or tenancy.get_current_tenant_slug() or "default").strip().lower()
     now = int(_time.time())
     started = now if auth_time is None else int(auth_time)
     exp = min(now + int(SESSION_TTL.total_seconds()), started + int(SESSION_MAX_LIFETIME.total_seconds()))
@@ -200,16 +182,14 @@ def _revoke_platform_token(token: str) -> None:
 
 
 def _verify_platform_token(token: str, expected_tenant_slug: str | None = None) -> bool:
-    import time as _time
-    from .tenancy import get_current_tenant_slug
     user, pw = _platform_support_creds()
     if not user or not pw:
         return False
     parts = token.split(".")
     if len(parts) != 6 or parts[0] != "ps":
         return False
-    current_slug = (expected_tenant_slug or get_current_tenant_slug() or "default").strip().lower()
-    if not _constant_time_equal(parts[1], current_slug):
+    current_slug = (expected_tenant_slug or tenancy.get_current_tenant_slug() or "default").strip().lower()
+    if not constant_time_equal(parts[1], current_slug):
         return False
     try:
         exp = int(parts[2])
@@ -220,7 +200,7 @@ def _verify_platform_token(token: str, expected_tenant_slug: str | None = None) 
         return False
     payload = ".".join(parts[:5])
     expected = hmac.new(_platform_signing_key(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
-    if not _constant_time_equal(parts[5], expected):
+    if not constant_time_equal(parts[5], expected):
         return False
     try:
         with raw_connection() as conn:
@@ -412,18 +392,16 @@ def _token_hash(token: str) -> str:
 def bootstrap() -> None:
     """Create auth tables and seed the default admin user if it doesn't exist."""
     with pool.connection() as conn:
-        from .locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AUTH_SCHEMA,))  # safe with >1 replica
         conn.execute(SCHEMA)
         existing_admin = conn.execute(
             "SELECT role, password_hash FROM users WHERE username = 'admin'"
         ).fetchone()
         if not existing_admin:
-            initial_pw = _read_env_or_file("ADMIN_INITIAL_PASSWORD")
+            initial_pw = read_env_or_file("ADMIN_INITIAL_PASSWORD")
             if not initial_pw:
                 if is_managed_hosting() and not is_demo_mode() and os.environ.get("CIVICDESK_TEST_PG", "").strip() != "1":
                     initial_pw = secrets.token_urlsafe(24)
-                    import logging
                     logging.getLogger(__name__).warning(
                         "ADMIN_INITIAL_PASSWORD unset in managed hosting; generated random non-default admin password."
                     )
@@ -444,7 +422,6 @@ def bootstrap() -> None:
                 ("admin", hash_password(initial_pw), initial_pw == "admin"),
             )
             if initial_pw == "admin":
-                import logging
                 logging.getLogger(__name__).warning(
                     "Default 'admin' password seeded; set ADMIN_INITIAL_PASSWORD or change it immediately."
                 )
@@ -457,7 +434,6 @@ def bootstrap() -> None:
         conn.execute("UPDATE users SET role = 'admin_staff' WHERE role = 'staff_member'")
         conn.execute("DELETE FROM sessions WHERE expires_at < now()")
     with raw_connection() as rconn:
-        from .locks import AdvisoryLock
         rconn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AUTH_BOOTSTRAP,))
         rconn.execute(PLATFORM_REVOCATION_SCHEMA)
         rconn.execute("DELETE FROM public.revoked_platform_tokens WHERE expires_at < now()")
@@ -468,8 +444,6 @@ router = APIRouter(prefix="/api")
 
 
 def _totp_code(secret_b32: str, counter: int) -> str:
-    import struct
-
     padded = secret_b32.strip().upper()
     padded += "=" * ((8 - len(padded) % 8) % 8)
     key = base64.b32decode(padded, casefold=True)
@@ -494,8 +468,6 @@ def verify_totp_step(secret_b32: str, code: str, *, min_step: int = 0, window: i
 
 
 def build_otpauth_uri(secret_b32: str, username: str, issuer: str = "DocketHall") -> str:
-    from urllib.parse import quote
-
     label = quote(f"{issuer}:{username}", safe=":")
     return f"otpauth://totp/{label}?secret={secret_b32}&issuer={quote(issuer)}&digits=6&period=30"
 
@@ -503,6 +475,7 @@ def build_otpauth_uri(secret_b32: str, username: str, issuer: str = "DocketHall"
 def _qr_svg(text: str) -> str:
     """Render `text` as an SVG QR code, or "" when it cannot be drawn (the key can still be typed)."""
     try:
+        # Imported here: slow to load.
         from reportlab.graphics import renderSVG
         from reportlab.graphics.barcode import qr
         from reportlab.graphics.shapes import Drawing
@@ -612,9 +585,8 @@ def can_manage_infra(user: dict | None) -> bool:
         return False
     if user.get("is_platform_support"):
         return True
-    from .tenancy import get_current_tenant_slug, is_multi_tenant
     return not is_managed_hosting() and not (
-        is_multi_tenant() and (get_current_tenant_slug() or "default") != "default"
+        tenancy.is_multi_tenant() and (tenancy.get_current_tenant_slug() or "default") != "default"
     )
 
 
@@ -623,8 +595,7 @@ def require_infra_admin(request: Request) -> dict:
     user = require_admin(request)
     if is_managed_hosting() and not user.get("is_platform_support"):
         raise HTTPException(status_code=403, detail="This setting is managed by your hosting provider.")
-    from .tenancy import get_current_tenant_slug, is_multi_tenant
-    if is_multi_tenant() and (get_current_tenant_slug() or "default") != "default" and not user.get("is_platform_support"):
+    if tenancy.is_multi_tenant() and (tenancy.get_current_tenant_slug() or "default") != "default" and not user.get("is_platform_support"):
         raise HTTPException(status_code=403, detail="This setting is managed by the platform administrator.")
     return user
 
@@ -752,7 +723,7 @@ def login(body: LoginIn, request: Request, response: Response):  # noqa: C901, P
         if (
             support_user
             and support_pw
-            and _constant_time_equal(body.username.strip().lower(), support_user.lower())
+            and constant_time_equal(body.username.strip().lower(), support_user.lower())
         ):
             if _check_platform_password(body.password):
                 totp_problem = _verify_platform_totp(body.totp_code)
@@ -763,8 +734,7 @@ def login(body: LoginIn, request: Request, response: Response):  # noqa: C901, P
                 if rl_on:
                     login_tracker.clear(account, client_ip)
                 ps_token = _issue_platform_token()
-                from .audit import record_audit
-                record_audit(support_user, "auth.login", "user", "platform_support", "Platform support logged in", conn=conn)
+                audit.record_audit(support_user, "auth.login", "user", "platform_support", "Platform support logged in", conn=conn)
                 response.set_cookie(
                     SESSION_COOKIE, ps_token,
                     max_age=int(SESSION_TTL.total_seconds()),
@@ -823,8 +793,7 @@ def login(body: LoginIn, request: Request, response: Response):  # noqa: C901, P
         else:
             conn.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (row[0],))
         canonical_username = row[1]
-        from .audit import record_audit
-        record_audit(canonical_username, "auth.login", "user", str(row[0]), "User logged in", conn=conn)
+        audit.record_audit(canonical_username, "auth.login", "user", str(row[0]), "User logged in", conn=conn)
 
     response.set_cookie(
         SESSION_COOKIE, token,
@@ -868,7 +837,6 @@ def demo_login(body: DemoLoginIn, response: Response):
         raise HTTPException(status_code=400, detail="Invalid demo role")
     uname, db_role, email, explicit_perms = _DEMO_ACCOUNTS[key]
     token = secrets.token_urlsafe(32)
-    from psycopg.types.json import Jsonb
     with pool.connection() as conn:
         row = conn.execute("SELECT id FROM users WHERE username = %s", (uname,)).fetchone()
         if row:
@@ -888,8 +856,7 @@ def demo_login(body: DemoLoginIn, response: Response):
             "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (%s, %s, now() + %s)",
             (_token_hash(token), uid, SESSION_TTL),
         )
-        from .audit import record_audit
-        record_audit(uname, "auth.login", "user", str(uid), f"Demo login ({key})", conn=conn)
+        audit.record_audit(uname, "auth.login", "user", str(uid), f"Demo login ({key})", conn=conn)
     response.set_cookie(
         SESSION_COOKIE, token,
         max_age=int(SESSION_TTL.total_seconds()),
@@ -903,9 +870,7 @@ def demo_login(body: DemoLoginIn, response: Response):
 def register(body: RegisterIn, response: Response, request: Request = None):  # noqa: C901, PLR0912, PLR0915  # type: ignore[assignment]
     """Self-service registration for citizen/contractor permit applicants."""
     require_not_demo_mode("Self-service registration")
-    from psycopg.errors import UniqueViolation
 
-    from .blog_utils import validate_optional_email
     from .integrations import get_app_base_url, send_direct_email
 
     raw_email = (body.email or "").strip()
@@ -953,10 +918,9 @@ def register(body: RegisterIn, response: Response, request: Request = None):  # 
     def _reject_taken(detail: str) -> None:
         """Answer "already registered" only a few times per client, so it cannot be used to test a list."""
         from .rate_limit import get_client_ip, is_rate_limiting_enabled, rate_limiter
-        from .tenancy import get_current_tenant_slug
 
         if request is not None and is_rate_limiting_enabled():
-            rule = f"{(get_current_tenant_slug() or 'default').lower()}:register_conflict"
+            rule = f"{(tenancy.get_current_tenant_slug() or 'default').lower()}:register_conflict"
             allowed, _, retry_after = rate_limiter.check(rule, get_client_ip(request), 5, 3600)
             if not allowed:
                 raise HTTPException(
@@ -994,9 +958,8 @@ def register(body: RegisterIn, response: Response, request: Request = None):  # 
             )
             if clean_email and base_url:
                 pending_verify_email = issue_email_verification_token(conn, row[0], username, clean_email, base_url)
-            from .audit import record_audit
 
-            record_audit(username, "auth.register", "user", str(row[0]), "Self-registered applicant account", conn=conn)
+            audit.record_audit(username, "auth.register", "user", str(row[0]), "Self-registered applicant account", conn=conn)
             if pending_verify_email:
                 send_direct_email(*pending_verify_email, conn=conn)
     except UniqueViolation as exc:
@@ -1004,7 +967,6 @@ def register(body: RegisterIn, response: Response, request: Request = None):  # 
         if "email" in constraint.lower() or "email" in str(exc).lower():
             raise HTTPException(status_code=409, detail="Email address is already registered") from exc
         raise HTTPException(status_code=409, detail="Username is already taken") from exc
-
 
     response.set_cookie(
         SESSION_COOKIE, token,
@@ -1070,8 +1032,7 @@ def reauthenticate_session(body: ReauthIn, request: Request, response: Response,
             max_age=int(SESSION_TTL.total_seconds()),
             httponly=True, secure=COOKIE_SECURE, samesite="strict", path="/",
         )
-        from .audit import record_audit
-        record_audit(user["username"], "auth.reauth", "sessions", "platform_support", "Confirmed password for sensitive operation")
+        audit.record_audit(user["username"], "auth.reauth", "sessions", "platform_support", "Confirmed password for sensitive operation")
         return {"reauthenticated": True, "expires_in_seconds": REAUTH_TTL_SECONDS}
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
@@ -1108,8 +1069,7 @@ def reauthenticate_session(body: ReauthIn, request: Request, response: Response,
             "UPDATE sessions SET reauthenticated_at = now() WHERE token_hash = %s",
             (_token_hash(token),),
         )
-    from .audit import record_audit
-    record_audit(user["username"], "auth.reauth", "sessions", str(user["id"]), "Confirmed password for sensitive operation")
+    audit.record_audit(user["username"], "auth.reauth", "sessions", str(user["id"]), "Confirmed password for sensitive operation")
     return {"reauthenticated": True, "expires_in_seconds": REAUTH_TTL_SECONDS}
 
 
@@ -1134,8 +1094,7 @@ def setup_totp(user: dict = Depends(require_admin)):
             "UPDATE users SET totp_secret = %s, totp_enabled = FALSE WHERE id = %s",
             (encrypt_secret(secret), user["id"]),
         )
-        from .audit import record_audit
-        record_audit(user["username"], "auth.totp_setup", "users", str(user["id"]), "Initiated TOTP 2FA setup", conn=conn)
+        audit.record_audit(user["username"], "auth.totp_setup", "users", str(user["id"]), "Initiated TOTP 2FA setup", conn=conn)
     uri = build_otpauth_uri(secret, user["username"])
     return {"secret": secret, "otpauth_uri": uri, "qr_svg": _qr_svg(uri)}
 
@@ -1186,8 +1145,7 @@ def enable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requi
                 "DELETE FROM sessions WHERE user_id = %s AND token_hash <> %s",
                 (user["id"], _token_hash(cur_tok)),
             )
-        from .audit import record_audit
-        record_audit(user["username"], "auth.totp_enabled", "users", str(user["id"]), "Enabled TOTP 2FA", conn=conn)
+        audit.record_audit(user["username"], "auth.totp_enabled", "users", str(user["id"]), "Enabled TOTP 2FA", conn=conn)
     return {"totp_enabled": True}
 
 
@@ -1230,8 +1188,7 @@ def disable_totp(body: TotpVerifyIn, request: Request, user: dict = Depends(requ
             "UPDATE users SET totp_enabled = FALSE, totp_secret = '', totp_last_step = 0 WHERE id = %s",
             (user["id"],),
         )
-        from .audit import record_audit
-        record_audit(user["username"], "auth.totp_disabled", "users", str(user["id"]), "Disabled TOTP 2FA", conn=conn)
+        audit.record_audit(user["username"], "auth.totp_disabled", "users", str(user["id"]), "Disabled TOTP 2FA", conn=conn)
     return {"totp_enabled": False}
 
 
@@ -1325,9 +1282,8 @@ def change_password(body: ChangePasswordIn, request: Request, response: Response
             "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (%s, %s, now() + %s)",
             (_token_hash(new_token), user["id"], SESSION_TTL),
         )
-        from .audit import record_audit
 
-        record_audit(user["username"], "auth.password_changed", "user", str(user["id"]), "User changed password", conn=conn)
+        audit.record_audit(user["username"], "auth.password_changed", "user", str(user["id"]), "User changed password", conn=conn)
 
     response.set_cookie(
         SESSION_COOKIE, new_token,
@@ -1437,9 +1393,8 @@ def confirm_email_verification(body: EmailVerificationConfirmIn, user: dict = De
         from .permits.helpers import link_counter_applications
 
         link_counter_applications(conn, user_id=uid)
-        from .audit import record_audit
 
-        record_audit(uname, "user.email_verified", "users", str(uid), f"Verified email address ({cur_email})", conn=conn)
+        audit.record_audit(uname, "user.email_verified", "users", str(uid), f"Verified email address ({cur_email})", conn=conn)
     return {"ok": True, "username": uname, "email": cur_email, "email_verified": True}
 
 
@@ -1469,12 +1424,11 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
 
         from .integrations import get_app_base_url, send_direct_email
         from .rate_limit import rate_limiter
-        from .tenancy import get_current_tenant_slug
 
         base_url = get_app_base_url(request, require_configured=True)
         if not base_url:
             return generic
-        tenant_slug = (get_current_tenant_slug() or "default").lower().strip()
+        tenant_slug = (tenancy.get_current_tenant_slug() or "default").lower().strip()
         for uid, uname, uemail in rows:
             allowed_acct, _, _ = rate_limiter.check("password_reset_account", f"{tenant_slug}:{uid}", 3, 3600)
             if not allowed_acct:
@@ -1558,7 +1512,5 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
             conn.execute("DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL", (uid,))
         conn.execute("DELETE FROM sessions WHERE user_id = %s", (uid,))
 
-    from .audit import record_audit
-
-    record_audit(uname, "user.password_reset", "user", str(uid), "Completed self-service password reset")
+    audit.record_audit(uname, "user.password_reset", "user", str(uid), "Completed self-service password reset")
     return {"ok": True, "username": uname}

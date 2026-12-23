@@ -42,6 +42,10 @@ from .registry import require_public_card_enabled
 from .slugs import slugify
 from .integrations import send_notification_email
 from .tenancy import get_current_tenant_slug
+from .locks import AdvisoryLock
+from . import integrations, subscriptions
+from .rate_limit import check_form_forward_email_rate_limit, check_public_confirm_email_rate_limit
+from .pdf_ua import esc, kv_table_html, render_pdf_ua
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS city_forms (
@@ -238,7 +242,6 @@ def _insert_seed_form(conn: Any, item: dict[str, Any]) -> None:
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        from .locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.FORMS_SCHEMA,))
         conn.execute(SCHEMA)
         existing_cnt = conn.execute("SELECT COUNT(*) FROM city_forms").fetchone()[0]
@@ -503,9 +506,7 @@ def _voter_key(form_id: int, kind: str, value: str) -> str:
 
 
 def _mail_is_configured(conn) -> bool:
-    from .subscriptions import _get_smtp_config
-
-    return _get_smtp_config(conn) is not None
+    return subscriptions._get_smtp_config(conn) is not None
 
 
 def _check_poll_voter(conn, form_id: int, allow_anonymous: bool, user: dict | None) -> tuple[str, str]:
@@ -622,40 +623,34 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):  # n
             )
         fwd_raw = (f_row[14] or "").strip() if len(f_row) > 14 else ""
         fwd_recipients = parse_and_validate_forward_emails(fwd_raw, strict=False)
-        if fwd_recipients:
-            from .integrations import send_direct_email
-            from .rate_limit import check_form_forward_email_rate_limit
-            if check_form_forward_email_rate_limit(form_id):
-                lines = [
-                    f"Form: {f_row[2]}",
-                    f"Submission ID: #{s_row[0]}",
-                    f"Submitted By: {sname or 'Anonymous'}" + (f" ({semail})" if semail else ""),
-                    "",
-                    "Responses:",
-                ]
-                for fld in fields:
-                    val = _format_response_value(resp.get(fld["key"], ""))
-                    lines.append(f"- {fld.get('label', fld['key'])}: {val}")
-                send_direct_email(
-                    fwd_recipients,
-                    f"[DocketHall] Form Submission: {f_row[2]} (#{s_row[0]})",
-                    "\n".join(lines),
-                    link_path="/app#forms-manage",
-                    request=request,
-                    conn=conn,
-                )
-        if semail and "@" in semail:
-            from .integrations import send_direct_email
-            from .rate_limit import check_public_confirm_email_rate_limit
-            if check_public_confirm_email_rate_limit(semail):
-                send_direct_email(
-                    [semail],
-                    f"[DocketHall] Confirmation: {f_row[2]}",
-                    f"Hello,\n\nThank you for submitting '{f_row[2]}'. Your confirmation ID is #{s_row[0]}.",
-                    link_path="/#forms",
-                    request=request,
-                    conn=conn,
-                )
+        if fwd_recipients and check_form_forward_email_rate_limit(form_id):
+            lines = [
+                f"Form: {f_row[2]}",
+                f"Submission ID: #{s_row[0]}",
+                f"Submitted By: {sname or 'Anonymous'}" + (f" ({semail})" if semail else ""),
+                "",
+                "Responses:",
+            ]
+            for fld in fields:
+                val = _format_response_value(resp.get(fld["key"], ""))
+                lines.append(f"- {fld.get('label', fld['key'])}: {val}")
+            integrations.send_direct_email(
+                fwd_recipients,
+                f"[DocketHall] Form Submission: {f_row[2]} (#{s_row[0]})",
+                "\n".join(lines),
+                link_path="/app#forms-manage",
+                request=request,
+                conn=conn,
+            )
+        if semail and "@" in semail and check_public_confirm_email_rate_limit(semail):
+            integrations.send_direct_email(
+                [semail],
+                f"[DocketHall] Confirmation: {f_row[2]}",
+                f"Hello,\n\nThank you for submitting '{f_row[2]}'. Your confirmation ID is #{s_row[0]}.",
+                link_path="/#forms",
+                request=request,
+                conn=conn,
+            )
 
     return {
         "id": s_row[0],
@@ -888,8 +883,6 @@ def get_submission_pdf(sub_id: int, user: dict = Depends(require_permission("for
     resp = dict(row[3]) if isinstance(row[3], dict) else {}
     fields = list(row[8]) if isinstance(row[8], list) else []
     label_map = {f["key"]: f.get("label") or f["key"] for f in fields if isinstance(f, dict) and f.get("key")}
-
-    from .pdf_ua import esc, kv_table_html, render_pdf_ua
 
     meta_rows = [
         ("Submitter", row[1] or "Anonymous"),

@@ -29,22 +29,18 @@ from psycopg import sql
 from ..civic_time import city_today
 from ..auth import has_permission
 from ..registry import is_feature_enabled
-from .declarations import *  # noqa: F401,F403
-from .tool_helpers import *  # noqa: F401,F403
-from .tool_helpers import _wrap_untrusted
-from .tool_helpers import _extract_document_text, _read_storage_object_limited
+from .tool_helpers import _extract_document_text, _extract_search_terms, _read_storage_object_limited
+from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult, dispatch
+from .. import agendas, audit, auth, db, registry, storage
 
 
 logger = logging.getLogger(__name__)
 
 
 def _extract_permit_docs_from_storage(canonical_pnum: str, doc_rows: list[tuple]) -> tuple[dict, None]:
-    from ..agendas import _bucket
-    from ..storage import get_storage_client
-
-    bucket = _bucket()
-    client = get_storage_client()
+    bucket = agendas._bucket()
+    client = storage.get_storage_client()
     extracted: list[dict] = []
     for did, fname_doc, dcat, ctype, obj_key, is_sup in doc_rows:
         try:
@@ -65,20 +61,18 @@ def _extract_permit_docs_from_storage(canonical_pnum: str, doc_rows: list[tuple]
             "filename": fname_doc,
             "doc_type": dcat,
             "is_superseded": bool(is_sup),
-            "text": _wrap_untrusted(text),
+            "text": wrap_untrusted(text),
             "truncated": truncated,
         })
     return ({"ok": True, "permit_number": canonical_pnum, "documents": extracted}, None)
 
 
 def read_permit_document_tool(args: dict) -> tuple[dict, None]:
-    from ..db import pool
-
     if not is_feature_enabled("ai_assistant", "permit_document_reading"):
         return ({"ok": False, "error": "Permit attachment reading is disabled in Modules -> Ask City Hall (AI)."}, None)
     pnum = str(args.get("permit_number") or "").strip()
     doc_id = args.get("document_id")
-    with pool.connection() as conn:
+    with db.pool.connection() as conn:
         prow = conn.execute(
             "SELECT id, permit_number FROM permits WHERE UPPER(permit_number) = UPPER(%s)",
             (pnum,),
@@ -116,7 +110,7 @@ def _list_permits(call: ToolCall) -> ToolResult:
         (q, like, like, like, st_f, st_f),
     ).fetchall()
     return (
-        {"ok": True, "permits": [{"permit_number": r[0], "type": r[1], "use": r[2], "address": _wrap_untrusted(r[3]), "status": r[4], "fee": r[5]} for r in rows]},
+        {"ok": True, "permits": [{"permit_number": r[0], "type": r[1], "use": r[2], "address": wrap_untrusted(r[3]), "status": r[4], "fee": r[5]} for r in rows]},
         None,
     )
 
@@ -145,24 +139,24 @@ def _get_permit_details(call: ToolCall) -> ToolResult:
                 "permit_number": row[1],
                 "type": row[2],
                 "use": row[3],
-                "applicant_name": _wrap_untrusted(row[4]),
+                "applicant_name": wrap_untrusted(row[4]),
                 "applicant_email": row[5],
-                "applicant_phone": _wrap_untrusted(row[6]),
-                "owner_name": _wrap_untrusted(row[7]),
-                "property_address": _wrap_untrusted(row[8]),
-                "parcel_id": _wrap_untrusted(row[9]),
-                "project_description": _wrap_untrusted(row[10]),
-                "estimated_value": _wrap_untrusted(row[11]),
+                "applicant_phone": wrap_untrusted(row[6]),
+                "owner_name": wrap_untrusted(row[7]),
+                "property_address": wrap_untrusted(row[8]),
+                "parcel_id": wrap_untrusted(row[9]),
+                "project_description": wrap_untrusted(row[10]),
+                "estimated_value": wrap_untrusted(row[11]),
                 "status": row[12],
                 "fee_amount": row[13],
                 "payment_status": row[14],
                 "review_notes": row[15],
-                "custom_data": _wrap_untrusted(json.dumps(row[16] or {})),
-                "planning_data": _wrap_untrusted(json.dumps(row[17] or {})),
+                "custom_data": wrap_untrusted(json.dumps(row[16] or {})),
+                "planning_data": wrap_untrusted(json.dumps(row[17] or {})),
                 "documents": [
                     {
                         "id": d[0],
-                        "filename": _wrap_untrusted(d[1]),
+                        "filename": wrap_untrusted(d[1]),
                         "doc_type": d[2],
                         "content_type": d[3],
                         "size_bytes": d[4],
@@ -199,12 +193,12 @@ def _list_complaints(call: ToolCall) -> ToolResult:
             "complaints": [
                 {
                     "complaint_number": r[0],
-                    "property_address": _wrap_untrusted(r[1]),
-                    "ordinance_section": _wrap_untrusted(r[2]),
-                    "description": _wrap_untrusted((r[3] or "")[:300]),
+                    "property_address": wrap_untrusted(r[1]),
+                    "ordinance_section": wrap_untrusted(r[2]),
+                    "description": wrap_untrusted((r[3] or "")[:300]),
                     "status": r[4],
                     "enforcement_stage": r[5],
-                    "date_observed": _wrap_untrusted(r[6]),
+                    "date_observed": wrap_untrusted(r[6]),
                 }
                 for r in rows
             ],
@@ -250,12 +244,12 @@ def _get_complaint_details(call: ToolCall) -> ToolResult:
                 "complaint_number": row[1],
                 "intake_channel": row[2],
                 "is_anonymous": row[3],
-                "complainant_name": (_wrap_untrusted(row[4]) if can_private and not row[3] else "[Redacted]"),
-                "subject_property_address": _wrap_untrusted(row[5]),
-                "subject_person_name": _wrap_untrusted(row[6]),
-                "ordinance_section": _wrap_untrusted(row[7]),
-                "conduct_description": _wrap_untrusted(row[8]),
-                "date_observed": _wrap_untrusted(row[9]),
+                "complainant_name": (wrap_untrusted(row[4]) if can_private and not row[3] else "[Redacted]"),
+                "subject_property_address": wrap_untrusted(row[5]),
+                "subject_person_name": wrap_untrusted(row[6]),
+                "ordinance_section": wrap_untrusted(row[7]),
+                "conduct_description": wrap_untrusted(row[8]),
+                "date_observed": wrap_untrusted(row[9]),
                 "status": row[10],
                 "assigned_to": row[11],
                 "investigation_report": row[12],
@@ -264,7 +258,7 @@ def _get_complaint_details(call: ToolCall) -> ToolResult:
                 "nov_compliance_deadline": row[15],
                 "final_resolution": row[16],
                 "documents": [
-                    {"filename": _wrap_untrusted(d[0]), "category": d[1], "title": _wrap_untrusted(d[2]), "content_type": d[3], "size_bytes": d[4]}
+                    {"filename": wrap_untrusted(d[0]), "category": d[1], "title": wrap_untrusted(d[2]), "content_type": d[3], "size_bytes": d[4]}
                     for d in docs
                     if can_private or not d[5]
                 ],
@@ -354,13 +348,10 @@ def _create_citation(call: ToolCall) -> ToolResult:
 
 def _toggle_module(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
-    from ..audit import record_audit
-    from ..auth import is_demo_mode
-    from ..registry import get_all_registered_modules
-    if is_demo_mode():
+    if auth.is_demo_mode():
         return {"ok": False, "error": "Toggling modules is disabled in demo mode"}, None
     mid = str(args.get("module_id") or "").strip().lower()
-    valid_modules = {m.id for m in get_all_registered_modules()}
+    valid_modules = {m.id for m in registry.get_all_registered_modules()}
     if mid not in valid_modules:
         return {"ok": False, "error": f"Unknown module '{mid}'"}, None
     en = bool(args.get("enabled", True))
@@ -369,7 +360,7 @@ def _toggle_module(call: ToolCall) -> ToolResult:
         "ON CONFLICT (module_id) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = now()",
         (mid, en),
     )
-    record_audit(
+    audit.record_audit(
         username,
         "module.enabled" if en else "module.disabled",
         "modules",
@@ -385,8 +376,7 @@ def _toggle_module(call: ToolCall) -> ToolResult:
 
 def _update_branding(call: ToolCall) -> ToolResult:
     conn, name, args = call.conn, call.name, call.args
-    from ..auth import is_demo_mode
-    if is_demo_mode():
+    if auth.is_demo_mode():
         return {"ok": False, "error": "Updating city branding is disabled in demo mode"}, None
     updates: list[sql.Composable] = []
     params = []
@@ -422,7 +412,7 @@ def _list_inspections(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "inspections": [
-                {"id": r[7], "permit_number": r[0], "property_address": _wrap_untrusted(r[1]), "inspection_type": _wrap_untrusted(r[2]), "scheduled_date": r[3], "inspector": r[4], "result": r[5], "notes": _wrap_untrusted((r[6] or "")[:200])}
+                {"id": r[7], "permit_number": r[0], "property_address": wrap_untrusted(r[1]), "inspection_type": wrap_untrusted(r[2]), "scheduled_date": r[3], "inspector": r[4], "result": r[5], "notes": wrap_untrusted((r[6] or "")[:200])}
                 for r in rows
             ],
         },
@@ -446,7 +436,7 @@ def _list_work_orders(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "work_orders": [
-                {"work_order_number": r[0], "category": _wrap_untrusted(r[1]), "location": _wrap_untrusted(r[2]), "description": _wrap_untrusted((r[3] or "")[:250]), "priority": r[4], "status": r[5], "assigned_crew": r[6]}
+                {"work_order_number": r[0], "category": wrap_untrusted(r[1]), "location": wrap_untrusted(r[2]), "description": wrap_untrusted((r[3] or "")[:250]), "priority": r[4], "status": r[5], "assigned_crew": r[6]}
                 for r in rows
             ],
         },
@@ -470,7 +460,7 @@ def _list_contractor_licenses(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "contractors": [
-                {"license_number": r[0], "business_name": _wrap_untrusted(r[1]), "license_type": _wrap_untrusted(r[2]), "contact_name": _wrap_untrusted(r[3]), "email": r[4], "phone": _wrap_untrusted(r[5]), "expires_at": r[6].isoformat() if r[6] else None, "status": r[7]}
+                {"license_number": r[0], "business_name": wrap_untrusted(r[1]), "license_type": wrap_untrusted(r[2]), "contact_name": wrap_untrusted(r[3]), "email": r[4], "phone": wrap_untrusted(r[5]), "expires_at": r[6].isoformat() if r[6] else None, "status": r[7]}
                 for r in rows
             ],
         },
@@ -494,7 +484,7 @@ def _list_utility_bills(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "utility_bills": [
-                {"reference_number": r[0], "account_number": r[1], "payer_name": _wrap_untrusted(r[2]), "service_address": _wrap_untrusted(r[3]), "amount_due": r[4], "due_date": r[5], "payment_status": r[6]}
+                {"reference_number": r[0], "account_number": r[1], "payer_name": wrap_untrusted(r[2]), "service_address": wrap_untrusted(r[3]), "amount_due": r[4], "due_date": r[5], "payment_status": r[6]}
                 for r in rows
             ],
         },
@@ -518,7 +508,7 @@ def _list_citations(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "citations": [
-                {"reference_number": r[0], "payer_name": _wrap_untrusted(r[1]), "service_address": _wrap_untrusted(r[2]), "description": _wrap_untrusted((r[3] or "")[:200]), "amount_due": r[4], "due_date": r[5], "payment_status": r[6]}
+                {"reference_number": r[0], "payer_name": wrap_untrusted(r[1]), "service_address": wrap_untrusted(r[2]), "description": wrap_untrusted((r[3] or "")[:200]), "amount_due": r[4], "due_date": r[5], "payment_status": r[6]}
                 for r in rows
             ],
         },

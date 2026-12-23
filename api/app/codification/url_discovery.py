@@ -37,13 +37,14 @@ from .schema import (
     MAX_ZIP_FILES,
     MAX_ZIP_UNCOMPRESSED_BYTES,
 )
+from .. import auth, external_search
+import logging
+import urllib.request
 
 router = APIRouter()
 
 
 def _is_safe_public_http_url(url: str) -> bool:
-    from ..external_search import _validate_and_resolve_public_url
-
     raw = (url or "").strip()
     try:
         parsed = urlparse(raw)
@@ -52,7 +53,7 @@ def _is_safe_public_http_url(url: str) -> bool:
     if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
         return False
     try:
-        _, pinned = _validate_and_resolve_public_url(raw, resolve_dns=True)
+        _, pinned = external_search.resolve_public_url(raw, resolve_dns=True)
         return bool(pinned)
     except ValueError:
         return False
@@ -136,15 +137,12 @@ def extract_pdf_links_from_html(html: str, base_url: str) -> tuple[str, list[dic
 
 
 def _open_public_url(url: str, max_bytes: int, timeout: int = 25) -> tuple[str, bytes]:
-    import urllib.request
-    from ..external_search import ssrf_safe_urlopen
-
     clean_url = (url or "").strip()
     parsed = urlparse(clean_url)
     if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
         raise ValueError("URL must resolve to a public HTTP/HTTPS address")
     req = urllib.request.Request(clean_url, headers={"User-Agent": "DocketHall-Codification/1.0"})
-    with ssrf_safe_urlopen(req, timeout=timeout, max_redirects=3) as resp:
+    with external_search.ssrf_safe_urlopen(req, timeout=timeout, max_redirects=3) as resp:
         final_url = resp.geturl() or clean_url
         if not _is_safe_public_http_url(final_url):
             raise ValueError("Final URL must resolve to a public HTTP/HTTPS address")
@@ -284,9 +282,8 @@ async def discover_code_pdf_urls(
     body: DiscoverUrlsIn,
     _: dict = Depends(require_permission("codification.manage")),
 ):
-    from ..auth import require_not_demo_mode
     # audit-exempt: read-only URL discovery endpoint
-    require_not_demo_mode("External URL discovery")
+    auth.require_not_demo_mode("External URL discovery")
     if not (body.page_url or "").strip() and not (body.urls_text or "").strip():
         raise HTTPException(status_code=400, detail="Enter a webpage URL or paste PDF URLs")
     try:
@@ -294,8 +291,5 @@ async def discover_code_pdf_urls(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        import logging
         logging.getLogger(__name__).warning("URL discovery scan failed", exc_info=True)
         raise HTTPException(status_code=400, detail="Could not scan URL") from exc
-
-

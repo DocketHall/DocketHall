@@ -39,6 +39,8 @@ from .money import parse_fee_cents, require_fee
 from .integrations import send_direct_email, send_notification_email
 from .registry import require_public_card_enabled
 from .reserve_links import program_path
+from . import webhooks
+from .rate_limit import check_public_confirm_email_rate_limit
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -515,34 +517,31 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
         out["program_title"] = prog[1]
         out["schedule_summary"] = prog[7]
         out["start_date"] = prog[8].isoformat() if prog[8] else ""
-        from .webhooks import dispatch_webhook_event
-        dispatch_webhook_event("program.registered", {"registration_number": reg_num, "program_id": program_id, "program_title": prog[1], "status": reg_status}, conn=conn)
+        webhooks.dispatch_webhook_event("program.registered", {"registration_number": reg_num, "program_id": program_id, "program_title": prog[1], "status": reg_status}, conn=conn)
 
         emailed = 0
-        if body.contact_email.strip():
-            from .rate_limit import check_public_confirm_email_rate_limit
-            if check_public_confirm_email_rate_limit(body.contact_email):
-                if held:
-                    status_note = _hold_note(fee_str, hold_days, bool(token))
-                elif reg_status == "confirmed":
-                    status_note = "Your spot is confirmed."
-                else:
-                    status_note = "The program is currently at capacity, so you have been placed on the waitlist."
-                emailed = send_direct_email(
-                    to_emails=[body.contact_email.strip()],
-                    subject=f"Program Registration {reg_num} — {prog[1]}",
-                    body=(
-                        f"Hello,\n\n"
-                        f"Registration Number: {reg_num}\n"
-                        f"Program: {prog[1]}\n"
-                        f"Schedule: {prog[7] or (prog[8].isoformat() if prog[8] else '')}\n"
-                        f"Status: {'Held' if held else reg_status.title()}\n"
-                        f"Fee: {fee_str} ({pay_status})\n\n"
-                        f"{status_note}\n"
-                    ),
-                    link_path=_confirm_link(program_id, token),
-                    conn=conn,
-                )
+        if body.contact_email.strip() and check_public_confirm_email_rate_limit(body.contact_email):
+            if held:
+                status_note = _hold_note(fee_str, hold_days, bool(token))
+            elif reg_status == "confirmed":
+                status_note = "Your spot is confirmed."
+            else:
+                status_note = "The program is currently at capacity, so you have been placed on the waitlist."
+            emailed = send_direct_email(
+                to_emails=[body.contact_email.strip()],
+                subject=f"Program Registration {reg_num} — {prog[1]}",
+                body=(
+                    f"Hello,\n\n"
+                    f"Registration Number: {reg_num}\n"
+                    f"Program: {prog[1]}\n"
+                    f"Schedule: {prog[7] or (prog[8].isoformat() if prog[8] else '')}\n"
+                    f"Status: {'Held' if held else reg_status.title()}\n"
+                    f"Fee: {fee_str} ({pay_status})\n\n"
+                    f"{status_note}\n"
+                ),
+                link_path=_confirm_link(program_id, token),
+                conn=conn,
+            )
         if token and not emailed:
             # No link went out, so staff must confirm this spot: allow them the longer hold.
             hold_expires_at += timedelta(days=_HOLD_DAYS - _EMAIL_CONFIRM_DAYS)

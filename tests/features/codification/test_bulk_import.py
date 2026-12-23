@@ -89,7 +89,7 @@ def test_codification_url_discovery_uses_shared_opener(monkeypatch):
     monkeypatch.setattr(external_search, "ssrf_safe_urlopen", fake_urlopen)
     monkeypatch.setattr(
         external_search,
-        "_validate_and_resolve_public_url",
+        "resolve_public_url",
         lambda raw, *, resolve_dns=True: (raw, "93.184.216.34") if raw.startswith("https://") else (_ for _ in ()).throw(ValueError("bad")),
     )
     final_url, raw = url_discovery._open_public_url(target, max_bytes=1024, timeout=5)

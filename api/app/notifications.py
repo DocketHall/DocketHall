@@ -43,6 +43,7 @@ from .permits.notifications import (
 )
 from .records import foia_request_items
 from .registry import is_feature_enabled, get_enabled_module_ids
+from .locks import AdvisoryLock
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
@@ -57,8 +58,6 @@ CREATE TABLE IF NOT EXISTS user_notification_resolutions (
 
 
 def bootstrap() -> None:
-    from .locks import AdvisoryLock
-
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.NOTIFICATIONS_SCHEMA,))
         with conn.cursor() as cur:

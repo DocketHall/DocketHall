@@ -23,23 +23,22 @@ from psycopg import sql
 from ..agendas.helpers import _require_minutes_editable
 from ..auth import has_permission
 from ..civic_time import CITY_TODAY_SQL
-from .declarations import *  # noqa: F401,F403
-from .tool_helpers import *  # noqa: F401,F403
-from .tool_helpers import _wrap_untrusted
+from .tool_helpers import (
+    _extract_search_terms,
+)
+from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult, dispatch
+from .. import agendas as _agendas, audit, auth, db
+from ..agendas import helpers
 
 
 def add_agenda_item_attachment_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     """Attach a text document to an agenda item outside an outer DB connection checkout."""
-    from ..auth import is_demo_mode
-    from ..audit import record_audit
-    from ..db import pool
-    if is_demo_mode():
+    if auth.is_demo_mode():
         return {"ok": False, "error": "Adding agenda item attachments is disabled in demo mode"}, None
-    from .. import agendas as _agendas
 
     ag_id = int(args["agenda_id"])
-    with pool.connection() as conn:
+    with db.pool.connection() as conn:
         ag_row = conn.execute("SELECT id, title FROM agendas WHERE id = %s", (ag_id,)).fetchone()
         if not ag_row:
             return {"ok": False, "error": f"Agenda #{ag_id} not found"}, None
@@ -68,7 +67,7 @@ def add_agenda_item_attachment_tool(args: dict, user: dict) -> tuple[dict, dict 
         user,
     )
     summary = f"Attached '{doc_title}' to '{it_row[1]}' on {ag_row[1]}"
-    record_audit(user["username"], "ai.add_agenda_item_attachment", "agenda_items", str(item_id), summary)
+    audit.record_audit(user["username"], "ai.add_agenda_item_attachment", "agenda_items", str(item_id), summary)
     return (
         {"ok": True, "agenda_id": ag_id, "item_id": item_id, "title": doc_title},
         {"tool": "add_agenda_item_attachment", "summary": summary, "route": f"/app/agendas/{ag_id}"},
@@ -146,8 +145,7 @@ def _add_agenda_item(call: ToolCall) -> ToolResult:
         "VALUES (%s, %s, %s, %s, %s) RETURNING id",
         (ag_id, insert_pos, title, section_name, desc),
     ).fetchone()
-    from ..agendas.helpers import _touch_agenda
-    _touch_agenda(conn, ag_id)
+    helpers._touch_agenda(conn, ag_id)
     return (
         {"ok": True, "item_id": row[0], "agenda_id": ag_id, "title": title, "section_name": section_name},
         {"tool": name, "summary": f"Added item '{title}' to {ag_exists[1]}", "route": f"/app/agendas/{ag_id}"},
@@ -206,8 +204,7 @@ def _update_agenda_item(call: ToolCall) -> ToolResult:
         ),
         tuple(params),
     )
-    from ..agendas.helpers import _touch_agenda
-    _touch_agenda(conn, ag_id)
+    helpers._touch_agenda(conn, ag_id)
     new_title = str(args.get("title") or it_row[1]).strip()
     return (
         {"ok": True, "item_id": item_id, "agenda_id": ag_id, "title": new_title},
@@ -352,8 +349,7 @@ def _create_calendar_event(call: ToolCall) -> ToolResult:
 
 def _update_urgent_alert(call: ToolCall) -> ToolResult:
     conn, name, args = call.conn, call.name, call.args
-    from ..auth import is_demo_mode
-    if is_demo_mode():
+    if auth.is_demo_mode():
         return {"ok": False, "error": "Updating urgent alerts is disabled in demo mode"}, None
     enabled = bool(args.get("enabled", False))
     msg = str(args.get("message") or "").strip()
@@ -481,10 +477,10 @@ def _search_agendas(call: ToolCall) -> ToolResult:
             "body": r[2],
             "meeting_date": r[3].isoformat() if r[3] else None,
             "status": r[4],
-            "uploaded_packet_name": _wrap_untrusted(r[5]),
-            "uploaded_minutes_name": _wrap_untrusted(r[6]),
-            "packet_excerpt": _wrap_untrusted(p_snip[:600]) if p_snip else "",
-            "minutes_excerpt": _wrap_untrusted(m_snip[:600]) if m_snip else "",
+            "uploaded_packet_name": wrap_untrusted(r[5]),
+            "uploaded_minutes_name": wrap_untrusted(r[6]),
+            "packet_excerpt": wrap_untrusted(p_snip[:600]) if p_snip else "",
+            "minutes_excerpt": wrap_untrusted(m_snip[:600]) if m_snip else "",
             "matched_items": [
                 {"title": ir[0], "section": ir[1], "description": (ir[2] or "")[:200]}
                 for ir in item_rows

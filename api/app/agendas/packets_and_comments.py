@@ -38,7 +38,7 @@ from ..agenda_pdf.packet_and_minutes import (
     _resolve_minutes_base_url,
 )
 from ..audit import record_audit
-from ..auth import current_user, has_permission, require_not_demo_mode
+from ..auth import current_user, db_user_id, has_permission, require_not_demo_mode
 from ..db import pool
 from ..storage import safe_inline_media_type, staged_object
 from ..integrations import send_notification_email
@@ -47,14 +47,6 @@ from ..pdf_check import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER, check_pdf_c
 from ..registry import is_module_enabled, is_public_card_enabled, require_public_card_enabled
 from ..render_limits import render_gate
 from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context, tenant_object_key
-from .models import *  # noqa: F401,F403
-from .schema import (
-    _SAFE_NAME_RE,
-    _bucket,
-    _extract_pdf_text,
-    _storage,
-)
-from .helpers import *  # noqa: F401,F403
 from .helpers import (
     _final_category_names,
     _is_council_finalized,
@@ -63,7 +55,17 @@ from .helpers import (
     _log_agenda_event,
     _require_agenda_not_finalized,
     _require_minutes_editable,
+    get_agenda_viewer_user,
+    get_staff_user,
 )
+from .schema import (
+    _SAFE_NAME_RE,
+    _bucket,
+    _extract_pdf_text,
+    _storage,
+)
+from .. import storage
+from . import item_documents
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -71,11 +73,9 @@ logger = logging.getLogger(__name__)
 
 
 def _fetch_storage_bytes(object_key: str) -> bytes:
-    from ..storage import get_object_or_404, read_object_limited
-
-    obj = get_object_or_404(_bucket(), object_key, detail="Agenda file not found")
+    obj = storage.get_object_or_404(_bucket(), object_key, detail="Agenda file not found")
     try:
-        return read_object_limited(obj, 100 * 1024 * 1024, detail="Agenda file exceeds size limit")
+        return storage.read_object_limited(obj, 100 * 1024 * 1024, detail="Agenda file exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()
@@ -894,7 +894,6 @@ def submit_public_comment(
             if not ok:
                 raise HTTPException(status_code=400, detail="Invalid agenda item selected")
             item_title = ok[0] or ""
-        from ..auth import db_user_id
         row = conn.execute(
             "INSERT INTO agenda_public_comments "
             "(agenda_id, agenda_item_id, author_user_id, author_name, author_email, author_address, body) "
@@ -1003,10 +1002,9 @@ def check_agenda_document_pdf_compliance(
     doc_id: int,
     user: dict = Depends(get_staff_user),
 ):
-    from .item_documents import view_document_as_pdf
 
     def _run():
-        resp = view_document_as_pdf(agenda_id, doc_id, user)
+        resp = item_documents.view_document_as_pdf(agenda_id, doc_id, user)
         return check_pdf_compliance(resp.body, f"document_{doc_id}.pdf")
     return _run_guarded_pdf_compliance(_run)
 
@@ -1149,7 +1147,6 @@ def send_minutes_for_approval(
                 ),
             ).fetchone()
             new_item_id = item_row[0]
-            from ..auth import db_user_id
             conn.execute(
                 "INSERT INTO agenda_documents "
                 "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "

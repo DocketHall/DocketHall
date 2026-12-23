@@ -87,7 +87,7 @@ def _is_public_ip(ip_str: str) -> bool:
     )
 
 
-def _validate_and_resolve_public_url(  # noqa: C901, PLR0912
+def resolve_public_url(  # noqa: C901, PLR0912
     raw_url: str,
     *,
     resolve_dns: bool = True,
@@ -143,7 +143,7 @@ def _validate_and_resolve_public_url(  # noqa: C901, PLR0912
 
 def validate_public_url(raw_url: str, *, resolve_dns: bool = True, strip_query: bool = False) -> str:
     """Validate and normalize an external http(s) URL, rejecting private/local targets."""
-    norm, _ = _validate_and_resolve_public_url(raw_url, resolve_dns=resolve_dns, strip_query=strip_query)
+    norm, _ = resolve_public_url(raw_url, resolve_dns=resolve_dns, strip_query=strip_query)
     return norm
 
 
@@ -184,7 +184,7 @@ class _SSRFSafeRedirectHandler(urllib.request.HTTPRedirectHandler):
             raise ValueError("Too many HTTP redirects")
         self._hops += 1
         abs_newurl = urllib.parse.urljoin(req.full_url, newurl) if req is not None else newurl
-        safe_url, pinned_ip = _validate_and_resolve_public_url(abs_newurl, resolve_dns=True)
+        safe_url, pinned_ip = resolve_public_url(abs_newurl, resolve_dns=True)
         host = (urllib.parse.urlparse(safe_url).hostname or "").lower()
         if self._allowed_hosts is not None and host not in self._allowed_hosts:
             raise ValueError(f"Redirect target host '{host}' is not allowed")
@@ -247,7 +247,7 @@ def ssrf_safe_urlopen(
 ):
     """Open an HTTP(S) request after validating & IP-pinning target URL and every redirect hop."""
     raw_url = req_or_url.full_url if isinstance(req_or_url, urllib.request.Request) else str(req_or_url)
-    safe_url, pinned_ip = _validate_and_resolve_public_url(raw_url, resolve_dns=True)
+    safe_url, pinned_ip = resolve_public_url(raw_url, resolve_dns=True)
     host = (urllib.parse.urlparse(safe_url).hostname or "").lower()
     if allowed_hosts is not None and host not in allowed_hosts:
         raise ValueError(f"Target host '{host}' is not allowed")

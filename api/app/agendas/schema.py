@@ -26,6 +26,9 @@ from psycopg import sql
 
 from ..db import pool
 from ..storage import get_storage_client
+from .. import storage, tenancy
+from ..locks import AdvisoryLock
+from ..tenancy import get_current_tenant_schema, tenant_context
 
 logger = logging.getLogger(__name__)
 
@@ -332,6 +335,7 @@ def _extract_pdf_text(data: bytes, max_chars: int = 500_000) -> str:
     if not data:
         return ""
     try:
+        # Imported here: slow to load.
         import fitz
         doc = fitz.open(stream=data, filetype="pdf")
         try:
@@ -374,11 +378,9 @@ def _backfill_uploaded_pdf_text() -> None:
             ):
                 if key and not cur_txt:
                     try:
-                        from ..storage import read_object_limited
-
                         obj = client.get_object(bucket, key)
                         try:
-                            raw = read_object_limited(obj, 100 * 1024 * 1024)
+                            raw = storage.read_object_limited(obj, 100 * 1024 * 1024)
                         finally:
                             obj.close()
                             obj.release_conn()
@@ -441,7 +443,6 @@ async def _read_upload_limited(file: UploadFile, max_bytes: int, limit_label: st
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        from ..locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AGENDAS_SCHEMA,))
         conn.execute(SCHEMA)
         conn.execute(
@@ -594,9 +595,7 @@ def bootstrap() -> None:
                         (name, kind, desc, body_tpl, is_sys),
                     )
     if needs_pdf_backfill:
-        from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context
-
-        t_slug = get_current_tenant_slug()
+        t_slug = tenancy.get_current_tenant_slug()
         t_schema = get_current_tenant_schema()
 
         def _backfill_in_tenant() -> None:
@@ -609,5 +608,3 @@ def bootstrap() -> None:
 from concurrent.futures import ThreadPoolExecutor  # noqa: E402
 
 _BACKFILL_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="agenda-backfill")
-
-

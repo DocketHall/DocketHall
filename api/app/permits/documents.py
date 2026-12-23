@@ -31,16 +31,17 @@ from ..civic_time import CITY_TIMEZONE_SQL, city_date_text, city_timezone, city_
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
 from ..auth import has_permission, require_not_demo_mode, require_permission
-from ..storage import ALLOWED_PERMIT_DOCUMENT_EXTS, staged_object, validate_document_upload
+from ..storage import ALLOWED_PERMIT_DOCUMENT_EXTS, safe_inline_media_type, staged_object, validate_document_upload
 from ..db import pool
 from ..tenancy import resolve_tenant_base_url, tenant_object_key
-from .models import *  # noqa: F401,F403
+from ..integrations import (
+    send_direct_email,
+)
 
 MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
 MAX_DOCS_PER_PERMIT = int(os.environ.get("MAX_DOCS_PER_PERMIT", "50"))
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-from .helpers import *  # noqa: F401,F403
 from .helpers import (
     _as_built_approver_filter,
     _check_permit_access,
@@ -61,6 +62,8 @@ _COMP_COLS = (
 
 
 from .compliance import _qr_verification_html
+from .. import storage
+from ..pdf_ua import data_table_html, esc, kv_table_html, render_pdf_ua
 
 @router.get("/{permit_id}")
 def get_permit(
@@ -467,10 +470,9 @@ def download_property_survey(
             ).fetchone()
             if not owns:
                 raise HTTPException(status_code=403, detail="Access denied")
-    from ..storage import get_object_or_404, read_object_limited, safe_inline_media_type
-    resp = get_object_or_404(_bucket(), row[2], detail="Survey file not found in storage")
+    resp = storage.get_object_or_404(_bucket(), row[2], detail="Survey file not found in storage")
     try:
-        data = read_object_limited(resp, 50 * 1024 * 1024, detail="Document exceeds size limit")
+        data = storage.read_object_limited(resp, 50 * 1024 * 1024, detail="Document exceeds size limit")
     finally:
         resp.close()
         resp.release_conn()
@@ -504,10 +506,9 @@ def download_permit_document(
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
 
-    from ..storage import get_object_or_404, read_object_limited, safe_inline_media_type
-    obj = get_object_or_404(_bucket(), row[2], detail="Document file not found in storage")
+    obj = storage.get_object_or_404(_bucket(), row[2], detail="Document file not found in storage")
     try:
-        data = read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
+        data = storage.read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()
@@ -645,8 +646,6 @@ def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
         permit = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
     _check_permit_access(permit, user)
 
-    from ..pdf_ua import data_table_html, esc, kv_table_html, render_pdf_ua
-
     rows = [
         ("Permit Type", permit["permit_type_name"]),
         ("Permit Use", permit["permit_use_name"]),
@@ -782,8 +781,6 @@ def get_certificate_of_occupancy(
             detail="All active inspections must pass before issuing Certificate of Occupancy / Completion.",
         )
 
-    from ..pdf_ua import data_table_html, esc, kv_table_html, render_pdf_ua
-
     tz = city_timezone()
     rows = [
         ("Property Address", permit["property_address"] or "—"),
@@ -829,5 +826,3 @@ def get_certificate_of_occupancy(
             "Cache-Control": "private, no-store",
         },
     )
-
-

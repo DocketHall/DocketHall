@@ -21,6 +21,7 @@ from datetime import date, datetime, UTC
 from email.utils import format_datetime
 import re
 import xml.etree.ElementTree as ET
+import io
 
 COMMENT_POLICIES = ("disabled", "moderated", "open")
 COMMENT_STATUSES = ("pending", "approved", "rejected")
@@ -126,9 +127,9 @@ MAX_IMAGE_DIMENSION = 10_000
 
 def strip_image_metadata(raw: bytes, ext: str, *, strict: bool = False) -> bytes:  # noqa: C901, PLR0912
     """Strip EXIF/GPS/camera metadata and embedded comments from uploaded images while preserving orientation."""
-    import io
 
     try:
+        # Imported here: slow to load.
         from PIL import Image, ImageOps
     except ImportError:
         if strict:

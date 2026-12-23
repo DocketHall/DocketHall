@@ -37,7 +37,7 @@ APP_ROOT = REPO_ROOT / "api" / "app"
 
 def _load_rate_limit_module():
     path = APP_ROOT / "rate_limit.py"
-    spec = importlib.util.spec_from_file_location("dockethall_rate_limit_r33", path)
+    spec = importlib.util.spec_from_file_location("app._rate_limit_r33", path)
     mod = importlib.util.module_from_spec(spec)
     assert spec and spec.loader
     spec.loader.exec_module(mod)

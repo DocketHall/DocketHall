@@ -22,6 +22,7 @@ from psycopg.types.json import Jsonb
 
 from ..db import pool
 from ..auth import is_demo_mode
+from ..locks import AdvisoryLock
 
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -147,7 +148,6 @@ _SEED_POST = {
 def bootstrap() -> None:
     """Create blog tables. Demo sites also get sample categories and a starter post."""
     with pool.connection() as conn:
-        from ..locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.BLOG_SCHEMA,))
         conn.execute(SCHEMA)
         if is_demo_mode() and conn.execute("SELECT COUNT(*) FROM blog_categories").fetchone()[0] == 0:
@@ -194,5 +194,3 @@ def bootstrap() -> None:
                         _SEED_POST["include_in_rss"],
                     ),
                 )
-
-

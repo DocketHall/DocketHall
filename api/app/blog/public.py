@@ -39,6 +39,7 @@ from ..public_names import public_author_name
 from ..registry import require_public_card_enabled
 from ..integrations import get_app_base_url, send_notification_email
 from ..tenancy import get_current_tenant_slug
+from .. import storage
 
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -59,8 +60,15 @@ def _should_send_blog_comment_notification(post_id: int) -> bool:
         return True
 
 
-from .helpers import *
-from .helpers import _CAT_COLS, _POST_COMMENT_COUNTS_JOIN, _POST_JOIN_COLS, _row_to_category, _row_to_post, _row_to_public_comment
+from .helpers import (
+    CommentIn,
+    _CAT_COLS,
+    _POST_COMMENT_COUNTS_JOIN,
+    _POST_JOIN_COLS,
+    _row_to_category,
+    _row_to_post,
+    _row_to_public_comment,
+)
 
 router = APIRouter()
 
@@ -266,7 +274,6 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
         else:
             msg = "Your comment has been published."
 
-
     return {
         "id": inserted[0],
         "post_id": inserted[1],
@@ -285,10 +292,9 @@ def _serve_blog_image(key: str, filename: str, is_visible: bool, request: Reques
         user = current_user(request)
         if not user or not has_permission(user, "blog.manage"):
             raise HTTPException(status_code=404, detail="Image not found")
-    from ..storage import get_object_or_404, read_object_limited
-    resp = get_object_or_404(_bucket(), key, detail="Image not found in storage")
+    resp = storage.get_object_or_404(_bucket(), key, detail="Image not found in storage")
     try:
-        data = read_object_limited(resp, _MAX_IMAGE_BYTES, detail="Image exceeds size limit")
+        data = storage.read_object_limited(resp, _MAX_IMAGE_BYTES, detail="Image exceeds size limit")
     finally:
         resp.close()
         resp.release_conn()
@@ -403,5 +409,3 @@ def get_blog_rss(request: Request, category: str = Query("", max_length=64)):
         media_type="application/rss+xml; charset=utf-8",
         headers={"X-Content-Type-Options": "nosniff"},
     )
-
-

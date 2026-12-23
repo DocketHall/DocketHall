@@ -31,12 +31,17 @@ from ..civic_time import city_date_text, city_timezone, city_today
 from ..db import pool
 from ..integrations import send_direct_email
 from ..registry import is_module_enabled
-from .models import *  # noqa: F401,F403
+from .models import (
+    FEE_CATEGORIES,
+    FEE_ENTRY_TYPES,
+    FEE_ITEM_STATUSES,
+    FeeEntryIn,
+    FeeEntryPatch,
+)
 
 MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-from .helpers import *  # noqa: F401,F403
 from .helpers import (
     QUOTED_FEE_DESCRIPTION,
     _build_payment_context,
@@ -51,6 +56,8 @@ from .helpers import (
     _send_permit_payment_request,
     _sync_permit_fee_totals,
 )
+from ..pdf_ua import data_table_html, esc, kv_table_html, render_pdf_ua
+from ..spots_core import spot_sold_permit_types
 
 router = APIRouter()
 
@@ -320,8 +327,6 @@ def get_permit_receipt_pdf(
         permit = _get_permit_or_404(conn, permit_id)
     _check_permit_access(permit, user)
 
-    from ..pdf_ua import data_table_html, esc, kv_table_html, render_pdf_ua
-
     meta_rows = [
         ("Applicant", permit["applicant_name"] or "—"),
         ("Property Address", permit["property_address"] or "—"),
@@ -496,7 +501,6 @@ def get_neighbor_notices_pdf(
     _: dict = Depends(require_permission("permits.manage")),
 ):
     """Generate printable abutting neighbor Public Hearing Notice letters & mailing roster PDF."""
-    from ..pdf_ua import data_table_html, esc, render_pdf_ua
 
     with pool.connection() as conn:
         permit = _get_permit_or_404(conn, permit_id)
@@ -642,7 +646,6 @@ def _collect_upcoming_renewals(conn, days_ahead: int = 60) -> list[dict]:
     items: list[dict] = []
 
     # 1. Expiring annual licenses. Construction permits expire too, but they are not renewed yearly.
-    from ..spots_core import spot_sold_permit_types
 
     # Spot permits are not renewed: the holder picks a spot again when sales reopen.
     not_from_spots = (
@@ -843,7 +846,6 @@ def run_recurring_renewals(
         for recipient, subject, body_txt in pending_emails:
             send_direct_email([recipient], subject, body_txt, link_path="/app/my-account", request=request, conn=conn)
             emailed += 1
-
 
     return {
         "days_ahead": days_ahead,

@@ -38,7 +38,14 @@ from ..db import pool
 from ..integrations import send_notification_email
 from ..storage import get_object_or_404, safe_inline_media_type, staged_object, validate_document_upload
 from ..tenancy import tenant_object_key
-from .models import *  # noqa: F401,F403
+from .models import (
+    CONTRACTOR_STATUSES,
+    ContractorIn,
+    ContractorPatch,
+    ContractorSelfPatchIn,
+    ContractorSelfRegisterIn,
+    ParcelIn,
+)
 from .schema import (
     PERMIT_STATUSES,
 )
@@ -47,7 +54,6 @@ MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _PERMIT_NUMBER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-from .helpers import *  # noqa: F401,F403
 from .helpers import (
     _CONTRACTOR_COLS,
     _attach_contractor_documents,
@@ -55,6 +61,8 @@ from .helpers import (
     _row_to_contractor,
     _sync_contractor_active_coi,
 )
+from psycopg.errors import UniqueViolation
+from .. import rate_limit, storage, tenancy
 
 router = APIRouter()
 
@@ -599,8 +607,6 @@ def self_register_contractor(
     ins_exp = parse_optional_date(body.insurance_expires_at, "Insurance expiration date must be YYYY-MM-DD")
     bond_exp = parse_optional_date(body.bond_expires_at, "Bond expiration date must be YYYY-MM-DD")
 
-    from psycopg.errors import UniqueViolation
-
     with pool.connection() as conn, conn.transaction():
         existing = _find_user_contractor_row(conn, user)
         if existing:
@@ -728,13 +734,10 @@ def update_my_contractor_profile(
         _attach_contractor_documents(conn, [c])
         record_audit(user["username"], "permits.contractor_self_update", "contractor_licenses", str(c["id"]), f"{c['license_number']} (status={next_status})", conn=conn)
         if compliance_changed:
-            from ..rate_limit import is_rate_limiting_enabled, rate_limiter
-            from ..tenancy import get_current_tenant_slug
-
             can_email = True
-            if is_rate_limiting_enabled():
-                tenant = (get_current_tenant_slug() or "default").lower().strip()
-                can_email, _, _ = rate_limiter.check("contractor_coi_email", f"{tenant}:{c['id']}", 2, 3600)
+            if rate_limit.is_rate_limiting_enabled():
+                tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+                can_email, _, _ = rate_limit.rate_limiter.check("contractor_coi_email", f"{tenant}:{c['id']}", 2, 3600)
             if can_email:
                 send_notification_email(
                     "permits_submitted",
@@ -795,13 +798,11 @@ async def upload_my_contractor_coi(
     )
     if not has_permission(user, "permits.manage"):
         c["notes"] = ""
-    from ..rate_limit import is_rate_limiting_enabled, rate_limiter
-    from ..tenancy import get_current_tenant_slug
 
     can_email = True
-    if is_rate_limiting_enabled():
-        tenant = (get_current_tenant_slug() or "default").lower().strip()
-        can_email, _, _ = rate_limiter.check("contractor_coi_email", f"{tenant}:{cid}", 2, 3600)
+    if rate_limit.is_rate_limiting_enabled():
+        tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+        can_email, _, _ = rate_limit.rate_limiter.check("contractor_coi_email", f"{tenant}:{cid}", 2, 3600)
     if can_email:
         await run_in_threadpool(
             send_notification_email,
@@ -860,7 +861,6 @@ def create_contractor(body: ContractorIn, user: dict = Depends(require_permissio
     lic_exp = parse_optional_date(body.license_expires_at, "License expiration date must be YYYY-MM-DD")
     ins_exp = parse_optional_date(body.insurance_expires_at, "Insurance expiration date must be YYYY-MM-DD")
     bond_exp = parse_optional_date(body.bond_expires_at, "Bond expiration date must be YYYY-MM-DD")
-    from psycopg.errors import UniqueViolation
 
     with pool.connection() as conn:
         exists = conn.execute(
@@ -907,7 +907,6 @@ def update_contractor(
     body: ContractorPatch,
     user: dict = Depends(require_permission("permits.manage")),
 ):
-    from psycopg.errors import UniqueViolation
     if body.status is not None and body.status.strip().lower() not in CONTRACTOR_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid contractor status")
     with pool.connection() as conn, conn.transaction():
@@ -1128,10 +1127,9 @@ def download_contractor_document(
         ).fetchone()
     if not row or not row[2]:
         raise HTTPException(status_code=404, detail="Contractor document not found")
-    from ..storage import read_object_limited
     obj = get_object_or_404(_bucket(), row[2], detail="Document file not found in storage")
     try:
-        content = read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
+        content = storage.read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()
@@ -1216,10 +1214,9 @@ def download_contractor_coi(
         ).fetchone()
     if not row or not row[2]:
         raise HTTPException(status_code=404, detail="Certificate of Insurance not on file for this contractor")
-    from ..storage import read_object_limited
     obj = get_object_or_404(_bucket(), row[2], detail="COI file not found in storage")
     try:
-        content = read_object_limited(obj, 50 * 1024 * 1024, detail="COI file exceeds size limit")
+        content = storage.read_object_limited(obj, 50 * 1024 * 1024, detail="COI file exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()

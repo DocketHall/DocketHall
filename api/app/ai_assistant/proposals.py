@@ -29,6 +29,8 @@ from psycopg import sql
 from ..ai_tools_ext import action_value_text
 from ..db import pool
 from .tool_helpers import _find_active_facility, _find_cms_record
+from . import rest_actions
+from .rest_actions import _require_new_title
 
 # Tools that create something the public may see, and the argument that decides it.
 # Unless the user asked to publish, the result stays private.
@@ -174,9 +176,7 @@ def resolve_action(name: str, args: dict | None, *, planned_facilities: frozense
     out = with_defaults(name, args)
     record, visibility = "", _fixed_visibility(name, out)
     if name == "create_permit":
-        from .rest_actions import find_permit_choice
-
-        ptype, puse = find_permit_choice(out)
+        ptype, puse = rest_actions.find_permit_choice(out)
         out.update(permit_type_name=ptype[1], permit_use_name=puse[1])
     elif name == "create_facility_reservation":
         wanted = str(out.get("facility_name") or "").strip()
@@ -200,8 +200,6 @@ def resolve_action(name: str, args: dict | None, *, planned_facilities: frozense
                 ),
             )
     elif name in _NEW_TITLES:
-        from .rest_actions import _require_new_title
-
         table, kind, update_tool, has_slug = _NEW_TITLES[name]
         _require_new_title(table, str(out.get("title") or "").strip(), kind, update_tool, has_slug=has_slug)
     elif name in _UPDATE_TARGETS:

@@ -50,12 +50,36 @@ from ..auth import _platform_signing_key, current_user, is_demo_mode, is_managed
 from ..db import pool
 from ..external_search import normalize_external_urls
 from ..registry import is_feature_enabled, is_module_enabled
-from ..tenancy import get_current_tenant_slug
-from .declarations import *  # noqa: F401,F403
-from .providers import _stream_gemini_or_meta
-from .tool_helpers import *  # noqa: F401,F403
+from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context
+from .declarations import (
+    _PUBLIC_USER,
+)
+from .providers import (
+    DEFAULT_GEMINI_MODEL,
+    DEFAULT_MUSE_MODEL,
+    DEMO_GEMINI_MODEL,
+    _ALLOWED_MODELS,
+    _call_gemini,
+    _ensure_ai_daily_usage_table,
+    _get_today_usage,
+    _is_muse_model,
+    _load_external_search_urls,
+    _load_gemini_config,
+    _load_gemini_settings,
+    _load_provider_keys,
+    _stream_gemini_or_meta,
+)
+from .tool_helpers import (
+    _allowed_tools_for_user,
+    _check_public_ai_rate_limit,
+    _check_tool_access,
+)
 from .executor import _execute_tool
 from .proposals import action_details, resolve_action
+from ..crypto import encrypt_secret
+from ..locks import AdvisoryLock
+from ..permits.models import validate_jsonb_payload
+from .. import tenancy
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/ai", tags=["ai"])
@@ -229,11 +253,9 @@ def save_ai_config(  # noqa: C901
             enforce_budget=False,
         )
 
-    from ..crypto import encrypt_secret
     store_g_key = encrypt_secret(new_g_key or (g_key if g_src == "integrations" else ""))
     store_m_key = encrypt_secret(new_m_key or (m_key if m_src == "integrations" else ""))
     cfg_json = Jsonb({"model": model, "daily_spend_limit_usd": limit, "external_search_urls": ext_urls})
-    from ..locks import AdvisoryLock
 
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AI_CONFIG_WRITE,))
@@ -282,7 +304,6 @@ def delete_ai_config(
 ):
     _require_ai_module_enabled()
     require_not_demo_mode("Removing AI Assistant keys")
-    from ..locks import AdvisoryLock
 
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AI_CONFIG_WRITE,))
@@ -719,7 +740,6 @@ class AiPendingActionIn(BaseModel):
     @field_validator("args")
     @classmethod
     def _bound_args(cls, v: Any) -> Any:
-        from ..permits.models import validate_jsonb_payload
         return validate_jsonb_payload(v, max_bytes=32 * 1024)
 
 
@@ -818,9 +838,7 @@ def _sse_ai_stream(  # noqa: C901, PLR0915
     q: queue.Queue[tuple[str, dict] | None] = queue.Queue(maxsize=_MAX_SSE_QUEUE_ITEMS)
     cancel_ev = threading.Event()
 
-    from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context
-
-    tenant_slug = get_current_tenant_slug()
+    tenant_slug = tenancy.get_current_tenant_slug()
     tenant_schema = get_current_tenant_schema()
 
     def _safe_put(item: tuple[str, dict] | None) -> None:

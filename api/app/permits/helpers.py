@@ -32,7 +32,6 @@ from ..db import pool
 from ..integrations import send_direct_email, send_notification_email
 from ..money import parse_fee_cents
 from ..payments.schema import _load_stripe_row
-from .models import *  # noqa: F401,F403
 from .schema import (
     DEFAULT_LICENSE_WORKFLOW_TEMPLATE,
     DEFAULT_VALUATION_BRACKETS,
@@ -40,6 +39,8 @@ from .schema import (
     PERMIT_STATUSES,
     _DEFAULT_PORTAL_SETTINGS,
 )
+from .. import tenancy
+import urllib.parse
 
 MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
 logger = logging.getLogger(__name__)
@@ -996,11 +997,10 @@ def link_counter_applications(conn, *, permit_id: int | None = None, user_id: in
 def _applicant_notice_allowed(email: str) -> bool:
     """Limit the notices an applicant's own actions can send to one address."""
     from ..rate_limit import is_rate_limiting_enabled, rate_limiter
-    from ..tenancy import get_current_tenant_slug
 
     if not is_rate_limiting_enabled():
         return True
-    tenant = (get_current_tenant_slug() or "default").lower().strip()
+    tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
     allowed, _, _ = rate_limiter.check("permit_applicant_email", f"{tenant}:{email.strip().lower()}", 10, 3600)
     return allowed
 
@@ -1135,7 +1135,6 @@ def build_external_payment_url(base_url: str, permit: dict) -> str:  # noqa: C90
     raw = (base_url or "").strip()
     if not raw:
         return ""
-    import urllib.parse
     parsed = urllib.parse.urlsplit(raw)
     host = (parsed.hostname or "").lower()
     if not (host == "cpteller.com" or host.endswith(".cpteller.com")):

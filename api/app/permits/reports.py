@@ -32,140 +32,24 @@ from ..money import parse_estimate_dollars
 from ..dates import parse_optional_date
 from ..audit import record_audit
 from ..auth import has_permission, require_permission
-from ..civic_time import city_now, city_timezone, city_today
+from ..civic_time import city_now, city_timezone
 from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..registry import is_module_enabled
-from .models import *  # noqa: F401,F403
 
 MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-from .helpers import *  # noqa: F401,F403
 from .helpers import (
-    _CONTRACTOR_COLS,
-    _compute_statutory_clock,
-    _row_to_contractor,
     _with_quoted_fee,
     compute_permit_ledger_cents,
 )
 
-from .compliance import _COMP_COLS, _row_to_comp_program
+
+from .compliance import _build_operational_report
+from ..pdf_ua import data_table_html, esc, render_pdf_ua
 
 router = APIRouter()
-
-
-def _build_operational_report(conn, *, include_code_enforcement: bool | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
-    p_rows = conn.execute(
-        "SELECT id, status, permit_type_name, estimated_value, created_at, issued_at, planning_data "
-        "FROM permits ORDER BY id ASC"
-    ).fetchall()
-    by_status: dict[str, int] = {}
-    by_type: dict[str, int] = {}
-    by_month: dict[str, dict[str, Any]] = {}
-    turnaround_days: list[float] = []
-    total_est_value = 0.0
-    stat_overdue = 0
-    stat_warning = 0
-    today = city_today(conn)
-    tz = city_timezone(conn)
-
-    for pr in p_rows:
-        st = pr[1] or "submitted"
-        by_status[st] = by_status.get(st, 0) + 1
-        pt = pr[2] or "Other"
-        by_type[pt] = by_type.get(pt, 0) + 1
-        val = parse_estimate_dollars(pr[3])
-        total_est_value += val
-        if pr[4]:
-            ym = pr[4].astimezone(tz).strftime("%Y-%m")
-            bucket = by_month.setdefault(ym, {"month": ym, "count": 0, "estimated_value": 0.0})
-            bucket["count"] += 1
-            bucket["estimated_value"] += val
-        if pr[4] and pr[5]:
-            turnaround_days.append(max(0.0, (pr[5] - pr[4]).total_seconds() / 86400.0))
-        sc = _compute_statutory_clock(pr[6] if isinstance(pr[6], dict) else {}, st, today)
-        if sc["urgency"] == "overdue":
-            stat_overdue += 1
-        elif sc["urgency"] == "warning":
-            stat_warning += 1
-
-    # Per permit, so that a waived fee is not outstanding and an overpayment does not hide another balance.
-    ledgers: dict[int, list[tuple]] = {}
-    for pid, *entry in conn.execute(
-        "SELECT permit_id, entry_type, amount_cents, status FROM permit_fee_entries ORDER BY id"
-    ).fetchall():
-        ledgers.setdefault(pid, []).append(tuple(entry))
-    revenue: dict[str, int] = dict.fromkeys(compute_permit_ledger_cents([]), 0)
-    for entries in ledgers.values():
-        for key, cents in compute_permit_ledger_cents(entries).items():
-            revenue[key] += cents
-
-    insp_rows = conn.execute("SELECT result, COUNT(*) FROM permit_inspections GROUP BY result").fetchall()
-    insp_by_result = {r[0]: int(r[1]) for r in insp_rows}
-
-    ctr_rows = conn.execute(
-        sql.SQL("SELECT {} FROM contractor_licenses").format(sql.SQL(_CONTRACTOR_COLS))
-    ).fetchall()
-    ctrs = [_row_to_contractor(r, today) for r in ctr_rows]
-
-    comp_rows = conn.execute(
-        sql.SQL("SELECT {} FROM recurring_compliance_programs").format(sql.SQL(_COMP_COLS))
-    ).fetchall()
-    comps = [_row_to_comp_program(r, today) for r in comp_rows]
-
-    code_enf = {"total": 0, "open": 0, "overdue": 0}
-    if include_code_enforcement is None:
-        include_code_enforcement = is_module_enabled("complaints")
-    if include_code_enforcement:
-        try:
-            today_s = today.isoformat()
-            ce_rows = conn.execute(
-                "SELECT status, nov_compliance_deadline, reinspection_date FROM complaints"
-            ).fetchall()
-            code_enf["total"] = len(ce_rows)
-            for cr in ce_rows:
-                if cr[0] not in ("resolved", "dismissed"):
-                    code_enf["open"] += 1
-                    if (cr[1] and cr[1] < today_s) or (cr[2] and cr[2] < today_s):
-                        code_enf["overdue"] += 1
-        except Exception:
-            logger.debug("Code enforcement summary skipped in operational report", exc_info=True)
-
-    return {
-        "permits": {
-            "total": len(p_rows),
-            "open": sum(v for k, v in by_status.items() if k not in ("issued", "denied", "closed")),
-            "issued": by_status.get("issued", 0) + by_status.get("closed", 0),
-            "avg_turnaround_days": round(sum(turnaround_days) / len(turnaround_days), 1) if turnaround_days else None,
-            "total_estimated_value": round(total_est_value, 2),
-            "by_status": [{"status": k, "count": v} for k, v in sorted(by_status.items())],
-            "by_type": [{"type": k, "count": v} for k, v in sorted(by_type.items(), key=lambda x: -x[1])],
-            "by_month": [by_month[k] for k in sorted(by_month.keys())[-12:]],
-            "statutory_overdue": stat_overdue,
-            "statutory_warning": stat_warning,
-        },
-        "revenue": revenue,
-        "inspections": {
-            "scheduled": insp_by_result.get("scheduled", 0),
-            "passed": insp_by_result.get("passed", 0),
-            "failed": insp_by_result.get("failed", 0),
-            "partial": insp_by_result.get("partial", 0),
-        },
-        "contractors": {
-            "total": len(ctrs),
-            "compliant": sum(1 for c in ctrs if c["compliant"]),
-            "blocked": sum(1 for c in ctrs if not c["compliant"]),
-            "expiring_soon": sum(1 for c in ctrs if c["expiring_soon"]),
-        },
-        "compliance_programs": {
-            "total": len(comps),
-            "overdue": sum(1 for c in comps if c["due_status"] == "overdue"),
-            "due_soon": sum(1 for c in comps if c["due_status"] == "due_soon"),
-            "ok": sum(1 for c in comps if c["due_status"] == "ok"),
-        },
-        "code_enforcement": code_enf,
-    }
 
 
 @router.get("/reports/summary")
@@ -863,8 +747,6 @@ def export_assessor_report_csv(
 
 
 def _render_landscape_table_pdf(title: str, subtitle: str, headers: list[str], data_rows: list[list[str]]) -> bytes:
-    from ..pdf_ua import data_table_html, esc, render_pdf_ua
-
     rows = data_rows if data_rows else [["No matching permits."] + [""] * (len(headers) - 1)]
     body = (
         f"<h1>{esc(title)}</h1>"
@@ -1105,5 +987,3 @@ def export_inspector_report_pdf(
             "Cache-Control": "private, no-store",
         },
     )
-
-

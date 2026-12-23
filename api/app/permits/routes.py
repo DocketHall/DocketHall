@@ -41,8 +41,51 @@ from ..db import pool
 from ..spots_core import refuse_if_sold_by_spot
 from ..integrations import send_direct_email, send_notification_email
 from ..registry import require_public_card_enabled
-from .models import *  # noqa: F401,F403
+from .helpers import (
+    _PERMIT_COLS,
+    _applicant_notice_allowed,
+    _build_payment_context,
+    _carry_draft_payment,
+    _check_contractor_compliance,
+    _check_permit_access,
+    _clean_planning_data,
+    _effective_workflow_template,
+    _get_permit_or_404,
+    _hydrate_permits,
+    _load_catalog,
+    _load_settings,
+    _maybe_auto_issue_permit,
+    _maybe_trigger_as_built_pending,
+    _next_contractor_link,
+    _normalize_valuation_brackets,
+    _notify_permit_staff,
+    _override_assessed_fee,
+    _permit_payment_received,
+    _reopen_on_applicant_resubmission,
+    _require_as_built_approver,
+    _resolve_applicant_email,
+    _resolve_contractor_link,
+    _seed_permit_workflow_steps,
+    _send_permit_payment_request,
+    _sync_permit_fee_totals,
+    apply_permit_status_change,
+    escrow_notice,
+    link_counter_applications,
+    notify_permit_status_change,
+    payment_request_text,
+    quoted_fee_for_submission,
+)
 from .models import (
+    AsBuiltReviewIn,
+    PermitCreateIn,
+    PermitDraftPatchIn,
+    PermitLinkIn,
+    PermitPatchIn,
+    PermitTypeIn,
+    PermitTypePatch,
+    PermitUseIn,
+    PermitUsePatch,
+    PortalSettingsIn,
     _REQUIRED_FIELD_LABELS,
     _clean_custom_data,
     _clean_custom_fields,
@@ -58,39 +101,8 @@ from .schema import (
 MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-from .helpers import *  # noqa: F401,F403
-from .helpers import (
-    _PERMIT_COLS,
-    _applicant_notice_allowed,
-    _build_payment_context,
-    _carry_draft_payment,
-    _check_contractor_compliance,
-    apply_permit_status_change,
-    link_counter_applications,
-    notify_permit_status_change,
-    payment_request_text,
-    _check_permit_access,
-    _clean_planning_data,
-    _next_contractor_link,
-    _effective_workflow_template,
-    _get_permit_or_404,
-    _maybe_auto_issue_permit,
-    _maybe_trigger_as_built_pending,
-    _override_assessed_fee,
-    _sync_permit_fee_totals,
-    _hydrate_permits,
-    _load_catalog,
-    _load_settings,
-    _normalize_valuation_brackets,
-    _notify_permit_staff,
-    _reopen_on_applicant_resubmission,
-    _permit_payment_received,
-    _require_as_built_approver,
-    _resolve_applicant_email,
-    _resolve_contractor_link,
-    _seed_permit_workflow_steps,
-    _send_permit_payment_request,
-)
+from .. import webhooks
+from .documents import _file_permit_surveys
 
 router = APIRouter()
 
@@ -301,8 +313,7 @@ def _send_submission_emails(
         request=request,
         conn=conn,
     )
-    from ..webhooks import dispatch_webhook_event
-    dispatch_webhook_event("permit.created", {"id": permit_id, "permit_number": final_num, "status": "submitted"}, conn=conn)
+    webhooks.dispatch_webhook_event("permit.created", {"id": permit_id, "permit_number": final_num, "status": "submitted"}, conn=conn)
     if applicant_email and _applicant_notice_allowed(applicant_email):
         email_body = (
             f"Your permit application {final_num} ({type_name} — {use_name}) for {property_address} "
@@ -952,7 +963,6 @@ def _confirm_parcel(conn, permit_id: int, body: PermitPatchIn, cur: dict, user: 
             (user["username"] if body.parcel_verified else "", permit_id),
         )
         if body.parcel_verified:
-            from .documents import _file_permit_surveys
             _file_permit_surveys(conn, _get_permit_or_404(conn, permit_id), user["username"])
         changes.append("Parcel Confirmed" if body.parcel_verified else "Parcel Not Confirmed")
     return changes

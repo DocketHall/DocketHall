@@ -525,7 +525,7 @@ class RemediationTests(unittest.TestCase):
                 self.assertEqual(res["role"], role)
 
     def test_per_tenant_concurrency_limiter_isolates_tenants(self):
-        from app.pdf_check import _TenantConcurrencyLimiter
+        from app.pdf_limits import _TenantConcurrencyLimiter
 
         limiter = _TenantConcurrencyLimiter(1)
         self.assertTrue(limiter.acquire("tenant_a"))

@@ -114,7 +114,7 @@ def test_a_job_gives_its_places_back(admin_client, monkeypatch, name, fails):
 
         for module in (records, packets_and_comments):
             monkeypatch.setattr(module, "check_pdf_compliance", fail)
-        monkeypatch.setattr("app.pdf_companions.setup_warnings", fail)
+        monkeypatch.setattr(pdf_remediate, "setup_warnings", fail)
         monkeypatch.setattr(pdf_remediate, "remediate_pdf_bytes", fail)
         monkeypatch.setattr(pdf_remediate, "pdf_to_accessible_html", fail)
         with pytest.raises(RuntimeError, match="worker lost"):

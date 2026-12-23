@@ -28,6 +28,8 @@ from .db import pool
 from .money import parse_fee_cents
 from .payments.schema import _get_external_payment_url
 from .registry import is_feature_enabled, get_enabled_module_ids
+from .integrations import get_app_base_url
+from . import integrations, rate_limit, tenancy
 
 router = APIRouter(prefix="/api/my-account", tags=["my-account"])
 
@@ -109,9 +111,6 @@ def request_my_email_verification(request: Request, user: dict = Depends(require
     require_not_demo_mode("Email verification")
     if user.get("is_platform_support"):
         raise HTTPException(status_code=400, detail="Platform support sessions do not have a local profile email")
-    from .integrations import get_app_base_url, send_direct_email
-    from .rate_limit import rate_limiter
-    from .tenancy import get_current_tenant_slug
 
     with pool.connection() as conn:
         urow = conn.execute(
@@ -130,8 +129,8 @@ def request_my_email_verification(request: Request, user: dict = Depends(require
     if not base_url:
         raise HTTPException(status_code=400, detail="APP_BASE_URL must be configured before sending verification emails")
 
-    tenant_slug = (get_current_tenant_slug() or "default").lower().strip()
-    allowed_acct, _, retry_after = rate_limiter.check("email_verify_account", f"{tenant_slug}:{user['id']}", 3, 3600)
+    tenant_slug = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+    allowed_acct, _, retry_after = rate_limit.rate_limiter.check("email_verify_account", f"{tenant_slug}:{user['id']}", 3, 3600)
     if not allowed_acct:
         raise HTTPException(
             status_code=429,
@@ -149,7 +148,7 @@ def request_my_email_verification(request: Request, user: dict = Depends(require
             f"Requested email verification for {cur_email}",
             conn=conn,
         )
-        send_direct_email(*email_msg, conn=conn)
+        integrations.send_direct_email(*email_msg, conn=conn)
     return {"ok": True, "already_verified": False, "message": f"Verification link sent to {cur_email}."}
 
 

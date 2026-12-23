@@ -32,9 +32,24 @@ from ..agenda_pdf import render_legislative_document_pdf, render_single_document
 from ..audit import record_audit
 from ..auth import has_permission, require_not_demo_mode
 from ..db import pool
-from ..storage import staged_object
+from ..storage import safe_inline_media_type, staged_object
 from ..tenancy import tenant_object_key
-from .models import *  # noqa: F401,F403
+from .helpers import (
+    _load_agenda,
+    _load_preferences,
+    _log_agenda_event,
+    _renumber_docs,
+    _require_agenda_not_finalized,
+    _touch_agenda,
+    _validate_doc,
+    get_staff_user,
+)
+from .models import (
+    AdoptToCodeIn,
+    DocPatch,
+    GenerateDocIn,
+    TextDocIn,
+)
 from .schema import (
     CopySource,
     MAX_DOC_BYTES,
@@ -44,16 +59,7 @@ from .schema import (
     _remove_storage_objects,
     _storage,
 )
-from .helpers import *  # noqa: F401,F403
-from .helpers import (
-    _load_agenda,
-    _load_preferences,
-    _log_agenda_event,
-    _renumber_docs,
-    _require_agenda_not_finalized,
-    _touch_agenda,
-    _validate_doc,
-)
+from .. import registry, storage as storage_mod
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -341,8 +347,7 @@ def adopt_ordinance_to_code(  # noqa: C901
     require_not_demo_mode("Adopting ordinance to City Code")
     if not has_permission(user, "codification.manage"):
         raise HTTPException(status_code=403, detail="Insufficient permissions: codification.manage required")
-    from ..registry import is_module_enabled
-    if not is_module_enabled("codification"):
+    if not registry.is_module_enabled("codification"):
         raise HTTPException(status_code=404, detail='Module "codification" is disabled')
     sec_num = body.section_number.strip()
     if not sec_num:
@@ -474,8 +479,7 @@ def archive_agenda_item_to_records(
     require_not_demo_mode("Archiving agenda item to records")
     if not has_permission(user, "records.manage"):
         raise HTTPException(status_code=403, detail="Insufficient permissions: records.manage required")
-    from ..registry import is_module_enabled
-    if not is_module_enabled("records"):
+    if not registry.is_module_enabled("records"):
         raise HTTPException(status_code=404, detail='Module "records" is disabled')
 
     with pool.connection() as conn:
@@ -767,7 +771,6 @@ def download_document(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_u
         obj = _storage().get_object(_bucket(), object_key)
     except Exception as exc:
         raise HTTPException(status_code=404, detail="Document file not found") from exc
-    from ..storage import safe_inline_media_type
 
     head = obj.read(4096)
     effective_ctype = (
@@ -817,12 +820,10 @@ def view_document_as_pdf(agenda_id: int, doc_id: int, _: dict = Depends(get_staf
     if not target_doc:
         raise HTTPException(status_code=404, detail="Document not found")
 
-    from ..storage import read_object_limited
-
     try:
         obj = _storage().get_object(_bucket(), target_doc["object_key"])
         try:
-            raw = read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
+            raw = storage_mod.read_object_limited(obj, 50 * 1024 * 1024, detail="Document exceeds size limit")
         finally:
             obj.close()
             obj.release_conn()
@@ -843,5 +844,3 @@ def view_document_as_pdf(agenda_id: int, doc_id: int, _: dict = Depends(get_staf
             "Cache-Control": "private, no-store",
         },
     )
-
-

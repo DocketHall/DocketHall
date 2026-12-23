@@ -32,9 +32,24 @@ from ..db import pool
 logger = logging.getLogger(__name__)
 
 
-from .schema import *
-from .helpers import *
-from .helpers import _SELECT_COLS, _fetch_linked_code_section, _load_staff_case, _serialize_public
+from .helpers import (
+    ComplaintPatchIn,
+    ReinspectionIn,
+    _SELECT_COLS,
+    _fetch_linked_code_section,
+    _load_staff_case,
+    _serialize_public,
+)
+from .schema import (
+    VALID_ENFORCEMENT_STAGES,
+    VALID_REINSPECTION_OUTCOMES,
+    VALID_STATUSES,
+)
+import math
+import re as _re
+from ..payments import upsert_citation_bill
+from .. import integrations
+from ..pdf_ua import esc, kv_table_html, render_pdf_ua
 
 router = APIRouter()
 
@@ -103,7 +118,6 @@ def update_complaint(  # noqa: C901, PLR0912, PLR0915
     if body.citation_amount is not None and body.citation_amount.strip():
         raw_cit = body.citation_amount.strip().lstrip("$").replace(",", "")
         try:
-            import math
             cit_val = float(raw_cit)
             if not math.isfinite(cit_val) or cit_val < 0 or cit_val > 1_000_000.0:
                 raise ValueError("out of range")
@@ -135,7 +149,6 @@ def update_complaint(  # noqa: C901, PLR0912, PLR0915
         if body.citation_amount and body.citation_amount.strip() and not _same_amount(prev[1], body.citation_amount):
             try:
                 with conn.transaction():
-                    from ..payments import upsert_citation_bill
                     upsert_citation_bill(
                         conn,
                         complaint_number=row[1],
@@ -174,8 +187,7 @@ def update_complaint(  # noqa: C901, PLR0912, PLR0915
         )
         result = _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
         if status_changed and row[8]:
-            from ..integrations import send_direct_email
-            send_direct_email(
+            integrations.send_direct_email(
                 [row[8]],
                 f"[DocketHall] Code Complaint {row[1]} Status Updated: {row[16]}",
                 f"Your complaint {row[1]} status has been updated to: {row[16]}.\n\n{row[28] or ''}".strip(),
@@ -330,8 +342,6 @@ def get_nov_pdf(
     complaint_id: int,
     _: dict = Depends(require_permission("complaints.manage")),
 ):
-    import re as _re
-    from ..pdf_ua import esc, kv_table_html, render_pdf_ua
 
     with pool.connection() as conn:
         row = conn.execute(
@@ -385,5 +395,3 @@ def get_nov_pdf(
             "Cache-Control": "private, no-store",
         },
     )
-
-
