@@ -52,6 +52,9 @@ from .packets import prewarm_finalized_agenda_pdfs_async
 from .. import webhooks
 from ..paging import PAGE_SIZE, Limit, Offset, cut_page
 
+# Printed at the top of the minutes, in the order of update_agenda's `new_details`.
+_PRINTED_DETAILS = ("title", "body", "meeting_date", "meeting_time")
+
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
@@ -78,21 +81,21 @@ def list_agendas(response: Response, status: str | None = None, _: dict = Depend
     rows = cut_page(response, rows, limit, offset)
     return [
         {
-            "id": r[0],
-            "title": r[1],
-            "body": r[2],
-            "meeting_date": r[3].isoformat() if r[3] else None,
-            "meeting_time": r[4],
-            "status": r[5],
-            "finalized_at": r[6].isoformat() if r[6] else None,
-            "created_at": r[7].isoformat() if r[7] else None,
-            "updated_at": r[8].isoformat() if r[8] else None,
-            "media_url": r[9],
-            "media_type": r[10],
-            "minutes_status": r[11],
-            "amended_at": r[12].isoformat() if r[12] else None,
-            "item_count": r[13],
-            "doc_count": r[14],
+            "id": r["id"],
+            "title": r["title"],
+            "body": r["body"],
+            "meeting_date": r["meeting_date"].isoformat() if r["meeting_date"] else None,
+            "meeting_time": r["meeting_time"],
+            "status": r["status"],
+            "finalized_at": r["finalized_at"].isoformat() if r["finalized_at"] else None,
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+            "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
+            "media_url": r["media_url"],
+            "media_type": r["media_type"],
+            "minutes_status": r["minutes_status"],
+            "amended_at": r["amended_at"].isoformat() if r["amended_at"] else None,
+            "item_count": r["item_count"],
+            "doc_count": r["doc_count"],
         }
         for r in rows
     ]
@@ -123,7 +126,7 @@ def create_agenda(body: AgendaIn, user: dict = Depends(get_staff_user)):
             "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
             (title, governing_body, body.meeting_date, mtime, default_status, user["id"]),
         ).fetchone()
-        agenda_id = row[0]
+        agenda_id = row["id"]
 
         note = ""
         if body.template_id is not None:
@@ -133,8 +136,8 @@ def create_agenda(body: AgendaIn, user: dict = Depends(get_staff_user)):
             ).fetchone()
             if not trow:
                 raise HTTPException(status_code=404, detail="Template not found")
-            note = f"From template: {trow[0]}"
-            for idx, it in enumerate(trow[1] or [], start=1):
+            note = f"From template: {trow['name']}"
+            for idx, it in enumerate(trow["items"] or [], start=1):
                 conn.execute(
                     "INSERT INTO agenda_items "
                     "(agenda_id, position, title, description, section, presenter, recommended_motion, fiscal_impact) "
@@ -164,8 +167,8 @@ def _query_finalized_agendas(response: Response, limit: int, offset: int) -> lis
         "       a.finalized_at, a.created_at, a.updated_at, a.media_url, a.media_type, a.minutes_status, a.amended_at, "
         "       COUNT(DISTINCT i.id) AS item_count, "
         "       COUNT(d.id) AS doc_count, "
-        "       a.media_captions_confirmed AND a.media_transcript <> '', "
-        "       a.media_captions_confirmed AND a.media_captions_vtt <> '' "
+        "       a.media_captions_confirmed AND a.media_transcript <> '' AS has_transcript, "
+        "       a.media_captions_confirmed AND a.media_captions_vtt <> '' AS has_captions "
         "FROM agendas a "
         "LEFT JOIN agenda_items i ON i.agenda_id = a.id "
         "LEFT JOIN agenda_documents d ON d.agenda_item_id = i.id "
@@ -177,23 +180,23 @@ def _query_finalized_agendas(response: Response, limit: int, offset: int) -> lis
     rows = cut_page(response, rows, limit, offset)
     return [
         {
-            "id": r[0],
-            "title": r[1],
-            "body": r[2],
-            "meeting_date": r[3].isoformat() if r[3] else None,
-            "meeting_time": r[4],
-            "status": r[5],
-            "finalized_at": r[6].isoformat() if r[6] else None,
-            "created_at": r[7].isoformat() if r[7] else None,
-            "updated_at": r[8].isoformat() if r[8] else None,
-            "media_url": r[9],
-            "media_type": r[10],
-            "minutes_status": r[11],
-            "amended_at": r[12].isoformat() if r[12] else None,
-            "item_count": r[13],
-            "doc_count": r[14],
-            "has_transcript": bool(r[15]),
-            "has_captions": bool(r[16]),
+            "id": r["id"],
+            "title": r["title"],
+            "body": r["body"],
+            "meeting_date": r["meeting_date"].isoformat() if r["meeting_date"] else None,
+            "meeting_time": r["meeting_time"],
+            "status": r["status"],
+            "finalized_at": r["finalized_at"].isoformat() if r["finalized_at"] else None,
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+            "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
+            "media_url": r["media_url"],
+            "media_type": r["media_type"],
+            "minutes_status": r["minutes_status"],
+            "amended_at": r["amended_at"].isoformat() if r["amended_at"] else None,
+            "item_count": r["item_count"],
+            "doc_count": r["doc_count"],
+            "has_transcript": bool(r["has_transcript"]),
+            "has_captions": bool(r["has_captions"]),
         }
         for r in rows
     ]
@@ -226,7 +229,7 @@ def list_council_roster(_: dict = Depends(get_staff_user)):
             "SELECT username FROM users WHERE is_active = TRUE AND role = 'council_member' ORDER BY username"
         ).fetchall()
         for r in u_rows:
-            n = (r[0] or "").strip()
+            n = (r["username"] or "").strip()
             if n and n.lower() not in seen:
                 seen.add(n.lower())
                 names.append(n)
@@ -234,8 +237,8 @@ def list_council_roster(_: dict = Depends(get_staff_user)):
             "SELECT minutes_roll_call FROM agenda_items WHERE jsonb_array_length(minutes_roll_call) > 0 ORDER BY id DESC LIMIT 50"
         ).fetchall()
         for r in rc_rows:
-            if isinstance(r[0], list):
-                for entry in r[0]:
+            if isinstance(r["minutes_roll_call"], list):
+                for entry in r["minutes_roll_call"]:
                     n = str(entry.get("member") or "").strip()
                     if n and n.lower() not in seen:
                         seen.add(n.lower())
@@ -248,9 +251,9 @@ def list_ordinance_passage_history(_: dict = Depends(get_staff_user)):
     """Return passage history for ordinances and resolutions tracked across meeting agendas."""
     with pool.connection() as conn:
         rows = conn.execute(
-            "SELECT i.id, i.ordinance_number, i.title, i.minutes_action, i.minutes_motion_by, "
+            "SELECT i.id AS item_id, i.ordinance_number, i.title, i.minutes_action, i.minutes_motion_by, "
             "       i.minutes_second_by, i.minutes_vote, i.minutes_roll_call, "
-            "       a.id, a.title, a.body, a.meeting_date "
+            "       a.id AS agenda_id, a.title AS agenda_title, a.body, a.meeting_date "
             "FROM agenda_items i "
             "JOIN agendas a ON a.id = i.agenda_id "
             "WHERE i.ordinance_number <> '' OR i.title ILIKE '%ordinance%' OR i.title ILIKE '%resolution%' "
@@ -260,18 +263,18 @@ def list_ordinance_passage_history(_: dict = Depends(get_staff_user)):
     return {
         "items": [
             {
-                "item_id": r[0],
-                "ordinance_number": r[1] or "",
-                "title": r[2],
-                "minutes_action": r[3] or "",
-                "minutes_motion_by": r[4] or "",
-                "minutes_second_by": r[5] or "",
-                "minutes_vote": r[6] or "",
-                "minutes_roll_call": r[7] if isinstance(r[7], list) else [],
-                "agenda_id": r[8],
-                "agenda_title": r[9],
-                "body": r[10] or "",
-                "meeting_date": r[11].isoformat() if r[11] else "",
+                "item_id": r["item_id"],
+                "ordinance_number": r["ordinance_number"] or "",
+                "title": r["title"],
+                "minutes_action": r["minutes_action"] or "",
+                "minutes_motion_by": r["minutes_motion_by"] or "",
+                "minutes_second_by": r["minutes_second_by"] or "",
+                "minutes_vote": r["minutes_vote"] or "",
+                "minutes_roll_call": r["minutes_roll_call"] if isinstance(r["minutes_roll_call"], list) else [],
+                "agenda_id": r["agenda_id"],
+                "agenda_title": r["agenda_title"],
+                "body": r["body"] or "",
+                "meeting_date": r["meeting_date"].isoformat() if r["meeting_date"] else "",
             }
             for r in rows
         ]
@@ -304,8 +307,8 @@ def finalize_agenda(
     final_names = [
         c["name"] for c in categories if c["warn_on_leave"] or c["name"].lower().startswith("finalized")
     ]
-    prev_status = prev[0] or ""
-    if prev[1] is not None or prev_status.lower().startswith("finalized"):
+    prev_status = prev["status"] or ""
+    if prev["finalized_at"] is not None or prev_status.lower().startswith("finalized"):
         return load_agenda(conn, agenda_id), False
     if require_descriptions:
         require_image_descriptions(conn, agenda_id)
@@ -362,11 +365,11 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
         ).fetchone()
         if not prev:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        prev_status, prev_finalized_at, prev_minutes_status = prev[0], prev[1], prev[2]
+        prev_status, prev_finalized_at, prev_minutes_status = prev["status"], prev["finalized_at"], prev["minutes_status"]
 
         prefs = load_preferences(conn) if (body.body is not None or body.status is not None) else None
         # An agenda may keep a body that has since been removed from the preferences.
-        if body.body is not None and body.body.strip() != prev[4] and body.body.strip() not in prefs["bodies"]:
+        if body.body is not None and body.body.strip() != prev["body"] and body.body.strip() not in prefs["bodies"]:
             raise HTTPException(
                 status_code=400, detail="Body must be one of the configured agenda bodies"
             )
@@ -415,17 +418,17 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
                 raise HTTPException(status_code=400, detail="scheduled_publish_at must be an ISO-8601 date/time") from None
             require_image_descriptions(conn, agenda_id)
         new_details = {
-            "title": (body.title or "").strip() or prev[3],
-            "governing body": body.body.strip() if body.body is not None else prev[4],
-            "meeting date": body.meeting_date or prev[5],
-            "meeting time": body.meeting_time.strip() if body.meeting_time is not None else prev[6],
+            "title": (body.title or "").strip() or prev["title"],
+            "governing body": body.body.strip() if body.body is not None else prev["body"],
+            "meeting date": body.meeting_date or prev["meeting_date"],
+            "meeting time": body.meeting_time.strip() if body.meeting_time is not None else prev["meeting_time"],
         }
-        if prev_minutes_status == "approved" and user.get("role") != "admin" and tuple(new_details.values()) != tuple(prev[3:7]):
+        if prev_minutes_status == "approved" and user.get("role") != "admin" and tuple(new_details.values()) != tuple(prev[name] for name in _PRINTED_DETAILS):
             # These details are printed at the top of the approved minutes.
             raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
         amended = [
             f"{label}: {old or '(none)'} → {new or '(none)'}"
-            for (label, new), old in zip(new_details.items(), prev[3:7], strict=True)
+            for (label, new), old in zip(new_details.items(), (prev[name] for name in _PRINTED_DETAILS), strict=True)
             if new != old
         ] if is_prev_final and not clear_finalized else []
         row = conn.execute(
@@ -523,7 +526,8 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
             "SELECT id FROM agendas WHERE scheduled_publish_at IS NOT NULL AND scheduled_publish_at <= now() "
             "AND finalized_at IS NULL ORDER BY id FOR UPDATE SKIP LOCKED"
         ).fetchall()
-        for (agenda_id,) in due:
+        for r in due:
+            agenda_id = r["id"]
             # Never hold back a scheduled posting: meeting notice deadlines apply. Staff are
             # asked for image descriptions when they set the schedule.
             agenda, newly_finalized = finalize_agenda(conn, agenda_id, system, require_descriptions=False)
@@ -556,9 +560,9 @@ def clone_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):
         new_row = conn.execute(
             "INSERT INTO agendas (title, body, meeting_date, meeting_time, status, created_by) "
             "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
-            (f"Copy of {src[0]}", src[1], src[2], src[3], default_status, user["id"]),
+            (f"Copy of {src['title']}", src["body"], src["meeting_date"], src["meeting_time"], default_status, user["id"]),
         ).fetchone()
-        new_id = new_row[0]
+        new_id = new_row["id"]
         items = conn.execute(
             "SELECT position, title, description, section, presenter, recommended_motion, fiscal_impact "
             "FROM agenda_items WHERE agenda_id = %s ORDER BY position, id",
@@ -569,11 +573,11 @@ def clone_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):
                 "INSERT INTO agenda_items "
                 "(agenda_id, position, title, description, section, presenter, recommended_motion, fiscal_impact) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-                (new_id, it[0], it[1], it[2], it[3], it[4], it[5], it[6]),
+                (new_id, it["position"], it["title"], it["description"], it["section"], it["presenter"], it["recommended_motion"], it["fiscal_impact"]),
             )
         log_agenda_event(conn, new_id, "cloned", user["username"], f"Cloned from agenda #{agenda_id}")
         loaded = load_agenda(conn, new_id)
-    record_audit(user["username"], "agenda.cloned", "agendas", str(new_id), f"Cloned agenda #{agenda_id} as '{src[0]}'")
+    record_audit(user["username"], "agenda.cloned", "agendas", str(new_id), f"Cloned agenda #{agenda_id} as '{src['title']}'")
     return loaded
 
 
@@ -597,22 +601,22 @@ def save_agenda_as_template(
         ).fetchall()
         tpl_items = [
             {
-                "title": r[0],
-                "description": r[1],
-                "section": r[2],
-                "presenter": r[3],
-                "recommended_motion": r[4],
-                "fiscal_impact": r[5],
+                "title": r["title"],
+                "description": r["description"],
+                "section": r["section"],
+                "presenter": r["presenter"],
+                "recommended_motion": r["recommended_motion"],
+                "fiscal_impact": r["fiscal_impact"],
             }
             for r in items
         ]
         row = conn.execute(
             "INSERT INTO agenda_templates (name, body, meeting_time, items) "
             "VALUES (%s, %s, %s, %s::jsonb) RETURNING id",
-            (name, ag[0], ag[1], json.dumps(tpl_items)),
+            (name, ag["body"], ag["meeting_time"], json.dumps(tpl_items)),
         ).fetchone()
     record_audit(user["username"], "agenda.template_saved", "agendas", str(agenda_id), f"Saved agenda #{agenda_id} as template '{name}'")
-    return {"id": row[0], "name": name, "item_count": len(tpl_items)}
+    return {"id": row["id"], "name": name, "item_count": len(tpl_items)}
 
 
 @router.delete("/{agenda_id}")
@@ -627,7 +631,9 @@ def delete_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):  # noqa
         ).fetchone()
         if not ag:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        ag_title, ag_body, ag_date, pkt_key, min_key, ag_status, ag_finalized_at, ag_minutes_status = ag
+        ag_title, ag_body, ag_date = ag["title"], ag["body"], ag["meeting_date"]
+        pkt_key, min_key = ag["uploaded_packet_key"], ag["uploaded_minutes_key"]
+        ag_status, ag_finalized_at, ag_minutes_status = ag["status"], ag["finalized_at"], ag["minutes_status"]
         is_finalized = bool(ag_finalized_at is not None or (ag_status or "").lower().startswith("finalized"))
         if (is_finalized or ag_minutes_status == "approved") and user.get("role") != "admin":
             raise HTTPException(
@@ -644,7 +650,9 @@ def delete_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):  # noqa
 
         unique_ids: list[int] = []
         dup_ids: list[int] = []
-        for iid, ititle, idesc, src_iid in items:
+        for r in items:
+            iid, ititle = r["id"], r["title"]
+            idesc, src_iid = r["description"], r["source_item_id"]
             has_link = False
             if src_iid is not None:
                 has_link = bool(
@@ -680,7 +688,7 @@ def delete_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):  # noqa
         keys: list[str] = []
         if dup_ids:
             keys = [
-                r[0]
+                r["object_key"]
                 for r in conn.execute(
                     "SELECT object_key FROM agenda_documents WHERE agenda_item_id = ANY(%s)",
                     (dup_ids,),

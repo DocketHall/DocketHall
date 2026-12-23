@@ -90,24 +90,24 @@ def load_provider_keys() -> tuple[str, str, str, str, str, float]:
         rows = conn.execute(
             "SELECT provider, enabled, api_key, config FROM core_integrations WHERE provider IN ('gemini_ai', 'meta_ai')"
         ).fetchall()
-    by_prov = {r[0]: r for r in rows}
+    by_prov = {r["provider"]: r for r in rows}
     g_row = by_prov.get("gemini_ai")
     m_row = by_prov.get("meta_ai")
-    cfg = g_row[3] if g_row and isinstance(g_row[3], dict) else {}
+    cfg = g_row["config"] if g_row and isinstance(g_row["config"], dict) else {}
     limit = parse_daily_limit(cfg)
     demo = is_demo_mode()
 
     env_gemini_key = read_env_or_file("GEMINI_API_KEY")
-    if g_row and g_row[1] and (g_row[2] or "").strip():
-        gemini_key, gemini_source = decrypt_secret(g_row[2].strip()), "integrations"
+    if g_row and g_row["enabled"] and (g_row["api_key"] or "").strip():
+        gemini_key, gemini_source = decrypt_secret(g_row["api_key"].strip()), "integrations"
     elif env_gemini_key:
         gemini_key, gemini_source = env_gemini_key, "env"
     else:
         gemini_key, gemini_source = "", "none"
 
     env_meta_key = read_env_or_file("META_API_KEY") or read_env_or_file("META_AI_API_KEY")
-    if m_row and m_row[1] and (m_row[2] or "").strip():
-        meta_key, meta_source = decrypt_secret(m_row[2].strip()), "integrations"
+    if m_row and m_row["enabled"] and (m_row["api_key"] or "").strip():
+        meta_key, meta_source = decrypt_secret(m_row["api_key"].strip()), "integrations"
     elif env_meta_key:
         meta_key, meta_source = env_meta_key, "env"
     else:
@@ -148,7 +148,7 @@ def load_external_search_urls() -> list[str]:
         row = conn.execute(
             "SELECT config FROM core_integrations WHERE provider = 'gemini_ai'"
         ).fetchone()
-    cfg = row[0] if row and isinstance(row[0], dict) else {}
+    cfg = row["config"] if row and isinstance(row["config"], dict) else {}
     raw = cfg.get("external_search_urls")
     if not isinstance(raw, list):
         return []
@@ -184,7 +184,7 @@ def get_today_usage() -> tuple[float, int]:
         ).fetchone()
     if not row:
         return 0.0, 0
-    return float(row[0] or 0.0), int(row[1] or 0)
+    return float(row["estimated_cost_usd"] or 0.0), int(row["request_count"] or 0)
 
 
 def record_token_usage(model: str, p_tok: int, c_tok: int, min_cost_usd: float = 0.0) -> None:

@@ -74,13 +74,13 @@ def get_public_agenda_detail(agenda_id: int, response: Response):
         ],
         "public_comments": [
             {
-                "id": r[0],
-                "agenda_item_id": r[1],
-                "item_position": r[2],
-                "item_title": r[3] or "",
-                "author_name": public_author_name(r[4]),
-                "body": r[5],
-                "created_at": r[6].isoformat() if r[6] else None,
+                "id": r["id"],
+                "agenda_item_id": r["agenda_item_id"],
+                "item_position": r["position"],
+                "item_title": r["title"] or "",
+                "author_name": public_author_name(r["author_name"]),
+                "body": r["body"],
+                "created_at": r["created_at"].isoformat() if r["created_at"] else None,
             }
             for r in c_rows
         ],

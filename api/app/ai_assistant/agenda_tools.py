@@ -56,7 +56,7 @@ def add_agenda_item_attachment_tool(args: dict, user: dict) -> tuple[dict, dict 
             ).fetchone()
         if not it_row:
             return {"ok": False, "error": f"No agenda item found on agenda #{ag_id}. Add an agenda item first."}, None
-    item_id = it_row[0]
+    item_id = it_row["id"]
     doc_title = str(args.get("title") or "").strip() or "Attachment"
     doc_content = str(args.get("content") or "").strip()
     if not doc_content:
@@ -67,7 +67,7 @@ def add_agenda_item_attachment_tool(args: dict, user: dict) -> tuple[dict, dict 
         _agendas.TextDocIn(title=doc_title, content=doc_content),
         user,
     )
-    summary = f"Attached '{doc_title}' to '{it_row[1]}' on {ag_row[1]}"
+    summary = f"Attached '{doc_title}' to '{it_row['title']}' on {ag_row['title']}"
     audit.record_audit(user["username"], "ai.add_agenda_item_attachment", "agenda_items", str(item_id), summary)
     return (
         {"ok": True, "agenda_id": ag_id, "item_id": item_id, "title": doc_title},
@@ -83,8 +83,8 @@ def _create_agenda(call: ToolCall) -> ToolResult:
     mtime = str(args.get("meeting_time") or "6:30 PM").strip()
     cat_row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()
     default_status = "In Progress"
-    if cat_row and isinstance(cat_row[0], list) and cat_row[0]:
-        first_cat = cat_row[0][0]
+    if cat_row and isinstance(cat_row["categories"], list) and cat_row["categories"]:
+        first_cat = cat_row["categories"][0]
         if isinstance(first_cat, dict) and first_cat.get("name"):
             default_status = first_cat["name"]
     row = conn.execute(
@@ -92,11 +92,11 @@ def _create_agenda(call: ToolCall) -> ToolResult:
         "VALUES (%s, %s, %s, %s, %s) RETURNING id, title, body, meeting_date, meeting_time, status",
         (title, body, mdate, mtime, default_status),
     ).fetchone()
-    ag_id = row[0]
+    ag_id = row["id"]
     route = f"/app/agendas/{ag_id}"
     return (
-        {"ok": True, "agenda_id": ag_id, "title": row[1], "body": row[2], "meeting_date": row[3].isoformat(), "meeting_time": row[4], "status": row[5]},
-        {"tool": name, "summary": f"Created agenda #{ag_id}: {row[1]} ({row[2]}, {row[3].isoformat()} at {row[4]})", "route": route},
+        {"ok": True, "agenda_id": ag_id, "title": row["title"], "body": row["body"], "meeting_date": row["meeting_date"].isoformat(), "meeting_time": row["meeting_time"], "status": row["status"]},
+        {"tool": name, "summary": f"Created agenda #{ag_id}: {row['title']} ({row['body']}, {row['meeting_date'].isoformat()} at {row['meeting_time']})", "route": route},
     )
 
 
@@ -112,14 +112,14 @@ def _add_agenda_item(call: ToolCall) -> ToolResult:
     cat_row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()
     final_cats = {
         c["name"]
-        for c in (cat_row[0] if cat_row and isinstance(cat_row[0], list) else [])
+        for c in (cat_row["categories"] if cat_row and isinstance(cat_row["categories"], list) else [])
         if isinstance(c, dict) and (c.get("warn_on_leave") or c.get("is_final")) and c.get("name")
     }
-    ag_status = str(ag_exists[2] or "")
-    if ag_exists[3] is not None or ag_status.lower().startswith("finalized") or ag_status in final_cats:
+    ag_status = str(ag_exists["status"] or "")
+    if ag_exists["finalized_at"] is not None or ag_status.lower().startswith("finalized") or ag_status in final_cats:
         return {
             "ok": False,
-            "error": f"Agenda #{ag_id} ('{ag_exists[1]}') is finalized and cannot be modified.",
+            "error": f"Agenda #{ag_id} ('{ag_exists['title']}') is finalized and cannot be modified.",
         }, None
     require_minutes_editable(conn, ag_id, user)
     title = str(args.get("title") or "").strip()
@@ -132,7 +132,7 @@ def _add_agenda_item(call: ToolCall) -> ToolResult:
         (ag_id, section_name),
     ).fetchone()
     if sec_match:
-        section_name = sec_match[0]
+        section_name = sec_match["section"]
         insert_pos = int(sec_match[1]) + 1
         conn.execute(
             "UPDATE agenda_items SET position = position + 1 WHERE agenda_id = %s AND position >= %s",
@@ -148,8 +148,8 @@ def _add_agenda_item(call: ToolCall) -> ToolResult:
     ).fetchone()
     helpers.touch_agenda(conn, ag_id)
     return (
-        {"ok": True, "item_id": row[0], "agenda_id": ag_id, "title": title, "section_name": section_name},
-        {"tool": name, "summary": f"Added item '{title}' to {ag_exists[1]}", "route": f"/app/agendas/{ag_id}"},
+        {"ok": True, "item_id": row["id"], "agenda_id": ag_id, "title": title, "section_name": section_name},
+        {"tool": name, "summary": f"Added item '{title}' to {ag_exists['title']}", "route": f"/app/agendas/{ag_id}"},
     )
 
 
@@ -166,14 +166,14 @@ def _update_agenda_item(call: ToolCall) -> ToolResult:
     cat_row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()
     final_cats = {
         c["name"]
-        for c in (cat_row[0] if cat_row and isinstance(cat_row[0], list) else [])
+        for c in (cat_row["categories"] if cat_row and isinstance(cat_row["categories"], list) else [])
         if isinstance(c, dict) and (c.get("warn_on_leave") or c.get("is_final")) and c.get("name")
     }
-    ag_status = str(ag_exists[2] or "")
-    if ag_exists[3] is not None or ag_status.lower().startswith("finalized") or ag_status in final_cats:
+    ag_status = str(ag_exists["status"] or "")
+    if ag_exists["finalized_at"] is not None or ag_status.lower().startswith("finalized") or ag_status in final_cats:
         return {
             "ok": False,
-            "error": f"Agenda #{ag_id} ('{ag_exists[1]}') is finalized and cannot be modified.",
+            "error": f"Agenda #{ag_id} ('{ag_exists['title']}') is finalized and cannot be modified.",
         }, None
     require_minutes_editable(conn, ag_id, user)
     it_row = conn.execute(
@@ -206,10 +206,10 @@ def _update_agenda_item(call: ToolCall) -> ToolResult:
         tuple(params),
     )
     helpers.touch_agenda(conn, ag_id)
-    new_title = str(args.get("title") or it_row[1]).strip()
+    new_title = str(args.get("title") or it_row["title"]).strip()
     return (
         {"ok": True, "item_id": item_id, "agenda_id": ag_id, "title": new_title},
-        {"tool": name, "summary": f"Updated item #{item_id} ('{new_title}') on {ag_exists[1]}", "route": f"/app/agendas/{ag_id}"},
+        {"tool": name, "summary": f"Updated item #{item_id} ('{new_title}') on {ag_exists['title']}", "route": f"/app/agendas/{ag_id}"},
     )
 
 
@@ -228,7 +228,7 @@ def _create_todo(call: ToolCall) -> ToolResult:
         (next_pos, title, notes, due_val, username),
     ).fetchone()
     return (
-        {"ok": True, "todo_id": row[0], "title": title, "due_date": due_val.isoformat() if due_val else None},
+        {"ok": True, "todo_id": row["id"], "title": title, "due_date": due_val.isoformat() if due_val else None},
         {"tool": name, "summary": f"Added backlog todo: {title}", "route": "/app/backlog"},
     )
 
@@ -246,12 +246,12 @@ def _list_agendas(call: ToolCall) -> ToolResult:
             "ok": True,
             "agendas": [
                 {
-                    "id": r[0],
-                    "title": r[1],
-                    "body": r[2],
-                    "meeting_date": r[3].isoformat() if r[3] else None,
-                    "meeting_time": r[4],
-                    "status": r[5],
+                    "id": r["id"],
+                    "title": r["title"],
+                    "body": r["body"],
+                    "meeting_date": r["meeting_date"].isoformat() if r["meeting_date"] else None,
+                    "meeting_time": r["meeting_time"],
+                    "status": r["status"],
                 }
                 for r in rows
             ],
@@ -329,7 +329,7 @@ def _search_agendas(call: ToolCall) -> ToolResult:
 
     agendas_out = []
     for r in rows:
-        ag_id = r[0]
+        ag_id = r["id"]
         item_rows = conn.execute(
             sql.SQL(
                 "SELECT ai.title, ai.section, ai.description FROM agenda_items ai "
@@ -339,20 +339,20 @@ def _search_agendas(call: ToolCall) -> ToolResult:
             ).format(term_conds_ai),
             (ag_id, *term_params_ai),
         ).fetchall()
-        p_snip = " ".join((r[7] or "").split()) or _fallback_excerpt(r[9] or "")
-        m_snip = " ".join((r[8] or "").split()) or _fallback_excerpt(r[10] or "")
+        p_snip = " ".join((r["packet_snip"] or "").split()) or _fallback_excerpt(r["uploaded_packet_text"] or "")
+        m_snip = " ".join((r["minutes_snip"] or "").split()) or _fallback_excerpt(r["uploaded_minutes_text"] or "")
         agendas_out.append({
             "id": ag_id,
-            "title": r[1],
-            "body": r[2],
-            "meeting_date": r[3].isoformat() if r[3] else None,
-            "status": r[4],
-            "uploaded_packet_name": wrap_untrusted(r[5]),
-            "uploaded_minutes_name": wrap_untrusted(r[6]),
+            "title": r["title"],
+            "body": r["body"],
+            "meeting_date": r["meeting_date"].isoformat() if r["meeting_date"] else None,
+            "status": r["status"],
+            "uploaded_packet_name": wrap_untrusted(r["uploaded_packet_name"]),
+            "uploaded_minutes_name": wrap_untrusted(r["uploaded_minutes_name"]),
             "packet_excerpt": wrap_untrusted(p_snip[:600]) if p_snip else "",
             "minutes_excerpt": wrap_untrusted(m_snip[:600]) if m_snip else "",
             "matched_items": [
-                {"title": ir[0], "section": ir[1], "description": (ir[2] or "")[:200]}
+                {"title": ir["title"], "section": ir["section"], "description": (ir["description"] or "")[:200]}
                 for ir in item_rows
             ],
         })
@@ -379,16 +379,16 @@ def _get_agenda_details(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "agenda": {
-                "id": ag[0],
-                "title": ag[1],
-                "body": ag[2],
-                "meeting_date": ag[3].isoformat() if ag[3] else None,
-                "meeting_time": ag[4],
-                "status": ag[5],
-                "finalized_at": ag[6].isoformat() if ag[6] else None,
-                "minutes_status": ag[7],
+                "id": ag["id"],
+                "title": ag["title"],
+                "body": ag["body"],
+                "meeting_date": ag["meeting_date"].isoformat() if ag["meeting_date"] else None,
+                "meeting_time": ag["meeting_time"],
+                "status": ag["status"],
+                "finalized_at": ag["finalized_at"].isoformat() if ag["finalized_at"] else None,
+                "minutes_status": ag["minutes_status"],
                 "items": [
-                    {"id": it[0], "position": it[1], "section": it[2], "title": it[3], "description": (it[4] or "")[:300], "presenter": it[5], "recommended_motion": it[6]}
+                    {"id": it["id"], "position": it["position"], "section": it["section"], "title": it["title"], "description": (it["description"] or "")[:300], "presenter": it["presenter"], "recommended_motion": it["recommended_motion"]}
                     for it in items
                 ],
             },
@@ -414,13 +414,13 @@ def _list_backlog_todos(call: ToolCall) -> ToolResult:
             "ok": True,
             "todos": [
                 {
-                    "id": r[0],
-                    "title": r[1],
-                    "description": (r[2] or "")[:250],
-                    "target_body": r[3],
-                    "target_date": r[4].isoformat() if r[4] else None,
-                    "status": r[5],
-                    "assigned_to": r[6],
+                    "id": r["id"],
+                    "title": r["title"],
+                    "description": (r["description"] or "")[:250],
+                    "target_body": r["target_body"],
+                    "target_date": r["target_date"].isoformat() if r["target_date"] else None,
+                    "status": r["todo_status"],
+                    "assigned_to": r["assigned_to"],
                 }
                 for r in rows
             ],
@@ -450,7 +450,7 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
         if err:
             return {"ok": False, "error": err}, None
         keys = [
-            r[0]
+            r["object_key"]
             for r in conn.execute(
                 "SELECT object_key FROM agenda_documents WHERE agenda_item_id = %s AND object_key <> '' FOR UPDATE",
                 (item_id,),
@@ -466,7 +466,7 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
         helpers.touch_agenda(conn, ag_id)
         if keys:
             still_referenced = {
-                r[0]
+                r["object_key"]
                 for r in conn.execute(
                     "SELECT object_key FROM agenda_documents WHERE object_key = ANY(%s)",
                     (keys,),
@@ -478,14 +478,14 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
             "agenda.item_deleted",
             "agenda_items",
             str(item_id),
-            f"Deleted item '{row[0]}' from agenda #{ag_id} via AI assistant",
+            f"Deleted item '{row['title']}' from agenda #{ag_id} via AI assistant",
             conn=conn,
         )
     if keys:
         schema.remove_storage_objects(keys)
     return (
         {"ok": True, "agenda_id": ag_id, "deleted_item_id": item_id},
-        {"tool": "delete_agenda_item", "summary": f"Deleted item '{row[0]}' from agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
+        {"tool": "delete_agenda_item", "summary": f"Deleted item '{row['title']}' from agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
     )
 
 
@@ -532,7 +532,7 @@ def _merge_agenda_items(call: ToolCall) -> ToolResult:
     helpers.touch_agenda(conn, ag_id)
     return (
         {"ok": True, "agenda_id": ag_id, "kept_item_id": keep_id, "removed_item_id": rem_id, "title": new_title},
-        {"tool": name, "summary": f"Merged '{rem_row[1]}' into '{new_title}' on agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
+        {"tool": name, "summary": f"Merged '{rem_row['title']}' into '{new_title}' on agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
     )
 
 
@@ -566,8 +566,8 @@ def _update_todo(call: ToolCall) -> ToolResult:
     if not row:
         return {"ok": False, "error": f"Backlog todo #{tid} not found"}, None
     return (
-        {"ok": True, "todo_id": row[0], "title": row[1], "todo_status": row[2]},
-        {"tool": name, "summary": f"Updated todo '{row[1]}' ({row[2]})", "route": "/app/backlog"},
+        {"ok": True, "todo_id": row["id"], "title": row["title"], "todo_status": row["todo_status"]},
+        {"tool": name, "summary": f"Updated todo '{row['title']}' ({row['todo_status']})", "route": "/app/backlog"},
     )
 
 
@@ -594,7 +594,7 @@ def _list_council_submissions(call: ToolCall) -> ToolResult:
         tuple(params),
     ).fetchall()
     return (
-        {"ok": True, "submissions": [{"id": r[0], "title": r[1], "section": r[2], "submitted_by": r[3], "status": r[4], "target_date": r[5].isoformat() if r[5] else None, "description": (r[6] or "")[:500]} for r in rows]},
+        {"ok": True, "submissions": [{"id": r["id"], "title": r["title"], "section": r["section"], "submitted_by": r["submitted_username"], "status": r["status"], "target_date": r["target_date"].isoformat() if r["target_date"] else None, "description": (r["description"] or "")[:500]} for r in rows]},
         None,
     )
 
@@ -619,7 +619,7 @@ def _propose_agenda_item(call: ToolCall) -> ToolResult:
     if existing:
         return {
             "ok": False,
-            "error": f"You already have a pending proposal titled '{title}' (submission_id={existing[0]}). Use update_council_submission to change it.",
+            "error": f"You already have a pending proposal titled '{title}' (submission_id={existing['id']}). Use update_council_submission to change it.",
         }, None
     actor_uid = db_user_id(user)
     row = conn.execute(
@@ -629,7 +629,7 @@ def _propose_agenda_item(call: ToolCall) -> ToolResult:
         (actor_uid, username, title, desc, sec, motion, fiscal, tdate, tnote),
     ).fetchone()
     return (
-        {"ok": True, "submission_id": row[0], "title": title, "status": "pending"},
+        {"ok": True, "submission_id": row["id"], "title": title, "status": "pending"},
         {"tool": name, "summary": f"Submitted agenda proposal '{title}'", "route": "/app/council"},
     )
 
@@ -643,9 +643,9 @@ def _update_council_submission(call: ToolCall) -> ToolResult:
     ).fetchone()
     if not sub:
         return {"ok": False, "error": f"Submission #{sid} not found"}, None
-    if not ("agendas.manage" in (user.get("permissions") or []) or "*" in (user.get("permissions") or []) or user.get("role") == "admin") and sub[1] != user.get("id"):
+    if not ("agendas.manage" in (user.get("permissions") or []) or "*" in (user.get("permissions") or []) or user.get("role") == "admin") and sub["submitted_by"] != user.get("id"):
         return {"ok": False, "error": "You may only edit your own submissions"}, None
-    if sub[2] != "pending":
+    if sub["status"] != "pending":
         return {"ok": False, "error": "Only pending submissions can be edited"}, None
     sets: list[sql.Composable] = []
     vals: list = []
@@ -667,7 +667,7 @@ def _update_council_submission(call: ToolCall) -> ToolResult:
         sql.SQL("UPDATE council_submissions SET {} WHERE id = %s").format(sql.SQL(", ").join(sets)),
         tuple(vals),
     )
-    new_title = str(args.get("title") or sub[3]).strip()
+    new_title = str(args.get("title") or sub["title"]).strip()
     return (
         {"ok": True, "submission_id": sid, "title": new_title, "status": "pending"},
         {"tool": name, "summary": f"Updated agenda proposal '{new_title}'", "route": "/app/council"},

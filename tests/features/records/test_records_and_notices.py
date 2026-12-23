@@ -30,6 +30,8 @@ from app import records
 from fastapi import HTTPException
 from pydantic import ValidationError
 
+from tests.support.rows import row
+
 
 def _viewer(api_app):
     """A user who may view internal records but not manage them."""
@@ -507,10 +509,7 @@ class RecordsAndNoticesTests(unittest.TestCase):
 
         now = datetime.now(UTC)
         conn = _FakeConn([[]])  # repository_files query
-        rows = [(
-            1, "REC-1", "Resolution", "Overflow Row", "", "", "2026-12-31",
-            999999999, "active", "", "", False, "admin", now, now, False,
-        )]
+        rows = [row(id=1, doc_number="REC-1", category="Resolution", title="Overflow Row", counterparty="", effective_date="", expiration_date="2026-12-31", renewal_notice_days=999999999, status="active", tags="", notes="", is_public=False, created_by="admin", created_at=now, updated_at=now, auto_unpublish_on_expire=False)]
         out = records._hydrate_records(conn, rows)
         self.assertEqual(len(out), 1)
         self.assertEqual(out[0]["expiry_flag"], "")

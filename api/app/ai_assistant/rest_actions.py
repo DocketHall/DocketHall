@@ -32,6 +32,7 @@ from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..db import pool
 from ..registry import is_module_enabled
+from ..rows import Row
 from ..city_calendar.spots import refuse_if_sold_by_spot
 from .tool_helpers import find_cms_record, format_blog_body
 from ..permits.status_changes import apply_permit_status_change, notify_permit_status_change
@@ -119,7 +120,7 @@ def _id_by_number(table: str, column: str, number: str, label: str) -> int:
         ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail=f"{label} {number} not found")
-    return row[0]
+    return row["id"]
 
 
 def require_new_title(table: str, title: str, kind: str, update_tool: str, *, has_slug: bool) -> None:
@@ -131,7 +132,7 @@ def require_new_title(table: str, title: str, kind: str, update_tool: str, *, ha
     if found:
         raise HTTPException(
             status_code=409,
-            detail=f"A {kind} titled '{found[1]}' already exists (ID {found[0]}). Use {update_tool} to change or publish it.",
+            detail=f"A {kind} titled '{found['title']}' already exists (ID {found['id']}). Use {update_tool} to change or publish it.",
         )
 
 
@@ -142,10 +143,10 @@ def _require_cms_record(table: str, rec_id, title: str, kind: str, list_tool: st
         raise HTTPException(
             status_code=404, detail=f"{kind} not found. Use {list_tool} to find its ID or exact title."
         )
-    return found[0]
+    return found["id"]
 
 
-def _find_permit(pnum: str) -> tuple[int, str] | None:
+def _find_permit(pnum: str) -> Row | None:
     with pool.connection() as conn:
         return conn.execute(
             "SELECT id, permit_number FROM permits WHERE UPPER(permit_number) = UPPER(%s)", (pnum,)
@@ -161,7 +162,7 @@ def _update_permit_status(args: dict, user: dict) -> tuple[dict, dict | None]:
     with pool.connection() as conn, conn.transaction():
         change = apply_permit_status_change(
             conn,
-            permit[0],
+            permit["id"],
             str(args.get("status") or "").strip().lower(),
             user,
             review_notes=str(args.get("notes") or "").strip() or None,
@@ -188,7 +189,7 @@ def _add_permit_fee(args: dict, user: dict) -> tuple[dict, dict | None]:
     if not permit:
         return {"ok": False, "error": f"Permit {pnum} not found"}, None
     add_fee_entry(
-        permit[0],
+        permit["id"],
         FeeEntryIn(
             entry_type=etype,
             description=str(args["description"]),
@@ -199,8 +200,8 @@ def _add_permit_fee(args: dict, user: dict) -> tuple[dict, dict | None]:
         user,
     )
     return (
-        {"ok": True, "permit_id": permit[0], "permit_number": permit[1], "amount_cents": int(round(amount * 100))},
-        {"summary": f"Added ${amount:.2f} {etype} to {permit[1]}", "route": "/app/permits-review"},
+        {"ok": True, "permit_id": permit["id"], "permit_number": permit["permit_number"], "amount_cents": int(round(amount * 100))},
+        {"summary": f"Added ${amount:.2f} {etype} to {permit['permit_number']}", "route": "/app/permits-review"},
     )
 
 
@@ -223,7 +224,7 @@ def _assign_todo_to_agenda(args: dict, user: dict) -> tuple[dict, dict | None]:
     section = str(args.get("section_name") or "").strip() or "New Business"
     with pool.connection() as conn, conn.transaction():
         item_id = assign_backlog_item_to_agenda(conn, int(args["todo_id"]), agenda_id, user, section=section)
-        title = conn.execute("SELECT title FROM agenda_items WHERE id = %s", (item_id,)).fetchone()[0]
+        title = conn.execute("SELECT title FROM agenda_items WHERE id = %s", (item_id,)).fetchone()["title"]
     return (
         {"ok": True, "item_id": item_id, "agenda_id": agenda_id, "title": title},
         {"summary": f"Assigned '{title}' to agenda #{agenda_id}", "route": f"/app/agendas/{agenda_id}"},
@@ -269,7 +270,7 @@ def _update_code_section(args: dict, user: dict) -> tuple[dict, dict | None]:
             return {"ok": False, "error": "Code section not found"}, None
         if len(matches) > 1:
             return {"ok": False, "error": f"Multiple code sections match '{number}'; specify section_id"}, None
-        section_id = matches[0][0]
+        section_id = matches[0]["id"]
     fields = {
         k: args[k] for k in ("title", "body", "summary", "ordinance_ref", "is_published") if args.get(k) is not None
     }
@@ -303,39 +304,39 @@ def _update_foia_request(args: dict, user: dict) -> tuple[dict, dict | None]:
         ).fetchone()
     if not found:
         return {"ok": False, "error": f"FOIA request {number} not found"}, None
-    row = update_foia_request(found[0], FoiaRequestPatch(**fields), user)
+    row = update_foia_request(found["id"], FoiaRequestPatch(**fields), user)
     return (
         {"ok": True, "request_id": row["id"], "request_number": row["request_number"], "status": row["status"]},
         {"summary": f"Updated FOIA {row['request_number']} ({row['status']})", "route": "/app/records-repo"},
     )
 
 
-def find_permit_choice(args: dict) -> tuple[tuple[int, str], tuple[int, str]]:
+def find_permit_choice(args: dict) -> tuple[Row, Row]:
     """The active permit type and use named in the arguments. A near match is never guessed."""
     type_name, use_name = _text(args, "permit_type_name"), _text(args, "permit_use_name")
     with pool.connection() as conn:
         types = conn.execute("SELECT id, name FROM permit_types WHERE is_active = TRUE ORDER BY sort_order, id").fetchall()
-        ptype = next((t for t in types if t[1].strip().lower() == type_name.lower()), None)
+        ptype = next((t for t in types if t["name"].strip().lower() == type_name.lower()), None)
         if not ptype:
             raise HTTPException(
                 status_code=400,
-                detail=f"Permit type '{type_name}' not found. Available types: {', '.join(t[1] for t in types) or 'none'}",
+                detail=f"Permit type '{type_name}' not found. Available types: {', '.join(t['name'] for t in types) or 'none'}",
             )
-        refuse_if_sold_by_spot(conn, ptype[0])
+        refuse_if_sold_by_spot(conn, ptype["id"])
         uses = conn.execute(
             "SELECT id, name FROM permit_uses WHERE permit_type_id = %s AND is_active = TRUE ORDER BY sort_order, id",
-            (ptype[0],),
+            (ptype["id"],),
         ).fetchall()
-    puse = next((u for u in uses if u[1].strip().lower() == use_name.lower()), None)
+    puse = next((u for u in uses if u["name"].strip().lower() == use_name.lower()), None)
     if not puse and not use_name and len(uses) == 1:
         puse = uses[0]
     if not puse:
         problem = f"Permit use '{use_name}' not found" if use_name else "A permit use is required"
         raise HTTPException(
             status_code=400,
-            detail=f"{problem}. Available uses for {ptype[1]}: {', '.join(u[1] for u in uses) or 'none'}",
+            detail=f"{problem}. Available uses for {ptype['name']}: {', '.join(u['name'] for u in uses) or 'none'}",
         )
-    return (ptype[0], ptype[1]), (puse[0], puse[1])
+    return ptype, puse
 
 
 def _create_permit(args: dict, user: dict) -> tuple[dict, dict | None]:
@@ -344,8 +345,8 @@ def _create_permit(args: dict, user: dict) -> tuple[dict, dict | None]:
     accepted = args.get("accepted_terms") is True
     permit = create_permit(
         PermitCreateIn(
-            permit_type_id=ptype[0],
-            permit_use_id=puse[0],
+            permit_type_id=ptype["id"],
+            permit_use_id=puse["id"],
             applicant_name=_text(args, "applicant_name"),
             applicant_email=_text(args, "applicant_email"),
             applicant_phone=_text(args, "applicant_phone"),
@@ -359,17 +360,17 @@ def _create_permit(args: dict, user: dict) -> tuple[dict, dict | None]:
     )
     number = permit["permit_number"]
     summary = (
-        f"Submitted {ptype[1]} ({number})"
+        f"Submitted {ptype['name']} ({number})"
         if accepted
-        else f"Saved draft {ptype[1]} ({number}). Open it in My Permits to accept the terms and submit it"
+        else f"Saved draft {ptype['name']} ({number}). Open it in My Permits to accept the terms and submit it"
     )
     return (
         {
             "ok": True,
             "permit_id": permit["id"],
             "permit_number": number,
-            "permit_type": ptype[1],
-            "permit_use": puse[1],
+            "permit_type": ptype["name"],
+            "permit_use": puse["name"],
             "status": permit["status"],
         },
         {"summary": summary, "route": "/app/permits-review" if accepted else "/app/my-permits"},
@@ -383,7 +384,7 @@ def _schedule_inspection(args: dict, user: dict) -> tuple[dict, dict | None]:
         return {"ok": False, "error": f"Permit '{pnum}' not found"}, None
     itype, when = _text(args, "inspection_type", "Site Inspection"), _iso_date(args, "scheduled_date")
     updated = add_inspection(
-        permit[0],
+        permit["id"],
         InspectionIn(
             inspection_type=itype,
             scheduled_date=when,
@@ -395,8 +396,8 @@ def _schedule_inspection(args: dict, user: dict) -> tuple[dict, dict | None]:
     )
     inspection_id = max((i["id"] for i in updated.get("inspections") or []), default=None)
     return (
-        {"ok": True, "inspection_id": inspection_id, "permit_number": permit[1], "inspection_type": itype, "scheduled_date": when},
-        {"summary": f"Scheduled {itype} on {permit[1]}" + (f" for {when}" if when else ""), "route": "/app/field-inspector"},
+        {"ok": True, "inspection_id": inspection_id, "permit_number": permit["permit_number"], "inspection_type": itype, "scheduled_date": when},
+        {"summary": f"Scheduled {itype} on {permit['permit_number']}" + (f" for {when}" if when else ""), "route": "/app/field-inspector"},
     )
 
 
@@ -418,11 +419,11 @@ def _update_inspection(args: dict, user: dict) -> tuple[dict, dict | None]:
         ).fetchone()
     if not found:
         return {"ok": False, "error": f"Inspection #{insp_id} not found"}, None
-    update_inspection(found[0], insp_id, InspectionPatch(**fields), None, user)
-    result = fields.get("result", found[2])
+    update_inspection(found["permit_id"], insp_id, InspectionPatch(**fields), None, user)
+    result = fields.get("result", found["result"])
     return (
-        {"ok": True, "inspection_id": insp_id, "inspection_type": found[1], "result": result},
-        {"summary": f"Updated inspection #{insp_id} ({found[1]}: {result})", "route": "/app/field-inspector"},
+        {"ok": True, "inspection_id": insp_id, "inspection_type": found["inspection_type"], "result": result},
+        {"summary": f"Updated inspection #{insp_id} ({found['inspection_type']}: {result})", "route": "/app/field-inspector"},
     )
 
 
@@ -432,10 +433,10 @@ def _send_permit_message(args: dict, user: dict) -> tuple[dict, dict | None]:
     if not permit:
         return {"ok": False, "error": f"Permit {pnum} not found"}, None
     internal = bool(args.get("is_internal"))
-    post_permit_message(permit[0], PermitMessageIn(body=_text(args, "body"), is_internal=internal), None, user)
+    post_permit_message(permit["id"], PermitMessageIn(body=_text(args, "body"), is_internal=internal), None, user)
     return (
-        {"ok": True, "permit_id": permit[0], "permit_number": permit[1], "is_internal": internal},
-        {"summary": f"Posted {'internal note' if internal else 'message'} on permit {permit[1]}", "route": "/app/permits-review"},
+        {"ok": True, "permit_id": permit["id"], "permit_number": permit["permit_number"], "is_internal": internal},
+        {"summary": f"Posted {'internal note' if internal else 'message'} on permit {permit['permit_number']}", "route": "/app/permits-review"},
     )
 
 
@@ -740,7 +741,7 @@ def _create_blog_post(args: dict, user: dict) -> tuple[dict, dict | None]:
             ).fetchone()
     row = create_post(
         PostIn(
-            category_id=category[0],
+            category_id=category["id"],
             title=title,
             lead_in=_text(args, "summary"),
             body=format_blog_body(_text(args, "body")),
@@ -776,7 +777,7 @@ def _update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
         found = conn.execute("SELECT id, bill_type FROM municipal_bills WHERE reference_number = %s", (ref,)).fetchone()
     if not found:
         return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
-    module = {"utility": "utilities", "citation": "citations"}.get(found[1])
+    module = {"utility": "utilities", "citation": "citations"}.get(found["bill_type"])
     if module and not is_module_enabled(module):
         return {"ok": False, "error": f"The '{module}' module is currently disabled."}, None
     fields = _sent(args, "amount_due", "dispute_status", "notes")
@@ -786,10 +787,10 @@ def _update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
         fields["due_date"] = _iso_date(args, "due_date")
     if not fields:
         return {"ok": False, "error": "No fields provided to update"}, None
-    update_bill(found[0], BillPatchIn(**fields), user)
+    update_bill(found["id"], BillPatchIn(**fields), user)
     return (
-        {"ok": True, "bill_id": found[0], "reference_number": ref},
-        {"summary": f"Updated {ref}", "route": f"/app/{bill_ledger_route(found[1])}"},
+        {"ok": True, "bill_id": found["id"], "reference_number": ref},
+        {"summary": f"Updated {ref}", "route": f"/app/{bill_ledger_route(found['bill_type'])}"},
     )
 
 

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from psycopg import sql
 
+from ..rows import Row
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
 from .. import audit, registry
@@ -83,14 +84,14 @@ def _list_users(call: ToolCall) -> ToolResult:
         (lim,),
     ).fetchall()
     return (
-        {"ok": True, "users": [{"id": r[0], "username": r[1], "role": r[2], "email": r[3], "is_active": r[4]} for r in rows]},
+        {"ok": True, "users": [{"id": r["id"], "username": r["username"], "role": r["role"], "email": r["email"], "is_active": r["is_active"]} for r in rows]},
         None,
     )
 
 
-def _role_change_refusal(conn, user: dict, target: tuple, new_role: str | None, new_active: bool | None) -> str | None:
+def _role_change_refusal(conn, user: dict, target: Row, new_role: str | None, new_active: bool | None) -> str | None:
     """Why this change to a locked account row is refused, or None. Locks the active administrators when it matters."""
-    target_id, _, cur_role, _ = target
+    target_id, cur_role = target["id"], target["role"]
     valid_roles = ("council_member", "admin_staff", "non_admin_staff", "applicant", "read_only")
     if new_role is not None and new_role not in valid_roles:
         return f"Invalid role '{new_role}'. Must be one of: {', '.join(valid_roles)}"
@@ -103,7 +104,7 @@ def _role_change_refusal(conn, user: dict, target: tuple, new_role: str | None, 
             active_admins = conn.execute(
                 "SELECT id FROM users WHERE role = 'admin' AND is_active = TRUE ORDER BY id FOR UPDATE"
             ).fetchall()
-            if not any(r[0] != target_id for r in active_admins):
+            if not any(r["id"] != target_id for r in active_admins):
                 return "Cannot disable the last active administrator"
     return None
 
@@ -133,7 +134,7 @@ def _update_user_role(call: ToolCall) -> ToolResult:
     ).fetchone()
     if not target:
         return {"ok": False, "error": f"User '{uname}' not found"}, None
-    target_id, _, cur_role, _ = target
+    target_id, cur_role = target["id"], target["role"]
     new_role = str(args["role"]).strip() if args.get("role") else None
     new_active = bool(args["is_active"]) if args.get("is_active") is not None else None
     refusal = _role_change_refusal(conn, user, target, new_role, new_active)
@@ -158,13 +159,13 @@ def _update_user_role(call: ToolCall) -> ToolResult:
         username,
         "user.update",
         "users",
-        row[0],
-        f"Updated user '{row[1]}' (role={row[2]}, is_active={row[3]}) via AI assistant",
+        row["id"],
+        f"Updated user '{row['username']}' (role={row['role']}, is_active={row['is_active']}) via AI assistant",
         conn=conn,
     )
     return (
-        {"ok": True, "user_id": row[0], "username": row[1], "role": row[2], "is_active": row[3]},
-        {"tool": name, "summary": f"Updated user '{row[1]}' ({row[2]})", "route": "/app/users"},
+        {"ok": True, "user_id": row["id"], "username": row["username"], "role": row["role"], "is_active": row["is_active"]},
+        {"tool": name, "summary": f"Updated user '{row['username']}' ({row['role']})", "route": "/app/users"},
     )
 
 
@@ -183,7 +184,7 @@ def _list_audit_log(call: ToolCall) -> ToolResult:
             (lim,),
         ).fetchall()
     return (
-        {"ok": True, "audit_log": [{"id": r[0], "actor": r[1], "action": r[2], "target_type": r[3], "summary": wrap_untrusted(r[4]), "created_at": r[5].isoformat() if r[5] else None} for r in rows]},
+        {"ok": True, "audit_log": [{"id": r["id"], "actor": r["actor_username"], "action": r["action"], "target_type": r["target_type"], "summary": wrap_untrusted(r["summary"]), "created_at": r["created_at"].isoformat() if r["created_at"] else None} for r in rows]},
         None,
     )
 

@@ -371,7 +371,10 @@ def _backfill_uploaded_pdf_text() -> None:
             return
         client = document_storage()
         bucket = document_bucket()
-        for ag_id, p_key, p_txt, m_key, m_txt in rows:
+        for r in rows:
+            ag_id = r["id"]
+            p_key, p_txt = r["uploaded_packet_key"], r["uploaded_packet_text"]
+            m_key, m_txt = r["uploaded_minutes_key"], r["uploaded_minutes_text"]
             updates: dict[str, str] = {}
             for key, cur_txt, col in (
                 (p_key, p_txt, "uploaded_packet_text"),
@@ -558,11 +561,11 @@ def bootstrap() -> None:
                     "VALUES (%s, %s, %s, %s, TRUE)",
                     (name, kind, desc, body_tpl),
                 )
-            elif existing_tpl[1]:
+            elif existing_tpl["is_system"]:
                 conn.execute(
                     "UPDATE document_templates SET doc_kind = %s, description = %s, body_template = %s "
                     "WHERE id = %s",
-                    (kind, desc, body_tpl, existing_tpl[0]),
+                    (kind, desc, body_tpl, existing_tpl["id"]),
                 )
 
         doc_tpl_cnt = conn.execute("SELECT COUNT(*) FROM document_templates").fetchone()[0]

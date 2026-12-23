@@ -50,14 +50,15 @@ def _search_city_code(call: ToolCall) -> ToolResult:
         where_sql = (sql.SQL("WHERE ") + pub_code_clause + sql.SQL(" ")) if pub_code_clause else sql.SQL("")
         rows = conn.execute(
             sql.SQL(
-                "SELECT s.section_number, s.title, s.body, c.title, p.section_number, p.title "
+                "SELECT s.section_number, s.title, s.body, c.title AS chapter, "
+                "p.section_number AS parent_number, p.title AS parent_title "
                 "FROM code_sections s "
                 "LEFT JOIN code_chapters c ON c.id = s.chapter_id "
                 "LEFT JOIN code_sections p ON p.id = s.parent_id "
                 "{}ORDER BY s.sort_order ASC, s.id ASC LIMIT 10"
             ).format(where_sql)
         ).fetchall()
-        index_rows = [(r[0], r[1], r[3]) for r in rows]
+        index_rows = rows
     else:
         # Score title/section matches higher than body-only matches; ignore hyphens (e.g. nonconforming vs non-conforming)
         score_parts: list[sql.Composable] = []
@@ -89,7 +90,8 @@ def _search_city_code(call: ToolCall) -> ToolResult:
         full_where = sql.SQL("({}) AND {}").format(where_expr, pub_code_clause) if pub_code_clause else where_expr
         rows = conn.execute(
             sql.SQL(
-                "SELECT s.section_number, s.title, s.body, c.title, p.section_number, p.title, ({}) AS score "
+                "SELECT s.section_number, s.title, s.body, c.title AS chapter, "
+                "p.section_number AS parent_number, p.title AS parent_title, ({}) AS score "
                 "FROM code_sections s "
                 "LEFT JOIN code_chapters c ON c.id = s.chapter_id "
                 "LEFT JOIN code_sections p ON p.id = s.parent_id "
@@ -100,7 +102,7 @@ def _search_city_code(call: ToolCall) -> ToolResult:
         ).fetchall()
         index_rows = conn.execute(
             sql.SQL(
-                "SELECT s.section_number, s.title, c.title "
+                "SELECT s.section_number, s.title, c.title AS chapter "
                 "FROM code_sections s "
                 "LEFT JOIN code_chapters c ON c.id = s.chapter_id "
                 "WHERE {} "
@@ -110,12 +112,12 @@ def _search_city_code(call: ToolCall) -> ToolResult:
         ).fetchall()
     sections = []
     for r in rows:
-        body_txt = (r[2] or "").strip()
-        parent_label = f"{r[4]} {r[5]}".strip() if (r[4] or r[5]) else ""
+        body_txt = (r["body"] or "").strip()
+        parent_label = f"{r['parent_number']} {r['parent_title']}".strip() if (r["parent_number"] or r["parent_title"]) else ""
         sections.append({
-            "section_number": r[0],
-            "title": r[1],
-            "chapter": r[3] or "",
+            "section_number": r["section_number"],
+            "title": r["title"],
+            "chapter": r["chapter"] or "",
             "parent": parent_label,
             "body": body_txt[:4500],
             "truncated": len(body_txt) > 4500,
@@ -125,7 +127,7 @@ def _search_city_code(call: ToolCall) -> ToolResult:
             "ok": True,
             "sections": sections,
             "matching_index": [
-                {"section_number": ir[0], "title": ir[1], "chapter": ir[2] or ""}
+                {"section_number": ir["section_number"], "title": ir["title"], "chapter": ir["chapter"] or ""}
                 for ir in index_rows
             ],
         },
@@ -142,7 +144,8 @@ def _get_city_code_section(call: ToolCall) -> ToolResult:
         else f" AND s.is_published = TRUE AND COALESCE(c.is_published, TRUE) = TRUE AND {_PUBLISHED_ANCESTORS_SQL}"
     )
     row = conn.execute(
-        "SELECT s.section_number, s.title, s.body, c.title, p.section_number, p.title "
+        "SELECT s.section_number, s.title, s.body, c.title AS chapter, "
+        "p.section_number AS parent_number, p.title AS parent_title "
         "FROM code_sections s "
         "LEFT JOIN code_chapters c ON c.id = s.chapter_id "
         "LEFT JOIN code_sections p ON p.id = s.parent_id "
@@ -151,7 +154,8 @@ def _get_city_code_section(call: ToolCall) -> ToolResult:
     ).fetchone()
     if not row:
         row = conn.execute(
-            "SELECT s.section_number, s.title, s.body, c.title, p.section_number, p.title "
+            "SELECT s.section_number, s.title, s.body, c.title AS chapter, "
+            "p.section_number AS parent_number, p.title AS parent_title "
             "FROM code_sections s "
             "LEFT JOIN code_chapters c ON c.id = s.chapter_id "
             "LEFT JOIN code_sections p ON p.id = s.parent_id "
@@ -160,14 +164,14 @@ def _get_city_code_section(call: ToolCall) -> ToolResult:
         ).fetchone()
     if not row:
         return ({"ok": False, "error": f"Code section '{sec}' not found"}, None)
-    body_txt = (row[2] or "").strip()
-    parent_label = f"{row[4]} {row[5]}".strip() if (row[4] or row[5]) else ""
+    body_txt = (row["body"] or "").strip()
+    parent_label = f"{row['parent_number']} {row['parent_title']}".strip() if (row["parent_number"] or row["parent_title"]) else ""
     return (
         {
             "ok": True,
-            "section_number": row[0],
-            "title": row[1],
-            "chapter": row[3] or "",
+            "section_number": row["section_number"],
+            "title": row["title"],
+            "chapter": row["chapter"] or "",
             "parent": parent_label,
             "body": body_txt[:16000],
             "truncated": len(body_txt) > 16000,

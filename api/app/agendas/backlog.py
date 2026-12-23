@@ -31,6 +31,7 @@ from ..auth.config import require_not_demo_mode
 from ..audit import record_audit
 from ..civic_time import city_today
 from ..db import pool
+from ..rows import Row
 from ..storage import safe_inline_media_type, staged_object
 from ..tenancy import tenant_object_key
 from .items import copy_sources_in_storage, fetch_copy_sources, insert_copied_item
@@ -68,7 +69,7 @@ def _load_backlog(conn) -> list[dict]:
         "SELECT i.id, i.position, i.title, i.description, i.section, i.presenter, "
         "       i.recommended_motion, i.fiscal_impact, i.revision_status, "
         "       i.target_body, i.target_date, i.todo_status, i.assigned_to, "
-        "       i.recurrence, i.recurrence_month, i.source_agenda_id, a.title, "
+        "       i.recurrence, i.recurrence_month, i.source_agenda_id, a.title AS source_agenda_title, "
         "       i.source_item_id, i.completed_at, i.created_at, i.folder "
         "FROM agenda_items i "
         "LEFT JOIN agendas a ON a.id = i.source_agenda_id "
@@ -76,7 +77,7 @@ def _load_backlog(conn) -> list[dict]:
         "ORDER BY CASE WHEN i.todo_status = 'done' THEN 1 ELSE 0 END, "
         "         i.target_date ASC NULLS LAST, i.position, i.id"
     ).fetchall()
-    item_ids = [r[0] for r in item_rows]
+    item_ids = [r["id"] for r in item_rows]
     docs_by_item: dict[int, list[dict]] = {iid: [] for iid in item_ids}
     if item_ids:
         doc_rows = conn.execute(
@@ -85,42 +86,42 @@ def _load_backlog(conn) -> list[dict]:
             (item_ids,),
         ).fetchall()
         for dr in doc_rows:
-            docs_by_item[dr[1]].append({
-                "id": dr[0],
-                "position": dr[2],
-                "title": dr[3],
-                "filename": dr[4],
-                "content_type": dr[5],
-                "doc_type": doc_type_label(dr[4]),
-                "size_bytes": dr[6],
-                "sha256": dr[7],
-                "object_key": dr[8],
-                "created_at": dr[9].isoformat() if dr[9] else None,
+            docs_by_item[dr["agenda_item_id"]].append({
+                "id": dr["id"],
+                "position": dr["position"],
+                "title": dr["title"],
+                "filename": dr["filename"],
+                "content_type": dr["content_type"],
+                "doc_type": doc_type_label(dr["filename"]),
+                "size_bytes": dr["size_bytes"],
+                "sha256": dr["sha256"],
+                "object_key": dr["object_key"],
+                "created_at": dr["created_at"].isoformat() if dr["created_at"] else None,
             })
     return [
         {
-            "id": it[0],
-            "position": it[1],
-            "title": it[2],
-            "description": it[3],
-            "section": it[4],
-            "presenter": it[5],
-            "recommended_motion": it[6],
-            "fiscal_impact": it[7],
-            "revision_status": it[8],
-            "target_body": it[9],
-            "target_date": it[10].isoformat() if it[10] else None,
-            "todo_status": it[11],
-            "assigned_to": it[12],
-            "recurrence": it[13],
-            "recurrence_month": it[14],
-            "source_agenda_id": it[15],
-            "source_agenda_title": it[16] or "",
-            "source_item_id": it[17],
-            "completed_at": it[18].isoformat() if it[18] else None,
-            "created_at": it[19].isoformat() if it[19] else None,
-            "folder": it[20] or "",
-            "documents": docs_by_item[it[0]],
+            "id": it["id"],
+            "position": it["position"],
+            "title": it["title"],
+            "description": it["description"],
+            "section": it["section"],
+            "presenter": it["presenter"],
+            "recommended_motion": it["recommended_motion"],
+            "fiscal_impact": it["fiscal_impact"],
+            "revision_status": it["revision_status"],
+            "target_body": it["target_body"],
+            "target_date": it["target_date"].isoformat() if it["target_date"] else None,
+            "todo_status": it["todo_status"],
+            "assigned_to": it["assigned_to"],
+            "recurrence": it["recurrence"],
+            "recurrence_month": it["recurrence_month"],
+            "source_agenda_id": it["source_agenda_id"],
+            "source_agenda_title": it["source_agenda_title"] or "",
+            "source_item_id": it["source_item_id"],
+            "completed_at": it["completed_at"].isoformat() if it["completed_at"] else None,
+            "created_at": it["created_at"].isoformat() if it["created_at"] else None,
+            "folder": it["folder"] or "",
+            "documents": docs_by_item[it["id"]],
         }
         for it in item_rows
     ]
@@ -141,17 +142,17 @@ def backlog_for_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):  # no
         ).fetchone()
         if not ag:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        ag_body = ag[1] or ""
-        ag_date: date = ag[2] or city_today(conn)
+        ag_body = ag["body"] or ""
+        ag_date: date = ag["meeting_date"] or city_today(conn)
         linked_ids = {
-            r[0]
+            r["backlog_item_id"]
             for r in conn.execute(
                 "SELECT backlog_item_id FROM backlog_agenda_links WHERE agenda_id = %s",
                 (agenda_id,),
             ).fetchall()
         }
         is_first_in_month = False
-        if ag[2]:
+        if ag["meeting_date"]:
             month_start = date(ag_date.year, ag_date.month, 1)
             month_end = add_months(month_start, 1)
             earlier = conn.execute(
@@ -179,7 +180,7 @@ def backlog_for_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):  # no
                 matching.append(it)
             elif rec == "first_agenda_month":
                 rm = it["recurrence_month"]
-                if rm and ag[2] and ag_date.month == rm and is_first_in_month:
+                if rm and ag["meeting_date"] and ag_date.month == rm and is_first_in_month:
                     matching.append(it)
             elif it["target_date"] and date.fromisoformat(it["target_date"]) <= ag_date:
                 matching.append(it)
@@ -252,7 +253,8 @@ def update_backlog_item(item_id: int, body: BacklogItemPatch, _: dict = Depends(
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Backlog item not found")
-        cur_due, cur_rec, cur_month, cur_status = cur
+        cur_due, cur_rec = cur["target_date"], cur["recurrence"]
+        cur_month, cur_status = cur["recurrence_month"], cur["todo_status"]
         next_rec = body.recurrence if body.recurrence is not None else cur_rec
         next_month = body.recurrence_month if body.recurrence_month is not None else cur_month
         if next_rec != "first_agenda_month":
@@ -325,7 +327,7 @@ def delete_backlog_item(item_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting backlog items")
     with pool.connection() as conn:
         keys = [
-            r[0]
+            r["object_key"]
             for r in conn.execute(
                 "SELECT object_key FROM agenda_documents WHERE agenda_item_id = %s",
                 (item_id,),
@@ -342,7 +344,7 @@ def delete_backlog_item(item_id: int, user: dict = Depends(get_staff_user)):
             "agenda.backlog_item_deleted",
             "agenda_items",
             item_id,
-            f"Deleted backlog item '{row[1]}'",
+            f"Deleted backlog item '{row['title']}'",
             conn=conn,
         )
         items = _load_backlog(conn)
@@ -429,15 +431,15 @@ def delete_backlog_document(item_id: int, doc_id: int, user: dict = Depends(get_
             "agenda.backlog_document_deleted",
             "agenda_documents",
             doc_id,
-            f"Deleted backlog document '{row[1] or row[2]}' from item #{item_id}",
+            f"Deleted backlog document '{row['title'] or row['filename']}' from item #{item_id}",
             conn=conn,
         )
         items = _load_backlog(conn)
         still_referenced = bool(
-            row[0] and conn.execute("SELECT 1 FROM agenda_documents WHERE object_key = %s LIMIT 1", (row[0],)).fetchone()
+            row["object_key"] and conn.execute("SELECT 1 FROM agenda_documents WHERE object_key = %s LIMIT 1", (row["object_key"],)).fetchone()
         )
     if not still_referenced:
-        remove_storage_objects([row[0]])
+        remove_storage_objects([row["object_key"]])
     return items
 
 
@@ -453,7 +455,7 @@ def download_backlog_document(doc_id: int, _: dict = Depends(get_staff_user)):
         ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Document not found")
-    filename, content_type, object_key = row
+    filename, content_type, object_key = row["filename"], row["content_type"], row["object_key"]
     try:
         obj = document_storage().get_object(document_bucket(), object_key)
     except Exception as exc:
@@ -496,7 +498,7 @@ def _place_backlog_item(
     *,
     copy: bool,
     section: str,
-    prepared: list[tuple[tuple, list[tuple]]] | None,
+    prepared: list[tuple[Row, list[dict]]] | None,
 ) -> int:
     """Move or copy a backlog item onto an agenda. `prepared` holds the storage copies a copy needs."""
     item = conn.execute(
@@ -506,7 +508,8 @@ def _place_backlog_item(
     ).fetchone()
     if not item:
         raise HTTPException(status_code=404, detail="Backlog item not found")
-    title, recurrence, due, recurrence_month = item
+    title, recurrence = item["title"], item["recurrence"]
+    due, recurrence_month = item["target_date"], item["recurrence_month"]
     require_agenda_not_finalized(conn, target_agenda_id, "Target agenda not found")
     require_minutes_editable(conn, target_agenda_id, user)
     locked = conn.execute(
@@ -515,9 +518,9 @@ def _place_backlog_item(
     ).fetchone()
     if not locked:
         raise HTTPException(status_code=404, detail="Backlog item not found")
-    if (copy or locked[0] != "none") and prepared is None:
+    if (copy or locked["recurrence"] != "none") and prepared is None:
         raise HTTPException(status_code=409, detail="Backlog item changed concurrently; please retry")
-    own_section = conn.execute("SELECT section FROM agenda_items WHERE id = %s", (item_id,)).fetchone()[0]
+    own_section = conn.execute("SELECT section FROM agenda_items WHERE id = %s", (item_id,)).fetchone()["section"]
     next_pos = next_item_position(conn, target_agenda_id, section or own_section)
     if prepared is not None:
         src, new_docs = prepared[0]
@@ -530,7 +533,7 @@ def _place_backlog_item(
         if recurrence in ("monthly", "quarterly", "yearly", "first_agenda_month"):
             meeting_date = conn.execute(
                 "SELECT meeting_date FROM agendas WHERE id = %s", (target_agenda_id,)
-            ).fetchone()[0]
+            ).fetchone()["meeting_date"]
             conn.execute(
                 "UPDATE agenda_items SET target_date = %s WHERE id = %s",
                 (advance_due_date(meeting_date or due, recurrence, recurrence_month, city_today(conn)), item_id),
@@ -549,7 +552,7 @@ def _place_backlog_item(
     return placed_id
 
 
-def _backlog_copy_sources(conn, item_id: int, copy: bool) -> list[tuple[tuple, list[tuple]]] | None:
+def _backlog_copy_sources(conn, item_id: int, copy: bool) -> list[tuple[Row, list[Row]]] | None:
     """Return what must be copied to assign the item, or None if the item itself moves."""
     item = conn.execute(
         "SELECT recurrence FROM agenda_items WHERE id = %s AND agenda_id IS NULL",
@@ -558,7 +561,7 @@ def _backlog_copy_sources(conn, item_id: int, copy: bool) -> list[tuple[tuple, l
     if not item:
         raise HTTPException(status_code=404, detail="Backlog item not found")
     # A recurring todo stays in the backlog; the agenda receives an instance of it.
-    return fetch_copy_sources(conn, [item_id]) if copy or item[0] != "none" else None
+    return fetch_copy_sources(conn, [item_id]) if copy or item["recurrence"] != "none" else None
 
 
 def assign_backlog_item_to_agenda(

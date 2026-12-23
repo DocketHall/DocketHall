@@ -41,6 +41,7 @@ from PIL import Image, ImageDraw, ImageFont
 from pypdf import PdfWriter
 from reportlab.pdfgen import canvas
 
+from tests.support.rows import row
 from tests.support.paths import REPO
 
 
@@ -415,9 +416,9 @@ class RemediationTests(unittest.TestCase):
                 executed_sql.append(s)
                 res = MagicMock()
                 if "FROM repository_files" in s:
-                    res.fetchall.return_value = [(7, "records/file.pdf", "Record PDF", "file.pdf")]
+                    res.fetchall.return_value = [row(id=7, object_key="records/file.pdf", label="Record PDF", filename="file.pdf")]
                 else:
-                    res.fetchall.return_value = [(1, "agendas/doc.pdf", "Agenda Doc", "doc.pdf")]
+                    res.fetchall.return_value = [row(id=1, object_key="agendas/doc.pdf", label="Agenda Doc", filename="doc.pdf")]
                 return res
 
         def _only_records(mod_id: str) -> bool:

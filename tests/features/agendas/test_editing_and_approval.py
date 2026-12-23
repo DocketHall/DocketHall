@@ -27,6 +27,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from tests.support.rows import row
 from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.paths import REPO
 
@@ -486,17 +487,17 @@ class EditingAndApprovalTests(unittest.TestCase):
                 res = MagicMock()
                 if "SELECT status, finalized_at FROM agendas" in s:
                     # Agenda 1 is in custom finalized category 'Adopted Packet'; Agenda 2 is Drafts
-                    res.fetchone.return_value = ("Adopted Packet", None) if params[0] == 1 else ("Drafts", None)
+                    res.fetchone.return_value = row(status="Adopted Packet", finalized_at=None) if params[0] == 1 else row(status="Drafts", finalized_at=None)
                 elif "SELECT id, title, status, finalized_at FROM agendas" in s:
-                    res.fetchone.return_value = (1, "Council Meeting", "Adopted Packet", None)
+                    res.fetchone.return_value = row(id=1, title="Council Meeting", status="Adopted Packet", finalized_at=None)
                 elif "SELECT categories FROM agenda_preferences" in s:
-                    res.fetchone.return_value = (custom_cats,)
+                    res.fetchone.return_value = row(categories=custom_cats)
                 elif "SELECT title FROM agenda_items" in s:
-                    res.fetchone.return_value = ("Budget Item",)
+                    res.fetchone.return_value = row(title="Budget Item")
                 elif "SELECT title FROM agendas" in s:
-                    res.fetchone.return_value = ("Next Meeting",)
+                    res.fetchone.return_value = row(title="Next Meeting")
                 elif "SELECT body FROM agendas" in s:
-                    res.fetchone.return_value = ("City Council",)
+                    res.fetchone.return_value = row(body="City Council")
                 return res
 
         conn = _FinalizedAgendaConn()

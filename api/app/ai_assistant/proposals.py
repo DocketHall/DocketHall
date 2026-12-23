@@ -128,7 +128,7 @@ def _load_update_target(conn, name: str, args: dict) -> tuple[Any, str, bool] | 
         )
         if not found:
             return None
-        value = found[0]
+        value = found["id"]
     elif value is None:
         column = {"update_code_section": "section_number", "update_directory_entry": "name", "update_form": "slug"}.get(name)
         value = str(args.get({"name": "name_match"}.get(column or "", column or "")) or "").strip()
@@ -138,14 +138,14 @@ def _load_update_target(conn, name: str, args: dict) -> tuple[Any, str, bool] | 
     else:
         value = int(value)
     rows = conn.execute(
-        sql.SQL("SELECT id, {}, {} FROM {} WHERE {} LIMIT 2").format(
+        sql.SQL("SELECT id, {} AS title, {} AS visible FROM {} WHERE {} LIMIT 2").format(
             sql.Identifier(title_col), sql.Identifier(visible_col), sql.Identifier(table), where
         ),
         (value,),
     ).fetchall()
     if len(rows) > 1:
         raise HTTPException(status_code=409, detail=f"More than one record matches '{value}'; use {id_arg}")
-    return (rows[0][0], str(rows[0][1]), bool(rows[0][2])) if rows else None
+    return (rows[0]["id"], str(rows[0]["title"]), bool(rows[0]["visible"])) if rows else None
 
 
 def _fixed_visibility(name: str, args: dict) -> str:
@@ -177,19 +177,19 @@ def resolve_action(name: str, args: dict | None, *, planned_facilities: frozense
     record, visibility = "", _fixed_visibility(name, out)
     if name == "create_permit":
         ptype, puse = rest_actions.find_permit_choice(out)
-        out.update(permit_type_name=ptype[1], permit_use_name=puse[1])
+        out.update(permit_type_name=ptype["name"], permit_use_name=puse["name"])
     elif name == "create_facility_reservation":
         wanted = str(out.get("facility_name") or "").strip()
         with pool.connection() as conn:
             facility = find_active_facility(conn, wanted)
             available = [
-                r[0]
+                r["name"]
                 for r in conn.execute(
                     "SELECT name FROM reservable_facilities WHERE is_active = TRUE ORDER BY sort_order, id"
                 ).fetchall()
             ]
         if facility:
-            out["facility_name"] = facility[1]
+            out["facility_name"] = facility["name"]
         elif wanted.lower() not in planned_facilities:
             raise HTTPException(
                 status_code=404,

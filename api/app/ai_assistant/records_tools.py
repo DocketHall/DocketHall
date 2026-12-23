@@ -76,7 +76,7 @@ def read_record_file_tool(args: dict, user: dict) -> tuple[dict, None]:
         ).fetchone()
     if not frow:
         return ({"ok": False, "error": f"File id {fid} not found"}, None)
-    return _read_record_file_from_storage(fid, frow[0], frow[1] or "", frow[2])
+    return _read_record_file_from_storage(fid, frow["filename"], frow["content_type"] or "", frow["object_key"])
 
 
 def _search_records(call: ToolCall) -> ToolResult:
@@ -126,18 +126,18 @@ def _search_records(call: ToolCall) -> ToolResult:
     for r in rows:
         files = conn.execute(
             "SELECT id, filename, content_type, size_bytes FROM repository_files WHERE document_id = %s ORDER BY id ASC",
-            (r[0],),
+            (r["id"],),
         ).fetchall()
         records.append({
-            "id": r[0],
-            "doc_number": r[1],
-            "category": r[2],
-            "title": wrap_untrusted(r[3]),
-            "notes": "" if pub_only else wrap_untrusted((r[4] or "")[:500]),
-            "tags": r[5] or "",
-            "is_public": r[6],
+            "id": r["id"],
+            "doc_number": r["doc_number"],
+            "category": r["category"],
+            "title": wrap_untrusted(r["title"]),
+            "notes": "" if pub_only else wrap_untrusted((r["notes"] or "")[:500]),
+            "tags": r["tags"] or "",
+            "is_public": r["is_public"],
             "files": [
-                {"file_id": f[0], "filename": f[1], "content_type": f[2], "size_bytes": f[3]}
+                {"file_id": f["id"], "filename": f["filename"], "content_type": f["content_type"], "size_bytes": f["size_bytes"]}
                 for f in files
             ],
         })
@@ -160,7 +160,7 @@ def _list_foia_requests(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "foia_requests": [
-                {"request_number": r[0], "requester_name": wrap_untrusted(r[1]), "subject": wrap_untrusted(r[2]), "department": r[3], "status": r[4], "due_date": r[5], "assigned_to": r[6]}
+                {"request_number": r["request_number"], "requester_name": wrap_untrusted(r["requester_name"]), "subject": wrap_untrusted(r["subject"]), "department": r["department"], "status": r["status"], "due_date": r["due_date"], "assigned_to": r["assigned_to"]}
                 for r in rows
             ],
         },
@@ -187,20 +187,20 @@ def _archive_item_to_records(call: ToolCall) -> ToolResult:
     ).fetchone()
     if not it:
         return {"ok": False, "error": f"Item #{item_id} not found on agenda #{ag_id}"}, None
-    is_finalized = bool(it[2] is not None or str(it[3] or "").lower().startswith("finalized"))
+    is_finalized = bool(it["finalized_at"] is not None or str(it["status"] or "").lower().startswith("finalized"))
     if is_public and not is_finalized:
         return {"ok": False, "error": "Cannot publish an unfinalized draft agenda item publicly; finalize the agenda first or set is_public=false."}, None
     year = city_today(conn).year
     tmp_doc_num = f"REC-{year}-TMP-{secrets.token_hex(4).upper()}"
     row = conn.execute(
         "INSERT INTO repository_documents (doc_number, category, title, notes, is_public, created_by) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
-        (tmp_doc_num, cat, it[0], it[1] or "", is_public, username),
+        (tmp_doc_num, cat, it["title"], it["description"] or "", is_public, username),
     ).fetchone()
-    dnum = f"REC-{year}-{row[0]:04d}"
-    conn.execute("UPDATE repository_documents SET doc_number = %s WHERE id = %s", (dnum, row[0]))
+    dnum = f"REC-{year}-{row['id']:04d}"
+    conn.execute("UPDATE repository_documents SET doc_number = %s WHERE id = %s", (dnum, row["id"]))
     return (
-        {"ok": True, "doc_id": row[0], "doc_number": dnum, "title": it[0], "is_public": is_public},
-        {"tool": name, "summary": f"Archived '{it[0]}' to Records ({dnum})", "route": "/app/records-repo"},
+        {"ok": True, "doc_id": row["id"], "doc_number": dnum, "title": it["title"], "is_public": is_public},
+        {"tool": name, "summary": f"Archived '{it['title']}' to Records ({dnum})", "route": "/app/records-repo"},
     )
 
 

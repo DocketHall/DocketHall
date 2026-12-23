@@ -52,7 +52,7 @@ def _create_calendar_event(call: ToolCall) -> ToolResult:
         "created_by": username,
     })
     return (
-        {"ok": True, "event_id": row[0], "title": title, "event_date": ev_date.isoformat()},
+        {"ok": True, "event_id": row["id"], "title": title, "event_date": ev_date.isoformat()},
         {"tool": name, "summary": f"Created calendar event: {title} ({ev_date.isoformat()})", "route": "/app/calendar-manage"},
     )
 
@@ -84,7 +84,7 @@ def _list_calendar_events(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "events": [
-                {"id": r[0], "title": r[1], "event_date": r[2].isoformat() if r[2] else None, "start_time": r[3], "location": r[4], "category": r[5], "description": (r[6] or "")[:200]}
+                {"id": r["id"], "title": r["title"], "event_date": r["event_date"].isoformat() if r["event_date"] else None, "start_time": r["start_time"], "location": r["location"], "category": r["category"], "description": (r["description"] or "")[:200]}
                 for r in rows
             ],
         },
@@ -109,18 +109,18 @@ def _list_facility_reservations(call: ToolCall) -> ToolResult:
             "ok": True,
             "reservations": [
                 {
-                    "id": r[10],
-                    "reservation_number": r[0],
-                    "contact_verified": r[11],
-                    "facility_name": r[1],
-                    "event_date": r[2].isoformat() if r[2] else None,
-                    "start_time": r[3],
-                    "end_time": r[4],
-                    "event_title": wrap_untrusted(r[5]),
-                    "requester_name": wrap_untrusted(r[6]),
-                    "status": r[7],
-                    "payment_status": r[8],
-                    "fee_amount": r[9],
+                    "id": r["id"],
+                    "reservation_number": r["reservation_number"],
+                    "contact_verified": r["contact_verified"],
+                    "facility_name": r["facility_name"],
+                    "event_date": r["event_date"].isoformat() if r["event_date"] else None,
+                    "start_time": r["start_time"],
+                    "end_time": r["end_time"],
+                    "event_title": wrap_untrusted(r["event_title"]),
+                    "requester_name": wrap_untrusted(r["requester_name"]),
+                    "status": r["status"],
+                    "payment_status": r["payment_status"],
+                    "fee_amount": r["fee_amount"],
                 }
                 for r in rows
             ],
@@ -140,12 +140,12 @@ def _list_facilities(call: ToolCall) -> ToolResult:
             "ok": True,
             "facilities": [
                 {
-                    "id": r[0],
-                    "name": r[1],
-                    "description": (r[2] or "")[:200],
-                    "daily_fee": r[3],
-                    "hourly_fee": r[4],
-                    "capacity": r[5],
+                    "id": r["id"],
+                    "name": r["name"],
+                    "description": (r["description"] or "")[:200],
+                    "daily_fee": r["daily_fee"],
+                    "hourly_fee": r["hourly_fee"],
+                    "capacity": r["capacity"],
                 }
                 for r in rows
             ],
@@ -172,7 +172,7 @@ def _create_facility(call: ToolCall) -> ToolResult:
     if existing:
         return {
             "ok": False,
-            "error": f"A facility named '{existing[1]}' already exists. Change it, or make it active again, in Calendar Settings.",
+            "error": f"A facility named '{existing['name']}' already exists. Change it, or make it active again, in Calendar Settings.",
         }, None
     row = conn.execute(
         "INSERT INTO reservable_facilities (name, description, daily_fee, hourly_fee, capacity, is_active) "
@@ -180,7 +180,7 @@ def _create_facility(call: ToolCall) -> ToolResult:
         (fac_name, desc, dfee, hfee, cap),
     ).fetchone()
     return (
-        {"ok": True, "facility_id": row[0], "name": fac_name},
+        {"ok": True, "facility_id": row["id"], "name": fac_name},
         {"tool": name, "summary": f"Created reservable facility '{fac_name}'", "route": "/app/preferences-calendar"},
     )
 
@@ -211,8 +211,8 @@ def _create_facility_reservation(call: ToolCall) -> ToolResult:
     st_min = 0
     en_min = 0
     if rental_mode == "hourly":
-        if not (fac[3] or "").strip():
-            return {"ok": False, "error": f"{fac[1]} is only available for full-day rentals."}, None
+        if not (fac["hourly_fee"] or "").strip():
+            return {"ok": False, "error": f"{fac['name']} is only available for full-day rentals."}, None
         if not st_time or not en_time:
             return {"ok": False, "error": "Both start_time and end_time (HH:MM) are required for hourly rentals."}, None
         try:
@@ -224,14 +224,14 @@ def _create_facility_reservation(call: ToolCall) -> ToolResult:
             return {"ok": False, "error": "End time must be after start time."}, None
         st_time = f"{st_min // 60:02d}:{st_min % 60:02d}"
         en_time = f"{en_min // 60:02d}:{en_min % 60:02d}"
-    conn.execute("SELECT id FROM reservable_facilities WHERE id = %s FOR UPDATE", (fac[0],))
+    conn.execute("SELECT id FROM reservable_facilities WHERE id = %s FOR UPDATE", (fac["id"],))
     conflict = find_reservation_conflict(
-        conn, fac[0], ev_date, rental_mode, st_time, en_time, include_pending=True
+        conn, fac["id"], ev_date, rental_mode, st_time, en_time, include_pending=True
     )
     if conflict:
-        return {"ok": False, "error": f"Cannot reserve: {fac[1]} {conflict[1]}"}, None
-    deposit = (fac[4] if len(fac) > 4 else "") or ""
-    fee_amt = compute_reservation_fee(rental_mode, st_min, en_min, fac[2] or "", fac[3] or "", deposit)
+        return {"ok": False, "error": f"Cannot reserve: {fac['name']} {conflict[1]}"}, None
+    deposit = fac["deposit_amount"] or ""
+    fee_amt = compute_reservation_fee(rental_mode, st_min, en_min, fac["daily_fee"] or "", fac["hourly_fee"] or "", deposit)
     year = city_today(conn).year
     temp_num = f"RES-{year}-{secrets.token_hex(6).upper()}"
     row = conn.execute(
@@ -239,14 +239,14 @@ def _create_facility_reservation(call: ToolCall) -> ToolResult:
         "(reservation_number, facility_id, facility_name, event_date, event_title, requester_name, "
         "requester_email, requester_phone, notes, fee_amount, rental_mode, start_time, end_time, status) "
         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending') RETURNING id",
-        (temp_num, fac[0], fac[1], ev_date, ev_title, req_name, req_email, req_phone, notes, fee_amt, rental_mode, st_time, en_time),
+        (temp_num, fac["id"], fac["name"], ev_date, ev_title, req_name, req_email, req_phone, notes, fee_amt, rental_mode, st_time, en_time),
     ).fetchone()
-    rid = row[0]
+    rid = row["id"]
     rnum = f"RES-{year}-{rid:04d}-{secrets.token_hex(4).upper()}"
     conn.execute("UPDATE facility_reservations SET reservation_number = %s WHERE id = %s", (rnum, rid))
     return (
-        {"ok": True, "reservation_id": rid, "reservation_number": rnum, "facility_name": fac[1], "event_date": ev_date.isoformat(), "status": "pending"},
-        {"tool": name, "summary": f"Created reservation request {rnum} for {fac[1]} on {ev_date.isoformat()}", "route": "/app/calendar-manage"},
+        {"ok": True, "reservation_id": rid, "reservation_number": rnum, "facility_name": fac["name"], "event_date": ev_date.isoformat(), "status": "pending"},
+        {"tool": name, "summary": f"Created reservation request {rnum} for {fac['name']} on {ev_date.isoformat()}", "route": "/app/calendar-manage"},
     )
 
 
@@ -282,8 +282,8 @@ def _update_calendar_event(call: ToolCall) -> ToolResult:
     if not row:
         return {"ok": False, "error": f"Calendar event #{eid} not found"}, None
     return (
-        {"ok": True, "event_id": row[0], "title": row[1], "event_date": row[2].isoformat()},
-        {"tool": name, "summary": f"Updated calendar event '{row[1]}'", "route": "/app/calendar-manage"},
+        {"ok": True, "event_id": row["id"], "title": row["title"], "event_date": row["event_date"].isoformat()},
+        {"tool": name, "summary": f"Updated calendar event '{row['title']}'", "route": "/app/calendar-manage"},
     )
 
 

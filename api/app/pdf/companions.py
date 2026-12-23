@@ -33,6 +33,7 @@ from psycopg.errors import UndefinedTable
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from ..rows import Row
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
@@ -235,7 +236,9 @@ def _confirm_unhashed_companions() -> None:
             "SELECT id, source_type, source_id, source_object_key FROM accessible_html_companions "
             "WHERE source_sha256 = '' AND status IN ('approved', 'draft') ORDER BY id"
         ).fetchall()
-        for comp_id, source_type, source_id, recorded_key in rows:
+        for r in rows:
+            comp_id, source_type = r["id"], r["source_type"]
+            source_id, recorded_key = r["source_id"], r["source_object_key"]
             digest = ""
             try:
                 with conn.transaction():
@@ -383,11 +386,11 @@ def _get_pdf_settings_row(conn) -> dict[str, Any]:
             "compliance_date": _DEFAULT_COMPLIANCE_DATE.isoformat(),
         }
     return {
-        "publish_policy": row[0] if row[0] in _VALID_POLICIES else "strict",
-        "remediation_sla_days": int(row[1] or 5),
-        "updated_by": row[2] or "",
-        "updated_at": row[3].isoformat() if row[3] else None,
-        "compliance_date": (row[4] if len(row) > 4 and row[4] else _DEFAULT_COMPLIANCE_DATE).isoformat(),
+        "publish_policy": row["publish_policy"] if row["publish_policy"] in _VALID_POLICIES else "strict",
+        "remediation_sla_days": int(row["remediation_sla_days"] or 5),
+        "updated_by": row["updated_by"] or "",
+        "updated_at": row["updated_at"].isoformat() if row["updated_at"] else None,
+        "compliance_date": (row["compliance_date"] if len(row) > 4 and row["compliance_date"] else _DEFAULT_COMPLIANCE_DATE).isoformat(),
     }
 
 
@@ -412,13 +415,13 @@ def check_pdf_publish_policy(
             "SELECT status, source_sha256 FROM accessible_html_companions WHERE source_type = %s AND source_id = %s",
             (source_type, source_id),
         ).fetchone()
-        if comp and comp[0] == "approved" and comp[1] == source_sha256:
+        if comp and comp["status"] == "approved" and comp["source_sha256"] == source_sha256:
             return {"allowed": True, "policy": policy, "reason": "companion_approved"}
         triage = conn.execute(
             "SELECT triage_status, exempt_reason, source_sha256 FROM pdf_triage_status WHERE source_type = %s AND source_id = %s",
             (source_type, source_id),
         ).fetchone()
-        if triage and triage[0] == "archived_exempt" and (triage[1] or "").strip() and triage[2] == source_sha256:
+        if triage and triage["triage_status"] == "archived_exempt" and (triage["exempt_reason"] or "").strip() and triage["source_sha256"] == source_sha256:
             return {"allowed": True, "policy": policy, "reason": "archived_exempt"}
     clean_override = (override_reason if isinstance(override_reason, str) else "").strip()
     if user.get("role") == "admin" and len(clean_override) >= 5:
@@ -547,19 +550,20 @@ def public_file_states(conn, source_type: str, source_ids: list[int]) -> dict[in
     out: dict[int, dict[str, Any]] = {sid: {"web_page_url": "", "web_only": False, "archived": False} for sid in source_ids}
     if not source_ids:
         return out
-    for sid, publication in conn.execute(
+    for r in conn.execute(
         "SELECT source_id, publication FROM accessible_html_companions "
         "WHERE source_type = %s AND status = 'approved' AND source_id = ANY(%s)",
         (source_type, source_ids),
     ).fetchall():
+        sid, publication = r["source_id"], r["publication"]
         out[sid]["web_page_url"] = f"/api/pdf/public/companions/{source_type}/{sid}?format=html"
         out[sid]["web_only"] = publication == "web_only" and source_type in _WEB_ONLY_TYPES
-    for (sid,) in conn.execute(
+    for r in conn.execute(
         "SELECT source_id FROM pdf_triage_status WHERE source_type = %s AND source_id = ANY(%s) "
         "AND triage_status = 'archived_exempt' AND exemption_type <> ''",
         (source_type, source_ids),
     ).fetchall():
-        out[sid]["archived"] = True
+        out[r["source_id"]]["archived"] = True
     return out
 
 
@@ -580,32 +584,32 @@ def _validate_source_type(source_type: str) -> str:
     return st
 
 
-def _row_to_companion(row: tuple) -> dict[str, Any]:
+def _row_to_companion(row: Row) -> dict[str, Any]:
     return {
-        "id": row[0],
-        "source_type": row[1],
-        "source_id": row[2],
-        "source_object_key": row[3],
-        "source_sha256": row[4],
-        "source_page_count": row[5],
-        "title": row[6],
-        "language": row[7],
-        "html_content": row[8],
-        "plain_text": row[9],
-        "generation_method": row[10],
-        "used_ocr": bool(row[11]),
-        "ai_model": row[12],
-        "review_notes": list(row[13]) if isinstance(row[13], list) else [],
-        "status": row[14],
-        "reviewed_by": row[15],
-        "reviewed_at": row[16].isoformat() if row[16] else None,
-        "published_at": row[17].isoformat() if row[17] else None,
-        "created_by": row[18],
-        "created_at": row[19].isoformat() if row[19] else None,
-        "updated_at": row[20].isoformat() if row[20] else None,
-        "publication": row[21],
-        "keep_pdf_reason": row[22],
-        "gaps": list(row[23]) if isinstance(row[23], list) else [],
+        "id": row["id"],
+        "source_type": row["source_type"],
+        "source_id": row["source_id"],
+        "source_object_key": row["source_object_key"],
+        "source_sha256": row["source_sha256"],
+        "source_page_count": row["source_page_count"],
+        "title": row["title"],
+        "language": row["language"],
+        "html_content": row["html_content"],
+        "plain_text": row["plain_text"],
+        "generation_method": row["generation_method"],
+        "used_ocr": bool(row["used_ocr"]),
+        "ai_model": row["ai_model"],
+        "review_notes": list(row["review_notes"]) if isinstance(row["review_notes"], list) else [],
+        "status": row["status"],
+        "reviewed_by": row["reviewed_by"],
+        "reviewed_at": row["reviewed_at"].isoformat() if row["reviewed_at"] else None,
+        "published_at": row["published_at"].isoformat() if row["published_at"] else None,
+        "created_by": row["created_by"],
+        "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+        "updated_at": row["updated_at"].isoformat() if row["updated_at"] else None,
+        "publication": row["publication"],
+        "keep_pdf_reason": row["keep_pdf_reason"],
+        "gaps": list(row["gaps"]) if isinstance(row["gaps"], list) else [],
     }
 
 
@@ -823,7 +827,7 @@ def approve_companion(  # noqa: C901, PLR0912
         ).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Accessible HTML companion not found")
-        if not unchanged or existing[1] != source_hash:
+        if not unchanged or existing["source_sha256"] != source_hash:
             conn.execute(
                 "UPDATE accessible_html_companions SET status = 'stale', updated_at = now() "
                 "WHERE source_type = %s AND source_id = %s AND status IN ('approved', 'draft')",
@@ -831,12 +835,12 @@ def approve_companion(  # noqa: C901, PLR0912
             )
             conn.commit()
             raise HTTPException(status_code=409, detail=_SOURCE_CHANGED)
-        if body.expected_updated_at and body.expected_updated_at != existing[2].isoformat():
+        if body.expected_updated_at and body.expected_updated_at != existing["updated_at"].isoformat():
             raise HTTPException(
                 status_code=409,
                 detail="Someone saved a newer version while you were reviewing. Open it again and review the new text.",
             )
-        open_gaps = [g for g in (existing[3] or []) if g.get("id") not in set(body.resolved_gaps)]
+        open_gaps = [g for g in (existing["gaps"] or []) if g.get("id") not in set(body.resolved_gaps)]
         if open_gaps:
             raise HTTPException(
                 status_code=400,
@@ -845,15 +849,15 @@ def approve_companion(  # noqa: C901, PLR0912
                 + (f" (and {len(open_gaps) - 5} more)" if len(open_gaps) > 5 else ""),
             )
         tables = _TableHeaderCheck()
-        tables.feed(existing[4] or "")
+        tables.feed(existing["html_content"] or "")
         if tables.missing:
             raise HTTPException(
                 status_code=400,
                 detail=f"{tables.missing} table(s) in the web version have no header cells. Change the header cells to <th> and save.",
             )
-        if existing[3]:
-            checklist_notes.append(f"Confirmed {len(existing[3])} item(s) that did not convert were handled")
-        merged_notes = list(existing[0]) if isinstance(existing[0], list) else []
+        if existing["gaps"]:
+            checklist_notes.append(f"Confirmed {len(existing['gaps'])} item(s) that did not convert were handled")
+        merged_notes = list(existing["review_notes"]) if isinstance(existing["review_notes"], list) else []
         merged_notes.extend(checklist_notes)
         merged_notes = merged_notes[-50:]
         row = conn.execute(
@@ -946,13 +950,13 @@ def upsert_pdf_triage(
         f"Set PDF triage status for {st} #{source_id} to {triage_status}" + (f" ({reason[:120]})" if reason else ""),
     )
     return {
-        "source_type": row[0],
-        "source_id": row[1],
-        "triage_status": row[2],
-        "exempt_reason": row[3],
-        "source_sha256": row[4],
-        "updated_by": row[5],
-        "updated_at": row[6].isoformat() if row[6] else None,
+        "source_type": row["source_type"],
+        "source_id": row["source_id"],
+        "triage_status": row["triage_status"],
+        "exempt_reason": row["exempt_reason"],
+        "source_sha256": row["source_sha256"],
+        "updated_by": row["updated_by"],
+        "updated_at": row["updated_at"].isoformat() if row["updated_at"] else None,
         "exemption_type": exemption_type,
         "document_date": document_date.isoformat() if document_date else "",
         "conditions": confirmed,
@@ -1003,25 +1007,25 @@ class RemediationRequestUpdateIn(BaseModel):
     resolution_note: str = Field("", max_length=1000)
 
 
-def _row_to_req(r: tuple) -> dict[str, Any]:
+def _row_to_req(r: Row) -> dict[str, Any]:
     return {
-        "id": r[0],
-        "source_type": r[1],
-        "source_id": r[2],
-        "document_title": r[3],
-        "document_url": r[4],
-        "requester_name": r[5],
-        "requester_email": r[6],
-        "notes": r[7],
-        "status": r[8],
-        "sla_target_days": int(r[9] or 5),
-        "due_at": r[10].isoformat() if r[10] else None,
-        "resolution_note": r[11],
-        "resolved_by": r[12],
-        "resolved_at": r[13].isoformat() if r[13] else None,
-        "created_at": r[14].isoformat() if r[14] else None,
-        "updated_at": r[15].isoformat() if r[15] else None,
-        "requester_phone": r[16],
+        "id": r["id"],
+        "source_type": r["source_type"],
+        "source_id": r["source_id"],
+        "document_title": r["document_title"],
+        "document_url": r["document_url"],
+        "requester_name": r["requester_name"],
+        "requester_email": r["requester_email"],
+        "notes": r["notes"],
+        "status": r["status"],
+        "sla_target_days": int(r["sla_target_days"] or 5),
+        "due_at": r["due_at"].isoformat() if r["due_at"] else None,
+        "resolution_note": r["resolution_note"],
+        "resolved_by": r["resolved_by"],
+        "resolved_at": r["resolved_at"].isoformat() if r["resolved_at"] else None,
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
+        "requester_phone": r["requester_phone"],
     }
 
 
@@ -1094,14 +1098,14 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
             # Nothing the sender typed is repeated, so the form cannot be used to send someone else a message
             emailed = _send_request_email(
                 email,
-                f"We received your accessibility request #{row[0]}",
-                f"We received your request for an accessible version of a document. Request number: {row[0]}.\n\n"
+                f"We received your accessibility request #{row['id']}",
+                f"We received your request for an accessible version of a document. Request number: {row['id']}.\n\n"
                 f"We aim to answer by {due_text} ({sla_days} business days, Monday to Friday).\n\n"
                 f"Questions: {_contact_line(contact)}",
                 conn=conn,
             )
 
-    message = f"Accessibility request #{row[0]} received."
+    message = f"Accessibility request #{row['id']} received."
     if email or phone:
         message += f" We aim to answer by {due_text} ({sla_days} business day(s), Monday to Friday)."
     else:
@@ -1177,7 +1181,7 @@ def update_remediation_request(
             raise HTTPException(status_code=404, detail="Remediation request not found")
         result = _row_to_req(row)
         result["result_emailed"] = False
-        if is_done and previous and previous[0] != new_status and result["requester_email"]:
+        if is_done and previous and previous["status"] != new_status and result["requester_email"]:
             outcome = "is ready" if new_status == "fulfilled" else "could not be completed as requested"
             lines = [f"Your accessibility request #{request_id} for \"{result['document_title']}\" {outcome}."]
             if result["resolution_note"]:
@@ -1297,13 +1301,13 @@ def _is_parent_publicly_visible(conn, source_type: str, source_id: int) -> bool:
                 "JOIN agenda_items i ON i.id = d.agenda_item_id WHERE d.id = %s",
                 (source_id,),
             ).fetchone()
-            return bool(row and is_council_finalized(conn, int(row[0])))
+            return bool(row and is_council_finalized(conn, int(row["agenda_id"])))
         if source_type == "agenda_packet":
             return is_council_finalized(conn, source_id)
         if not is_council_finalized(conn, source_id):
             return False
         m_row = conn.execute("SELECT minutes_status FROM agendas WHERE id = %s", (source_id,)).fetchone()
-        return bool(m_row and (m_row[0] or "draft") == "approved")
+        return bool(m_row and (m_row["minutes_status"] or "draft") == "approved")
 
     if source_type == "notice":
         if not registry.is_module_enabled("communications") or not is_public_card_enabled("notices"):
@@ -1345,11 +1349,11 @@ def _is_parent_publicly_visible(conn, source_type: str, source_id: int) -> bool:
             "WHERE f.id = %s",
             (source_id,),
         ).fetchone()
-        if not row or not row[0]:
+        if not row or not row["is_public"]:
             return False
-        if row[1] and row[2]:
+        if row["auto_unpublish_on_expire"] and row["expiration_date"]:
             try:
-                if date.fromisoformat(str(row[2]).strip()) < city_today(conn):
+                if date.fromisoformat(str(row["expiration_date"]).strip()) < city_today(conn):
                     return False
             except ValueError:
                 return False
@@ -1627,7 +1631,9 @@ def public_document_archive(request: Request, output_format: str = Query("", ali
             "SELECT source_type, source_id, exemption_type, document_date FROM pdf_triage_status "
             "WHERE triage_status = 'archived_exempt' AND exemption_type <> '' ORDER BY document_date DESC NULLS LAST"
         ).fetchall()
-        for st, sid, kind, made in rows:
+        for r in rows:
+            st, sid = r["source_type"], r["source_id"]
+            kind, made = r["exemption_type"], r["document_date"]
             if not _is_parent_publicly_visible(conn, st, int(sid)):
                 continue
             try:
@@ -1696,7 +1702,9 @@ def list_public_companions(
             ).fetchall()
         visible_items: list[dict[str, Any]] = []
         updating: list[dict[str, Any]] = []
-        for st, sid, title, status, publication in rows:
+        for r in rows:
+            st, sid, title = r["source_type"], r["source_id"], r["title"]
+            status, publication = r["status"], r["publication"]
             if _is_parent_publicly_visible(conn, st, int(sid)):
                 item = {
                     "source_type": st,
@@ -1744,32 +1752,32 @@ def get_public_companion(
         raise HTTPException(status_code=404, detail="Approved accessible HTML companion not found")
     accept = (request.headers.get("accept") or "").lower()
     want_html = output_format.lower() == "html" or (output_format.lower() != "json" and "text/html" in accept)
-    if row[7] != "approved":
+    if row["status"] != "approved":
         if not want_html:
             raise HTTPException(status_code=404, detail="Accessible version being updated")
         return _plain_public_page(
             "Accessible version being updated",
             f"<p>The document changed, so its accessible version is being checked again.</p>"
             f"<p>If you need it now, contact {html.escape(_contact_line(contact))}.</p>",
-            language=row[1],
+            language=row["language"],
         )
-    is_archived_exempt = bool(triage_row and triage_row[0] == "archived_exempt")
+    is_archived_exempt = bool(triage_row and triage_row["triage_status"] == "archived_exempt")
     payload = {
         "source_type": st,
         "source_id": source_id,
-        "title": row[0],
-        "language": row[1],
-        "html_content": row[2],
-        "source_page_count": row[3],
-        "used_ocr": bool(row[4]),
-        "reviewed_at": row[5].isoformat() if row[5] else None,
-        "published_at": row[6].isoformat() if row[6] else None,
-        "publication": row[8],
+        "title": row["title"],
+        "language": row["language"],
+        "html_content": row["html_content"],
+        "source_page_count": row["source_page_count"],
+        "used_ocr": bool(row["used_ocr"]),
+        "reviewed_at": row["reviewed_at"].isoformat() if row["reviewed_at"] else None,
+        "published_at": row["published_at"].isoformat() if row["published_at"] else None,
+        "publication": row["publication"],
         "is_archived_exempt": is_archived_exempt,
         "archived_label": "Archived reference document" if is_archived_exempt else "",
     }
     if want_html:
-        reviewed_date = row[5].astimezone(tz).date().isoformat() if row[5] else None
+        reviewed_date = row["reviewed_at"].astimezone(tz).date().isoformat() if row["reviewed_at"] else None
         page = _render_companion_html_page({**payload, "reviewed_date": reviewed_date})
         return HTMLResponse(content=page, headers=_PUBLIC_PAGE_HEADERS)
     return payload
@@ -1787,7 +1795,9 @@ def stale_companion_items(cur) -> list[dict]:
         LIMIT 25
         """
     )
-    for st, sid, title, updated_at in cur.fetchall():
+    for r in cur.fetchall():
+        st, sid = r["source_type"], r["source_id"]
+        title, updated_at = r["title"], r["updated_at"]
         items.append({
             "key": f"pdf-stale-{st}-{sid}",
             "category": "accessibility",
@@ -1815,7 +1825,9 @@ def remediation_request_items(cur) -> list[dict]:
     )
     requests = cur.fetchall()
     tz = city_timezone(cur)
-    for req_id, doc_title, req_name, due_at, req_status, created_at in requests:
+    for r in requests:
+        req_id, doc_title, req_name = r["id"], r["document_title"], r["requester_name"]
+        due_at, req_status, created_at = r["due_at"], r["status"], r["created_at"]
         is_overdue = bool(due_at and due_at < datetime.now(UTC))
         who = f" from {req_name}" if (req_name or "").strip() else ""
         due_txt = f" (due {due_at.astimezone(tz).date().isoformat()})" if due_at else ""

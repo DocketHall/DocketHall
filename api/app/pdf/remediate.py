@@ -589,8 +589,8 @@ def _collect_audit_targets(conn, module_filter: str = "all", limit: int | None =
         (
             "agenda_document",
             "Agendas",
-            "SELECT d.id, d.object_key, COALESCE(NULLIF(d.title, ''), NULLIF(d.filename, ''), 'Agenda Document'), "
-            "COALESCE(d.filename, 'document.pdf') "
+            "SELECT d.id, d.object_key, COALESCE(NULLIF(d.title, ''), NULLIF(d.filename, ''), 'Agenda Document') AS label, "
+            "COALESCE(d.filename, 'document.pdf') AS filename "
             "FROM agenda_documents d "
             "WHERE d.object_key <> '' AND (LOWER(d.filename) LIKE '%.pdf' OR d.content_type = 'application/pdf') "
             "ORDER BY d.id DESC",
@@ -598,33 +598,33 @@ def _collect_audit_targets(conn, module_filter: str = "all", limit: int | None =
         (
             "agenda_packet",
             "Agendas",
-            "SELECT id, uploaded_packet_key, title || ' — Packet', 'packet.pdf' "
+            "SELECT id, uploaded_packet_key AS object_key, title || ' — Packet' AS label, 'packet.pdf' AS filename "
             "FROM agendas WHERE uploaded_packet_key <> '' ORDER BY id DESC",
         ),
         (
             "agenda_minutes",
             "Agendas",
-            "SELECT id, uploaded_minutes_key, title || ' — Minutes', 'minutes.pdf' "
+            "SELECT id, uploaded_minutes_key AS object_key, title || ' — Minutes' AS label, 'minutes.pdf' AS filename "
             "FROM agendas WHERE uploaded_minutes_key <> '' ORDER BY id DESC",
         ),
         (
             "notice",
             "City Notices",
-            "SELECT id, attachment_key, title, COALESCE(NULLIF(attachment_filename, ''), 'notice.pdf') "
+            "SELECT id, attachment_key AS object_key, title AS label, COALESCE(NULLIF(attachment_filename, ''), 'notice.pdf') AS filename "
             "FROM city_notices WHERE attachment_key <> '' "
             "AND LOWER(attachment_key) ~ '[.](pdf|docx?|xlsx?|pptx?)$' ORDER BY id DESC",
         ),
         (
             "codification",
             "City Code",
-            "SELECT id, object_key, '§' || section_number || ' — ' || title, "
-            "COALESCE(NULLIF(section_number, ''), 'code') || '.pdf' "
+            "SELECT id, object_key, '§' || section_number || ' — ' || title AS label, "
+            "COALESCE(NULLIF(section_number, ''), 'code') || '.pdf' AS filename "
             "FROM code_sections WHERE object_key <> '' ORDER BY id DESC",
         ),
         (
             "record",
             "Records",
-            "SELECT id, object_key, COALESCE(NULLIF(title, ''), filename), filename "
+            "SELECT id, object_key, COALESCE(NULLIF(title, ''), filename) AS label, filename "
             "FROM repository_files WHERE object_key <> '' AND LOWER(filename) ~ '[.](pdf|docx?|xlsx?|pptx?)$' "
             "ORDER BY id DESC",
         ),
@@ -643,7 +643,8 @@ def _collect_audit_targets(conn, module_filter: str = "all", limit: int | None =
         except UndefinedTable:
             logger.debug("Skipping unbootstrapped PDF audit query %s", source_type, exc_info=True)
             continue
-        for sid, key, label, fname in rows:
+        for r in rows:
+            sid, key, label, fname = r["id"], r["object_key"], r["label"], r["filename"]
             clean_key = (key or "").lstrip("/")
             if not clean_key:
                 continue
@@ -691,28 +692,32 @@ def is_key_in_current_tenant(object_key: str) -> bool:
 def resolve_single_target(conn, source_type: str, source_id: int) -> dict[str, Any]:
     queries = {
         "agenda_document": (
-            "SELECT d.object_key, COALESCE(NULLIF(d.title, ''), NULLIF(d.filename, ''), 'Agenda Document'), i.agenda_id "
+            "SELECT d.object_key, COALESCE(NULLIF(d.title, ''), NULLIF(d.filename, ''), 'Agenda Document') AS default_title, i.agenda_id "
             "FROM agenda_documents d LEFT JOIN agenda_items i ON i.id = d.agenda_item_id WHERE d.id = %s",
             "agenda_documents",
         ),
         "agenda_packet": (
-            "SELECT uploaded_packet_key, title || ' — Packet', id FROM agendas WHERE id = %s",
+            "SELECT uploaded_packet_key AS object_key, title || ' — Packet' AS default_title, id AS agenda_id "
+            "FROM agendas WHERE id = %s",
             None,
         ),
         "agenda_minutes": (
-            "SELECT uploaded_minutes_key, title || ' — Minutes', id FROM agendas WHERE id = %s",
+            "SELECT uploaded_minutes_key AS object_key, title || ' — Minutes' AS default_title, id AS agenda_id "
+            "FROM agendas WHERE id = %s",
             None,
         ),
         "notice": (
-            "SELECT attachment_key, title, NULL FROM city_notices WHERE id = %s",
+            "SELECT attachment_key AS object_key, title AS default_title, NULL AS agenda_id FROM city_notices WHERE id = %s",
             None,
         ),
         "codification": (
-            "SELECT object_key, '§' || section_number || ' — ' || title, NULL FROM code_sections WHERE id = %s",
+            "SELECT object_key, '§' || section_number || ' — ' || title AS default_title, NULL AS agenda_id "
+            "FROM code_sections WHERE id = %s",
             None,
         ),
         "record": (
-            "SELECT object_key, COALESCE(NULLIF(title, ''), filename), NULL FROM repository_files WHERE id = %s",
+            "SELECT object_key, COALESCE(NULLIF(title, ''), filename) AS default_title, NULL AS agenda_id "
+            "FROM repository_files WHERE id = %s",
             "repository_files",
         ),
     }
@@ -723,9 +728,14 @@ def resolve_single_target(conn, source_type: str, source_id: int) -> dict[str, A
     if mod_id and not is_module_enabled(mod_id):
         raise HTTPException(status_code=404, detail=f'Module "{mod_id}" is disabled')
     row = conn.execute(spec[0], (source_id,)).fetchone()
-    if not row or not row[0] or not is_key_in_current_tenant(row[0]):
+    if not row or not row["object_key"] or not is_key_in_current_tenant(row["object_key"]):
         raise HTTPException(status_code=404, detail="Stored PDF record not found")
-    return {"object_key": row[0].lstrip("/"), "default_title": row[1], "size_table": spec[1], "agenda_id": row[2]}
+    return {
+        "object_key": row["object_key"].lstrip("/"),
+        "default_title": row["default_title"],
+        "size_table": spec[1],
+        "agenda_id": row["agenda_id"],
+    }
 
 
 def _remaining(report: dict[str, Any]) -> list[str]:
@@ -868,7 +878,7 @@ def _finalized_target_keys(conn, targets: list[dict[str, Any]]) -> set[tuple[str
                 "JOIN agenda_items i ON i.id = d.agenda_item_id WHERE d.id = %s",
                 (sid,),
             ).fetchone()
-            if ag_row and ag_row[0] is not None and is_council_finalized(conn, int(ag_row[0])):
+            if ag_row and ag_row["agenda_id"] is not None and is_council_finalized(conn, int(ag_row["agenda_id"])):
                 finalized_keys.add((st, sid))
     return finalized_keys
 
@@ -878,22 +888,22 @@ def _load_audit_context(conn, *, module: str, status: str, triage: str, limit: i
     companion_map: dict[tuple[str, int], tuple[str, str, str | None]] = {}
     all_targets = _collect_audit_targets(conn, module_filter=module, limit=None)
     for r in conn.execute("SELECT source_type, source_id, triage_status, exempt_reason FROM pdf_triage_status").fetchall():
-        triage_map[(str(r[0]), int(r[1]))] = (str(r[2]), str(r[3] or ""))
+        triage_map[(str(r["source_type"]), int(r["source_id"]))] = (str(r["triage_status"]), str(r["exempt_reason"] or ""))
     for r in conn.execute("SELECT source_type, source_id, status, reviewed_by, reviewed_at FROM accessible_html_companions").fetchall():
-        companion_map[(str(r[0]), int(r[1]))] = (str(r[2]), str(r[3] or ""), r[4].isoformat() if r[4] else None)
+        companion_map[(str(r["source_type"]), int(r["source_id"]))] = (str(r["status"]), str(r["reviewed_by"] or ""), r["reviewed_at"].isoformat() if r["reviewed_at"] else None)
     req_row = conn.execute(
         "SELECT COUNT(*) FROM pdf_remediation_requests WHERE status IN ('open', 'in_progress')"
     ).fetchone()
     open_requests = int(req_row[0]) if req_row else 0
     review_map = {
-        (str(r[0]), int(r[1])): (str(r[2]), str(r[3]), r[4].isoformat())
+        (str(r["source_type"]), int(r["source_id"])): (str(r["source_sha256"]), str(r["reviewed_by"]), r["reviewed_at"].isoformat())
         for r in conn.execute(
             "SELECT source_type, source_id, source_sha256, reviewed_by, reviewed_at FROM pdf_human_reviews"
         ).fetchall()
     }
 
     original_keys = {
-        (str(r[0]), int(r[1]))
+        (str(r["source_type"]), int(r["source_id"]))
         for r in conn.execute("SELECT source_type, source_id FROM pdf_original_versions").fetchall()
     }
 
@@ -1303,9 +1313,9 @@ def original_pdf_file(
             "SELECT object_key FROM pdf_original_versions WHERE source_type = %s AND source_id = %s ORDER BY id LIMIT 1",
             (source_type, source_id),
         ).fetchone()
-    if not row or not is_key_in_current_tenant(row[0]):
+    if not row or not is_key_in_current_tenant(row["object_key"]):
         raise HTTPException(status_code=404, detail="No earlier version is stored for this document")
-    return _staff_pdf_response(row[0].lstrip("/"), f"original_{os.path.basename(row[0])}")
+    return _staff_pdf_response(row["object_key"].lstrip("/"), f"original_{os.path.basename(row['object_key'])}")
 
 
 @router.get("/audit/{source_type}/{source_id}/html")

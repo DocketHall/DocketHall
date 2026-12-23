@@ -72,30 +72,30 @@ class LiveBoardPatch(BaseModel):
 
 def _row_to_speaker(r, include_contact: bool = False) -> dict:
     out = {
-        "id": r[0],
-        "agenda_id": r[1],
-        "agenda_item_id": r[2],
-        "speaker_name": r[3] if include_contact else public_author_name(r[3]),
-        "organization": r[4],
-        "stance": r[7],
-        "topic_note": r[8],
-        "queue_order": r[9],
-        "status": r[10],
-        "speaking_seconds": r[11],
-        "created_at": r[12].isoformat() if r[12] else None,
-        "item_title": r[13] if len(r) > 13 else "",
-        "item_position": r[14] if len(r) > 14 else None,
+        "id": r["id"],
+        "agenda_id": r["agenda_id"],
+        "agenda_item_id": r["agenda_item_id"],
+        "speaker_name": r["speaker_name"] if include_contact else public_author_name(r["speaker_name"]),
+        "organization": r["organization"],
+        "stance": r["stance"],
+        "topic_note": r["topic_note"],
+        "queue_order": r["queue_order"],
+        "status": r["status"],
+        "speaking_seconds": r["speaking_seconds"],
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "item_title": r["item_title"],
+        "item_position": r["item_position"],
     }
     if include_contact:
-        out["email"] = r[5]
-        out["phone"] = r[6]
+        out["email"] = r["email"]
+        out["phone"] = r["phone"]
     return out
 
 
 _SPEAKER_SELECT = (
     "SELECT s.id, s.agenda_id, s.agenda_item_id, s.speaker_name, s.organization, "
     "s.email, s.phone, s.stance, s.topic_note, s.queue_order, s.status, "
-    "s.speaking_seconds, s.created_at, COALESCE(i.title, ''), i.position "
+    "s.speaking_seconds, s.created_at, COALESCE(i.title, '') AS item_title, i.position AS item_position "
     "FROM agenda_speakers s "
     "LEFT JOIN agenda_items i ON i.id = s.agenda_item_id "
 )
@@ -182,11 +182,12 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
             raise HTTPException(status_code=404, detail="Agenda not found")
         conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
         client_key = _client_key(request, agenda_id)
-        speaker_cnt, client_cnt = conn.execute(
-            "SELECT COUNT(*), COUNT(*) FILTER (WHERE client_key = %s) "
+        counts = conn.execute(
+            "SELECT COUNT(*) AS speakers, COUNT(*) FILTER (WHERE client_key = %s) AS client_speakers "
             "FROM agenda_speakers WHERE agenda_id = %s AND status != 'cancelled'",
             (client_key, agenda_id),
         ).fetchone()
+        speaker_cnt, client_cnt = counts["speakers"], counts["client_speakers"]
         if int(speaker_cnt or 0) >= MAX_PUBLIC_SPEAKERS_PER_AGENDA:
             raise HTTPException(status_code=429, detail="Public speaker sign-up limit reached for this agenda")
         if int(client_cnt or 0) >= MAX_PUBLIC_SPEAKERS_PER_CLIENT:
@@ -222,7 +223,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
                 client_key,
             ),
         ).fetchone()
-        full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row[0],)).fetchone()
+        full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row["id"],)).fetchone()
         if _should_send_speaker_notification(agenda_id):
             send_notification_email(
                 "agendas_speaker_signup",
@@ -264,23 +265,23 @@ def get_public_live_board(agenda_id: int, response: Response):
 
     items_summary = []
     active_item = None
-    live_item_id = ag[5]
+    live_item_id = ag["live_item_id"]
     # Recorded votes are draft minutes: public only while the board is broadcasting or once approved.
-    show_votes = bool(ag[6]) or ag[7] == "approved"
+    show_votes = bool(ag["live_board_active"]) or ag["minutes_status"] == "approved"
     for r in item_rows:
         if not show_votes:
             r = (*r[:5], "", "", "", "", [])
-        rc = r[9] if isinstance(r[9], list) else []
+        rc = r["minutes_roll_call"] if isinstance(r["minutes_roll_call"], list) else []
         it_obj = {
-            "id": r[0],
-            "position": r[1],
-            "title": r[2],
-            "section": r[3] or "",
-            "recommended_motion": r[4] or "",
-            "minutes_action": r[5] or "",
-            "minutes_motion_by": r[6] or "",
-            "minutes_second_by": r[7] or "",
-            "minutes_vote": r[8] or "",
+            "id": r["id"],
+            "position": r["position"],
+            "title": r["title"],
+            "section": r["section"] or "",
+            "recommended_motion": r["recommended_motion"] or "",
+            "minutes_action": r["minutes_action"] or "",
+            "minutes_motion_by": r["minutes_motion_by"] or "",
+            "minutes_second_by": r["minutes_second_by"] or "",
+            "minutes_vote": r["minutes_vote"] or "",
             "minutes_roll_call": rc,
             "tally": _tally_roll_call(rc),
         }
@@ -302,11 +303,11 @@ def get_public_live_board(agenda_id: int, response: Response):
     response.headers["Cache-Control"] = "public, max-age=3, stale-while-revalidate=5"
     response.headers["Vary"] = "Host"
     return {
-        "agenda_id": ag[0],
-        "agenda_title": ag[1],
-        "meeting_date": ag[2] or "",
-        "meeting_time": ag[3] or "",
-        "live_board_active": bool(ag[6]),
+        "agenda_id": ag["id"],
+        "agenda_title": ag["title"],
+        "meeting_date": ag["meeting_date"] or "",
+        "meeting_time": ag["meeting_time"] or "",
+        "live_board_active": bool(ag["live_board_active"]),
         "live_item_id": live_item_id,
         "active_item": active_item,
         "active_speaker": active_speaker,
@@ -363,7 +364,7 @@ def add_staff_speaker(agenda_id: int, body: StaffSpeakerIn, user: dict = Depends
                 body.speaking_seconds,
             ),
         ).fetchone()
-        full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row[0],)).fetchone()
+        full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row["id"],)).fetchone()
     record_audit(user["username"], "agenda.speaker_add", "agendas", str(agenda_id), f"Added speaker {name} to agenda #{agenda_id}")
     return _row_to_speaker(full, include_contact=True)
 
@@ -437,4 +438,4 @@ def update_live_board(
         if not row:
             raise HTTPException(status_code=404, detail="Agenda not found")
     record_audit(user["username"], "agenda.live_board", "agendas", str(agenda_id), f"Updated live board for agenda #{agenda_id}")
-    return {"agenda_id": row[0], "live_item_id": row[1], "live_board_active": bool(row[2])}
+    return {"agenda_id": row["id"], "live_item_id": row["live_item_id"], "live_board_active": bool(row["live_board_active"])}
