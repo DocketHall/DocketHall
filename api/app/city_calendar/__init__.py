@@ -13,8 +13,16 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The city calendar and what it takes reservations for: facilities and programs.
+"""The City Calendar and Reservations & Rentals modules, a group of files for each.
 
-Import the module you need. This file imports none of them, so that using one
+- City Calendar: ``event_*.py``, ``events.py``, ``public_month.py`` and ``meetings.py``.
+- Reservations & Rentals: every other file but ``routes.py``. ``program*.py`` are the recreation programs.
+
+The calendar shows what is booked, so it uses two things of the rentals: ``bookings.public_bookings``, and
+``FacilityOut`` and ``BookedSlotOut`` in ``rental_answers``. The rentals import nothing of the calendar. They share
+its permission, ``calendar.manage``, its choice of who is emailed and its staff screen. ``meetings.py`` is the only
+file that reads the agendas.
+
+Import the file you need. This file imports none of them, so that using one
 feature's rules does not load the calendar routes.
 """

@@ -18,12 +18,38 @@
 Callers check permission and input, and write their own audit entry on the same connection.
 Columns left out of an insert take the table's default.
 """
+from datetime import date
+
 from psycopg import sql
 from ..rows import Conn, Row, returned_row
 
 EVENT_COLS = sql.SQL(
     "id, title, event_date, start_time, end_time, location, category, description, is_public, created_by, created_at"
 )
+
+
+def public_events(conn: Conn, start: date, end: date) -> list[Row]:
+    """Public events from ``start`` until the day before ``end``."""
+    return conn.execute(
+        sql.SQL(
+            "SELECT {} FROM calendar_events WHERE is_public = TRUE AND event_date >= %s AND event_date < %s "
+            "ORDER BY event_date ASC, start_time ASC, id ASC"
+        ).format(EVENT_COLS),
+        (start, end),
+    ).fetchall()
+
+
+def public_event(conn: Conn, event_id: int) -> Row | None:
+    return conn.execute(
+        sql.SQL("SELECT {} FROM calendar_events WHERE id = %s AND is_public = TRUE").format(EVENT_COLS), (event_id,)
+    ).fetchone()
+
+
+def all_events(conn: Conn, limit: int, offset: int) -> list[Row]:
+    return conn.execute(
+        sql.SQL("SELECT {} FROM calendar_events ORDER BY event_date ASC, start_time ASC, id ASC LIMIT %s OFFSET %s").format(EVENT_COLS),
+        (limit, offset),
+    ).fetchall()
 
 
 def insert_event(conn: Conn, values: dict) -> Row:

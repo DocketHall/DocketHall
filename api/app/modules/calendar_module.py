@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City Calendar module definition."""
-from ..city_calendar import routes as calendar_routes
+from ..city_calendar import event_routes, event_schema
 from ..registry import CivicModule
 from . import calendar_parts as parts, calendar_tools
 
@@ -34,8 +34,8 @@ MODULE = CivicModule(
     public_paths={"calendar": "/calendar"},
     name="City Calendar",
     description="Public community calendar of city events and closures, synced with council meetings.",
-    routers=[calendar_routes.router],
-    bootstrap=calendar_routes.bootstrap,
+    routers=[event_routes.router],
+    bootstrap=event_schema.bootstrap,
     permissions=[
         {"key": "calendar.manage", "label": "Manage City Calendar, Events & Reservations"},
     ],

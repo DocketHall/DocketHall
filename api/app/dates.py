@@ -45,6 +45,14 @@ def saved_date(raw: str | None) -> date | None:
         return None
 
 
+def parse_date(raw: str, error: str) -> date:
+    """A date that must be there."""
+    day = parse_optional_date(raw, error)
+    if day is None:
+        raise HTTPException(status_code=400, detail=error)
+    return day
+
+
 def parse_optional_timestamp(raw: str | None, error: str = "Invalid datetime format '{value}'") -> datetime | None:
     """An ISO-8601 date and time; one without an offset is taken as UTC."""
     value = str(raw or "").strip()

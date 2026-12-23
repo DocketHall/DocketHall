@@ -1,0 +1,111 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The facilities staff offer for rent: listing, adding, changing and deleting them."""
+from __future__ import annotations
+
+from fastapi import HTTPException
+from psycopg.errors import UniqueViolation
+
+from ..db import pool
+from ..money import require_fee, require_plain_amount
+from ..rows import Row
+from . import rentals
+from .rental_models import FacilityIn, FacilityPatch
+
+_FEE_CHECKS = {"daily_fee": require_fee, "hourly_fee": require_plain_amount, "deposit_amount": require_plain_amount}
+
+
+def facility_dict(r: Row) -> dict:
+    return {
+        "id": r["id"],
+        "name": r["name"],
+        "description": r["description"],
+        "daily_fee": r["daily_fee"],
+        "hourly_fee": r["hourly_fee"],
+        "deposit_amount": r["deposit_amount"],
+        "capacity": r["capacity"],
+        "rules": r["rules"],
+        "is_active": bool(r["is_active"]),
+        "sort_order": r["sort_order"],
+    }
+
+
+def _cleaned(body: FacilityIn | FacilityPatch) -> dict:
+    """The columns that were sent, with no spaces around the texts."""
+    sent = body.model_dump(exclude_none=True)
+    return {name: value.strip() if isinstance(value, str) else value for name, value in sent.items()}
+
+
+def list_facilities() -> list[dict]:
+    with pool.connection() as conn:
+        return [facility_dict(r) for r in rentals.all_facilities(conn)]
+
+
+def create_facility(body: FacilityIn) -> dict:
+    values = _cleaned(body)
+    name = values["name"]
+    if not name:
+        raise HTTPException(status_code=400, detail="Facility name is required")
+    for field, check in _FEE_CHECKS.items():
+        check(getattr(body, field), field)
+    values["daily_fee"] = values["daily_fee"] or "$0.00"
+    with pool.connection() as conn:
+        try:
+            with conn.transaction():
+                row = rentals.insert_facility(conn, values, rentals.FACILITY_COLS)
+        except UniqueViolation:
+            raise HTTPException(status_code=409, detail=f"Facility '{name}' already exists") from None
+    return facility_dict(row)
+
+
+def _check_new_fees(body: FacilityPatch, stored: Row) -> None:
+    for field, check in _FEE_CHECKS.items():
+        new = getattr(body, field)
+        # A fee saved before it was checked must not stop other changes.
+        if new is not None and new.strip() != stored[field]:
+            check(new, field)
+
+
+def update_facility(facility_id: int, body: FacilityPatch) -> dict:
+    changes = _cleaned(body)
+    if changes.get("name") == "":
+        raise HTTPException(status_code=400, detail="Facility name cannot be empty")
+    with pool.connection() as conn:
+        try:
+            with conn.transaction():
+                stored = rentals.lock_facility(conn, facility_id)
+                if stored:
+                    _check_new_fees(body, stored)
+                row = rentals.update_facility(conn, facility_id, changes)
+        except UniqueViolation:
+            raise HTTPException(status_code=409, detail="A facility with that name already exists") from None
+    if not row:
+        raise HTTPException(status_code=404, detail="Facility not found")
+    return facility_dict(row)
+
+
+def delete_facility(facility_id: int) -> str:
+    """Delete a facility that nobody has paid for. Returns its name."""
+    with pool.connection() as conn, conn.transaction():
+        facility = rentals.lock_facility(conn, facility_id)
+        if not facility:
+            raise HTTPException(status_code=404, detail="Facility not found")
+        if rentals.has_paid_reservation(conn, facility_id):
+            raise HTTPException(
+                status_code=409, detail="Cannot delete a facility with paid reservations; deactivate it instead"
+            )
+        rentals.delete_facility(conn, facility_id)
+    return facility["name"]

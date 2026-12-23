@@ -1,0 +1,233 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""A resident's request for a facility, and the emailed link that confirms it."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
+import hashlib
+import secrets
+from urllib.parse import urlencode
+import uuid
+
+from fastapi import HTTPException, Request
+
+from ..auth.config import is_demo_mode
+from ..auth.roles import has_permission
+from ..auth.sessions import current_user
+from ..civic_time import city_today
+from ..dates import parse_date
+from ..db import pool
+from ..field_errors import field_error
+from ..mail import get_app_base_url
+from ..mail_server import get_smtp_config
+from ..public_limits import enforce_visitor_limit
+from ..rate_limit import check_public_confirm_email_rate_limit
+from ..rows import Conn, Row, require_row
+from . import rentals
+from .rental_models import PublicReservationIn
+from .reservation_mail import CONFIRM_LINK_HOURS, ask_to_confirm, say_received, tell_staff
+from .reservation_rules import compute_reservation_fee, parse_hhmm_minutes, require_slot_available
+from .reservations import reservation_dict
+
+CONFIRM_ADDRESS = "/api/calendar/reservations/public/confirm"
+
+
+@dataclass(frozen=True)
+class _Slot:
+    day: date
+    rental_mode: str
+    # "" for a whole day.
+    start_time: str = ""
+    end_time: str = ""
+    start_min: int = 0
+    end_min: int = 24 * 60
+
+
+@dataclass(frozen=True)
+class _Sender:
+    """How far we know who is asking, and how to find out."""
+
+    known: bool
+    # The site's address for the emailed link, or "" when no link is sent.
+    link_base: str
+
+
+def confirm_link(token: str) -> str:
+    return f"{CONFIRM_ADDRESS}?{urlencode({'token': token})}"
+
+
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
+
+
+def _clean_contact(body: PublicReservationIn) -> dict:
+    """Who is asking, by column. Refuses a request with no name or no way to reach them."""
+    contact = {name: getattr(body, name).strip() for name in ("requester_name", "requester_email", "requester_phone")}
+    if not contact["requester_name"]:
+        raise field_error("Your name is required", "requester_name")
+    if not contact["requester_email"] and not contact["requester_phone"]:
+        raise field_error("Please provide an email address or phone number", "requester_email", "requester_phone")
+    return contact
+
+
+def _read_day(typed: str) -> date:
+    day = parse_date(typed, "Reservation date must be YYYY-MM-DD")
+    today = city_today()
+    if day < today:
+        raise field_error("Reservation date cannot be in the past", "event_date")
+    if day > today + timedelta(days=365):
+        raise field_error("Reservations cannot be requested more than 365 days in advance", "event_date")
+    return day
+
+
+def _hhmm(minutes: int) -> str:
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def _read_slot(body: PublicReservationIn) -> _Slot:
+    day = _read_day(body.event_date)
+    if body.rental_mode != "hourly":
+        return _Slot(day, body.rental_mode)
+    start_time, end_time = body.start_time.strip(), body.end_time.strip()
+    missing = [f for f, v in (("start_time", start_time), ("end_time", end_time)) if not v]
+    if missing:
+        raise field_error("Start time and end time are required for hourly rentals", *missing)
+    start = parse_hhmm_minutes(start_time, "Start time")
+    end = parse_hhmm_minutes(end_time, "End time")
+    if end <= start:
+        raise field_error("End time must be after start time", "end_time")
+    return _Slot(day, body.rental_mode, _hhmm(start), _hhmm(end), start, end)
+
+
+def _is_known_requester(user: dict | None, email: str) -> bool:
+    """Staff who manage the calendar, or a resident using the verified email address of their own account."""
+    if not user:
+        return False
+    if has_permission(user, "calendar.manage"):
+        return True
+    own = (user.get("email") or "").strip().lower()
+    return bool(user.get("email_verified") and own and own == email.lower())
+
+
+def _identify(request: Request, email: str) -> _Sender:
+    known = _is_known_requester(current_user(request), email)
+    base = "" if (known or is_demo_mode()) else get_app_base_url(request, require_configured=True)
+    with pool.connection() as conn:
+        can_mail = bool(email and base and get_smtp_config(conn))
+    if not known and not can_mail:
+        # Nothing proves who sent this, so staff see it but it does not hold the date.
+        enforce_visitor_limit(request, "reservation_unverified", 5, 3600)
+    return _Sender(known, base if can_mail else "")
+
+
+def _lock_open_facility(conn: Conn, facility_id: int, rental_mode: str) -> Row:
+    facility = rentals.lock_facility(conn, facility_id)
+    if not facility or not facility["is_active"]:
+        raise HTTPException(status_code=400, detail="Selected facility is not available for reservation")
+    if rental_mode == "hourly" and not (facility["hourly_fee"] or "").strip():
+        raise HTTPException(status_code=400, detail=f"{facility['name']} only supports full-day rentals")
+    return facility
+
+
+def _refuse_too_many_mails(email: str) -> None:
+    if not check_public_confirm_email_rate_limit(email):
+        raise HTTPException(
+            status_code=429,
+            detail=f"We already sent several confirmation emails to {email}. Check your inbox and spam folder, or try again in an hour.",
+        )
+
+
+def _save(conn: Conn, facility: Row, slot: _Slot, asked: dict, sender: _Sender, token: str) -> dict:
+    """Save the request: waiting for its emailed link when there is a token, or for staff."""
+    year = city_today(conn).year
+    reservation_id = rentals.insert_reservation(conn, {
+        **asked,
+        "reservation_number": f"RES-{year}-{uuid.uuid4().hex[:8].upper()}",
+        "facility_id": facility["id"],
+        "facility_name": facility["name"],
+        "event_date": slot.day,
+        "rental_mode": slot.rental_mode,
+        "start_time": slot.start_time,
+        "end_time": slot.end_time,
+        "fee_amount": compute_reservation_fee(
+            slot.rental_mode, slot.start_min, slot.end_min, facility["daily_fee"], facility["hourly_fee"], facility["deposit_amount"]
+        ),
+        "status": "unconfirmed" if token else "pending",
+        "contact_verified": sender.known,
+        "confirm_token_hash": _hash_token(token) if token else "",
+        "confirm_expires_at": datetime.now(UTC) + timedelta(hours=CONFIRM_LINK_HOURS) if token else None,
+    })["id"]
+    return reservation_dict(rentals.number_reservation(conn, reservation_id, year, rentals.RESERVATION_COLS))
+
+
+def request_reservation(body: PublicReservationIn, request: Request) -> dict:
+    """Save a request for staff to review, or, when we can check who sent it, ask them to confirm it by email first."""
+    contact = _clean_contact(body)
+    slot = _read_slot(body)
+    email = contact["requester_email"]
+    sender = _identify(request, email)
+    token = secrets.token_urlsafe(32) if sender.link_base else ""
+    with pool.connection() as conn, conn.transaction():
+        facility = _lock_open_facility(conn, body.facility_id, slot.rental_mode)
+        # Requests nobody confirmed in time are dropped rather than kept as personal data.
+        rentals.delete_expired_requests(conn)
+        require_slot_available(
+            conn, facility["id"], facility["name"], slot.day, slot.rental_mode, slot.start_time, slot.end_time,
+            email, contact["requester_phone"],
+        )
+        if token:
+            _refuse_too_many_mails(email)
+        asked = {**contact, "event_title": body.event_title.strip(), "notes": body.notes.strip()}
+        res = _save(conn, facility, slot, asked, sender, token)
+        if token:
+            if ask_to_confirm(res, f"{sender.link_base}{confirm_link(token)}", request, conn=conn):
+                return {**res, "needs_email_confirmation": True}
+            # Email was switched off meanwhile: hand the request to staff as unverified instead of losing it.
+            handed_over = rentals.stop_waiting_for_link(conn, res["id"])
+            res = reservation_dict(handed_over) if handed_over else res
+        tell_staff(res, request, conn=conn)
+        if sender.known and email and check_public_confirm_email_rate_limit(email):
+            say_received(res, request, conn=conn)
+    return {**res, "needs_email_confirmation": False}
+
+
+def find_unconfirmed(token: str) -> dict | None:
+    """The request an emailed link was sent for, while the link still works."""
+    with pool.connection() as conn:
+        row = rentals.unconfirmed_request(conn, _hash_token(token))
+    return reservation_dict(row) if row else None
+
+
+def confirm(token: str, request: Request) -> dict | None:
+    """Pass the request on to staff, holding the date. None when the link no longer works."""
+    token_hash = _hash_token(token)
+    with pool.connection() as conn, conn.transaction():
+        facility = rentals.lock_facility_of_request(conn, token_hash)
+        row = rentals.lock_unconfirmed_request(conn, token_hash) if facility else None
+        if not facility or not row:
+            return None
+        if not facility["is_active"] or row["event_date"] < city_today(conn):
+            raise HTTPException(status_code=409, detail=f"{facility['name']} is no longer available on that date")
+        waiting = reservation_dict(row)
+        require_slot_available(
+            conn, facility["id"], facility["name"], row["event_date"], waiting["rental_mode"], waiting["start_time"],
+            waiting["end_time"], waiting["requester_email"], waiting["requester_phone"],
+        )
+        res = reservation_dict(require_row(rentals.confirm_request(conn, waiting["id"])))
+        tell_staff(res, request, conn=conn)
+        say_received(res, request, conn=conn)
+    return res

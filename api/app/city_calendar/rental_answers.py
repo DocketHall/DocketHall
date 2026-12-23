@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""What the public calendar, reservation and program endpoints answer, for the generated API description.
+"""What the public reservation and program endpoints answer, for the generated API description.
 
 Only the fields listed here are sent; see ``app.answers``.
 """
@@ -45,27 +45,6 @@ class BookedSlotOut(PublicAnswer):
     rental_mode: str
     start_time: str
     end_time: str
-
-
-class CalendarItemOut(PublicAnswer):
-    """A meeting, event or reservation. Only events have ``end_time``."""
-
-    uid: str
-    kind: str
-    title: str
-    event_date: str
-    start_time: str
-    end_time: str | None = None
-    location: str
-    category: str
-    description: str
-
-
-class PublicCalendarOut(PublicAnswer):
-    month: str
-    facilities: list[FacilityOut]
-    items: list[CalendarItemOut]
-    booked_slots: list[BookedSlotOut]
 
 
 class PublicFacilitiesOut(PublicAnswer):

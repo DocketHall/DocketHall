@@ -27,7 +27,7 @@ from tests.support.payments import ok, sql, uid
 def mail(monkeypatch):
     """Working mail and rate limits. Returns the address of each message."""
     from app import rate_limit
-    from app.city_calendar import program_mail, routes as calendar_routes
+    from app.city_calendar import program_mail, reservation_mail, reservation_requests
 
     sent = []
 
@@ -35,9 +35,9 @@ def mail(monkeypatch):
         sent.extend(to_emails)
         return len(to_emails)
 
-    for module in (calendar_routes, program_mail):
+    for module in (reservation_mail, program_mail):
         monkeypatch.setattr(module, "send_direct_email", send)
-    monkeypatch.setattr(calendar_routes, "get_smtp_config", lambda conn: ("smtp.example.com", 587, "city@example.com", "pw", ""))
+    monkeypatch.setattr(reservation_requests, "get_smtp_config", lambda conn: ("smtp.example.com", 587, "city@example.com", "pw", ""))
     monkeypatch.setenv("APP_BASE_URL", "https://city.example")
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     rate_limit.rate_limiter.reset()
