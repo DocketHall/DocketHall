@@ -19,8 +19,8 @@ import { GlobalSearchBar } from '../../public/PublicHomeWidgets.jsx';
 import ComplaintsPublicTab from '../../modules/complaints/ComplaintsPublicTab.jsx';
 import CalendarPublicTab from '../../modules/calendar/CalendarPublicTab.jsx';
 import PayBillsPublicTab from '../../public/PayBillsPublicTab.jsx';
-import { NoticesPublicTab } from '../../public/DirectoryAndNoticesPublicTabs.jsx';
-import { FormsPublicTab, PagesPublicTab } from '../../public/PagesAndFormsPublicTabs.jsx';
+import NoticesPublicTab from '../../modules/communications/notices/NoticesPublicTab.jsx';
+import { FormsPublicTab, PagesPublicTab } from '../../modules/communications/PagesAndFormsPublicTabs.jsx';
 
 beforeAll(() => {
   if (typeof HTMLDialogElement !== 'undefined') {

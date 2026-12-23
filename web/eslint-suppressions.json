@@ -127,11 +127,6 @@
       "count": 1
     }
   },
-  "src/modules/blog/BlogSecondaryTabs.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/modules/calendar/CalendarPrefsPage.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -151,6 +146,24 @@
     }
   },
   "src/modules/citations/CitationsContestsTab.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/modules/communications/PagesAndFormsPublicTabs.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/modules/communications/blog/BlogSecondaryTabs.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/modules/communications/pages/PagesManagePage.jsx": {
     "max-lines-per-function": {
       "count": 1
     }
@@ -177,11 +190,6 @@
     "complexity": {
       "count": 1
     },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/modules/pages/PagesManagePage.jsx": {
     "max-lines-per-function": {
       "count": 1
     }
@@ -269,14 +277,6 @@
   "src/public/AuthModal.jsx": {
     "complexity": {
       "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/public/PagesAndFormsPublicTabs.jsx": {
-    "complexity": {
-      "count": 1
     },
     "max-lines-per-function": {
       "count": 1

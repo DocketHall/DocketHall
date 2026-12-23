@@ -17,11 +17,11 @@
 
 import React, { lazy } from 'react';
 
-const BlogPublicTab = lazy(() => import('../blog/BlogPublicTab.jsx'));
-const NoticesPublicTab = lazy(() => import('../../public/DirectoryAndNoticesPublicTabs.jsx').then((m) => ({ default: m.NoticesPublicTab })));
-const DirectoryPublicTab = lazy(() => import('../../public/DirectoryAndNoticesPublicTabs.jsx').then((m) => ({ default: m.DirectoryPublicTab })));
-const FormsPublicTab = lazy(() => import('../../public/PagesAndFormsPublicTabs.jsx').then((m) => ({ default: m.FormsPublicTab })));
-const PagesPublicTab = lazy(() => import('../../public/PagesAndFormsPublicTabs.jsx').then((m) => ({ default: m.PagesPublicTab })));
+const BlogPublicTab = lazy(() => import('./blog/BlogPublicTab.jsx'));
+const NoticesPublicTab = lazy(() => import('./notices/NoticesPublicTab.jsx'));
+const DirectoryPublicTab = lazy(() => import('./directory/DirectoryPublicTab.jsx'));
+const FormsPublicTab = lazy(() => import('./PagesAndFormsPublicTabs.jsx').then((m) => ({ default: m.FormsPublicTab })));
+const PagesPublicTab = lazy(() => import('./PagesAndFormsPublicTabs.jsx').then((m) => ({ default: m.PagesPublicTab })));
 
 /** Names only what the city has switched on. */
 function noticeWording(features) {

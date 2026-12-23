@@ -23,7 +23,8 @@ import PermitsPublicTab from '../../modules/permits/PermitsPublicTab.jsx';
 import RecordsPublicTab from '../../modules/records/RecordsPublicTab.jsx';
 import TransparencyPublicTab from '../transparency/TransparencyPublicTab.jsx';
 import ComplaintsPublicTab from '../../modules/complaints/ComplaintsPublicTab.jsx';
-import { DirectoryPublicTab, NoticesPublicTab } from '../DirectoryAndNoticesPublicTabs.jsx';
+import DirectoryPublicTab from '../../modules/communications/directory/DirectoryPublicTab.jsx';
+import NoticesPublicTab from '../../modules/communications/notices/NoticesPublicTab.jsx';
 
 let routes;
 
