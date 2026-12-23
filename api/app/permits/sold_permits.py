@@ -15,39 +15,20 @@
 
 """Permits that come with a purchase from another module, such as a rental.
 
-Other modules issue and revoke permits only through here, on their own connection, so the permit and the purchase
-are saved together.
+Other modules issue and revoke permits only through ``PERMIT_SALES``, on their own connection, so the permit and the
+purchase are saved together.
 """
 from __future__ import annotations
 
 import json
 import uuid
-from datetime import date
-from typing import NamedTuple
 
 from fastapi import HTTPException
 
 from ..civic_time import city_today
+from ..offers import PermitSales, SoldPermit
 from ..registry import permit_types_sold_by_modules
-from ..rows import Conn, returned_row
-
-
-class SoldPermit(NamedTuple):
-    permit_type_id: int
-    use_name: str
-    description: str
-    holder_name: str
-    holder_email: str
-    holder_phone: str
-    address: str
-    accepted_terms: bool
-    answers: dict
-    price_cents: int
-    payment_method: str
-    payment_ref: str
-    # What was bought, such as "Spot reservation". It is kept on the fee entries and the permit's history.
-    source: str
-    expires_on: date
+from ..rows import Conn, Row, returned_row
 
 
 def refuse_if_sold_by_module(conn: Conn, permit_type_id: int | None) -> None:
@@ -121,3 +102,16 @@ def revoke_sold_permit(
         "VALUES (%s, 'Revoked', %s, %s)",
         (permit_id, actor, f"The {source.lower()} was cancelled."),
     )
+
+
+def _type_exists(conn: Conn, permit_type_id: int) -> bool:
+    return conn.execute("SELECT 1 FROM permit_types WHERE id = %s", (permit_type_id,)).fetchone() is not None
+
+
+def _active_types(conn: Conn) -> list[Row]:
+    return conn.execute("SELECT id, name FROM permit_types WHERE is_active ORDER BY name").fetchall()
+
+
+PERMIT_SALES = PermitSales(
+    issue=issue_sold_permit, revoke=revoke_sold_permit, type_exists=_type_exists, active_types=_active_types
+)

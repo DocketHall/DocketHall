@@ -24,7 +24,7 @@ from psycopg.errors import ExclusionViolation
 
 from ...civic_time import city_timezone
 from ... import mail, migrations, registry
-from ...permits.sold_permits import SoldPermit, issue_sold_permit
+from ...offers import PermitSales, SoldPermit
 from ...db import pool
 from ...locks import AdvisoryLock
 from ...rows import Conn
@@ -195,9 +195,12 @@ def _issue_permit(conn: Conn, booking_id: int, actor: str) -> None:
         "JOIN spot_orders o ON o.id = b.order_id WHERE b.id = %s",
         (booking_id,),
     ).fetchone()
-    if not row or not row["permit_type_id"] or not registry.is_module_enabled("permits"):
+    if not row or not row["permit_type_id"]:
         return
-    permit_id = issue_sold_permit(
+    permits = registry.find_offer(PermitSales)
+    if not permits:
+        return
+    permit_id = permits.issue(
         conn,
         SoldPermit(
             permit_type_id=row["permit_type_id"],

@@ -19,7 +19,9 @@ from __future__ import annotations
 from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
+from ... import registry
 from ...db import pool
+from ...offers import PermitSales
 from ...rows import Conn
 from . import queries
 from .models import GroupIn, GroupPatch, MapIn, MapPatch, SpotPatch
@@ -57,7 +59,10 @@ def list_maps() -> list[dict]:
 
 
 def _check_permit_type(conn: Conn, permit_type_id: int | None) -> None:
-    if permit_type_id is not None and not queries.permit_type_exists(conn, permit_type_id):
+    if permit_type_id is None:
+        return
+    permits = registry.find_offer(PermitSales, even_if_off=True)
+    if not permits or not permits.type_exists(conn, permit_type_id):
         raise HTTPException(status_code=400, detail="Permit type not found")
 
 

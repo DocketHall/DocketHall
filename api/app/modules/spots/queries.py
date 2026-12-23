@@ -139,20 +139,6 @@ def has_bookings(conn: Conn, *, map_id: int | None = None, group_id: int | None 
     ).fetchone() is not None
 
 
-# ------------------------------------------------------------------ permit types (owned by permits)
-
-
-def permit_type_exists(conn: Conn, permit_type_id: int) -> bool:
-    return conn.execute("SELECT 1 FROM permit_types WHERE id = %s", (permit_type_id,)).fetchone() is not None
-
-
-def permit_type_choices(conn: Conn) -> list[Row]:
-    """The active permit types. None if the city has never had permits."""
-    if not returned_row(conn.execute("SELECT to_regclass('permit_types') AS found"))["found"]:
-        return []
-    return conn.execute("SELECT id, name FROM permit_types WHERE is_active ORDER BY name").fetchall()
-
-
 # ------------------------------------------------------------------ periods
 
 
