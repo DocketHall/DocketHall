@@ -1,0 +1,206 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""What staff do with orders: counter sales, payments that arrive later, releases, cancellations and refunds."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta, UTC
+import urllib.parse
+
+from fastapi import HTTPException
+
+from ... import stripe_api, tenancy
+from ...civic_time import city_timezone
+from ...db import pool
+from ...mail import send_direct_email
+from ...permits.sold_permits import revoke_sold_permit
+from ...rows import Conn, Row, require_row
+from ...storage import get_object_or_404, read_object_limited
+from . import queries
+from .buying import attachment_bucket, bookings_for_order, clean_answers, create_held_order
+from .links import spot_order_page
+from .models import CancelIn, PaymentIn, StaffOrderIn
+from .orders import PERMIT_SOURCE, confirm_order, expire_holds
+from .periods import get_period
+
+MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
+
+
+def _staff_order_dict(conn: Conn, row: Row) -> dict:
+    return {
+        "id": row["id"], "order_number": row["order_number"], "period_id": row["period_id"], "buyer_name": row["buyer_name"], "buyer_email": row["buyer_email"],
+        "buyer_phone": row["buyer_phone"], "buyer_address": row["buyer_address"], "total_cents": row["total_cents"], "status": row["status"],
+        "payment_status": row["payment_status"], "payment_method": row["payment_method"], "payment_ref": row["payment_ref"],
+        "has_attachment": bool(row["attachment_key"]), "attachment_name": row["attachment_name"], "created_at": row["created_at"].isoformat(),
+        "pay_by": row["hold_expires_at"].astimezone(city_timezone(conn)).date().isoformat() if row["status"] == "awaiting_payment" else "",
+        "bookings": bookings_for_order(conn, row["id"]),
+    }
+
+
+def _load(conn: Conn, order_id: int) -> dict:
+    return _staff_order_dict(conn, require_row(queries.order_row(conn, order_id)))
+
+
+def list_orders(period_id: int, search: str, limit: int, offset: int) -> list[dict]:
+    with pool.connection() as conn:
+        expire_holds(conn)
+        return [_staff_order_dict(conn, r) for r in queries.search_orders(conn, period_id, search.strip().lower(), limit, offset)]
+
+
+def _check_payment(body: PaymentIn | StaffOrderIn) -> str:
+    """The payment reference. A check needs its number."""
+    reference = body.payment_ref.strip()
+    if body.payment_method == "check" and not reference:
+        raise HTTPException(status_code=400, detail="Enter the check number")
+    return reference
+
+
+def create_order(body: StaffOrderIn, username: str) -> dict:
+    """Record a paper application. The spots are taken only with both application and payment."""
+    if not body.application_received:
+        raise HTTPException(status_code=400, detail="Confirm that the signed application has been received")
+    reference = _check_payment(body)
+    with pool.connection() as conn, conn.transaction():
+        period = get_period(conn, body.period_id)
+        order_id, _ = create_held_order(
+            conn, body, period, hold_until=datetime.now(UTC) + timedelta(minutes=5), created_by=username
+        )
+        for booking in bookings_for_order(conn, order_id):
+            given = body.answers.get(booking["spot_id"], {})
+            queries.save_answers(conn, booking["id"], clean_answers(period["fields"] or [], given, spot_label=booking["spot_label"]))
+        queries.save_details(conn, order_id, address=body.address.strip(), waiver_text=period["waiver_text"], accepted=True)
+        if not confirm_order(conn, order_id, method=body.payment_method, reference=reference, actor=username):
+            raise HTTPException(status_code=409, detail="Those spots are no longer available")
+        return _load(conn, order_id)
+
+
+def record_payment(order_id: int, body: PaymentIn, username: str) -> dict:
+    """The check or cash promised online has arrived: the spots are now taken and permits issue."""
+    reference = _check_payment(body)
+    with pool.connection() as conn, conn.transaction():
+        row = queries.order_row(conn, order_id, lock=True)
+        if not row:
+            raise HTTPException(status_code=404, detail="Order not found")
+        # A late payment is accepted while nobody else has taken the spot.
+        if row["status"] not in ("awaiting_payment", "expired") or not confirm_order(
+            conn, order_id, method=body.payment_method, reference=reference, actor=username
+        ):
+            raise HTTPException(status_code=409, detail="This reservation can no longer be paid")
+        result = _load(conn, order_id)
+        if result["buyer_email"]:
+            send_direct_email(
+                [result["buyer_email"]],
+                f"[DocketHall] Payment received: {result['order_number']}",
+                "Your reservation is confirmed: "
+                + ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in result["bookings"]),
+                link_path=spot_order_page(conn, order_id),
+                conn=conn,
+            )
+    return result
+
+
+def release(order_id: int) -> str:
+    """Put the spots of an unpaid reservation back on sale. Returns the order number."""
+    with pool.connection() as conn, conn.transaction():
+        row = queries.order_row(conn, order_id, lock=True)
+        if not row or row["status"] != "awaiting_payment":
+            raise HTTPException(status_code=409, detail="Only a reservation awaiting payment can be released")
+        queries.cancel_order(conn, order_id)
+    return row["order_number"]
+
+
+def read_attachment(order_id: int) -> tuple[str, bytes]:
+    """The name and content of the file sent with an order."""
+    with pool.connection() as conn:
+        row = queries.order_row(conn, order_id)
+    if not row or not row["attachment_key"]:
+        raise HTTPException(status_code=404, detail="No attachment")
+    obj = get_object_or_404(attachment_bucket(), row["attachment_key"])
+    try:
+        return row["attachment_name"] or "attachment", read_object_limited(obj, MAX_ATTACHMENT_BYTES)
+    finally:
+        obj.close()
+
+
+def tag_booking(booking_id: int, tag_number: str) -> None:
+    with pool.connection() as conn:
+        if not queries.tag_booking(conn, booking_id, tag_number):
+            raise HTTPException(status_code=404, detail="Booking not found")
+
+
+# ------------------------------------------------------------------ cancelling
+
+
+@dataclass(frozen=True)
+class Refund:
+    cents: int = 0
+    reference: str = ""
+
+
+def _stripe_refund(session_id: str, booking_id: int, amount_cents: int) -> str:
+    stripe = stripe_api.get_active_stripe_secrets()
+    if not stripe:
+        raise HTTPException(status_code=400, detail="Stripe is not enabled, so the card cannot be refunded")
+    session = stripe_api.stripe_request("GET", f"/v1/checkout/sessions/{urllib.parse.quote(session_id, safe='')}", stripe[0])
+    intent = session.get("payment_intent")
+    if not intent:
+        raise HTTPException(status_code=409, detail="No card payment was found to refund")
+    refund = stripe_api.stripe_request(
+        "POST", "/v1/refunds", stripe[0],
+        form_data={"payment_intent": intent, "amount": str(amount_cents)},
+        # A retry after a lost response must not refund twice.
+        idempotency_key=f"spot-refund-{tenancy.get_current_tenant_slug() or 'default'}-{booking_id}",
+    )
+    return str(refund.get("id") or "")
+
+
+def _refund(booking: Row, booking_id: int, body: CancelIn) -> Refund:
+    """Give back the price of one spot, by card or as staff recorded it."""
+    if not body.refund:
+        return Refund()
+    if booking["payment_status"] not in ("paid", "partial_refund"):
+        raise HTTPException(status_code=409, detail="There is no payment to refund")
+    if booking["payment_method"] == "stripe":
+        return Refund(booking["price_cents"], _stripe_refund(booking["payment_ref"], booking_id, booking["price_cents"]))
+    reference = body.refund_ref.strip()
+    if not reference:
+        raise HTTPException(status_code=400, detail="Enter the refund check number or receipt")
+    return Refund(booking["price_cents"], reference)
+
+
+def cancel_booking(booking_id: int, body: CancelIn, username: str) -> tuple[dict, int]:
+    """Free the spot, revoke its permit and, if asked, refund that spot's price. Returns the order and the cents refunded."""
+    with pool.connection() as conn, conn.transaction():
+        booking = queries.booking_with_payment(conn, booking_id)
+        if not booking:
+            raise HTTPException(status_code=404, detail="Booking not found")
+        if booking["status"] != "confirmed":
+            raise HTTPException(status_code=409, detail="Only a confirmed reservation can be cancelled")
+        refund = _refund(booking, booking_id, body)
+        queries.cancel_booking(conn, booking_id, refund.cents)
+        revoke_sold_permit(
+            conn, booking["permit_id"], actor=username, refund_cents=refund.cents, method=booking["payment_method"],
+            reference=refund.reference, source=PERMIT_SOURCE,
+        )
+        order_id = booking["order_id"]
+        totals = queries.order_totals(conn, order_id)
+        payment_status = booking["payment_status"]
+        if totals["refunded"]:
+            payment_status = "refunded" if totals["refunded"] >= totals["total_cents"] else "partial_refund"
+        queries.set_order_state(
+            conn, order_id, status="confirmed" if totals["still_booked"] else "cancelled", payment_status=payment_status
+        )
+        return _load(conn, order_id), refund.cents
