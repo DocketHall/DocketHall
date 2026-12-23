@@ -46,6 +46,7 @@ from .slugs import slugify
 from .storage import get_object_or_404, read_object_limited, staged_object
 from .tenancy import tenant_object_key
 from .paging import cut_page
+from . import migrations
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +97,7 @@ CREATE INDEX IF NOT EXISTS photo_items_album_idx ON photo_items(album_id, sort_o
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        conn.execute(SCHEMA)
+        migrations.run_baseline(conn, SCHEMA)
 
 
 def _slugify(text: str) -> str:

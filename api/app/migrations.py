@@ -20,6 +20,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 import logging
 from .locks import AdvisoryLock
+from .money import read_cents, read_summed_cents
 from . import db
 
 logger = logging.getLogger(__name__)
@@ -31,6 +32,81 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
     applied_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 """
+
+
+# Recorded once a city has every table the startup SQL creates. From then on that SQL is skipped:
+# it is frozen, and a later migration may have changed what it describes.
+BASELINE_VERSION = "0007"
+
+
+def baseline_is_frozen(conn) -> bool:
+    """Whether this city's tables have passed the startup SQL and are now changed only by migrations."""
+    if conn.execute("SELECT to_regclass('schema_migrations')").fetchone()[0] is None:
+        return False
+    return conn.execute("SELECT 1 FROM schema_migrations WHERE version = %s", (BASELINE_VERSION,)).fetchone() is not None
+
+
+def run_baseline(conn, *statements: str) -> None:
+    """Run a feature's startup SQL, only on a city that has not yet recorded the baseline."""
+    if baseline_is_frozen(conn):
+        return
+    for statement in statements:
+        conn.execute(statement)
+
+
+# Money that was stored as text and is now whole cents: table, old column, new column.
+TEXT_MONEY_COLUMNS = (
+    ("municipal_bills", "amount_due", "amount_due_cents"),
+    ("municipal_bills", "amount_paid", "amount_paid_cents"),
+    ("billing_automation_settings", "flat_fee", "flat_fee_cents"),
+)
+
+
+def stored_cents(text: str | None, where: str) -> int | None:
+    """The cents of a stored amount, or ValueError. A sum is added up and noted in the log."""
+    try:
+        return read_cents(text)
+    except ValueError:
+        total = read_summed_cents(str(text))
+        logger.warning("%s held %r, now stored as its total of %d cents", where, text, total)
+        return total
+
+
+def _bill_money_to_cents(conn) -> None:
+    """Replace the text amounts on bills and late-fee settings with whole cents.
+
+    Every value is read before anything changes. One that cannot be read exactly stops the upgrade,
+    which leaves the text as it was.
+    """
+    found, unreadable = [], []
+    for table, old, new in TEXT_MONEY_COLUMNS:
+        rows = conn.execute(f"SELECT id, {old} AS amount FROM {table} ORDER BY id FOR UPDATE").fetchall()
+        ids, cents = [], []
+        for row in rows:
+            try:
+                cents.append(stored_cents(row["amount"], f"{table}.{old} of row {row['id']}"))
+                ids.append(row["id"])
+            except ValueError:
+                unreadable.append(f"{table} id {row['id']}: {old} = {row['amount']!r}")
+        found.append((table, new, ids, cents))
+    if unreadable:
+        listed = "\n  ".join(unreadable[:50])
+        raise RuntimeError(
+            f"Upgrade stopped: {len(unreadable)} stored amount(s) cannot be read exactly, and none were changed."
+            f"\n  {listed}\nCorrect each to a plain amount such as '$150.00' (or '' for none), then start again."
+        )
+    conn.execute("ALTER TABLE municipal_bills ADD COLUMN amount_due_cents BIGINT")
+    conn.execute("ALTER TABLE municipal_bills ADD COLUMN amount_paid_cents BIGINT")
+    conn.execute("ALTER TABLE billing_automation_settings ADD COLUMN flat_fee_cents BIGINT DEFAULT 1500")
+    for table, new, ids, cents in found:
+        conn.execute(
+            f"UPDATE {table} t SET {new} = v.cents FROM unnest(%s::bigint[], %s::bigint[]) AS v(id, cents) "
+            "WHERE t.id = v.id",
+            (ids, cents),
+        )
+    conn.execute("ALTER TABLE municipal_bills DROP COLUMN amount_due")
+    conn.execute("ALTER TABLE municipal_bills DROP COLUMN amount_paid")
+    conn.execute("ALTER TABLE billing_automation_settings DROP COLUMN flat_fee")
 
 
 @dataclass(frozen=True)
@@ -96,12 +172,36 @@ CREATE INDEX IF NOT EXISTS spot_orders_period_idx ON spot_orders (period_id);
         # Looked up by the submitter's own list and pending count (agendas/council_submissions.py).
         up="CREATE INDEX IF NOT EXISTS council_submissions_submitter_idx ON council_submissions (submitted_by);",
     ),
+    Migration(version=BASELINE_VERSION, name="freeze_startup_schema", up="SELECT 1;"),
+    Migration(
+        version="0008",
+        name="lookup_indexes",
+        # Numbers are looked up ignoring case, which the plain unique indexes cannot serve. The rest
+        # are searched by account email or by the record they belong to.
+        up="""
+CREATE INDEX IF NOT EXISTS municipal_bills_ref_upper_idx ON municipal_bills (UPPER(reference_number));
+CREATE INDEX IF NOT EXISTS municipal_bills_acct_upper_idx ON municipal_bills (UPPER(account_number));
+CREATE INDEX IF NOT EXISTS complaints_number_upper_idx ON complaints (UPPER(complaint_number));
+CREATE INDEX IF NOT EXISTS permits_number_upper_idx ON permits (UPPER(permit_number));
+CREATE INDEX IF NOT EXISTS public_works_orders_number_upper_idx ON public_works_orders (UPPER(work_order_number));
+CREATE INDEX IF NOT EXISTS facility_reservations_number_upper_idx ON facility_reservations (UPPER(reservation_number));
+CREATE INDEX IF NOT EXISTS program_registrations_number_upper_idx ON program_registrations (UPPER(registration_number));
+CREATE INDEX IF NOT EXISTS public_records_requests_number_upper_idx ON public_records_requests (UPPER(request_number));
+CREATE INDEX IF NOT EXISTS facility_reservations_email_idx ON facility_reservations (LOWER(requester_email));
+CREATE INDEX IF NOT EXISTS public_records_requests_email_idx ON public_records_requests (LOWER(requester_email));
+CREATE INDEX IF NOT EXISTS agenda_items_source_item_idx ON agenda_items (source_item_id) WHERE source_item_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS property_surveys_permit_idx ON property_surveys (permit_id) WHERE permit_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS spot_bookings_spot_idx ON spot_bookings (spot_id);
+""",
+    ),
+    Migration(version="0009", name="bill_money_in_cents", up=_bill_money_to_cents),
 )
 
 
 def apply_migrations(conn) -> list[str]:
     """Apply all pending migrations in ``MIGRATIONS`` on the active tenant schema."""
     conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.MIGRATIONS_RUN,))
+    conn.execute("SET LOCAL statement_timeout = 0")  # an index or a rewrite may take a while on a large city
     conn.execute(_MIGRATIONS_TABLE_SQL)
     applied = {
         row[0]

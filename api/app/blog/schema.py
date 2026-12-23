@@ -23,6 +23,7 @@ from psycopg.types.json import Jsonb
 from ..db import pool
 from ..auth.config import is_demo_mode
 from ..locks import AdvisoryLock
+from .. import migrations
 
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -149,7 +150,7 @@ def bootstrap() -> None:
     """Create blog tables. Demo sites also get sample categories and a starter post."""
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.BLOG_SCHEMA,))
-        conn.execute(SCHEMA)
+        migrations.run_baseline(conn, SCHEMA)
         if is_demo_mode() and conn.execute("SELECT COUNT(*) FROM blog_categories").fetchone()[0] == 0:
             cat_ids: dict[str, int] = {}
             for cat in _SEED_CATEGORIES:

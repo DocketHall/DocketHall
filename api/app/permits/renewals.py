@@ -40,6 +40,7 @@ from .loading import check_permit_access, get_permit_or_404, load_settings
 from . import routes
 from .routes import validate_submission_fields
 from .workflow_routes import send_review_request_email
+from ..money import format_cents, parse_fee_cents
 
 permit_router = APIRouter()
 router = APIRouter()
@@ -333,10 +334,10 @@ def _collect_upcoming_renewals(conn, days_ahead: int = 60) -> list[dict]:
     if has_bills and has_bills[0] and items:
         refs = [it["bill_reference"] for it in items]
         b_rows = conn.execute(
-            "SELECT reference_number, payment_status, amount_due FROM municipal_bills WHERE reference_number = ANY(%s)",
+            "SELECT reference_number, payment_status, amount_due_cents FROM municipal_bills WHERE reference_number = ANY(%s)",
             (refs,),
         ).fetchall()
-        b_map = {br["reference_number"]: {"payment_status": br["payment_status"], "amount_due": br["amount_due"]} for br in b_rows}
+        b_map = {br["reference_number"]: {"payment_status": br["payment_status"], "amount_due": format_cents(br["amount_due_cents"])} for br in b_rows}
         for it in items:
             b = b_map.get(it["bill_reference"])
             it["bill_exists"] = b is not None
@@ -397,7 +398,7 @@ def run_recurring_renewals(
                 inserted = conn.execute(
                     "INSERT INTO municipal_bills "
                     "(reference_number, bill_type, account_number, payer_name, payer_email, "
-                    " service_address, description, amount_due, due_date, created_by) "
+                    " service_address, description, amount_due_cents, due_date, created_by) "
                     "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
                     "ON CONFLICT (reference_number) DO NOTHING RETURNING id",
                     (
@@ -408,7 +409,8 @@ def run_recurring_renewals(
                         it["email"],
                         it["address"],
                         it["description"],
-                        amt,
+                        # What checkout would charge for this fee text; no amount when it names none.
+                        parse_fee_cents(amt) or None,
                         it["expires_at"],
                         actor_username,
                     ),

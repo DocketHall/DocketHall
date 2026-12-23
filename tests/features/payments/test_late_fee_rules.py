@@ -19,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from pydantic import ValidationError
 
+from app.money import format_cents
 from tests.support.payments import account, days_ago, make_account, make_bill, ok, sql, turn_off
 
 BILLS = "/api/payments/bills/apply-late-fees"
@@ -31,7 +32,7 @@ def overdue(admin, bill_type="citation", **over):
 
 
 def due(bill):
-    return sql("SELECT amount_due FROM municipal_bills WHERE id = %s", bill["id"])[0]
+    return format_cents(sql("SELECT amount_due_cents FROM municipal_bills WHERE id = %s", bill["id"])[0])
 
 
 @pytest.fixture()

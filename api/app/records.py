@@ -60,6 +60,7 @@ from .sla import get_sla_target_days
 from . import mail, tenancy
 from .pdf import check as pdf_check, companions as pdf_companions
 from .paging import cut_page
+from . import migrations
 
 MAX_REPO_FILE_BYTES = env_settings.max_repo_file_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -128,7 +129,7 @@ CREATE INDEX IF NOT EXISTS prr_status_idx ON public_records_requests(status, id 
 def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.RECORDS_SCHEMA,))
-        conn.execute(SCHEMA)
+        migrations.run_baseline(conn, SCHEMA)
 
 
 router = APIRouter(prefix="/api/records", tags=["records"])

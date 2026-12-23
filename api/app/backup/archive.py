@@ -48,6 +48,7 @@ from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_objec
 from .. import external_search, storage
 from ..webhooks import validate_target_url
 from .s3_endpoint import resolve_s3_endpoint_target
+from ..migrations import TEXT_MONEY_COLUMNS, stored_cents
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -238,9 +239,9 @@ _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         "municipal_bills",
         [
             "id", "reference_number", "bill_type", "account_number", "payer_name", "payer_email",
-            "service_address", "description", "amount_due", "due_date", "payment_status", "paid_at",
+            "service_address", "description", "amount_due_cents", "due_date", "payment_status", "paid_at",
             "payment_method", "payment_ref", "notes", "created_by", "created_at", "updated_at",
-            "line_items", "amount_paid", "late_fee_applied", "dispute_status", "dispute_notes", "gl_account_code",
+            "line_items", "amount_paid_cents", "late_fee_applied", "dispute_status", "dispute_notes", "gl_account_code",
             "statement_meta", "mail_provider", "mail_job_id", "mail_status", "mailed_at",
         ],
         {"line_items", "statement_meta"},
@@ -258,7 +259,7 @@ _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
         "billing_automation_settings",
         [
-            "id", "auto_late_fees_enabled", "grace_days", "flat_fee",
+            "id", "auto_late_fees_enabled", "grace_days", "flat_fee_cents",
             "percent_fee", "delinquency_notice_days", "send_emails", "updated_at",
         ],
         set(),
@@ -1029,6 +1030,24 @@ def _verify_stored_files(
     return file_keys_to_restore, actual_decompressed
 
 
+def _convert_text_money(tname: str, rows: list[dict]) -> None:
+    """Archives made before amounts were stored as cents hold them as text."""
+    for table, old, new in TEXT_MONEY_COLUMNS:
+        if table != tname:
+            continue
+        for row in rows:
+            if old not in row or new in row:
+                continue
+            where = f"{table}.{old} of row {row.get('id')} in the archive"
+            try:
+                row[new] = stored_cents(row[old], where)
+            except ValueError:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Nothing was restored: {where} is {str(row[old])[:80]!r}, which cannot be read as an exact amount",
+                ) from None
+
+
 def _read_archived_tables(
     zf: zipfile.ZipFile, manifest: dict, names: set[str], export_tables: list, has_users: bool, actual_decompressed: int
 ) -> dict[str, list[dict]]:
@@ -1057,6 +1076,7 @@ def _read_archived_tables(
         parsed_rows = json.loads(tbl_bytes.decode("utf-8"))
         if not isinstance(parsed_rows, list) or any(not isinstance(r, dict) for r in parsed_rows):
             raise HTTPException(status_code=400, detail=f"Invalid table payload structure in {path}")
+        _convert_text_money(tname, parsed_rows)
         table_rows[tname] = parsed_rows
     return table_rows
 
@@ -1184,6 +1204,8 @@ def _restore_database(
         else:
             conn.execute("TRUNCATE TABLE sessions, password_reset_tokens, oidc_states CASCADE")
 
+        # Which migrations have run describes these tables, not the archived rows, so it stays.
+        export_tables = [entry for entry in export_tables if entry[0] != "schema_migrations"]
         truncate_targets = [t for t, _, _, _ in reversed(export_tables) if (t != "users" or has_users)]
         conn.execute(
             sql.SQL("TRUNCATE TABLE {} RESTART IDENTITY CASCADE").format(

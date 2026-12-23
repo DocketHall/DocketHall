@@ -36,6 +36,7 @@ from ..utility_balances import lock_utility_accounts, sync_utility_account_balan
 from .bills import _TERMINAL_BILL_STATUSES, lookup_hint, pay_link, require_bill_type_permission, require_billing_staff, validate_bill_amount
 from .schema import normalize_date
 from .models import BillImportOut
+from ..money import read_cents
 
 
 router = APIRouter()
@@ -143,9 +144,9 @@ async def import_bills_csv(  # noqa: C901, PLR0915
                     inserted = conn.execute(
                         "INSERT INTO municipal_bills "
                         "(reference_number, bill_type, account_number, payer_name, payer_email, "
-                        " service_address, description, amount_due, due_date, created_by) "
+                        " service_address, description, amount_due_cents, due_date, created_by) "
                         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-                        (tmp_ref, btype, acct, pname, pemail, addr, desc, amt, due, user["username"]),
+                        (tmp_ref, btype, acct, pname, pemail, addr, desc, read_cents(amt), due, user["username"]),
                     ).fetchone()
                     ref = f"{btype[:4].upper()}-{inserted[0]:05d}-{secrets.token_hex(4).upper()}"
                     conn.execute(
@@ -170,17 +171,17 @@ async def import_bills_csv(  # noqa: C901, PLR0915
                     upserted = conn.execute(
                         "INSERT INTO municipal_bills "
                         "(reference_number, bill_type, account_number, payer_name, payer_email, "
-                        " service_address, description, amount_due, due_date, created_by) "
+                        " service_address, description, amount_due_cents, due_date, created_by) "
                         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
                         "ON CONFLICT (reference_number) DO UPDATE SET "
                         "bill_type = EXCLUDED.bill_type, account_number = EXCLUDED.account_number, "
                         "payer_name = EXCLUDED.payer_name, payer_email = EXCLUDED.payer_email, "
                         "service_address = EXCLUDED.service_address, description = EXCLUDED.description, "
-                        "amount_due = CASE WHEN municipal_bills.payment_status = 'unpaid' THEN EXCLUDED.amount_due ELSE municipal_bills.amount_due END, "
+                        "amount_due_cents = CASE WHEN municipal_bills.payment_status = 'unpaid' THEN EXCLUDED.amount_due_cents ELSE municipal_bills.amount_due_cents END, "
                         "due_date = EXCLUDED.due_date, updated_at = now() "
                         "WHERE municipal_bills.payment_status NOT IN ('paid', 'certified_to_tax', 'rolled_over') "
                         "RETURNING id",
-                        (ref, btype, acct, pname, pemail, addr, desc, amt, due, user["username"]),
+                        (ref, btype, acct, pname, pemail, addr, desc, read_cents(amt), due, user["username"]),
                     ).fetchone()
                     if not upserted:
                         skipped += 1

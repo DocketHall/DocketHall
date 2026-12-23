@@ -27,8 +27,8 @@ from tests.support.payments import sql
 def test_a_batch_name_cannot_add_anything_to_the_answer(admin_client, batch, name):
     from urllib.parse import quote
 
-    sql("INSERT INTO municipal_bills (bill_type, reference_number, payer_name, amount_due, statement_meta) "
-        "VALUES ('utility', 'UTIL-1', 'Pat', '$10.00', jsonb_build_object('batch_id', %s::text))", batch)
+    sql("INSERT INTO municipal_bills (bill_type, reference_number, payer_name, amount_due_cents, statement_meta) "
+        "VALUES ('utility', 'UTIL-1', 'Pat', 1000, jsonb_build_object('batch_id', %s::text))", batch)
     res = admin_client.get(f"/api/utilities/batches/{quote(batch, safe='')}/statements.pdf")
     assert res.status_code == 200, res.text
     assert res.headers["content-disposition"] == f'inline; filename="{name}_statements.pdf"'

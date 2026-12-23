@@ -30,6 +30,7 @@ from ..crypto import decrypt_secret
 from ..db import pool
 from ..integrations import mask_key
 from ..locks import AdvisoryLock
+from .. import migrations
 
 logger = logging.getLogger(__name__)
 _MAX_STRIPE_RESP_BYTES = 2 * 1024 * 1024
@@ -173,7 +174,7 @@ def _backfill_due_dates(conn) -> None:
 def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PAYMENTS_SCHEMA,))
-        conn.execute(SCHEMA)
+        migrations.run_baseline(conn, SCHEMA)
         _backfill_due_dates(conn)
 
 

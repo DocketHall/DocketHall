@@ -49,6 +49,7 @@ from . import mail, subscriptions
 from .rate_limit import check_form_forward_email_rate_limit, check_public_confirm_email_rate_limit
 from .pdf.ua import esc, kv_table_html, render_pdf_ua
 from .paging import cut_page
+from . import migrations
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS city_forms (
@@ -246,7 +247,7 @@ def _insert_seed_form(conn: Any, item: dict[str, Any]) -> None:
 def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.FORMS_SCHEMA,))
-        conn.execute(SCHEMA)
+        migrations.run_baseline(conn, SCHEMA)
         existing_cnt = conn.execute("SELECT COUNT(*) FROM city_forms").fetchone()[0]
         if is_demo_mode() and existing_cnt == 0:
             for item in _SEED_FORMS:

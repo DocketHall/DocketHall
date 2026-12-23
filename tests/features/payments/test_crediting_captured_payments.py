@@ -67,7 +67,7 @@ def test_money_in_another_currency_is_held(admin_client):
 def test_part_of_a_bill_is_recorded_as_a_transaction(admin_client):
     bill, session = make_bill(admin_client), _session()
     assert _settle("bill", bill["id"], session, 4000) == "applied"
-    assert sql("SELECT payment_status, amount_paid FROM municipal_bills WHERE id = %s", bill["id"]) == ("partial", "$40.00")
+    assert sql("SELECT payment_status, amount_paid_cents FROM municipal_bills WHERE id = %s", bill["id"]) == ("partial", 4000)
     assert sql("SELECT kind, amount_cents, payment_ref FROM bill_transactions WHERE bill_id = %s", bill["id"]) == (
         "payment", 4000, session)
 
@@ -77,7 +77,7 @@ def test_paying_a_rolled_over_statement_credits_the_one_that_carries_it(admin_cl
     old, new = (make_bill(admin_client, bill_type="utility", account_number=account, due_date="2099-01-01")
                 for _ in range(2))
     sql("UPDATE municipal_bills SET payment_status = 'rolled_over' WHERE id = %s", old["id"])
-    sql("UPDATE municipal_bills SET payment_status = 'unpaid', amount_paid = '' WHERE id = %s", new["id"])
+    sql("UPDATE municipal_bills SET payment_status = 'unpaid', amount_paid_cents = NULL WHERE id = %s", new["id"])
     assert _settle("bill", old["id"], _session(), 10000) == "applied"
     status = "SELECT payment_status FROM municipal_bills WHERE id = %s"
     assert sql(status, old["id"]) == ("rolled_over",)

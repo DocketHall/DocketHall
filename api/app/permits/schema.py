@@ -23,6 +23,7 @@ from ..civic_time import city_today
 from ..db import pool
 from ..locks import AdvisoryLock
 from ..auth import config as auth_config
+from .. import migrations
 
 PERMIT_STATUSES = ("draft", "submitted", "under_review", "needs_info", "approved", "issued", "denied", "closed")
 PAYMENT_STATUSES = ("unpaid", "paid", "waived")
@@ -494,7 +495,7 @@ def _add_parcel_verified_by(conn) -> None:
 def bootstrap() -> None:  # noqa: C901
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PERMITS_SCHEMA,))
-        conn.execute(SCHEMA)
+        migrations.run_baseline(conn, SCHEMA)
         _add_parcel_verified_by(conn)
         existing_settings = conn.execute(
             "SELECT id FROM permit_portal_settings WHERE id = 1"

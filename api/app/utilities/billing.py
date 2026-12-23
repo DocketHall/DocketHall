@@ -31,7 +31,7 @@ from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..blog_utils import checked_email
 from ..db import pool
-from ..money import format_dollars
+from ..money import format_dollars, read_cents
 from ..payments import _BILL_COLS, render_utility_batch_pdf, row_to_bill, late_fees
 from ..payments.schema import normalize_date
 from .common import _BAD_EMAIL, _ACCOUNT_COLS, _SETTINGS_COLS, to_decimal, require_utilities_staff, row_to_account, row_to_settings
@@ -205,7 +205,7 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(require_uti
                 sql.SQL(
                     "INSERT INTO municipal_bills "
                     "(reference_number, bill_type, account_number, payer_name, payer_email, service_address, "
-                    "description, amount_due, due_date, line_items, gl_account_code, statement_meta, created_by) "
+                    "description, amount_due_cents, due_date, line_items, gl_account_code, statement_meta, created_by) "
                     "VALUES (%s, 'utility', %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s::jsonb, %s) "
                     "RETURNING {}"
                 ).format(sql.SQL(_BILL_COLS)),
@@ -216,7 +216,7 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(require_uti
                     customer_email,
                     service_addr,
                     desc,
-                    amount_due_str,
+                    read_cents(amount_due_str),
                     due_date,
                     json.dumps(line_items),
                     gl_code,

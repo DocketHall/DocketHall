@@ -38,6 +38,7 @@ from .auth.config import is_demo_mode, require_not_demo_mode
 from .db import pool
 from .slugs import slugify
 from .locks import AdvisoryLock
+from . import migrations
 
 router = APIRouter(prefix="/api/docs", tags=["docs"])
 
@@ -132,7 +133,7 @@ def builtin_guides() -> dict[str, BuiltinGuide]:
 def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.DOCS_SCHEMA,))
-        conn.execute(SCHEMA)
+        migrations.run_baseline(conn, SCHEMA)
 
 
 class DocIn(BaseModel):

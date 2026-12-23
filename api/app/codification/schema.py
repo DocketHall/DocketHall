@@ -20,6 +20,7 @@ import re
 from ..env import settings as env_settings
 from ..db import pool
 from ..locks import AdvisoryLock
+from .. import migrations
 
 MAX_CODE_PDF_BYTES = env_settings.max_code_pdf_bytes
 MAX_ZIP_FILES = env_settings.max_codification_zip_files
@@ -177,7 +178,7 @@ _SEED_CODE: list[tuple[str, str, list[tuple[str, str, str]]]] = [
 def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.CODIFICATION_SCHEMA,))
-        conn.execute(SCHEMA)
+        migrations.run_baseline(conn, SCHEMA)
         if not env_settings.seed_sample_code:
             return
         if conn.execute("SELECT COUNT(*) FROM code_chapters").fetchone()[0] > 0:

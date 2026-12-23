@@ -31,6 +31,7 @@ from .mail import send_direct_email, send_notification_email
 from .registry import is_feature_enabled, is_module_enabled
 from .locks import AdvisoryLock
 from . import rate_limit, tenancy
+from . import migrations
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +62,7 @@ _DEFAULT_RULES = [
 def bootstrap() -> None:
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.SLA_SCHEMA,))
-        conn.execute(SCHEMA)
+        migrations.run_baseline(conn, SCHEMA)
         for key, label, mod_id, target_days, warning_days in _DEFAULT_RULES:
             conn.execute(
                 "INSERT INTO core_sla_rules (rule_key, label, module_id, target_days, warning_days) "

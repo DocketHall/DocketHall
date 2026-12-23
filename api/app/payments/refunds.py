@@ -66,8 +66,8 @@ def record_bill_refund(
             raise HTTPException(status_code=409, detail="Cannot refund a bill certified to county property taxes")
         if cur_status == "rolled_over":
             raise HTTPException(status_code=409, detail="Cannot refund a rolled-over bill")
-        due_cents = parse_fee_cents(r["amount_due"])
-        prev_paid = parse_fee_cents(r["amount_paid"])
+        due_cents = r["amount_due_cents"] or 0
+        prev_paid = r["amount_paid_cents"] or 0
         if prev_paid <= 0:
             raise HTTPException(status_code=400, detail="No recorded payments to refund")
         if refund_cents > prev_paid:
@@ -84,12 +84,12 @@ def record_bill_refund(
         row = conn.execute(
             sql.SQL(
                 "UPDATE municipal_bills SET "
-                "amount_paid = %s, payment_status = %s, "
+                "amount_paid_cents = %s, payment_status = %s, "
                 "paid_at = CASE WHEN %s = 'paid' THEN paid_at ELSE NULL END, "
                 "updated_at = now() WHERE id = %s RETURNING {}"
             ).format(sql.SQL(_BILL_COLS)),
             (
-                f"${new_paid / 100:.2f}",
+                new_paid,
                 next_status,
                 next_status,
                 bill_id,
@@ -132,8 +132,8 @@ def reopen_bill(bill_id: int, body: ReopenIn, user: dict = Depends(require_billi
         cur_status = (r["payment_status"] or "").strip().lower()
         if cur_status not in ("paid", "waived", "refunded"):
             raise HTTPException(status_code=409, detail=f"Cannot reopen a {cur_status} bill")
-        due_cents = parse_fee_cents(r["amount_due"])
-        paid_cents = parse_fee_cents(r["amount_paid"])
+        due_cents = r["amount_due_cents"] or 0
+        paid_cents = r["amount_paid_cents"] or 0
         void_cents = 0
         if cur_status == "paid" and paid_cents > 0:
             last = conn.execute(
@@ -156,11 +156,11 @@ def reopen_bill(bill_id: int, body: ReopenIn, user: dict = Depends(require_billi
         next_status = open_status(due_cents, paid_cents)
         row = conn.execute(
             sql.SQL(
-                "UPDATE municipal_bills SET payment_status = %s, amount_paid = %s, "
+                "UPDATE municipal_bills SET payment_status = %s, amount_paid_cents = %s, "
                 "paid_at = CASE WHEN %s = 'paid' THEN paid_at ELSE NULL END, updated_at = now() "
                 "WHERE id = %s RETURNING {}"
             ).format(sql.SQL(_BILL_COLS)),
-            (next_status, f"${paid_cents / 100:.2f}" if paid_cents or r["amount_paid"] else "", next_status, bill_id),
+            (next_status, paid_cents if paid_cents or r["amount_paid_cents"] is not None else None, next_status, bill_id),
         ).fetchone()
         if row["bill_type"] == "utility" and row["account_number"]:
             sync_utility_account_balance(conn, row["account_number"])

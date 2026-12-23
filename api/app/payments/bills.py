@@ -37,7 +37,7 @@ from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
 from ..blog_utils import validate_email_field
 from ..db import pool
-from ..money import parse_fee_cents
+from ..money import format_cents, parse_fee_cents, read_cents
 from .bill_queries import insert_bill, insert_numbered_bill
 from ..rate_limit import LoginAttemptTracker, get_client_ip, is_rate_limiting_enabled
 from ..registry import is_public_card_enabled, require_public_card_enabled
@@ -162,13 +162,13 @@ def row_to_bill(r, include_private: bool = True) -> dict:
         "account_number": r["account_number"],
         "service_address": r["service_address"],
         "description": r["description"],
-        "amount_due": r["amount_due"],
+        "amount_due": format_cents(r["amount_due_cents"]),
         "due_date": r["due_date"],
         "payment_status": r["payment_status"],
         "paid_at": r["paid_at"].isoformat() if r["paid_at"] else None,
         "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         "line_items": r["line_items"] if isinstance(r["line_items"], list) else [],
-        "amount_paid": r["amount_paid"] or "",
+        "amount_paid": format_cents(r["amount_paid_cents"]),
         "late_fee_applied": bool(r["late_fee_applied"]),
         "dispute_status": r["dispute_status"] or "",
         "gl_account_code": r["gl_account_code"] or "",
@@ -194,9 +194,9 @@ def row_to_bill(r, include_private: bool = True) -> dict:
 
 _BILL_COLS = (
     "id, reference_number, bill_type, account_number, payer_name, payer_email, "
-    "service_address, description, amount_due, due_date, payment_status, paid_at, "
+    "service_address, description, amount_due_cents, due_date, payment_status, paid_at, "
     "payment_method, payment_ref, notes, created_by, created_at, updated_at, "
-    "line_items, amount_paid, late_fee_applied, dispute_status, dispute_notes, gl_account_code, statement_meta, "
+    "line_items, amount_paid_cents, late_fee_applied, dispute_status, dispute_notes, gl_account_code, statement_meta, "
     "mail_provider, mail_job_id, mail_status, mailed_at"
 )
 
@@ -235,10 +235,10 @@ def _clean_proof(value: str) -> str:
 
 def _bill_amounts_cents(row) -> set[int]:
     """Amounts a customer may read off this bill: billed, still owed, and billed before a late fee."""
-    due = parse_fee_cents(row["amount_due"])
+    due = row["amount_due_cents"] or 0
     items = row["line_items"] if isinstance(row["line_items"], list) else []
     late = sum(parse_fee_cents(i.get("amount")) for i in items if isinstance(i, dict) and i.get("label") == "Past-Due Late Fee")
-    paid = parse_fee_cents(row["amount_paid"])
+    paid = row["amount_paid_cents"] or 0
     return {c for c in (due, due - late, due - paid) if c > 0}
 
 
@@ -510,7 +510,7 @@ def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
         "payer_email": body.payer_email.strip(),
         "service_address": body.service_address.strip(),
         "description": body.description.strip(),
-        "amount_due": clean_amount_due,
+        "amount_due_cents": read_cents(clean_amount_due),
         "due_date": clean_due,
         "notes": body.notes.strip(),
         "created_by": user["username"],
@@ -529,7 +529,7 @@ def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
             else:
                 row = insert_bill(conn, values, _BILL_COLS)
             if body.bill_type == "utility" and body.account_number.strip():
-                carry_charge_forward(conn, body.account_number.strip(), Decimal(parse_fee_cents(clean_amount_due)) / 100)
+                carry_charge_forward(conn, body.account_number.strip(), Decimal(read_cents(clean_amount_due) or 0) / 100)
     except UniqueViolation:
         raise HTTPException(status_code=409, detail=f"Reference number '{ref}' already exists") from None
     record_audit(user["username"], "bill.created", "municipal_bills", row["id"], f"Created {body.bill_type} bill {ref}")
@@ -582,7 +582,7 @@ def update_bill(  # noqa: C901, PLR0912, PLR0915
     with pool.connection() as conn, conn.transaction():
         lock_utility_accounts(conn, [body.account_number], bill_id=bill_id)
         existing = conn.execute(
-            "SELECT bill_type, payment_status, amount_due, amount_paid, account_number "
+            "SELECT bill_type, payment_status, amount_due_cents, amount_paid_cents, account_number "
             "FROM municipal_bills WHERE id = %s FOR UPDATE",
             (bill_id,),
         ).fetchone()
@@ -601,10 +601,10 @@ def update_bill(  # noqa: C901, PLR0912, PLR0915
                 detail=f"Cannot modify financial or payment status fields on a {cur_status} bill",
             )
         # Money only changes together with a ledger entry, so it can be refunded or voided later.
-        prev_paid = parse_fee_cents(existing["amount_paid"])
+        prev_paid = existing["amount_paid_cents"] or 0
         new_paid = prev_paid if clean_paid_amt is None else parse_fee_cents(clean_paid_amt)
         if body.payment_status == "paid":
-            new_paid = max(new_paid, parse_fee_cents(existing["amount_due"] if clean_due_amt is None else clean_due_amt))
+            new_paid = max(new_paid, (existing["amount_due_cents"] or 0) if clean_due_amt is None else parse_fee_cents(clean_due_amt))
         if new_paid != prev_paid:
             clean_paid_amt = f"${new_paid / 100:.2f}"
         sets: list[sql.Composable] = [sql.SQL("updated_at = now()")]
@@ -620,11 +620,11 @@ def update_bill(  # noqa: C901, PLR0912, PLR0915
                 sets.append(sql.SQL("{} = %s").format(sql.Identifier(field)))
                 params.append(val.strip())
         if clean_due_amt is not None:
-            sets.append(sql.SQL("amount_due = %s"))
-            params.append(clean_due_amt)
+            sets.append(sql.SQL("amount_due_cents = %s"))
+            params.append(read_cents(clean_due_amt))
         if clean_paid_amt is not None:
-            sets.append(sql.SQL("amount_paid = %s"))
-            params.append(clean_paid_amt)
+            sets.append(sql.SQL("amount_paid_cents = %s"))
+            params.append(read_cents(clean_paid_amt))
         if normalized_dispute is not None:
             sets.append(sql.SQL("dispute_status = %s"))
             params.append(normalized_dispute)
@@ -676,7 +676,7 @@ def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
     with pool.connection() as conn, conn.transaction():
         lock_utility_accounts(conn, bill_id=bill_id)
         existing = conn.execute(
-            "SELECT reference_number, bill_type, account_number, payment_status, amount_paid, "
+            "SELECT reference_number, bill_type, account_number, payment_status, amount_paid_cents, "
             "EXISTS (SELECT 1 FROM bill_transactions t WHERE t.bill_id = municipal_bills.id) AS has_transactions "
             "FROM municipal_bills WHERE id = %s FOR UPDATE",
             (bill_id,),
@@ -686,7 +686,7 @@ def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
         require_bill_type_permission(user, existing["bill_type"])
         if (existing["payment_status"] or "").lower() in _TERMINAL_BILL_STATUSES:
             raise HTTPException(status_code=409, detail="Cannot delete a paid, rolled-over, or tax-certified bill")
-        if (existing["payment_status"] or "").lower() != "unpaid" or existing["has_transactions"] or parse_fee_cents(existing["amount_paid"]) > 0:
+        if (existing["payment_status"] or "").lower() != "unpaid" or existing["has_transactions"] or (existing["amount_paid_cents"] or 0) > 0:
             raise HTTPException(
                 status_code=409,
                 detail="This bill has payment history that must be kept. Waive it, or refund it and cancel the debt, instead of deleting it.",
@@ -724,7 +724,7 @@ def upsert_citation_bill(
     desc = f"Code Enforcement Citation ({ordinance_section})" if ordinance_section else f"Code Enforcement Citation ({complaint_number})"
     line_items = [{"label": desc, "amount": amount_due}]
     existing = conn.execute(
-        "SELECT id, payment_status, amount_due, line_items, statement_meta FROM municipal_bills "
+        "SELECT id, payment_status, amount_due_cents, line_items, statement_meta FROM municipal_bills "
         "WHERE bill_type = 'citation' AND account_number = %s ORDER BY id DESC LIMIT 1 FOR UPDATE",
         (complaint_number,),
     ).fetchone()
@@ -733,18 +733,18 @@ def upsert_citation_bill(
         meta = existing["statement_meta"] if isinstance(existing["statement_meta"], dict) else {}
         billed_fine = meta.get("citation_fine_cents")
         if billed_fine is None:
-            billed_fine = parse_fee_cents(items[0].get("amount") if items else existing["amount_due"])
+            billed_fine = parse_fee_cents(items[0].get("amount")) if items else existing["amount_due_cents"] or 0
         if int(billed_fine) == fine_cents or existing["payment_status"] != "unpaid":
             return
         line_items += items[1:]
         conn.execute(
-            "UPDATE municipal_bills SET amount_due = %s, "
+            "UPDATE municipal_bills SET amount_due_cents = %s, "
             "due_date = COALESCE(NULLIF(%s, ''), due_date), "
             "service_address = %s, description = %s, line_items = %s::jsonb, "
             "statement_meta = statement_meta || jsonb_build_object('citation_fine_cents', %s::int), updated_at = now() "
             "WHERE id = %s",
             (
-                f"${sum(parse_fee_cents(it.get('amount')) for it in line_items) / 100:.2f}",
+                sum(parse_fee_cents(it.get('amount')) for it in line_items),
                 due_date, property_address or "", desc, json.dumps(line_items), fine_cents, existing["id"],
             ),
         )
@@ -752,9 +752,9 @@ def upsert_citation_bill(
     ref = f"CIT-{complaint_number.strip().upper()}-{secrets.token_hex(4).upper()}"
     conn.execute(
         "INSERT INTO municipal_bills "
-        "(reference_number, bill_type, account_number, service_address, description, amount_due, due_date, created_by, line_items, statement_meta) "
+        "(reference_number, bill_type, account_number, service_address, description, amount_due_cents, due_date, created_by, line_items, statement_meta) "
         "VALUES (%s, 'citation', %s, %s, %s, %s, %s, %s, %s::jsonb, jsonb_build_object('citation_fine_cents', %s::int))",
-        (ref, complaint_number, property_address or "", desc, amount_due, due_date, actor_username, json.dumps(line_items), fine_cents),
+        (ref, complaint_number, property_address or "", desc, fine_cents, due_date, actor_username, json.dumps(line_items), fine_cents),
     )
 
 
@@ -822,8 +822,8 @@ def apply_bill_payment(
     cur_status = (r["payment_status"] or "").strip().lower()
     if cur_status in ("paid", "waived", "refunded", "rolled_over", "certified_to_tax"):
         raise HTTPException(status_code=409, detail=f"Cannot record payment on a {cur_status} bill")
-    due_cents = parse_fee_cents(r["amount_due"])
-    prev_paid = parse_fee_cents(r["amount_paid"])
+    due_cents = r["amount_due_cents"] or 0
+    prev_paid = r["amount_paid_cents"] or 0
     remaining = max(0, due_cents - prev_paid)
     if due_cents > 0 and pay_cents > remaining and not allow_overpayment:
         raise HTTPException(
@@ -838,14 +838,14 @@ def apply_bill_payment(
     row = conn.execute(
         sql.SQL(
             "UPDATE municipal_bills SET "
-            "amount_paid = %s, payment_method = %s, payment_ref = %s, "
+            "amount_paid_cents = %s, payment_method = %s, payment_ref = %s, "
             "payment_status = %s, "
             "paid_at = CASE WHEN %s = 'paid' THEN COALESCE(paid_at, now()) ELSE paid_at END, "
             "notes = COALESCE(NULLIF(%s, ''), notes), "
             "updated_at = now() WHERE id = %s RETURNING {}"
         ).format(sql.SQL(_BILL_COLS)),
         (
-            f"${new_paid / 100:.2f}",
+            new_paid,
             method,
             payment_ref,
             next_status,

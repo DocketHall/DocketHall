@@ -62,7 +62,7 @@ def _create_bill(client, **over) -> dict:
 def test_account_lookup_proof(name, address, proof, accepted):
     bill = row(
         id=1, reference_number="UTIL-1", bill_type="utility", account_number="ACCT-1", payer_name=name,
-        payer_email="", service_address=address, description="", amount_due="$84.17", line_items=None, amount_paid="",
+        payer_email="", service_address=address, description="", amount_due_cents=8417, line_items=None, amount_paid_cents=None,
     )
     assert bills_mod._matches_bill_verify(bill, proof) is accepted
 
@@ -141,7 +141,7 @@ def test_the_money_on_a_settled_bill_cannot_be_changed(admin_client, status):
 @pytest.mark.parametrize(("status", "words"), [("certified_to_tax", "property taxes"), ("rolled_over", "rolled-over")])
 def test_money_on_a_bill_moved_elsewhere_cannot_be_refunded(admin_client, status, words):
     bill = make_bill(admin_client)
-    sql("UPDATE municipal_bills SET payment_status = %s, amount_paid = '$50.00' WHERE id = %s", status, bill["id"])
+    sql("UPDATE municipal_bills SET payment_status = %s, amount_paid_cents = 5000 WHERE id = %s", status, bill["id"])
     res = admin_client.post(f"/api/payments/bills/{bill['id']}/refund", json={"refund_amount": "10"})
     assert res.status_code == 409 and words in res.json()["detail"]
 
@@ -153,7 +153,7 @@ def test_money_on_a_bill_moved_elsewhere_cannot_be_refunded(admin_client, status
 def test_a_bill_cannot_be_changed_to_nonsense(admin_client, change):
     bill = make_bill(admin_client)
     assert admin_client.patch(f"/api/payments/bills/{bill['id']}", json=change).status_code == 400
-    assert sql("SELECT amount_due, amount_paid, due_date, dispute_status FROM municipal_bills WHERE id = %s", bill["id"]) == ("$100.00", "", "", "")
+    assert sql("SELECT amount_due_cents, amount_paid_cents, due_date, dispute_status FROM municipal_bills WHERE id = %s", bill["id"]) == (10000, None, "", "")
 
 
 def test_the_account_balance_follows_a_deleted_bill(admin_client):
@@ -194,7 +194,7 @@ class BillsTests(unittest.TestCase):
         fake_row = row(
             id=1, reference_number="UTIL-2026-1234", bill_type="utility", account_number="ACCT-1001",
             payer_name="Jane Doe", payer_email="", service_address="412 Oak St, Millbrook, MN 55001",
-            description="", amount_due="$84.17", line_items=None, amount_paid="",
+            description="", amount_due_cents=8417, line_items=None, amount_paid_cents=None,
         )
         self.assertTrue(bills_mod._matches_bill_verify(fake_row, "412"))
         self.assertTrue(bills_mod._matches_bill_verify(fake_row, "ACCT-1001"))

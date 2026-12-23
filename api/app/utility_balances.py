@@ -16,8 +16,6 @@
 """Utility account locks and balances, used by both utility billing and payments."""
 from decimal import Decimal
 
-from .money import parse_fee_cents
-
 
 def lock_utility_accounts(conn, account_numbers=(), *, bill_id: int | None = None) -> None:
     """Lock these utility accounts, and the account of `bill_id`, before locking any of their bills.
@@ -60,15 +58,15 @@ def sync_utility_account_balance(conn, account_number: str) -> float | None:
     # Serialize per account: concurrent payments on two of its bills must not each miss the other.
     conn.execute("SELECT id FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s) FOR UPDATE", (acct,))
     rows = conn.execute(
-        "SELECT amount_due, amount_paid FROM municipal_bills "
+        "SELECT amount_due_cents, amount_paid_cents FROM municipal_bills "
         "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
         "AND payment_status IN ('unpaid', 'partial')",
         (acct,),
     ).fetchall()
     total_cents = 0
     for r in rows:
-        due_c = parse_fee_cents(r["amount_due"])
-        paid_c = parse_fee_cents(r["amount_paid"])
+        due_c = r["amount_due_cents"] or 0
+        paid_c = r["amount_paid_cents"] or 0
         total_cents += max(0, due_c - paid_c)
     bal = round(total_cents / 100.0, 2)
     conn.execute(

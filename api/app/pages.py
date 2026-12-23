@@ -30,6 +30,7 @@ from .registry import require_public_card_enabled
 from .slugs import slugify
 from .locks import AdvisoryLock
 from .pdf.companions import get_accessibility_contact
+from . import migrations
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS city_pages (
@@ -116,7 +117,7 @@ _SEED_LINKS = [
 def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PAGES_SCHEMA,))
-        conn.execute(SCHEMA)
+        migrations.run_baseline(conn, SCHEMA)
         if is_demo_mode() and conn.execute("SELECT COUNT(*) FROM city_pages").fetchone()[0] == 0:
             for p in _SEED_PAGES:
                 conn.execute(

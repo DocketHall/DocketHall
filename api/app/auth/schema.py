@@ -23,6 +23,7 @@ from ..locks import AdvisoryLock
 from .config import is_demo_mode
 from .passwords import hash_password, verify_password
 from .platform_support import PLATFORM_REVOCATION_SCHEMA
+from .. import migrations
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -96,7 +97,7 @@ def bootstrap() -> None:
     """Create auth tables and seed the default admin user if it doesn't exist."""
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AUTH_SCHEMA,))  # safe with >1 replica
-        conn.execute(SCHEMA)
+        migrations.run_baseline(conn, SCHEMA)
         existing_admin = conn.execute(
             "SELECT role, password_hash FROM users WHERE username = 'admin'"
         ).fetchone()

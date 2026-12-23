@@ -62,8 +62,8 @@ def test_reconciliation_counts_every_bill(admin_client):
     gl = f"GL-{_uid()}"
     with pool.connection() as conn:
         conn.execute(
-            "INSERT INTO municipal_bills (reference_number, bill_type, amount_due, gl_account_code) "
-            "SELECT %s || '-' || g, 'misc', '$1.10', %s FROM generate_series(1, 2105) g",
+            "INSERT INTO municipal_bills (reference_number, bill_type, amount_due_cents, gl_account_code) "
+            "SELECT %s || '-' || g, 'misc', 110, %s FROM generate_series(1, 2105) g",
             (gl, gl),
         )
     try:

@@ -19,6 +19,7 @@ import re
 
 from .db import pool
 from .locks import AdvisoryLock
+from . import migrations
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +43,7 @@ CREATE INDEX IF NOT EXISTS core_audit_target_idx ON core_audit_log(target_type, 
 def bootstrap() -> None:
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AUDIT_SCHEMA,))
-        conn.execute(SCHEMA)
+        migrations.run_baseline(conn, SCHEMA)
 
 
 def record_audit(

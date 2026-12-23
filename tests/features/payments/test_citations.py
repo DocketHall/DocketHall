@@ -45,7 +45,7 @@ def _save_fine(complaint: str, amount: str) -> None:
 def _citation(complaint: str) -> tuple[int, str, list]:
     with pool.connection() as conn:
         return conn.execute(
-            "SELECT id, amount_due, line_items FROM municipal_bills WHERE account_number = %s", (complaint,)
+            "SELECT id, amount_due_cents, line_items FROM municipal_bills WHERE account_number = %s", (complaint,)
         ).fetchone()
 
 def _create_bill(client, **over) -> dict:
@@ -146,23 +146,23 @@ def test_resaving_a_complaint_keeps_late_fees_and_hearing_adjustments(admin_clie
     complaint = f"CMP-{_uid()}"
     _save_fine(complaint, "50")
     bill_id, amount, _ = _citation(complaint)
-    assert amount == "$50.00"
+    assert amount == 5000
     admin_client.patch(f"/api/payments/bills/{bill_id}", json={"due_date": _days_ago(5), "service_address": "2 Elm St"})
     admin_client.post("/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "flat_fee": "10.00"})
-    assert _citation(complaint)[1] == "$60.00"
+    assert _citation(complaint)[1] == 6000
 
     _save_fine(complaint, "$50.00")
-    assert _citation(complaint)[1] == "$60.00"
+    assert _citation(complaint)[1] == 6000
     assert _get_bill(admin_client, bill_id)["service_address"] == "2 Elm St"
 
     _save_fine(complaint, "75")
     _, amount, items = _citation(complaint)
-    assert amount == "$85.00"
+    assert amount == 8500
     assert [i["amount"] for i in items] == ["$75.00", "$10.00"]
 
     admin_client.patch(f"/api/payments/bills/{bill_id}", json={"amount_due": "25.00"})
     _save_fine(complaint, "75")
-    assert _citation(complaint)[1] == "$25.00"
+    assert _citation(complaint)[1] == 2500
 
 
 def test_citation_receipt_is_not_a_utility_statement(monkeypatch):
