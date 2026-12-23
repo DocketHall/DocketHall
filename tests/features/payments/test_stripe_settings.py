@@ -21,7 +21,7 @@ import urllib.error
 import pytest
 
 from app import stripe_api
-from tests.support.payments import ok, sql
+from tests.support.payments import ok, sql, turn_off
 
 URL = "/api/payments/admin/stripe"
 
@@ -37,6 +37,20 @@ def test_unsafe_external_payment_pages_are_refused(admin_client, url):
 def test_external_payment_page_is_shown_to_the_public(admin_client, anon_client):
     ok(admin_client.put(URL, json={"external_payment_url": "https://pay.example/city"}))
     assert ok(anon_client.get("/api/payments/config"))["external_payment_url"] == "https://pay.example/city"
+
+
+def test_the_permit_payment_page_is_used_when_the_city_has_not_set_one(admin_client, anon_client):
+    def shown():
+        return ok(anon_client.get("/api/payments/config"))["external_payment_url"]
+
+    assert shown() == ""
+    settings = ok(admin_client.get("/api/permits/admin/catalog"))["settings"]
+    ok(admin_client.put("/api/permits/admin/settings", json={**settings, "payment_url": "https://pay.example/permits"}))
+    assert shown() == "https://pay.example/permits"
+    turn_off("permits")
+    assert shown() == "https://pay.example/permits"
+    ok(admin_client.put(URL, json={"external_payment_url": "https://pay.example/city"}))
+    assert shown() == "https://pay.example/city"
 
 
 def test_changing_settings_needs_an_admin_who_recently_gave_their_password(admin_client, applicant_client, monkeypatch):
