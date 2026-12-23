@@ -149,13 +149,13 @@ A module that is off still has its tables, so that every city's database has the
 Site settings and the starting schema get much harder to change once there is live data, so do those two first. Splitting the app into separate services, or adding an ORM, would add work without fixing any of these.
 
 - [ ] Move the site settings out of `agenda_preferences` into a table of their own. Time, backups and settings all read a table that the agendas feature creates.
-- [ ] Settle on one way to change the database: one starting schema, then migrations only. Today the startup SQL runs again at every start, beside the migrations, and has brought back a dropped column.
+- [ ] Finish the move to migrations. The startup SQL is frozen and runs once for each city, but seed data and data repairs still run at every start, and a new city is built from the old SQL followed by every migration. Turn the repairs into migrations, and before the first city replace the old SQL with one starting schema.
 - [ ] Keep rules out of route files. Other code imports working functions from the routes of the City Code, complaints, the calendar and the blog. Split them as agendas, billing, programs and Pick-a-Spot were.
 - [ ] Break up `ai_assistant/routes.py` (about 1,000 lines): settings, the conversation, confirmations and permit reviews. `_run_ai_command` has three complexity exemptions. Create the permit reviews table with the other tables, not while answering a request.
 - [ ] Share the assistant's reads with the screens. Tools that change data already call the screens' functions, but many `list_*` and `search_*` tools have SQL of their own, such as `list_permits` and `list_facility_reservations`, and can drift from the screens on what is hidden or private. Each should use a query its feature owns. Start with permits, complaints and records requests.
 - [ ] Keep the assistant's answers its own: short results, few rows, and text from residents marked as untrusted. The tool handlers are this thin layer over the shared queries. Do not give the assistant a separate API.
 - [ ] Let modules describe their own bills. Payments maps bill types to modules, and the assistant holds the permission for each type. A module could supply both, as Utilities does for account balances.
-- [ ] Trim `web/src/core/` (about 27,000 lines). Go through it file by file, and give feature code and whole admin screens folders of their own.
+- [ ] Trim `web/src/core/` (about 19,000 lines, and 8,000 of tests). Go through it file by file, and give feature code and whole admin screens folders of their own.
 - [ ] Shrink the lists of known exceptions: `tests/rules/import_cycles.txt`, `tests/rules/private_imports.txt` and the complexity exemptions.
 - [ ] Clean up old branches and worktrees (more than 60 on 2026-12-23), after checking each for work that is not merged.
 
