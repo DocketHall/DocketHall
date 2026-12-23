@@ -15,14 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import ModalHeader from '../../core/ModalHeader.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
-import { api, todayIso, formatDateOnly } from '../../core/api.js';
-import ModalDialog from '../../core/ModalDialog.jsx';
+import { api, formatDateOnly } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
@@ -33,6 +31,7 @@ import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import RowActions from '../../core/RowActions.jsx';
+import RecordInspectionDialog from './RecordInspectionDialog.jsx';
 
 const COMPLIANCE_TABS = ['directory', 'add'];
 
@@ -48,12 +47,12 @@ const EMPTY_FORM = {
   program_type: 'Rental Housing',
   property_address: '',
   parcel_id: '',
-  unit_count: 1,
+  unit_count: /** @type {number | string} */ (1),
   owner_name: '',
   local_agent_name: '',
   local_agent_phone: '',
   local_agent_email: '',
-  cycle_months: 12,
+  cycle_months: /** @type {number | string} */ (12),
   last_inspected_date: '',
   next_inspection_date: '',
   last_result: 'pending',
@@ -62,81 +61,6 @@ const EMPTY_FORM = {
   status: 'active',
   notes: '',
 };
-
-const RESULT_EFFECTS = {
-  passed: 'Moves the next due date forward by one cycle and issues a compliance certificate.',
-  conditional: 'Sets a follow-up inspection 30 days out. No new certificate is issued.',
-  failed: 'Marks the program non-compliant and sets a re-inspection 30 days out.',
-};
-
-function RecordInspectionDialog({ program, onClose, onSaved }) {
-  const [form, setForm] = useState({ result: '', inspected_date: todayIso(), inspector: program.inspector || '', notes: '' });
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const set = (key) => (e) => {
-    const { value } = e.target;
-    setForm((f) => ({ ...f, [key]: value }));
-  };
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      await api(`/api/permits/compliance-programs/${program.id}/record-inspection`, {
-        method: 'POST',
-        body: JSON.stringify(form),
-      });
-    } catch (err) {
-      setError(err.message);
-      setBusy(false);
-      return;
-    }
-    await onSaved(form.result);
-  };
-
-  return (
-    <ModalDialog
-      onClose={onClose}
-      ariaLabelledBy="record-inspection-title"
-      className="modal-backdrop"
-    >
-      <form className="modal-card md" onSubmit={submit}>
-        <ModalHeader id="record-inspection-title" onClose={onClose}>Record Inspection</ModalHeader>
-        <p className="muted" style={{ marginTop: 0 }}>{program.program_type} — {program.property_address}</p>
-        <div className="field" style={{ marginBottom: '.65rem' }}>
-          <label htmlFor="record-inspection-result">Result (required)</label>
-          <select id="record-inspection-result" required value={form.result} onChange={set('result')}>
-            <option value="">Choose a result…</option>
-            <option value="passed">Passed</option>
-            <option value="conditional">Conditional</option>
-            <option value="failed">Failed</option>
-          </select>
-          {form.result && <small className="muted">{RESULT_EFFECTS[form.result]}</small>}
-        </div>
-        <div className="row" style={{ marginBottom: '.65rem' }}>
-          <div className="field" style={{ flex: 1, minWidth: 150 }}>
-            <label htmlFor="record-inspection-date">Inspection Date (required)</label>
-            <input id="record-inspection-date" type="date" required max={todayIso()} value={form.inspected_date} onChange={set('inspected_date')} />
-          </div>
-          <div className="field" style={{ flex: 1, minWidth: 150 }}>
-            <label htmlFor="record-inspection-inspector">Inspector</label>
-            <input id="record-inspection-inspector" value={form.inspector} onChange={set('inspector')} />
-          </div>
-        </div>
-        <div className="field" style={{ marginBottom: '.85rem' }}>
-          <label htmlFor="record-inspection-notes">Notes (replaces the program&rsquo;s notes when filled in)</label>
-          <textarea id="record-inspection-notes" rows={3} value={form.notes} onChange={set('notes')} />
-        </div>
-        {error && <div className="error-msg" role="alert">{error}</div>}
-        <div className="actions" style={{ justifyContent: 'flex-end' }}>
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <BusyButton type="submit" className="btn primary" busy={busy}>{busy ? 'Saving…' : 'Save Result'}</BusyButton>
-        </div>
-      </form>
-    </ModalDialog>
-  );
-}
 
 export default function ComplianceProgramsPage({ initialTab = '' }) {
   const keepRef = useKeepFocus();
@@ -186,7 +110,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
     setEditId(p.id);
     setOriginal(p);
     setTab('add');
-    setForm(Object.fromEntries(Object.keys(EMPTY_FORM).map((k) => [k, p[k] ?? EMPTY_FORM[k]])));
+    setForm(/** @type {typeof EMPTY_FORM} */ (Object.fromEntries(Object.keys(EMPTY_FORM).map((k) => [k, p[k] ?? EMPTY_FORM[k]]))));
   };
   useEditAddress('program', {
     rows: items, editingId: editId, open: openProgram, replace: true,

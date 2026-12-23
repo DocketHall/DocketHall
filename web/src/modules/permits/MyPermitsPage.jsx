@@ -38,7 +38,7 @@ export function permitExpiryInfo(expiresAt) {
   today.setHours(0, 0, 0, 0);
   const exp = new Date(`${expiresAt}T00:00:00`);
   if (Number.isNaN(exp.getTime())) return null;
-  const diffDays = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
+  const diffDays = Math.ceil((exp.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
   if (diffDays < 0) return { label: `Expired (${expiresAt})`, cls: 'badge disabled' };
   if (diffDays <= 30) return { label: `Expires in ${diffDays}d (${expiresAt})`, cls: 'badge draft' };
   return { label: `Expires ${expiresAt}`, cls: 'muted' };
@@ -101,6 +101,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
           inspectionsEnabled={inspectionsEnabled}
           onUpdated={(updated) => setPermits(prev => prev.map(x => (x.id === updated.id ? updated : x)))}
           onBack={() => openPermit(null)}
+          onDeleted={undefined}
         />
       </section>
     );

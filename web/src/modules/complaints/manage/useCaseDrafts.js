@@ -28,7 +28,7 @@ export function useCaseDrafts(me) {
   const [msgInternal, setMsgInternal] = useState(false);
   const [reinspForm, setReinspForm] = useState(() => emptyReinspection(me));
   // Persistent form errors (the toast alone is not tied to a field).
-  const [errors, setErrors] = useState({});
+  const [errors, setErrors] = useState(/** @type {Record<string, any>} */ ({}));
   const setError = useCallback((key, value) => setErrors((prev) => ({ ...prev, [key]: value })), []);
 
   // Drafts belong to one case: a reply or notice must never follow staff to another one.

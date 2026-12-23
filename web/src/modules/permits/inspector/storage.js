@@ -1,0 +1,118 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { INSPECTOR_DRAFTS_KEY_PREFIX } from '../../../core/api.js';
+import { inspectorScope } from '../../../core/fieldWork.js';
+
+export const FIELD_TABS = ['today', 'mine', 'scheduled', 'map', 'completed'];
+
+export function inspectorStorageKeys(me) {
+  const scope = inspectorScope(me);
+  return {
+    scope,
+    draftsKey: `${INSPECTOR_DRAFTS_KEY_PREFIX}${scope}`,
+    cacheKey: `dockethall_inspector_queue_cache_v2_${scope}`,
+    parcelsKey: `dockethall_inspector_parcels_v2_${scope}`,
+  };
+}
+
+export function readJsonStorage(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeJsonStorage(key, val) {
+  try {
+    localStorage.setItem(key, JSON.stringify(val));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Failed to read photo'));
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function downscaleImageFile(file, maxDim = 1600, quality = 0.8) {
+  const rawUrl = await fileToDataUrl(file);
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return rawUrl;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        if (!w || !h || (w <= maxDim && h <= maxDim && rawUrl.length < 350_000)) {
+          resolve(rawUrl);
+          return;
+        }
+        const scale = Math.min(1, maxDim / Math.max(w, h));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(rawUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressed = canvas.toDataURL('image/jpeg', quality);
+        resolve(compressed && compressed.length < rawUrl.length ? compressed : rawUrl);
+      } catch {
+        resolve(rawUrl);
+      }
+    };
+    img.onerror = () => resolve(rawUrl);
+    img.src = rawUrl;
+  });
+}
+
+// The API client sets a status on every answer from the server, so an error without one means
+// the request never got through.
+export const isConnectionError = (err) => !err?.status;
+
+export function dataUrlToBlob(dataUrl) {
+  const [meta, b64] = dataUrl.split(',');
+  const mime = (meta.match(/data:([^;]+);/) || [])[1] || 'image/jpeg';
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: mime });
+}
+
+/** What the inspection form starts with: the unsynced draft on this device, then the record. */
+export function formValues(ins, draft, me) {
+  const saved = draft || {};
+  const checklist = Array.isArray(ins.checklist) ? ins.checklist.map((c) => ({ ...c })) : [];
+  return {
+    checklist: saved.checklist || checklist,
+    result: saved.result || ins.result || 'scheduled',
+    notes: saved.notes ?? ins.notes ?? '',
+    signedBy: saved.signed_by ?? ins.signed_by ?? me?.username ?? '',
+    signatureData: saved.signature_data ?? ins.signature_data ?? '',
+  };
+}

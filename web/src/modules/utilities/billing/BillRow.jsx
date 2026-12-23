@@ -1,0 +1,74 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ */
+
+import { formatDateOnly } from '../../../core/api.js';
+import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, centsToAmount, remainingCents } from '../../../core/billPayments.js';
+import RowActions from '../../../core/RowActions.jsx';
+
+export default function BillRow({ b, stripeEnabled, setPaymentBill, setPayAmount, handlePayOnline }) {
+  return (
+    <tr key={b.id}>
+      <td>{b.reference_number}</td>
+      <td><strong>{b.account_number}</strong></td>
+      <td>{b.payer_name || '—'}</td>
+      <td>{b.service_address || '—'}</td>
+      <td>{formatDateOnly(b.due_date, '—')}</td>
+      <td>
+        <strong>{b.amount_due}</strong>
+        {b.amount_paid && <div className="muted" style={{ fontSize: '.78rem' }}>Paid: {b.amount_paid}</div>}
+      </td>
+      <td>{BILL_STATUS_LABELS[b.payment_status] || b.payment_status}</td>
+      <td>
+        {b.mail_status ? (
+          <span className={`badge ${b.mail_status === 'delivered' ? 'ok' : (b.mail_status === 'failed' || b.mail_status === 'returned' ? 'danger' : 'review')}`}>
+            {b.mail_status}
+          </span>
+        ) : '—'}
+      </td>
+      <td>
+        <RowActions label={`More actions for bill ${b.reference_number}`}>
+        {OPEN_BILL_STATUSES.includes(b.payment_status) && (
+          <>
+            <button
+              type="button"
+              className="btn sm primary"
+              aria-label={`Record Payment for bill ${b.reference_number}`}
+              onClick={() => {
+                setPaymentBill(b);
+                setPayAmount(centsToAmount(remainingCents(b)));
+              }}
+            >
+              Record Payment
+            </button>
+            {stripeEnabled && (
+              <button
+                type="button"
+                className="btn sm"
+                aria-label={`Pay Online for bill ${b.reference_number}`}
+                onClick={() => handlePayOnline(b)}
+              >
+                Pay Online
+              </button>
+            )}
+          </>
+        )}
+        <a
+          className="btn sm"
+          aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`}
+          href={`/api/payments/bills/${b.id}/receipt.pdf`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          PDF
+        <span className="sr-only"> (opens in new tab)</span></a>
+      </RowActions>
+    </td>
+    </tr>
+  );
+}

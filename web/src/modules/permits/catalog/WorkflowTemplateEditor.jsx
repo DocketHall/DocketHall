@@ -1,0 +1,167 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { useEffect, useRef, useState } from 'react';
+import { confirmAction } from '../../../core/ConfirmDialog.jsx';
+import { api } from '../../../core/api.js';
+import BusyButton from '../../../core/BusyButton.jsx';
+import { announce } from '../../../core/announce.js';
+import { DEFAULT_WORKFLOW_STEPS } from './constants.js';
+
+export default function WorkflowTemplateEditor({ permitType, onSave }) {
+  const steps = Array.isArray(permitType.workflow_template) ? permitType.workflow_template : [];
+  const [stepName, setStepName] = useState('');
+  const [dept, setDept] = useState('');
+  const [assignee, setAssignee] = useState('');
+  const [staff, setStaff] = useState([]);
+  const [staffError, setStaffError] = useState('');
+  useEffect(() => {
+    api('/api/permits/staff-users')
+      .then((rows) => setStaff(Array.isArray(rows) ? rows : []))
+      .catch((e) => setStaffError(e.message || 'Request failed.'));
+  }, []);
+
+  const addStep = async () => {
+    if (!stepName.trim()) return;
+    const next = [
+      ...steps,
+      { step_name: stepName.trim(), department: dept.trim(), assigned_to: assignee.trim() },
+    ];
+    await onSave(next);
+    setStepName('');
+    setDept('');
+    setAssignee('');
+  };
+
+  const rootRef = useRef(null);
+  const movedRef = useRef(null);
+  // Focus follows the step that moved, once its row is drawn in the new place.
+  const focusMoved = () => {
+    const moved = movedRef.current;
+    if (!moved || steps[moved.at]?.step_name !== moved.name) return;
+    movedRef.current = null;
+    rootRef.current?.querySelector(`[aria-label="Move workflow step ${moved.at + 1} ${moved.dir < 0 ? 'up' : 'down'}"]`)?.focus();
+  };
+  useEffect(focusMoved);
+  const moveStep = async (idx, dir) => {
+    const target = idx + dir;
+    if (target < 0 || target >= steps.length) return;
+    const next = [...steps];
+    [next[idx], next[target]] = [next[target], next[idx]];
+    movedRef.current = { name: steps[idx].step_name, at: target, dir };
+    await onSave(next);
+    announce(`${steps[idx].step_name} moved to position ${target + 1} of ${steps.length}`);
+  };
+
+  return (
+    <div ref={rootRef} className="workflow-builder">
+      <div className="between between builder-heading">
+        <div>Review Workflow Template</div>
+        <button
+          type="button"
+          className="btn sm compact"
+          onClick={async () => {
+            if (steps.length && !(await confirmAction({ message: `Replace the ${steps.length} step(s) in this workflow with the default steps?`, confirmLabel: 'Replace Steps', danger: true }))) return;
+            await onSave(DEFAULT_WORKFLOW_STEPS);
+          }}
+        >
+          Reset to Default
+        </button>
+      </div>
+      {steps.length > 0 && (
+        <div className="builder-list">
+          {steps.map((s, idx) => (
+            <div
+              key={`${s.step_name}-${idx}`}
+              className="builder-item builder-line"
+            >
+              <div>
+                <strong>{idx + 1}. {s.step_name}</strong>
+                {s.department ? <span className="muted"> · {s.department}</span> : null}
+                {s.assigned_to ? <span className="muted"> · Assignee: {s.assigned_to}</span> : null}
+              </div>
+              <div className="item-actions">
+                <BusyButton
+                  type="button"
+                  className="btn sm compact"
+                  unavailable={idx === 0}
+                  onClick={() => moveStep(idx, -1)}
+                  aria-label={`Move workflow step ${idx + 1} up`}
+                  title="Move up"
+                >
+                  &uarr;
+                </BusyButton>
+                <BusyButton
+                  type="button"
+                  className="btn sm compact"
+                  unavailable={idx === steps.length - 1}
+                  onClick={() => moveStep(idx, 1)}
+                  aria-label={`Move workflow step ${idx + 1} down`}
+                  title="Move down"
+                >
+                  &darr;
+                </BusyButton>
+                <button
+                  type="button"
+                  className="btn sm danger compact"
+                  aria-label={`Remove workflow step ${idx + 1}`}
+                  onClick={() => onSave(steps.filter((_, i) => i !== idx))}
+                >
+                  &times;
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="builder-form">
+        <label className="labelled-field">
+          <span>Step</span>
+          <input aria-label="Step (e.g. Zoning Tech Check)"
+            placeholder="Step (e.g. Zoning Tech Check)"
+            value={stepName}
+            onChange={(e) => setStepName(e.target.value)}
+          />
+        </label>
+        <label className="labelled-field">
+          <span>Department</span>
+          <input aria-label="Department (e.g. Zoning)"
+            placeholder="Department (e.g. Zoning)"
+            value={dept}
+            onChange={(e) => setDept(e.target.value)}
+          />
+        </label>
+        <label className="labelled-field">
+          <span>Default Assignee (optional)</span>
+          <input aria-label="Default Assignee (optional)"
+            placeholder="Default Assignee (optional)"
+            list={`workflow-staff-${permitType.id}`}
+            value={assignee}
+            onChange={(e) => setAssignee(e.target.value)}
+          />
+        </label>
+        <datalist id={`workflow-staff-${permitType.id}`}>
+          {staff.map((u) => <option key={u.id} value={u.username}>{u.title || u.username}</option>)}
+        </datalist>
+        {staffError && <div role="alert" className="error-msg">Staff names could not be suggested: {staffError} Type the username instead.</div>}
+        <button type="button" className="btn sm primary compact" onClick={addStep}>
+          + Add Step
+        </button>
+      </div>
+    </div>
+  );
+}

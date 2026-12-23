@@ -40,7 +40,7 @@ const EMPTY_PAGE = {
   category: 'City Services',
   summary: '',
   body: '',
-  sort_order: 0,
+  sort_order: /** @type {number | string} */ (0),
   is_public: true,
 };
 
@@ -48,7 +48,7 @@ const EMPTY_LINK = {
   label: '',
   description: '',
   url: '',
-  sort_order: 0,
+  sort_order: /** @type {number | string} */ (0),
   is_public: true,
 };
 

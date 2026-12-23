@@ -173,31 +173,7 @@
       "count": 1
     }
   },
-  "src/modules/directory/DirectoryManagePage.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/modules/forms/FormsManagePage.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/modules/gallery/GalleryPublicTab.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/modules/notices/NoticesManagePage.jsx": {
     "complexity": {
       "count": 1
     },
@@ -223,39 +199,7 @@
       "count": 1
     }
   },
-  "src/modules/permits/ContractorsManagePage.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/modules/permits/FieldInspectorPage.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/modules/permits/MyPermitsPage.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/modules/permits/PermitCatalogAdminPage.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
-  "src/modules/permits/PermitsReportsPage.jsx": {
-    "complexity": {
-      "count": 2
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -292,14 +236,6 @@
     }
   },
   "src/modules/utilities/UtilityAccountsTab.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/modules/utilities/UtilityBillingWorkspace.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
