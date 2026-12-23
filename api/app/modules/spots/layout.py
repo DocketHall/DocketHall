@@ -1,0 +1,159 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The diagrams: maps, their groups of spots, and what may be changed or deleted."""
+from __future__ import annotations
+
+from fastapi import HTTPException
+from psycopg.errors import UniqueViolation
+
+from ...db import pool
+from ...rows import Conn
+from . import queries
+from .models import GroupIn, GroupPatch, MapIn, MapPatch, SpotPatch
+from .orders import expire_holds
+
+MAX_SPOTS_IN_GROUP = 2000
+
+
+def load_map(conn: Conn, map_id: int) -> dict:
+    m = queries.map_row(conn, map_id)
+    if not m:
+        raise HTTPException(status_code=404, detail="Map not found")
+    spots: dict[int, list[dict]] = {}
+    for s in queries.spots_on_map(conn, map_id):
+        spots.setdefault(s["group_id"], []).append(
+            {"id": s["id"], "label": s["label"], "row": s["row_num"], "col": s["col_num"], "is_blocked": s["is_blocked"]}
+        )
+    groups = [
+        {
+            "id": g["id"], "label": g["label"], "pos_row": g["pos_row"], "pos_col": g["pos_col"],
+            "price_cents": g["price_cents"], "spots": spots.get(g["id"], []),
+        }
+        for g in queries.groups_on_map(conn, map_id)
+    ]
+    return {
+        "id": m["id"], "name": m["name"], "description": m["description"], "permit_type_id": m["permit_type_id"],
+        "is_active": m["is_active"], "sort_order": m["sort_order"], "groups": groups,
+        "scene_above": m["scene_above"], "scene_below": m["scene_below"], "group_style": m["group_style"],
+    }
+
+
+def list_maps() -> list[dict]:
+    with pool.connection() as conn:
+        return [load_map(conn, map_id) for map_id in queries.map_ids(conn)]
+
+
+def _check_permit_type(conn: Conn, permit_type_id: int | None) -> None:
+    if permit_type_id is not None and not queries.permit_type_exists(conn, permit_type_id):
+        raise HTTPException(status_code=400, detail="Permit type not found")
+
+
+def create_map(body: MapIn) -> dict:
+    try:
+        with pool.connection() as conn, conn.transaction():
+            _check_permit_type(conn, body.permit_type_id)
+            map_id = queries.insert_map(conn, {**body.model_dump(), "name": body.name.strip()})
+            return load_map(conn, map_id)
+    except UniqueViolation:
+        raise HTTPException(status_code=409, detail="A map with that name already exists") from None
+
+
+def update_map(map_id: int, body: MapPatch) -> dict:
+    changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None or k == "permit_type_id"}
+    try:
+        with pool.connection() as conn, conn.transaction():
+            load_map(conn, map_id)
+            _check_permit_type(conn, changes.get("permit_type_id"))
+            queries.update_map(conn, map_id, changes)
+            return load_map(conn, map_id)
+    except UniqueViolation:
+        raise HTTPException(status_code=409, detail="A map with that name already exists") from None
+
+
+def delete_map(map_id: int) -> str:
+    """Delete a map nobody has reserved a spot on. Returns its name."""
+    with pool.connection() as conn, conn.transaction():
+        name = load_map(conn, map_id)["name"]
+        expire_holds(conn)
+        # Abandoned checkouts are not reservations, so they do not stop a deletion.
+        queries.delete_abandoned_bookings(conn, map_id=map_id)
+        if queries.has_bookings(conn, map_id=map_id):
+            raise HTTPException(status_code=409, detail="This map has reservations. Block or hide it instead.")
+        queries.delete_map(conn, map_id)
+    return name
+
+
+def add_group(map_id: int, body: GroupIn) -> dict:
+    """Add a block of rows x cols spots, numbered left to right, then top to bottom."""
+    if body.rows * body.cols > MAX_SPOTS_IN_GROUP:
+        raise HTTPException(status_code=400, detail=f"A group can hold at most {MAX_SPOTS_IN_GROUP} spots")
+    places = [
+        (f"{body.prefix}{body.first_number + r * body.cols + c}", r + 1, c + 1)
+        for r in range(body.rows)
+        for c in range(body.cols)
+    ]
+    try:
+        with pool.connection() as conn, conn.transaction():
+            load_map(conn, map_id)
+            group_id = queries.insert_group(conn, {
+                "map_id": map_id, "label": body.label.strip(), "pos_row": body.pos_row, "pos_col": body.pos_col,
+                "price_cents": body.price_cents,
+            })
+            queries.insert_spots(conn, map_id, group_id, places)
+            return load_map(conn, map_id)
+    except UniqueViolation:
+        raise HTTPException(status_code=409, detail="Those spot numbers are already used on this map") from None
+
+
+def _map_of_group(conn: Conn, group_id: int) -> int:
+    map_id = queries.map_of_group(conn, group_id)
+    if map_id is None:
+        raise HTTPException(status_code=404, detail="Group not found")
+    return map_id
+
+
+def update_group(group_id: int, body: GroupPatch) -> dict:
+    changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None or k == "price_cents"}
+    with pool.connection() as conn, conn.transaction():
+        map_id = _map_of_group(conn, group_id)
+        queries.update_group(conn, group_id, changes)
+        return load_map(conn, map_id)
+
+
+def delete_group(group_id: int) -> dict:
+    with pool.connection() as conn, conn.transaction():
+        map_id = _map_of_group(conn, group_id)
+        expire_holds(conn)
+        queries.delete_abandoned_bookings(conn, group_id=group_id)
+        if queries.has_bookings(conn, group_id=group_id):
+            raise HTTPException(status_code=409, detail="This group has reservations. Block or hide it instead.")
+        queries.delete_group(conn, group_id)
+        return load_map(conn, map_id)
+
+
+def update_spot(spot_id: int, body: SpotPatch) -> dict:
+    changes = {k: v for k, v in body.model_dump().items() if v is not None}
+    if "label" in changes:
+        changes["label"] = changes["label"].strip()
+    try:
+        with pool.connection() as conn, conn.transaction():
+            map_id = queries.map_of_spot(conn, spot_id)
+            if map_id is None:
+                raise HTTPException(status_code=404, detail="Spot not found")
+            queries.update_spot(conn, spot_id, changes)
+            return load_map(conn, map_id)
+    except UniqueViolation:
+        raise HTTPException(status_code=409, detail="That spot number is already used on this map") from None

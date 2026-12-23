@@ -120,7 +120,7 @@ Do this before the large refactors, so that finished work stays finished.
 - [x] Break the smaller loops: `payments` with `utilities`, the PDF modules, `permits.compliance` with `permits.reports`, and the two AI packages.
 - [x] Move imports out of functions once the loops are gone. Keep any that delay a slow library, with a comment. A few others stay because at the top they loop through a package's `__init__` (`agendas` with `pdf.companions`, `payments.stripe_routes` with `permits.status_changes`); each says so.
 - [x] Give each feature a small public interface. Private functions are now imported across modules 422 times. Rename the shared ones without the underscore.
-- [ ] Separate three layers in new and refactored code: routes (request and permission), services (rules and transactions), queries (SQL). Start with permits and payments.
+- [ ] Separate three layers in new and refactored code: routes (request and permission), services (rules and transactions), queries (SQL). Start with permits and payments. `modules/spots/` is done and can serve as the example.
 - [x] Have AI tools call the same services as the screens. No `*_tools.py` file runs its own `INSERT`, `UPDATE` or `DELETE`; each calls the query or service function the screen calls, and refuses what the screen's request model refuses. Where the two still follow different rules (numbering, defaults, notifications), both were kept.
 - [x] Remove the lookups that appear to exist only so tests can replace functions: `_pkg_fn` (`ai_assistant/routes.py:108`) and the Stripe wrappers (`payments/stripe_routes.py:46`). Pass the client in, or patch it where it is used.
 
