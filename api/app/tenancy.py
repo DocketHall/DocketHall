@@ -163,13 +163,17 @@ def bootstrap() -> None:
         )
 
 
+def active_tenants(conn: Conn) -> list[tuple[str, str]]:
+    rows = conn.execute(
+        "SELECT slug, schema_name FROM public.platform_tenants "
+        "WHERE status = 'active' ORDER BY (slug <> 'default'), slug"
+    ).fetchall()
+    return [(r["slug"], r["schema_name"]) for r in rows]
+
+
 def list_active_tenants() -> list[tuple[str, str]]:
     with raw_connection() as conn:
-        rows = conn.execute(
-            "SELECT slug, schema_name FROM public.platform_tenants "
-            "WHERE status = 'active' ORDER BY (slug <> 'default'), slug"
-        ).fetchall()
-    return [(r["slug"], r["schema_name"]) for r in rows]
+        return active_tenants(conn)
 
 
 def all_cities() -> list[tuple[str, str]]:

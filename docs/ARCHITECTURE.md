@@ -128,6 +128,8 @@ The startup SQL of each core feature and module is a frozen baseline. A city run
 
 The database itself refuses unknown statuses and types, negative amounts and references to missing rows (`constraints.py`, migration 0010). A new status or type needs a migration that widens its rule before any code writes it.
 
+A migration that stored data can stop also has a `check`, which lists the rows in its way and only reads. `scripts/deploy.sh` runs these checks for every city, from the new image, before it replaces a running site (`upgrade_check.py`).
+
 Startup still runs each feature's seed data and data repairs on every start.
 
 Money on bills and late-fee settings is stored as whole cents (`amount_due_cents`); requests and responses use text such as `$1,234.50`, read and written by `money.py`. Fee texts on permits, reservations, programs and facilities are stored as typed, and utility rates and balances are `NUMERIC`.

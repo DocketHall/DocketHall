@@ -19,7 +19,10 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 import logging
-from .constraints import add_constraints
+
+from psycopg.errors import UndefinedColumn, UndefinedTable
+
+from .constraints import add_constraints, offenders
 from .locks import AdvisoryLock
 from .money import read_cents, read_summed_cents
 from . import db
@@ -74,23 +77,36 @@ def stored_cents(text: str | None, where: str) -> int | None:
         return total
 
 
+def _read_text_money(conn: Conn, *, lock: bool) -> tuple[list[tuple[str, str, list[int], list[int | None]]], list[str]]:
+    """The cents for each text column as (table, new column, ids, cents), and the amounts that cannot be read exactly."""
+    found, unreadable = [], []
+    for table, old, new in TEXT_MONEY_COLUMNS:
+        rows = conn.execute(
+            f"SELECT id, {old} AS amount FROM {table} ORDER BY id{' FOR UPDATE' if lock else ''}"
+        ).fetchall()
+        ids: list[int] = []
+        cents: list[int | None] = []
+        for row in rows:
+            try:
+                cents.append(stored_cents(row["amount"], f"{table}.{old} of row {row['id']}"))
+                ids.append(row["id"])
+            except ValueError:
+                unreadable.append(f"{table} id {row['id']}: {old} = {row['amount']!r} is not an exact amount")
+        found.append((table, new, ids, cents))
+    return found, unreadable
+
+
+def _unreadable_money(conn: Conn) -> list[str]:
+    return _read_text_money(conn, lock=False)[1]
+
+
 def _bill_money_to_cents(conn: Conn) -> None:
     """Replace the text amounts on bills and late-fee settings with whole cents.
 
     Every value is read before anything changes. One that cannot be read exactly stops the upgrade,
     which leaves the text as it was.
     """
-    found, unreadable = [], []
-    for table, old, new in TEXT_MONEY_COLUMNS:
-        rows = conn.execute(f"SELECT id, {old} AS amount FROM {table} ORDER BY id FOR UPDATE").fetchall()
-        ids, cents = [], []
-        for row in rows:
-            try:
-                cents.append(stored_cents(row["amount"], f"{table}.{old} of row {row['id']}"))
-                ids.append(row["id"])
-            except ValueError:
-                unreadable.append(f"{table} id {row['id']}: {old} = {row['amount']!r}")
-        found.append((table, new, ids, cents))
+    found, unreadable = _read_text_money(conn, lock=True)
     if unreadable:
         listed = "\n  ".join(unreadable[:50])
         raise RuntimeError(
@@ -120,6 +136,8 @@ class Migration:
     up: str | Callable
     # Also run after restoring a backup made before this migration, because it changes the data and not only the tables.
     repeat_on_restore: bool = False
+    # What in the stored data would stop it, described. Asked before an upgrade is deployed, so it must only read.
+    check: Callable[[Conn], list[str]] | None = None
 
     def apply(self, conn: Conn) -> None:
         if callable(self.up):
@@ -204,8 +222,8 @@ CREATE INDEX IF NOT EXISTS property_surveys_permit_idx ON property_surveys (perm
 CREATE INDEX IF NOT EXISTS spot_bookings_spot_idx ON spot_bookings (spot_id);
 """,
     ),
-    Migration(version="0009", name="bill_money_in_cents", up=_bill_money_to_cents),
-    Migration(version="0010", name="data_rules", up=add_constraints),
+    Migration(version="0009", name="bill_money_in_cents", up=_bill_money_to_cents, check=_unreadable_money),
+    Migration(version="0010", name="data_rules", up=add_constraints, check=offenders),
 )
 
 
@@ -242,3 +260,23 @@ def run_migrations(of_modules: Iterable[Migration] = ()) -> list[str]:
 
     with db.pool.connection() as conn, conn.transaction():
         return apply_migrations(conn, of_modules)
+
+
+def stored_problems(conn: Conn, of_modules: Iterable[Migration] = ()) -> list[str]:
+    """What in the current city's data would stop a migration it does not have yet. Changes nothing."""
+    try:
+        with conn.transaction():
+            applied = {row["version"] for row in conn.execute("SELECT version FROM schema_migrations").fetchall()}
+    except UndefinedTable:
+        applied = set()
+    found: list[str] = []
+    for mig in (*MIGRATIONS, *of_modules):
+        if mig.version in applied or mig.check is None:
+            continue
+        try:
+            with conn.transaction():
+                found += mig.check(conn)
+        except (UndefinedColumn, UndefinedTable):
+            # An earlier migration makes what it reads, so there is no stored data to check yet.
+            logger.info("Migration %s was not checked: its tables are not there yet", mig.version)
+    return found

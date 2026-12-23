@@ -22,6 +22,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from psycopg.errors import UndefinedColumn, UndefinedTable
+
+from .rows import Conn, Row
+
 # How many offending rows a stopped upgrade names.
 _LISTED = 50
 
@@ -189,26 +193,39 @@ REFERENCES: tuple[Reference, ...] = (
 )
 
 
-def _offenders(conn) -> list[str]:
-    """Every stored row that breaks one of the rules, described."""
-    found = []
+def offenders(conn: Conn) -> list[str]:
+    """Every stored row that breaks one of the rules, described. It only reads.
+
+    A column that is not there yet is passed over: an upgrade is checked before its earlier migrations add it.
+    """
+    found: list[str] = []
     for check in CHECKS:
-        rows = conn.execute(
-            f"SELECT id, {check.column} FROM {check.table} WHERE ({check.rule}) IS FALSE ORDER BY id LIMIT {_LISTED}"
-        ).fetchall()
+        rows = _read(
+            conn,
+            f"SELECT id, {check.column} FROM {check.table} WHERE ({check.rule}) IS FALSE ORDER BY id LIMIT {_LISTED}",
+        )
         found += [f"{check.table} id {row[0]}: {check.column} = {str(row[1])[:80]!r} breaks {check.rule}" for row in rows]
     for ref in REFERENCES:
-        rows = conn.execute(
+        rows = _read(
+            conn,
             f"SELECT c.id, c.{ref.column} FROM {ref.table} c WHERE c.{ref.column} IS NOT NULL "
-            f"AND NOT EXISTS (SELECT 1 FROM {ref.parent} p WHERE p.id = c.{ref.column}) ORDER BY c.id LIMIT {_LISTED}"
-        ).fetchall()
+            f"AND NOT EXISTS (SELECT 1 FROM {ref.parent} p WHERE p.id = c.{ref.column}) ORDER BY c.id LIMIT {_LISTED}",
+        )
         found += [f"{ref.table} id {row[0]}: {ref.column} = {row[1]} names no row of {ref.parent}" for row in rows]
     return found
 
 
-def add_constraints(conn) -> None:
+def _read(conn: Conn, query: str) -> list[Row]:
+    try:
+        with conn.transaction():
+            return conn.execute(query).fetchall()
+    except (UndefinedColumn, UndefinedTable):
+        return []
+
+
+def add_constraints(conn: Conn) -> None:
     """Add every rule, or none: rows that break one are listed and left as they are."""
-    found = _offenders(conn)
+    found = offenders(conn)
     if found:
         listed = "\n  ".join(found[:_LISTED])
         raise RuntimeError(

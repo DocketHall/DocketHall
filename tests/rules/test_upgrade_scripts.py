@@ -78,6 +78,7 @@ class HostCheckoutTestCase(unittest.TestCase):
             "ENV_FILE": str(self.tmp / "upgrade.env"),
             "STACKS_DIR": str(self.stacks),
             "CRON_FILE": str(self.tmp / "cron"),
+            "BACKUP_ENV": str(self.tmp / "backup.env"),
             "LOG_DIR": str(self.tmp / "log"),
             "CIVICDESK_UPGRADE_POLL_SECONDS": "0",
             "CIVICDESK_UPGRADE_TIMEOUT": "1",
@@ -90,7 +91,12 @@ class HostCheckoutTestCase(unittest.TestCase):
             shutil.copy(SCRIPTS / name, self.origin / "scripts" / name)
         # The real settings loader of deploy.sh, then a record of what it would deploy.
         loader = (SCRIPTS / "deploy.sh").read_text(encoding="utf-8").split("# 1. Swarm mode", 1)[0]
-        write_exec(self.origin / "scripts" / "deploy.sh", loader + f'\nenv > "{self.state}/$STACK_NAME.env"\n')
+        write_exec(self.origin / "scripts" / "deploy.sh", loader + f'\nenv > "{self.state}/$STACK_NAME.env"\n[ ! -f "{self.state}/deploy_exit" ] || exit "$(cat "{self.state}/deploy_exit")"\n')
+        write_exec(
+            self.origin / "scripts" / "backup-all.sh",
+            f'#!/usr/bin/env bash\nenv > "{self.state}/backup"\ngit -C "{self.install}" rev-parse HEAD > "{self.state}/backup_commit"\n'
+            f'[ ! -f "{self.state}/backup_fails" ]\n',
+        )
         self.git("init", "-q", "-b", "main")
         self.git("config", "user.email", "test@example.org")
         self.git("config", "user.name", "Test")
@@ -149,6 +155,37 @@ class UpgradeScriptsTests(HostCheckoutTestCase):
         self.assertEqual((code, status["state"]), (0, "succeeded"), self.log)
         self.assertEqual(self.installed(), new)
         self.assertIn(f"CIVICDESK_TAG=sha-{new}", Path(self.env["ENV_FILE"]).read_text(encoding="utf-8"))
+
+    def test_a_backup_is_made_before_anything_changes(self) -> None:
+        before = self.installed()
+        self.commit("two")
+        Path(self.env["ENV_FILE"]).write_text("SMTP_HOST=smtp.example.org\n", encoding="utf-8")
+        Path(self.env["BACKUP_ENV"]).write_text("RESTIC_REPOSITORY=/backups\n", encoding="utf-8")
+        self.assertEqual(self.upgrade()[0], 0, self.log)
+        settings = (self.state / "backup").read_text(encoding="utf-8")
+        self.assertIn("RESTIC_REPOSITORY=/backups\n", settings)
+        self.assertNotIn("SMTP_HOST", settings)
+        self.assertEqual((self.state / "backup_commit").read_text(encoding="utf-8").strip(), before)
+
+    def test_a_failed_backup_stops_the_upgrade_unless_turned_off(self) -> None:
+        before = self.installed()
+        new = self.commit("two")
+        Path(self.env["BACKUP_ENV"]).write_text("", encoding="utf-8")
+        (self.state / "backup_fails").touch()
+        code, status = self.upgrade()
+        self.assertNotEqual(code, 0)
+        self.assertIn("backup", status["message"])
+        self.assertEqual(self.installed(), before)
+        self.assertFalse((self.state / "civicdesk.env").exists())
+        self.assertEqual(self.upgrade(CIVICDESK_BACKUP_BEFORE_UPGRADE="false")[0], 0, self.log)
+        self.assertEqual(self.installed(), new)
+
+    def test_records_to_correct_are_named_as_the_reason(self) -> None:
+        self.commit("two")
+        (self.state / "deploy_exit").write_text("3", encoding="utf-8")
+        code, status = self.upgrade()
+        self.assertNotEqual(code, 0)
+        self.assertIn("records must be corrected", status["message"])
 
     def test_refusals_leave_a_failed_status(self) -> None:
         (self.install / "local-change").write_text("x", encoding="utf-8")
@@ -366,6 +403,48 @@ class UpgradeScripts2Tests(HostCheckoutTestCase):
         self.assertIn("Demo reset complete", proc.stdout)
         self.assertEqual(self.installed(), before)
         self.assertIn("DROP SCHEMA public", (self.state / "calls").read_text(encoding="utf-8"))
+
+
+CHECK_DOCKER_STUB = """#!/usr/bin/env bash
+case "$1" in
+  ps) echo "$RUNNING" ;;
+  inspect) printf 'POSTGRES_HOST=db\\nPOSTGRES_PASSWORD_FILE=/run/secrets/pw\\nMULTI_TENANT=true\\nSMTP_HOST=mail\\n' ;;
+  exec) echo hunter2 ;;
+  run) echo "$POSTGRES_PASSWORD $*" > "$CALLS"; exit "$CHECK_EXIT" ;;
+esac
+"""
+
+
+class StoredDataCheckTests(unittest.TestCase):
+    def check(self, running: str = "cid", result: int = 0) -> tuple[int, str, str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            write_exec(Path(tmp) / "docker", CHECK_DOCKER_STUB)
+            calls = Path(tmp) / "calls"
+            proc = run(
+                ["bash", SCRIPTS / "check-stored-data.sh", "new-image"],
+                env={"PATH": f"{tmp}:{os.environ['PATH']}", "RUNNING": running, "CHECK_EXIT": str(result), "CALLS": str(calls)},
+            )
+            return proc.returncode, proc.stderr, calls.read_text(encoding="utf-8") if calls.exists() else ""
+
+    def test_the_new_image_reads_the_running_database(self) -> None:
+        code, _, called = self.check()
+        self.assertEqual(code, 0)
+        self.assertTrue(called.startswith("hunter2 run "), called)
+        self.assertNotIn("hunter2", called.removeprefix("hunter2"), "The password must not be on the command line")
+        for part in ("container:cid", "POSTGRES_HOST=db", "MULTI_TENANT=true", "new-image python3 -m app.upgrade_check"):
+            self.assertIn(part, called)
+        self.assertNotIn("SMTP_HOST", called)
+
+    def test_only_records_to_correct_stop_the_deploy(self) -> None:
+        code, message, _ = self.check(result=3)
+        self.assertEqual(code, 3)
+        self.assertIn("Nothing was deployed", message)
+        code, message, _ = self.check(result=125)
+        self.assertEqual(code, 0)
+        self.assertIn("could not be checked", message)
+
+    def test_a_first_install_has_nothing_to_check(self) -> None:
+        self.assertEqual(self.check(running="")[::2], (0, ""))
 
 
 class UpgradeScripts3Tests(unittest.TestCase):

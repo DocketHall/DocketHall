@@ -283,7 +283,10 @@ else
   done
 fi
 
-# 4. Deploy
+# 4. Stop here if stored records would keep the new version from starting
+./scripts/check-stored-data.sh "$IMAGE_api"
+
+# 5. Deploy
 # Swarm configs are immutable, so key the db_init config name to a content hash of db/init.sql.
 if command -v sha256sum >/dev/null 2>&1; then
   DB_INIT_CONFIG_HASH="$(sha256sum db/init.sql | cut -c1-12)"

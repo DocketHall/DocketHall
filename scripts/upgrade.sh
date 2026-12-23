@@ -118,6 +118,23 @@ if [ "${CIVICDESK_VERIFY_GIT_SIG:-true}" = "true" ]; then
   REMOTE_REF="$(verified_release_ref "$UPGRADE_BRANCH" HEAD)" \
     || fail "origin/${UPGRADE_BRANCH} is not signed with the release key, and there is no signed release tag newer than the installed version."
 fi
+
+# As the nightly job does, and before anything changes. Servers without backup settings have no job to repeat.
+BACKUP_ENV="${BACKUP_ENV:-/etc/civicdesk/backup.env}"
+if [ "${CIVICDESK_BACKUP_BEFORE_UPGRADE:-true}" != "true" ]; then
+  echo "WARNING: Upgrading without a backup, because CIVICDESK_BACKUP_BEFORE_UPGRADE is not true."
+elif [ -r "$BACKUP_ENV" ]; then
+  echo "==> Backing up every city before the upgrade"
+  write_status "running" "Backing up before the upgrade..."
+  # A clean environment: nothing from upgrade.env may reach the backup of another city.
+  # shellcheck disable=SC2016  # expanded by the inner shell
+  env -i PATH="$PATH" HOME="${HOME:-/root}" STACKS_DIR="$STACKS_DIR" \
+    bash -c 'set -a; . "$1"; set +a; exec "$2"' _ "$BACKUP_ENV" "${SCRIPT_DIR}/backup-all.sh" \
+    || fail "The backup before the upgrade failed, so nothing was changed."
+else
+  echo "WARNING: No backup was made, because ${BACKUP_ENV} does not exist."
+fi
+
 git merge --ff-only "$REMOTE_REF"
 FULL_COMMIT="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
 NEW_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
@@ -191,7 +208,11 @@ wait_for_stack() {  # stack
   done
 }
 
-CIVICDESK_ENV_FILE="$ENV_FILE" CIVICDESK_UPGRADE_COMMIT="$FULL_COMMIT" ./scripts/deploy.sh
+CIVICDESK_ENV_FILE="$ENV_FILE" CIVICDESK_UPGRADE_COMMIT="$FULL_COMMIT" ./scripts/deploy.sh || {
+  code=$?
+  [ "$code" -ne 3 ] || fail "Some stored records must be corrected first. Nothing was deployed and the site keeps running."
+  exit "$code"
+}
 write_status "running" "Waiting for containers to become healthy..." "$NEW_COMMIT"
 PRIMARY_STACK="${STACK_NAME:-civicdesk}"
 wait_for_stack "$PRIMARY_STACK" || fail "The new version did not start; Docker kept or restored the previous containers."
