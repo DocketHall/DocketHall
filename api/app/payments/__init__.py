@@ -18,7 +18,7 @@
 """Online payments, municipal billing, receipts, and GL reconciliation package."""
 from fastapi import APIRouter
 
-from .bill_imports import router as bill_imports_router
+from .bill_import_routes import router as bill_imports_router
 from .bills import (
     _BILL_COLS,
     row_to_bill,

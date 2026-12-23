@@ -15,244 +15,258 @@
 
 """Utility bills, statement batches and late fees."""
 
-import re
 import uuid
 from decimal import Decimal, ROUND_HALF_UP
-from typing import Annotated
+from typing import NamedTuple
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import Response
-from psycopg import sql
+from fastapi import HTTPException, Request
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, Field
 
 from .. import mail
-from ..audit import record_audit
-from ..auth.config import require_not_demo_mode
 from ..blog_utils import checked_email
 from ..db import pool
 from ..money import format_dollars, read_cents
 from ..payments import _BILL_COLS, render_utility_batch_pdf, row_to_bill, late_fees
 from ..payments.bill_queries import insert_bill, roll_over_earlier_statements
 from ..payments.schema import normalize_date
-from .common import _BAD_EMAIL, _ACCOUNT_COLS, _SETTINGS_COLS, to_decimal, require_utilities_staff, row_to_account, row_to_settings
+from ..rows import Conn, Row
+from . import queries
+from .common import _BAD_EMAIL, to_decimal, row_to_account, row_to_settings
+from .models import GenerateBillIn, MeterReadingIn
 from .rates import LineItemOverrideIn, late_fee_label, late_fee_on, calculate_utility_charges
 
 
-generate_router = APIRouter()
-batches_router = APIRouter()
-late_fees_router = APIRouter()
-
-class MeterReadingIn(BaseModel):
-    meter_id: str = Field("", max_length=64)
-    prev_date: str = Field("", max_length=32)
-    cur_date: str = Field("", max_length=32)
-    prev_read: float = Field(default=0.0, ge=0, le=1_000_000_000, allow_inf_nan=False)
-    cur_read: float = Field(default=0.0, ge=0, le=1_000_000_000, allow_inf_nan=False)
-    consumption: float | None = Field(default=None, ge=0, le=1_000_000_000, allow_inf_nan=False)
+# ------------------------------------------------------------------ one statement
 
 
-class GenerateBillIn(BaseModel):
-    account_id: int | None = None
-    account_number: str = Field("", max_length=64)
-    customer_name: str = Field("", max_length=160)
-    customer_email: str = Field("", max_length=254)
-    mailing_address_line1: str = Field("", max_length=200)
-    mailing_address_line2: str = Field("", max_length=200)
-    service_address: str = Field("", max_length=240)
-    billing_cycle: str = Field("1", max_length=32)
-    billing_date: str = Field("", max_length=32)
-    due_date: str = Field("", max_length=32)
-    service_period_from: str = Field("", max_length=32)
-    service_period_to: str = Field("", max_length=32)
-    previous_balance: float = Field(default=0.0, ge=-10_000_000, le=10_000_000, allow_inf_nan=False)
-    payments: float = Field(default=0.0, ge=-10_000_000, le=10_000_000, allow_inf_nan=False)
-    adjustments: float = Field(default=0.0, ge=-10_000_000, le=10_000_000, allow_inf_nan=False)
-    meter_readings: list[MeterReadingIn] = Field(default_factory=list, max_length=20)
-    total_consumption: float | None = Field(default=None, ge=0, le=1_000_000_000, allow_inf_nan=False)
-    sewer_consumption: float | None = Field(default=None, ge=0, le=1_000_000_000, allow_inf_nan=False)
-    line_items_override: list[LineItemOverrideIn] | None = Field(default=None, max_length=100)
-    gl_account_code: str = Field("", max_length=64)
+class _Customer(NamedTuple):
+    """Who a statement is for: what was typed, or else what the account says."""
+
+    account_number: str
+    name: str
+    email: str
+    mailing_address_line1: str
+    mailing_address_line2: str
+    service_address: str
+    billing_cycle: str
+    gl_account_code: str
 
 
-@generate_router.post("/generate-bill", status_code=201)
-def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(require_utilities_staff)):  # noqa: C901, PLR0915
+class _Usage(NamedTuple):
+    meter_rows: list[dict]
+    total: float
+
+
+class _Charges(NamedTuple):
+    line_items: list[dict]
+    total_due: str
+    after_due_date: str
+    calculated: dict  # by the rate schedule
+
+
+def _load_account(conn: Conn, account_id: int | None) -> dict | None:
+    """The account, locked until the statement is saved."""
+    if account_id is None:
+        return None
+    row = queries.locked_account(conn, account_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Utility account not found")
+    return row_to_account(row)
+
+
+def _customer(body: GenerateBillIn, account: dict | None, settings: dict) -> _Customer:
+    def typed_or_stored(typed: str, column: str, without_account: str = "") -> str:
+        return typed.strip() or (account[column] if account else without_account)
+
+    customer = _Customer(
+        account_number=typed_or_stored(body.account_number, "account_number").upper(),
+        name=typed_or_stored(body.customer_name, "customer_name"),
+        email=checked_email(typed_or_stored(body.customer_email, "customer_email"), _BAD_EMAIL),
+        mailing_address_line1=typed_or_stored(body.mailing_address_line1, "mailing_address_line1"),
+        mailing_address_line2=typed_or_stored(body.mailing_address_line2, "mailing_address_line2"),
+        service_address=typed_or_stored(body.service_address, "service_address"),
+        billing_cycle=typed_or_stored(body.billing_cycle, "billing_cycle", "1"),
+        gl_account_code=typed_or_stored(body.gl_account_code, "gl_account_code") or settings["gl_account_code"],
+    )
+    if not customer.account_number or not customer.name:
+        raise HTTPException(status_code=400, detail="account_number and customer_name are required")
+    return customer
+
+
+def _shown(number: float | Decimal) -> str:
+    """"1,234" or "1,234.5"."""
+    return f"{int(number):,}" if number == int(number) else f"{number:,}"
+
+
+def _consumption(reading: MeterReadingIn) -> Decimal:
+    if reading.consumption is not None:
+        return to_decimal(reading.consumption)
+    return max(Decimal("0"), to_decimal(reading.cur_read) - to_decimal(reading.prev_read))
+
+
+def _usage(body: GenerateBillIn) -> _Usage:
+    """The meter readings as the statement shows them, and the usage to charge for."""
+    meter_rows = []
+    total = Decimal("0")
+    for reading in body.meter_readings:
+        used = _consumption(reading)
+        total += used
+        meter_rows.append({
+            "meter_id": reading.meter_id,
+            "prev_date": reading.prev_date,
+            "cur_date": reading.cur_date,
+            "prev_read": reading.prev_read,
+            "cur_read": reading.cur_read,
+            "prev_read_display": _shown(reading.prev_read),
+            "cur_read_display": _shown(reading.cur_read),
+            "consumption": float(used),
+            "consumption_display": _shown(used),
+        })
+    return _Usage(meter_rows, float(total if body.total_consumption is None else body.total_consumption))
+
+
+def _balance_brought_forward(body: GenerateBillIn, account: dict | None) -> float:
+    if account and body.previous_balance == 0.0 and account["previous_balance"] > 0:
+        return account["previous_balance"]
+    return body.previous_balance
+
+
+def _refuse_less_than_nothing(total_due: Decimal) -> None:
+    if total_due < Decimal("0"):
+        raise HTTPException(status_code=400, detail="Calculated total due cannot be negative")
+
+
+def _charges(body: GenerateBillIn, account: dict | None, settings: dict, consumption: float) -> _Charges:
+    """What is owed, from the rate schedule or from the line items typed in its place."""
+    previous_balance = _balance_brought_forward(body, account)
+    calculated = calculate_utility_charges(
+        settings,
+        water_consumption=consumption,
+        sewer_consumption=body.sewer_consumption,
+        previous_balance=previous_balance,
+        payments=body.payments,
+        adjustments=body.adjustments,
+    )
+    if body.line_items_override is not None:
+        carried = to_decimal(previous_balance) - to_decimal(body.payments) + to_decimal(body.adjustments)
+        return _typed_charges(body.line_items_override, carried, settings, calculated)
+    _refuse_less_than_nothing(to_decimal(calculated["total_due"]))
+    return _Charges(calculated["line_items"], calculated["total_due_display"], calculated["after_due_date_amount"], calculated)
+
+
+def _typed_charges(typed: list[LineItemOverrideIn], carried: Decimal, settings: dict, calculated: dict) -> _Charges:
+    line_items = [item.model_dump() for item in typed]
+    current = sum((to_decimal(str(item["amount"] or "0").replace("$", "").replace(",", "")) for item in line_items), Decimal("0"))
+    total_due = (carried + current).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    _refuse_less_than_nothing(total_due)
+    after_due_date = total_due + late_fee_on(settings, total_due)
+    return _Charges(line_items, format_dollars(total_due), format_dollars(after_due_date), calculated)
+
+
+def _city_details(settings: dict) -> dict:
+    """What the statement says about the city, kept as it is now."""
+    copied = (
+        "utility_name", "utility_address_line1", "utility_address_line2", "billing_phone", "water_emergency_phone",
+        "sewer_emergency_phone", "remit_to_name", "remit_to_address_line1", "remit_to_address_line2", "promo_notice",
+        "late_penalty_pct",
+    )
+    return {
+        **{key: settings[key] for key in copied},
+        "payable_to": settings["payable_to"] or settings["utility_name"],
+        "late_fee_label": late_fee_label(settings),
+    }
+
+
+def _customer_details(customer: _Customer, account: dict | None) -> dict:
+    return {
+        "customer_name": customer.name,
+        "mailing_address_line1": customer.mailing_address_line1,
+        "mailing_address_line2": customer.mailing_address_line2,
+        "mailing_city": account["mailing_city"] if account else "",
+        "mailing_state": account["mailing_state"] if account else "",
+        "mailing_zip": account["mailing_zip"] if account else "",
+        "paperless_only": account["paperless_only"] if account else False,
+        "account_number": customer.account_number,
+        "billing_cycle": customer.billing_cycle,
+        "service_address": customer.service_address,
+    }
+
+
+def _service_period(body: GenerateBillIn) -> str:
+    if not body.service_period_from and not body.service_period_to:
+        return ""
+    return f"From: {body.service_period_from} To: {body.service_period_to}".strip()
+
+
+def _insert_statement(conn: Conn, customer: _Customer, charges: _Charges, statement_meta: dict, username: str) -> Row:
+    period = statement_meta["service_period"]
+    return insert_bill(
+        conn,
+        {
+            "reference_number": f"UTIL-{uuid.uuid4().hex[:8].upper()}",
+            "bill_type": "utility",
+            "account_number": customer.account_number,
+            "payer_name": customer.name,
+            "payer_email": customer.email,
+            "service_address": customer.service_address,
+            "description": f"Utility Statement ({period})" if period else "Utility Statement",
+            "amount_due_cents": read_cents(charges.total_due),
+            "due_date": statement_meta["due_date"],
+            "line_items": Jsonb(charges.line_items),
+            "gl_account_code": customer.gl_account_code,
+            "statement_meta": Jsonb(statement_meta),
+            "created_by": username,
+        },
+        _BILL_COLS,
+    )
+
+
+def _carry_forward_on_account(conn: Conn, account: dict, bill: Row, meter_rows: list[dict]) -> None:
+    """Close the account's earlier statements, and keep the new balance and reading for the next one."""
+    roll_over_earlier_statements(conn, bill["account_number"], bill["id"])
+    last = meter_rows[-1] if meter_rows else {}
+    queries.update_account(conn, account["id"], {
+        "last_read_date": last.get("cur_date") or account["last_read_date"],
+        "last_read_value": last.get("cur_read", account["last_read_value"]),
+        "previous_balance": Decimal(bill["amount_due_cents"]) / 100,
+    })
+
+
+def generate_statement(body: GenerateBillIn, username: str) -> dict:
+    """Bill one customer. With an account, its balance is carried over and its open statements are closed."""
     try:
         due_date = normalize_date(body.due_date)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY") from exc
     with pool.connection() as conn, conn.transaction():
-        conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
-        sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
-        settings = row_to_settings(sr)
-
-        acct_row = None
-        if body.account_id is not None:
-            ar = conn.execute(
-                sql.SQL("SELECT {} FROM utility_accounts WHERE id = %s FOR UPDATE").format(sql.SQL(_ACCOUNT_COLS)),
-                (body.account_id,),
-            ).fetchone()
-            if not ar:
-                raise HTTPException(status_code=404, detail="Utility account not found")
-            acct_row = row_to_account(ar)
-
-        account_number = (body.account_number.strip() or (acct_row["account_number"] if acct_row else "")).upper()
-        customer_name = body.customer_name.strip() or (acct_row["customer_name"] if acct_row else "")
-        customer_email = checked_email(body.customer_email.strip() or (acct_row["customer_email"] if acct_row else ""), _BAD_EMAIL)
-        mailing1 = body.mailing_address_line1.strip() or (acct_row["mailing_address_line1"] if acct_row else "")
-        mailing2 = body.mailing_address_line2.strip() or (acct_row["mailing_address_line2"] if acct_row else "")
-        service_addr = body.service_address.strip() or (acct_row["service_address"] if acct_row else "")
-        cycle = body.billing_cycle.strip() or (acct_row["billing_cycle"] if acct_row else "1")
-        gl_code = body.gl_account_code.strip() or (acct_row["gl_account_code"] if acct_row else "") or settings["gl_account_code"]
-
-        if not account_number or not customer_name:
-            raise HTTPException(status_code=400, detail="account_number and customer_name are required")
-
-        meter_rows = []
-        sum_consumption = Decimal("0")
-        for mr in body.meter_readings:
-            cons = to_decimal(mr.consumption) if mr.consumption is not None else max(Decimal("0"), to_decimal(mr.cur_read) - to_decimal(mr.prev_read))
-            sum_consumption += cons
-            meter_rows.append({
-                "meter_id": mr.meter_id,
-                "prev_date": mr.prev_date,
-                "cur_date": mr.cur_date,
-                "prev_read": mr.prev_read,
-                "cur_read": mr.cur_read,
-                "prev_read_display": f"{int(mr.prev_read):,}" if float(mr.prev_read).is_integer() else f"{mr.prev_read:,}",
-                "cur_read_display": f"{int(mr.cur_read):,}" if float(mr.cur_read).is_integer() else f"{mr.cur_read:,}",
-                "consumption": float(cons),
-                "consumption_display": f"{int(cons):,}" if cons == int(cons) else f"{cons:,}",
-            })
-
-        total_cons = float(body.total_consumption) if body.total_consumption is not None else float(sum_consumption)
-        eff_prev_bal = (
-            float(acct_row["previous_balance"])
-            if (acct_row is not None and body.previous_balance == 0.0 and acct_row.get("previous_balance", 0) > 0)
-            else body.previous_balance
-        )
-        calc = calculate_utility_charges(
-            settings,
-            water_consumption=total_cons,
-            sewer_consumption=body.sewer_consumption,
-            previous_balance=eff_prev_bal,
-            payments=body.payments,
-            adjustments=body.adjustments,
-        )
-
-        if body.line_items_override is not None:
-            line_items = [it.model_dump() for it in body.line_items_override]
-            cur_total = sum((to_decimal(str(it.get("amount") or "0").replace("$", "").replace(",", "")) for it in line_items), Decimal("0"))
-            prev_bal = to_decimal(eff_prev_bal)
-            pmt = to_decimal(body.payments)
-            adj = to_decimal(body.adjustments)
-            total_due_dec = (prev_bal - pmt + adj + cur_total).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-            if total_due_dec < Decimal("0"):
-                raise HTTPException(status_code=400, detail="Calculated total due cannot be negative")
-            after_due_dec = total_due_dec + late_fee_on(settings, total_due_dec)
-            amount_due_str = format_dollars(total_due_dec)
-            after_due_str = format_dollars(after_due_dec)
-        else:
-            if to_decimal(calc["total_due"]) < Decimal("0"):
-                raise HTTPException(status_code=400, detail="Calculated total due cannot be negative")
-            line_items = calc["line_items"]
-            amount_due_str = calc["total_due_display"]
-            after_due_str = calc["after_due_date_amount"]
-
-        service_period = ""
-        if body.service_period_from or body.service_period_to:
-            service_period = f"From: {body.service_period_from} To: {body.service_period_to}".strip()
-
-        total_cons_display = f"{int(total_cons):,}" if float(total_cons).is_integer() else f"{total_cons:,}"
+        settings = row_to_settings(queries.billing_settings(conn))
+        account = _load_account(conn, body.account_id)
+        customer = _customer(body, account, settings)
+        usage = _usage(body)
+        charges = _charges(body, account, settings, usage.total)
         statement_meta = {
-            "utility_name": settings["utility_name"],
-            "utility_address_line1": settings["utility_address_line1"],
-            "utility_address_line2": settings["utility_address_line2"],
-            "billing_phone": settings["billing_phone"],
-            "water_emergency_phone": settings["water_emergency_phone"],
-            "sewer_emergency_phone": settings["sewer_emergency_phone"],
-            "payable_to": settings["payable_to"] or settings["utility_name"],
-            "remit_to_name": settings["remit_to_name"],
-            "remit_to_address_line1": settings["remit_to_address_line1"],
-            "remit_to_address_line2": settings["remit_to_address_line2"],
-            "promo_notice": settings["promo_notice"],
-            "late_penalty_pct": settings["late_penalty_pct"],
-            "late_fee_label": late_fee_label(settings),
-            "customer_name": customer_name,
-            "mailing_address_line1": mailing1,
-            "mailing_address_line2": mailing2,
-            "mailing_city": (acct_row["mailing_city"] if acct_row else ""),
-            "mailing_state": (acct_row["mailing_state"] if acct_row else ""),
-            "mailing_zip": (acct_row["mailing_zip"] if acct_row else ""),
-            "paperless_only": bool(acct_row["paperless_only"]) if acct_row else False,
+            **_city_details(settings),
+            **_customer_details(customer, account),
             "billing_date": body.billing_date.strip(),
             "due_date": due_date,
-            "account_number": account_number,
-            "billing_cycle": cycle,
-            "service_address": service_addr,
-            "service_period": service_period,
-            "previous_balance_display": calc["previous_balance_display"],
-            "payments_display": calc["payments_display"],
-            "adjustments_display": calc["adjustments_display"],
-            "meter_readings": meter_rows,
-            "total_consumption_display": total_cons_display,
-            "after_due_date_amount": after_due_str,
+            "service_period": _service_period(body),
+            **{key: charges.calculated[key] for key in ("previous_balance_display", "payments_display", "adjustments_display")},
+            "meter_readings": usage.meter_rows,
+            "total_consumption_display": _shown(usage.total),
+            "after_due_date_amount": charges.after_due_date,
         }
-
-        ref = f"UTIL-{uuid.uuid4().hex[:8].upper()}"
-        desc = f"Utility Statement ({service_period})" if service_period else "Utility Statement"
-        with conn.transaction():
-            br = insert_bill(
-                conn,
-                {
-                    "reference_number": ref,
-                    "bill_type": "utility",
-                    "account_number": account_number,
-                    "payer_name": customer_name,
-                    "payer_email": customer_email,
-                    "service_address": service_addr,
-                    "description": desc,
-                    "amount_due_cents": read_cents(amount_due_str),
-                    "due_date": due_date,
-                    "line_items": Jsonb(line_items),
-                    "gl_account_code": gl_code,
-                    "statement_meta": Jsonb(statement_meta),
-                    "created_by": user["username"],
-                },
-                _BILL_COLS,
-            )
-
-            if acct_row:
-                roll_over_earlier_statements(conn, account_number, br["id"])
-                last_mr = meter_rows[-1] if meter_rows else {}
-                conn.execute(
-                    "UPDATE utility_accounts SET last_read_date=%s, last_read_value=%s, previous_balance=%s, updated_at=now() WHERE id=%s",
-                    (
-                        last_mr.get("cur_date") or acct_row["last_read_date"],
-                        last_mr.get("cur_read", acct_row["last_read_value"]),
-                        float(to_decimal(amount_due_str.replace("$", "").replace(",", ""))),
-                        acct_row["id"],
-                    ),
-                )
-
-    record_audit(user["username"], "utilities.generate_bill", "municipal_bill", ref, f"Generated utility bill {ref} for {account_number} ({amount_due_str})")
-    return row_to_bill(br, include_private=True)
+        bill = _insert_statement(conn, customer, charges, statement_meta, username)
+        if account:
+            _carry_forward_on_account(conn, account, bill, usage.meter_rows)
+    return row_to_bill(bill, include_private=True)
 
 
-@batches_router.get("/batches")
-def list_utility_batches(_: dict = Depends(require_utilities_staff)):
+# ------------------------------------------------------------------ batches
+
+
+def list_batches() -> list[dict]:
     with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT statement_meta->>'batch_id' AS batch_id, "
-            "COUNT(*) AS bill_count, "
-            "COUNT(*) FILTER (WHERE payment_status = 'paid') AS paid_count, "
-            "MIN(created_at) AS created_at, "
-            "MAX(statement_meta->>'billing_date') AS billing_date "
-            "FROM municipal_bills "
-            "WHERE bill_type = 'utility' AND COALESCE(statement_meta->>'batch_id', '') <> '' "
-            "GROUP BY statement_meta->>'batch_id' "
-            "ORDER BY MIN(created_at) DESC LIMIT 25"
-        ).fetchall()
+        rows = queries.newest_batches(conn)
     return [
         {
             "batch_id": r["batch_id"],
@@ -266,56 +280,23 @@ def list_utility_batches(_: dict = Depends(require_utilities_staff)):
     ]
 
 
-@batches_router.get("/batches/{batch_id}/statements.pdf")
-def download_utility_batch_pdf(
-    batch_id: str,
-    limit: Annotated[int, Query(ge=1, le=500)] = 200,
-    offset: Annotated[int, Query(ge=0)] = 0,
-    _: dict = Depends(require_utilities_staff),
-):
+def batch_pdf(batch_id: str, limit: int, offset: int) -> bytes:
     with pool.connection() as conn:
-        rows = conn.execute(
-            sql.SQL(
-                "SELECT {} FROM municipal_bills "
-                "WHERE bill_type = 'utility' AND statement_meta->>'batch_id' = %s "
-                "ORDER BY id ASC LIMIT %s OFFSET %s"
-            ).format(sql.SQL(_BILL_COLS)),
-            (batch_id.strip(), limit, offset),
-        ).fetchall()
+        rows = queries.statements_in_batch(conn, batch_id, limit, offset)
     if not rows:
         raise HTTPException(status_code=404, detail="No utility statements found for this batch")
-    bills = [row_to_bill(r, include_private=True) for r in rows]
-    pdf = render_utility_batch_pdf(bills)
-    safe_batch = re.sub(r"[^A-Za-z0-9._-]+", "_", batch_id.strip()).strip("._") or "batch"
-    return Response(
-        content=pdf,
-        media_type="application/pdf",
-        headers={
-            "Content-Disposition": f'inline; filename="{safe_batch}_statements.pdf"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    return render_utility_batch_pdf([row_to_bill(r, include_private=True) for r in rows])
 
 
-@late_fees_router.post("/apply-late-fees")
-def apply_utility_late_fees(
-    request: Request,
-    send_emails: bool = True,
-    dry_run: bool = False,
-    user: dict = Depends(require_utilities_staff),
-):
-    """Apply city-configured flat or percentage late fees to overdue utility bills and sync account balances."""
-    # audit-exempt: apply_late_fees_impl calls record_audit()
-    if send_emails and not dry_run:
-        require_not_demo_mode("Sending utility late fee emails")
+# ------------------------------------------------------------------ late fees
 
+
+def apply_utility_late_fees(request: Request, *, send_emails: bool, dry_run: bool = False, user: dict) -> dict:
+    """Charge the city's late fee on overdue utility bills. The emails are saved with the fees."""
     deferred_emails: list[tuple[str, str, str]] = []
     preview: dict | None = {} if dry_run else None
     with pool.connection() as conn, conn.transaction():
-        conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
-        sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
-        settings = row_to_settings(sr)
+        settings = row_to_settings(queries.billing_settings(conn))
         mode = settings.get("late_fee_mode", "percent")
         flat_cents = int(round(float(settings.get("late_fee_flat") or 0) * 100)) if mode in ("flat", "both") else 0
         pct = float(settings.get("late_penalty_pct") or 0) if mode != "flat" else 0.0

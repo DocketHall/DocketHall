@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Bill inserts shared by the billing screen and the assistant."""
+"""The SQL that adds and changes bills, shared by the billing screens, imports, utilities and the assistant."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -38,6 +38,45 @@ def insert_numbered_bill(conn: Conn, values: dict, number_for: Callable[[int], s
 def insert_bill_if_new(conn: Conn, values: dict) -> Row | None:
     """Insert unless a bill already has this reference number; then None."""
     return insert_row_if_new(conn, "municipal_bills", "reference_number", values)
+
+
+def upsert_open_bill(conn: Conn, values: dict) -> bool:
+    """Add the bill, or change the one with this reference number. False if that one is already settled.
+
+    The amount changes only while nothing has been paid.
+    """
+    return conn.execute(
+        "INSERT INTO municipal_bills "
+        "(reference_number, bill_type, account_number, payer_name, payer_email, "
+        " service_address, description, amount_due_cents, due_date, created_by) "
+        "VALUES (%(reference_number)s, %(bill_type)s, %(account_number)s, %(payer_name)s, %(payer_email)s, "
+        " %(service_address)s, %(description)s, %(amount_due_cents)s, %(due_date)s, %(created_by)s) "
+        "ON CONFLICT (reference_number) DO UPDATE SET "
+        "bill_type = EXCLUDED.bill_type, account_number = EXCLUDED.account_number, "
+        "payer_name = EXCLUDED.payer_name, payer_email = EXCLUDED.payer_email, "
+        "service_address = EXCLUDED.service_address, description = EXCLUDED.description, "
+        "amount_due_cents = CASE WHEN municipal_bills.payment_status = 'unpaid' THEN EXCLUDED.amount_due_cents ELSE municipal_bills.amount_due_cents END, "
+        "due_date = EXCLUDED.due_date, updated_at = now() "
+        "WHERE municipal_bills.payment_status NOT IN ('paid', 'certified_to_tax', 'rolled_over') "
+        "RETURNING id",
+        values,
+    ).fetchone() is not None
+
+
+def bill_by_reference(conn: Conn, reference_number: str) -> Row | None:
+    return conn.execute(
+        "SELECT id, bill_type, payment_status, account_number FROM municipal_bills WHERE reference_number = %s",
+        (reference_number,),
+    ).fetchone()
+
+
+def utility_accounts_billed(conn: Conn, reference_numbers: list[str]) -> list[str]:
+    """The account number on each utility bill among these."""
+    rows = conn.execute(
+        "SELECT account_number FROM municipal_bills WHERE bill_type = 'utility' AND reference_number = ANY(%s)",
+        (reference_numbers,),
+    ).fetchall()
+    return [r["account_number"] for r in rows]
 
 
 def roll_over_earlier_statements(conn: Conn, account_number: str, new_bill_id: int) -> None:
