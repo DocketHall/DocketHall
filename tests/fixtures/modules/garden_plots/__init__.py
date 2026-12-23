@@ -59,6 +59,7 @@ MODULE = CivicModule(
         AssistantTool("list_garden_plots", "List the garden plots.", ("garden_plots.manage",), parts.list_tool, changes_data=False),
         AssistantTool("clear_garden_plot", "Clear a garden plot.", ("garden_plots.manage",), parts.clear_tool, title=lambda a: f"Clear plot {a.get('name', '')}"),
     ],
+    offers=(parts.PLOT_NAMES,),
     nav_groups=[{
         "id": "garden-plots-staff",
         "label": "Garden Plots",

@@ -16,13 +16,26 @@
 
 """What the made-up module adds to pages that belong to the whole app."""
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from app.auth.roles import has_permission
 from app.module_parts import AccountItem, OpenCase
+from app.offers import Offer
 
 PLOT = "Rose Lane"
 counted = []
+
+
+@dataclass(frozen=True)
+class PlotNames(Offer):
+    """What this module offers to others. A real one is in app/offers.py, so that they need not import the module."""
+
+    names: Callable[[], list[str]]
+
+
+PLOT_NAMES = PlotNames(names=lambda: [PLOT])
 
 
 def search(_conn, like):

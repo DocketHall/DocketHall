@@ -90,6 +90,7 @@ A module can also add to these shared screens and jobs, each through a field of 
 | A page elsewhere where people pay | `payment_page`. The city's own, in the Stripe settings, comes first |
 | Something to do when a person verifies their email address | `email_verified`, in the same transaction |
 | Permits that come with a purchase | `sold_permit_types`, `sold_permits`, with `permits/sold_permits.py` |
+| Something other modules may use | `offers`; see [When one module uses another](#when-one-module-uses-another) |
 | Help guides | `help_docs/` in the module's folder. Only cities that have the module see them |
 | Addresses that close with a feature switch | `routes` in that entry of `features` |
 
@@ -106,6 +107,18 @@ Some areas of that shared code are split by job; import each name from the modul
 - Permits that come with a purchase, such as a rental, are issued and revoked through `permits/sold_permits.py`.
 - PDFs: `pdf/` checks and builds them; `pdf_accessibility/` repairs stored ones and publishes web versions.
 - Email: `mail.py` queues messages, `mail_server.py` holds the saved server settings and SMTP delivery, and `integrations.py` is the provider settings screens.
+
+### When one module uses another
+
+A module may be off, or its folder may be gone, so no module imports another. What one may use of another is an offer:
+
+1. `offers.py` has a frozen dataclass for each kind, made of typed functions, and the types those functions take.
+2. The module that does the work lists one in `CivicModule.offers`. Its functions take the caller's connection, so both changes are saved together.
+3. The module that uses it asks `registry.find_offer(<the class>)`, and carries on when the answer is None. A page leaves that part out. An action that cannot do without it answers 404.
+
+`find_offer` answers None when the other module is off. Pass `even_if_off=True` to finish what began while it was on, or to read what it still holds; the answer is then None only when the module is not in the app. An offer does not check permissions: the route that uses it does.
+
+Shared code uses `CivicModule`'s other fields instead, which ask every module. An offer comes from one module at most.
 
 ## Layers
 
