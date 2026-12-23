@@ -173,8 +173,8 @@ def bootstrap() -> None:
                     ),
                 ).fetchone()
                 if row:
-                    cat_ids[cat["slug"]] = row[0]
-            cid = cat_ids.get(_SEED_POST["category_slug"])
+                    cat_ids[str(cat["slug"])] = row[0]
+            cid = cat_ids.get(str(_SEED_POST["category_slug"]))
             if cid:
                 conn.execute(
                     "INSERT INTO blog_posts "

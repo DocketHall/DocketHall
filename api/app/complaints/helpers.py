@@ -514,12 +514,16 @@ def load_staff_case(conn, complaint_id: int, can_view_private: bool, row=None) -
         ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Complaint not found")
-    visibility = {"include_complainant_private": can_view_private, "complainant_username": row["complainant_username"] or ""}
+    username = row["complainant_username"] or ""
     out = serialize_private(
         row,
         docs=fetch_docs(conn, complaint_id, include_confidential=can_view_private, include_pending=True),
-        activity=fetch_activity(conn, complaint_id, include_internal=True, **visibility),
-        messages=fetch_messages(conn, complaint_id, include_internal=True, **visibility),
+        activity=fetch_activity(
+            conn, complaint_id, include_internal=True, include_complainant_private=can_view_private, complainant_username=username
+        ),
+        messages=fetch_messages(
+            conn, complaint_id, include_internal=True, include_complainant_private=can_view_private, complainant_username=username
+        ),
         include_internal=True,
         include_complainant_private=can_view_private,
         reinspections=_fetch_reinspections(conn, complaint_id),

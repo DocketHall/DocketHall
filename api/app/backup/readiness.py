@@ -43,7 +43,7 @@ def get_launch_readiness(_: dict = Depends(require_permission("settings.manage")
         admin_row = conn.execute("SELECT is_default_password FROM users WHERE username = 'admin'").fetchone()
         default_pw = bool(admin_row and admin_row[0])
         smtp_configured = load_email_state(conn)["configured"]
-        policy, _ = load_backup_policy(conn)
+        policy, _secret = load_backup_policy(conn)
         backup_configured = bool(policy.get("enabled") or load_backup_status(conn)["reminder_days"] > 0)
 
         def _count(sql: str) -> int:

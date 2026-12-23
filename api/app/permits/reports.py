@@ -630,7 +630,7 @@ def _build_assessor_rows(
     tz = city_timezone(conn)
     column = {"closed": "closed_at", "filed": "created_at"}.get(date_field, "issued_at")
     col_sql = sql.SQL("(p.{} AT TIME ZONE {})::date").format(sql.Identifier(column), sql.Literal(tz.key))
-    clauses = []
+    clauses: list[sql.Composable] = []
     params: list = []
     if status in ("issued", "closed"):
         clauses.append(sql.SQL("p.status = %s"))
@@ -840,7 +840,7 @@ def _build_inspector_rows(  # noqa: C901
     tz = city_timezone(conn)
     local_date = sql.SQL("(COALESCE(p.issued_at, p.created_at) AT TIME ZONE {})::date").format(sql.Literal(tz.key))
     insp_filter = inspector.strip()
-    clauses = [sql.SQL("p.status IN ('submitted', 'under_review', 'approved', 'issued')")]
+    clauses: list[sql.Composable] = [sql.SQL("p.status IN ('submitted', 'under_review', 'approved', 'issued')")]
     params: list = []
     if status == "issued":
         clauses.append(sql.SQL("p.status = 'issued'"))

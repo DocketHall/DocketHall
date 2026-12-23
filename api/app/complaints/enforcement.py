@@ -40,6 +40,7 @@ from ..blog_utils import strip_image_metadata
 from ..civic_time import city_now, city_today
 from ..storage import safe_inline_media_type, staged_object, validate_document_upload
 from ..db import pool
+from ..rows import Row
 from ..tenancy import tenant_object_key
 from ..mail import send_notification_email
 
@@ -313,7 +314,7 @@ async def upload_complaint_document(  # noqa: C901
                         conn=conn,
                     )
                     if is_staff:
-                        return load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
+                        return load_staff_case(conn, complaint_id, bool(user and has_permission(user, "complaints.view_private")))
                     row = conn.execute(
                         sql.SQL("SELECT {} FROM complaints WHERE id = %s").format(sql.SQL(_SELECT_COLS)),
                         (complaint_id,),
@@ -403,7 +404,7 @@ def download_complaint_document(doc_id: int, request: Request, complaint_number:
     )
 
 
-def _lock_document(conn, complaint_id: int, doc_id: int, user: dict) -> tuple:
+def _lock_document(conn, complaint_id: int, doc_id: int, user: dict) -> Row:
     row = conn.execute(
         "SELECT is_confidential, filename, object_key, pending_review FROM complaint_documents "
         "WHERE id = %s AND complaint_id = %s FOR UPDATE",

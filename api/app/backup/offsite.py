@@ -30,7 +30,7 @@ from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_infra_admin, require_recent_reauth
 from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
-from ..storage import BotoS3StorageClient
+from ..storage import BotoS3StorageClient, TenantStorage
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix
 from .s3_endpoint import resolve_s3_endpoint_target
 from .archive import (
@@ -93,7 +93,7 @@ def _validate_s3_prefix(raw_prefix: str) -> str:
     return clean or "backups/"
 
 
-def _get_offsite_s3_client(cfg: dict, secret: str) -> tuple[object, str, str]:
+def _get_offsite_s3_client(cfg: dict, secret: str) -> tuple[BotoS3StorageClient | TenantStorage, str, str]:
     prefix = _validate_s3_prefix(cfg.get("s3_prefix") or "backups/")
     if prefix and not prefix.endswith("/"):
         prefix += "/"

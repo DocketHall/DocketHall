@@ -36,7 +36,7 @@ def resolve_s3_endpoint_target(raw_endpoint: str, *, require_https: bool = False
         pinned_ip: str | None = None
         try:
             ip = ipaddress.ip_address(ep_host)
-            if getattr(ip, "ipv4_mapped", None):
+            if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
                 ip = ip.ipv4_mapped
             if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified:
                 raise ValueError("S3 endpoint cannot target loopback or link-local IPs")
@@ -51,7 +51,7 @@ def resolve_s3_endpoint_target(raw_endpoint: str, *, require_https: bool = False
             for info in infos:
                 try:
                     rip = ipaddress.ip_address(info[4][0])
-                    if getattr(rip, "ipv4_mapped", None):
+                    if isinstance(rip, ipaddress.IPv6Address) and rip.ipv4_mapped:
                         rip = rip.ipv4_mapped
                     if rip.is_loopback or rip.is_link_local or rip.is_multicast or rip.is_unspecified:
                         raise ValueError("S3 endpoint resolves to a loopback or link-local IP")
