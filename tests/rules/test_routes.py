@@ -63,6 +63,8 @@ AUTH_DEP_NAMES = {
     "_require_alert_manager",
     "_require_bulletin_writer",
     "require_utilities_staff",
+    "require_pdf_tools",
+    "require_document_staff",
 }
 
 # Truly public routes (portal, health, login/SSO, public lookups, signed webhooks).

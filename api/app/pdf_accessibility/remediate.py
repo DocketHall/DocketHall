@@ -30,7 +30,6 @@ import pymupdf as fitz
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
-from psycopg import sql
 from psycopg.errors import UndefinedTable
 from pydantic import BaseModel, Field
 from pypdf import PdfReader, PdfWriter
@@ -41,11 +40,12 @@ from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..codification_parser.ocr_and_clean import extract_pdf_document, format_page_list
 from ..db import pool
-from ..registry import StoredPdfKind, find_stored_pdf_kind, is_module_enabled
+from ..registry import StoredPdfKind, find_stored_pdf_kind, is_module_enabled, stored_pdf_kinds
 from ..storage import document_bucket, document_storage, staged_object
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from .. import storage
 from ..pdf import check as pdf_check
+from ..pdf.access import require_pdf_tools
 from ..pdf.check import (
     NEEDS_REVIEW,
     _TENANT_CHECK_LIMITER,
@@ -572,76 +572,21 @@ def pdf_to_accessible_html(pdf_bytes: bytes, title: str = "") -> dict[str, Any]:
     }
 
 
-_SOURCE_TYPE_MODULE: dict[str, str] = {
-    "agenda_document": "agendas",
-    "agenda_packet": "agendas",
-    "agenda_minutes": "agendas",
-    "notice": "communications",
-    "codification": "codification",
-    "record": "records",
-}
-
-
 def _collect_audit_targets(
     conn: Conn, module_filter: str = "all", limit: int | None = 100, source_types: list[str] | None = None
 ) -> list[dict[str, Any]]:
     """Stored documents to check. `source_types` limits them to the kinds a person may open."""
     slug = get_current_tenant_slug() or "default"
-    specs: list[tuple[str, str, str]] = [
-        (
-            "agenda_document",
-            "Agendas",
-            "SELECT d.id, d.object_key, COALESCE(NULLIF(d.title, ''), NULLIF(d.filename, ''), 'Agenda Document') AS label, "
-            "COALESCE(d.filename, 'document.pdf') AS filename "
-            "FROM agenda_documents d "
-            "WHERE d.object_key <> '' AND (LOWER(d.filename) LIKE '%.pdf' OR d.content_type = 'application/pdf') "
-            "ORDER BY d.id DESC",
-        ),
-        (
-            "agenda_packet",
-            "Agendas",
-            "SELECT id, uploaded_packet_key AS object_key, title || ' — Packet' AS label, 'packet.pdf' AS filename "
-            "FROM agendas WHERE uploaded_packet_key <> '' ORDER BY id DESC",
-        ),
-        (
-            "agenda_minutes",
-            "Agendas",
-            "SELECT id, uploaded_minutes_key AS object_key, title || ' — Minutes' AS label, 'minutes.pdf' AS filename "
-            "FROM agendas WHERE uploaded_minutes_key <> '' ORDER BY id DESC",
-        ),
-        (
-            "notice",
-            "City Notices",
-            "SELECT id, attachment_key AS object_key, title AS label, COALESCE(NULLIF(attachment_filename, ''), 'notice.pdf') AS filename "
-            "FROM city_notices WHERE attachment_key <> '' "
-            "AND LOWER(attachment_key) ~ '[.](pdf|docx?|xlsx?|pptx?)$' ORDER BY id DESC",
-        ),
-        (
-            "codification",
-            "City Code",
-            "SELECT id, object_key, '§' || section_number || ' — ' || title AS label, "
-            "COALESCE(NULLIF(section_number, ''), 'code') || '.pdf' AS filename "
-            "FROM code_sections WHERE object_key <> '' ORDER BY id DESC",
-        ),
-        (
-            "record",
-            "Records",
-            "SELECT id, object_key, COALESCE(NULLIF(title, ''), filename) AS label, filename "
-            "FROM repository_files WHERE object_key <> '' AND LOWER(filename) ~ '[.](pdf|docx?|xlsx?|pptx?)$' "
-            "ORDER BY id DESC",
-        ),
-    ]
-
     targets: list[dict[str, Any]] = []
-    for source_type, mod_label, sql_query in specs:
-        mod_id = _SOURCE_TYPE_MODULE.get(source_type)
-        if (mod_id and not is_module_enabled(mod_id)) or (source_types is not None and source_type not in source_types):
+    for mod_id, kind in stored_pdf_kinds():
+        source_type = kind.source_type
+        if not is_module_enabled(mod_id) or (source_types is not None and source_type not in source_types):
             continue
-        if module_filter != "all" and module_filter.lower() != mod_label.lower():
+        if module_filter != "all" and module_filter.lower() != kind.label.lower():
             continue
         try:
             with conn.transaction():
-                rows = conn.execute(sql_query).fetchall()
+                rows = kind.stored_in.files(conn)
         except UndefinedTable:
             logger.debug("Skipping unbootstrapped PDF audit query %s", source_type, exc_info=True)
             continue
@@ -657,7 +602,7 @@ def _collect_audit_targets(
             targets.append({
                 "source_type": source_type,
                 "source_id": sid,
-                "module": mod_label,
+                "module": kind.label,
                 "object_key": clean_key,
                 "title": label,
                 "filename": fname or os.path.basename(clean_key),
@@ -692,52 +637,16 @@ def is_key_in_current_tenant(object_key: str) -> bool:
 
 
 def resolve_single_target(conn: Conn, source_type: str, source_id: int) -> dict[str, Any]:
-    queries = {
-        "agenda_document": (
-            "SELECT d.object_key, COALESCE(NULLIF(d.title, ''), NULLIF(d.filename, ''), 'Agenda Document') AS default_title, i.agenda_id "
-            "FROM agenda_documents d LEFT JOIN agenda_items i ON i.id = d.agenda_item_id WHERE d.id = %s",
-            "agenda_documents",
-        ),
-        "agenda_packet": (
-            "SELECT uploaded_packet_key AS object_key, title || ' — Packet' AS default_title, id AS agenda_id "
-            "FROM agendas WHERE id = %s",
-            None,
-        ),
-        "agenda_minutes": (
-            "SELECT uploaded_minutes_key AS object_key, title || ' — Minutes' AS default_title, id AS agenda_id "
-            "FROM agendas WHERE id = %s",
-            None,
-        ),
-        "notice": (
-            "SELECT attachment_key AS object_key, title AS default_title, NULL AS agenda_id FROM city_notices WHERE id = %s",
-            None,
-        ),
-        "codification": (
-            "SELECT object_key, '§' || section_number || ' — ' || title AS default_title, NULL AS agenda_id "
-            "FROM code_sections WHERE id = %s",
-            None,
-        ),
-        "record": (
-            "SELECT object_key, COALESCE(NULLIF(title, ''), filename) AS default_title, NULL AS agenda_id "
-            "FROM repository_files WHERE id = %s",
-            "repository_files",
-        ),
-    }
-    spec = queries.get(source_type)
-    if not spec:
+    found = find_stored_pdf_kind(source_type)
+    if not found:
         raise HTTPException(status_code=400, detail="Unsupported PDF source type")
-    mod_id = _SOURCE_TYPE_MODULE.get(source_type)
-    if mod_id and not is_module_enabled(mod_id):
+    mod_id, kind = found
+    if not is_module_enabled(mod_id):
         raise HTTPException(status_code=404, detail=f'Module "{mod_id}" is disabled')
-    row = conn.execute(spec[0], (source_id,)).fetchone()
+    row = kind.stored_in.find(conn, source_id)
     if not row or not row["object_key"] or not is_key_in_current_tenant(row["object_key"]):
         raise HTTPException(status_code=404, detail="Stored PDF record not found")
-    return {
-        "object_key": row["object_key"].lstrip("/"),
-        "default_title": row["default_title"],
-        "size_table": spec[1],
-        "agenda_id": row["agenda_id"],
-    }
+    return {"object_key": row["object_key"].lstrip("/"), "default_title": row["label"]}
 
 
 def _remaining(report: dict[str, Any]) -> list[str]:
@@ -751,7 +660,7 @@ async def remediate_uploaded_pdf(
     title: str = Form("", max_length=240),
     language: str = Form("", max_length=24),
     run_ocr: bool = Form(True),
-    _: dict = Depends(require_permission("agendas.manage", "settings.manage")),
+    _: dict = Depends(require_pdf_tools),
 ):
     """Remediate an uploaded PDF and return before/after compliance reports + remediated PDF."""
     # audit-exempt: stateless uploaded-PDF remediation
@@ -795,7 +704,7 @@ async def remediate_uploaded_pdf(
 async def convert_uploaded_pdf_to_html(
     file: UploadFile = File(...),
     title: str = Form("", max_length=240),
-    _: dict = Depends(require_permission("agendas.manage", "settings.manage")),
+    _: dict = Depends(require_pdf_tools),
 ):
     """Convert an uploaded PDF (with OCR fallback) into clean semantic HTML."""
     # audit-exempt: stateless uploaded-PDF HTML conversion
@@ -820,9 +729,6 @@ async def convert_uploaded_pdf_to_html(
 
 _MAX_AUDIT_TOTAL_BYTES = 100 * 1024 * 1024  # 100 MiB aggregate per audit request
 _MAX_AUDIT_SECONDS = 45  # the page asks for the rest in its next request
-
-
-_RESIDENT_FACING_TYPES = frozenset({"notice", "agenda_packet", "codification", "record"})
 
 
 _OLD_OFFICE_EXTENSIONS = (".doc", ".xls", ".ppt")
@@ -865,7 +771,7 @@ def _target_matches_triage(
     return True
 
 
-def _stored_pdf_kind(source_type: str) -> StoredPdfKind:
+def stored_pdf_kind(source_type: str) -> StoredPdfKind:
     found = find_stored_pdf_kind(source_type)
     if not found:
         # Never treat a kind nobody registered as unlocked.
@@ -875,7 +781,7 @@ def _stored_pdf_kind(source_type: str) -> StoredPdfKind:
 
 def _finalized_target_keys(conn: Conn, targets: list[dict[str, Any]]) -> set[tuple[str, int]]:
     keys = {(str(t["source_type"]), int(t["source_id"])) for t in targets}
-    return {(st, sid) for st, sid in keys if _stored_pdf_kind(st).is_locked(conn, sid)}
+    return {(st, sid) for st, sid in keys if stored_pdf_kind(st).is_locked(conn, sid)}
 
 
 def _load_audit_context(
@@ -949,8 +855,7 @@ def _check_audit_target(bucket, target: dict[str, Any]) -> tuple[dict[str, Any],
         elif ext in _OFFICE_EXTENSIONS:
             rep = check_office_compliance(raw, target["filename"])
         else:
-            # Agenda labels are composed by the app, so only record-style titles are compared
-            expected = "" if target["source_type"].startswith("agenda") else target["title"]
+            expected = target["title"] if stored_pdf_kind(target["source_type"]).has_typed_title else ""
             rep = pdf_check.check_pdf_compliance(raw, filename=target["filename"], expected_title=expected)
         return rep, size, hashlib.sha256(raw).hexdigest()
     except HTTPException as exc:
@@ -966,7 +871,7 @@ def _audit_item(target: dict[str, Any], rep: dict[str, Any], digest: str, ctx: _
     key = (str(target["source_type"]), int(target["source_id"]))
     tr_status, tr_reason = ctx.triage_map.get(key, ("active", ""))
     comp_status, comp_by, comp_at = ctx.companion_map.get(key, ("", "", None))
-    is_resident_facing = str(target["source_type"]) in _RESIDENT_FACING_TYPES
+    is_resident_facing = stored_pdf_kind(target["source_type"]).resident_facing
     score_val = int(rep.get("score") or 0)
     priority_score = (
         (0 if tr_status == "archived_exempt" else 40)
@@ -1149,16 +1054,6 @@ class AuditRemediateIn(BaseModel):
     run_ocr: bool = True
 
 
-_REMEDIATE_TARGET_TABLES: dict[str, tuple[str, str, bool]] = {
-    "agenda_document": ("agenda_documents", "object_key", True),
-    "agenda_packet": ("agendas", "uploaded_packet_key", False),
-    "agenda_minutes": ("agendas", "uploaded_minutes_key", False),
-    "notice": ("city_notices", "attachment_key", False),
-    "codification": ("code_sections", "object_key", False),
-    "record": ("repository_files", "object_key", True),
-}
-
-
 @router.post("/audit/remediate")
 def remediate_stored_pdf(  # noqa: PLR0915
     body: AuditRemediateIn,
@@ -1172,7 +1067,8 @@ def remediate_stored_pdf(  # noqa: PLR0915
         target = resolve_single_target(conn, body.source_type, body.source_id)
         if not target["object_key"].lower().endswith(".pdf"):
             raise HTTPException(status_code=400, detail="Only PDF files can be updated here")
-        _stored_pdf_kind(body.source_type).require_unlocked(conn, body.source_id)
+        kind = stored_pdf_kind(body.source_type)
+        kind.require_unlocked(conn, body.source_id)
 
     tenant_slug = get_current_tenant_slug() or "default"
     if not _TENANT_OCR_LIMITER.acquire(tenant_slug):
@@ -1196,7 +1092,6 @@ def remediate_stored_pdf(  # noqa: PLR0915
     finally:
         _TENANT_OCR_LIMITER.release(tenant_slug)
 
-    tbl, key_col, has_size_sha = _REMEDIATE_TARGET_TABLES[body.source_type]
     new_digest = hashlib.sha256(remediated_bytes).hexdigest()
     stripped_orig = strip_tenant_prefix(target["object_key"])
     parent_dir = stripped_orig.rsplit("/", 1)[0] if "/" in stripped_orig else "remediated"
@@ -1212,32 +1107,13 @@ def remediate_stored_pdf(  # noqa: PLR0915
         content_type="application/pdf",
     ):
         with pool.connection() as conn, conn.transaction():
-            row = conn.execute(
-                sql.SQL("SELECT {} FROM {} WHERE id = %s FOR UPDATE").format(
-                    sql.Identifier(key_col), sql.Identifier(tbl)
-                ),
-                (body.source_id,),
-            ).fetchone()
-            if not row or not row[0]:
+            old_key = kind.stored_in.key(conn, body.source_id, lock="FOR UPDATE").lstrip("/")
+            if not old_key:
                 raise HTTPException(status_code=404, detail="Stored PDF record not found")
-            old_key = row[0].lstrip("/")
             if old_key != target["object_key"]:
                 raise HTTPException(status_code=409, detail="This PDF was replaced while it was being fixed. Run the fix again on the new file.")
-            _stored_pdf_kind(body.source_type).require_unlocked(conn, body.source_id)
-            if has_size_sha:
-                conn.execute(
-                    sql.SQL("UPDATE {} SET {} = %s, size_bytes = %s, sha256 = %s WHERE id = %s").format(
-                        sql.Identifier(tbl), sql.Identifier(key_col)
-                    ),
-                    (new_key, len(remediated_bytes), new_digest, body.source_id),
-                )
-            else:
-                conn.execute(
-                    sql.SQL("UPDATE {} SET {} = %s WHERE id = %s").format(
-                        sql.Identifier(tbl), sql.Identifier(key_col)
-                    ),
-                    (new_key, body.source_id),
-                )
+            kind.require_unlocked(conn, body.source_id)
+            kind.stored_in.replace(conn, body.source_id, new_key, len(remediated_bytes), new_digest)
             # The file as it was received is kept: it may be the record copy
             conn.execute(
                 "INSERT INTO pdf_original_versions (source_type, source_id, object_key, sha256, size_bytes, created_by) "

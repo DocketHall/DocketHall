@@ -43,7 +43,6 @@ from ..db import pool
 from ..notification_items import snippet
 from .status import (
     _CONTACT_KEYS,
-    _VALID_SOURCE_TYPES,
     get_accessibility_contact,
     mark_companion_stale_if_changed,  # noqa: F401
     require_source_permission,
@@ -51,10 +50,11 @@ from .status import (
     source_types_for,
 )
 from ..locks import AdvisoryLock
-from .remediate import _REMEDIATE_TARGET_TABLES, is_key_in_current_tenant, resolve_single_target, source_gaps
+from .remediate import is_key_in_current_tenant, resolve_single_target, source_gaps, stored_pdf_kind
 from ..storage import document_bucket
 from .. import mail, registry
 from ..pdf import check as pdf_check
+from ..pdf.access import require_document_staff, require_pdf_tools
 from . import remediate as pdf_remediate
 from ..pdf.check import OFFICE_EXTENSIONS, check_office_compliance
 from .models import (
@@ -64,7 +64,7 @@ from .models import (
     PublicCompanionsOut,
     RemediationRequestReceiptOut,
 )
-from ..registry import is_public_card_enabled
+from ..registry import find_stored_pdf_kind, is_public_card_enabled
 from .. import migrations
 
 logger = logging.getLogger(__name__)
@@ -76,8 +76,6 @@ _VALID_REQUEST_STATUSES = ("open", "in_progress", "fulfilled", "declined")
 _VALID_POLICIES = ("advisory", "strict")
 _MAX_HTML_BYTES = 1024 * 1024  # 1 MiB per companion
 _VALID_PUBLICATIONS = ("alongside", "web_only")
-# Source types whose public download routes send residents to the web page once the PDF is retired
-_WEB_ONLY_TYPES = frozenset({"record", "notice"})
 # What must each be confirmed before an exemption is recorded. The first two are 28 CFR 35.104
 # (archived web content), the last is 35.201 (preexisting documents). The date rule applies to both.
 _EXEMPTION_CONDITIONS: dict[str, tuple[str, ...]] = {
@@ -219,14 +217,8 @@ def bootstrap() -> None:
 def _stored_source_key(conn: Conn, source_type: str, source_id: int, lock: bool = False) -> str:
     """Object key of the PDF a companion describes, or '' when no PDF is stored for it."""
 
-    table, key_col, _ = _REMEDIATE_TARGET_TABLES[source_type]
-    row = conn.execute(
-        sql.SQL("SELECT {} FROM {} WHERE id = %s {}").format(
-            sql.Identifier(key_col), sql.Identifier(table), sql.SQL("FOR SHARE" if lock else "")
-        ),
-        (source_id,),
-    ).fetchone()
-    return row[0].lstrip("/") if row and is_key_in_current_tenant(row[0]) else ""
+    key = stored_pdf_kind(source_type).stored_in.key(conn, source_id, lock="FOR SHARE" if lock else "")
+    return key.lstrip("/") if is_key_in_current_tenant(key) else ""
 
 
 def _hash_stored_pdf(object_key: str) -> str:
@@ -249,6 +241,8 @@ def _confirm_unhashed_companions() -> None:
         for r in rows:
             comp_id, source_type = r["id"], r["source_type"]
             source_id, recorded_key = r["source_id"], r["source_object_key"]
+            if not find_stored_pdf_kind(source_type):
+                continue  # its module is no longer part of the app
             digest = ""
             try:
                 with conn.transaction():
@@ -420,7 +414,7 @@ def check_pdf_publish_policy(
     if is_tagged or policy != "strict":
         return {"allowed": True, "policy": policy, "reason": ""}
     # An approval or exemption covers only the exact bytes it was given for
-    if source_type in _VALID_SOURCE_TYPES and source_id > 0 and source_sha256:
+    if find_stored_pdf_kind(source_type) and source_id > 0 and source_sha256:
         comp = conn.execute(
             "SELECT status, source_sha256 FROM accessible_html_companions WHERE source_type = %s AND source_id = %s",
             (source_type, source_id),
@@ -547,7 +541,7 @@ def enforce_document_upload_policy(
 
 def web_only_url(conn: Conn, source_type: str, source_id: int) -> str:
     """Address of the web page that replaced this PDF for the public, or '' while the PDF is public."""
-    if source_type not in _WEB_ONLY_TYPES:
+    if not _can_be_web_only(source_type):
         return ""
     row = conn.execute(
         "SELECT 1 FROM accessible_html_companions "
@@ -569,7 +563,7 @@ def public_file_states(conn: Conn, source_type: str, source_ids: list[int]) -> d
     ).fetchall():
         sid, publication = r["source_id"], r["publication"]
         out[sid]["web_page_url"] = f"/api/pdf/public/companions/{source_type}/{sid}?format=html"
-        out[sid]["web_only"] = publication == "web_only" and source_type in _WEB_ONLY_TYPES
+        out[sid]["web_only"] = publication == "web_only" and _can_be_web_only(source_type)
     for r in conn.execute(
         "SELECT source_id FROM pdf_triage_status WHERE source_type = %s AND source_id = ANY(%s) "
         "AND triage_status = 'archived_exempt' AND exemption_type <> ''",
@@ -589,9 +583,14 @@ def add_business_days(start: datetime, days: int) -> datetime:
     return datetime.combine(day, time(23, 59), tzinfo=start.tzinfo)
 
 
+def _can_be_web_only(source_type: str) -> bool:
+    found = find_stored_pdf_kind(source_type)
+    return bool(found and found[1].can_be_web_only)
+
+
 def _validate_source_type(source_type: str) -> str:
     st = (source_type or "").strip().lower()
-    if st not in _VALID_SOURCE_TYPES:
+    if not find_stored_pdf_kind(st):
         raise HTTPException(status_code=400, detail="Unsupported PDF source type")
     return st
 
@@ -652,7 +651,7 @@ class CompanionUpsertIn(BaseModel):
 def get_companion(
     source_type: str,
     source_id: int,
-    user: dict = Depends(require_permission("agendas.manage", "notices.manage", "codification.manage", "records.manage", "settings.manage")),
+    user: dict = Depends(require_document_staff),
 ):
     st = _validate_source_type(source_type)
     require_source_permission(user, st)
@@ -671,7 +670,7 @@ def upsert_companion_draft(
     source_type: str,
     source_id: int,
     body: CompanionUpsertIn,
-    user: dict = Depends(require_permission("agendas.manage", "notices.manage", "codification.manage", "records.manage", "settings.manage")),
+    user: dict = Depends(require_document_staff),
 ):
     require_not_demo_mode("Saving accessible HTML companions")
     st = _validate_source_type(source_type)
@@ -772,7 +771,7 @@ def approve_companion(  # noqa: C901, PLR0912
     source_type: str,
     source_id: int,
     body: CompanionApproveIn,
-    user: dict = Depends(require_permission("agendas.manage", "notices.manage", "codification.manage", "records.manage", "settings.manage")),
+    user: dict = Depends(require_document_staff),
 ):
     require_not_demo_mode("Approving accessible HTML companions")
     st = _validate_source_type(source_type)
@@ -792,7 +791,7 @@ def approve_companion(  # noqa: C901, PLR0912
         raise HTTPException(status_code=400, detail="publication must be 'web_only' or 'alongside'")
     keep_reason = body.keep_pdf_reason.strip()
     if publication == "web_only":
-        if st not in _WEB_ONLY_TYPES:
+        if not _can_be_web_only(st):
             raise HTTPException(
                 status_code=400,
                 detail="The PDF cannot be retired for this kind of document yet. Publish both and record why the PDF stays.",
@@ -881,7 +880,7 @@ def upsert_pdf_triage(
     source_type: str,
     source_id: int,
     body: TriageUpdateIn,
-    user: dict = Depends(require_permission("agendas.manage", "notices.manage", "codification.manage", "records.manage", "settings.manage")),
+    user: dict = Depends(require_document_staff),
 ):
     require_not_demo_mode("Updating PDF triage status")
     st = _validate_source_type(source_type)
@@ -967,7 +966,7 @@ def record_human_review(
     source_type: str,
     source_id: int,
     body: HumanReviewIn,
-    user: dict = Depends(require_permission("agendas.manage", "notices.manage", "codification.manage", "records.manage", "settings.manage")),
+    user: dict = Depends(require_document_staff),
 ):
     """A named person's review of the file stored now. Kept apart from the automatic result."""
     require_not_demo_mode("Recording a document review")
@@ -1047,7 +1046,7 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
     """Public intake for requesting an accessible version of a document."""
     require_not_demo_mode("Submitting accessibility remediation requests")
     st = (body.source_type or "").strip().lower()
-    if st and st not in _VALID_SOURCE_TYPES:
+    if st and not find_stored_pdf_kind(st):
         st = ""
     doc_url = (body.document_url or "").strip()
     if doc_url and not (doc_url.startswith("/") or doc_url.startswith("http://") or doc_url.startswith("https://")):
@@ -1130,7 +1129,7 @@ def list_remediation_requests(
     status: str = "all",
     limit: Limit = PAGE_SIZE,
     offset: Offset = 0,
-    _: dict = Depends(require_permission("agendas.manage", "settings.manage")),
+    _: dict = Depends(require_pdf_tools),
 ):
     st = (status or "all").strip().lower()
     with pool.connection() as conn:
@@ -1154,7 +1153,7 @@ def list_remediation_requests(
 def update_remediation_request(
     request_id: int,
     body: RemediationRequestUpdateIn,
-    user: dict = Depends(require_permission("agendas.manage", "settings.manage")),
+    user: dict = Depends(require_pdf_tools),
 ):
     require_not_demo_mode("Updating accessibility remediation requests")
     new_status = (body.status or "").strip().lower()
@@ -1218,7 +1217,7 @@ def _settings_view(conn: Conn) -> dict[str, Any]:
 
 @router.get("/settings")
 def get_pdf_accessibility_settings(
-    _: dict = Depends(require_permission("agendas.manage", "settings.manage")),
+    _: dict = Depends(require_pdf_tools),
 ):
     with pool.connection() as conn:
         return _settings_view(conn)
@@ -1292,7 +1291,7 @@ def delete_companion(
 def _is_parent_publicly_visible(conn: Conn, source_type: str, source_id: int) -> bool:
     """Fail-closed check ensuring the source PDF record is currently publicly visible."""
 
-    found = registry.find_stored_pdf_kind(source_type)
+    found = find_stored_pdf_kind(source_type)
     if not found:
         return False
     module_id, kind = found
@@ -1544,21 +1543,6 @@ def _plain_public_page(title: str, body_html: str, language: str = "en-US") -> H
     )
 
 
-def _public_pdf_url(source_type: str, source_id: int, agenda_id: int | None) -> str:
-    if source_type == "record":
-        return f"/api/records/public/files/{source_id}/download"
-    if source_type == "notice":
-        return f"/api/notices/public/{source_id}/attachment"
-    if source_type == "codification":
-        return f"/api/codification/sections/{source_id}/pdf"
-    if source_type == "agenda_packet":
-        return f"/api/agendas/public/{source_id}/packet.pdf"
-    if source_type == "agenda_minutes":
-        return f"/api/agendas/public/{source_id}/minutes.pdf"
-    # Agenda attachments are public only as part of their meeting's packet
-    return f"/api/agendas/public/{agenda_id}/packet.pdf"
-
-
 @router.get("/public/archive", response_model=ArchiveOut, response_model_exclude_unset=True)
 def public_document_archive(
     request: Request, response: Response, output_format: str = Query("", alias="format", max_length=16),
@@ -1590,7 +1574,7 @@ def public_document_archive(
                 "document_date": made.isoformat() if made else "",
                 "exemption_type": kind,
                 "label": "Archived document. It may not work with assistive technology.",
-                "url": web_only_url(conn, st, int(sid)) or _public_pdf_url(st, int(sid), target["agenda_id"]),
+                "url": web_only_url(conn, st, int(sid)) or stored_pdf_kind(st).public_url(conn, int(sid)),
             })
     # Paged after the visibility check, so every page but the last is full.
     items = cut_page(response, items[offset:offset + limit + 1], limit, offset)
@@ -1628,7 +1612,7 @@ def list_public_companions(
             st = raw.strip().lower()
             if not st:
                 continue
-            if st not in _VALID_SOURCE_TYPES:
+            if not find_stored_pdf_kind(st):
                 raise HTTPException(status_code=400, detail="Unsupported PDF source type")
             if st not in requested_types:
                 requested_types.append(st)
@@ -1662,7 +1646,7 @@ def list_public_companions(
                     "url": f"/api/pdf/public/companions/{st}/{int(sid)}",
                 }
                 if status == "approved":
-                    visible_items.append({**item, "web_only": publication == "web_only" and st in _WEB_ONLY_TYPES})
+                    visible_items.append({**item, "web_only": publication == "web_only" and _can_be_web_only(st)})
                 else:
                     updating.append({**item, "message": "Accessible version being updated"})
 

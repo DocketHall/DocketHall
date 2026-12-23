@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """What the PDF accessibility tools need to know about agenda attachments, packets and minutes."""
+from ..module_parts import StoredPdfTable
 from ..registry import StoredPdfKind
 from ..rows import Conn
 from .helpers import is_council_finalized, require_agenda_not_finalized
@@ -71,21 +72,58 @@ def _require_document_unlocked(conn: Conn, document_id: int) -> None:
         _require_agenda_unlocked(conn, agenda_id)
 
 
+def _packet_url(_conn: Conn, agenda_id: int) -> str:
+    return f"/api/agendas/public/{agenda_id}/packet.pdf"
+
+
+def _minutes_url(_conn: Conn, agenda_id: int) -> str:
+    return f"/api/agendas/public/{agenda_id}/minutes.pdf"
+
+
+def _document_url(conn: Conn, document_id: int) -> str:
+    """Attachments are public only as part of their meeting's packet."""
+    return f"/api/agendas/public/{_agenda_of_document(conn, document_id)}/packet.pdf"
+
+
 STORED_PDFS = [
     StoredPdfKind(
-        "agenda_document", "agendas",
+        "agenda_document", "agendas", "agendas.manage", "Agendas", position=10,
+        stored_in=StoredPdfTable(
+            "agenda_documents", "object_key",
+            title_sql="COALESCE(NULLIF(title, ''), NULLIF(filename, ''), 'Agenda Document')",
+            filename_sql="COALESCE(filename, 'document.pdf')",
+            listed_sql="(LOWER(filename) LIKE '%.pdf' OR content_type = 'application/pdf')",
+            has_digest=True,
+        ),
+        public_url=_document_url,
+        resident_facing=False,
+        has_typed_title=False,
+        opens_pdf_tools=True,
         is_public=_document_is_public,
         is_locked=_document_agenda_is_finalized,
         require_unlocked=_require_document_unlocked,
     ),
     StoredPdfKind(
-        "agenda_packet", "agendas",
+        "agenda_packet", "agendas", "agendas.manage", "Agendas", position=10,
+        stored_in=StoredPdfTable(
+            "agendas", "uploaded_packet_key", title_sql="title || ' — Packet'", filename_sql="'packet.pdf'"
+        ),
+        public_url=_packet_url,
+        has_typed_title=False,
+        opens_pdf_tools=True,
         is_public=_packet_is_public,
         is_locked=is_council_finalized,
         require_unlocked=_require_agenda_unlocked,
     ),
     StoredPdfKind(
-        "agenda_minutes", "agendas",
+        "agenda_minutes", "agendas", "agendas.manage", "Agendas", position=10,
+        stored_in=StoredPdfTable(
+            "agendas", "uploaded_minutes_key", title_sql="title || ' — Minutes'", filename_sql="'minutes.pdf'"
+        ),
+        public_url=_minutes_url,
+        resident_facing=False,
+        has_typed_title=False,
+        opens_pdf_tools=True,
         is_public=_minutes_are_public,
         is_locked=is_council_finalized,
         require_unlocked=_require_agenda_unlocked,

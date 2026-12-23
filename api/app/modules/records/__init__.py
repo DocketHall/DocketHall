@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Contracts, Resolutions & Document Repository module definition."""
-from ...module_parts import AlertTopic, RetentionRule, StoredFiles
+from ...module_parts import AlertTopic, RetentionRule, StoredFiles, StoredPdfTable
 from ...record_queries import RECORDS_ARCHIVE, delete_old_requests
 from ...records.documents import is_file_public
 from ...registry import CivicModule, StoredPdfKind
@@ -63,7 +63,21 @@ MODULE = CivicModule(
     description="Searchable archive of contracts, resolutions, easements, and insurance certificates with expiration tracking.",
     routers=[request_routes.router, document_routes.router],
     bootstrap=schema.bootstrap,
-    stored_pdfs=[StoredPdfKind("record", "records", is_public=is_file_public)],
+    stored_pdfs=[
+        StoredPdfKind(
+            "record", "records", "records.manage", "Records", position=40,
+            stored_in=StoredPdfTable(
+                "repository_files", "object_key",
+                title_sql="COALESCE(NULLIF(title, ''), filename)",
+                filename_sql="filename",
+                listed_sql="LOWER(filename) ~ '[.](pdf|docx?|xlsx?|pptx?)$'",
+                has_digest=True,
+            ),
+            public_url=lambda _conn, file_id: f"/api/records/public/files/{file_id}/download",
+            is_public=is_file_public,
+            can_be_web_only=True,
+        ),
+    ],
     permissions=[
         {"key": "records.manage", "label": "Manage Contracts, Resolutions & Public Documents"},
         {"key": "records.view", "label": "View Internal Contracts & Documents"},
