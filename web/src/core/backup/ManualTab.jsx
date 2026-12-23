@@ -1,0 +1,79 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { downloadBackupArchive } from '../api.js';
+import FormError from '../FormError.jsx';
+import RequiredMark from '../RequiredMark.jsx';
+import { useToast } from '../toast.jsx';
+
+export default function ManualTab({ isManagedLocked, archive, formErrors, onRefreshBackupBanner, refreshAfterJob }) {
+  const { days, setDays, msg, fileRef, handleReminderSave, handleRestore } = archive;
+  const showToast = useToast();
+  return (
+  <div className="card" style={{ marginBottom: '1rem' }}>
+    {isManagedLocked ? (
+      <p className="muted" style={{ marginTop: 0 }}>
+        Your hosting provider downloads and restores archives. You can set how often administrators are reminded.
+      </p>
+    ) : (
+      <>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Download a full archive (.zip) containing human-readable agendas, CSVs, database JSON, users, preferences, templates, and uploaded attachments, or restore onto an instance.
+        </p>
+        <div className="actions" style={{ marginBottom: '.75rem' }}>
+          <button
+            type="button"
+            id="backup-export-btn"
+            className="btn primary"
+            onClick={() => downloadBackupArchive(onRefreshBackupBanner, showToast).then(refreshAfterJob).catch(e => showToast(e.message, 'error'))}
+          >
+            Download Full Archive (.zip)
+          </button>
+        </div>
+      </>
+    )}
+    <form id="backup-reminder-form" className="row" style={{ alignItems: 'flex-end', marginBottom: '.85rem' }} onSubmit={handleReminderSave}>
+      <FormError error={formErrors.reminder} fields={{ reminder_days: 'backup-days' }} />
+      <div className="field" style={{ maxWidth: '260px' }}>
+        <label htmlFor="backup-days">Backup Reminder Interval (days, 0 = off)<RequiredMark /></label>
+        <input
+          id="backup-days"
+          type="number"
+          min="0"
+          max="3650"
+          required
+          value={days}
+          onChange={(e) => setDays(e.target.value)}
+        />
+      </div>
+      <button type="submit" className="btn sm">Save Reminder</button>
+    </form>
+    {!isManagedLocked && (
+      <form id="backup-restore-form" className="row" style={{ alignItems: 'flex-end' }} onSubmit={handleRestore}>
+        <FormError error={formErrors.restore} fields={{ file: 'backup-import-file' }} />
+        <div className="field" style={{ flex: 1, minWidth: '220px' }}>
+          <label htmlFor="backup-import-file">Restore from Archive (.zip)<RequiredMark /></label>
+          <input id="backup-import-file" ref={fileRef} type="file" accept=".zip" required />
+        </div>
+        <button type="submit" className="btn danger">Restore Archive</button>
+      </form>
+    )}
+    {msg && <div id="backup-msg" className="ok-msg" role="status">{msg}</div>}
+  </div>
+  );
+}

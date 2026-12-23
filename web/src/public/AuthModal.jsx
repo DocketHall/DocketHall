@@ -26,6 +26,10 @@ import { replaceUrl } from '../core/router.js';
 
 const MARK = <span aria-hidden="true"> *</span>;
 
+/**
+ * @param {{ open: boolean, initialRegister?: boolean, initialResetToken?: string, nextUrl?: string,
+ *   reason?: string, demoMode?: boolean, onClose: () => void }} props
+ */
 export default function AuthModal({ open, initialRegister, initialResetToken, nextUrl, reason, demoMode, onClose }) {
   const [mode, setMode] = useState(initialResetToken ? 'reset' : (initialRegister ? 'register' : 'login'));
   const [username, setUsername] = useState('');
@@ -35,7 +39,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
   const [identifier, setIdentifier] = useState('');
   const [resetToken, setResetToken] = useState(initialResetToken || '');
   const [info, setInfo] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(/** @type {string | ApiError} */ (''));
   const [busy, setBusy] = useState(false);
   const [needsCode, setNeedsCode] = useState(false);
   const [totpCode, setTotpCode] = useState('');

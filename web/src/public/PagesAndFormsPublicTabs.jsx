@@ -242,7 +242,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
   }, [me?.email]);
   const [responses, setResponses] = useState({});
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState({ text: '', isError: false });
+  const [msg, setMsg] = useState(/** @type {{ text: string, isError: boolean, error?: unknown }} */ ({ text: '', isError: false }));
   const [loadError, setLoadError] = useState('');
   const [submitted, setSubmitted] = useState(false);
   // State updates too late to stop a second click in the same moment.

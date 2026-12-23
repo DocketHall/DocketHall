@@ -254,6 +254,26 @@ export function DocketHallLogo({ size = 24 }) {
   );
 }
 
+/**
+ * @param {object} props
+ * @param {any} [props.branding]
+ * @param {string} [props.brandHref]
+ * @param {(event: any) => void} [props.onBrandClick]
+ * @param {string} [props.subtitle]
+ * @param {number} [props.logoHeight]
+ * @param {string} [props.activeId]
+ * @param {any} [props.me]
+ * @param {boolean} [props.showLauncher]
+ * @param {(item: any) => any} [props.onSelectApp]
+ * @param {(tab: string) => boolean} [props.isTabAllowed]
+ * @param {import('react').ReactNode} [props.categoryNav]
+ * @param {() => void} [props.onSearchToggle]
+ * @param {boolean} [props.searchOpen]
+ * @param {() => void} [props.onSignIn]
+ * @param {() => void} [props.onRegister]
+ * @param {() => void} [props.onSignOut]
+ * @param {import('react').ReactNode} [props.children]
+ */
 export function PublicHeader({
   branding,
   brandHref = '/',
@@ -344,6 +364,7 @@ export function searchResultHref(item) {
   return item?.tab ? `/${encodeURIComponent(item.tab)}${slug ? `/${encodeURIComponent(slug)}` : ''}` : '/';
 }
 
+/** @param {{open: boolean, onClose: () => void, onSelectResult?: (item: any) => void}} props */
 export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
   const inputRef = useRef(null);
   const [q, setQ] = useState('');

@@ -1,0 +1,130 @@
+import { useEffect, useRef, useState } from 'react';
+import { aiHistoryPayload } from '../aiHistory.js';
+import { formatApiError } from '../api.js';
+import { readCommandStream } from '../assistant/readCommandStream.js';
+import { publicRequest } from '../publicRequest.js';
+
+/** The answer as it should be read aloud: no Markdown punctuation or link addresses. */
+function speakable(markdown) {
+  return String(markdown || '')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`#>|]+/g, ' ')
+    .replace(/[ \t]+/g, ' ')
+    .trim();
+}
+
+const UNREACHABLE = 'Unable to reach the assistant right now.';
+
+/** Post the question and read the answer as it streams in; resolves to the whole answer. */
+async function streamAnswer({ text, history, embedded, activeTab, signal }, update) {
+    const res = await publicRequest('/api/ai/public/command/stream', {
+      method: 'POST',
+      credentials: 'same-origin',
+      signal,
+      json: {
+        prompt: text,
+        history,
+        page_context: { route: embedded ? '/assistant' : '/', title: activeTab || 'home' },
+      },
+    });
+    if (!res.ok || !res.body) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(formatApiError(data, `Request failed (${res.status})`));
+    }
+
+  let streamed = '';
+  const { finalPayload, streamErr } = await readCommandStream(res, (evName, payload) => {
+    if (evName === 'status') {
+      update((m) => ({ ...m, statusText: payload.text || 'Searching public records…' }));
+    } else if (evName === 'reset') {
+      streamed = '';
+      update((m) => ({ ...m, text: '' }));
+    } else if (evName === 'delta') {
+      const chunk = payload.text || '';
+      if (chunk) {
+        streamed += chunk;
+        update((m) => ({ ...m, text: (m.text || '') + chunk, statusText: '' }));
+      }
+    }
+  }, UNREACHABLE);
+
+    if (streamErr) {
+      throw new Error(streamErr);
+    }
+    const data = finalPayload || {};
+    const answer = data.reply || streamed || 'No response returned.';
+  return answer;
+}
+
+/** The visitor's conversation. */
+export function useAskChat({ activeTab, embedded, inputRef }) {
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  // Spoken status: each answer is read once, when it has finished arriving.
+  const [spoken, setSpoken] = useState('');
+  const streamAbortRef = useRef(null);
+  useEffect(() => () => streamAbortRef.current?.abort(), []);
+
+  async function sendPrompt(rawText) {
+    const text = (rawText ?? input).trim();
+    if (!text || loading) return;
+
+    const history = aiHistoryPayload(messages);
+
+    setMessages((prev) => [
+      ...prev,
+      { role: 'user', text },
+      { role: 'assistant', text: '', statusText: 'Searching public records…', streaming: true },
+    ]);
+    setInput('');
+    setError('');
+    setLoading(true);
+    setSpoken('Searching public records…');
+    // Starter questions disappear once used; keep focus in the conversation.
+    inputRef.current?.focus();
+
+    const updateLastAssistant = (updater) => {
+      setMessages((prev) => {
+        const next = [...prev];
+        const idx = next.length - 1;
+        if (idx >= 0 && next[idx]?.role === 'assistant') {
+          next[idx] = updater(next[idx]);
+        }
+        return next;
+      });
+    };
+
+
+    try {
+      streamAbortRef.current?.abort();
+      const ctrl = new AbortController();
+      streamAbortRef.current = ctrl;
+      const answer = await streamAnswer({ text, history, embedded, activeTab, signal: ctrl.signal }, updateLastAssistant);
+      updateLastAssistant((m) => ({ ...m, text: answer, statusText: '', streaming: false }));
+      setSpoken(speakable(answer));
+    } catch (err) {
+      if (err?.name === 'AbortError' || streamAbortRef.current?.signal?.aborted) return;
+      setMessages((prev) => {
+        const last = prev[prev.length - 1];
+        if (last?.role === 'assistant' && !last.text) {
+          return prev.slice(0, -1);
+        }
+        return prev.map((m, i) => (i === prev.length - 1 ? { ...m, streaming: false, statusText: '' } : m));
+      });
+      setSpoken('');
+      setError(err.message || UNREACHABLE);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const clear = () => {
+      setMessages([]);
+      setError('');
+      setSpoken('');
+  };
+
+  return { messages, input, setInput, loading, error, spoken, sendPrompt, clear };
+}

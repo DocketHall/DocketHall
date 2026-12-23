@@ -31,13 +31,13 @@ import { buildItemPaymentUrl } from '../core/paymentUrl.js';
 import { publicData, publicRequest } from '../core/publicRequest.js';
 import { replaceUrl } from '../core/router.js';
 
-export default function PayBillsPublicTab({ billType = '', features = {} }) {
+export default function PayBillsPublicTab({ billType = '', features = /** @type {Record<string, boolean>} */ ({}) }) {
   const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('ref') || '');
   const [proof, setProof] = useState('');
   const [searched, setSearched] = useState({ term: '', proof: '' });
   const [results, setResults] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(/** @type {string | { message: string, detail: object[] }} */ (''));
   const [paymentsEnabled, setPaymentsEnabled] = useState(false);
   const [externalPaymentUrl, setExternalPaymentUrl] = useState('');
   const [payingId, setPayingId] = useState(null);

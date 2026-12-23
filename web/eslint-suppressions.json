@@ -9,30 +9,6 @@
       "count": 1
     }
   },
-  "src/core/AiAssistantBar.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/core/BackupRestorePage.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/core/BillingManagePage.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/core/ConfirmDialog.jsx": {
     "complexity": {
       "count": 1
@@ -44,14 +20,6 @@
     },
     "max-lines-per-function": {
       "count": 3
-    }
-  },
-  "src/core/GeneralPrefsPage.jsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "src/core/HelpDocsPage.jsx": {
@@ -67,36 +35,12 @@
       "count": 1
     }
   },
-  "src/core/IntegrationsCards.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/core/ModuleNotificationsCard.jsx": {
     "max-lines-per-function": {
       "count": 1
     }
   },
   "src/core/ModulesPage.jsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/core/MyAccountPage.jsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/core/PublicAiAssistant.jsx": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -114,14 +58,6 @@
   "src/core/RichTextContent.jsx": {
     "complexity": {
       "count": 2
-    }
-  },
-  "src/core/RichTextEditor.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "src/core/ServiceIcon.jsx": {
@@ -143,14 +79,6 @@
   "src/core/StorageFilesPanel.jsx": {
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "src/core/UsersPage.jsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 2
     }
   },
   "src/core/WebhooksTab.jsx": {
@@ -472,52 +400,12 @@
       "count": 1
     }
   },
-  "src/public/AgendasPublicTab.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/public/AuthModal.jsx": {
     "complexity": {
       "count": 2
     },
     "max-lines-per-function": {
       "count": 1
-    }
-  },
-  "src/public/CalendarPublicTab.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/public/CivicRecordsPublicTabs.jsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/public/ComplaintsPublicTab.jsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/public/DirectoryAndNoticesPublicTabs.jsx": {
-    "complexity": {
-      "count": 3
-    },
-    "max-lines-per-function": {
-      "count": 2
     }
   },
   "src/public/LiveVotingBoardModal.jsx": {
