@@ -25,6 +25,7 @@ from unittest import mock
 from unittest.mock import MagicMock, patch
 
 from app.ai_assistant import tool_helpers as ai_helpers
+from tests.support.rows import row
 
 
 class PublicAssistantTests(unittest.TestCase):
@@ -53,7 +54,7 @@ class PublicAssistantTests(unittest.TestCase):
         class _CityConn:
             def execute(self, q, params=None):
                 res = MagicMock()
-                res.fetchone.return_value = ("Oakridge",)
+                res.fetchone.return_value = row(title="Oakridge")
                 return res
 
         @contextmanager
