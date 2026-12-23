@@ -22,12 +22,12 @@ import unittest
 
 class DirectoryTests(unittest.TestCase):
     def test_directory_clean_optional_url(self):
-        from app.directory import _clean_optional_url
+        from app.directory.entries import clean_optional_url
         from fastapi import HTTPException
 
-        self.assertEqual(_clean_optional_url(""), "")
-        self.assertEqual(_clean_optional_url("https://example.com/info"), "https://example.com/info")
-        self.assertEqual(_clean_optional_url("http://example.com"), "http://example.com")
+        self.assertEqual(clean_optional_url(""), "")
+        self.assertEqual(clean_optional_url("https://example.com/info"), "https://example.com/info")
+        self.assertEqual(clean_optional_url("http://example.com"), "http://example.com")
 
         for bad in (
             "https://",
@@ -35,7 +35,7 @@ class DirectoryTests(unittest.TestCase):
             "https://example.com/" + "a" * 2050,
         ):
             with self.assertRaises(HTTPException):
-                _clean_optional_url(bad)
+                clean_optional_url(bad)
 
     def test_directory_email_validation(self):
         from app import directory

@@ -13,32 +13,204 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Directory entry and FAQ queries, shared by the screens and the assistant.
+"""The SQL behind the city directory: contacts, FAQs, community resources, board seats and places.
 
-Callers check permission and input, and write their own audit entry.
+The assistant uses it too. Callers check permission and input, and write their own audit entry.
 """
 from __future__ import annotations
 
 from .writes import NOW, insert_row, update_row
 from .rows import Conn, Row
 
+CONTACT_COLS = (
+    "id, name, title_role, department, email, phone, office_hours, notes, is_elected, sort_order, is_public, created_at"
+)
+FAQ_COLS = "id, question, answer, category, sort_order, is_public, created_at, updated_at"
+RESOURCE_COLS = (
+    "id, name, category, description, address, phone, email, website_url, hours, "
+    "is_featured, sort_order, is_public, created_at, updated_at"
+)
+SEAT_COLS = (
+    "id, board_name, seat_name, member_name, email, term_start, term_end, "
+    "is_vacant, is_public, sort_order, notes, created_at"
+)
+LOCATION_COLS = (
+    "id, name, category, description, address, hours, phone, email, website_url, "
+    "amenities, ada_accessible, latitude, longitude, sort_order, is_public, created_at, updated_at"
+)
+
+
+def _containing(search: str) -> str:
+    return f"%{search}%"  # With nothing to search for, this matches every entry.
+
+
+# ------------------------------------------------------------------ contacts
+
+
+def public_contacts(conn: Conn, search: str, limit: int, offset: int) -> list[Row]:
+    return conn.execute(
+        f"SELECT {CONTACT_COLS} FROM city_directory_entries "
+        "WHERE is_public = TRUE AND (name ILIKE %(q)s OR title_role ILIKE %(q)s OR department ILIKE %(q)s OR email ILIKE %(q)s) "
+        "ORDER BY is_elected DESC, sort_order ASC, name ASC, id ASC LIMIT %(limit)s OFFSET %(offset)s",
+        {"q": _containing(search), "limit": limit, "offset": offset},
+    ).fetchall()
+
+
+def all_contacts(conn: Conn) -> list[Row]:
+    return conn.execute(
+        f"SELECT {CONTACT_COLS} FROM city_directory_entries ORDER BY is_elected DESC, sort_order ASC, name ASC"
+    ).fetchall()
+
+
+def find_contacts(conn: Conn, search: str, *, public_only: bool, limit: int) -> list[Row]:
+    """Contacts by name, role or department, for the assistant."""
+    return conn.execute(
+        "SELECT id, name, title_role, department, email, phone, office_hours, is_elected FROM city_directory_entries "
+        "WHERE (is_public = TRUE OR NOT %(public_only)s) "
+        "AND (name ILIKE %(q)s OR title_role ILIKE %(q)s OR department ILIKE %(q)s) "
+        "ORDER BY is_elected DESC, sort_order ASC, id ASC LIMIT %(limit)s",
+        {"public_only": public_only, "q": _containing(search), "limit": limit},
+    ).fetchall()
+
 
 def insert_contact(conn: Conn, values: dict) -> Row:
-    return insert_row(
-        conn, "city_directory_entries", values,
-        "id, name, title_role, department, email, phone, office_hours, notes, is_elected, sort_order, is_public, created_at",
-    )
+    return insert_row(conn, "city_directory_entries", values, CONTACT_COLS)
 
 
-def insert_faq(conn: Conn, values: dict) -> Row:
-    return insert_row(
-        conn, "city_faqs", values, "id, question, answer, category, sort_order, is_public, created_at, updated_at"
-    )
-
-
-def update_contact(conn: Conn, contact_id: int, changes: dict, returning: str) -> Row | None:
+def update_contact(conn: Conn, contact_id: int, changes: dict, returning: str = CONTACT_COLS) -> Row | None:
     return update_row(conn, "city_directory_entries", changes, {"id": contact_id}, returning)
 
 
-def update_faq(conn: Conn, faq_id: int, changes: dict, returning: str) -> Row | None:
+def delete_contact(conn: Conn, contact_id: int) -> Row | None:
+    return conn.execute("DELETE FROM city_directory_entries WHERE id = %s RETURNING id, name", (contact_id,)).fetchone()
+
+
+# ------------------------------------------------------------------ FAQs
+
+
+def public_faqs(conn: Conn, search: str, limit: int, offset: int) -> list[Row]:
+    return conn.execute(
+        f"SELECT {FAQ_COLS} FROM city_faqs "
+        "WHERE is_public = TRUE AND (question ILIKE %(q)s OR answer ILIKE %(q)s OR category ILIKE %(q)s) "
+        "ORDER BY category ASC, sort_order ASC, id ASC LIMIT %(limit)s OFFSET %(offset)s",
+        {"q": _containing(search), "limit": limit, "offset": offset},
+    ).fetchall()
+
+
+def all_faqs(conn: Conn) -> list[Row]:
+    return conn.execute(f"SELECT {FAQ_COLS} FROM city_faqs ORDER BY category ASC, sort_order ASC, id ASC").fetchall()
+
+
+def faqs_mentioning(conn: Conn, words: list[str], *, public_only: bool, limit: int) -> list[Row]:
+    """FAQs with any of these words in the question or the answer, for the assistant. An empty word is in them all."""
+    return conn.execute(
+        "SELECT id, question, answer, category, is_public FROM city_faqs "
+        "WHERE (is_public = TRUE OR NOT %(public_only)s) "
+        "AND (question ILIKE ANY(%(words)s) OR answer ILIKE ANY(%(words)s)) "
+        "ORDER BY sort_order ASC, id ASC LIMIT %(limit)s",
+        {"public_only": public_only, "words": [_containing(word) for word in words], "limit": limit},
+    ).fetchall()
+
+
+def insert_faq(conn: Conn, values: dict) -> Row:
+    return insert_row(conn, "city_faqs", values, FAQ_COLS)
+
+
+def update_faq(conn: Conn, faq_id: int, changes: dict, returning: str = FAQ_COLS) -> Row | None:
     return update_row(conn, "city_faqs", {**changes, "updated_at": NOW}, {"id": faq_id}, returning)
+
+
+def delete_faq(conn: Conn, faq_id: int) -> Row | None:
+    return conn.execute("DELETE FROM city_faqs WHERE id = %s RETURNING id", (faq_id,)).fetchone()
+
+
+# ------------------------------------------------------------------ community resources
+
+
+def public_resources(conn: Conn, search: str, category: str, limit: int, offset: int) -> list[Row]:
+    return conn.execute(
+        f"SELECT {RESOURCE_COLS} FROM city_community_resources "
+        "WHERE is_public = TRUE AND (%(category)s = '' OR category = %(category)s) "
+        "AND (name ILIKE %(q)s OR category ILIKE %(q)s OR description ILIKE %(q)s OR address ILIKE %(q)s) "
+        "ORDER BY is_featured DESC, sort_order ASC, name ASC, id ASC LIMIT %(limit)s OFFSET %(offset)s",
+        {"q": _containing(search), "category": category, "limit": limit, "offset": offset},
+    ).fetchall()
+
+
+def all_resources(conn: Conn) -> list[Row]:
+    return conn.execute(
+        f"SELECT {RESOURCE_COLS} FROM city_community_resources ORDER BY is_featured DESC, sort_order ASC, name ASC"
+    ).fetchall()
+
+
+def insert_resource(conn: Conn, values: dict) -> Row:
+    return insert_row(conn, "city_community_resources", values, RESOURCE_COLS)
+
+
+def update_resource(conn: Conn, resource_id: int, changes: dict) -> Row | None:
+    return update_row(conn, "city_community_resources", {**changes, "updated_at": NOW}, {"id": resource_id}, RESOURCE_COLS)
+
+
+def delete_resource(conn: Conn, resource_id: int) -> Row | None:
+    return conn.execute(
+        "DELETE FROM city_community_resources WHERE id = %s RETURNING id, name", (resource_id,)
+    ).fetchone()
+
+
+# ------------------------------------------------------------------ board and commission seats
+
+
+def public_seats(conn: Conn, search: str, limit: int, offset: int) -> list[Row]:
+    return conn.execute(
+        f"SELECT {SEAT_COLS} FROM city_board_members "
+        "WHERE is_public = TRUE AND (board_name ILIKE %(q)s OR seat_name ILIKE %(q)s OR member_name ILIKE %(q)s) "
+        "ORDER BY board_name ASC, sort_order ASC, id ASC LIMIT %(limit)s OFFSET %(offset)s",
+        {"q": _containing(search), "limit": limit, "offset": offset},
+    ).fetchall()
+
+
+def all_seats(conn: Conn) -> list[Row]:
+    return conn.execute(
+        f"SELECT {SEAT_COLS} FROM city_board_members ORDER BY board_name ASC, sort_order ASC, id ASC"
+    ).fetchall()
+
+
+def insert_seat(conn: Conn, values: dict) -> Row:
+    return insert_row(conn, "city_board_members", values, SEAT_COLS)
+
+
+def update_seat(conn: Conn, seat_id: int, changes: dict) -> Row | None:
+    return update_row(conn, "city_board_members", changes, {"id": seat_id}, SEAT_COLS)
+
+
+def delete_seat(conn: Conn, seat_id: int) -> Row | None:
+    return conn.execute("DELETE FROM city_board_members WHERE id = %s RETURNING id", (seat_id,)).fetchone()
+
+
+# ------------------------------------------------------------------ parks, buildings and other places
+
+
+def public_locations(conn: Conn, search: str, limit: int, offset: int) -> list[Row]:
+    return conn.execute(
+        f"SELECT {LOCATION_COLS} FROM city_locations "
+        "WHERE is_public = TRUE AND (name ILIKE %(q)s OR category ILIKE %(q)s OR description ILIKE %(q)s "
+        "OR address ILIKE %(q)s OR amenities ILIKE %(q)s) "
+        "ORDER BY sort_order ASC, name ASC, id ASC LIMIT %(limit)s OFFSET %(offset)s",
+        {"q": _containing(search), "limit": limit, "offset": offset},
+    ).fetchall()
+
+
+def all_locations(conn: Conn) -> list[Row]:
+    return conn.execute(f"SELECT {LOCATION_COLS} FROM city_locations ORDER BY sort_order ASC, name ASC").fetchall()
+
+
+def insert_location(conn: Conn, values: dict) -> Row:
+    return insert_row(conn, "city_locations", values, LOCATION_COLS)
+
+
+def update_location(conn: Conn, location_id: int, changes: dict) -> Row | None:
+    return update_row(conn, "city_locations", {**changes, "updated_at": NOW}, {"id": location_id}, LOCATION_COLS)
+
+
+def delete_location(conn: Conn, location_id: int) -> Row | None:
+    return conn.execute("DELETE FROM city_locations WHERE id = %s RETURNING id, name", (location_id,)).fetchone()
