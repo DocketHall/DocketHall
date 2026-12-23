@@ -76,12 +76,19 @@ class FieldDef(BaseModel):
     required: bool = False
 
 
+Scene = Literal["", "lake", "road"]
+GroupStyle = Literal["", "rack"]
+
+
 class MapIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     description: TextStr = ""
     permit_type_id: int | None = None
     is_active: bool = True
     sort_order: int = Field(default=0, ge=-10000, le=10000)
+    scene_above: Scene = ""
+    scene_below: Scene = ""
+    group_style: GroupStyle = ""
 
 
 class MapPatch(BaseModel):
@@ -90,6 +97,9 @@ class MapPatch(BaseModel):
     permit_type_id: int | None = None
     is_active: bool | None = None
     sort_order: int | None = Field(default=None, ge=-10000, le=10000)
+    scene_above: Scene | None = None
+    scene_below: Scene | None = None
+    group_style: GroupStyle | None = None
 
 
 class GroupIn(BaseModel):
@@ -237,7 +247,8 @@ def _get_period(conn, period_id: int):
 
 def _map_dict(conn, map_id: int) -> dict:
     m = conn.execute(
-        "SELECT id, name, description, permit_type_id, is_active, sort_order FROM spot_maps WHERE id = %s",
+        "SELECT id, name, description, permit_type_id, is_active, sort_order, scene_above, scene_below, group_style "
+        "FROM spot_maps WHERE id = %s",
         (map_id,),
     ).fetchone()
     if not m:
@@ -262,6 +273,7 @@ def _map_dict(conn, map_id: int) -> dict:
     return {
         "id": m[0], "name": m[1], "description": m[2], "permit_type_id": m[3],
         "is_active": m[4], "sort_order": m[5], "groups": groups,
+        "scene_above": m[6], "scene_below": m[7], "group_style": m[8],
     }
 
 
@@ -425,7 +437,8 @@ def public_map(period_id: int, map_id: int):
         }
         for g in layout["groups"]
     ]
-    return {"id": layout["id"], "name": layout["name"], "description": layout["description"], "groups": groups}
+    shown = ("id", "name", "description", "scene_above", "scene_below", "group_style")
+    return {**{key: layout[key] for key in shown}, "groups": groups}
 
 
 @router.post("/public/orders", status_code=201, dependencies=_PUBLIC)
@@ -623,9 +636,10 @@ def create_map(body: MapIn, user: dict = Depends(require_permission("calendar.ma
         with pool.connection() as conn, conn.transaction():
             _check_permit_type(conn, body.permit_type_id)
             map_id = conn.execute(
-                "INSERT INTO spot_maps (name, description, permit_type_id, is_active, sort_order) "
-                "VALUES (%s, %s, %s, %s, %s) RETURNING id",
-                (body.name.strip(), body.description, body.permit_type_id, body.is_active, body.sort_order),
+                "INSERT INTO spot_maps (name, description, permit_type_id, is_active, sort_order, "
+                "scene_above, scene_below, group_style) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+                (body.name.strip(), body.description, body.permit_type_id, body.is_active, body.sort_order,
+                 body.scene_above, body.scene_below, body.group_style),
             ).fetchone()[0]
             result = _map_dict(conn, map_id)
     except UniqueViolation:

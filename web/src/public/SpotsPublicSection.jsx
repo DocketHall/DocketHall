@@ -339,6 +339,7 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
               ) : (
                 <SpotDiagram
                   groups={layout.groups}
+                  look={layout}
                   selected={new Set(picked.keys())}
                   describe={(s) => ({ text: s.state, kind: s.state, disabled: s.state !== 'open' })}
                   onPick={canBuy ? toggle : undefined}
