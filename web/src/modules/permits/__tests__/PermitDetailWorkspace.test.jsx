@@ -673,3 +673,57 @@ describe('staff actions', () => {
     });
   });
 });
+
+describe('across the workspace', () => {
+  const show = async (p, props = {}) => {
+    render(<ToastProvider><PermitDetailWorkspace permit={p} isManager onUpdated={vi.fn()} onBack={vi.fn()} {...props} /></ToastProvider>);
+    await act(async () => {});
+  };
+  const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
+  const tab = (name) => fireEvent.click(screen.getByRole('tab', { name }));
+
+  it('keeps unsaved edits and the review request while another tab is open', async () => {
+    await show(permit);
+    fireEvent.change(screen.getByLabelText('Review Notes (visible to applicant)'), { target: { value: 'Typed' } });
+    click('Edit Details');
+    fireEvent.change(screen.getByLabelText('Project Name'), { target: { value: 'Shed' } });
+    click('Request Review');
+    fireEvent.change(screen.getByLabelText(/Optional Message/), { target: { value: 'Look' } });
+    tab(/^Documents/);
+    tab('Overview & Review');
+    expect(screen.getByLabelText('Review Notes (visible to applicant)')).toHaveValue('Typed');
+    expect(screen.getByLabelText('Project Name')).toHaveValue('Shed');
+    expect(screen.getByLabelText(/Optional Message/)).toHaveValue('Look');
+  });
+
+  it('shows the balance, which opens the fees tab, and the summary', async () => {
+    await show({ ...permit, parcel_id: '01-2', requires_as_built: true });
+    const summary = screen.getByRole('complementary', { name: 'Permit Summary' });
+    expect(summary).toHaveTextContent('Parcel01-2');
+    expect(summary).toHaveTextContent('Fee Balance$40.00');
+    expect(summary).toHaveTextContent('As-Built DrawingRequired at final');
+    click(/View Fees/);
+    expect(screen.getByRole('tab', { name: /^Fees/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('deletes the permit only after confirmation', async () => {
+    serve({ 'DELETE /api/permits/42': {} });
+    const onDeleted = vi.fn();
+    await show(permit, { onDeleted });
+    const choose = () => { click('More permit actions'); fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Permit' })); };
+    const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
+    choose();
+    await answer('Cancel');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(callsTo('/api/permits/42', 'DELETE')).toHaveLength(0);
+    choose();
+    await answer('Delete');
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(permit));
+  });
+
+  it('shows an applicant the fee, expiry and staff notes', async () => {
+    await show({ ...permit, expires_at: '2000-01-01', review_notes: 'Bring a survey' }, { isManager: false });
+    expect(screen.getByText('Staff Notes:').parentElement).toHaveTextContent('Bring a survey');
+    expect(screen.getByText('Expires:').parentElement).toHaveTextContent(/Expired/i);
+  });
+});

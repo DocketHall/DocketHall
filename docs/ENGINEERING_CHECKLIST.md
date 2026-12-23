@@ -179,9 +179,9 @@ Do this before the large refactors, so that finished work stays finished.
 ## Phase 5: Frontend structure
 
 - [ ] Split the largest components. Move data loading into hooks and each tab or dialog into its own file:
-  - [ ] `PermitDetailWorkspace` (1,624 lines, 28 state values)
-  - [ ] `PdfAccessibilityPage` (1,350 lines, 44 state values)
-  - [ ] `CoreShell` (1,201 lines, 18 effects), changed often
+  - [x] `PermitDetailWorkspace` (1,624 lines, 28 state values)
+  - [x] `PdfAccessibilityPage` (1,350 lines, 44 state values)
+  - [x] `CoreShell` (1,201 lines, 18 effects), changed often
   - [ ] `ComplaintsManagePage` (1,130)
   - [ ] `IntegrationsPage` (1,104 lines, 41 state values): one card per provider
   - [ ] `BlogPublicTab` (1,000), `PermitApplyPage` (966), `PropertyProfilePage` (963), `PublicHomePage` in `home.jsx` (957), `CodeLibraryViewer` (956)

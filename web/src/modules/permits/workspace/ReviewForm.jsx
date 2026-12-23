@@ -1,0 +1,211 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+
+import React from 'react';
+import BusyButton from '../../../core/BusyButton.jsx';
+import FormError from '../../../core/FormError.jsx';
+import { api, formatMoney } from '../../../core/api.js';
+import { issuanceIssuesFor } from './issuanceIssues.js';
+
+const WARNING = { background: '#fffbeb', border: '1px solid #f59e0b', color: '#92400e', borderRadius: '6px', padding: '.55rem .75rem', fontSize: '.84rem', marginBottom: '.65rem' };
+const CHECK_LABEL = { display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontWeight: 600 };
+
+function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSendReviewOpen }) {
+  return (
+    <div className="row" style={{ marginBottom: '.6rem' }}>
+      <div className="field" style={{ flex: 1 }}>
+        <label htmlFor="permitdetailworkspace-status">Status</label>
+        <select id="permitdetailworkspace-status" name="status" value={status} onChange={setReview('status')}>
+          {permit.status === 'draft' && <option value="draft">Draft</option>}
+          <option value="submitted">Submitted</option>
+          <option value="under_review">Under Review</option>
+          <option value="needs_info">Needs Info</option>
+          <option value="approved">Approved</option>
+          <option value="issued">Issued</option>
+          <option value="denied">Denied</option>
+          <option value="closed">Closed</option>
+        </select>
+      </div>
+      <div className="field" style={{ flex: 1 }}>
+        <span style={{ fontWeight: 600, fontSize: '.86rem' }}>Active Reviewers</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem', flexWrap: 'wrap', paddingTop: '.25rem' }}>
+          {outstandingTags.length > 0 ? outstandingTags.map((t) => (
+            <span key={t.id} className="badge" style={{ background: '#dbeafe', color: '#1e40af', fontWeight: 600 }}>
+              {t.label}
+            </span>
+          )) : (
+            <span className="muted" style={{ fontSize: '.85rem' }}>
+              {permit.assigned_to || 'Unassigned'}
+            </span>
+          )}
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => setSendReviewOpen(true)}
+          >
+            + Add Reviewer
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FeeAndDates({ form, setReview }) {
+  const { fee_amount: fee, payment_status: payStatus, expires_at: expiresAt, assessment_final_date: finalDate, review_notes: notes } = form;
+  return (
+    <>
+      <div className="row" style={{ marginBottom: '.6rem' }}>
+        <div className="field" style={{ flex: 1 }}>
+          <label htmlFor="permitdetailworkspace-assessed-fee">Assessed Fee</label>
+          <input id="permitdetailworkspace-assessed-fee" placeholder="e.g. $150.00" name="fee_amount" value={fee} onChange={setReview('fee_amount')} aria-describedby="permitdetailworkspace-assessed-fee-hint" />
+          <span id="permitdetailworkspace-assessed-fee-hint" className="muted" style={{ fontSize: '.78rem' }}>Sets the total fee. Changes to itemized fees are recorded as adjustments.</span>
+        </div>
+        <div className="field" style={{ flex: 1 }}>
+          <label htmlFor="permitdetailworkspace-payment-status">Payment Status</label>
+          <select id="permitdetailworkspace-payment-status" name="payment_status" value={payStatus} onChange={setReview('payment_status')}>
+            <option value="unpaid">Unpaid</option>
+            <option value="paid">Paid</option>
+            <option value="waived">Waived</option>
+          </select>
+        </div>
+      </div>
+      <div className="row" style={{ marginBottom: '.6rem' }}>
+        <div className="field" style={{ flex: 1 }}>
+          <label htmlFor="permitdetailworkspace-expiration-date-optional">Expiration Date (optional)</label>
+          <input id="permitdetailworkspace-expiration-date-optional" type="date" name="expires_at" value={expiresAt} onChange={setReview('expires_at')} />
+        </div>
+        <div className="field" style={{ flex: 1 }}>
+          <label htmlFor="permitdetailworkspace-assessment-final-date">Assessment Final Date</label>
+          <input id="permitdetailworkspace-assessment-final-date" type="date" value={finalDate} onChange={setReview('assessment_final_date')} />
+          <span className="muted" style={{ fontSize: '.78rem' }}>Sets the tax year for the property improvement.</span>
+        </div>
+      </div>
+      <div className="field" style={{ marginBottom: '.65rem' }}>
+        <label htmlFor="permitdetailworkspace-review-notes-visible-to-appl">Review Notes (visible to applicant)</label>
+        <textarea id="permitdetailworkspace-review-notes-visible-to-appl" rows={3} name="review_notes" value={notes} onChange={setReview('review_notes')} />
+      </div>
+    </>
+  );
+}
+
+function ReadinessCheck({ issues, overrideChecks, setOverrideChecks }) {
+  return (
+    <div role="alert" style={WARNING}>
+      <strong>Issuance Readiness Check:</strong>
+      <ul style={{ margin: '.3rem 0 .45rem 1.1rem', padding: 0 }}>
+        {issues.map((iss, idx) => <li key={idx}>{iss}</li>)}
+      </ul>
+      <label style={CHECK_LABEL}>
+        <input type="checkbox" style={{ width: 'auto' }} checked={overrideChecks} onChange={(e) => setOverrideChecks(e.target.checked)} />
+        <span>Override readiness &amp; compliance checks and issue anyway</span>
+      </label>
+    </div>
+  );
+}
+
+function UnpaidBalanceWarning({ balanceCents, overrideUnpaidBalance, setOverrideUnpaidBalance }) {
+  return (
+    <div role="alert" style={WARNING}>
+      <strong>Unpaid Balance Warning:</strong>{' '}
+      Balance due of {formatMoney(balanceCents / 100)} remains unpaid.
+      <div style={{ marginTop: '.35rem' }}>
+        <label style={CHECK_LABEL}>
+          <input type="checkbox" style={{ width: 'auto' }} checked={overrideUnpaidBalance} onChange={(e) => setOverrideUnpaidBalance(e.target.checked)} />
+          <span>Override unpaid balance and close permit anyway</span>
+        </label>
+      </div>
+    </div>
+  );
+}
+
+async function saveReview({ permit, review, setReviewError, setBusy, onUpdated, showToast, overrideChecks, overrideUnpaidBalance }) {
+  setReviewError(null);
+  const changed = review.changes();
+  if (!Object.keys(changed).length) {
+    showToast('No changes to save');
+    return;
+  }
+  setBusy(true);
+  try {
+    const updated = await api(`/api/permits/${permit.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        ...changed,
+        ...(overrideChecks ? { override_compliance: true, override_gates: true } : {}),
+        ...(overrideUnpaidBalance ? { override_unpaid_balance: true } : {}),
+      }),
+    });
+    review.markSaved();
+    showToast(`Updated ${permit.permit_number}`, 'ok');
+    onUpdated(updated);
+  } catch (err) {
+    setReviewError(err);
+  } finally {
+    setBusy(false);
+  }
+}
+
+export default function ReviewForm(props) {
+  const {
+    permit, review, reviewError, busy, amountDue, contractorCheck, outstandingTags, setSendReviewOpen,
+    overrideChecks, setOverrideChecks, overrideUnpaidBalance, setOverrideUnpaidBalance,
+  } = props;
+  const { status, fee_amount: fee, payment_status: payStatus } = review.form;
+  const setReview = (key) => (e) => {
+    const { value } = e.target;
+    review.setForm((f) => ({ ...f, [key]: value }));
+  };
+  const issuanceIssues = issuanceIssuesFor({
+    permit, status, fee, feeChanged: 'fee_amount' in review.changes(), payStatus, amountDue, contractorCheck,
+  });
+  const balanceCents = Number((permit.fee_summary || {}).balance_due_cents || 0);
+  const unpaidClose = status === 'closed' && balanceCents > 0;
+  const awaitingAsBuilt = status === 'closed' && permit.requires_as_built && permit.as_built_status !== 'approved';
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        saveReview(props);
+      }}
+    >
+      <FormError error={reviewError} />
+      <StatusAndReviewers permit={permit} status={status} setReview={setReview} outstandingTags={outstandingTags} setSendReviewOpen={setSendReviewOpen} />
+      <FeeAndDates form={review.form} setReview={setReview} />
+      {issuanceIssues.length > 0 && (
+        <ReadinessCheck issues={issuanceIssues} overrideChecks={overrideChecks} setOverrideChecks={setOverrideChecks} />
+      )}
+      {unpaidClose && (
+        <UnpaidBalanceWarning balanceCents={balanceCents} overrideUnpaidBalance={overrideUnpaidBalance} setOverrideUnpaidBalance={setOverrideUnpaidBalance} />
+      )}
+      <BusyButton
+        type="submit"
+        className="btn primary"
+        title={awaitingAsBuilt ? 'Waiting on approved As-Built drawing.' : undefined}
+        busy={
+          busy
+          || (issuanceIssues.length > 0 && !overrideChecks)
+          || (unpaidClose && !overrideUnpaidBalance)
+          || awaitingAsBuilt
+        }
+      >
+        Save Review
+      </BusyButton>
+    </form>
+  );
+}

@@ -1,0 +1,35 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+export function getWorkspaceRoute() {
+  const p = location.pathname || '';
+  if (p.startsWith('/app/')) {
+    return p.slice('/app/'.length).replace(/^\/+/, '') + (location.search || '');
+  }
+  return (location.hash || '').replace(/^#/, '');
+}
+
+/** The menu item a route belongs to: its own entry first, then its section's. */
+export function findNavItem(menus, route, section) {
+  for (const target of [route, section]) {
+    for (const mod of menus) {
+      const item = mod.items.find((it) => it.section === target);
+      if (item) return { mod, item };
+    }
+  }
+  return null;
+}
