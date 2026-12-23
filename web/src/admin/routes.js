@@ -19,7 +19,7 @@ import React from 'react';
 import { api } from '../core/api.js';
 import { page } from '../core/shell/resolveRoute.js';
 
-const UsersPage = React.lazy(() => import('../core/UsersPage.jsx'));
+const UsersPage = React.lazy(() => import('./users/UsersPage.jsx'));
 const ModulesPage = React.lazy(() => import('../core/ModulesPage.jsx'));
 const IntegrationsPage = React.lazy(() => import('../core/IntegrationsPage.jsx'));
 const AuditLogPage = React.lazy(() => import('../core/AuditLogPage.jsx'));

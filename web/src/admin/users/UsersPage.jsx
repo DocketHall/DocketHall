@@ -16,21 +16,21 @@
  */
 
 import React, { useState } from 'react';
-import { confirmAction } from './ConfirmDialog.jsx';
-import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from './a11y.js';
-import { ROLE_LABELS, api } from './api.js';
-import { useToast } from './toast.jsx';
-import { useUrlTab } from './useUrlTab.js';
-import { usePageTitle } from './pageTitle.js';
-import AddUserTab from './users/AddUserTab.jsx';
-import DirectoryTab from './users/DirectoryTab.jsx';
-import GrantsDialog from './users/GrantsDialog.jsx';
-import PasswordBanner from './users/PasswordBanner.jsx';
-import TwoFactorCard from './users/TwoFactorCard.jsx';
-import { useGrants } from './users/useGrants.js';
-import { useNewUserForm } from './users/useNewUserForm.js';
-import { usePermissionCatalog } from './users/usePermissionCatalog.js';
-import { useUsersList } from './users/useUsersList.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from '../../core/a11y.js';
+import { ROLE_LABELS, api } from '../../core/api.js';
+import { useToast } from '../../core/toast.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
+import { usePageTitle } from '../../core/pageTitle.js';
+import AddUserTab from './AddUserTab.jsx';
+import DirectoryTab from './DirectoryTab.jsx';
+import GrantsDialog from './GrantsDialog.jsx';
+import PasswordBanner from './PasswordBanner.jsx';
+import TwoFactorCard from './TwoFactorCard.jsx';
+import { useGrants } from './useGrants.js';
+import { useNewUserForm } from './useNewUserForm.js';
+import { usePermissionCatalog } from './usePermissionCatalog.js';
+import { useUsersList } from './useUsersList.js';
 
 const USERS_TABS = ['directory', 'add', 'security'];
 const NO_PERMISSIONS = []; // one array, so effects that depend on the catalog do not rerun

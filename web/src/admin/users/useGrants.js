@@ -16,8 +16,8 @@
  */
 
 import { useState } from 'react';
-import { api } from '../api.js';
-import { useToast } from '../toast.jsx';
+import { api } from '../../core/api.js';
+import { useToast } from '../../core/toast.jsx';
 import { CUSTOM } from './constants.js';
 
 /** The draft behind the Module Grants dialog; `grantsUser` is the account being edited. */

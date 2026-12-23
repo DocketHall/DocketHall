@@ -11,7 +11,7 @@ import AuthModal from '../../public/AuthModal.jsx';
 import ModalDialog from '../ModalDialog.jsx';
 import PublicAiAssistant from '../PublicAiAssistant.jsx';
 import { ToastProvider } from '../toast.jsx';
-import UsersPage from '../UsersPage.jsx';
+import UsersPage from '../../admin/users/UsersPage.jsx';
 import PdfAccessibilityPage from '../PdfAccessibilityPage.jsx';
 import GeneralPrefsPage from '../GeneralPrefsPage.jsx';
 import RichTextEditor from '../RichTextEditor.jsx';
