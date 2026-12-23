@@ -1,0 +1,57 @@
+---
+slug: bill-utility-customers
+title: Bill utility customers from meter readings
+category: Utilities & Citations
+audience: staff
+type: howto
+sort_order: 630
+routes: [utilities-manage/batch]
+---
+
+Upload a file of meter readings to create a batch of utility statements, then download or mail them.
+
+## Who can do this
+
+Staff with the **Manage Utility Accounts & Billing Statements** permission. The utility billing module must be turned on under [**Manage Modules**](/app/modules). The **Batch CSV Statement Import** feature must be on.
+
+## Before you start
+
+- [Check the rates](set-utility-rates.md). Charges are calculated from what is saved now.
+- Prepare a CSV file with one row per account, at most 5,000 rows and 5 MB.
+- To mail statements, an administrator must set up **Print & Mail** under [**Email & Integrations**](/app/integrations).
+
+## Steps
+
+1. Open [**Meter Reader & Billing**](/app/utilities-manage/batch).
+2. Select **Download CSV Template** and fill it in. Delete the sample rows.
+3. Each row needs `account_number` and `customer_name`. Usage is `cur_read` minus `prev_read`, unless you fill in `total_consumption`. Dates can be written 2026-12-31 or 12/31/2026.
+4. Decide about `previous_balance`. Leave it blank to carry over what the account still owes. If you leave it blank, leave `payments` blank too, or recorded payments are taken off twice. If you type a balance, it replaces what DocketHall has.
+5. Choose the file and select **Upload CSV & Generate Bills PDF**.
+6. Read the result and fix any rows that were not billed. Upload only the fixed rows. Uploading the whole file again bills everyone twice.
+7. Select **Download Combined Statements PDF** and check several statements.
+8. To mail them, select **Send via Mail Service**, read the count and confirm.
+
+## What happens next
+
+- Each row creates an unpaid bill. An account that does not exist yet is created, and existing account details are updated from the file.
+- Earlier unpaid bills for the account are marked **Rolled over to next statement**, so the amount is owed once, on the new bill.
+- The upload does not email anyone.
+- Mailing skips accounts marked paperless, accounts without a complete mailing address and statements already mailed.
+
+To record a payment from this screen, select **Record Payment** beside the bill, fill in **Method** and **Check / Reference #**, then select **Confirm Payment**.
+
+## How to undo it
+
+A batch cannot be undone as a whole. An unpaid bill with no payments can be deleted one at a time from [**Statements & Ledger**](/app/utilities-manage/ledger). Deleting does not bring back the earlier bills that were rolled over. Check your file before uploading. Mailed statements cannot be recalled.
+
+## If something goes wrong
+
+- "Missing account_number or customer_name": fill in both on that row.
+- "Calculated total due cannot be negative": check the payments, adjustments and balance.
+- "Print & Mail is not configured": ask an administrator to set it up.
+- The statements PDF holds at most 200 statements. For a larger batch, split your CSV into files of 200 rows or fewer.
+
+## Related
+
+- [Find utility statements and record payments](utility-statements-and-payments.md)
+- [Manage utility accounts and transfers](manage-utility-accounts.md)

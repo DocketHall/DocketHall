@@ -8,6 +8,7 @@
 #   +self-hosted    refused to the city when a provider hosts the site
 
 [everyone]
+POST /api/docs/feedback
 GET /api/agendas/preferences/branding
 GET /api/agendas/preferences/logo
 GET /api/agendas/public
@@ -464,6 +465,7 @@ POST /api/records/{doc_id}/files
 DELETE /api/records/{doc_id}/files/{file_id}
 
 [any of: settings.manage]
+GET /api/docs/feedback
 PUT /api/agendas/preferences/general
 DELETE /api/agendas/preferences/logo
 POST /api/agendas/preferences/logo
@@ -475,8 +477,8 @@ POST /api/branding/hero
 DELETE /api/branding/logo
 POST /api/branding/logo
 POST /api/docs
-DELETE /api/docs/{doc_id}
-PUT /api/docs/{doc_id}
+DELETE /api/docs/{slug}
+PUT /api/docs/{slug}
 PUT /api/payments/automation-settings
 GET /api/pdf/audit
 POST /api/pdf/audit/remediate

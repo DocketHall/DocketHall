@@ -1,0 +1,59 @@
+---
+slug: issue-a-citation
+title: Issue a citation and use the ledger
+category: Utilities & Citations
+audience: staff
+type: howto
+sort_order: 660
+routes: [citations-manage, citations-manage/create]
+---
+
+Create a parking or code citation that can be paid online, and follow it until it is closed.
+
+## Who can do this
+
+Staff with the **Issue & Manage Municipal Citations** permission. The citations module must be turned on under [**Manage Modules**](/app/modules).
+
+## Before you start
+
+- Know the violation, the amount and the due date your city sets.
+- Have the person's name and address, and email if you have it.
+
+## Steps
+
+1. Open [**Issue Citation**](/app/citations-manage/create).
+2. Leave **Citation # (optional)** blank to have a number made.
+3. Enter **Total Amount Due**. Add **Due Date**, **Description**, **Payer Name**, **Payer Email (links to My Account)** and **Service / Property Address**. Set **GL Account Code** if your city uses one.
+4. To break down the amount, type one item per line under **Line Items** as `Label: $Amount`.
+5. Select **Issue Citation**. You return to the [**Citations Ledger**](/app/citations-manage).
+6. Select **PDF** and give or mail the notice to the person.
+
+Later, in the ledger, select **Record Payment** to take money. The menu at the end of the row has:
+
+- **Mark Paid**: records the remaining balance as paid by cash or check.
+- **Refund**: records money you gave back. Choose **Also cancel this bill (nothing more is owed)** for a full refund that should not be owed again.
+- **Waive**: cancels an unpaid balance.
+- **Reopen**: makes a paid, waived or refunded bill owed again. A reason is required.
+- **Delete**: only for an unpaid bill with no payments.
+
+## What happens next
+
+- Issuing a citation does not email or mail it. Deliver the notice yourself.
+- It can be paid online if your city has online payments set up, or at city hall.
+- Without a due date, late fees are never added to it.
+- Citations can also be created from code enforcement cases.
+
+## How to undo it
+
+**Waive** it, or **Delete** it if no payment was ever recorded. A deleted citation cannot be restored.
+
+## If something goes wrong
+
+- "Reference number ... already exists": leave the citation number blank or use another.
+- "amount_due must be a positive dollar amount": enter a number above zero.
+- You cannot change the amount of a citation here. Delete it and issue a new one, or use [a contest review](handle-citation-contests.md) if it was contested.
+
+## Related
+
+- [Decide a contested citation](handle-citation-contests.md)
+- [Import citations and add late fees](import-citations-and-late-fees.md)

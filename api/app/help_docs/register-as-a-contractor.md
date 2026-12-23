@@ -1,0 +1,45 @@
+---
+slug: register-as-a-contractor
+title: Register as a contractor
+category: For residents
+audience: all
+type: howto
+sort_order: 130
+routes: [my-account/contractor]
+---
+
+Register your business once, so it can be chosen on permits and the city can check your insurance.
+
+## Who can do this
+
+Anyone signed in to an account, when the city uses contractor registration.
+
+## Before you start
+
+Have your state license number, insurance policy details, bond details if any, and your Certificate of Insurance (PDF or image).
+
+## Steps
+
+1. Open [**Contractor Registration**](/app/my-account/contractor).
+2. Enter your **Business Name (required)** and **State License # (required)**.
+3. Choose your **Trade / License Type**.
+4. Enter contact, license, insurance and bond details, with their expiry dates.
+5. Select **Submit Contractor Registration**.
+6. Then select **Upload COI** and choose your certificate.
+
+## What happens next
+
+Your registration is pending until city staff review it.
+
+## How to undo it
+
+You cannot delete a registration yourself. Contact City Hall.
+
+## If something goes wrong
+
+- "Your account already has a contractor registration": edit the one shown.
+- "is already registered" for your license number: contact City Hall.
+
+## Related
+
+- [Keep your license and insurance current](update-contractor-insurance.md)

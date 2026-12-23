@@ -1,0 +1,48 @@
+---
+slug: reset-your-password
+title: Reset a forgotten password
+category: For residents
+audience: all
+type: howto
+sort_order: 102
+routes: []
+---
+
+Get a new password by email when you cannot sign in.
+
+## Who can do this
+
+Anyone whose account has an email address.
+
+## Before you start
+
+You need to be able to open that email address.
+
+## Steps
+
+1. Go to the [city home page](/overview) and select **Sign In**.
+2. Select **Forgot password?**
+3. Enter your **Username or Email Address**.
+4. Select **Send Reset Link**.
+5. Open the email and its link within 30 minutes.
+6. Enter your new password twice. It needs at least 8 characters.
+7. Select **Save New Password**, then sign in.
+
+## What happens next
+
+Your password changes. Any other signed-in browser or phone is signed out.
+
+## How to undo it
+
+You cannot go back to the old password. You can change the new one again.
+
+## If something goes wrong
+
+- No email arrives: check your spam folder. The screen gives the same answer whether or not an account matches, so also check the spelling. If it still does not come, contact City Hall.
+- "Invalid or expired password reset link": request a new link. Each one works once.
+- "Passwords do not match.": type the same password in both boxes.
+
+## Related
+
+- [Sign in](sign-in.md)
+- [Update your details](update-your-details.md)

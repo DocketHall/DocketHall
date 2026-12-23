@@ -387,6 +387,11 @@ export default function GettingStartedCard({ section, onNavigate, userRole = '',
           </li>
         ))}
       </ol>
+      <p style={{ margin: '.5rem 0 0' }}>
+        <a href={`/app/help?screen=${encodeURIComponent(section)}`} target="_blank" rel="noreferrer">
+          Read the full guides for this screen<span className="sr-only"> (opens in new tab)</span>
+        </a>
+      </p>
       </div>
       )}
       {canUseSetupWizard && (

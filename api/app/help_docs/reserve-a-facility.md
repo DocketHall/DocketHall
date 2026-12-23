@@ -1,0 +1,51 @@
+---
+slug: reserve-a-facility
+title: Reserve a city facility
+category: For residents
+audience: all
+type: howto
+sort_order: 125
+routes: []
+---
+
+Ask to rent a city space, such as a hall or park shelter.
+
+## Who can do this
+
+Anyone. No account is needed. The city must offer facility rentals online.
+
+## Before you start
+
+Choose a date no more than a year ahead. Have an email address.
+
+## Steps
+
+1. Go to [Reservations & Rentals](/reserve).
+2. Select the facility.
+3. Choose the **Event Date**. For hourly rentals, set **Rental Type**, **Start Time** and **End Time**.
+4. Read the rules and price.
+5. Enter your name, email and phone.
+6. Select **Submit Reservation Request**.
+7. If we email you a link, open it within 24 hours and confirm. The date is not held until you do.
+8. Write down the reservation number.
+
+## What happens next
+
+This is a request. City staff approve or decline it, and email you. To check, enter the number on the same page and select **Check Status**. After approval, pay there if online payment is offered.
+
+Reservations that use your verified email also show on [**My Account**](/app/my-account).
+
+## How to undo it
+
+You cannot change or cancel a facility request online. Contact City Hall.
+
+## If something goes wrong
+
+- A date "is already reserved": pick another date or time.
+- "You already have the maximum number of pending reservation requests": wait for staff to answer them.
+- "Reservations cannot be requested more than 365 days in advance": choose an earlier date.
+
+## Related
+
+- [Reserve a spot from a diagram](reserve-a-spot.md)
+- [Register for a program](register-for-a-program.md)

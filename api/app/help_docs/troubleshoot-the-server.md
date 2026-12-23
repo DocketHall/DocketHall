@@ -1,0 +1,31 @@
+---
+slug: troubleshoot-the-server
+title: Troubleshoot the server
+category: Operators
+audience: admin
+type: overview
+sort_order: 855
+---
+
+First checks when the site is not working. Commands assume the default stack name, `civicdesk`. See the [self-hosting guide](https://github.com/DocketHall/DocketHall/blob/main/docs/SELF_HOSTING.md) for more.
+
+## First checks
+
+| Check | Command |
+| --- | --- |
+| Are the services running? | `docker stack services civicdesk` |
+| What does the application log say? | `docker service logs -f civicdesk_api` |
+| Health, replicas and disk space | `./scripts/health-check.sh` |
+| What happened during an upgrade? | Read `/var/log/civicdesk/upgrade.log` (turnkey servers) |
+
+## Common problems
+
+| Problem | What to try |
+| --- | --- |
+| The site does not load | Check the services and the port (8080 unless changed) |
+| Sign-in does not stick | Check the website address and secure cookie settings |
+| Email links are wrong or missing | Set `APP_BASE_URL` |
+| Data looks wrong after restoring a database dump | Restart the API |
+| The disk is full | Free space and check old backups |
+
+Do not use `--purge` to fix a problem. It deletes all data.

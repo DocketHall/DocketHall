@@ -1,0 +1,57 @@
+---
+slug: emails-dockethall-sends
+title: Emails DocketHall sends
+category: Reference
+audience: staff
+type: overview
+sort_order: 810
+routes: [integrations]
+---
+
+No email is sent until [outgoing email is set up](set-up-outgoing-email.md). A demo site sends none.
+
+## Staff notices
+
+Staff notices go only to the people chosen for that notice. With no one chosen, no email is sent. Choose recipients where the table says, then select **Save Notification Routing**.
+
+| Notice | Choose recipients on |
+| --- | --- |
+| New Council Submission, New Public Comment on Agenda, New Public Speaker Sign-Up, Agenda Finalized | [**Agenda Preferences**](/app/preferences-agenda) |
+| New Permit Application Submitted (also renewals and contractor registrations to review), Permit Status or Details Updated (also the daily compliance summary), Documentation Added or Updated, Inspections, Workflow & Messages | [**Permit Preferences**](/app/preferences-permits) |
+| New Complaint Filed (also resident replies), New 311 / Public Works Order Submitted, Notice of Violation Issued | [**311 & Code Preferences**](/app/preferences-complaints) |
+| New FOIA / Public Records Request | [**FOIA / Public Records**](/app/records-repo/foia) |
+| New form response | [**Forms & Opinion Polls**](/app/forms-manage) |
+| New Facility Reservation Request, New Program Registration | [**Calendar & Rental Settings**](/app/preferences-calendar) |
+| New Job Application or Bid Plan-Holder Response, published notice | [**News, Notices, Bids & Jobs**](/app/notices-manage) |
+| Published blog post, comment waiting | [**Blog & Articles**](/app/blog-manage) |
+| Contested citation | [**Contested & Hearings**](/app/citations-manage/contests) |
+| Daily escalation digest | [**SLA & Escalations**](/app/sla-rules) |
+
+Staff who watch a permit also get its updates.
+
+## Messages to residents and users
+
+| When | Who gets it |
+| --- | --- |
+| Account created, or verification resent | The account owner |
+| Password reset requested | The account owner. The link lasts 30 minutes |
+| Alert signup | The person, to confirm |
+| Agenda finalized, City Code changed, public record, notice or blog post published | Confirmed subscribers |
+| Bulletin sent | Confirmed subscribers |
+| Permit received, status changed, revisions required, inspection, message, payment request, renewal, As-Built decision | The applicant |
+| Review requested | The reviewer |
+| As-Built submitted | The approvers |
+| Contractor or program reminder (sent by staff) | The contractor, owner or agent |
+| Recurring renewal coming due (daily) | The payer |
+| Records request ready, fulfilled or denied | The requester |
+| Complaint or work order update, staff message | The person who reported it |
+| Reservation request, confirmation or status change | The person booking |
+| Program registration, or a waitlist opening | The person registered |
+| Spot reservation payment due, received or confirmed | The buyer |
+| Form sent | The submitter, and anyone the form forwards to |
+| New utility statement, late fee or overdue notice | The payer |
+| Accessibility request received and answered | The requester |
+
+## When a message does not arrive
+
+An administrator can check **Unsent Messages** on [**Email & Integrations**](/app/integrations). Ask the person to check their junk folder.

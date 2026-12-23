@@ -1,0 +1,50 @@
+---
+slug: manage-contractors
+title: Keep contractor licenses up to date
+category: Permits & Licensing
+audience: staff
+type: howto
+sort_order: 470
+routes: [contractors]
+---
+
+Register contractors, track their license, insurance and bond dates, and approve registrations sent in online.
+
+## Who can do this
+
+You need two permissions: **Manage Contractors, Compliance Programs & Renewals** to see the menu, and **Review Permits & Manage Permit Catalog** to load and save the records. **Contractor Licensing & Registry** must be turned on.
+
+## Before you start
+
+Have the license number, business name, expiration dates and certificate of insurance.
+
+## Steps
+
+1. Open [**Contractors & Licenses**](/app/contractors).
+2. To add one, select **+ Register Contractor**, fill in the form and select **Add Contractor License**.
+3. To change one, select **Edit**, then **Save License**.
+4. To approve an online registration, search for it with the status filter set to **Pending**, check the documents, select **Edit**, set **Status** to **Active** and save.
+5. To add a certificate or other file, pick its type and select **+ Upload / Replace Doc**. **Supersede** marks an old one; **Restore** brings it back.
+6. To remind contractors, select **Send 30-Day Renewal Reminders**.
+
+## What happens next
+
+- **Compliance Gate** shows **Compliant** or **Blocked** with the reason.
+- A permit for a blocked contractor cannot be issued unless staff override the check.
+- Reminders are emailed to contractors with an email address who are blocked or have a date within 30 days.
+- A contractor who changes their license details online may go back to **Pending** for you to check.
+
+## How to undo it
+
+Edit the record again, or set **Status** to **Suspended**. **Delete** and **Remove** on a file cannot be undone. Sent reminders cannot be recalled.
+
+## If something goes wrong
+
+- "License number … already exists": search for it and edit that record.
+- "Contractor renewal reminders were recently sent.": wait a few minutes.
+- The page says you do not have permission: ask an administrator for both permissions above.
+
+## Related
+
+- [Run renewals](run-renewals.md)
+- [Review and issue a permit](review-a-permit.md)

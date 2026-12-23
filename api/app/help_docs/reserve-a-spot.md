@@ -1,0 +1,47 @@
+---
+slug: reserve-a-spot
+title: Pick and buy a spot from a diagram
+category: For residents
+audience: all
+type: howto
+sort_order: 126
+routes: []
+---
+
+Reserve a numbered spot, such as a rack or slip, for a season.
+
+## Who can do this
+
+Anyone. No account is needed. The city must offer spot rentals, and sales must be open.
+
+## Before you start
+
+Have your email, any details the city asks for, and any required document (PDF or photo, 8 MB or smaller).
+
+## Steps
+
+1. Go to [Reservations & Rentals](/reserve) and select the rental under "Spot rentals".
+2. Choose **What to reserve** and **Location**.
+3. Select open spots on the diagram. You can select **Show as a list** instead.
+4. Enter your name and email.
+5. Select the **Hold for** button. It shows how long your spots are held.
+6. Before the time runs out, fill in the details and accept the agreement.
+7. Pay now by card, or choose to pay by check or in person, if the city allows it.
+
+## What happens next
+
+A card payment confirms your spot. If you pay later, the screen shows the due date and a reference number, and the spot goes back on sale if you do not pay by then. You may also get email.
+
+## How to undo it
+
+Before you pay, select **Release these spots** or **Cancel this reservation**, in the same browser. After you pay, contact City Hall about cancelling, changing spots or a refund.
+
+## If something goes wrong
+
+- "Sales open" with a date: come back then.
+- A spot you picked is taken: choose another.
+- "Online payment is not available. Please contact city hall to reserve.": call or visit City Hall.
+
+## Related
+
+- [Reserve a city facility](reserve-a-facility.md)

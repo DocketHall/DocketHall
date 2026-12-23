@@ -138,6 +138,7 @@ export function PublicFooter({ branding, onSelectTab, isTabAllowed, features = {
       navLink('Directory & Contacts', 'directory'),
       navLink('City Info & Quick Links', 'pages'),
       navLink('Performance Dashboard', 'transparency'),
+      navLink('Help', 'help'),
       websiteUrl && { label: websiteLabel, href: websiteUrl, external: true },
     ]],
     ['City Government', [

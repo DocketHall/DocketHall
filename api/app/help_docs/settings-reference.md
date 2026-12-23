@@ -1,0 +1,167 @@
+---
+slug: settings-reference
+title: Settings reference
+category: Reference
+audience: admin
+type: overview
+sort_order: 800
+routes: [preferences-general, integrations, preferences-backup, sla-rules, pdf-accessibility, preferences-agenda, preferences-permits, preferences-complaints, preferences-calendar]
+---
+
+Each settings screen, its fields, starting values and effect. "Blank" means empty until you fill it in.
+
+## General and branding
+
+Screen: [**General & Branding**](/app/preferences-general).
+
+| Setting | Starts as | Effect |
+| --- | --- | --- |
+| City Title | Blank | Shown before DocketHall at the top of each page |
+| City Time Zone | Server default | Sets today's date and due dates |
+| City Logo | None | Website, agenda packets, permit PDFs |
+| Public Portal Hero Banner Image | None | Picture at the top of the public front page |
+| Footer Contact / Office Hours Text | Blank | Public footer |
+| Important Numbers (one name and phone number per line) | Blank | Public footer, after 911 |
+| Main City Website URL (optional) and Website Link Label (optional) | Blank | Link back to your city's main site |
+| Contact / Directory URL and label | Blank | Link in the public header |
+| Portal Welcome Heading (blank uses default) | Default | Front page heading |
+| Custom Portal Page Text (blank uses default intro) | Default | Front page introduction |
+| Show urgent alert banner on Public Portal | Off | Shows the banner |
+| Severity | Emergency (Red) | Banner color and urgency |
+| Title, message and link of the alert | Blank | Banner content |
+| Color Theme colors | DocketHall blue on a light background | Website colors. A blank footer color matches the main color |
+| Public Home Page Service Cards | All checked | Which services the front page offers |
+
+## Outgoing email and integrations
+
+Screen: [**Email & Integrations**](/app/integrations).
+
+| Setting | Starts as | Effect |
+| --- | --- | --- |
+| SMTP Host | smtp.gmail.com | Mail server |
+| SMTP Port | 587 | Mail server port |
+| Sender Email (From Address), username, password | Blank | How messages are sent |
+| Enable outgoing email notifications | Set by you | Turns sending on or off |
+| Stripe Secret Key, Webhook Signing Secret | Blank | Online payments |
+| Currency | USD | USD or CAD |
+| External Payment Portal URL | Blank | Where residents pay if Stripe is off |
+| Enable Stripe online payments | Off | Turns Stripe on |
+| Mail Vendor | Lob Letters API | Who prints and mails utility bills |
+| API Endpoint URL, API Key, return address | Blank | Print and mail account |
+| Address Placement | Insert Blank Address Page (recommended) | Where the mailing address is printed |
+| Enable automated Print & Mail dispatch for utility batches | Off | Sends batches to the vendor |
+| Print in color | Off | Color printing |
+| Delivery Webhook URL and Secret | Blank | Delivery status from the vendor |
+| Webhook Subscribed Events | All Events | What an outbound webhook receives |
+| Microsoft 365 tenant, client ID and secret | Blank | Microsoft sign-in |
+| Auto-provision new accounts for verified domain logins | Off | Creates accounts at first sign-in |
+| Default Role for Auto-Provisioned Users | Non-Administrative Staff | Type given to those accounts |
+| Google Cloud API key and project | Blank | Saved for future use; no current effect |
+| AI Model | gemini-3.5-flash-lite | Model the assistant uses |
+| Daily Spend Cap (USD, 0 = unlimited) | 1.00 | Stops AI use for the day |
+| AI API keys and External Websites for AI Search (optional) | Blank | AI access and extra search sites |
+
+## Deadline alerts
+
+Screen: [**SLA & Escalations**](/app/sla-rules).
+
+| Rule | Target days | Warning days |
+| --- | --- | --- |
+| Records requests | 10 | 3 |
+| Complaint resolution | 14 | 3 |
+| Stalled permit review | 14 | 3 |
+
+Each rule starts enabled with **Auto-escalate** on and no manager address. These numbers are not legal advice.
+
+## PDF accessibility
+
+Screen: [**PDF Accessibility**](/app/pdf-accessibility), tab **Policy & SLA**.
+
+| Setting | Starts as | Effect |
+| --- | --- | --- |
+| Publishing guardrail for untagged PDFs | Strict | Strict blocks files that fail the checks; advisory only warns |
+| Remediation request turnaround SLA (business days) | 5 (1 to 30) | Time allowed for a resident's request |
+| Compliance date | April 26, 2027 | Your city's target date. Confirm the date that applies to you |
+
+## Backup and retention
+
+Screen: [**Backup & Restore**](/app/preferences-backup).
+
+| Setting | Starts as | Effect |
+| --- | --- | --- |
+| Backup Reminder Interval (days, 0 = off) | 0 | Reminds you to download a backup |
+| Enable Scheduled Offsite Backups | Off | Automatic snapshots |
+| Schedule Frequency | Daily | Daily or weekly |
+| Destination | Local SeaweedFS Object Bucket | Where snapshots go |
+| Object Prefix | backups/ | Folder name |
+| Snapshots to Retain | 30 | How many are kept |
+| Enable Automated Retention Policy Enforcement | Off | Deletes old records for good |
+| Retention years for complaints, records requests and audit entries | Set by you; 0 keeps | Age at which closed items are deleted |
+
+## Agendas
+
+Screen: [**Agenda Preferences**](/app/preferences-agenda).
+
+| Setting | Starts as | Effect |
+| --- | --- | --- |
+| Cover sheet before each item | On | Packet PDF |
+| Page numbers | On | Packet PDF |
+| City name, meeting location, time, standing notes, page footer | Blank | Printed on agendas |
+| Open-Meeting Posting Notice Window (hours, 0 disables) | 72 | Warns when you publish late |
+| Bodies | City Council, Parks Committee, Planning Commission | Choices for a meeting |
+| Sections | Opening, Consent, Old Business, New Business, Public Hearing, Closing | Suggested headings |
+| Categories | In-Progress Agendas; Finalized Agendas (marked Final) | A Final category publishes and locks |
+
+See [Agenda preferences and templates](agenda-preferences-and-templates.md).
+
+## Permits
+
+Screen: [**Permit Preferences**](/app/preferences-permits).
+
+| Setting | Effect |
+| --- | --- |
+| General Instructions, Required Documents Checklist | Shown to applicants |
+| Fee schedule label and address | Link to your fee schedule |
+| Payment Instructions, External Payment URL (optional) | How applicants pay |
+| Permit categories: form style, expiration, pricing mode, fees, required fields, As-Built rule | How each permit type works |
+| Building Permit Valuation Fee Brackets | Used by the fee calculator |
+
+Pricing modes are quote required, fixed, and base plus review. Expiration can be none, December 31, or 365 days after issue.
+
+## 311 and code enforcement
+
+Screen: [**311 & Code Preferences**](/app/preferences-complaints).
+
+| Setting | Starts as | Effect |
+| --- | --- | --- |
+| Local Code Citation (optional) | Blank | Cited in notices |
+| Public-Records Privacy Citation (optional) | Blank | Cited about privacy |
+| Max NOV Compliance Days (0 = none) | 60 | Longest time allowed to comply |
+| Ordinance / Category Presets (one per line) | Zoning, property maintenance, noise and animals, signs, other | Choices when filing |
+
+## Calendar and reservations
+
+Screen: [**Calendar & Rental Settings**](/app/preferences-calendar). Each facility has a name, daily fee, optional hourly fee, deposit and capacity, description, rules, and whether it is shown.
+
+## Utility billing
+
+Screen: [**Rates & City Rules**](/app/utilities-manage/rates).
+
+| Setting | Starts as | Effect |
+| --- | --- | --- |
+| Utility name, address, phone numbers, payee and remit address, bill message | Blank | Printed on statements |
+| Water and sewer rate and minimum | 0 | Charges on bills |
+| Water and sewer unit divisor | 1000 | Units per rate step |
+| Default GL Account | 4000-UTIL | Accounting code |
+| Late Fee Calculation Mode | Percentage of unpaid balance | Percentage, flat, or both |
+| Late Penalty (%) | 5 | Late fee percentage |
+| Flat Late Fee ($), Grace Period (Days) | 0 | Flat fee and days before a fee |
+| Tax Cert Minimum Balance ($), Tax Cert Admin Fee ($) | 0 | Property tax certification |
+| Certification Cutoff Month (1–12) | 11 | Month used for certification |
+| County Auditor / Treasurer Name | Blank | Named on certification |
+
+Check late fee and tax certification rules against your own city's ordinances.
+
+## Other
+
+User accounts are under [**Manage Users**](/app/users) and module switches under [**Manage Modules**](/app/modules).
