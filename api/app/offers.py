@@ -223,3 +223,11 @@ class PermitSales(Offer):
     type_exists: Callable[[Conn, int], bool]
     # The ID and name of each type that can be chosen.
     active_types: Callable[[Conn], list[Row]]
+
+
+@dataclass(frozen=True)
+class CityDepartments(Offer):
+    """The city's departments."""
+
+    # The names in the public staff directory, in no order.
+    published: Callable[[Conn], list[str]]

@@ -17,25 +17,17 @@
 """How quickly records requests are answered, for the public performance page."""
 from ...civic_time import CITY_TIMEZONE_SQL
 from ...module_parts import PerformanceReport
-from ...registry import is_feature_enabled
-from ...rows import Conn, returned_row
+from ...offers import CityDepartments
+from ...registry import find_offer, is_feature_enabled
+from ...rows import Conn
 from ..performance_groups import OTHER_GROUP, group_key
-
-
-def _directory_departments(conn: Conn) -> list[str]:
-    """The departments in the public staff directory. This is all that records read from it."""
-    if not returned_row(conn.execute("SELECT to_regclass('city_directory_entries')"))[0]:
-        return []
-    rows = conn.execute(
-        "SELECT DISTINCT department FROM city_directory_entries WHERE is_public = TRUE AND TRIM(department) <> ''"
-    ).fetchall()
-    return [r[0].strip() for r in rows]
 
 
 def _known_departments(conn: Conn) -> dict[str, str]:
     """Department names the city itself publishes, keyed for case-insensitive matching."""
+    directory = find_offer(CityDepartments, even_if_off=True)
     known: dict[str, str] = {}
-    for name in ["City Clerk", *_directory_departments(conn)]:
+    for name in ["City Clerk", *(directory.published(conn) if directory else [])]:
         known.setdefault(group_key(name), name)
     return known
 
