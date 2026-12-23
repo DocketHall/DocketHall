@@ -1,0 +1,58 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Contesting a citation online. Staff decide a contest on its bill, through ``payments/bills.py``."""
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+
+from ... import mail
+from ...db import pool
+from ...payments.bill_queries import contest_bill
+from ...payments.bills import load_verified_public_bill, row_to_bill
+from ...payments.models import PublicBillOut
+from ...registry import require_public_card_enabled
+from .queries import was_contested
+
+router = APIRouter(prefix="/api/payments", tags=["payments"])
+
+
+class ContestCitationIn(BaseModel):
+    reference_number: str = Field(..., max_length=64)
+    verify: str = Field(default="", max_length=64)
+    reason: str = Field(default="", max_length=2000)
+
+
+@router.post("/public/bills/contest", dependencies=[Depends(require_public_card_enabled("citations"))], response_model=PublicBillOut, response_model_exclude_unset=True)
+def contest_public_citation(body: ContestCitationIn, request: Request):
+    ref = body.reference_number.strip().upper()
+    reason = body.reason.strip()
+    if not ref or not reason:
+        raise HTTPException(status_code=400, detail="Reference number and reason are required")
+    with pool.connection() as conn, conn.transaction():
+        load_verified_public_bill(conn, ref, body.verify, request)
+        row = contest_bill(conn, "citation", ref, reason)
+        if not row:
+            if was_contested(conn, ref):
+                raise HTTPException(status_code=409, detail="Citation has already been contested")
+            raise HTTPException(status_code=404, detail="Unpaid citation not found")
+        mail.send_notification_email(
+            "citations_contested",
+            f"[DocketHall] Citation Contested: {ref}",
+            f"Citation {ref} was contested online.\nReason: {reason}",
+            link_path="/app#citations-manage",
+            request=request,
+            conn=conn,
+        )
+    return row_to_bill(row, include_private=False)

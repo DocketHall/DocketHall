@@ -22,35 +22,6 @@ from .bills import bill_types_allowed_for, bill_ledger_route
 from ..rows import Cursor
 
 
-def contested_citation_items(cur: Cursor) -> list[dict]:
-    """Unpaid citations that were contested."""
-    items: list[dict] = []
-    cur.execute(
-        """
-        SELECT id, reference_number, description, dispute_notes, updated_at
-        FROM municipal_bills
-        WHERE bill_type = 'citation'
-          AND dispute_status = 'contested'
-          AND payment_status = 'unpaid'
-        ORDER BY updated_at DESC
-        LIMIT 20
-        """
-    )
-    for r in cur.fetchall():
-        ref_num, bdesc, updated_at = r["reference_number"], r["description"], r["updated_at"]
-        items.append({
-            "key": f"citation-contested-{r['id']}",
-            "category": "citations",
-            "badge": "Citation Contested",
-            "severity": "urgent",
-            "title": f"{ref_num} · {snippet(bdesc, 50)}" if (bdesc or "").strip() else ref_num,
-            "detail": snippet(r["dispute_notes"]) or "Contested online — hearing/review requested.",
-            "route": "#citations-manage",
-            "created_at": updated_at.isoformat() if updated_at else "",
-        })
-    return items
-
-
 def unapplied_payment_items(cur: Cursor, user: dict) -> list[dict]:
     """Captured online payments that could not be credited."""
     items: list[dict] = []

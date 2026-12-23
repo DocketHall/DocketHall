@@ -30,7 +30,6 @@ from psycopg import sql
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .. import mail
 from ..audit import record_audit
 from ..auth.sessions import current_user, require_permission
 from ..auth.roles import has_permission
@@ -41,9 +40,7 @@ from ..money import format_cents, parse_fee_cents, read_cents
 from .bill_kinds import bill_kinds, find_bill_kind, public_bill_types
 from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bill
 from ..rate_limit import LoginAttemptTracker, get_client_ip, is_rate_limiting_enabled
-from ..registry import require_public_card_enabled
 from .account_balances import carry_charge_forward, follow_bill, lock_utility_accounts
-from .schema import normalize_date
 from ..paging import cut_page
 from .models import BillOut, DeletedOut, PublicBillOut
 from ..rows import Conn, Row, returned_row
@@ -51,7 +48,6 @@ from ..rows import Conn, Row, returned_row
 
 router = APIRouter()
 payment_router = APIRouter()
-contest_router = APIRouter()
 
 BillType = Literal["utility", "citation", "license", "misc"]
 
@@ -674,52 +670,18 @@ def upsert_citation_bill(
     due_date: str = "",
     actor_username: str = "system",
 ) -> None:
-    """Auto-create a payable citation bill, or update it when the assessed fine has changed.
-
-    Saving a complaint resends its fine. An unchanged fine must leave the bill alone, or late
-    fees and hearing adjustments made on the bill would be lost.
-    """
-    if fine_cents <= 0:
-        return
-    try:
-        due_date = normalize_date(due_date)
-    except ValueError:
-        due_date = ""
-    desc = f"Code Enforcement Citation ({ordinance_section})" if ordinance_section else f"Code Enforcement Citation ({complaint_number})"
-    line_items = [{"label": desc, "amount": f"${fine_cents / 100:.2f}"}]
-    existing = conn.execute(
-        "SELECT id, payment_status, amount_due_cents, line_items, statement_meta FROM municipal_bills "
-        "WHERE bill_type = 'citation' AND account_number = %s ORDER BY id DESC LIMIT 1 FOR UPDATE",
-        (complaint_number,),
-    ).fetchone()
-    if existing:
-        items = existing["line_items"] if isinstance(existing["line_items"], list) else []
-        meta = existing["statement_meta"] if isinstance(existing["statement_meta"], dict) else {}
-        billed_fine = meta.get("citation_fine_cents")
-        if billed_fine is None:
-            billed_fine = parse_fee_cents(items[0].get("amount")) if items else existing["amount_due_cents"] or 0
-        if int(billed_fine) == fine_cents or existing["payment_status"] != "unpaid":
-            return
-        line_items += items[1:]
-        conn.execute(
-            "UPDATE municipal_bills SET amount_due_cents = %s, "
-            "due_date = COALESCE(NULLIF(%s, ''), due_date), "
-            "service_address = %s, description = %s, line_items = %s::jsonb, "
-            "statement_meta = statement_meta || jsonb_build_object('citation_fine_cents', %s::int), updated_at = now() "
-            "WHERE id = %s",
-            (
-                sum(parse_fee_cents(it.get('amount')) for it in line_items),
-                due_date, property_address or "", desc, json.dumps(line_items), fine_cents, existing["id"],
-            ),
+    """Bill the fine set on a complaint, or correct its bill. Without the module that issues citations there is none."""
+    kind = find_bill_kind("citation")
+    if kind and kind.bill_fine:
+        kind.bill_fine(
+            conn,
+            complaint_number=complaint_number,
+            property_address=property_address,
+            ordinance_section=ordinance_section,
+            fine_cents=fine_cents,
+            due_date=due_date,
+            actor_username=actor_username,
         )
-        return
-    ref = f"CIT-{complaint_number.strip().upper()}-{secrets.token_hex(4).upper()}"
-    conn.execute(
-        "INSERT INTO municipal_bills "
-        "(reference_number, bill_type, account_number, service_address, description, amount_due_cents, due_date, created_by, line_items, statement_meta) "
-        "VALUES (%s, 'citation', %s, %s, %s, %s, %s, %s, %s::jsonb, jsonb_build_object('citation_fine_cents', %s::int))",
-        (ref, complaint_number, property_address or "", desc, fine_cents, due_date, actor_username, json.dumps(line_items), fine_cents),
-    )
 
 
 class RecordPaymentIn(BaseModel):
@@ -850,46 +812,3 @@ def record_partial_or_full_payment(
         if not row:
             raise HTTPException(status_code=404, detail="Bill not found")
     return row_to_bill(row, include_private=True)
-
-
-class ContestCitationIn(BaseModel):
-    reference_number: str = Field(..., max_length=64)
-    verify: str = Field(default="", max_length=64)
-    reason: str = Field(default="", max_length=2000)
-
-
-@contest_router.post("/public/bills/contest", dependencies=[Depends(require_public_card_enabled("citations"))], response_model=PublicBillOut, response_model_exclude_unset=True)
-def contest_public_citation(body: ContestCitationIn, request: Request):
-    ref = body.reference_number.strip().upper()
-    reason = body.reason.strip()
-    if not ref or not reason:
-        raise HTTPException(status_code=400, detail="Reference number and reason are required")
-    with pool.connection() as conn, conn.transaction():
-        load_verified_public_bill(conn, ref, body.verify, request)
-        row = conn.execute(
-            sql.SQL(
-                "UPDATE municipal_bills SET dispute_status = 'contested', dispute_notes = %s, updated_at = now() "
-                "WHERE UPPER(reference_number) = %s AND bill_type = 'citation' AND payment_status = 'unpaid' "
-                "  AND COALESCE(dispute_status, '') = '' "
-                "RETURNING {}"
-            ).format(sql.SQL(_BILL_COLS)),
-            (reason, ref),
-        ).fetchone()
-        if not row:
-            already = conn.execute(
-                "SELECT 1 FROM municipal_bills "
-                "WHERE UPPER(reference_number) = %s AND bill_type = 'citation' AND COALESCE(dispute_status, '') <> ''",
-                (ref,),
-            ).fetchone()
-            if already:
-                raise HTTPException(status_code=409, detail="Citation has already been contested")
-            raise HTTPException(status_code=404, detail="Unpaid citation not found")
-        mail.send_notification_email(
-            "citations_contested",
-            f"[DocketHall] Citation Contested: {ref}",
-            f"Citation {ref} was contested online.\nReason: {reason}",
-            link_path="/app#citations-manage",
-            request=request,
-            conn=conn,
-        )
-    return row_to_bill(row, include_private=False)

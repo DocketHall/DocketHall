@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+import json
 
 from psycopg import sql
 
@@ -116,6 +117,41 @@ def bill_by_reference(conn: Conn, reference_number: str) -> Row | None:
     return conn.execute(
         "SELECT id, bill_type, payment_status, account_number FROM municipal_bills WHERE reference_number = %s",
         (reference_number,),
+    ).fetchone()
+
+
+def change_charge(
+    conn: Conn,
+    bill_id: int,
+    *,
+    amount_cents: int,
+    line_items: list[dict],
+    description: str,
+    service_address: str,
+    due_date: str,
+    details: dict,
+) -> None:
+    """Change what a bill is for. A blank due date keeps the one it has, and ``details`` join its other details."""
+    conn.execute(
+        "UPDATE municipal_bills SET amount_due_cents = %s, "
+        "due_date = COALESCE(NULLIF(%s, ''), due_date), "
+        "service_address = %s, description = %s, line_items = %s::jsonb, "
+        "statement_meta = statement_meta || %s::jsonb, updated_at = now() "
+        "WHERE id = %s",
+        (amount_cents, due_date, service_address, description, json.dumps(line_items), json.dumps(details), bill_id),
+    )
+
+
+def contest_bill(conn: Conn, bill_type: str, reference_number: str, reason: str) -> Row | None:
+    """Mark an unpaid bill as contested. None if there is none of this type and number, or it was contested before."""
+    return conn.execute(
+        sql.SQL(
+            "UPDATE municipal_bills SET dispute_status = 'contested', dispute_notes = %s, updated_at = now() "
+            "WHERE UPPER(reference_number) = %s AND bill_type = %s AND payment_status = 'unpaid' "
+            "  AND COALESCE(dispute_status, '') = '' "
+            "RETURNING {}"
+        ).format(sql.SQL(BILL_COLS)),
+        (reason, reference_number, bill_type),
     ).fetchone()
 
 

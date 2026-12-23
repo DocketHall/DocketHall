@@ -96,7 +96,6 @@ _RULES: list[tuple[str, str, int, int]] = [
     ("POST", "/api/payments/webhook", 60, 60),
     ("GET", "/api/payments/public/bill", 60, 60),
     ("GET", "/api/payments/bills/public-lookup", 60, 60),
-    ("POST", "/api/payments/public/bills/contest", 20, 60),
     ("POST", "/api/complaints/public", 30, 60),
     ("GET", "/api/complaints/public-log", 30, 60),
     ("GET", "/api/complaints/public-lookup", 60, 60),

@@ -13,14 +13,27 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-
 """What citations add to the staff bell."""
-from ..notification_items import Bell, table_exists
-from ..payments.notifications import contested_citation_items
+from ...notification_items import Bell, snippet, table_exists
+from . import queries
 
 
 def action_items(bell: Bell) -> list[dict]:
     """Contested citations."""
     if bell.is_resident or not table_exists(bell.cur, "municipal_bills"):
         return []
-    return contested_citation_items(bell.cur) if bell.shows("citations_contested", "citations.manage") else []
+    if not bell.shows("citations_contested", "citations.manage"):
+        return []
+    return [
+        {
+            "key": f"citation-contested-{r['id']}",
+            "category": "citations",
+            "badge": "Citation Contested",
+            "severity": "urgent",
+            "title": f"{r['reference_number']} · {snippet(r['description'], 50)}" if (r["description"] or "").strip() else r["reference_number"],
+            "detail": snippet(r["dispute_notes"]) or "Contested online — hearing/review requested.",
+            "route": "#citations-manage",
+            "created_at": r["updated_at"].isoformat() if r["updated_at"] else "",
+        }
+        for r in queries.waiting_for_a_hearing(bell.cur)
+    ]
