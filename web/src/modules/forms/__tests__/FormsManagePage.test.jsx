@@ -218,7 +218,7 @@ describe('building forms and reading responses', () => {
       expect(screen.getByText("choose Oakridge's mascot")).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /edit form/i }));
+    fireEvent.click(await findRowAction(/edit form/i));
     const editButtons = screen.getAllByRole('button', { name: /^Edit field:/ });
     fireEvent.click(editButtons[0]);
 
