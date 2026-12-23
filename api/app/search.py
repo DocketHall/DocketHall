@@ -50,8 +50,328 @@ _VISIBLE_SECTIONS_CTE = (
 )
 
 
+def _search_pages(conn, like: str) -> list[dict]:
+    """City pages and quick links."""
+    results: list[dict] = []
+    for r in conn.execute(
+        "SELECT title, summary, category FROM city_pages "
+        "WHERE is_public = TRUE AND (title ILIKE %s OR summary ILIKE %s OR body ILIKE %s) "
+        "ORDER BY sort_order ASC, title ASC LIMIT 6",
+        (like, like, like),
+    ).fetchall():
+        results.append({
+            "module_id": "pages",
+            "module_label": "City Info",
+            "title": r[0],
+            "subtitle": r[1] or r[2] or "",
+            "tab": "pages",
+        })
+    for r in conn.execute(
+        "SELECT label, description, url FROM city_quick_links "
+        "WHERE is_public = TRUE AND (label ILIKE %s OR description ILIKE %s) "
+        "ORDER BY sort_order ASC LIMIT 4",
+        (like, like),
+    ).fetchall():
+        results.append({
+            "module_id": "pages",
+            "module_label": "Quick Link",
+            "title": r[0],
+            "subtitle": r[1] or r[2],
+            "tab": "pages",
+            "href": r[2],
+        })
+    return results
+
+
+def _search_notices(conn, like: str) -> list[dict]:
+    """Published notices and news."""
+    results: list[dict] = []
+    for r in conn.execute(
+        "SELECT title, summary, category FROM city_notices "
+        f"WHERE is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) "
+        "AND (title ILIKE %s OR summary ILIKE %s OR body ILIKE %s) AND NOT (category = ANY(%s)) "
+        "ORDER BY is_pinned DESC, publish_at DESC LIMIT 6",
+        (like, like, like, off_notice_categories()),
+    ).fetchall():
+        results.append({
+            "module_id": "notices",
+            "module_label": "Notice / News",
+            "title": r[0],
+            "subtitle": r[1] or r[2].replace("_", " ").title(),
+            "tab": "notices",
+        })
+    return results
+
+
+def _search_blog(conn, like: str) -> list[dict]:
+    """Published posts in public categories."""
+    results: list[dict] = []
+    for r in conn.execute(
+        "SELECT p.title, p.lead_in, c.name, p.slug FROM blog_posts p "
+        "JOIN blog_categories c ON c.id = p.category_id "
+        "WHERE c.is_public = TRUE AND p.is_published = TRUE "
+        f"AND p.publish_at <= now() AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) "
+        "AND (p.title ILIKE %s OR p.lead_in ILIKE %s OR p.body ILIKE %s OR p.tags::text ILIKE %s) "
+        "ORDER BY p.is_featured DESC, p.publish_at DESC LIMIT 6",
+        (like, like, like, like),
+    ).fetchall():
+        results.append({
+            "module_id": "blog",
+            "module_label": "Blog Post",
+            "title": r[0],
+            "subtitle": r[1] or r[2],
+            "tab": "blog",
+            "slug": r[3],
+        })
+    return results
+
+
+def _search_forms(conn, like: str) -> list[dict]:
+    """Open public forms and polls."""
+    results: list[dict] = []
+    for r in conn.execute(
+        "SELECT title, description, form_kind FROM city_forms "
+        f"WHERE is_public = TRUE AND (closes_at IS NULL OR closes_at >= {CITY_TODAY_SQL}) "
+        "AND (title ILIKE %s OR description ILIKE %s) "
+        "ORDER BY sort_order ASC LIMIT 6",
+        (like, like),
+    ).fetchall():
+        results.append({
+            "module_id": "forms",
+            "module_label": "Poll" if r[2] == "poll" else "Form",
+            "title": r[0],
+            "subtitle": r[1] or "",
+            "tab": "forms",
+        })
+    return results
+
+
+def _search_directory(conn, like: str) -> list[dict]:
+    """Contacts, FAQs, community resources and board seats."""
+    results: list[dict] = []
+    for r in conn.execute(
+        "SELECT name, title_role, department FROM city_directory_entries "
+        "WHERE is_public = TRUE AND (name ILIKE %s OR title_role ILIKE %s OR department ILIKE %s) "
+        "ORDER BY is_elected DESC, sort_order ASC LIMIT 5",
+        (like, like, like),
+    ).fetchall():
+        results.append({
+            "module_id": "directory",
+            "module_label": "Directory",
+            "title": r[0],
+            "subtitle": " · ".join(x for x in (r[1], r[2]) if x),
+            "tab": "directory",
+        })
+    for r in conn.execute(
+        "SELECT question, category FROM city_faqs "
+        "WHERE is_public = TRUE AND (question ILIKE %s OR answer ILIKE %s) "
+        "ORDER BY sort_order ASC LIMIT 5",
+        (like, like),
+    ).fetchall():
+        results.append({
+            "module_id": "directory",
+            "module_label": "FAQ",
+            "title": r[0],
+            "subtitle": r[1],
+            "tab": "directory",
+        })
+    if is_feature_enabled("communications", "resources"):
+        for r in conn.execute(
+            "SELECT name, category, address FROM city_community_resources "
+            "WHERE is_public = TRUE AND (name ILIKE %s OR category ILIKE %s OR description ILIKE %s OR address ILIKE %s) "
+            "ORDER BY is_featured DESC, sort_order ASC, name ASC LIMIT 5",
+            (like, like, like, like),
+        ).fetchall():
+            results.append({
+                "module_id": "directory",
+                "module_label": "Community Resource",
+                "title": r[0],
+                "subtitle": " · ".join(x for x in (r[1], r[2]) if x),
+                "tab": "directory",
+            })
+    for r in conn.execute(
+        "SELECT board_name, seat_name, member_name, is_vacant FROM city_board_members "
+        "WHERE is_public = TRUE AND (board_name ILIKE %s OR seat_name ILIKE %s OR member_name ILIKE %s) "
+        "ORDER BY board_name ASC, sort_order ASC LIMIT 5",
+        (like, like, like),
+    ).fetchall():
+        results.append({
+            "module_id": "directory",
+            "module_label": "Board / Commission",
+            "title": f"{r[0]}{f' — {r[1]}' if r[1] else ''}",
+            "subtitle": "Vacant Seat (Open)" if r[3] else (r[2] or "Appointed Seat"),
+            "tab": "directory",
+        })
+    return results
+
+
+def _search_agendas(conn, like: str, term: str) -> list[dict]:
+    """Finalized agendas, their items, packets and approved minutes."""
+    results: list[dict] = []
+    for r in conn.execute(
+        "SELECT a.id, a.title, a.body, a.meeting_date, "
+        "  CASE WHEN a.uploaded_packet_text ILIKE %s THEN "
+        "    ts_headline('english', a.uploaded_packet_text, websearch_to_tsquery('english', %s), "
+        "                'MaxWords=18, MinWords=6, StartSel=, StopSel=, MaxFragments=1') "
+        "  WHEN COALESCE(a.minutes_status, 'draft') = 'approved' AND a.uploaded_minutes_text ILIKE %s THEN "
+        "    ts_headline('english', a.uploaded_minutes_text, websearch_to_tsquery('english', %s), "
+        "                'MaxWords=18, MinWords=6, StartSel=, StopSel=, MaxFragments=1') "
+        "  ELSE COALESCE(( "
+        "    SELECT ai.title FROM agenda_items ai "
+        "    WHERE ai.agenda_id = a.id "
+        "      AND (ai.title ILIKE %s OR ai.description ILIKE %s OR ai.recommended_motion ILIKE %s "
+        "           OR (COALESCE(a.minutes_status, 'draft') = 'approved' AND ai.minutes_notes ILIKE %s)) "
+        "    ORDER BY ai.position ASC, ai.id ASC LIMIT 1 "
+        "  ), '') END AS snippet "
+        "FROM agendas a "
+        "WHERE (a.finalized_at IS NOT NULL OR STARTS_WITH(LOWER(a.status), 'finalized')) "
+        "AND ( "
+        "  a.title ILIKE %s OR a.body ILIKE %s "
+        "  OR a.uploaded_packet_text ILIKE %s "
+        "  OR (COALESCE(a.minutes_status, 'draft') = 'approved' AND a.uploaded_minutes_text ILIKE %s) "
+        "  OR to_tsvector('english', coalesce(a.title, '') || ' ' || coalesce(a.body, '') || ' ' || coalesce(a.uploaded_packet_text, '') || ' ' || (CASE WHEN COALESCE(a.minutes_status, 'draft') = 'approved' THEN coalesce(a.uploaded_minutes_text, '') ELSE '' END)) @@ websearch_to_tsquery('english', %s) "
+        "  OR EXISTS ( "
+        "    SELECT 1 FROM agenda_items ai WHERE ai.agenda_id = a.id "
+        "    AND (ai.title ILIKE %s OR ai.description ILIKE %s OR ai.recommended_motion ILIKE %s "
+        "         OR (COALESCE(a.minutes_status, 'draft') = 'approved' AND ai.minutes_notes ILIKE %s)) "
+        "  ) "
+        ") "
+        "ORDER BY a.meeting_date DESC NULLS LAST, a.id DESC LIMIT 6",
+        (
+            like, term, like, term,
+            like, like, like, like,
+            like, like, like, like, term,
+            like, like, like, like,
+        ),
+    ).fetchall():
+        meta = " · ".join(x for x in (r[2], r[3].isoformat() if r[3] else "") if x)
+        snippet = " ".join((r[4] or "").split())
+        subtitle = f"{meta} — {snippet}" if (meta and snippet) else (snippet or meta)
+        results.append({
+            "module_id": "agendas",
+            "module_label": "Agenda",
+            "id": r[0],
+            "title": r[1],
+            "subtitle": subtitle,
+            "tab": "agendas",
+        })
+    return results
+
+
+def _search_codification(conn, like: str) -> list[dict]:
+    """Published code sections."""
+    results: list[dict] = []
+    for r in conn.execute(
+        f"{_VISIBLE_SECTIONS_CTE}"
+        "SELECT section_number, title FROM vis "
+        "WHERE (section_number ILIKE %s OR title ILIKE %s OR body ILIKE %s) "
+        "ORDER BY sort_order ASC, section_number ASC LIMIT 6",
+        (like, like, like),
+    ).fetchall():
+        results.append({
+            "module_id": "codification",
+            "module_label": "City Code",
+            "title": f"§ {r[0]} — {r[1]}",
+            "subtitle": "Municipal Code Section",
+            "tab": "codification",
+            "slug": str(r[0]),
+        })
+    return results
+
+
+def _search_records(conn, like: str) -> list[dict]:
+    """Public records that have not expired."""
+    results: list[dict] = []
+    today = city_today(conn)
+    added = 0
+    for r in conn.execute(
+        "SELECT title, category, doc_number, expiration_date, auto_unpublish_on_expire "
+        "FROM repository_documents WHERE is_public = TRUE "
+        "AND (title ILIKE %s OR tags ILIKE %s OR doc_number ILIKE %s) "
+        "ORDER BY id DESC LIMIT 12",
+        (like, like, like),
+    ).fetchall():
+        if r[4] and r[3]:
+            try:
+                if date.fromisoformat(r[3]) < today:
+                    continue
+            except ValueError:
+                logger.debug("Optional search/metrics query skipped", exc_info=True)
+                continue
+        results.append({
+            "module_id": "records",
+            "module_label": "Public Record",
+            "title": r[0],
+            "subtitle": " · ".join(x for x in (r[1], r[2]) if x),
+            "tab": "records",
+        })
+        added += 1
+        if added >= 6:
+            break
+    return results
+
+
+def _search_calendar(conn, like: str) -> list[dict]:
+    """Public calendar events."""
+    results: list[dict] = []
+    for r in conn.execute(
+        "SELECT title, event_date, location FROM calendar_events "
+        "WHERE is_public = TRUE AND (title ILIKE %s OR description ILIKE %s OR location ILIKE %s) "
+        "ORDER BY event_date DESC LIMIT 5",
+        (like, like, like),
+    ).fetchall():
+        results.append({
+            "module_id": "calendar",
+            "module_label": "Calendar",
+            "title": r[0],
+            "subtitle": " · ".join(x for x in (r[1].isoformat() if r[1] else "", r[2]) if x),
+            "tab": "calendar",
+        })
+    return results
+
+
+def _search_permits(conn, like: str) -> list[dict]:
+    """Permit types and uses open for application."""
+    results: list[dict] = []
+    for r in conn.execute(
+        "SELECT t.name, u.name, u.fee_amount FROM permit_uses u "
+        "JOIN permit_types t ON t.id = u.permit_type_id "
+        "WHERE t.is_active = TRUE AND u.is_active = TRUE AND (t.name ILIKE %s OR u.name ILIKE %s) "
+        "ORDER BY t.sort_order ASC, u.sort_order ASC LIMIT 6",
+        (like, like),
+    ).fetchall():
+        results.append({
+            "module_id": "permits",
+            "module_label": "Permit",
+            "title": f"{r[0]} — {r[1]}",
+            "subtitle": f"Fee: {r[2]}" if r[2] else "Apply online",
+            "tab": "permits",
+        })
+    return results
+
+
+def _search_communications(conn, like: str) -> list[dict]:
+    """Each public section of the communications module that is showing."""
+    results: list[dict] = []
+    if is_public_card_enabled("pages"):
+        results += _search_pages(conn, like)
+    if is_public_card_enabled("notices"):
+        results += _search_notices(conn, like)
+    if is_public_card_enabled("blog") and is_feature_enabled("communications", "blog"):
+        results += _search_blog(conn, like)
+    if is_public_card_enabled("forms"):
+        results += _search_forms(conn, like)
+    if is_public_card_enabled("directory"):
+        results += _search_directory(conn, like)
+    return results
+
+
+def _shows(enabled: set[str], module: str) -> bool:
+    return module in enabled and is_public_card_enabled(module)
+
+
 @router.get("/search")
-def global_public_search(q: str = Query("", max_length=200)):  # noqa: C901, PLR0912
+def global_public_search(q: str = Query("", max_length=200)):
     term = q.strip()
     if len(term) < 2:
         return {"query": term, "results": []}
@@ -61,261 +381,17 @@ def global_public_search(q: str = Query("", max_length=200)):  # noqa: C901, PLR
 
     with pool.connection() as conn:
         if "communications" in enabled:
-            if is_public_card_enabled("pages"):
-                for r in conn.execute(
-                    "SELECT title, summary, category FROM city_pages "
-                    "WHERE is_public = TRUE AND (title ILIKE %s OR summary ILIKE %s OR body ILIKE %s) "
-                    "ORDER BY sort_order ASC, title ASC LIMIT 6",
-                    (like, like, like),
-                ).fetchall():
-                    results.append({
-                        "module_id": "pages",
-                        "module_label": "City Info",
-                        "title": r[0],
-                        "subtitle": r[1] or r[2] or "",
-                        "tab": "pages",
-                    })
-                for r in conn.execute(
-                    "SELECT label, description, url FROM city_quick_links "
-                    "WHERE is_public = TRUE AND (label ILIKE %s OR description ILIKE %s) "
-                    "ORDER BY sort_order ASC LIMIT 4",
-                    (like, like),
-                ).fetchall():
-                    results.append({
-                        "module_id": "pages",
-                        "module_label": "Quick Link",
-                        "title": r[0],
-                        "subtitle": r[1] or r[2],
-                        "tab": "pages",
-                        "href": r[2],
-                    })
-            if is_public_card_enabled("notices"):
-                for r in conn.execute(
-                    "SELECT title, summary, category FROM city_notices "
-                    f"WHERE is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) "
-                    "AND (title ILIKE %s OR summary ILIKE %s OR body ILIKE %s) AND NOT (category = ANY(%s)) "
-                    "ORDER BY is_pinned DESC, publish_at DESC LIMIT 6",
-                    (like, like, like, off_notice_categories()),
-                ).fetchall():
-                    results.append({
-                        "module_id": "notices",
-                        "module_label": "Notice / News",
-                        "title": r[0],
-                        "subtitle": r[1] or r[2].replace("_", " ").title(),
-                        "tab": "notices",
-                    })
-            if is_public_card_enabled("blog") and is_feature_enabled("communications", "blog"):
-                for r in conn.execute(
-                    "SELECT p.title, p.lead_in, c.name, p.slug FROM blog_posts p "
-                    "JOIN blog_categories c ON c.id = p.category_id "
-                    "WHERE c.is_public = TRUE AND p.is_published = TRUE "
-                    f"AND p.publish_at <= now() AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) "
-                    "AND (p.title ILIKE %s OR p.lead_in ILIKE %s OR p.body ILIKE %s OR p.tags::text ILIKE %s) "
-                    "ORDER BY p.is_featured DESC, p.publish_at DESC LIMIT 6",
-                    (like, like, like, like),
-                ).fetchall():
-                    results.append({
-                        "module_id": "blog",
-                        "module_label": "Blog Post",
-                        "title": r[0],
-                        "subtitle": r[1] or r[2],
-                        "tab": "blog",
-                        "slug": r[3],
-                    })
-            if is_public_card_enabled("forms"):
-                for r in conn.execute(
-                    "SELECT title, description, form_kind FROM city_forms "
-                    f"WHERE is_public = TRUE AND (closes_at IS NULL OR closes_at >= {CITY_TODAY_SQL}) "
-                    "AND (title ILIKE %s OR description ILIKE %s) "
-                    "ORDER BY sort_order ASC LIMIT 6",
-                    (like, like),
-                ).fetchall():
-                    results.append({
-                        "module_id": "forms",
-                        "module_label": "Poll" if r[2] == "poll" else "Form",
-                        "title": r[0],
-                        "subtitle": r[1] or "",
-                        "tab": "forms",
-                    })
-            if is_public_card_enabled("directory"):
-                for r in conn.execute(
-                    "SELECT name, title_role, department FROM city_directory_entries "
-                    "WHERE is_public = TRUE AND (name ILIKE %s OR title_role ILIKE %s OR department ILIKE %s) "
-                    "ORDER BY is_elected DESC, sort_order ASC LIMIT 5",
-                    (like, like, like),
-                ).fetchall():
-                    results.append({
-                        "module_id": "directory",
-                        "module_label": "Directory",
-                        "title": r[0],
-                        "subtitle": " · ".join(x for x in (r[1], r[2]) if x),
-                        "tab": "directory",
-                    })
-                for r in conn.execute(
-                    "SELECT question, category FROM city_faqs "
-                    "WHERE is_public = TRUE AND (question ILIKE %s OR answer ILIKE %s) "
-                    "ORDER BY sort_order ASC LIMIT 5",
-                    (like, like),
-                ).fetchall():
-                    results.append({
-                        "module_id": "directory",
-                        "module_label": "FAQ",
-                        "title": r[0],
-                        "subtitle": r[1],
-                        "tab": "directory",
-                    })
-                if is_feature_enabled("communications", "resources"):
-                    for r in conn.execute(
-                        "SELECT name, category, address FROM city_community_resources "
-                        "WHERE is_public = TRUE AND (name ILIKE %s OR category ILIKE %s OR description ILIKE %s OR address ILIKE %s) "
-                        "ORDER BY is_featured DESC, sort_order ASC, name ASC LIMIT 5",
-                        (like, like, like, like),
-                    ).fetchall():
-                        results.append({
-                            "module_id": "directory",
-                            "module_label": "Community Resource",
-                            "title": r[0],
-                            "subtitle": " · ".join(x for x in (r[1], r[2]) if x),
-                            "tab": "directory",
-                        })
-                for r in conn.execute(
-                    "SELECT board_name, seat_name, member_name, is_vacant FROM city_board_members "
-                    "WHERE is_public = TRUE AND (board_name ILIKE %s OR seat_name ILIKE %s OR member_name ILIKE %s) "
-                    "ORDER BY board_name ASC, sort_order ASC LIMIT 5",
-                    (like, like, like),
-                ).fetchall():
-                    results.append({
-                        "module_id": "directory",
-                        "module_label": "Board / Commission",
-                        "title": f"{r[0]}{f' — {r[1]}' if r[1] else ''}",
-                        "subtitle": "Vacant Seat (Open)" if r[3] else (r[2] or "Appointed Seat"),
-                        "tab": "directory",
-                    })
-
-        if "agendas" in enabled and is_public_card_enabled("agendas"):
-            for r in conn.execute(
-                "SELECT a.id, a.title, a.body, a.meeting_date, "
-                "  CASE WHEN a.uploaded_packet_text ILIKE %s THEN "
-                "    ts_headline('english', a.uploaded_packet_text, websearch_to_tsquery('english', %s), "
-                "                'MaxWords=18, MinWords=6, StartSel=, StopSel=, MaxFragments=1') "
-                "  WHEN COALESCE(a.minutes_status, 'draft') = 'approved' AND a.uploaded_minutes_text ILIKE %s THEN "
-                "    ts_headline('english', a.uploaded_minutes_text, websearch_to_tsquery('english', %s), "
-                "                'MaxWords=18, MinWords=6, StartSel=, StopSel=, MaxFragments=1') "
-                "  ELSE COALESCE(( "
-                "    SELECT ai.title FROM agenda_items ai "
-                "    WHERE ai.agenda_id = a.id "
-                "      AND (ai.title ILIKE %s OR ai.description ILIKE %s OR ai.recommended_motion ILIKE %s "
-                "           OR (COALESCE(a.minutes_status, 'draft') = 'approved' AND ai.minutes_notes ILIKE %s)) "
-                "    ORDER BY ai.position ASC, ai.id ASC LIMIT 1 "
-                "  ), '') END AS snippet "
-                "FROM agendas a "
-                "WHERE (a.finalized_at IS NOT NULL OR STARTS_WITH(LOWER(a.status), 'finalized')) "
-                "AND ( "
-                "  a.title ILIKE %s OR a.body ILIKE %s "
-                "  OR a.uploaded_packet_text ILIKE %s "
-                "  OR (COALESCE(a.minutes_status, 'draft') = 'approved' AND a.uploaded_minutes_text ILIKE %s) "
-                "  OR to_tsvector('english', coalesce(a.title, '') || ' ' || coalesce(a.body, '') || ' ' || coalesce(a.uploaded_packet_text, '') || ' ' || (CASE WHEN COALESCE(a.minutes_status, 'draft') = 'approved' THEN coalesce(a.uploaded_minutes_text, '') ELSE '' END)) @@ websearch_to_tsquery('english', %s) "
-                "  OR EXISTS ( "
-                "    SELECT 1 FROM agenda_items ai WHERE ai.agenda_id = a.id "
-                "    AND (ai.title ILIKE %s OR ai.description ILIKE %s OR ai.recommended_motion ILIKE %s "
-                "         OR (COALESCE(a.minutes_status, 'draft') = 'approved' AND ai.minutes_notes ILIKE %s)) "
-                "  ) "
-                ") "
-                "ORDER BY a.meeting_date DESC NULLS LAST, a.id DESC LIMIT 6",
-                (
-                    like, term, like, term,
-                    like, like, like, like,
-                    like, like, like, like, term,
-                    like, like, like, like,
-                ),
-            ).fetchall():
-                meta = " · ".join(x for x in (r[2], r[3].isoformat() if r[3] else "") if x)
-                snippet = " ".join((r[4] or "").split())
-                subtitle = f"{meta} — {snippet}" if (meta and snippet) else (snippet or meta)
-                results.append({
-                    "module_id": "agendas",
-                    "module_label": "Agenda",
-                    "id": r[0],
-                    "title": r[1],
-                    "subtitle": subtitle,
-                    "tab": "agendas",
-                })
-
-        if "codification" in enabled and is_public_card_enabled("codification"):
-            for r in conn.execute(
-                f"{_VISIBLE_SECTIONS_CTE}"
-                "SELECT section_number, title FROM vis "
-                "WHERE (section_number ILIKE %s OR title ILIKE %s OR body ILIKE %s) "
-                "ORDER BY sort_order ASC, section_number ASC LIMIT 6",
-                (like, like, like),
-            ).fetchall():
-                results.append({
-                    "module_id": "codification",
-                    "module_label": "City Code",
-                    "title": f"§ {r[0]} — {r[1]}",
-                    "subtitle": "Municipal Code Section",
-                    "tab": "codification",
-                    "slug": str(r[0]),
-                })
-
-        if "records" in enabled and is_public_card_enabled("records"):
-            today = city_today(conn)
-            added = 0
-            for r in conn.execute(
-                "SELECT title, category, doc_number, expiration_date, auto_unpublish_on_expire "
-                "FROM repository_documents WHERE is_public = TRUE "
-                "AND (title ILIKE %s OR tags ILIKE %s OR doc_number ILIKE %s) "
-                "ORDER BY id DESC LIMIT 12",
-                (like, like, like),
-            ).fetchall():
-                if r[4] and r[3]:
-                    try:
-                        if date.fromisoformat(r[3]) < today:
-                            continue
-                    except ValueError:
-                        logger.debug("Optional search/metrics query skipped", exc_info=True)
-                        continue
-                results.append({
-                    "module_id": "records",
-                    "module_label": "Public Record",
-                    "title": r[0],
-                    "subtitle": " · ".join(x for x in (r[1], r[2]) if x),
-                    "tab": "records",
-                })
-                added += 1
-                if added >= 6:
-                    break
-
-        if "calendar" in enabled and is_public_card_enabled("calendar"):
-            for r in conn.execute(
-                "SELECT title, event_date, location FROM calendar_events "
-                "WHERE is_public = TRUE AND (title ILIKE %s OR description ILIKE %s OR location ILIKE %s) "
-                "ORDER BY event_date DESC LIMIT 5",
-                (like, like, like),
-            ).fetchall():
-                results.append({
-                    "module_id": "calendar",
-                    "module_label": "Calendar",
-                    "title": r[0],
-                    "subtitle": " · ".join(x for x in (r[1].isoformat() if r[1] else "", r[2]) if x),
-                    "tab": "calendar",
-                })
-
-        if "permits" in enabled and is_public_card_enabled("permits"):
-            for r in conn.execute(
-                "SELECT t.name, u.name, u.fee_amount FROM permit_uses u "
-                "JOIN permit_types t ON t.id = u.permit_type_id "
-                "WHERE t.is_active = TRUE AND u.is_active = TRUE AND (t.name ILIKE %s OR u.name ILIKE %s) "
-                "ORDER BY t.sort_order ASC, u.sort_order ASC LIMIT 6",
-                (like, like),
-            ).fetchall():
-                results.append({
-                    "module_id": "permits",
-                    "module_label": "Permit",
-                    "title": f"{r[0]} — {r[1]}",
-                    "subtitle": f"Fee: {r[2]}" if r[2] else "Apply online",
-                    "tab": "permits",
-                })
+            results += _search_communications(conn, like)
+        if _shows(enabled, "agendas"):
+            results += _search_agendas(conn, like, term)
+        if _shows(enabled, "codification"):
+            results += _search_codification(conn, like)
+        if _shows(enabled, "records"):
+            results += _search_records(conn, like)
+        if _shows(enabled, "calendar"):
+            results += _search_calendar(conn, like)
+        if _shows(enabled, "permits"):
+            results += _search_permits(conn, like)
 
     return {"query": term, "results": results[:40]}
 

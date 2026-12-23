@@ -734,3 +734,31 @@ def get_notice(notice_id: int, _: dict = Depends(require_permission("notices.man
     if not row:
         raise HTTPException(status_code=404, detail="Notice not found")
     return _row_to_notice(row)
+
+
+def notice_response_items(cur) -> list[dict]:
+    """Recent job applications and plan holders, for the notification bell."""
+    items: list[dict] = []
+    cur.execute(
+        """
+        SELECT r.id, r.notice_id, n.title, r.response_type, r.applicant_name, r.created_at
+        FROM city_notice_responses r
+        JOIN city_notices n ON n.id = r.notice_id
+        WHERE r.created_at > now() - interval '14 days'
+        ORDER BY r.id DESC
+        LIMIT 20
+        """
+    )
+    for rid, nid, ntitle, rtype, aname, created_at in cur.fetchall():
+        kind = "Job Application" if rtype == "job_application" else "Bid Plan-Holder"
+        items.append({
+            "key": f"notice-resp-{rid}",
+            "category": "notices",
+            "badge": kind,
+            "severity": "action",
+            "title": ntitle,
+            "detail": f"Submitted by {aname}.",
+            "route": f"#notices-manage/{nid}",
+            "created_at": created_at.isoformat() if created_at else "",
+        })
+    return items

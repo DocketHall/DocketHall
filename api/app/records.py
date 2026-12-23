@@ -49,6 +49,7 @@ from .tenancy import tenant_object_key
 
 logger = logging.getLogger(__name__)
 from .subscriptions import notify_topic_subscribers
+from .notification_items import snippet
 
 MAX_REPO_FILE_BYTES = int(os.environ.get("MAX_REPO_FILE_BYTES", str(50 * 1024 * 1024)))
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -1030,3 +1031,29 @@ def get_record(
     """One record, for links to records the list is not currently showing."""
     with pool.connection() as conn:
         return _get_record_or_404(conn, doc_id, include_internal=has_permission(user, "records.manage"))
+
+
+def foia_request_items(cur) -> list[dict]:
+    """New records requests, for the notification bell."""
+    items: list[dict] = []
+    cur.execute(
+        """
+        SELECT id, request_number, subject, requester_name, created_at
+        FROM public_records_requests
+        WHERE status = 'submitted'
+        ORDER BY id DESC
+        LIMIT 20
+        """
+    )
+    for req_id, req_num, subj, req_name, created_at in cur.fetchall():
+        items.append({
+            "key": f"foia-{req_id}",
+            "category": "records",
+            "badge": "FOIA Request",
+            "severity": "urgent",
+            "title": f"{req_num} · {snippet(subj, 60)}",
+            "detail": f"Submitted by {req_name} — awaiting review.",
+            "route": "#records-repo/foia",
+            "created_at": created_at.isoformat() if created_at else "",
+        })
+    return items

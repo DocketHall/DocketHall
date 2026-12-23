@@ -890,3 +890,29 @@ def update_program_registration(
         out["promoted_registration_number"] = promoted[0][0]
     return out
 
+
+def program_registration_items(cur) -> list[dict]:
+    """Recent program registrations, for the notification bell."""
+    items: list[dict] = []
+    cur.execute(
+        """
+        SELECT r.id, r.registration_number, p.title, r.participant_name, r.status, r.created_at
+        FROM program_registrations r
+        JOIN recreation_programs p ON p.id = r.program_id
+        WHERE r.created_at > now() - interval '14 days'
+        ORDER BY r.id DESC
+        LIMIT 20
+        """
+    )
+    for reg_id, reg_num, ptitle, pname, st, created_at in cur.fetchall():
+        items.append({
+            "key": f"program-reg-{reg_id}",
+            "category": "calendar",
+            "badge": "Program Reg",
+            "severity": "action",
+            "title": f"{reg_num} · {ptitle}",
+            "detail": f"{pname} ({st})",
+            "route": "#calendar-manage/programs",
+            "created_at": created_at.isoformat() if created_at else "",
+        })
+    return items

@@ -1,0 +1,41 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Small helpers for the features that add action items to the notification bell."""
+from __future__ import annotations
+
+
+def table_exists(cur, table_name: str) -> bool:
+    cur.execute("SELECT to_regclass(%s) IS NOT NULL", (table_name,))
+    row = cur.fetchone()
+    return bool(row and row[0])
+
+
+def permit_label(permit_number: str, property_address: str, permit_type_name: str) -> str:
+    num = permit_number or "Permit"
+    addr = (property_address or "").strip()
+    ptype = (permit_type_name or "").strip()
+    if addr:
+        return f"{num} · {addr}"
+    if ptype:
+        return f"{num} · {ptype}"
+    return num
+
+
+def snippet(text: str, limit: int = 90) -> str:
+    clean = " ".join((text or "").split()).strip()
+    if len(clean) > limit:
+        return clean[: limit - 1].rstrip() + "…"
+    return clean

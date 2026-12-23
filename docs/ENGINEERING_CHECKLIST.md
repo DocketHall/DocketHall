@@ -125,14 +125,14 @@ Do this before the large refactors, so that finished work stays finished.
 
 ### Functions to split
 
-- [ ] `execute_search_records_tool` (741 lines, 19 tools in one chain): one function per tool and a lookup table. Do the same for `execute_ops_permits_tool` (458), `execute_agendas_cms_tool` (401), `execute_admin_ext_tool` (328) and `execute_civic_ext_tool` (294).
-- [ ] `list_pending_notifications` (619): one function for each of its 12 numbered sections, owned by the feature it reports on.
-- [ ] `global_public_search` (267): one search function per feature.
-- [ ] `get_my_account_summary` (256): one section per feature.
-- [ ] `_hydrate_permits` (248) and `update_permit` (205).
-- [ ] `create_checkout_session` (225) and `_mark_item_paid` (184): one handler per kind of payment.
-- [ ] `_build_backup_zip` (228) and `_restore_archive_sync` (197).
-- [ ] `import_utility_csv` (231): separate reading, checking and saving.
+- [x] `execute_search_records_tool` (741 lines, 19 tools in one chain): one function per tool and a lookup table. Do the same for `execute_ops_permits_tool` (458), `execute_agendas_cms_tool` (401), `execute_admin_ext_tool` (328) and `execute_civic_ext_tool` (294).
+- [x] `list_pending_notifications` (619): one function for each of its 12 numbered sections, owned by the feature it reports on.
+- [x] `global_public_search` (267): one search function per feature.
+- [x] `get_my_account_summary` (256): one section per feature.
+- [x] `_hydrate_permits` (248) and `update_permit` (205).
+- [x] `create_checkout_session` (225) and `_mark_item_paid` (184): one handler per kind of payment.
+- [x] `_build_backup_zip` (228) and `_restore_archive_sync` (197).
+- [x] `import_utility_csv` (231): separate reading, checking and saving.
 - [ ] `inspect_pdf` (254), `audit_stored_pdfs` (237), `_detect_multi_section_book` (259) and `extract_pdf_document` (230). Add sample-file tests first.
 - [ ] `o365_login_callback` (206). Security-sensitive: add tests for each refusal first.
 

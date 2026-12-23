@@ -1279,3 +1279,30 @@ def delete_calendar_event(ev_id: int, user: dict = Depends(require_permission("c
 from .calendar_programs import router as _programs_router  # noqa: E402
 
 rentals_router.include_router(_programs_router)
+
+
+def reservation_request_items(cur) -> list[dict]:
+    """Facility reservations waiting for approval, for the notification bell."""
+    items: list[dict] = []
+    cur.execute(
+        """
+        SELECT id, reservation_number, facility_name, event_date, requester_name, event_title, created_at
+        FROM facility_reservations
+        WHERE status = 'pending'
+        ORDER BY id DESC
+        LIMIT 20
+        """
+    )
+    for rid, rnum, fname, ev_date, req_name, ev_title, created_at in cur.fetchall():
+        date_str = ev_date.isoformat() if ev_date else ""
+        items.append({
+            "key": f"reservation-{rid}",
+            "category": "calendar",
+            "badge": "Reservation",
+            "severity": "action",
+            "title": f"{rnum} · {fname or 'Facility'} ({date_str})",
+            "detail": f"Requested by {req_name}" + (f" for {ev_title}" if ev_title else ""),
+            "route": "#calendar-manage/reservations",
+            "created_at": created_at.isoformat() if created_at else "",
+        })
+    return items

@@ -1,0 +1,74 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Action items about bills and payments for the notification bell."""
+from __future__ import annotations
+
+from .. import auth
+from ..notification_items import snippet
+
+
+def contested_citation_items(cur) -> list[dict]:
+    """Unpaid citations that were contested."""
+    items: list[dict] = []
+    cur.execute(
+        """
+        SELECT id, reference_number, description, dispute_notes, updated_at
+        FROM municipal_bills
+        WHERE bill_type = 'citation'
+          AND dispute_status = 'contested'
+          AND payment_status = 'unpaid'
+        ORDER BY updated_at DESC
+        LIMIT 20
+        """
+    )
+    for bid, ref_num, bdesc, notes, updated_at in cur.fetchall():
+        items.append({
+            "key": f"citation-contested-{bid}",
+            "category": "citations",
+            "badge": "Citation Contested",
+            "severity": "urgent",
+            "title": f"{ref_num} · {snippet(bdesc, 50)}" if (bdesc or "").strip() else ref_num,
+            "detail": snippet(notes) or "Contested online — hearing/review requested.",
+            "route": "#citations-manage",
+            "created_at": updated_at.isoformat() if updated_at else "",
+        })
+    return items
+
+
+def unapplied_payment_items(cur, user: dict) -> list[dict]:
+    """Captured online payments that could not be credited."""
+    items: list[dict] = []
+    from .bills import _allowed_bill_types, bill_ledger_route
+
+    bill_types = sorted(_allowed_bill_types(user))
+    cur.execute(
+        "SELECT id, reference_number, item_type, bill_type, amount_cents, reason, created_at "
+        "FROM unapplied_payments WHERE status = 'open' "
+        "AND (%s OR (item_type = 'bill' AND bill_type = ANY(%s))) ORDER BY id LIMIT 20",
+        (auth.has_permission(user, "settings.manage"), bill_types),
+    )
+    for pid, ref_num, itype, btype, cents, reason, created_at in cur.fetchall():
+        items.append({
+            "key": f"payment-unapplied-{pid}",
+            "category": "billing",
+            "badge": "Payment Not Credited",
+            "severity": "urgent",
+            "title": f"${cents / 100:,.2f} · {ref_num or itype.replace('_', ' ')}",
+            "detail": snippet(reason) or "Apply this payment to a bill or refund it in Stripe.",
+            "route": f"#{bill_ledger_route(btype)}",
+            "created_at": created_at.isoformat() if created_at else "",
+        })
+    return items

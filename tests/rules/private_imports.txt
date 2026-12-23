@@ -55,7 +55,6 @@ app.my_account -> app.payments.schema._get_external_payment_url
 app.notices -> app.agendas._bucket
 app.notices -> app.agendas._remove_storage_objects
 app.notices -> app.agendas._storage
-app.notifications -> app.payments.bills._allowed_bill_types
 app.outbox -> app.subscriptions._get_smtp_config
 app.payments.schema -> app.integrations._mask_key
 app.payments.stripe_routes -> app.permits.helpers._maybe_auto_issue_permit
