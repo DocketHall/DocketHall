@@ -89,6 +89,6 @@ def get_public_media_captions(agenda_id: int):
             row = conn.execute(
                 "SELECT media_captions_vtt FROM agendas WHERE id = %s AND media_captions_confirmed", (agenda_id,)
             ).fetchone()
-    if not row or not row[0]:
+    if not row or not row["media_captions_vtt"]:
         raise HTTPException(status_code=404, detail="Captions not found")
-    return Response(content=row[0], media_type="text/vtt; charset=utf-8", headers={"Cache-Control": "public, max-age=60"})
+    return Response(content=row["media_captions_vtt"], media_type="text/vtt; charset=utf-8", headers={"Cache-Control": "public, max-age=60"})

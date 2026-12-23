@@ -39,6 +39,8 @@ from PIL import Image
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import BooleanObject, DictionaryObject, NameObject
 
+from tests.support.rows import row as db_row
+
 
 def tagged_pdf(body: str = "") -> bytes:
     body = body or "<h2>Fees</h2><p>Enough words to count as text on this page.</p>" + data_table_html(
@@ -488,8 +490,8 @@ class AccessibleVersionsTests(unittest.TestCase):
 
             def execute(self, sql, params=None):
                 return _FakeCursor([
-                    ("agenda_packet", 10, "Visible Packet", "approved", "alongside"),
-                    ("agenda_packet", 11, "Hidden Draft Packet", "approved", "alongside"),
+                    db_row(source_type="agenda_packet", source_id=10, title="Visible Packet", status="approved", publication="alongside"),
+                    db_row(source_type="agenda_packet", source_id=11, title="Hidden Draft Packet", status="approved", publication="alongside"),
                 ])
 
         class _FakePool:

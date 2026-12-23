@@ -993,16 +993,16 @@ def list_permit_ai_reviews(permit_id: int, _: dict = Depends(require_permission(
     up_to_date = {"completeness": False, "code_check": False}
     reviews = []
     for r in rows:
-        ctype, created_at = r[1], r[5]
+        ctype, created_at = r["check_type"], r["created_at"]
         is_current = bool(last_mod and created_at and created_at >= last_mod)
         if ctype in up_to_date and not up_to_date[ctype] and is_current:
             up_to_date[ctype] = True
         reviews.append({
-            "id": r[0],
+            "id": r["id"],
             "check_type": ctype,
-            "model": r[2],
-            "report": r[3],
-            "created_by": r[4],
+            "model": r["model"],
+            "report": r["report"],
+            "created_by": r["created_by"],
             "created_at": created_at.isoformat() if created_at else "",
             "is_current": is_current,
         })
@@ -1030,23 +1030,23 @@ def _run_and_save_permit_evaluation(permit_id: int, check_type: str, user: dict)
             "FROM permit_ai_reviews WHERE permit_id = %s AND check_type = %s ORDER BY id DESC LIMIT 1",
             (permit_id, check_type),
         ).fetchone()
-        if latest and last_mod and latest[4] and latest[4] >= last_mod:
+        if latest and last_mod and latest["created_at"] and latest["created_at"] >= last_mod:
             return {
                 "cached": True,
                 "message": "Permit has not changed since the last check.",
                 "review": {
-                    "id": latest[0],
+                    "id": latest["id"],
                     "check_type": check_type,
-                    "model": latest[1],
-                    "report": latest[2],
-                    "created_by": latest[3],
-                    "created_at": latest[4].isoformat(),
+                    "model": latest["model"],
+                    "report": latest["report"],
+                    "created_by": latest["created_by"],
+                    "created_at": latest["created_at"].isoformat(),
                     "is_current": True,
                 },
             }
     # Only the number goes in the prompt. What the applicant wrote reaches the model through
     # get_permit_details, which marks it as untrusted.
-    pnum = p[0]
+    pnum = p["permit_number"]
     doc_reading_enabled = is_feature_enabled("ai_assistant", "permit_document_reading")
     doc_clause = (
         " If the permit has attached documents, call read_permit_document to inspect their extracted text."
@@ -1088,12 +1088,12 @@ def _run_and_save_permit_evaluation(permit_id: int, check_type: str, user: dict)
     record_audit(user["username"], "ai.permit_evaluate", "permit", pnum, f"{pnum} ({check_type})")
     return {
         "review": {
-            "id": row[0],
+            "id": row["id"],
             "check_type": check_type,
             "model": model,
             "report": report,
             "created_by": user["username"],
-            "created_at": row[1].isoformat() if row[1] else "",
+            "created_at": row["created_at"].isoformat() if row["created_at"] else "",
         }
     }
 

@@ -178,7 +178,7 @@ def send_minutes_for_approval(
                     agenda_id,
                 ),
             ).fetchone()
-            new_item_id = item_row[0]
+            new_item_id = item_row["id"]
             conn.execute(
                 "INSERT INTO agenda_documents "
                 "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "

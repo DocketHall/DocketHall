@@ -120,7 +120,7 @@ def _general_preferences(conn) -> dict:
     row = conn.execute("SELECT city_timezone FROM agenda_preferences WHERE id = 1").fetchone()
     return {
         **load_preferences(conn),
-        "city_timezone": (row[0] if row else "") or "",
+        "city_timezone": (row["city_timezone"] if row else "") or "",
         # What dates and deadlines use now, including the default when none is chosen.
         "city_timezone_effective": city_timezone(conn).key,
     }
@@ -343,7 +343,7 @@ async def upload_preferences_logo(file: UploadFile, _: dict):  # noqa: C901, PLR
                 old_row = conn.execute(
                     "SELECT city_logo_key FROM agenda_preferences WHERE id = 1 FOR UPDATE"
                 ).fetchone()
-                old_key = old_row[0] if old_row else ""
+                old_key = old_row["city_logo_key"] if old_row else ""
                 conn.execute(
                     "UPDATE agenda_preferences SET city_logo_key = %s, updated_at = now() WHERE id = 1",
                     (new_key,),
@@ -402,7 +402,7 @@ def delete_preferences_logo(user: dict):
         old_row = conn.execute(
             "SELECT city_logo_key FROM agenda_preferences WHERE id = 1 FOR UPDATE"
         ).fetchone()
-        old_key = old_row[0] if old_row else ""
+        old_key = old_row["city_logo_key"] if old_row else ""
         conn.execute(
             "UPDATE agenda_preferences SET city_logo_key = '', updated_at = now() WHERE id = 1"
         )
@@ -494,7 +494,7 @@ async def upload_preferences_hero(  # noqa: C901, PLR0915
                 old_row = conn.execute(
                     "SELECT hero_image_key FROM agenda_preferences WHERE id = 1 FOR UPDATE"
                 ).fetchone()
-                old_key = old_row[0] if old_row else ""
+                old_key = old_row["hero_image_key"] if old_row else ""
                 conn.execute(
                     "UPDATE agenda_preferences SET hero_image_key = %s, updated_at = now() WHERE id = 1",
                     (new_key,),
@@ -553,7 +553,7 @@ def delete_preferences_hero(user: dict = Depends(require_permission("settings.ma
         old_row = conn.execute(
             "SELECT hero_image_key FROM agenda_preferences WHERE id = 1 FOR UPDATE"
         ).fetchone()
-        old_key = old_row[0] if old_row else ""
+        old_key = old_row["hero_image_key"] if old_row else ""
         conn.execute(
             "UPDATE agenda_preferences SET hero_image_key = '', updated_at = now() WHERE id = 1"
         )
@@ -604,9 +604,10 @@ def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff
     with pool.connection() as conn:
         if "categories" in updates:
             in_use = conn.execute(
-                "SELECT status, COUNT(*) FROM agendas WHERE status <> '' GROUP BY status"
+                "SELECT status, COUNT(*) AS agendas FROM agendas WHERE status <> '' GROUP BY status"
             ).fetchall()
-            for cat_name, count in in_use:
+            for r in in_use:
+                cat_name, count = r["status"], r["agendas"]
                 if cat_name not in seen_cat:
                     raise HTTPException(
                         status_code=400,
@@ -635,14 +636,14 @@ def list_templates(_: dict = Depends(get_staff_user)):
         ).fetchall()
     return [
         {
-            "id": r[0],
-            "name": r[1],
-            "body": r[2],
-            "meeting_time": r[3],
-            "items": list(r[4]) if r[4] else [],
-            "item_count": len(r[4]) if r[4] else 0,
-            "created_at": r[5].isoformat() if r[5] else None,
-            "updated_at": r[6].isoformat() if r[6] else None,
+            "id": r["id"],
+            "name": r["name"],
+            "body": r["body"],
+            "meeting_time": r["meeting_time"],
+            "items": list(r["items"]) if r["items"] else [],
+            "item_count": len(r["items"]) if r["items"] else 0,
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+            "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
         }
         for r in rows
     ]
@@ -662,7 +663,7 @@ def delete_template(template_id: int, user: dict = Depends(get_staff_user)):
             "agenda.template_deleted",
             "agenda_templates",
             template_id,
-            f"Deleted agenda template '{row[1]}'",
+            f"Deleted agenda template '{row['name']}'",
             conn=conn,
         )
     return {"deleted": True, "id": template_id}
@@ -677,14 +678,14 @@ def list_doc_templates(_: dict = Depends(get_staff_user)):
         ).fetchall()
     return [
         {
-            "id": r[0],
-            "name": r[1],
-            "doc_kind": r[2],
-            "description": r[3],
-            "body_template": r[4],
-            "is_system": bool(r[5]),
-            "created_at": r[6].isoformat() if r[6] else None,
-            "updated_at": r[7].isoformat() if r[7] else None,
+            "id": r["id"],
+            "name": r["name"],
+            "doc_kind": r["doc_kind"],
+            "description": r["description"],
+            "body_template": r["body_template"],
+            "is_system": bool(r["is_system"]),
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+            "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
         }
         for r in rows
     ]
@@ -704,14 +705,14 @@ def create_doc_template(body: DocTemplateIn, _: dict = Depends(get_staff_user)):
             (name, body.doc_kind, body.description.strip(), tpl),
         ).fetchone()
     return {
-        "id": row[0],
-        "name": row[1],
-        "doc_kind": row[2],
-        "description": row[3],
-        "body_template": row[4],
-        "is_system": bool(row[5]),
-        "created_at": row[6].isoformat() if row[6] else None,
-        "updated_at": row[7].isoformat() if row[7] else None,
+        "id": row["id"],
+        "name": row["name"],
+        "doc_kind": row["doc_kind"],
+        "description": row["description"],
+        "body_template": row["body_template"],
+        "is_system": bool(row["is_system"]),
+        "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+        "updated_at": row["updated_at"].isoformat() if row["updated_at"] else None,
     }
 
 
@@ -724,10 +725,10 @@ def update_doc_template(tpl_id: int, body: DocTemplatePatch, _: dict = Depends(g
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Document template not found")
-        new_name = body.name.strip() if body.name is not None else cur[0]
-        new_kind = body.doc_kind if body.doc_kind is not None else cur[1]
-        new_desc = body.description.strip() if body.description is not None else cur[2]
-        new_body = body.body_template.strip() if body.body_template is not None else cur[3]
+        new_name = body.name.strip() if body.name is not None else cur["name"]
+        new_kind = body.doc_kind if body.doc_kind is not None else cur["doc_kind"]
+        new_desc = body.description.strip() if body.description is not None else cur["description"]
+        new_body = body.body_template.strip() if body.body_template is not None else cur["body_template"]
         if not new_name or not new_body:
             raise HTTPException(status_code=400, detail="Template name and body cannot be empty")
         row = conn.execute(
@@ -737,14 +738,14 @@ def update_doc_template(tpl_id: int, body: DocTemplatePatch, _: dict = Depends(g
             (new_name, new_kind, new_desc, new_body, tpl_id),
         ).fetchone()
     return {
-        "id": row[0],
-        "name": row[1],
-        "doc_kind": row[2],
-        "description": row[3],
-        "body_template": row[4],
-        "is_system": bool(row[5]),
-        "created_at": row[6].isoformat() if row[6] else None,
-        "updated_at": row[7].isoformat() if row[7] else None,
+        "id": row["id"],
+        "name": row["name"],
+        "doc_kind": row["doc_kind"],
+        "description": row["description"],
+        "body_template": row["body_template"],
+        "is_system": bool(row["is_system"]),
+        "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+        "updated_at": row["updated_at"].isoformat() if row["updated_at"] else None,
     }
 
 
@@ -763,7 +764,7 @@ def delete_doc_template(tpl_id: int, user: dict = Depends(get_staff_user)):
             "agenda.doc_template_deleted",
             "document_templates",
             tpl_id,
-            f"Deleted document template '{row[1]}'",
+            f"Deleted document template '{row['name']}'",
             conn=conn,
         )
     return {"deleted": True, "id": tpl_id}

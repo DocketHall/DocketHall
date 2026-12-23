@@ -29,6 +29,8 @@ from app.pdf.companions import (
     mark_companion_stale_if_changed,
 )
 
+from tests.support.rows import row
+
 VIDEO = "https://www.youtube.com/watch?v=abcdef12345"
 
 VTT = b"WEBVTT\n\n00:00.000 --> 00:02.000\nCall to order.\n"
@@ -122,7 +124,7 @@ def test_blog_cover_description(admin_client, anon_client):
 class PublishingPolicyTests(unittest.TestCase):
     def test_mark_stale_also_revokes_archived_exempt(self):
         conn = MagicMock()
-        conn.execute.side_effect = [_FakeResult((1,)), _FakeResult(None)]
+        conn.execute.side_effect = [_FakeResult(row(id=1)), _FakeResult(None)]
         changed = mark_companion_stale_if_changed(conn, "record", 42, "newsha256")
         self.assertTrue(changed)
         self.assertEqual(conn.execute.call_count, 2)
@@ -132,14 +134,14 @@ class PublishingPolicyTests(unittest.TestCase):
 
     def test_publish_policy_advisory_allows_untagged(self):
         conn = MagicMock()
-        conn.execute.return_value = _FakeResult(("advisory", 5, "", None))
+        conn.execute.return_value = _FakeResult(row(publish_policy="advisory", remediation_sla_days=5, updated_by="", updated_at=None))
         res = check_pdf_publish_policy(conn, {"role": "clerk"}, "record", 1, is_tagged=False)
         self.assertTrue(res["allowed"])
 
     def test_publish_policy_strict_blocks_non_admin_without_companion_or_exempt(self):
         conn = MagicMock()
         conn.execute.side_effect = [
-            _FakeResult(("strict", 5, "admin", None)),
+            _FakeResult(row(publish_policy="strict", remediation_sla_days=5, updated_by="admin", updated_at=None)),
             _FakeResult(None),  # no companion
             _FakeResult(None),  # no triage exempt
         ]
@@ -150,7 +152,7 @@ class PublishingPolicyTests(unittest.TestCase):
     def test_publish_policy_strict_allows_admin(self):
         conn = MagicMock()
         conn.execute.side_effect = [
-            _FakeResult(("strict", 5, "admin", None)),
+            _FakeResult(row(publish_policy="strict", remediation_sla_days=5, updated_by="admin", updated_at=None)),
             _FakeResult(None),  # no companion
             _FakeResult(None),  # no triage exempt
         ]
@@ -160,7 +162,7 @@ class PublishingPolicyTests(unittest.TestCase):
 
         conn2 = MagicMock()
         conn2.execute.side_effect = [
-            _FakeResult(("strict", 5, "admin", None)),
+            _FakeResult(row(publish_policy="strict", remediation_sla_days=5, updated_by="admin", updated_at=None)),
             _FakeResult(None),
             _FakeResult(None),
         ]
@@ -178,8 +180,8 @@ class PublishingPolicyTests(unittest.TestCase):
     def test_publish_policy_strict_allows_approved_companion(self):
         conn = MagicMock()
         conn.execute.side_effect = [
-            _FakeResult(("strict", 5, "admin", None)),
-            _FakeResult(("approved", "abc")),
+            _FakeResult(row(publish_policy="strict", remediation_sla_days=5, updated_by="admin", updated_at=None)),
+            _FakeResult(row(status="approved", source_sha256="abc")),
         ]
         res = check_pdf_publish_policy(conn, {"role": "clerk"}, "notice", 7, is_tagged=False, source_sha256="abc")
         self.assertTrue(res["allowed"])
@@ -188,9 +190,9 @@ class PublishingPolicyTests(unittest.TestCase):
     def test_publish_policy_strict_allows_archived_exempt_with_reason(self):
         conn = MagicMock()
         conn.execute.side_effect = [
-            _FakeResult(("strict", 5, "admin", None)),
+            _FakeResult(row(publish_policy="strict", remediation_sla_days=5, updated_by="admin", updated_at=None)),
             _FakeResult(None),
-            _FakeResult(("archived_exempt", "Historical pre-deadline reference", "abc")),
+            _FakeResult(row(triage_status="archived_exempt", exempt_reason="Historical pre-deadline reference", source_sha256="abc")),
         ]
         res = check_pdf_publish_policy(conn, {"role": "clerk"}, "record", 9, is_tagged=False, source_sha256="abc")
         self.assertTrue(res["allowed"])

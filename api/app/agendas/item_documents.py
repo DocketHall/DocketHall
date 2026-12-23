@@ -251,7 +251,7 @@ def generate_document_from_template(
         prefs = load_preferences(conn)
 
     city_name = (prefs.get("city_name") or prefs.get("city_title") or "Municipality").strip()
-    meeting_date_str = str(ag_row[0]) if ag_row[0] else ""
+    meeting_date_str = str(ag_row["meeting_date"]) if ag_row["meeting_date"] else ""
     rendered_body = (
         raw_body
         .replace("{{city_name}}", city_name)
@@ -366,7 +366,9 @@ def adopt_ordinance_to_code(  # noqa: C901
         if not row:
             raise HTTPException(status_code=404, detail="Agenda item not found")
 
-        item_title, item_ord_num, meeting_date, minutes_status, minutes_action, roll_call = row
+        item_title, item_ord_num = row["title"], row["ordinance_number"]
+        meeting_date, minutes_status = row["meeting_date"], row["minutes_status"]
+        minutes_action, roll_call = row["minutes_action"], row["minutes_roll_call"]
         if _item_did_not_pass(minutes_action, roll_call):
             raise HTTPException(
                 status_code=409,
@@ -390,7 +392,7 @@ def adopt_ordinance_to_code(  # noqa: C901
             (body.chapter_id, sec_num),
         ).fetchone()
         if existing:
-            sec_id, prev_body, prev_published = existing
+            sec_id, prev_body, prev_published = existing["id"], existing["body"], existing["is_published"]
             new_body = sec_body or prev_body
             published = body.is_published if "is_published" in body.model_fields_set else prev_published
             conn.execute(
@@ -416,7 +418,7 @@ def adopt_ordinance_to_code(  # noqa: C901
                 "VALUES (%s, 'section', %s, %s, %s, %s, %s, %s) RETURNING id",
                 (body.chapter_id, sec_num, sec_title, sec_body, ord_num, eff_date, body.is_published),
             ).fetchone()
-            sec_id = inserted[0]
+            sec_id = inserted["id"]
             conn.execute(
                 "INSERT INTO code_revisions "
                 "(section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
@@ -499,7 +501,8 @@ def archive_agenda_item_to_records(
             (item_id,),
         ).fetchall()
 
-    item_title, item_desc, item_ord_num, meeting_date = row
+    item_title, item_desc = row["title"], row["description"]
+    item_ord_num, meeting_date = row["ordinance_number"], row["meeting_date"]
     rec_title = body.title.strip() or item_title
     rec_cat = body.category.strip() or "Resolution"
     rec_doc_num = body.doc_number.strip() or (item_ord_num or "").strip()
@@ -511,7 +514,9 @@ def archive_agenda_item_to_records(
     copied_files: list[tuple[str, str, str, int, str, str]] = []
     copied_keys: list[str] = []
     try:
-        for _, d_title, fname, ctype, sz, sha, src_key in doc_rows:
+        for d in doc_rows:
+            d_title, fname, ctype = d["title"], d["filename"], d["content_type"]
+            sz, sha, src_key = d["size_bytes"], d["sha256"], d["object_key"]
             safe_name = _SAFE_NAME_RE.sub("_", fname or "document").strip("._") or "document"
             dest_key = tenant_object_key(f"records/agenda_{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
             file_ctype = ctype or "application/octet-stream"
@@ -548,7 +553,7 @@ def archive_agenda_item_to_records(
                     user["username"],
                 ),
             ).fetchone()
-            rec_id = rec[0]
+            rec_id = rec["id"]
 
             for d_title, fname, file_ctype, size_bytes, file_sha, dest_key in copied_files:
                 conn.execute(
@@ -607,11 +612,11 @@ def update_document(  # noqa: C901, PLR0912, PLR0915
                 ).fetchone()
                 if not cur:
                     raise HTTPException(status_code=404, detail="Document not found")
-                fname = cur[1] or ""
+                fname = cur["filename"] or ""
                 fname_l = fname.lower()
                 if not (fname_l.endswith(".txt") or fname_l.endswith(".md") or fname_l.endswith(".csv")):
                     raise HTTPException(status_code=400, detail="Only text attachments can be edited inline")
-                ctype = cur[3] or "text/plain; charset=utf-8"
+                ctype = cur["content_type"] or "text/plain; charset=utf-8"
 
             new_data = body.content.encode("utf-8")
             new_digest = hashlib.sha256(new_data).hexdigest()
@@ -642,7 +647,7 @@ def update_document(  # noqa: C901, PLR0912, PLR0915
             ).fetchone()
             if not cur:
                 raise HTTPException(status_code=404, detail="Document not found")
-            old_key = cur[3]
+            old_key = cur["object_key"]
 
             dest_item_id = item_id
             if body.target_item_id is not None and body.target_item_id != item_id:
@@ -669,7 +674,7 @@ def update_document(  # noqa: C901, PLR0912, PLR0915
                 )
 
             if new_key is not None and new_data is not None and new_digest is not None:
-                fname_l = (cur[2] or "").lower()
+                fname_l = (cur["filename"] or "").lower()
                 if not (fname_l.endswith(".txt") or fname_l.endswith(".md") or fname_l.endswith(".csv")):
                     raise HTTPException(status_code=400, detail="Only text attachments can be edited inline")
                 conn.execute(
@@ -690,7 +695,7 @@ def update_document(  # noqa: C901, PLR0912, PLR0915
 
             if body.position is not None:
                 ordered_ids = [
-                    r[0]
+                    r["id"]
                     for r in conn.execute(
                         "SELECT id FROM agenda_documents WHERE agenda_item_id = %s ORDER BY position, id",
                         (dest_item_id,),
@@ -743,15 +748,15 @@ def delete_document(
             "agenda.document_deleted",
             "agenda_documents",
             doc_id,
-            f"Deleted document '{row[1] or row[2]}' from item #{item_id} (agenda #{agenda_id})",
+            f"Deleted document '{row['title'] or row['filename']}' from item #{item_id} (agenda #{agenda_id})",
             conn=conn,
         )
         agenda = load_agenda(conn, agenda_id)
         still_referenced = bool(
-            row[0] and conn.execute("SELECT 1 FROM agenda_documents WHERE object_key = %s LIMIT 1", (row[0],)).fetchone()
+            row["object_key"] and conn.execute("SELECT 1 FROM agenda_documents WHERE object_key = %s LIMIT 1", (row["object_key"],)).fetchone()
         )
     if not still_referenced:
-        remove_storage_objects([row[0]])
+        remove_storage_objects([row["object_key"]])
     return agenda
 
 
@@ -768,7 +773,7 @@ def download_document(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_u
     if not row:
         raise HTTPException(status_code=404, detail="Document not found")
 
-    filename, content_type, object_key = row
+    filename, content_type, object_key = row["filename"], row["content_type"], row["object_key"]
     try:
         obj = document_storage().get_object(document_bucket(), object_key)
     except Exception as exc:

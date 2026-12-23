@@ -29,6 +29,7 @@ from app.ai_assistant import action_declarations as declarations, agenda_tools, 
 from app.ai_assistant.executor import run_table_tool
 from app.ai_assistant.tool_helpers import _DEMO_BLOCKED_TOOLS
 
+from tests.support.rows import row
 from tests.support.paths import REPO
 
 
@@ -150,7 +151,7 @@ class ToolRulesTests(unittest.TestCase):
 
         # record_bill_payment: invalid amount (NaN, negative, non-numeric, zero)
         for bad_amt in ("NaN", "-50", "0", "abc", "10000000"):
-            conn = _DummyConn(select_row=(10, "utility"))
+            conn = _DummyConn(select_row=row(id=10, bill_type="utility"))
             res, action = run_table_tool(
                 conn, "record_bill_payment",
                 {"reference_number": "UTIL-0001", "amount_paid": bad_amt, "payment_method": "check"},
@@ -160,7 +161,7 @@ class ToolRulesTests(unittest.TestCase):
             self.assertIsNone(action)
 
         # record_bill_payment: invalid payment_method
-        conn = _DummyConn(select_row=(10, "utility"))
+        conn = _DummyConn(select_row=row(id=10, bill_type="utility"))
         with mock.patch("app.registry.is_module_enabled", return_value=True):
             res, _ = run_table_tool(
                 conn, "record_bill_payment",
@@ -178,7 +179,7 @@ class ToolRulesTests(unittest.TestCase):
                 rest_actions, "is_module_enabled", return_value=True
             ):
                 conn = fake_pool.connection.return_value.__enter__.return_value
-                conn.execute.return_value.fetchone.return_value = (10, "citation")
+                conn.execute.return_value.fetchone.return_value = row(id=10, bill_type="citation")
                 res, _ = rest_actions.run_rest_action(
                     "update_bill", {"reference_number": "CITE-0001", **bad}, admin_user
                 )
@@ -263,12 +264,12 @@ class ToolRulesTests(unittest.TestCase):
             def execute(self, q, params=()):
                 s = str(q)
                 if "FROM reservable_facilities" in s:
-                    return _FakeResult(row=(7, "Pavilion A", "$50.00", "$20.00"))
+                    return _FakeResult(row=row(id=7, name="Pavilion A", daily_fee="$50.00", hourly_fee="$20.00", deposit_amount=""))
                 if "FROM facility_reservations" in s and "SELECT" in s:
                     return _FakeResult(rows=[(1, "RES-2026-0001-ABCD1234", "full_day", "", "")])
                 if "INSERT INTO facility_reservations" in s:
                     self.inserts += 1
-                    return _FakeResult(row=(99,))
+                    return _FakeResult(row=row(id=99))
                 return _FakeResult()
 
         c_conn = _ConflictConn()
@@ -289,11 +290,11 @@ class ToolRulesTests(unittest.TestCase):
             def execute(self, q, params=()):
                 s = str(q)
                 if "FROM reservable_facilities" in s:
-                    return _FakeResult(row=(7, "Pavilion A", "$50.00", "$20.00"))
+                    return _FakeResult(row=row(id=7, name="Pavilion A", daily_fee="$50.00", hourly_fee="$20.00", deposit_amount=""))
                 if "FROM facility_reservations" in s and "SELECT" in s:
                     return _FakeResult(rows=[])
                 if "INSERT INTO facility_reservations" in s:
-                    return _FakeResult(row=(12,))
+                    return _FakeResult(row=row(id=12))
                 return _FakeResult()
 
         res_ok, _ = run_table_tool(
@@ -508,7 +509,7 @@ class ToolRulesTests(unittest.TestCase):
 
         with patch.object(rest_actions, "pool") as fake_pool, patch.object(rest_actions, "is_module_enabled", return_value=True):
             conn = fake_pool.connection.return_value.__enter__.return_value
-            conn.execute.return_value.fetchone.return_value = (9, "utility")
+            conn.execute.return_value.fetchone.return_value = row(id=9, bill_type="utility")
             out_due, _ = rest_actions.run_rest_action(
                 "update_bill",
                 {"reference_number": "UTIL-1", "due_date": "12/31/2026"},
@@ -521,8 +522,8 @@ class ToolRulesTests(unittest.TestCase):
         staff = {"id": 2, "username": "staff1", "role": "staff"}
 
         with (
-            patch.object(rest_actions, "find_permit_choice", return_value=((1, "Building"), (2, "Deck"))),
-            patch.object(rest_actions, "_find_permit", return_value=(1, "PRM-1")),
+            patch.object(rest_actions, "find_permit_choice", return_value=(row(id=1, name="Building"), row(id=2, name="Deck"))),
+            patch.object(rest_actions, "_find_permit", return_value=row(id=1, permit_number="PRM-1")),
         ):
             for tool, args in (
                 ("create_permit", {"applicant_email": "not-an-email"}),
@@ -567,9 +568,9 @@ class ToolRulesTests(unittest.TestCase):
 
         # Draft agenda defaults to is_public=False
         conn_draft = _FakeConn_2([
-            [("Draft Item", "Internal notes", None, "Draft")],
+            [row(title="Draft Item", description="Internal notes", finalized_at=None, status="Draft")],
             [],  # no saved time zone
-            [(12,)],
+            [row(id=12)],
             [],
         ])
         with (
@@ -591,7 +592,7 @@ class ToolRulesTests(unittest.TestCase):
         self.assertFalse(insert_params[4])
 
         # Draft agenda rejects explicit is_public=True
-        conn_draft_pub = _FakeConn_2([[("Draft Item", "Internal notes", None, "Draft")]])
+        conn_draft_pub = _FakeConn_2([[row(title="Draft Item", description="Internal notes", finalized_at=None, status="Draft")]])
         with (
             patch("app.auth.config.is_demo_mode", return_value=False),
             patch("app.registry.is_module_enabled", return_value=True),
@@ -608,9 +609,9 @@ class ToolRulesTests(unittest.TestCase):
 
         # Finalized agenda allows is_public=True
         conn_final = _FakeConn_2([
-            [("Adopted Item", "Approved notes", datetime.now(UTC), "Finalized Agendas")],
+            [row(title="Adopted Item", description="Approved notes", finalized_at=datetime.now(UTC), status="Finalized Agendas")],
             [],  # no saved time zone
-            [(13,)],
+            [row(id=13)],
             [],
         ])
         with (
@@ -632,9 +633,9 @@ class ToolRulesTests(unittest.TestCase):
     def test_delete_agenda_item_tool_skips_shared_storage_keys(self):
         user = {"id": 1, "username": "clerk", "role": "admin"}
         conn = _FakeConn_2([
-            [("shared/key.pdf",), ("unique/key.pdf",)],  # keys on deleted item
-            [("Item Title",)],                           # DELETE RETURNING title
-            [("shared/key.pdf",)],                       # still referenced elsewhere
+            [row(object_key="shared/key.pdf"), row(object_key="unique/key.pdf")],  # keys on deleted item
+            [row(title="Item Title")],                           # DELETE RETURNING title
+            [row(object_key="shared/key.pdf")],                       # still referenced elsewhere
         ])
 
         @contextmanager
@@ -663,7 +664,7 @@ class ToolRulesTests(unittest.TestCase):
         self.assertIsNone(declarations.EXT_TOOL_ACCESS["update_bill"][0])
 
         user = {"id": 1, "username": "staff", "role": "staff"}
-        conn_pay = _FakeConn_2([[(10, "citation")]])
+        conn_pay = _FakeConn_2([[row(id=10, bill_type="citation")]])
         with patch("app.registry.is_module_enabled", side_effect=lambda m: m == "utilities"):
             res_pay, _ = run_table_tool(
                 conn_pay,
@@ -680,7 +681,7 @@ class ToolRulesTests(unittest.TestCase):
             patch.object(rest_actions, "is_module_enabled", side_effect=lambda m: m == "citations"),
         ):
             conn = fake_pool.connection.return_value.__enter__.return_value
-            conn.execute.return_value.fetchone.return_value = (11, "utility")
+            conn.execute.return_value.fetchone.return_value = row(id=11, bill_type="utility")
             res_upd, _ = rest_actions.run_rest_action(
                 "update_bill", {"reference_number": "UTL-2026-0001", "amount_due": "50.00"}, user
             )

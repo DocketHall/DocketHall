@@ -23,6 +23,7 @@ from unittest.mock import MagicMock, patch
 
 from app.agendas import live_meeting
 
+from tests.support.rows import row
 from tests.support.paths import REPO
 
 REPO_ROOT = REPO
@@ -203,11 +204,9 @@ class LiveMeetingTests(unittest.TestCase):
                 if "FROM agendas WHERE id = %s" in s or "FROM agenda_items WHERE id = %s AND agenda_id = %s" in s or "COALESCE(MAX(queue_order)" in s:
                     res.fetchone.return_value = (1,)
                 elif "INSERT INTO agenda_speakers" in s:
-                    res.fetchone.return_value = (55,)
+                    res.fetchone.return_value = row(id=55)
                 else:
-                    res.fetchone.return_value = (
-                        55, 1, 10, "Jordan Lee", "", "", "", "neutral", "", 1, "waiting", 180, None, "Budget", 2
-                    )
+                    res.fetchone.return_value = row(id=55, agenda_id=1, agenda_item_id=10, speaker_name="Jordan Lee", organization="", email="", phone="", stance="neutral", topic_note="", queue_order=1, status="waiting", speaking_seconds=180, created_at=None, item_title="Budget", item_position=2)
                 return res
 
         fake_pool.connection.return_value = _OwnedItemConn()

@@ -28,6 +28,7 @@ from fastapi.responses import RedirectResponse, Response
 from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
 
+from .rows import Row
 from .env import settings as env_settings
 from .agendas import document_bucket, document_storage, remove_storage_objects
 from .audit import record_audit
@@ -169,10 +170,10 @@ _COLS = (
 )
 
 
-def _hydrate_records(conn, rows: list[tuple], *, include_internal: bool = True) -> list[dict]:
+def _hydrate_records(conn, rows: list[Row], *, include_internal: bool = True) -> list[dict]:
     if not rows:
         return []
-    ids = [r[0] for r in rows]
+    ids = [r["id"] for r in rows]
     f_rows = conn.execute(
         "SELECT id, document_id, title, filename, content_type, size_bytes, uploaded_by, created_at "
         "FROM repository_files WHERE document_id = ANY(%s) ORDER BY id ASC",
@@ -180,24 +181,24 @@ def _hydrate_records(conn, rows: list[tuple], *, include_internal: bool = True) 
     ).fetchall()
     files_by_doc: dict[int, list[dict]] = {}
     for f in f_rows:
-        files_by_doc.setdefault(f[1], []).append({
-            "id": f[0],
-            "document_id": f[1],
-            "title": f[2],
-            "filename": f[3],
-            "content_type": f[4],
-            "size_bytes": f[5],
-            "uploaded_by": f[6] if include_internal else "",
-            "created_at": f[7].isoformat() if f[7] else None,
+        files_by_doc.setdefault(f["document_id"], []).append({
+            "id": f["id"],
+            "document_id": f["document_id"],
+            "title": f["title"],
+            "filename": f["filename"],
+            "content_type": f["content_type"],
+            "size_bytes": f["size_bytes"],
+            "uploaded_by": f["uploaded_by"] if include_internal else "",
+            "created_at": f["created_at"].isoformat() if f["created_at"] else None,
         })
 
     today = city_today(conn)
     out = []
     for r in rows:
-        exp_str = (r[6] or "").strip()
-        notice_days = int(r[7]) if r[7] is not None else 30
+        exp_str = (r["expiration_date"] or "").strip()
+        notice_days = int(r["renewal_notice_days"]) if r["renewal_notice_days"] is not None else 30
         expiry_flag = ""
-        if exp_str and r[8] in ("active", "pending"):
+        if exp_str and r["status"] in ("active", "pending"):
             try:
                 exp_d = date.fromisoformat(exp_str)
                 if exp_d < today:
@@ -207,24 +208,24 @@ def _hydrate_records(conn, rows: list[tuple], *, include_internal: bool = True) 
             except (ValueError, OverflowError):
                 logger.warning("Records notification or storage cleanup failed", exc_info=True)
         out.append({
-            "id": r[0],
-            "doc_number": r[1],
-            "category": r[2],
-            "title": r[3],
-            "counterparty": r[4],
-            "effective_date": r[5],
+            "id": r["id"],
+            "doc_number": r["doc_number"],
+            "category": r["category"],
+            "title": r["title"],
+            "counterparty": r["counterparty"],
+            "effective_date": r["effective_date"],
             "expiration_date": exp_str,
             "renewal_notice_days": notice_days,
-            "status": r[8],
-            "tags": r[9],
-            "notes": r[10] if include_internal else "",
-            "is_public": bool(r[11]),
-            "auto_unpublish_on_expire": bool(r[15]),
-            "created_by": r[12] if include_internal else "",
-            "created_at": r[13].isoformat() if r[13] else None,
-            "updated_at": r[14].isoformat() if r[14] else None,
+            "status": r["status"],
+            "tags": r["tags"],
+            "notes": r["notes"] if include_internal else "",
+            "is_public": bool(r["is_public"]),
+            "auto_unpublish_on_expire": bool(r["auto_unpublish_on_expire"]),
+            "created_by": r["created_by"] if include_internal else "",
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+            "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
             "expiry_flag": expiry_flag,
-            "files": files_by_doc.get(r[0], []),
+            "files": files_by_doc.get(r["id"], []),
         })
     return out
 
@@ -271,7 +272,7 @@ def _delete_originals(conn, file_ids: list[int]) -> list[str]:
         "DELETE FROM pdf_original_versions WHERE source_type = 'record' AND source_id = ANY(%s) RETURNING object_key",
         (file_ids,),
     ).fetchall()
-    return [r[0] for r in rows]
+    return [r["object_key"] for r in rows]
 
 
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("records"))])
@@ -339,7 +340,7 @@ def download_public_file(file_id: int):
             (file_id,),
         ).fetchone()
         if not row or not _is_publicly_visible(
-            {"is_public": bool(row[3]), "auto_unpublish_on_expire": bool(row[4]), "expiration_date": row[5] or ""},
+            {"is_public": bool(row["is_public"]), "auto_unpublish_on_expire": bool(row["auto_unpublish_on_expire"]), "expiration_date": row["expiration_date"] or ""},
             city_today(conn),
         ):
             raise HTTPException(status_code=404, detail="File not found")
@@ -348,14 +349,14 @@ def download_public_file(file_id: int):
     if page:
         # The PDF has been retired in favour of a web page; staff still have it, and it is given on request
         return RedirectResponse(page, status_code=303, headers={"Cache-Control": "no-store"})
-    obj = get_object_or_404(document_bucket(), row[2], detail="File not found")
+    obj = get_object_or_404(document_bucket(), row["object_key"], detail="File not found")
     try:
         data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="File exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()
-    safe_fn = _SAFE_FILENAME_RE.sub("_", row[0] or "document").strip("._") or "document"
-    media_type, disp = safe_inline_media_type(data, row[1])
+    safe_fn = _SAFE_FILENAME_RE.sub("_", row["filename"] or "document").strip("._") or "document"
+    media_type, disp = safe_inline_media_type(data, row["content_type"])
     return Response(
         content=data,
         media_type=media_type,
@@ -393,23 +394,23 @@ class FoiaRequestPatch(BaseModel):
 
 def _row_to_foia(r) -> dict:
     return {
-        "id": r[0],
-        "request_number": r[1],
-        "requester_name": r[2],
-        "requester_email": r[3],
-        "requester_phone": r[4],
-        "subject": r[5],
-        "description": r[6],
-        "department": r[7],
-        "status": r[8],
-        "due_date": r[9],
-        "assigned_to": r[10],
-        "fee_estimate": r[11],
-        "response_notes": r[12],
-        "fulfillment_filename": r[13] or "",
-        "fulfilled_at": r[14].isoformat() if r[14] else None,
-        "created_at": r[15].isoformat() if r[15] else None,
-        "updated_at": r[16].isoformat() if r[16] else None,
+        "id": r["id"],
+        "request_number": r["request_number"],
+        "requester_name": r["requester_name"],
+        "requester_email": r["requester_email"],
+        "requester_phone": r["requester_phone"],
+        "subject": r["subject"],
+        "description": r["description"],
+        "department": r["department"],
+        "status": r["status"],
+        "due_date": r["due_date"],
+        "assigned_to": r["assigned_to"],
+        "fee_estimate": r["fee_estimate"],
+        "response_notes": r["response_notes"],
+        "fulfillment_filename": r["fulfillment_filename"] or "",
+        "fulfilled_at": r["fulfilled_at"].isoformat() if r["fulfilled_at"] else None,
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
     }
 
 
@@ -437,26 +438,26 @@ def submit_public_foia_request(body: FoiaRequestIn):
             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
             (tmp, name, body.requester_email.strip(), body.requester_phone.strip(), subj, body.description.strip(), body.department.strip() or "City Clerk", due),
         ).fetchone()
-        final_num = f"PRR-{yr}-{row[0]:04d}-{secrets.token_hex(6).upper()}"
+        final_num = f"PRR-{yr}-{row['id']:04d}-{secrets.token_hex(6).upper()}"
         full = conn.execute(
             sql.SQL("UPDATE public_records_requests SET request_number = %s WHERE id = %s RETURNING {}").format(
                 sql.SQL(_FOIA_COLS)
             ),
-            (final_num, row[0]),
+            (final_num, row["id"]),
         ).fetchone()
         mail.send_notification_email(
             "records_foia",
-            f"[DocketHall] New FOIA Request {full[1]}: {subj}",
+            f"[DocketHall] New FOIA Request {full['request_number']}: {subj}",
             f"Requester: {name} ({body.requester_email.strip() or 'no email'})\nDue: {due}\n\n{body.description.strip()}",
             link_path="/app#records-repo/foia",
             conn=conn,
         )
     return {
-        "request_number": full[1],
-        "subject": full[5],
-        "status": full[8],
-        "due_date": full[9],
-        "created_at": full[15].isoformat() if full[15] else None,
+        "request_number": full["request_number"],
+        "subject": full["subject"],
+        "status": full["status"],
+        "due_date": full["due_date"],
+        "created_at": full["created_at"].isoformat() if full["created_at"] else None,
     }
 
 
@@ -474,27 +475,27 @@ def lookup_public_foia_request(request_number: str = Query("", max_length=64)):
     if not row:
         raise HTTPException(status_code=404, detail="Records request not found")
     return {
-        "request_number": row[0],
-        "subject": row[1],
-        "department": row[2],
-        "status": row[3],
-        "due_date": row[4],
-        "fee_estimate": row[5],
-        "response_notes": row[6],
-        "fulfillment_filename": row[7] or "",
-        "fulfilled_at": row[8].isoformat() if row[8] else None,
-        "created_at": row[9].isoformat() if row[9] else None,
+        "request_number": row["request_number"],
+        "subject": row["subject"],
+        "department": row["department"],
+        "status": row["status"],
+        "due_date": row["due_date"],
+        "fee_estimate": row["fee_estimate"],
+        "response_notes": row["response_notes"],
+        "fulfillment_filename": row["fulfillment_filename"] or "",
+        "fulfilled_at": row["fulfilled_at"].isoformat() if row["fulfilled_at"] else None,
+        "created_at": row["created_at"].isoformat() if row["created_at"] else None,
     }
 
 
 def _email_foia_requester(row, *, conn=None) -> None:
     """Tell the requester their request was answered (packet ready, fulfilled or denied)."""
-    if not row[3] or "@" not in row[3]:
+    if not row["requester_email"] or "@" not in row["requester_email"]:
         return
     mail.send_direct_email(
-        [row[3]],
-        f"[DocketHall] Public Records Request {row[1]} — {row[8].replace('_', ' ').title()}",
-        f"Hello {row[2]},\n\nYour public records request ({row[1]}: {row[5]}) is now marked '{row[8]}'.\n\n{row[12] or ''}",
+        [row["requester_email"]],
+        f"[DocketHall] Public Records Request {row['request_number']} — {row['status'].replace('_', ' ').title()}",
+        f"Hello {row['requester_name']},\n\nYour public records request ({row['request_number']}: {row['subject']}) is now marked '{row['status']}'.\n\n{row['response_notes'] or ''}",
         link_path="/#records",
         conn=conn,
     )
@@ -531,7 +532,7 @@ async def upload_foia_fulfillment_file(
                 ).fetchone()
                 if not locked:
                     raise HTTPException(status_code=404, detail="Records request not found")
-                old_key = locked[0]
+                old_key = locked["fulfillment_object_key"]
                 row = conn.execute(
                     sql.SQL(
                         "UPDATE public_records_requests SET fulfillment_object_key = %s, fulfillment_filename = %s, "
@@ -540,11 +541,11 @@ async def upload_foia_fulfillment_file(
                     ).format(sql.SQL(_FOIA_COLS)),
                     (obj_key, orig_name, req_id),
                 ).fetchone()
-                if row[8] != locked[1]:
+                if row["status"] != locked["status"]:
                     _email_foia_requester(row, conn=conn)
         if old_key and old_key != obj_key:
             remove_storage_objects([old_key])
-        record_audit(user["username"], "records.foia_upload", "public_records_requests", row[0], f"{row[1]}: {orig_name}")
+        record_audit(user["username"], "records.foia_upload", "public_records_requests", row["id"], f"{row['request_number']}: {orig_name}")
         return _row_to_foia(row)
 
     return await run_in_threadpool(_store_foia)
@@ -558,9 +559,9 @@ def download_foia_fulfillment_file(request_number: str):
             "SELECT fulfillment_object_key, fulfillment_filename, status FROM public_records_requests WHERE UPPER(request_number) = %s",
             (num,),
         ).fetchone()
-    if not row or not row[0] or row[2] not in ("ready", "fulfilled"):
+    if not row or not row["fulfillment_object_key"] or row["status"] not in ("ready", "fulfilled"):
         raise HTTPException(status_code=404, detail="Fulfillment file not available")
-    return _foia_file_response(row[0], row[1])
+    return _foia_file_response(row["fulfillment_object_key"], row["fulfillment_filename"])
 
 
 @router.get("/requests/{req_id}/fulfillment-file")
@@ -574,9 +575,9 @@ def download_foia_fulfillment_file_staff(
             "SELECT fulfillment_object_key, fulfillment_filename FROM public_records_requests WHERE id = %s",
             (req_id,),
         ).fetchone()
-    if not row or not row[0]:
+    if not row or not row["fulfillment_object_key"]:
         raise HTTPException(status_code=404, detail="Fulfillment file not available")
-    return _foia_file_response(row[0], row[1])
+    return _foia_file_response(row["fulfillment_object_key"], row["fulfillment_filename"])
 
 
 def _foia_file_response(object_key: str, filename: str) -> Response:
@@ -642,7 +643,7 @@ def update_foia_request(
         ).fetchone()
         if not prev_row:
             raise HTTPException(status_code=404, detail="Records request not found")
-        prev_status = (prev_row[0] or "").strip().lower()
+        prev_status = (prev_row["status"] or "").strip().lower()
         row = conn.execute(
             sql.SQL(
                 "UPDATE public_records_requests SET "
@@ -667,7 +668,7 @@ def update_foia_request(
             raise HTTPException(status_code=404, detail="Records request not found")
         if norm_status is not None and norm_status != prev_status and norm_status in ("ready", "fulfilled", "denied"):
             _email_foia_requester(row, conn=conn)
-    record_audit(user["username"], "records.foia_update", "public_records_requests", req_id, f"Updated {row[1]} -> {row[8]}")
+    record_audit(user["username"], "records.foia_update", "public_records_requests", req_id, f"Updated {row['request_number']} -> {row['status']}")
     return _row_to_foia(row)
 
 
@@ -681,12 +682,12 @@ def delete_foia_request(req_id: int, user: dict = Depends(require_permission("re
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Records request not found")
-    if row[1]:
+    if row["fulfillment_object_key"]:
         try:
-            document_storage().remove_object(document_bucket(), row[1])
+            document_storage().remove_object(document_bucket(), row["fulfillment_object_key"])
         except Exception:
             logger.warning("Records notification or storage cleanup failed", exc_info=True)
-    record_audit(user["username"], "records.foia_delete", "public_records_requests", req_id, f"Deleted {row[0]}")
+    record_audit(user["username"], "records.foia_delete", "public_records_requests", req_id, f"Deleted {row['request_number']}")
     return {"deleted": True, "id": req_id}
 
 
@@ -785,7 +786,7 @@ def create_record(
                 user["username"],
             ),
         ).fetchone()
-        doc_id = row[0]
+        doc_id = row["id"]
         if not body.doc_number.strip():
             year = city_today(conn).year
             auto_num = f"REC-{year}-{doc_id:04d}"
@@ -817,7 +818,7 @@ def update_record(
     exp_date = _validate_optional_iso_date(body.expiration_date, "expiration_date") if body.expiration_date is not None else None
     with pool.connection() as conn, conn.transaction():
         prev = conn.execute("SELECT is_public FROM repository_documents WHERE id = %s FOR UPDATE", (doc_id,)).fetchone()
-        was_public = bool(prev and prev[0])
+        was_public = bool(prev and prev["is_public"])
         row = conn.execute(
             "UPDATE repository_documents SET "
             "doc_number = COALESCE(%s, doc_number), "
@@ -870,13 +871,13 @@ def delete_record(doc_id: int, user: dict = Depends(require_permission("records.
         if not parent:
             raise HTTPException(status_code=404, detail="Repository record not found")
         keys = [
-            r[0]
+            r["object_key"]
             for r in conn.execute("SELECT object_key FROM repository_files WHERE document_id = %s", (doc_id,)).fetchall()
         ]
-        file_ids = [r[0] for r in conn.execute("SELECT id FROM repository_files WHERE document_id = %s", (doc_id,)).fetchall()]
+        file_ids = [r["id"] for r in conn.execute("SELECT id FROM repository_files WHERE document_id = %s", (doc_id,)).fetchall()]
         keys += _delete_originals(conn, file_ids)
         conn.execute("DELETE FROM repository_documents WHERE id = %s", (doc_id,))
-        record_audit(user["username"], "records.deleted", "repository_documents", doc_id, f"Deleted record {parent[1]}: {parent[2]}", conn=conn)
+        record_audit(user["username"], "records.deleted", "repository_documents", doc_id, f"Deleted record {parent['doc_number']}: {parent['title']}", conn=conn)
     remove_storage_objects(keys)
     return {"deleted": True, "id": doc_id}
 
@@ -950,14 +951,14 @@ def download_record_file(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="File not found")
-    obj = get_object_or_404(document_bucket(), row[2], detail="File not found")
+    obj = get_object_or_404(document_bucket(), row["object_key"], detail="File not found")
     try:
         data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="File exceeds size limit")
     finally:
         obj.close()
         obj.release_conn()
-    safe_fn = _SAFE_FILENAME_RE.sub("_", row[0] or "document").strip("._") or "document"
-    media_type, disp = safe_inline_media_type(data, row[1])
+    safe_fn = _SAFE_FILENAME_RE.sub("_", row["filename"] or "document").strip("._") or "document"
+    media_type, disp = safe_inline_media_type(data, row["content_type"])
     return Response(
         content=data,
         media_type=media_type,
@@ -989,13 +990,13 @@ def check_record_file_compliance(
         if not pdf_check._PDF_CHECK_SEMAPHORE.acquire(blocking=False):
             raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
         try:
-            obj = get_object_or_404(document_bucket(), row[2], detail="File not found")
+            obj = get_object_or_404(document_bucket(), row["object_key"], detail="File not found")
             try:
                 data = read_object_limited(obj, MAX_REPO_FILE_BYTES, detail="File exceeds size limit")
             finally:
                 obj.close()
                 obj.release_conn()
-            name = row[0] or f"file_{file_id}.pdf"
+            name = row["filename"] or f"file_{file_id}.pdf"
             if name.lower().endswith((".docx", ".xlsx", ".pptx")):
                 return check_office_compliance(data, name)
             return check_pdf_compliance(data, name)
@@ -1020,9 +1021,9 @@ def delete_record_file(
         if not row:
             raise HTTPException(status_code=404, detail="File not found")
         originals = _delete_originals(conn, [file_id])
-        record_audit(user["username"], "records.file_deleted", "repository_documents", doc_id, f"Deleted file '{row[1]}' from record #{doc_id}", conn=conn)
+        record_audit(user["username"], "records.file_deleted", "repository_documents", doc_id, f"Deleted file '{row['filename']}' from record #{doc_id}", conn=conn)
         rec = _get_record_or_404(conn, doc_id)
-    remove_storage_objects([row[0]])
+    remove_storage_objects([row["object_key"]])
     remove_storage_objects(originals)
     return rec
 
@@ -1049,7 +1050,9 @@ def foia_request_items(cur) -> list[dict]:
         LIMIT 20
         """
     )
-    for req_id, req_num, subj, req_name, created_at in cur.fetchall():
+    for r in cur.fetchall():
+        req_id, req_num, subj = r["id"], r["request_number"], r["subject"]
+        req_name, created_at = r["requester_name"], r["created_at"]
         items.append({
             "key": f"foia-{req_id}",
             "category": "records",

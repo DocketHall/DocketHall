@@ -26,6 +26,7 @@ from psycopg import sql
 from ..auth.config import require_not_demo_mode
 from ..audit import record_audit
 from ..db import pool
+from ..rows import Row
 from ..tenancy import tenant_object_key
 from .helpers import (
     clear_item_minutes,
@@ -96,7 +97,7 @@ def reorder_items(
         require_agenda_not_finalized(conn, agenda_id)
         require_minutes_editable(conn, agenda_id, user)
         existing = [
-            r[0]
+            r["id"]
             for r in conn.execute(
                 "SELECT id FROM agenda_items WHERE agenda_id = %s", (agenda_id,)
             ).fetchall()
@@ -146,7 +147,7 @@ def update_item(  # noqa: C901
         # The approved minutes print each item's title, section and order as well as its outcome.
         # Video timestamps only link to the recording, so they can still be set.
         changes_record = bool(body.model_dump(exclude={"video_timestamp"}, exclude_none=True))
-        if ag_row[2] == "approved" and changes_record and user.get("role") != "admin":
+        if ag_row["minutes_status"] == "approved" and changes_record and user.get("role") != "admin":
             raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
 
         if any(
@@ -221,7 +222,7 @@ def update_item(  # noqa: C901
 
         if body.position is not None:
             ordered_ids = [
-                r[0]
+                r["id"]
                 for r in conn.execute(
                     "SELECT id FROM agenda_items WHERE agenda_id = %s ORDER BY position, id",
                     (agenda_id,),
@@ -237,7 +238,7 @@ def update_item(  # noqa: C901
                         (idx, oid),
                     )
         elif body.direction in ("up", "down"):
-            pos = cur[1]
+            pos = cur["position"]
             cmp_sql = sql.SQL("<") if body.direction == "up" else sql.SQL(">")
             order_sql = sql.SQL("DESC") if body.direction == "up" else sql.SQL("ASC")
             neighbor = conn.execute(
@@ -250,11 +251,11 @@ def update_item(  # noqa: C901
             if neighbor:
                 conn.execute(
                     "UPDATE agenda_items SET position = %s WHERE id = %s",
-                    (neighbor[1], item_id),
+                    (neighbor["position"], item_id),
                 )
                 conn.execute(
                     "UPDATE agenda_items SET position = %s WHERE id = %s",
-                    (pos, neighbor[0]),
+                    (pos, neighbor["id"]),
                 )
 
         only_minutes = (
@@ -263,7 +264,7 @@ def update_item(  # noqa: C901
             and body.fiscal_impact is None and body.revision_status is None
             and body.position is None and body.direction is None
         )
-        is_finalized = bool(ag_row[1] is not None or (ag_row[0] or "").lower().startswith("finalized"))
+        is_finalized = bool(ag_row["finalized_at"] is not None or (ag_row["status"] or "").lower().startswith("finalized"))
         touch_agenda(conn, agenda_id, mark_amended=not only_minutes)
         if (is_finalized and not only_minutes) or editing_minutes:
             action_label = "minutes_updated" if editing_minutes else "item_amended"
@@ -279,9 +280,9 @@ def update_item(  # noqa: C901
         return load_agenda(conn, agenda_id)
 
 
-def fetch_copy_sources(conn, item_ids: list[int]) -> list[tuple[tuple, list[tuple]]]:
+def fetch_copy_sources(conn, item_ids: list[int]) -> list[tuple[Row, list[Row]]]:
     """Read source items and their attached document metadata for out-of-connection S3 copying."""
-    sources: list[tuple[tuple, list[tuple]]] = []
+    sources: list[tuple[Row, list[Row]]] = []
     for src_item_id in item_ids:
         src = conn.execute(
             "SELECT title, description, section, presenter, recommended_motion, fiscal_impact, revision_status "
@@ -300,23 +301,23 @@ def fetch_copy_sources(conn, item_ids: list[int]) -> list[tuple[tuple, list[tupl
 
 
 def copy_sources_in_storage(
-    sources: list[tuple[tuple, list[tuple]]], target_agenda_id: int
-) -> tuple[list[tuple[tuple, list[tuple]]], list[str]]:
+    sources: list[tuple[Row, list[Row]]], target_agenda_id: int
+) -> tuple[list[tuple[Row, list[dict]]], list[str]]:
     """Copy source attachment objects in S3 outside a DB connection; clean up on partial failure."""
     copied_keys: list[str] = []
-    prepared: list[tuple[tuple, list[tuple]]] = []
+    prepared: list[tuple[Row, list[dict]]] = []
     bucket = document_bucket()
     storage = document_storage()
     try:
         for src, docs in sources:
-            new_docs: list[tuple] = []
+            new_docs: list[dict] = []
             for d in docs:
-                old_key = d[6]
-                ext = os.path.splitext(d[2])[1].lower()
+                old_key = d["object_key"]
+                ext = os.path.splitext(d["filename"])[1].lower()
                 new_key = tenant_object_key(f"agendas/{target_agenda_id}/copies/{uuid.uuid4().hex}{ext}")
                 storage.copy_object(bucket, new_key, CopySource(bucket, old_key))
                 copied_keys.append(new_key)
-                new_docs.append((d[0], d[1], d[2], d[3], d[4], d[5], new_key, d[7], d[8]))
+                new_docs.append({**dict(zip(d.keys(), d, strict=True)), "object_key": new_key})
             prepared.append((src, new_docs))
     except Exception:
         if copied_keys:
@@ -326,21 +327,27 @@ def copy_sources_in_storage(
 
 
 def insert_copied_item(
-    conn, src: tuple, new_docs: list[tuple], target_agenda_id: int, position: int
+    conn, src: Row, new_docs: list[dict], target_agenda_id: int, position: int
 ) -> int:
     """Insert a copied agenda item and its pre-copied document rows inside a DB transaction."""
     new_item_id = conn.execute(
         "INSERT INTO agenda_items "
         "(agenda_id, position, title, description, section, presenter, recommended_motion, fiscal_impact, revision_status) "
         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-        (target_agenda_id, position, src[0], src[1], src[2], src[3], src[4], src[5], src[6]),
-    ).fetchone()[0]
+        (
+            target_agenda_id, position, src["title"], src["description"], src["section"], src["presenter"],
+            src["recommended_motion"], src["fiscal_impact"], src["revision_status"],
+        ),
+    ).fetchone()["id"]
     for d in new_docs:
         conn.execute(
             "INSERT INTO agenda_documents "
             "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by, alt_text) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (new_item_id, d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7], d[8]),
+            (
+                new_item_id, d["position"], d["title"], d["filename"], d["content_type"], d["size_bytes"],
+                d["sha256"], d["object_key"], d["uploaded_by"], d["alt_text"],
+            ),
         )
     return new_item_id
 
@@ -352,7 +359,7 @@ def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_staff_use
         require_agenda_not_finalized(conn, agenda_id)
         require_minutes_editable(conn, agenda_id, user)
         keys = [
-            r[0]
+            r["object_key"]
             for r in conn.execute(
                 "SELECT object_key FROM agenda_documents WHERE agenda_item_id = %s FOR UPDATE",
                 (item_id,),
@@ -371,7 +378,7 @@ def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_staff_use
             "agenda.item_deleted",
             "agenda_items",
             item_id,
-            f"Deleted item '{row[1]}' from agenda #{agenda_id}",
+            f"Deleted item '{row['title']}' from agenda #{agenda_id}",
             conn=conn,
         )
         agenda = load_agenda(conn, agenda_id)
@@ -417,8 +424,8 @@ def move_item(
                 src, new_docs = prepared[0]
                 insert_copied_item(conn, src, new_docs, body.target_agenda_id, next_pos)
                 touch_agenda(conn, body.target_agenda_id)
-                log_agenda_event(conn, agenda_id, f'copied item "{item[0]}" to {target[0]}', user["username"])
-                log_agenda_event(conn, body.target_agenda_id, f'received copy of item "{item[0]}"', user["username"])
+                log_agenda_event(conn, agenda_id, f'copied item "{item["title"]}" to {target["title"]}', user["username"])
+                log_agenda_event(conn, body.target_agenda_id, f'received copy of item "{item["title"]}"', user["username"])
                 return load_agenda(conn, agenda_id)
         except Exception:
             if copied_keys:
@@ -457,8 +464,8 @@ def move_item(
         renumber_items(conn, agenda_id)
         touch_agenda(conn, agenda_id)
         touch_agenda(conn, body.target_agenda_id)
-        log_agenda_event(conn, agenda_id, f'moved item "{item[0]}" to {target[0]}', user["username"], cleared)
-        log_agenda_event(conn, body.target_agenda_id, f'received item "{item[0]}"', user["username"])
+        log_agenda_event(conn, agenda_id, f'moved item "{item["title"]}" to {target["title"]}', user["username"], cleared)
+        log_agenda_event(conn, body.target_agenda_id, f'received item "{item["title"]}"', user["username"])
         return load_agenda(conn, agenda_id)
 
 
@@ -484,7 +491,7 @@ def move_item_to_backlog(
         next_pos = conn.execute(
             "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id IS NULL"
         ).fetchone()[0]
-        target_body = (body.target_body.strip() if body and body.target_body is not None else ag[0])
+        target_body = (body.target_body.strip() if body and body.target_body is not None else ag["body"])
         target_date = body.target_date if body else None
         cleared = clear_item_minutes(conn, item_id)
         conn.execute(
@@ -493,7 +500,7 @@ def move_item_to_backlog(
         )
         renumber_items(conn, agenda_id)
         touch_agenda(conn, agenda_id)
-        log_agenda_event(conn, agenda_id, f'moved item "{it[0]}" to backlog', user["username"], cleared)
+        log_agenda_event(conn, agenda_id, f'moved item "{it["title"]}" to backlog', user["username"], cleared)
         return load_agenda(conn, agenda_id)
 
 
@@ -523,7 +530,7 @@ def move_section(  # noqa: C901, PLR0915
             ).fetchall()
             if not rows:
                 raise HTTPException(status_code=404, detail="Section not found on this agenda")
-            sources = fetch_copy_sources(conn, [iid for (iid,) in rows])
+            sources = fetch_copy_sources(conn, [r["id"] for r in rows])
 
         prepared, copied_keys = copy_sources_in_storage(sources, body.target_agenda_id)
         try:
@@ -540,7 +547,7 @@ def move_section(  # noqa: C901, PLR0915
                 log_agenda_event(
                     conn,
                     agenda_id,
-                    f'copied section "{section_name}" ({len(rows)} item(s)) to {target[0]}',
+                    f'copied section "{section_name}" ({len(rows)} item(s)) to {target["title"]}',
                     user["username"],
                 )
                 log_agenda_event(
@@ -580,7 +587,8 @@ def move_section(  # noqa: C901, PLR0915
             (body.target_agenda_id,),
         ).fetchone()[0]
         cleared = []
-        for offset, (iid, ititle) in enumerate(rows):
+        for offset, r in enumerate(rows):
+            iid, ititle = r["id"], r["title"]
             outcome = clear_item_minutes(conn, iid)
             if outcome:
                 cleared.append(f'"{ititle}": {outcome}')
@@ -594,7 +602,7 @@ def move_section(  # noqa: C901, PLR0915
         log_agenda_event(
             conn,
             agenda_id,
-            f'moved section "{section_name}" ({len(rows)} item(s)) to {target[0]}',
+            f'moved section "{section_name}" ({len(rows)} item(s)) to {target["title"]}',
             user["username"],
             " | ".join(cleared),
         )

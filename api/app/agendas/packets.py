@@ -149,7 +149,8 @@ def _add_accessible_urls(agenda: dict) -> None:
             "WHERE source_type = 'agenda_document' AND status = 'approved' AND source_id = ANY(%s)",
             (list(pdf_docs),),
         ).fetchall()
-    for (doc_id,) in rows:
+    for r in rows:
+        doc_id = r["source_id"]
         pdf_docs[doc_id]["accessible_url"] = f"/api/pdf/public/companions/agenda_document/{doc_id}"
 
 
@@ -335,7 +336,7 @@ def _in_final_category(conn, agenda_id: int) -> bool:
     Only for protecting files: `is_council_finalized` alone decides what the public can open.
     """
     row = conn.execute("SELECT status FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
-    return bool(row) and row[0] in final_category_names(conn)
+    return bool(row) and row["status"] in final_category_names(conn)
 
 
 def _upload_standalone_agenda_pdf(  # noqa: C901, PLR0912, PLR0915
@@ -374,7 +375,7 @@ def _upload_standalone_agenda_pdf(  # noqa: C901, PLR0912, PLR0915
         if user.get("role") != "admin":
             if kind == "packet" and (is_council_finalized(conn, agenda_id) or _in_final_category(conn, agenda_id)):
                 raise HTTPException(status_code=409, detail="Finalized agenda packet PDF can only be replaced by an administrator")
-            if kind == "minutes" and (pre[2] or "") == "approved":
+            if kind == "minutes" and (pre["minutes_status"] or "") == "approved":
                 raise HTTPException(status_code=409, detail="Approved minutes PDF can only be replaced by an administrator")
         # Imported here: at the top it loops through a package __init__.
         from ..pdf.companions import enforce_pdf_upload_policy, mark_companion_stale_if_changed
@@ -396,7 +397,7 @@ def _upload_standalone_agenda_pdf(  # noqa: C901, PLR0912, PLR0915
         old_key = ""
         with pool.connection() as conn, conn.transaction():
             row = conn.execute(
-                sql.SQL("SELECT {}, minutes_status FROM agendas WHERE id = %s FOR UPDATE").format(sql.Identifier(key_col)),
+                sql.SQL("SELECT {} AS object_key, minutes_status FROM agendas WHERE id = %s FOR UPDATE").format(sql.Identifier(key_col)),
                 (agenda_id,),
             ).fetchone()
             if not row:
@@ -404,9 +405,9 @@ def _upload_standalone_agenda_pdf(  # noqa: C901, PLR0912, PLR0915
             if user.get("role") != "admin":
                 if kind == "packet" and (is_council_finalized(conn, agenda_id) or _in_final_category(conn, agenda_id)):
                     raise HTTPException(status_code=409, detail="Finalized agenda packet PDF can only be replaced by an administrator")
-                if kind == "minutes" and (row[1] or "") == "approved":
+                if kind == "minutes" and (row["minutes_status"] or "") == "approved":
                     raise HTTPException(status_code=409, detail="Approved minutes PDF can only be replaced by an administrator")
-            old_key = row[0] or ""
+            old_key = row["object_key"] or ""
             conn.execute(
                 sql.SQL(
                     "UPDATE agendas SET {} = %s, {} = %s, {} = %s, updated_at = now() WHERE id = %s"
@@ -437,7 +438,7 @@ def _clear_standalone_agenda_pdf(
     text_col = cfg["text_col"]
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
-            sql.SQL("SELECT {}, status, finalized_at, minutes_status FROM agendas WHERE id = %s FOR UPDATE").format(sql.Identifier(key_col)),
+            sql.SQL("SELECT {} AS object_key, status, finalized_at, minutes_status FROM agendas WHERE id = %s FOR UPDATE").format(sql.Identifier(key_col)),
             (agenda_id,),
         ).fetchone()
         if not row:
@@ -445,9 +446,9 @@ def _clear_standalone_agenda_pdf(
         if user.get("role") != "admin":
             if kind == "packet" and (is_council_finalized(conn, agenda_id) or _in_final_category(conn, agenda_id)):
                 raise HTTPException(status_code=409, detail="Finalized agenda packet PDF can only be reverted by an administrator")
-            if kind == "minutes" and (row[3] or "") == "approved":
+            if kind == "minutes" and (row["minutes_status"] or "") == "approved":
                 raise HTTPException(status_code=409, detail="Approved minutes PDF can only be reverted by an administrator")
-        old_key = row[0] or ""
+        old_key = row["object_key"] or ""
         conn.execute(
             sql.SQL(
                 "UPDATE agendas SET {} = '', {} = '', {} = '', updated_at = now() WHERE id = %s"
@@ -560,7 +561,7 @@ def get_packet_attachment_file(agenda_id: int, doc_id: int, request: Request):
         finalized = bool(row) and is_council_finalized(conn, agenda_id)
     public = (
         finalized
-        and not (row[2] or "").strip()
+        and not (row["uploaded_packet_key"] or "").strip()
         and is_module_enabled("agendas")
         and is_public_card_enabled("agendas")
     )
@@ -572,11 +573,11 @@ def get_packet_attachment_file(agenda_id: int, doc_id: int, request: Request):
         )
         if not allowed:
             raise HTTPException(status_code=404, detail="Attachment not found")
-    if not row or not (row[0] or "").lower().endswith(".pdf"):
+    if not row or not (row["filename"] or "").lower().endswith(".pdf"):
         raise HTTPException(status_code=404, detail="Attachment not found")
-    data = _fetch_storage_bytes(row[1])
+    data = _fetch_storage_bytes(row["object_key"])
     media_type, disposition = safe_inline_media_type(data, "application/pdf")
-    name = _SAFE_NAME_RE.sub("_", os.path.basename(row[0])).strip("._") or f"attachment-{doc_id}.pdf"
+    name = _SAFE_NAME_RE.sub("_", os.path.basename(row["filename"])).strip("._") or f"attachment-{doc_id}.pdf"
     headers = {
         "Content-Disposition": f'{disposition}; filename="{name}"',
         "X-Content-Type-Options": "nosniff",

@@ -147,18 +147,18 @@ class DocIn(BaseModel):
 
 def _city_guide(row, builtin: BuiltinGuide | None) -> dict:
     return {
-        "slug": row[1],
-        "title": row[2],
-        "category": row[3],
-        "audience": row[4],
-        "sort_order": row[5],
-        "body": row[6],
-        "is_published": bool(row[7]),
+        "slug": row["slug"],
+        "title": row["title"],
+        "category": row["category"],
+        "audience": row["audience"],
+        "sort_order": row["sort_order"],
+        "body": row["body"],
+        "is_published": bool(row["is_published"]),
         "source": "customized" if builtin else "city",
         "routes": list(builtin.routes) if builtin else [],
-        "builtin_changed": bool(builtin and row[8] != builtin.digest),
-        "updated_by": row[9],
-        "updated_at": row[11].isoformat() if row[11] else None,
+        "builtin_changed": bool(builtin and row["base_hash"] != builtin.digest),
+        "updated_by": row["updated_by"],
+        "updated_at": row["updated_at"].isoformat() if row["updated_at"] else None,
     }
 
 
@@ -186,7 +186,7 @@ def _all_guides() -> list[dict]:
     builtins = builtin_guides()
     merged = {slug: _builtin_guide(guide) for slug, guide in builtins.items()}
     for row in rows:
-        merged[row[1]] = _city_guide(row, builtins.get(row[1]))
+        merged[row["slug"]] = _city_guide(row, builtins.get(row["slug"]))
     return sorted(merged.values(), key=lambda g: (g["sort_order"], g["title"].lower()))
 
 
@@ -300,7 +300,7 @@ def read_feedback(_: dict = Depends(require_permission("settings.manage"))):
         rows = conn.execute(
             "SELECT kind, subject, hits FROM core_help_feedback ORDER BY hits DESC, subject LIMIT 200"
         ).fetchall()
-    return [{"kind": r[0], "subject": r[1], "hits": r[2]} for r in rows]
+    return [{"kind": r["kind"], "subject": r["subject"], "hits": r["hits"]} for r in rows]
 
 
 @router.get("")
@@ -414,4 +414,4 @@ def delete_doc(
             raise HTTPException(status_code=400, detail="Built-in guides cannot be deleted. Unpublish it instead.")
         raise HTTPException(status_code=404, detail="Documentation page not found")
     action = ("doc.revert", "Reverted doc") if slug in builtin_guides() else ("doc.delete", "Deleted doc")
-    record_audit(user["username"], action[0], "help_doc", slug, f"{action[1]} '{row[0]}'")
+    record_audit(user["username"], action[0], "help_doc", slug, f"{action[1]} '{row['title']}'")

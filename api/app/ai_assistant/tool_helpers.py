@@ -228,7 +228,7 @@ def find_cms_record(conn, table: str, rec_id, title_match: str, *, has_slug: boo
         (match,),
     ).fetchall()
     if len(rows) > 1:
-        ids = ", ".join(str(r[0]) for r in rows)
+        ids = ", ".join(str(r["id"]) for r in rows)
         raise HTTPException(status_code=409, detail=f"Several records are titled '{match}' (IDs {ids}). Use the ID.")
     if rows:
         return rows[0]

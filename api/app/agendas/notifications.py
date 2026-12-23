@@ -31,7 +31,9 @@ def council_proposal_items(cur) -> list[dict]:
         LIMIT 20
         """
     )
-    for sid, stitle, sub_user, target_date, created_at in cur.fetchall():
+    for r in cur.fetchall():
+        sid, stitle, sub_user = r["id"], r["title"], r["submitted_username"]
+        target_date, created_at = r["target_date"], r["created_at"]
         date_txt = f" · target {target_date}" if target_date else ""
         items.append({
             "key": f"agenda-proposal-{sid}",
@@ -51,7 +53,7 @@ def public_comment_items(cur) -> list[dict]:
     items: list[dict] = []
     cur.execute(
         """
-        SELECT c.id, c.agenda_id, a.title, c.author_name, c.body, c.created_at
+        SELECT c.id, c.agenda_id, a.title AS agenda_title, c.author_name, c.body, c.created_at
         FROM agenda_public_comments c
         JOIN agendas a ON a.id = c.agenda_id
         WHERE c.created_at > now() - interval '14 days'
@@ -59,7 +61,9 @@ def public_comment_items(cur) -> list[dict]:
         LIMIT 20
         """
     )
-    for cid, aid, atitle, author, body, created_at in cur.fetchall():
+    for r in cur.fetchall():
+        cid, aid, atitle = r["id"], r["agenda_id"], r["agenda_title"]
+        author, body, created_at = r["author_name"], r["body"], r["created_at"]
         items.append({
             "key": f"agenda-comment-{cid}",
             "category": "agendas",
@@ -78,7 +82,7 @@ def speaker_items(cur) -> list[dict]:
     items: list[dict] = []
     cur.execute(
         """
-        SELECT s.id, s.agenda_id, a.title, s.speaker_name, s.stance, s.topic_note, s.created_at
+        SELECT s.id, s.agenda_id, a.title AS agenda_title, s.speaker_name, s.stance, s.topic_note, s.created_at
         FROM agenda_speakers s
         JOIN agendas a ON a.id = s.agenda_id
         WHERE s.status = 'waiting'
@@ -86,7 +90,9 @@ def speaker_items(cur) -> list[dict]:
         LIMIT 20
         """
     )
-    for sid, aid, atitle, sname, stance, topic, created_at in cur.fetchall():
+    for r in cur.fetchall():
+        sid, aid, atitle, sname = r["id"], r["agenda_id"], r["agenda_title"], r["speaker_name"]
+        stance, topic, created_at = r["stance"], r["topic_note"], r["created_at"]
         items.append({
             "key": f"agenda-speaker-{sid}",
             "category": "agendas",

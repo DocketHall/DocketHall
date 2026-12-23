@@ -20,6 +20,7 @@ import json
 import logging
 from psycopg import sql
 
+from ..rows import Row
 from ..registry import is_feature_enabled
 from .tool_helpers import extract_document_text, extract_search_terms, read_storage_object_limited
 from ..untrusted_text import wrap_untrusted
@@ -32,11 +33,13 @@ from .agenda_tools import check_agenda_mutable
 logger = logging.getLogger(__name__)
 
 
-def _extract_permit_docs_from_storage(canonical_pnum: str, doc_rows: list[tuple]) -> tuple[dict, None]:
+def _extract_permit_docs_from_storage(canonical_pnum: str, doc_rows: list[Row]) -> tuple[dict, None]:
     bucket = agendas.document_bucket()
     client = storage.get_storage_client()
     extracted: list[dict] = []
-    for did, fname_doc, dcat, ctype, obj_key, is_sup in doc_rows:
+    for r in doc_rows:
+        did, fname_doc, dcat = r["id"], r["filename"], r["doc_category"]
+        ctype, obj_key, is_sup = r["content_type"], r["object_key"], r["is_superseded"]
         try:
             obj = client.get_object(bucket, obj_key)
             try:
@@ -73,7 +76,7 @@ def read_permit_document_tool(args: dict) -> tuple[dict, None]:
         ).fetchone()
         if not prow:
             return ({"ok": False, "error": f"Permit '{pnum}' not found"}, None)
-        permit_id, canonical_pnum = prow[0], prow[1]
+        permit_id, canonical_pnum = prow["id"], prow["permit_number"]
         if doc_id is not None:
             doc_rows = conn.execute(
                 "SELECT id, filename, doc_category, content_type, object_key, is_superseded "
@@ -104,7 +107,7 @@ def _list_permits(call: ToolCall) -> ToolResult:
         (q, like, like, like, st_f, st_f),
     ).fetchall()
     return (
-        {"ok": True, "permits": [{"permit_number": r[0], "type": r[1], "use": r[2], "address": wrap_untrusted(r[3]), "status": r[4], "fee": r[5]} for r in rows]},
+        {"ok": True, "permits": [{"permit_number": r["permit_number"], "type": r["permit_type_name"], "use": r["permit_use_name"], "address": wrap_untrusted(r["property_address"]), "status": r["status"], "fee": r["fee_amount"]} for r in rows]},
         None,
     )
 
@@ -124,38 +127,38 @@ def _get_permit_details(call: ToolCall) -> ToolResult:
     docs = conn.execute(
         "SELECT id, filename, doc_category, content_type, size_bytes, is_superseded, revision_round "
         "FROM permit_documents WHERE permit_id = %s ORDER BY id ASC",
-        (row[0],),
+        (row["id"],),
     ).fetchall()
     return (
         {
             "ok": True,
             "permit": {
-                "permit_number": row[1],
-                "type": row[2],
-                "use": row[3],
-                "applicant_name": wrap_untrusted(row[4]),
-                "applicant_email": row[5],
-                "applicant_phone": wrap_untrusted(row[6]),
-                "owner_name": wrap_untrusted(row[7]),
-                "property_address": wrap_untrusted(row[8]),
-                "parcel_id": wrap_untrusted(row[9]),
-                "project_description": wrap_untrusted(row[10]),
-                "estimated_value": wrap_untrusted(row[11]),
-                "status": row[12],
-                "fee_amount": row[13],
-                "payment_status": row[14],
-                "review_notes": row[15],
-                "custom_data": wrap_untrusted(json.dumps(row[16] or {})),
-                "planning_data": wrap_untrusted(json.dumps(row[17] or {})),
+                "permit_number": row["permit_number"],
+                "type": row["permit_type_name"],
+                "use": row["permit_use_name"],
+                "applicant_name": wrap_untrusted(row["applicant_name"]),
+                "applicant_email": row["applicant_email"],
+                "applicant_phone": wrap_untrusted(row["applicant_phone"]),
+                "owner_name": wrap_untrusted(row["owner_name"]),
+                "property_address": wrap_untrusted(row["property_address"]),
+                "parcel_id": wrap_untrusted(row["parcel_id"]),
+                "project_description": wrap_untrusted(row["project_description"]),
+                "estimated_value": wrap_untrusted(row["estimated_value"]),
+                "status": row["status"],
+                "fee_amount": row["fee_amount"],
+                "payment_status": row["payment_status"],
+                "review_notes": row["review_notes"],
+                "custom_data": wrap_untrusted(json.dumps(row["custom_data"] or {})),
+                "planning_data": wrap_untrusted(json.dumps(row["planning_data"] or {})),
                 "documents": [
                     {
-                        "id": d[0],
-                        "filename": wrap_untrusted(d[1]),
-                        "doc_type": d[2],
-                        "content_type": d[3],
-                        "size_bytes": d[4],
-                        "is_superseded": bool(d[5]),
-                        "revision_round": d[6] if d[6] is not None else 1,
+                        "id": d["id"],
+                        "filename": wrap_untrusted(d["filename"]),
+                        "doc_type": d["doc_category"],
+                        "content_type": d["content_type"],
+                        "size_bytes": d["size_bytes"],
+                        "is_superseded": bool(d["is_superseded"]),
+                        "revision_round": d["revision_round"] if d["revision_round"] is not None else 1,
                     }
                     for d in docs
                 ],
@@ -180,7 +183,7 @@ def _list_inspections(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "inspections": [
-                {"id": r[7], "permit_number": r[0], "property_address": wrap_untrusted(r[1]), "inspection_type": wrap_untrusted(r[2]), "scheduled_date": r[3], "inspector": r[4], "result": r[5], "notes": wrap_untrusted((r[6] or "")[:200])}
+                {"id": r["id"], "permit_number": r["permit_number"], "property_address": wrap_untrusted(r["property_address"]), "inspection_type": wrap_untrusted(r["inspection_type"]), "scheduled_date": r["scheduled_date"], "inspector": r["inspector"], "result": r["result"], "notes": wrap_untrusted((r["notes"] or "")[:200])}
                 for r in rows
             ],
         },
@@ -204,7 +207,7 @@ def _list_contractor_licenses(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "contractors": [
-                {"license_number": r[0], "business_name": wrap_untrusted(r[1]), "license_type": wrap_untrusted(r[2]), "contact_name": wrap_untrusted(r[3]), "email": r[4], "phone": wrap_untrusted(r[5]), "expires_at": r[6].isoformat() if r[6] else None, "status": r[7]}
+                {"license_number": r["license_number"], "business_name": wrap_untrusted(r["business_name"]), "license_type": wrap_untrusted(r["license_type"]), "contact_name": wrap_untrusted(r["contact_name"]), "email": r["email"], "phone": wrap_untrusted(r["phone"]), "expires_at": r["license_expires_at"].isoformat() if r["license_expires_at"] else None, "status": r["status"]}
                 for r in rows
             ],
         },
@@ -250,21 +253,21 @@ def _list_compliance_programs(call: ToolCall) -> ToolResult:
             "ok": True,
             "compliance_programs": [
                 {
-                    "id": r[0],
-                    "program_type": r[1],
-                    "property_address": r[2],
-                    "parcel_id": r[3],
-                    "unit_count": r[4],
-                    "owner_name": r[5],
-                    "local_agent_name": r[6],
-                    "cycle_months": r[7],
-                    "last_inspected_date": r[8].isoformat() if r[8] else None,
-                    "next_inspection_date": r[9].isoformat() if r[9] else None,
-                    "last_result": r[10],
-                    "inspector": r[11],
-                    "certificate_number": r[12],
-                    "status": r[13],
-                    "notes": (r[14] or "")[:300],
+                    "id": r["id"],
+                    "program_type": r["program_type"],
+                    "property_address": r["property_address"],
+                    "parcel_id": r["parcel_id"],
+                    "unit_count": r["unit_count"],
+                    "owner_name": r["owner_name"],
+                    "local_agent_name": r["local_agent_name"],
+                    "cycle_months": r["cycle_months"],
+                    "last_inspected_date": r["last_inspected_date"].isoformat() if r["last_inspected_date"] else None,
+                    "next_inspection_date": r["next_inspection_date"].isoformat() if r["next_inspection_date"] else None,
+                    "last_result": r["last_result"],
+                    "inspector": r["inspector"],
+                    "certificate_number": r["certificate_number"],
+                    "status": r["status"],
+                    "notes": (r["notes"] or "")[:300],
                 }
                 for r in rows
             ],
@@ -288,15 +291,15 @@ def _push_permit_to_agenda(call: ToolCall) -> ToolResult:
     if err:
         return {"ok": False, "error": err}, None
     next_pos = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s", (ag_id,)).fetchone()[0]
-    title = f"{pnum}: {p[1]} — {p[2]}"
-    desc = f"Applicant: {p[3] or 'N/A'}\nProperty: {p[2] or 'N/A'}"
+    title = f"{pnum}: {p['permit_type_name']} — {p['property_address']}"
+    desc = f"Applicant: {p['applicant_name'] or 'N/A'}\nProperty: {p['property_address'] or 'N/A'}"
     it = conn.execute(
         "INSERT INTO agenda_items (agenda_id, position, section, title, description) VALUES (%s, %s, %s, %s, %s) RETURNING id",
         (ag_id, next_pos, sec, title, desc),
     ).fetchone()
     helpers.touch_agenda(conn, ag_id)
     return (
-        {"ok": True, "item_id": it[0], "agenda_id": ag_id, "permit_number": pnum},
+        {"ok": True, "item_id": it["id"], "agenda_id": ag_id, "permit_number": pnum},
         {"tool": name, "summary": f"Pushed {pnum} onto agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
     )
 
@@ -317,7 +320,7 @@ def _list_parcels(call: ToolCall) -> ToolResult:
             (lim,),
         ).fetchall()
     return (
-        {"ok": True, "parcels": [{"id": r[0], "parcel_id": r[1], "address": r[2], "owner_name": r[3], "zoning_district": r[4]} for r in rows]},
+        {"ok": True, "parcels": [{"id": r["id"], "parcel_id": r["parcel_id"], "address": r["address"], "owner_name": r["owner_name"], "zoning_district": r["zoning_district"]} for r in rows]},
         None,
     )
 

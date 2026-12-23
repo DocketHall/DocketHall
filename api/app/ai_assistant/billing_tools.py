@@ -58,7 +58,7 @@ def _create_utility_bill(call: ToolCall) -> ToolResult:
         "VALUES (%s, 'utility', %s, %s, %s, %s, %s, %s, %s) RETURNING id",
         (temp_ref, acct, pname, addr, desc, amt, due, username),
     ).fetchone()
-    bid = row[0]
+    bid = row["id"]
     ref = f"UTL-{year}-{bid:04d}-{secrets.token_hex(4).upper()}"
     conn.execute("UPDATE municipal_bills SET reference_number = %s WHERE id = %s", (ref, bid))
     if acct:
@@ -96,7 +96,7 @@ def _create_citation(call: ToolCall) -> ToolResult:
         "VALUES (%s, 'citation', %s, %s, %s, %s, %s, %s) RETURNING id",
         (temp_ref, pname, addr, desc, amt, due, username),
     ).fetchone()
-    cid = row[0]
+    cid = row["id"]
     ref = f"CIT-{year}-{cid:04d}-{secrets.token_hex(4).upper()}"
     conn.execute("UPDATE municipal_bills SET reference_number = %s WHERE id = %s", (ref, cid))
     return (
@@ -121,7 +121,7 @@ def _list_utility_bills(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "utility_bills": [
-                {"reference_number": r[0], "account_number": r[1], "payer_name": wrap_untrusted(r[2]), "service_address": wrap_untrusted(r[3]), "amount_due": r[4], "due_date": r[5], "payment_status": r[6]}
+                {"reference_number": r["reference_number"], "account_number": r["account_number"], "payer_name": wrap_untrusted(r["payer_name"]), "service_address": wrap_untrusted(r["service_address"]), "amount_due": r["amount_due"], "due_date": r["due_date"], "payment_status": r["payment_status"]}
                 for r in rows
             ],
         },
@@ -145,7 +145,7 @@ def _list_citations(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "citations": [
-                {"reference_number": r[0], "payer_name": wrap_untrusted(r[1]), "service_address": wrap_untrusted(r[2]), "description": wrap_untrusted((r[3] or "")[:200]), "amount_due": r[4], "due_date": r[5], "payment_status": r[6]}
+                {"reference_number": r["reference_number"], "payer_name": wrap_untrusted(r["payer_name"]), "service_address": wrap_untrusted(r["service_address"]), "description": wrap_untrusted((r["description"] or "")[:200]), "amount_due": r["amount_due"], "due_date": r["due_date"], "payment_status": r["payment_status"]}
                 for r in rows
             ],
         },
@@ -189,7 +189,7 @@ def _record_bill_payment(call: ToolCall) -> ToolResult:
     ).fetchone()
     if not existing:
         return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
-    refusal = _bill_payment_refusal(user, existing[1], ref)
+    refusal = _bill_payment_refusal(user, existing["bill_type"], ref)
     if refusal:
         return {"ok": False, "error": refusal}, None
     pay_cents = _payment_cents(args["amount_paid"])
@@ -203,15 +203,15 @@ def _record_bill_payment(call: ToolCall) -> ToolResult:
     pref = str(args.get("payment_ref") or "").strip()
     notes = str(args.get("notes") or "").strip()
     try:
-        row = apply_bill_payment(conn, existing[0], pay_cents, method, pref, username, notes=notes)
+        row = apply_bill_payment(conn, existing["id"], pay_cents, method, pref, username, notes=notes)
     except HTTPException as exc:
         return {"ok": False, "error": str(exc.detail)}, None
     if not row:
         return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
-    route = f"/app/{bill_ledger_route(row[2])}"
+    route = f"/app/{bill_ledger_route(row["bill_type"])}"
     return (
-        {"ok": True, "bill_id": row[0], "reference_number": row[1], "payment_status": row[10], "amount_paid": row[19]},
-        {"tool": name, "summary": f"Recorded ${amt} payment on {row[1]} ({row[4]})", "route": route},
+        {"ok": True, "bill_id": row["id"], "reference_number": row["reference_number"], "payment_status": row["payment_status"], "amount_paid": row["amount_paid"]},
+        {"tool": name, "summary": f"Recorded ${amt} payment on {row['reference_number']} ({row['payer_name']})", "route": route},
     )
 
 

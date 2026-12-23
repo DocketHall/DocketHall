@@ -112,7 +112,7 @@ def submit_public_comment(
             ).fetchone()
             if not ok:
                 raise HTTPException(status_code=400, detail="Invalid agenda item selected")
-            item_title = ok[0] or ""
+            item_title = ok["title"] or ""
         row = conn.execute(
             "INSERT INTO agenda_public_comments "
             "(agenda_id, agenda_item_id, author_user_id, author_name, author_email, author_address, body) "
@@ -137,14 +137,14 @@ def submit_public_comment(
                 request=request,
                 conn=conn,
             )
-    record_audit(user["username"], "agenda.public_comment_submitted", "agendas", agenda_id, f"Submitted public comment #{row[0]}")
+    record_audit(user["username"], "agenda.public_comment_submitted", "agendas", agenda_id, f"Submitted public comment #{row['id']}")
     return {
-        "id": row[0],
+        "id": row["id"],
         "agenda_item_id": body.agenda_item_id,
         "item_title": item_title,
         "author_name": author_name,
         "body": comment_text,
-        "created_at": row[1].isoformat() if row[1] else None,
+        "created_at": row["created_at"].isoformat() if row["created_at"] else None,
         "status": "approved",
     }
 
@@ -163,17 +163,17 @@ def list_agenda_comments_staff(agenda_id: int, _: dict = Depends(get_staff_user)
         ).fetchall()
     return [
         {
-            "id": r[0],
-            "agenda_item_id": r[1],
-            "item_position": r[2],
-            "item_title": r[3] or "",
-            "author_name": r[4],
-            "author_email": r[5],
-            "author_address": r[6],
-            "body": r[7],
-            "status": r[8],
-            "created_at": r[9].isoformat() if r[9] else None,
-            "author_username": r[10] or "",
+            "id": r["id"],
+            "agenda_item_id": r["agenda_item_id"],
+            "item_position": r["position"],
+            "item_title": r["title"] or "",
+            "author_name": r["author_name"],
+            "author_email": r["author_email"],
+            "author_address": r["author_address"],
+            "body": r["body"],
+            "status": r["status"],
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+            "author_username": r["username"] or "",
         }
         for r in rows
     ]

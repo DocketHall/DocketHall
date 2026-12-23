@@ -71,12 +71,12 @@ def _list_notices(call: ToolCall) -> ToolResult:
             "ok": True,
             "notices": [
                 {
-                    "id": r[0],
-                    "title": r[1],
-                    "category": r[2],
-                    "summary": r[3],
-                    "is_published": r[4],
-                    "publish_at": r[5].isoformat() if r[5] else None,
+                    "id": r["id"],
+                    "title": r["title"],
+                    "category": r["category"],
+                    "summary": r["summary"],
+                    "is_published": r["is_published"],
+                    "publish_at": r["publish_at"].isoformat() if r["publish_at"] else None,
                 }
                 for r in rows
             ],
@@ -120,12 +120,12 @@ def _list_blog_posts(call: ToolCall) -> ToolResult:
             "ok": True,
             "posts": [
                 {
-                    "id": r[0],
-                    "slug": r[1],
-                    "title": r[2],
-                    "summary": r[3],
-                    "is_published": r[4],
-                    "publish_at": r[5].isoformat() if r[5] else None,
+                    "id": r["id"],
+                    "slug": r["slug"],
+                    "title": r["title"],
+                    "summary": r["lead_in"],
+                    "is_published": r["is_published"],
+                    "publish_at": r["publish_at"].isoformat() if r["publish_at"] else None,
                 }
                 for r in rows
             ],
@@ -224,10 +224,10 @@ def _search_portal_info(call: ToolCall) -> ToolResult:
                 "blog": "/blog",
                 "gallery": "/gallery",
             },
-            "pages": [{"slug": r[0], "title": r[1], "url": f"/pages/{r[0]}", "summary": r[2], "body": (r[3] or "")[:1500]} for r in pages],
-            "faqs": [{"question": r[0], "answer": (r[1] or "")[:1000], "url": "/directory"} for r in faqs],
-            "notices": [{"id": r[0], "title": r[1], "url": f"/notices/{r[0]}", "summary": r[2], "body": (r[3] or "")[:1000]} for r in notices],
-            "blog_posts": [{"slug": r[0], "title": r[1], "url": f"/blog/{r[0]}", "lead_in": r[2], "body": (r[3] or "")[:1000]} for r in posts],
+            "pages": [{"slug": r["slug"], "title": r["title"], "url": f"/pages/{r['slug']}", "summary": r["summary"], "body": (r["body"] or "")[:1500]} for r in pages],
+            "faqs": [{"question": r["question"], "answer": (r["answer"] or "")[:1000], "url": "/directory"} for r in faqs],
+            "notices": [{"id": r["id"], "title": r["title"], "url": f"/notices/{r['id']}", "summary": r["summary"], "body": (r["body"] or "")[:1000]} for r in notices],
+            "blog_posts": [{"slug": r["slug"], "title": r["title"], "url": f"/blog/{r['slug']}", "lead_in": r["lead_in"], "body": (r["body"] or "")[:1000]} for r in posts],
         },
         None,
     )
@@ -254,7 +254,7 @@ def _create_directory_entry(call: ToolCall) -> ToolResult:
         "is_public": bool(args.get("is_public")),
     })
     return (
-        {"ok": True, "entry_id": row[0], "name": entry_name},
+        {"ok": True, "entry_id": row["id"], "name": entry_name},
         {"tool": name, "summary": f"Added directory contact: {entry_name}", "route": "/app/directory-manage"},
     )
 
@@ -266,7 +266,7 @@ def _create_faq(call: ToolCall) -> ToolResult:
     cat = str(args.get("category") or "General").strip()
     row = insert_faq(conn, {"question": q, "answer": a, "category": cat, "is_public": bool(args.get("is_public"))})
     return (
-        {"ok": True, "faq_id": row[0], "question": q},
+        {"ok": True, "faq_id": row["id"], "question": q},
         {"tool": name, "summary": f"Added FAQ: {q[:60]}", "route": "/app/directory-manage"},
     )
 
@@ -284,7 +284,7 @@ def _create_page(call: ToolCall) -> ToolResult:
     ).fetchone()
     if existing:
         return (
-            {"ok": False, "error": f"A page titled '{title}' already exists (page_id={existing[0]}, slug={existing[2]}). Use update_page to modify or publish/unpublish it."},
+            {"ok": False, "error": f"A page titled '{title}' already exists (page_id={existing['id']}, slug={existing['slug']}). Use update_page to modify or publish/unpublish it."},
             None,
         )
     row = conn.execute(
@@ -293,7 +293,7 @@ def _create_page(call: ToolCall) -> ToolResult:
         (slug, title, summary, body_txt, is_pub, username),
     ).fetchone()
     return (
-        {"ok": True, "page_id": row[0], "slug": row[1], "title": title, "is_public": is_pub},
+        {"ok": True, "page_id": row["id"], "slug": row["slug"], "title": title, "is_public": is_pub},
         {"tool": name, "summary": f"Created page: {title}", "route": "/app/pages-manage"},
     )
 
@@ -321,12 +321,12 @@ def _list_pages(call: ToolCall) -> ToolResult:
             "ok": True,
             "pages": [
                 {
-                    "id": r[0],
-                    "slug": r[1],
-                    "title": r[2],
-                    "summary": r[3],
-                    "is_public": r[4],
-                    "updated_at": r[5].isoformat() if r[5] else None,
+                    "id": r["id"],
+                    "slug": r["slug"],
+                    "title": r["title"],
+                    "summary": r["summary"],
+                    "is_public": r["is_public"],
+                    "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
                 }
                 for r in rows
             ],
@@ -340,7 +340,7 @@ def _update_page(call: ToolCall) -> ToolResult:
     target = find_cms_record(conn, "city_pages", args.get("page_id"), str(args.get("title_match") or args.get("title") or ""), has_slug=True)
     if not target:
         return ({"ok": False, "error": "Page not found. Use list_pages to find the page ID or exact title."}, None)
-    pg_id, _ = target
+    pg_id = target["id"]
     sets: list[sql.Composable] = [sql.SQL("updated_by = %s"), sql.SQL("updated_at = now()")]
     params_p: list = [username]
     if args.get("title"):
@@ -363,8 +363,8 @@ def _update_page(call: ToolCall) -> ToolResult:
         tuple(params_p),
     ).fetchone()
     return (
-        {"ok": True, "page_id": row[0], "slug": row[1], "title": row[2], "is_public": row[3]},
-        {"tool": name, "summary": f"Updated page '{row[2]}' ({'published' if row[3] else 'draft'})", "route": "/app/pages-manage"},
+        {"ok": True, "page_id": row["id"], "slug": row["slug"], "title": row["title"], "is_public": row["is_public"]},
+        {"tool": name, "summary": f"Updated page '{row['title']}' ({'published' if row['is_public'] else 'draft'})", "route": "/app/pages-manage"},
     )
 
 
@@ -384,7 +384,7 @@ def _search_directory(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "contacts": [
-                {"id": r[7], "name": r[0], "title_role": r[1], "department": r[2], "email": r[3], "phone": r[4], "office_hours": r[5], "is_elected": r[6]}
+                {"id": r["id"], "name": r["name"], "title_role": r["title_role"], "department": r["department"], "email": r["email"], "phone": r["phone"], "office_hours": r["office_hours"], "is_elected": r["is_elected"]}
                 for r in rows
             ],
         },
@@ -408,18 +408,18 @@ def _list_forms(call: ToolCall) -> ToolResult:
     forms_out = []
     for r in rows:
         item = {
-            "id": r[0],
-            "slug": r[1],
-            "title": r[2],
-            "kind": r[3],
-            "description": (r[4] or "")[:500],
-            "fields": list(r[5]) if isinstance(r[5], list) else [],
-            "allow_anonymous": bool(r[6]),
-            "closes_at": r[7].isoformat() if r[7] else None,
-            "is_public": bool(r[8]),
+            "id": r["id"],
+            "slug": r["slug"],
+            "title": r["title"],
+            "kind": r["form_kind"],
+            "description": (r["description"] or "")[:500],
+            "fields": list(r["fields"]) if isinstance(r["fields"], list) else [],
+            "allow_anonymous": bool(r["allow_anonymous"]),
+            "closes_at": r["closes_at"].isoformat() if r["closes_at"] else None,
+            "is_public": bool(r["is_public"]),
         }
         if is_mgr:
-            item["forward_emails"] = r[9] or ""
+            item["forward_emails"] = r["forward_emails"] or ""
         forms_out.append(item)
     return (
         {"ok": True, "forms": forms_out},
@@ -465,10 +465,10 @@ def _update_directory_entry(call: ToolCall) -> ToolResult:
     ).fetchone()
     if not row:
         return {"ok": False, "error": "Directory contact not found"}, None
-    audit.record_audit(username, "directory.updated", "city_directory_entries", row[0], f"Updated directory contact '{row[1]}' via AI assistant", conn=conn)
+    audit.record_audit(username, "directory.updated", "city_directory_entries", row["id"], f"Updated directory contact '{row['name']}' via AI assistant", conn=conn)
     return (
-        {"ok": True, "entry_id": row[0], "name": row[1]},
-        {"tool": name, "summary": f"Updated directory contact '{row[1]}'", "route": "/app/directory-manage"},
+        {"ok": True, "entry_id": row["id"], "name": row["name"]},
+        {"tool": name, "summary": f"Updated directory contact '{row['name']}'", "route": "/app/directory-manage"},
     )
 
 
@@ -494,7 +494,7 @@ def _list_faqs(call: ToolCall) -> ToolResult:
             (lim,),
         ).fetchall()
     return (
-        {"ok": True, "faqs": [{"id": r[0], "question": r[1], "answer": r[2], "category": r[3], "is_public": r[4]} for r in rows]},
+        {"ok": True, "faqs": [{"id": r["id"], "question": r["question"], "answer": r["answer"], "category": r["category"], "is_public": r["is_public"]} for r in rows]},
         None,
     )
 
@@ -520,10 +520,10 @@ def _update_faq(call: ToolCall) -> ToolResult:
     ).fetchone()
     if not row:
         return {"ok": False, "error": f"FAQ #{fid} not found"}, None
-    audit.record_audit(username, "faq.updated", "city_faqs", row[0], f"Updated FAQ #{row[0]} via AI assistant", conn=conn)
+    audit.record_audit(username, "faq.updated", "city_faqs", row["id"], f"Updated FAQ #{row['id']} via AI assistant", conn=conn)
     return (
-        {"ok": True, "faq_id": row[0], "question": row[1]},
-        {"tool": name, "summary": f"Updated FAQ #{row[0]}", "route": "/app/directory-manage"},
+        {"ok": True, "faq_id": row["id"], "question": row["question"]},
+        {"tool": name, "summary": f"Updated FAQ #{row['id']}", "route": "/app/directory-manage"},
     )
 
 
@@ -536,7 +536,7 @@ def _list_form_submissions(call: ToolCall) -> ToolResult:
         (fid, lim),
     ).fetchall()
     return (
-        {"ok": True, "submissions": [{"id": r[0], "submitter_name": wrap_untrusted(r[1]), "submitter_email": wrap_untrusted(r[2]), "responses": wrap_untrusted(json.dumps(r[3])) if r[3] is not None else "", "status": r[4], "created_at": r[5].isoformat() if r[5] else None} for r in rows]},
+        {"ok": True, "submissions": [{"id": r["id"], "submitter_name": wrap_untrusted(r["submitter_name"]), "submitter_email": wrap_untrusted(r["submitter_email"]), "responses": wrap_untrusted(json.dumps(r["responses"])) if r["responses"] is not None else "", "status": r["status"], "created_at": r["created_at"].isoformat() if r["created_at"] else None} for r in rows]},
         None,
     )
 
@@ -595,10 +595,10 @@ def _update_form(call: ToolCall) -> ToolResult:
     ).fetchone()
     if not row:
         return {"ok": False, "error": "Form not found"}, None
-    audit.record_audit(username, "form.updated", "city_forms", row[0], f"Updated form '{row[2]}' via AI assistant", conn=conn)
+    audit.record_audit(username, "form.updated", "city_forms", row["id"], f"Updated form '{row['title']}' via AI assistant", conn=conn)
     return (
-        {"ok": True, "form_id": row[0], "slug": row[1], "title": row[2]},
-        {"tool": name, "summary": f"Updated form '{row[2]}' (#{row[0]})", "route": "/app/forms-manage"},
+        {"ok": True, "form_id": row["id"], "slug": row["slug"], "title": row["title"]},
+        {"tool": name, "summary": f"Updated form '{row['title']}' (#{row['id']})", "route": "/app/forms-manage"},
     )
 
 

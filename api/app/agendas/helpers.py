@@ -91,7 +91,7 @@ def final_category_names(conn) -> list[str]:
     row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()
     return [
         c["name"]
-        for c in (row[0] if row and isinstance(row[0], list) else [])
+        for c in (row["categories"] if row and isinstance(row["categories"], list) else [])
         if isinstance(c, dict) and (c.get("warn_on_leave") or c.get("is_final")) and c.get("name")
     ]
 
@@ -109,15 +109,15 @@ def require_agenda_not_finalized(
     ).fetchone()
     if not ag:
         raise HTTPException(status_code=404, detail=not_found_detail)
-    ag_status = str(ag[0] or "")
-    if ag[1] is not None or ag_status.lower().startswith("finalized") or ag_status in final_category_names(conn):
+    ag_status = str(ag["status"] or "")
+    if ag["finalized_at"] is not None or ag_status.lower().startswith("finalized") or ag_status in final_category_names(conn):
         raise HTTPException(status_code=400, detail=conflict_detail)
 
 
 def require_minutes_editable(conn, agenda_id: int, user: dict) -> None:
     """Raise 403 if the agenda's minutes are approved and the user is not an administrator."""
     row = conn.execute("SELECT minutes_status FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
-    if row and row[0] == "approved" and user.get("role") != "admin":
+    if row and row["minutes_status"] == "approved" and user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
 
 
@@ -141,7 +141,7 @@ def clear_item_minutes(conn, item_id: int) -> str:
         for label, value in zip(("Action", "Vote", "Motion", "Second", "Notes"), row[:5], strict=True)
         if value
     ]
-    roll_call = row[5] if isinstance(row[5], list) else []
+    roll_call = row["minutes_roll_call"] if isinstance(row["minutes_roll_call"], list) else []
     if roll_call:
         parts.append("Roll call: " + ", ".join(f"{e.get('member')} {e.get('vote')}" for e in roll_call))
     return "Recorded outcome cleared on move. " + "; ".join(parts) if parts else ""
@@ -187,7 +187,7 @@ def require_image_descriptions(conn, agenda_id: int) -> None:
         "WHERE i.agenda_id = %s AND LOWER(d.filename) ~ '\\.(png|jpe?g)$' ORDER BY i.position, d.position",
         (agenda_id,),
     ).fetchall()
-    missing = [f"item {pos} \"{title}\"" for pos, title, alt in rows if is_placeholder_alt(alt)]
+    missing = [f"item {r['position']} \"{r['title']}\"" for r in rows if is_placeholder_alt(r["alt_text"])]
     if missing:
         raise HTTPException(
             status_code=400,
@@ -216,7 +216,7 @@ def media_row(conn, agenda_id: int) -> tuple[str, str, str, bool]:
         "SELECT media_url, media_type, media_transcript, media_captions_confirmed FROM agendas WHERE id = %s",
         (agenda_id,),
     ).fetchone()
-    return (row[0] or "", row[1] or "", row[2] or "", bool(row[3])) if row else ("", "", "", False)
+    return (row["media_url"] or "", row["media_type"] or "", row["media_transcript"] or "", bool(row["media_captions_confirmed"])) if row else ("", "", "", False)
 
 
 def require_media_accessibility(conn, agenda_id: int) -> None:
@@ -231,9 +231,9 @@ def renumber_items(conn, agenda_id: int) -> None:
         "SELECT id FROM agenda_items WHERE agenda_id = %s ORDER BY position, id",
         (agenda_id,),
     ).fetchall()
-    for idx, (item_id,) in enumerate(rows, start=1):
+    for idx, r in enumerate(rows, start=1):
         conn.execute(
-            "UPDATE agenda_items SET position = %s WHERE id = %s", (idx, item_id)
+            "UPDATE agenda_items SET position = %s WHERE id = %s", (idx, r["id"])
         )
 
 
@@ -266,9 +266,9 @@ def renumber_docs(conn, item_id: int) -> None:
         "SELECT id FROM agenda_documents WHERE agenda_item_id = %s ORDER BY position, id",
         (item_id,),
     ).fetchall()
-    for idx, (doc_id,) in enumerate(rows, start=1):
+    for idx, r in enumerate(rows, start=1):
         conn.execute(
-            "UPDATE agenda_documents SET position = %s WHERE id = %s", (idx, doc_id)
+            "UPDATE agenda_documents SET position = %s WHERE id = %s", (idx, r["id"])
         )
 
 
@@ -332,7 +332,7 @@ def load_agenda(conn, agenda_id: int) -> dict | None:
 
     docs_by_item: dict[int, list[dict]] = {}
     for d in doc_rows:
-        fname_l = d[4].lower()
+        fname_l = d["filename"].lower()
         if fname_l.endswith(".pdf"):
             ext = "PDF"
         elif fname_l.endswith(".docx"):
@@ -349,18 +349,18 @@ def load_agenda(conn, agenda_id: int) -> dict | None:
             ext = "JPG"
         else:
             ext = "TEXT"
-        docs_by_item.setdefault(d[1], []).append({
-            "id": d[0],
-            "position": d[2],
-            "title": d[3],
-            "filename": d[4],
+        docs_by_item.setdefault(d["agenda_item_id"], []).append({
+            "id": d["id"],
+            "position": d["position"],
+            "title": d["title"],
+            "filename": d["filename"],
             "doc_type": ext,
-            "content_type": d[5],
-            "size_bytes": d[6],
-            "sha256": d[7],
-            "created_at": d[8].isoformat() if d[8] else None,
-            "object_key": d[9],
-            "alt_text": d[10],
+            "content_type": d["content_type"],
+            "size_bytes": d["size_bytes"],
+            "sha256": d["sha256"],
+            "created_at": d["created_at"].isoformat() if d["created_at"] else None,
+            "object_key": d["object_key"],
+            "alt_text": d["alt_text"],
         })
 
     log_rows = conn.execute(
@@ -371,66 +371,66 @@ def load_agenda(conn, agenda_id: int) -> dict | None:
 
     items = [
         {
-            "id": it[0],
-            "position": it[1],
-            "title": it[2],
-            "description": it[3],
-            "section": it[4],
-            "presenter": it[5],
-            "recommended_motion": it[6],
-            "fiscal_impact": it[7],
-            "revision_status": it[8],
-            "minutes_action": it[9],
-            "minutes_motion_by": it[10],
-            "minutes_second_by": it[11],
-            "minutes_vote": it[12],
-            "minutes_notes": it[13],
-            "video_timestamp": it[14],
-            "minutes_roll_call": it[15] if isinstance(it[15], list) else [],
-            "ordinance_number": it[16] or "",
-            "documents": docs_by_item.get(it[0], []),
+            "id": it["id"],
+            "position": it["position"],
+            "title": it["title"],
+            "description": it["description"],
+            "section": it["section"],
+            "presenter": it["presenter"],
+            "recommended_motion": it["recommended_motion"],
+            "fiscal_impact": it["fiscal_impact"],
+            "revision_status": it["revision_status"],
+            "minutes_action": it["minutes_action"],
+            "minutes_motion_by": it["minutes_motion_by"],
+            "minutes_second_by": it["minutes_second_by"],
+            "minutes_vote": it["minutes_vote"],
+            "minutes_notes": it["minutes_notes"],
+            "video_timestamp": it["video_timestamp"],
+            "minutes_roll_call": it["minutes_roll_call"] if isinstance(it["minutes_roll_call"], list) else [],
+            "ordinance_number": it["ordinance_number"] or "",
+            "documents": docs_by_item.get(it["id"], []),
         }
         for it in item_rows
     ]
     return {
-        "id": row[0],
-        "title": row[1],
-        "body": row[2],
-        "meeting_date": row[3].isoformat() if row[3] else None,
-        "meeting_time": row[4],
-        "status": row[5],
-        "finalized_at": row[6].isoformat() if row[6] else None,
+        "id": row["id"],
+        "title": row["title"],
+        "body": row["body"],
+        "meeting_date": row["meeting_date"].isoformat() if row["meeting_date"] else None,
+        "meeting_time": row["meeting_time"],
+        "status": row["status"],
+        "finalized_at": row["finalized_at"].isoformat() if row["finalized_at"] else None,
         # The city's date, for printing.
-        "finalized_date": row[6].astimezone(city_timezone(conn)).date().isoformat() if row[6] else "",
-        "created_at": row[7].isoformat() if row[7] else None,
-        "updated_at": row[8].isoformat() if row[8] else None,
-        "minutes_attendance": row[9],
-        "minutes_notes": row[10],
-        "media_url": row[11],
-        "media_type": row[12],
-        "media_transcript": row[21],
-        "media_captions_name": row[22],
-        "media_captions_confirmed": bool(row[23]),
-        "has_transcript": bool(row[23] and row[21]),
-        "has_captions": bool(row[23] and row[22]),
-        "minutes_status": row[13],
-        "amended_at": row[14].isoformat() if row[14] else None,
-        "has_uploaded_packet": bool(row[15]),
-        "uploaded_packet_key": row[15] or "",
-        "uploaded_packet_name": row[16] or "",
-        "has_uploaded_minutes": bool(row[17]),
-        "uploaded_minutes_key": row[17] or "",
-        "uploaded_minutes_name": row[18] or "",
-        "live_item_id": row[19],
-        "live_board_active": bool(row[20]),
+        "finalized_date": row["finalized_at"].astimezone(city_timezone(conn)).date().isoformat() if row["finalized_at"] else "",
+        "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+        "updated_at": row["updated_at"].isoformat() if row["updated_at"] else None,
+        "minutes_attendance": row["minutes_attendance"],
+        "minutes_notes": row["minutes_notes"],
+        "media_url": row["media_url"],
+        "media_type": row["media_type"],
+        "media_transcript": row["media_transcript"],
+        "media_captions_name": row["media_captions_name"],
+        "media_captions_confirmed": bool(row["media_captions_confirmed"]),
+        "has_transcript": bool(row["media_captions_confirmed"] and row["media_transcript"]),
+        "has_captions": bool(row["media_captions_confirmed"] and row["media_captions_name"]),
+        "minutes_status": row["minutes_status"],
+        "amended_at": row["amended_at"].isoformat() if row["amended_at"] else None,
+        "has_uploaded_packet": bool(row["uploaded_packet_key"]),
+        "uploaded_packet_key": row["uploaded_packet_key"] or "",
+        "uploaded_packet_name": row["uploaded_packet_name"] or "",
+        "has_uploaded_minutes": bool(row["uploaded_minutes_key"]),
+        "uploaded_minutes_key": row["uploaded_minutes_key"] or "",
+        "uploaded_minutes_name": row["uploaded_minutes_name"] or "",
+        "live_item_id": row["live_item_id"],
+        "live_board_active": bool(row["live_board_active"]),
         "items": items,
         "activity_log": [
             {
-                "id": lr[0],
-                "action": lr[1],
-                "actor": lr[2],
-                "note": lr[3],
-                "created_at": lr[4].isoformat() if lr[4] else None,
+                "id": lr["id"],
+                "action": lr["action"],
+                "actor": lr["actor_username"],
+                "note": lr["note"],
+                "created_at": lr["created_at"].isoformat() if lr["created_at"] else None,
             }
             for lr in log_rows
         ],
@@ -542,9 +542,9 @@ def load_preferences(conn) -> dict:
             "hero_image_key": "",
             "has_hero_image": False,
         }
-    logo_key = row[8] or ""
-    hero_key = row[38] or ""
-    raw_cats = row[10] if row[10] else DEFAULT_CATEGORIES
+    logo_key = row["city_logo_key"] or ""
+    hero_key = row["hero_image_key"] or ""
+    raw_cats = row["categories"] if row["categories"] else DEFAULT_CATEGORIES
     cats = [
         {"name": str(c.get("name", "")).strip(), "warn_on_leave": bool(c.get("warn_on_leave", False))}
         for c in raw_cats
@@ -552,49 +552,49 @@ def load_preferences(conn) -> dict:
     ]
     if not cats:
         cats = [dict(c) for c in DEFAULT_CATEGORIES]
-    blog_count = max(1, min(20, int(row[33]) if row[33] is not None else 3))
-    blog_style = row[34] if row[34] in ("cards", "full") else "cards"
-    blog_pos = row[35] if row[35] in ("above_services", "below_services") else "below_services"
+    blog_count = max(1, min(20, int(row["home_blog_count"]) if row["home_blog_count"] is not None else 3))
+    blog_style = row["home_blog_style"] if row["home_blog_style"] in ("cards", "full") else "cards"
+    blog_pos = row["home_blog_position"] if row["home_blog_position"] in ("above_services", "below_services") else "below_services"
     return {
-        "include_item_cover_sheets": bool(row[0]),
-        "include_page_numbers": bool(row[1]),
-        "city_title": row[11] or "",
-        "city_name": row[2],
-        "meeting_location": row[3],
-        "meeting_time": row[4],
-        "other_notes": row[5],
-        "footer_disclosures": row[6],
-        "bodies": list(row[7]) if row[7] else list(DEFAULT_BODIES),
-        "sections": list(row[9]) if row[9] is not None else list(DEFAULT_SECTIONS),
+        "include_item_cover_sheets": bool(row["include_item_cover_sheets"]),
+        "include_page_numbers": bool(row["include_page_numbers"]),
+        "city_title": row["city_title"] or "",
+        "city_name": row["city_name"],
+        "meeting_location": row["meeting_location"],
+        "meeting_time": row["meeting_time"],
+        "other_notes": row["other_notes"],
+        "footer_disclosures": row["footer_disclosures"],
+        "bodies": list(row["bodies"]) if row["bodies"] else list(DEFAULT_BODIES),
+        "sections": list(row["sections"]) if row["sections"] is not None else list(DEFAULT_SECTIONS),
         "categories": cats,
-        "posting_notice_hours": int(row[12]) if row[12] is not None else 72,
-        "alert_enabled": bool(row[13]),
-        "alert_level": row[14] or "danger",
-        "alert_title": row[15] or "",
-        "alert_message": row[16] or "",
-        "alert_link_url": row[17] or "",
-        "alert_link_label": row[18] or "",
-        "footer_text": row[19] or "",
-        "footer_important_numbers": row[40] or "",
-        "city_website_url": row[20] or "",
-        "city_website_label": row[21] or "",
-        "theme_primary": row[22] or DEFAULT_THEME_COLORS["theme_primary"],
-        "theme_secondary": row[23] or DEFAULT_THEME_COLORS["theme_secondary"],
-        "theme_tint": row[24] or DEFAULT_THEME_COLORS["theme_tint"],
-        "theme_bg": row[25] or DEFAULT_THEME_COLORS["theme_bg"],
-        "theme_surface": row[26] or DEFAULT_THEME_COLORS["theme_surface"],
-        "theme_header_bg": row[27] or DEFAULT_THEME_COLORS["theme_header_bg"],
-        "theme_footer_bg": row[39] or "",
-        "directory_url": row[28] or "",
-        "directory_label": row[29] or "",
-        "home_heading": row[30] or "",
-        "home_intro_body": row[31] or "",
-        "home_blog_enabled": True if row[32] is None else bool(row[32]),
+        "posting_notice_hours": int(row["posting_notice_hours"]) if row["posting_notice_hours"] is not None else 72,
+        "alert_enabled": bool(row["alert_enabled"]),
+        "alert_level": row["alert_level"] or "danger",
+        "alert_title": row["alert_title"] or "",
+        "alert_message": row["alert_message"] or "",
+        "alert_link_url": row["alert_link_url"] or "",
+        "alert_link_label": row["alert_link_label"] or "",
+        "footer_text": row["footer_text"] or "",
+        "footer_important_numbers": row["footer_important_numbers"] or "",
+        "city_website_url": row["city_website_url"] or "",
+        "city_website_label": row["city_website_label"] or "",
+        "theme_primary": row["theme_primary"] or DEFAULT_THEME_COLORS["theme_primary"],
+        "theme_secondary": row["theme_secondary"] or DEFAULT_THEME_COLORS["theme_secondary"],
+        "theme_tint": row["theme_tint"] or DEFAULT_THEME_COLORS["theme_tint"],
+        "theme_bg": row["theme_bg"] or DEFAULT_THEME_COLORS["theme_bg"],
+        "theme_surface": row["theme_surface"] or DEFAULT_THEME_COLORS["theme_surface"],
+        "theme_header_bg": row["theme_header_bg"] or DEFAULT_THEME_COLORS["theme_header_bg"],
+        "theme_footer_bg": row["theme_footer_bg"] or "",
+        "directory_url": row["directory_url"] or "",
+        "directory_label": row["directory_label"] or "",
+        "home_heading": row["home_heading"] or "",
+        "home_intro_body": row["home_intro_body"] or "",
+        "home_blog_enabled": True if row["home_blog_enabled"] is None else bool(row["home_blog_enabled"]),
         "home_blog_count": blog_count,
         "home_blog_style": blog_style,
         "home_blog_position": blog_pos,
-        "home_blog_heading": row[36] or "",
-        "home_hidden_cards": list(row[37]) if row[37] else [],
+        "home_blog_heading": row["home_blog_heading"] or "",
+        "home_hidden_cards": list(row["home_hidden_cards"]) if row["home_hidden_cards"] else [],
         "city_logo_key": logo_key,
         "has_city_logo": bool(logo_key),
         "hero_image_key": hero_key,

@@ -44,13 +44,13 @@ def _list_complaints(call: ToolCall) -> ToolResult:
             "ok": True,
             "complaints": [
                 {
-                    "complaint_number": r[0],
-                    "property_address": wrap_untrusted(r[1]),
-                    "ordinance_section": wrap_untrusted(r[2]),
-                    "description": wrap_untrusted((r[3] or "")[:300]),
-                    "status": r[4],
-                    "enforcement_stage": r[5],
-                    "date_observed": wrap_untrusted(r[6]),
+                    "complaint_number": r["complaint_number"],
+                    "property_address": wrap_untrusted(r["subject_property_address"]),
+                    "ordinance_section": wrap_untrusted(r["ordinance_section"]),
+                    "description": wrap_untrusted((r["conduct_description"] or "")[:300]),
+                    "status": r["status"],
+                    "enforcement_stage": r["enforcement_stage"],
+                    "date_observed": wrap_untrusted(r["date_observed"]),
                 }
                 for r in rows
             ],
@@ -87,32 +87,32 @@ def _get_complaint_details(call: ToolCall) -> ToolResult:
     docs = conn.execute(
         "SELECT filename, doc_category, title, content_type, size_bytes, is_confidential "
         "FROM complaint_documents WHERE complaint_id = %s ORDER BY id ASC",
-        (row[0],),
+        (row["id"],),
     ).fetchall()
     return (
         {
             "ok": True,
             "complaint": {
-                "complaint_number": row[1],
-                "intake_channel": row[2],
-                "is_anonymous": row[3],
-                "complainant_name": (wrap_untrusted(row[4]) if can_private and not row[3] else "[Redacted]"),
-                "subject_property_address": wrap_untrusted(row[5]),
-                "subject_person_name": wrap_untrusted(row[6]),
-                "ordinance_section": wrap_untrusted(row[7]),
-                "conduct_description": wrap_untrusted(row[8]),
-                "date_observed": wrap_untrusted(row[9]),
-                "status": row[10],
-                "assigned_to": row[11],
-                "investigation_report": row[12],
-                "enforcement_stage": row[13],
-                "nov_required_action": row[14],
-                "nov_compliance_deadline": row[15],
-                "final_resolution": row[16],
+                "complaint_number": row["complaint_number"],
+                "intake_channel": row["intake_channel"],
+                "is_anonymous": row["is_anonymous"],
+                "complainant_name": (wrap_untrusted(row["complainant_name"]) if can_private and not row["is_anonymous"] else "[Redacted]"),
+                "subject_property_address": wrap_untrusted(row["subject_property_address"]),
+                "subject_person_name": wrap_untrusted(row["subject_person_name"]),
+                "ordinance_section": wrap_untrusted(row["ordinance_section"]),
+                "conduct_description": wrap_untrusted(row["conduct_description"]),
+                "date_observed": wrap_untrusted(row["date_observed"]),
+                "status": row["status"],
+                "assigned_to": row["assigned_to"],
+                "investigation_report": row["investigation_report"],
+                "enforcement_stage": row["enforcement_stage"],
+                "nov_required_action": row["nov_required_action"],
+                "nov_compliance_deadline": row["nov_compliance_deadline"],
+                "final_resolution": row["final_resolution"],
                 "documents": [
-                    {"filename": wrap_untrusted(d[0]), "category": d[1], "title": wrap_untrusted(d[2]), "content_type": d[3], "size_bytes": d[4]}
+                    {"filename": wrap_untrusted(d["filename"]), "category": d["doc_category"], "title": wrap_untrusted(d["title"]), "content_type": d["content_type"], "size_bytes": d["size_bytes"]}
                     for d in docs
-                    if can_private or not d[5]
+                    if can_private or not d["is_confidential"]
                 ],
             },
         },
@@ -136,7 +136,7 @@ def _list_work_orders(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "work_orders": [
-                {"work_order_number": r[0], "category": wrap_untrusted(r[1]), "location": wrap_untrusted(r[2]), "description": wrap_untrusted((r[3] or "")[:250]), "priority": r[4], "status": r[5], "assigned_crew": r[6]}
+                {"work_order_number": r["work_order_number"], "category": wrap_untrusted(r["category"]), "location": wrap_untrusted(r["location"]), "description": wrap_untrusted((r["description"] or "")[:250]), "priority": r["priority"], "status": r["status"], "assigned_crew": r["assigned_crew"]}
                 for r in rows
             ],
         },
