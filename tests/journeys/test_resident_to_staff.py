@@ -67,7 +67,7 @@ def test_utility_account_bill_generation_and_pdf(admin_client):
 
 def test_utility_print_mail_api_batch_and_webhook(admin_client, anon_client, monkeypatch):
     """Configure Print & Mail -> import utility batch -> preview -> mail -> webhook delivery update."""
-    from app import utilities as util_mod
+    from app.utilities import mailing as utility_mailing
 
     # 1. Configure Print & Mail integration
     pm_res = admin_client.put(
@@ -144,7 +144,7 @@ def test_utility_print_mail_api_batch_and_webhook(admin_client, anon_client, mon
         sent_calls.append((vendor, to_addr, len(pdf_bytes), pdf_bytes[:5]))
         return "ltr_test_999"
 
-    monkeypatch.setattr(util_mod, "_send_letter_to_print_mail_api", _fake_send)
+    monkeypatch.setattr(utility_mailing, "_send_letter_to_print_mail_api", _fake_send)
     mail_res = admin_client.post(f"/api/utilities/batches/{batch_id}/mail")
     assert mail_res.status_code == 200, mail_res.text
     assert mail_res.json()["sent_count"] == 1

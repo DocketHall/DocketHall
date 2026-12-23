@@ -142,7 +142,7 @@ def test_an_impossible_percentage_is_refused(admin_client, percent):
 
 @pytest.mark.parametrize("percent", [float("nan"), float("inf")])
 def test_a_percentage_must_be_a_real_number(percent):
-    from app.payments.bills import BillingAutomationIn, LateFeeIn
+    from app.payments.late_fees import BillingAutomationIn, LateFeeIn
 
     for form in (LateFeeIn, BillingAutomationIn):
         with pytest.raises(ValidationError):

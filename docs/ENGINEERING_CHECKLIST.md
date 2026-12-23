@@ -138,12 +138,12 @@ Do this before the large refactors, so that finished work stays finished.
 
 ### Files to split or rename
 
-- [ ] `utilities.py` (2,258 lines) into a package: accounts, rates, billing, imports, mailing, tax certification.
+- [x] `utilities.py` (2,258 lines) into a package: accounts, rates, billing, imports, mailing, tax certification.
 - [ ] `auth.py` (1,569) into passwords, sessions, two-factor, platform support and routes.
 - [ ] `permits/helpers.py` (1,664) into fees, contractors, workflow, status changes and notices. "Helpers" says nothing about the contents.
-- [ ] `payments/bills.py` (1,664) into bills, imports, late fees and refunds.
+- [x] `payments/bills.py` (1,664) into bills, imports, late fees and refunds.
 - [ ] `integrations.py` (1,376): separate email sending from provider settings.
-- [ ] Rename `calendar_mod.py`, and move it, `calendar_programs.py` and the `spots_*.py` files into a `calendar` package.
+- [x] Rename `calendar_mod.py`, and move it, `calendar_programs.py` and the `spots_*.py` files into a `calendar` package. Named `city_calendar`, so it cannot be mistaken for the standard library module.
 - [ ] Split files named for two things: `permits/imports_and_contractors.py`, `agendas/packets_and_comments.py`, `permits/fees_and_renewals.py`, `payments/pdf_and_reconciliation.py`, `backup/offsite_and_demo.py`.
 - [ ] Merge `ai_tools_ext/` into `ai_assistant/`, and name tool files for their subject instead of `exec_*`.
 - [x] Move `slugify` out of `blog_utils.py`. 28 modules import that file, so it is no longer about the blog.
@@ -201,9 +201,9 @@ Do this before the large refactors, so that finished work stays finished.
 
 ## Phase 6: Tests
 
-- [ ] Add direct tests for the larger untested files. No test imports these; some may be covered through their parent page: `BlogSecondaryTabs`, `ProgramsPublicSection`, `ComplaintsSecondaryTabs`, `SpeakerSignupSection`, `FoiaRequestsTab`, `ReauthDialog`, `ActionMenu`, `rollCall.js`. **[Check]**
+- [x] Add direct tests for the larger untested files: `BlogSecondaryTabs`, `ProgramsPublicSection`, `ComplaintsSecondaryTabs`, `SpeakerSignupSection`, `FoiaRequestsTab`, `ReauthDialog`, `ActionMenu`, `rollCall.js`. **[Check]**
 - [ ] Put money, permission, tenancy and restore code first when raising coverage.
-- [ ] Add a small set of browser tests for the main money and record paths: pay a permit, pay a bill, register for a program, publish an agenda, restore a backup.
+- [x] Add a small set of browser tests for the main money and record paths: pay a permit, pay a bill, register for a program, publish an agenda, restore a backup. Payments are those staff record; online checkout has no browser test.
 - [x] Remove the waits in tests (19 `time.sleep` calls), or replace them with a wait for the event.
 - [x] Rename tests that carry audit numbers (`..._round15_endpoints`) for what they check, as `tests/README.md` asks.
 - [x] Move backend rules out of `tests/rules/test_frontend.py`. It checks Python star imports and nginx settings.

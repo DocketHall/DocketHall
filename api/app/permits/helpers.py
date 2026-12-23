@@ -206,7 +206,7 @@ def _load_catalog(conn, active_only: bool) -> dict:
         }
         for r in t_rows
     ]
-    from ..spots_core import spot_sold_permit_types
+    from ..city_calendar.spots import spot_sold_permit_types
 
     sold_by_spot = spot_sold_permit_types(conn)
     for t in types:

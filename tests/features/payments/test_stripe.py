@@ -413,7 +413,9 @@ class StripeTests(unittest.TestCase):
         self.assertFalse(_verify_stripe_sig(payload, f"t={ts},v1=0000deadbeef", secret))
 
     def test_bill_and_stripe_and_tenant_models_bounds_and_email_validation(self):
-        from app.payments.bills import BillIn, BillPatchIn, LateFeeIn, RecordPaymentIn, RefundIn
+        from app.payments.bills import BillIn, BillPatchIn, RecordPaymentIn
+        from app.payments.late_fees import LateFeeIn
+        from app.payments.refunds import RefundIn
         from app.payments.stripe_routes import CheckoutIn, StripeConfigIn, VerifySessionIn
         from app.tenancy import TenantCreateIn, TenantUpdateIn
 

@@ -42,7 +42,7 @@ from ..tenancy import get_current_tenant_slug, is_multi_tenant, resolve_active_t
 
 from ..money import parse_fee_cents
 from .schema import _get_external_payment_url, _load_stripe_row
-from ..spots_core import confirm_order, send_confirmation
+from ..city_calendar.spots import confirm_order, send_confirmation
 from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
 from .. import integrations, webhooks
 from .bills import bill_ledger_route

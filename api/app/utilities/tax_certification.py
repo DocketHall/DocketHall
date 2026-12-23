@@ -1,0 +1,269 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Certifying unpaid balances to the county tax roll."""
+
+import io
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import Response
+from psycopg import sql
+
+from ..audit import record_audit
+from ..auth import require_not_demo_mode
+from ..civic_time import city_today
+from ..csv_utils import safe_csv_writer
+from ..db import pool
+from ..pdf_ua import data_table_html, esc, render_pdf_ua
+from .common import _ACCOUNT_COLS, _SETTINGS_COLS, _require_utilities_staff, _row_to_account, _row_to_settings
+
+
+router = APIRouter()
+
+def _load_certified_roll(conn, year: int) -> list[dict]:
+    """Accounts already certified for `year`, with the amounts sent to the county."""
+    rows = conn.execute(
+        "SELECT account_id, account_number, parcel_id, service_address, customer_name, account_status, "
+        "balance_cents, admin_fee_cents, certified_at FROM utility_tax_certifications WHERE tax_year = %s "
+        "ORDER BY parcel_id ASC, service_address ASC, account_number ASC",
+        (year,),
+    ).fetchall()
+    return [
+        {
+            "account_id": r[0],
+            "account_number": r[1],
+            "parcel_id": r[2],
+            "service_address": r[3],
+            "customer_name": r[4],
+            "status": r[5],
+            "utility_balance": r[6] / 100,
+            "admin_fee": r[7] / 100,
+            "total_certified": (r[6] + r[7]) / 100,
+            "tax_certified_year": year,
+            "certified_at": r[8].isoformat(),
+        }
+        for r in rows
+    ]
+
+
+def _load_tax_roll_for_export(conn, year: int, roll: str) -> tuple[dict, list[dict], bool]:
+    """Rows for the county export: the certified roll once there is one, otherwise the pending accounts."""
+    settings, pending = _load_tax_certification_rows(conn, year)
+    certified = _load_certified_roll(conn, year)
+    use_certified = roll == "certified" or (roll == "auto" and bool(certified))
+    return settings, (certified if use_certified else pending), use_certified
+
+
+def _load_tax_certification_rows(
+    conn, year: int, *, for_update: bool = False
+) -> tuple[dict, list[dict]]:
+    """Delinquent accounts not yet certified for `year`."""
+    conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+    sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
+    settings = _row_to_settings(sr)
+    min_bal = float(settings.get("tax_cert_min_balance") or 0)
+    admin_fee = round(float(settings.get("tax_cert_admin_fee") or 0), 2)
+
+    order_clause = (
+        "ORDER BY id ASC FOR UPDATE"
+        if for_update
+        else "ORDER BY parcel_id ASC, service_address ASC, account_number ASC"
+    )
+    rows = conn.execute(
+        sql.SQL(
+            f"SELECT {{}} FROM utility_accounts "
+            f"WHERE previous_balance > %s AND (tax_certified_year IS NULL OR tax_certified_year < %s) "
+            f"{order_clause}"
+        ).format(sql.SQL(_ACCOUNT_COLS)),
+        (min_bal, year),
+    ).fetchall()
+    items = []
+    for r in rows:
+        a = _row_to_account(r)
+        bal = round(float(a["previous_balance"]), 2)
+        total = round(bal + admin_fee, 2)
+        items.append({
+            "account_id": a["id"],
+            "account_number": a["account_number"],
+            "parcel_id": a["parcel_id"],
+            "service_address": a["service_address"],
+            "customer_name": a["customer_name"],
+            "status": a["status"],
+            "utility_balance": bal,
+            "admin_fee": admin_fee,
+            "total_certified": total,
+            "tax_certified_year": a["tax_certified_year"],
+        })
+    return settings, items
+
+
+@router.get("/tax-certification")
+def get_tax_certification_list(
+    year: int | None = Query(default=None, ge=2000, le=2100),
+    include_certified: bool = False,
+    _: dict = Depends(_require_utilities_staff),
+):
+    with pool.connection() as conn:
+        yr = year or city_today(conn).year
+        settings, items = _load_tax_certification_rows(conn, yr)
+        certified = _load_certified_roll(conn, yr)
+    if include_certified:
+        items = certified + items
+    total_sum = round(sum(it["total_certified"] for it in items), 2)
+    return {
+        "year": yr,
+        "county_name": settings.get("tax_cert_county_name") or "",
+        "min_balance": settings.get("tax_cert_min_balance") or 0,
+        "admin_fee": settings.get("tax_cert_admin_fee") or 0,
+        "count": len(items),
+        "total_certified": total_sum,
+        "certified_count": len(certified),
+        "certified_total": round(sum(it["total_certified"] for it in certified), 2),
+        "items": items,
+    }
+
+
+@router.get("/tax-certification.csv")
+def export_tax_certification_csv(
+    year: int | None = Query(default=None, ge=2000, le=2100),
+    roll: Literal["auto", "pending", "certified"] = "auto",
+    _: dict = Depends(_require_utilities_staff),
+):
+    with pool.connection() as conn:
+        yr = year or city_today(conn).year
+        _, items, _ = _load_tax_roll_for_export(conn, yr, roll)
+    buf = io.StringIO()
+    w = safe_csv_writer(buf)
+    w.writerow(["Tax Year", "Parcel ID", "Service Address", "Account Number", "Customer / Owner", "Account Status", "Unpaid Utility Balance", "Admin Fee", "Total Certified to Taxes"])
+    for it in items:
+        w.writerow([
+            yr,
+            it["parcel_id"],
+            it["service_address"],
+            it["account_number"],
+            it["customer_name"],
+            it["status"],
+            f"{it['utility_balance']:.2f}",
+            f"{it['admin_fee']:.2f}",
+            f"{it['total_certified']:.2f}",
+        ])
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="delinquent_utility_tax_roll_{yr}.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.get("/tax-certification.pdf")
+def export_tax_certification_pdf(
+    year: int | None = Query(default=None, ge=2000, le=2100),
+    roll: Literal["auto", "pending", "certified"] = "auto",
+    _: dict = Depends(_require_utilities_staff),
+):
+
+    with pool.connection() as conn:
+        yr = year or city_today(conn).year
+        settings, items, is_certified = _load_tax_roll_for_export(conn, yr, roll)
+
+    util_name = str(settings.get("utility_name") or "City Municipal Utility")
+    county = str(settings.get("tax_cert_county_name") or "County Auditor / Treasurer")
+    total_sum = sum(it["total_certified"] for it in items)
+    rows = [
+        [
+            it["parcel_id"] or "—",
+            it["service_address"] or "—",
+            it["account_number"],
+            it["customer_name"],
+            f"${it['utility_balance']:,.2f}",
+            f"${it['admin_fee']:,.2f}",
+            f"${it['total_certified']:,.2f}",
+        ]
+        for it in items
+    ]
+    if not rows:
+        rows = [["—", "No delinquent accounts meeting certification threshold", "—", "—", "$0.00", "$0.00", "$0.00"]]
+
+    headers = ["Parcel ID", "Service Address", "Account #", "Customer / Owner", "Balance", "Admin Fee", "Total"]
+    body = (
+        f"<h1>{esc(util_name)}</h1>"
+        f"<h2>Year-End Delinquent Utility Assessment Roll — {'Certified to Property Taxes' if is_certified else 'Pending Certification'} ({yr})</h2>"
+        f'<p class="meta">Submitted to: {esc(county)} &middot; Accounts: {len(items)} &middot; Total Assessment: ${total_sum:,.2f}</p>'
+        f"{data_table_html(headers, rows)}"
+        '<p style="margin-top:18pt;">I hereby certify that the unpaid utility charges listed above remain delinquent and unpaid and are certified for collection with property taxes.</p>'
+        '<p style="margin-top:24pt;">___________________________________________ &nbsp;&nbsp;&nbsp;&nbsp; Date: ___________________</p>'
+        "<p>City Clerk / Utility Billing Officer</p>"
+    )
+    pdf_bytes = render_pdf_ua(f"Delinquent Utility Assessment Roll ({yr})", body, margin="0.5in")
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="delinquent_utility_tax_roll_{yr}.pdf"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.post("/tax-certification/certify")
+def mark_tax_certification_applied(
+    year: int | None = Query(default=None, ge=2000, le=2100),
+    user: dict = Depends(_require_utilities_staff),
+):
+    """Mark eligible delinquent utility balances as certified to property taxes for `year` and zero utility ledger balances."""
+    require_not_demo_mode("Certifying delinquent utility balances to property taxes")
+    certified_count = 0
+    with pool.connection() as conn, conn.transaction():
+        yr = year or city_today(conn).year
+        _, items = _load_tax_certification_rows(conn, yr, for_update=True)
+        for it in items:
+            conn.execute(
+                "SELECT id FROM municipal_bills "
+                "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
+                "AND payment_status IN ('unpaid', 'partial') FOR UPDATE",
+                (it["account_number"],),
+            ).fetchall()
+            updated_acct = conn.execute(
+                "UPDATE utility_accounts SET tax_certified_year = %s, tax_certified_at = now(), "
+                "previous_balance = 0, updated_at = now() "
+                "WHERE id = %s AND (tax_certified_year IS NULL OR tax_certified_year < %s) RETURNING id",
+                (yr, it["account_id"], yr),
+            ).fetchone()
+            if not updated_acct:
+                continue
+            # The balance is cleared here, so this is the only record of what the county was asked to collect.
+            conn.execute(
+                "INSERT INTO utility_tax_certifications (tax_year, account_id, account_number, parcel_id, service_address, "
+                "customer_name, account_status, balance_cents, admin_fee_cents, certified_by) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (
+                    yr, it["account_id"], it["account_number"], it["parcel_id"], it["service_address"], it["customer_name"],
+                    it["status"], round(it["utility_balance"] * 100), round(it["admin_fee"] * 100), user["username"],
+                ),
+            )
+            conn.execute(
+                "UPDATE municipal_bills SET payment_status = 'certified_to_tax', updated_at = now() "
+                "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
+                "AND payment_status IN ('unpaid', 'partial')",
+                (it["account_number"],),
+            )
+            certified_count += 1
+    record_audit(user["username"], "utilities.certify_tax_roll", "tax_year", str(yr), f"Certified {certified_count} delinquent utility account(s) to {yr} property taxes")
+    return {"year": yr, "certified_count": certified_count}

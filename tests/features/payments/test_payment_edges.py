@@ -95,10 +95,7 @@ def test_a_paid_up_reservation_is_not_charged_again(anon_client, admin_client, m
 
 
 def test_late_notices_go_only_to_real_addresses(admin_client, monkeypatch):
-    from app.payments import bills
-
     sent = []
-    monkeypatch.setattr(bills, "send_direct_email", lambda to, *a, **k: sent.append(to), raising=False)
     monkeypatch.setattr("app.integrations.send_direct_email", lambda to, *a, **k: sent.append(to))
     made = [make_bill(admin_client, bill_type="utility", due_date="2020-01-01") for _ in range(3)]
     for bill, email in zip(made, ("pat@example.com", "", "unknown"), strict=True):
@@ -123,9 +120,9 @@ def test_a_batch_that_does_not_exist_has_no_statements(admin_client):
 
 
 def test_an_oversized_mail_notice_is_refused(anon_client, monkeypatch):
-    from app import utilities
+    from app.utilities import mailing as utility_mailing
 
-    monkeypatch.setattr(utilities, "MAX_MAIL_WEBHOOK_BYTES", 100)
+    monkeypatch.setattr(utility_mailing, "MAX_MAIL_WEBHOOK_BYTES", 100)
     assert anon_client.post("/api/utilities/mail-webhook", content=b"x" * 101).status_code == 413
     # Sent in pieces, without saying how long it is.
     assert anon_client.post("/api/utilities/mail-webhook", content=iter([b"x" * 60, b"x" * 60])).status_code == 413

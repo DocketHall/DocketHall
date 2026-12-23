@@ -37,7 +37,7 @@ def mail_on(admin_client):
 @pytest.fixture()
 def letters(mail_on, monkeypatch):
     """Reference numbers of the letters handed to the print service."""
-    from app import utilities
+    from app.utilities import mailing as utility_mailing
 
     handed_over = []
 
@@ -45,7 +45,7 @@ def letters(mail_on, monkeypatch):
         handed_over.append(args[-1])
         return f"ltr_{len(handed_over)}"
 
-    monkeypatch.setattr(utilities, "_send_letter_to_print_mail_api", send)
+    monkeypatch.setattr(utility_mailing, "_send_letter_to_print_mail_api", send)
     return handed_over
 
 
@@ -80,27 +80,27 @@ def test_a_large_batch_is_mailed_in_parts(admin_client, letters):
 
 @pytest.mark.parametrize(("status", "job"), [("sending", ""), ("mailed", ""), ("in_transit", ""), ("delivered", ""), ("returned", "ltr_9")])
 def test_a_statement_someone_else_just_mailed_is_not_mailed_again(admin_client, letters, monkeypatch, status, job):
-    from app import utilities
+    from app.utilities import mailing as utility_mailing
 
     batch = import_batch(admin_client)
-    find_address = utilities._resolve_bill_mailing_address
+    find_address = utility_mailing._resolve_bill_mailing_address
 
     def then_someone_else_mails_it(conn, bill):
         found = find_address(conn, bill)
         sql("UPDATE municipal_bills SET mail_status = %s, mail_job_id = %s WHERE id = %s", status, job, bill["id"])
         return found
 
-    monkeypatch.setattr(utilities, "_resolve_bill_mailing_address", then_someone_else_mails_it)
+    monkeypatch.setattr(utility_mailing, "_resolve_bill_mailing_address", then_someone_else_mails_it)
     res = ok(mail(admin_client, batch))
     assert (res["sent_count"], res["skipped_count"], letters) == (0, 1, [])
 
 
 def test_a_statement_is_marked_before_it_is_handed_over(admin_client, mail_on, monkeypatch):
-    from app import utilities
+    from app.utilities import mailing as utility_mailing
 
     batch = import_batch(admin_client)
     seen = []
-    monkeypatch.setattr(utilities, "_send_letter_to_print_mail_api", lambda *_a: seen.append(stored(batch["bills"][0])) or "ltr_1")
+    monkeypatch.setattr(utility_mailing, "_send_letter_to_print_mail_api", lambda *_a: seen.append(stored(batch["bills"][0])) or "ltr_1")
     ok(mail(admin_client, batch))
     assert seen == [("sending", "")]
     assert stored(batch["bills"][0]) == ("mailed", "ltr_1")
@@ -161,12 +161,12 @@ def test_reports_are_refused_while_mailing_is_off(mail_on, anon_client):
 
 
 def test_the_servers_own_secret_is_not_shared_between_cities(mail_on, anon_client, monkeypatch):
-    from app import utilities
+    from app.utilities import mailing as utility_mailing
 
     configure(webhook_secret="")
     monkeypatch.setenv("PRINT_MAIL_WEBHOOK_SECRET", "server-secret")
     ok(report(anon_client, secret="server-secret"))
-    monkeypatch.setattr(utilities, "is_multi_tenant", lambda: True)
+    monkeypatch.setattr(utility_mailing, "is_multi_tenant", lambda: True)
     assert report(anon_client, secret="server-secret").status_code == 401
 
 

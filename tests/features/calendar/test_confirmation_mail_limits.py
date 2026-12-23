@@ -26,7 +26,8 @@ from tests.support.payments import ok, sql, uid
 @pytest.fixture()
 def mail(monkeypatch):
     """Working mail and rate limits. Returns the address of each message."""
-    from app import calendar_mod, calendar_programs, rate_limit
+    from app import rate_limit
+    from app.city_calendar import programs as calendar_programs, routes as calendar_routes
 
     sent = []
 
@@ -34,9 +35,9 @@ def mail(monkeypatch):
         sent.extend(to_emails)
         return len(to_emails)
 
-    for module in (calendar_mod, calendar_programs):
+    for module in (calendar_routes, calendar_programs):
         monkeypatch.setattr(module, "send_direct_email", send)
-    monkeypatch.setattr(calendar_mod, "_get_smtp_config", lambda conn: ("smtp.example.com", 587, "city@example.com", "pw", ""))
+    monkeypatch.setattr(calendar_routes, "_get_smtp_config", lambda conn: ("smtp.example.com", 587, "city@example.com", "pw", ""))
     monkeypatch.setenv("APP_BASE_URL", "https://city.example")
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     rate_limit.rate_limiter.reset()

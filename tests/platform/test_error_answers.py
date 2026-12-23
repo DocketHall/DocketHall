@@ -46,7 +46,7 @@ def test_the_assistant(failing_provider, admin_client):
 
 
 def test_the_print_service(admin_client, monkeypatch):
-    from app import utilities
+    from app.utilities import mailing as utility_mailing
 
     def fail(*_args):
         raise RuntimeError(SECRET)
@@ -55,6 +55,6 @@ def test_the_print_service(admin_client, monkeypatch):
     sql("INSERT INTO municipal_bills (bill_type, reference_number, payer_name, amount_due, statement_meta) VALUES "
         "('utility', 'UTIL-1', 'Pat', '$10.00', "
         "'{\"batch_id\": \"B1\", \"mailing_address_line1\": \"1 Elm St\", \"mailing_city\": \"Oakridge\", \"mailing_state\": \"MN\", \"mailing_zip\": \"55000\"}')")
-    monkeypatch.setattr(utilities, "_send_letter_to_print_mail_api", fail)
+    monkeypatch.setattr(utility_mailing, "_send_letter_to_print_mail_api", fail)
     res = admin_client.post("/api/utilities/batches/B1/mail")
     assert res.json()["errors"] == [{"reference_number": "UTIL-1", "error": "Print & Mail dispatch failed; check server logs"}]

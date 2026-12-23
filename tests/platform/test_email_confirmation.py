@@ -29,7 +29,8 @@ SMTP = ("smtp.example.com", 587, "city@example.com", "app-password", "")
 @pytest.fixture()
 def outbox(monkeypatch):
     """Turn outgoing mail on and collect what would be sent."""
-    from app import calendar_mod, integrations, subscriptions
+    from app import integrations, subscriptions
+    from app.city_calendar import routes as calendar_routes
 
     sent = []
 
@@ -37,7 +38,7 @@ def outbox(monkeypatch):
         sent.append({"to": to, "subject": subject, "body": body, "headers": kwargs.get("extra_headers") or {}})
 
     monkeypatch.setattr(subscriptions, "_get_smtp_config", lambda conn: SMTP)
-    monkeypatch.setattr(calendar_mod, "_get_smtp_config", lambda conn: SMTP)
+    monkeypatch.setattr(calendar_routes, "_get_smtp_config", lambda conn: SMTP)
     monkeypatch.setattr(integrations, "_send_smtp_mail", _capture)
     deliver_after_requests(monkeypatch)
 
@@ -45,7 +46,7 @@ def outbox(monkeypatch):
         sent.append({"to": to, "subject": subject, "body": body, "headers": {}})
         return len(to)
 
-    monkeypatch.setattr(calendar_mod, "send_direct_email", _direct)
+    monkeypatch.setattr(calendar_routes, "send_direct_email", _direct)
     monkeypatch.setattr(integrations, "send_direct_email", _direct)
     return sent
 

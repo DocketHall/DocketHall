@@ -1,0 +1,442 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Utility accounts: records, transfers and applications."""
+
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException
+from psycopg import sql
+from psycopg.errors import UniqueViolation
+from pydantic import BaseModel, Field
+
+from ..audit import record_audit
+from ..auth import has_permission, require_not_demo_mode, require_permission
+from ..blog_utils import checked_email
+from ..db import pool
+from ..registry import is_public_card_enabled
+from .common import _ACCOUNT_COLS, _BAD_EMAIL, _require_utilities_staff, _row_to_account
+
+
+router = APIRouter()
+lifecycle_router = APIRouter()
+
+class UtilityAccountIn(BaseModel):
+    account_number: str = Field(..., min_length=1, max_length=64)
+    customer_name: str = Field(..., min_length=1, max_length=160)
+    customer_email: str = Field("", max_length=254)
+    mailing_address_line1: str = Field("", max_length=200)
+    mailing_address_line2: str = Field("", max_length=200)
+    mailing_city: str = Field("", max_length=100)
+    mailing_state: str = Field("", max_length=40)
+    mailing_zip: str = Field("", max_length=20)
+    paperless_only: bool = False
+    service_address: str = Field("", max_length=240)
+    billing_cycle: str = Field("1", max_length=32)
+    meter_id: str = Field("", max_length=64)
+    last_read_date: str = Field("", max_length=32)
+    last_read_value: float = Field(default=0.0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    previous_balance: float = Field(default=0.0, ge=-10_000_000, le=10_000_000, allow_inf_nan=False)
+    gl_account_code: str = Field("", max_length=64)
+    notes: str = Field("", max_length=2000)
+    status: str = Field("active", max_length=16)
+    parcel_id: str = Field("", max_length=64)
+
+
+class UtilityAccountPatchIn(BaseModel):
+    customer_name: str | None = Field(None, max_length=160)
+    customer_email: str | None = Field(None, max_length=254)
+    mailing_address_line1: str | None = Field(None, max_length=200)
+    mailing_address_line2: str | None = Field(None, max_length=200)
+    mailing_city: str | None = Field(None, max_length=100)
+    mailing_state: str | None = Field(None, max_length=40)
+    mailing_zip: str | None = Field(None, max_length=20)
+    paperless_only: bool | None = None
+    service_address: str | None = Field(None, max_length=240)
+    billing_cycle: str | None = Field(None, max_length=32)
+    meter_id: str | None = Field(None, max_length=64)
+    last_read_date: str | None = Field(None, max_length=32)
+    last_read_value: float | None = Field(default=None, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    previous_balance: float | None = Field(default=None, ge=-10_000_000, le=10_000_000, allow_inf_nan=False)
+    gl_account_code: str | None = Field(None, max_length=64)
+    notes: str | None = Field(None, max_length=2000)
+    status: str | None = Field(None, max_length=16)
+    parcel_id: str | None = Field(None, max_length=64)
+
+
+class AccountTransferIn(BaseModel):
+    new_customer_name: str = Field(..., min_length=1, max_length=160)
+    new_customer_email: str = Field("", max_length=254)
+    new_mailing_address_line1: str = Field("", max_length=200)
+    new_mailing_address_line2: str = Field("", max_length=200)
+    new_mailing_city: str = Field("", max_length=100)
+    new_mailing_state: str = Field("", max_length=40)
+    new_mailing_zip: str = Field("", max_length=20)
+    new_account_number: str = Field("", max_length=64)
+    final_read_value: float | None = Field(default=None, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    final_read_date: str = Field("", max_length=32)
+    paperless_only: bool = False
+    notes: str = Field("", max_length=2000)
+
+
+class AccountApplicationIn(BaseModel):
+    customer_name: str = Field(..., min_length=1, max_length=160)
+    customer_email: str = Field("", max_length=200)
+    mailing_address_line1: str = Field("", max_length=200)
+    mailing_address_line2: str = Field("", max_length=200)
+    mailing_city: str = Field("", max_length=100)
+    mailing_state: str = Field("", max_length=40)
+    mailing_zip: str = Field("", max_length=20)
+    service_address: str = Field(..., min_length=1, max_length=240)
+    parcel_id: str = Field("", max_length=64)
+    meter_id: str = Field("", max_length=64)
+    paperless_only: bool = False
+    notes: str = Field("", max_length=2000)
+
+
+@router.get("/accounts")
+def list_utility_accounts(_: dict = Depends(_require_utilities_staff)):
+    with pool.connection() as conn:
+        rows = conn.execute(
+            sql.SQL("SELECT {} FROM utility_accounts ORDER BY account_number ASC").format(sql.SQL(_ACCOUNT_COLS))
+        ).fetchall()
+    return [_row_to_account(r) for r in rows]
+
+
+@router.post("/accounts", status_code=201)
+def create_utility_account(body: UtilityAccountIn, user: dict = Depends(_require_utilities_staff)):
+    acct = body.account_number.strip().upper()
+    clean_email = checked_email(body.customer_email, _BAD_EMAIL)
+    with pool.connection() as conn:
+        try:
+            with conn.transaction():
+                if conn.execute("SELECT 1 FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)", (acct,)).fetchone():
+                    raise HTTPException(status_code=409, detail=f"Account {acct} already exists")
+                r = conn.execute(
+                    sql.SQL(
+                        "INSERT INTO utility_accounts "
+                        "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
+                        "mailing_city, mailing_state, mailing_zip, paperless_only, "
+                        "service_address, billing_cycle, meter_id, last_read_date, last_read_value, previous_balance, gl_account_code, notes, status, parcel_id, opened_at) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now()) RETURNING {}"
+                    ).format(sql.SQL(_ACCOUNT_COLS)),
+                    (
+                        acct,
+                        body.customer_name.strip(),
+                        clean_email,
+                        body.mailing_address_line1.strip(),
+                        body.mailing_address_line2.strip(),
+                        body.mailing_city.strip(),
+                        body.mailing_state.strip(),
+                        body.mailing_zip.strip(),
+                        bool(body.paperless_only),
+                        body.service_address.strip(),
+                        body.billing_cycle.strip() or "1",
+                        body.meter_id.strip(),
+                        body.last_read_date.strip(),
+                        body.last_read_value,
+                        body.previous_balance,
+                        body.gl_account_code.strip(),
+                        body.notes.strip(),
+                        body.status if body.status in ("active", "pending", "closed") else "active",
+                        body.parcel_id.strip(),
+                    ),
+                ).fetchone()
+        except UniqueViolation:
+            raise HTTPException(status_code=409, detail=f"Account {acct} already exists") from None
+    record_audit(user["username"], "utilities.create_account", "utility_account", acct, f"Created utility account {acct}")
+    return _row_to_account(r)
+
+
+@router.patch("/accounts/{account_id}")
+def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: dict = Depends(_require_utilities_staff)):
+    updates = {k: v for k, v in body.model_dump(exclude_unset=True).items()}
+    if not updates:
+        raise HTTPException(status_code=400, detail="No fields to update")
+    if "status" in updates:
+        clean_status = str(updates["status"] or "").strip()
+        if clean_status not in ("active", "pending", "closed"):
+            raise HTTPException(status_code=400, detail="Invalid account status")
+        updates["status"] = clean_status
+    if "customer_email" in updates:
+        updates["customer_email"] = checked_email(str(updates["customer_email"] or ""), _BAD_EMAIL)
+    sets = [sql.SQL("{} = %s").format(sql.Identifier(k)) for k in updates] + [sql.SQL("updated_at = now()")]
+    vals = [v.strip() if isinstance(v, str) else v for v in updates.values()] + [account_id]
+    with pool.connection() as conn:
+        r = conn.execute(
+            sql.SQL("UPDATE utility_accounts SET {} WHERE id = %s RETURNING {}").format(
+                sql.SQL(", ").join(sets), sql.SQL(_ACCOUNT_COLS)
+            ),
+            vals,
+        ).fetchone()
+        if not r:
+            raise HTTPException(status_code=404, detail="Account not found")
+    record_audit(user["username"], "utilities.update_account", "utility_account", str(account_id), f"Updated utility account {r[1]}")
+    return _row_to_account(r)
+
+
+@router.delete("/accounts/{account_id}")
+def delete_utility_account(account_id: int, user: dict = Depends(_require_utilities_staff)):
+    require_not_demo_mode("Deleting utility accounts")
+    with pool.connection() as conn, conn.transaction():
+        existing = conn.execute(
+            "SELECT account_number, tax_certified_year FROM utility_accounts WHERE id = %s FOR UPDATE",
+            (account_id,),
+        ).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Account not found")
+        if existing[1] is not None:
+            raise HTTPException(status_code=409, detail="Cannot delete a utility account certified to property taxes")
+        open_bill = conn.execute(
+            "SELECT 1 FROM municipal_bills "
+            "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
+            "AND payment_status IN ('unpaid', 'partial') LIMIT 1",
+            (existing[0],),
+        ).fetchone()
+        if open_bill:
+            raise HTTPException(status_code=409, detail="Cannot delete a utility account with unpaid or partial bills")
+        conn.execute("DELETE FROM utility_accounts WHERE id = %s", (account_id,))
+    record_audit(user["username"], "utilities.delete_account", "utility_account", str(account_id), f"Deleted utility account {existing[0]}")
+    return {"deleted": True}
+
+
+# ------------------------------------------------------------------ transfers, applications, late fees & tax certification
+@lifecycle_router.post("/accounts/{account_id}/transfer", status_code=201)
+def transfer_utility_account(
+    account_id: int,
+    body: AccountTransferIn,
+    user: dict = Depends(_require_utilities_staff),
+):
+    """Close an outgoing resident's utility account at a meter/address and open a new account for the incoming resident."""
+    with pool.connection() as conn, conn.transaction():
+        old_r = conn.execute(
+            sql.SQL("SELECT {} FROM utility_accounts WHERE id = %s FOR UPDATE").format(sql.SQL(_ACCOUNT_COLS)),
+            (account_id,),
+        ).fetchone()
+        if not old_r:
+            raise HTTPException(status_code=404, detail="Source utility account not found")
+        old_acct = _row_to_account(old_r)
+        if old_acct["status"] == "closed":
+            raise HTTPException(status_code=400, detail="Source account is already closed")
+
+        final_read = body.final_read_value if body.final_read_value is not None else old_acct["last_read_value"]
+        final_date = body.final_read_date.strip() or old_acct["last_read_date"]
+        conn.execute(
+            "UPDATE utility_accounts SET status = 'closed', closed_at = now(), "
+            "last_read_value = %s, last_read_date = %s, updated_at = now() WHERE id = %s",
+            (final_read, final_date, account_id),
+        )
+
+        new_acct_num = body.new_account_number.strip().upper()
+        if not new_acct_num:
+            new_acct_num = f"{old_acct['account_number']}-{uuid.uuid4().hex[:4].upper()}"
+        if conn.execute("SELECT 1 FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)", (new_acct_num,)).fetchone():
+            raise HTTPException(status_code=409, detail=f"Account {new_acct_num} already exists")
+
+        try:
+            new_r = conn.execute(
+                sql.SQL(
+                    "INSERT INTO utility_accounts "
+                    "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
+                    "mailing_city, mailing_state, mailing_zip, paperless_only, "
+                    "service_address, billing_cycle, meter_id, last_read_date, last_read_value, "
+                    "previous_balance, gl_account_code, notes, status, parcel_id, opened_at, transferred_from_account_id) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 0, %s, %s, 'active', %s, now(), %s) "
+                    "RETURNING {}"
+                ).format(sql.SQL(_ACCOUNT_COLS)),
+                (
+                    new_acct_num,
+                    body.new_customer_name.strip(),
+                    checked_email(body.new_customer_email, _BAD_EMAIL),
+                    body.new_mailing_address_line1.strip() or old_acct["service_address"],
+                    body.new_mailing_address_line2.strip(),
+                    body.new_mailing_city.strip() or old_acct["mailing_city"],
+                    body.new_mailing_state.strip() or old_acct["mailing_state"],
+                    body.new_mailing_zip.strip() or old_acct["mailing_zip"],
+                    bool(body.paperless_only),
+                    old_acct["service_address"],
+                    old_acct["billing_cycle"],
+                    old_acct["meter_id"],
+                    final_date,
+                    final_read,
+                    old_acct["gl_account_code"],
+                    body.notes.strip() or f"Transferred from {old_acct['account_number']}",
+                    old_acct["parcel_id"],
+                    account_id,
+                ),
+            ).fetchone()
+        except UniqueViolation:
+            raise HTTPException(status_code=409, detail=f"Account {new_acct_num} already exists") from None
+    record_audit(
+        user["username"],
+        "utilities.transfer_account",
+        "utility_account",
+        new_acct_num,
+        f"Transferred meter {old_acct['meter_id'] or old_acct['service_address']} from {old_acct['account_number']} to {new_acct_num}",
+    )
+    return {"closed_account_id": account_id, "new_account": _row_to_account(new_r)}
+
+
+_MAX_PENDING_UTILITY_APPS_PER_EMAIL = 10
+
+
+_MAX_PENDING_UTILITY_APPS_PER_ADDRESS = 3
+
+
+@lifecycle_router.post("/accounts/apply", status_code=201)
+def apply_for_utility_account(
+    body: AccountApplicationIn,
+    user: dict = Depends(require_permission("permits.submit", "utilities.manage")),
+):
+    """Submit a new resident utility account / service transfer application (pending clerk approval)."""
+    require_not_demo_mode("Applying for utility accounts")
+    is_mgr = has_permission(user, "utilities.manage")
+    if not is_mgr and not is_public_card_enabled("utilities"):
+        raise HTTPException(status_code=404, detail="Utility account applications are currently disabled")
+    clean_email = checked_email(body.customer_email or user.get("email") or "", _BAD_EMAIL)
+    clean_addr = body.service_address.strip()
+    acct_num = f"APP-{uuid.uuid4().hex[:8].upper()}"
+    with pool.connection() as conn, conn.transaction():
+        if not is_mgr:
+            if clean_addr:
+                conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"util_app_addr:{clean_addr.lower()}",))
+                addr_cnt = conn.execute(
+                    "SELECT COUNT(*) FROM utility_accounts "
+                    "WHERE status = 'pending' AND LOWER(service_address) = LOWER(%s)",
+                    (clean_addr,),
+                ).fetchone()[0]
+                if int(addr_cnt or 0) >= _MAX_PENDING_UTILITY_APPS_PER_ADDRESS:
+                    raise HTTPException(
+                        status_code=429,
+                        detail="Too many pending utility account applications for this service address",
+                    )
+            if clean_email:
+                conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"util_app_email:{clean_email.lower()}",))
+                email_cnt = conn.execute(
+                    "SELECT COUNT(*) FROM utility_accounts "
+                    "WHERE status = 'pending' AND LOWER(customer_email) = LOWER(%s)",
+                    (clean_email,),
+                ).fetchone()[0]
+                if int(email_cnt or 0) >= _MAX_PENDING_UTILITY_APPS_PER_EMAIL:
+                    raise HTTPException(
+                        status_code=429,
+                        detail="Too many pending utility account applications for this email address",
+                    )
+        r = conn.execute(
+            sql.SQL(
+                "INSERT INTO utility_accounts "
+                "(account_number, customer_name, customer_email, mailing_address_line1, mailing_address_line2, "
+                "mailing_city, mailing_state, mailing_zip, paperless_only, "
+                "service_address, meter_id, parcel_id, status, notes) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', %s) RETURNING {}"
+            ).format(sql.SQL(_ACCOUNT_COLS)),
+            (
+                acct_num,
+                body.customer_name.strip(),
+                clean_email,
+                body.mailing_address_line1.strip() or clean_addr,
+                body.mailing_address_line2.strip(),
+                body.mailing_city.strip(),
+                body.mailing_state.strip(),
+                body.mailing_zip.strip(),
+                bool(body.paperless_only),
+                clean_addr,
+                body.meter_id.strip(),
+                body.parcel_id.strip(),
+                body.notes.strip(),
+            ),
+        ).fetchone()
+    record_audit(user["username"], "utilities.apply_account", "utility_account", acct_num, f"Utility account application for {clean_addr}")
+    return _row_to_account(r)
+
+
+@lifecycle_router.post("/accounts/{account_id}/approve")
+def approve_utility_account(
+    account_id: int,
+    close_existing_at_address: bool = True,
+    force_close_with_balance: bool = False,
+    confirm_close_existing: bool = False,
+    user: dict = Depends(_require_utilities_staff),
+):
+    """Approve a pending application. Closing another customer's active account at the same meter or address must be confirmed."""
+    with pool.connection() as conn, conn.transaction():
+        r = conn.execute(
+            sql.SQL("SELECT {} FROM utility_accounts WHERE id = %s FOR UPDATE").format(sql.SQL(_ACCOUNT_COLS)),
+            (account_id,),
+        ).fetchone()
+        if not r:
+            raise HTTPException(status_code=404, detail="Utility account not found")
+        acct = _row_to_account(r)
+        if acct["status"] != "pending":
+            raise HTTPException(status_code=400, detail="Only pending applications can be approved")
+
+        prev_id = None
+        carry_read = None
+        carry_date = None
+        carry_meter = ""
+        closed_prior_balance = 0.0
+        if close_existing_at_address and (acct["meter_id"] or acct["service_address"]):
+            prior = conn.execute(
+                "SELECT id, last_read_value, last_read_date, meter_id, previous_balance, account_number, customer_name, service_address "
+                "FROM utility_accounts "
+                "WHERE id <> %s AND status = 'active' "
+                "AND ((%s <> '' AND meter_id = %s) OR (%s <> '' AND LOWER(service_address) = LOWER(%s))) "
+                "ORDER BY id DESC LIMIT 1 FOR UPDATE",
+                (account_id, acct["meter_id"], acct["meter_id"], acct["service_address"], acct["service_address"]),
+            ).fetchone()
+            if prior:
+                prior_label = f"{prior[5]} ({', '.join(x for x in (prior[6], prior[7], prior[3] and f'meter {prior[3]}') if x) or 'no customer name'})"
+                closed_prior_balance = float(prior[4] or 0)
+                if closed_prior_balance > 0 and not force_close_with_balance:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=(
+                            f"The prior active account {prior_label} has an unpaid balance of ${closed_prior_balance:.2f}. "
+                            "Confirm to close it with that balance still owed."
+                        ),
+                    )
+                if not (confirm_close_existing or force_close_with_balance):
+                    raise HTTPException(
+                        status_code=409,
+                        detail=(
+                            f"Approving this application will close active account {prior_label}. "
+                            "If that customer is staying, correct the application's meter ID or service address first."
+                        ),
+                    )
+                prev_id = prior[0]
+                carry_read = prior[1]
+                carry_date = prior[2]
+                carry_meter = (prior[3] or "").strip()
+                conn.execute(
+                    "UPDATE utility_accounts SET status = 'closed', closed_at = now(), updated_at = now() WHERE id = %s",
+                    (prev_id,),
+                )
+        updated = conn.execute(
+            sql.SQL(
+                "UPDATE utility_accounts SET status = 'active', opened_at = COALESCE(opened_at, now()), "
+                "transferred_from_account_id = COALESCE(transferred_from_account_id, %s), "
+                "last_read_value = COALESCE(%s, last_read_value), "
+                "last_read_date = COALESCE(NULLIF(%s, ''), last_read_date), "
+                "meter_id = CASE WHEN meter_id = '' AND %s <> '' THEN %s ELSE meter_id END, "
+                "updated_at = now() "
+                "WHERE id = %s RETURNING {}"
+            ).format(sql.SQL(_ACCOUNT_COLS)),
+            (prev_id, carry_read, carry_date or "", carry_meter, carry_meter, account_id),
+        ).fetchone()
+    record_audit(user["username"], "utilities.approve_account", "utility_account", acct["account_number"], f"Approved utility account {acct['account_number']}" + (f"; closed prior account {prior_label}" if prev_id is not None else ""))
+    out = _row_to_account(updated)
+    if prev_id is not None:
+        out["closed_prior_balance"] = closed_prior_balance
+    return out

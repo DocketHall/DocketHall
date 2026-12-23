@@ -38,7 +38,7 @@ from ..audit import record_audit
 from ..auth import effective_permissions, has_permission, require_not_demo_mode, require_permission
 from ..csv_utils import safe_csv_writer
 from ..db import pool
-from ..spots_core import refuse_if_sold_by_spot
+from ..city_calendar.spots import refuse_if_sold_by_spot
 from ..integrations import send_direct_email, send_notification_email
 from ..registry import require_public_card_enabled
 from .helpers import (
