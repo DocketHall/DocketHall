@@ -114,7 +114,7 @@ def _update_permit_status(args: dict, user: dict) -> tuple[dict, dict | None]:
             user,
             review_notes=str(args.get("notes") or "").strip() or None,
         )
-    notify_permit_status_change(change)
+        notify_permit_status_change(change, conn=conn)
     return (
         {"ok": True, "permit_id": change["id"], "permit_number": change["permit_number"], "status": change["status"]},
         {"summary": f"Updated {change['permit_number']} status to {change['status']}", "route": "/app/permits-review"},
@@ -156,12 +156,14 @@ def _add_permit_fee(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _finalize_agenda(args: dict, user: dict) -> tuple[dict, dict | None]:
-    from ..agendas.routes import finalize_agenda, notify_agenda_finalized
+    from ..agendas.routes import finalize_agenda, notify_agenda_finalized, prewarm_agenda_pdfs
 
     with pool.connection() as conn, conn.transaction():
         agenda, newly_finalized = finalize_agenda(conn, int(args["agenda_id"]), user)
+        if newly_finalized:
+            notify_agenda_finalized(agenda, user, conn=conn)
     if newly_finalized:
-        notify_agenda_finalized(agenda, user)
+        prewarm_agenda_pdfs(agenda["id"])
     verb = "Finalized agenda" if newly_finalized else "Already finalized: agenda"
     return (
         {"ok": True, "agenda_id": agenda["id"], "title": agenda["title"], "status": agenda["status"]},

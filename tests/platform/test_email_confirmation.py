@@ -23,11 +23,12 @@ from datetime import date, timedelta
 
 import pytest
 
+from tests.support.outbox import deliver, deliver_after_requests
 SMTP = ("smtp.example.com", 587, "city@example.com", "app-password", "")
 
 @pytest.fixture()
 def outbox(monkeypatch):
-    """Turn outgoing mail on and collect what would be sent, without threads."""
+    """Turn outgoing mail on and collect what would be sent."""
     from app import calendar_mod, integrations, subscriptions
 
     sent = []
@@ -37,8 +38,8 @@ def outbox(monkeypatch):
 
     monkeypatch.setattr(subscriptions, "_get_smtp_config", lambda conn: SMTP)
     monkeypatch.setattr(calendar_mod, "_get_smtp_config", lambda conn: SMTP)
-    monkeypatch.setattr(subscriptions, "_send_smtp_mail", _capture)
-    monkeypatch.setattr(subscriptions, "_submit_subscription_job", lambda fn: fn() or True)
+    monkeypatch.setattr(integrations, "_send_smtp_mail", _capture)
+    deliver_after_requests(monkeypatch)
 
     def _direct(to, subject, body, **kwargs):
         sent.append({"to": to, "subject": subject, "body": body, "headers": {}})
@@ -164,6 +165,7 @@ def test_alert_mail_offers_one_click_unsubscribe(anon_client, browser, outbox, m
     browser.post(_link(outbox[-1], "/api/subscriptions/confirm"))
     with tenant_context("default", "public"):
         subscriptions.notify_topic_subscribers("notices", "Subject", "Body")
+    deliver()
     mail = next(m for m in outbox if m["to"] == [email] and m["subject"] == "Subject")
     token = _sql("SELECT token FROM public_subscriptions WHERE email = %s", (email,))[0][0]
     assert mail["headers"] == {

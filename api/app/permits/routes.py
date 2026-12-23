@@ -281,6 +281,8 @@ def _send_submission_emails(
     applicant_email: str,
     pay_ctx: dict,
     initial_reviewer_emails: list[tuple[str, str]],
+    *,
+    conn=None,
 ) -> None:
     for r_email, r_dept in initial_reviewer_emails:
         send_direct_email(
@@ -289,6 +291,7 @@ def _send_submission_emails(
             f"New permit {final_num} ({property_address}) was assigned to you ({r_dept}) for review.",
             link_path=f"/app#permits-review/{permit_id}",
             request=request,
+            conn=conn,
         )
     send_notification_email(
         "permits_submitted",
@@ -296,9 +299,10 @@ def _send_submission_emails(
         f"Permit {final_num} ({type_name} — {use_name}) was submitted by {user['username']} for {property_address}.",
         link_path=f"/app#permits-review/{permit_id}",
         request=request,
+        conn=conn,
     )
     from ..webhooks import dispatch_webhook_event
-    dispatch_webhook_event("permit.created", {"id": permit_id, "permit_number": final_num, "status": "submitted"})
+    dispatch_webhook_event("permit.created", {"id": permit_id, "permit_number": final_num, "status": "submitted"}, conn=conn)
     if applicant_email and _applicant_notice_allowed(applicant_email):
         email_body = (
             f"Your permit application {final_num} ({type_name} — {use_name}) for {property_address} "
@@ -319,6 +323,7 @@ def _send_submission_emails(
             email_body,
             link_path="/app#my-permits",
             request=request,
+            conn=conn,
         )
 
 
@@ -481,19 +486,20 @@ def create_permit(
         result = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         applicant_email = _resolve_applicant_email(conn, result)
         pay_ctx = _build_payment_context(conn, result)
-    _send_submission_emails(
-        request,
-        permit_id,
-        final_num,
-        t_row[1],
-        u_row[1],
-        body.property_address.strip(),
-        user,
-        result,
-        applicant_email,
-        pay_ctx,
-        initial_reviewer_emails,
-    )
+        _send_submission_emails(
+            request,
+            permit_id,
+            final_num,
+            t_row[1],
+            u_row[1],
+            body.property_address.strip(),
+            user,
+            result,
+            applicant_email,
+            pay_ctx,
+            initial_reviewer_emails,
+            conn=conn,
+        )
     return result
 
 
@@ -679,14 +685,15 @@ def resubmit_corrected_permit(
             _validate_submission_fields(t_row, cur)
         _reopen_on_applicant_resubmission(conn, permit_id, user["username"])
         result = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
-    _notify_permit_staff(
-        "permits_activity",
-        result,
-        "Applicant Resubmitted",
-        "The applicant sent the application back after the city asked for changes.",
-        user["username"],
-        request=request,
-    )
+        _notify_permit_staff(
+            "permits_activity",
+            result,
+            "Applicant Resubmitted",
+            "The applicant sent the application back after the city asked for changes.",
+            user["username"],
+            request=request,
+            conn=conn,
+        )
     return result
 
 
@@ -740,19 +747,20 @@ def submit_draft_permit(
         result = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         applicant_email = _resolve_applicant_email(conn, result)
         pay_ctx = _build_payment_context(conn, result)
-    _send_submission_emails(
-        request,
-        permit_id,
-        result["permit_number"],
-        t_row[1],
-        u_row[1],
-        (cur.get("property_address") or "").strip(),
-        user,
-        result,
-        applicant_email,
-        pay_ctx,
-        initial_reviewer_emails,
-    )
+        _send_submission_emails(
+            request,
+            permit_id,
+            result["permit_number"],
+            t_row[1],
+            u_row[1],
+            (cur.get("property_address") or "").strip(),
+            user,
+            result,
+            applicant_email,
+            pay_ctx,
+            initial_reviewer_emails,
+            conn=conn,
+        )
     return result
 
 
@@ -1039,21 +1047,22 @@ def update_permit(
         result = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
         approved = bool(status_change) and next_status == "approved"
         pay_ctx = _build_payment_context(conn, result) if fee_changed or approved else {"payable": False}
-    if status_change:
-        owed = f"{payment_request_text(result, pay_ctx)}{escrow_notice(result)}".strip() if approved else ""
-        notify_permit_status_change(status_change, request=request, payment_text=owed)
-    if fee_changed and not approved and pay_ctx["payable"] and applicant_email:
-        _send_permit_payment_request(applicant_email, result, pay_ctx, request=request)
-    if email_changes:
-        action_summary = f"Status: {body.status}" if status_changed else "Details Updated"
-        _notify_permit_staff(
-            "permits_updated",
-            result,
-            action_summary,
-            "\n".join(email_changes),
-            user["username"],
-            request=request,
-        )
+        if status_change:
+            owed = f"{payment_request_text(result, pay_ctx)}{escrow_notice(result)}".strip() if approved else ""
+            notify_permit_status_change(status_change, request=request, payment_text=owed, conn=conn)
+        if fee_changed and not approved and pay_ctx["payable"] and applicant_email:
+            _send_permit_payment_request(applicant_email, result, pay_ctx, request=request, conn=conn)
+        if email_changes:
+            action_summary = f"Status: {body.status}" if status_changed else "Details Updated"
+            _notify_permit_staff(
+                "permits_updated",
+                result,
+                action_summary,
+                "\n".join(email_changes),
+                user["username"],
+                request=request,
+                conn=conn,
+            )
     return result
 
 
@@ -1346,15 +1355,16 @@ def review_as_built(
             record_audit(user["username"], "permits.as_built_revision", "permits", permit_id, f"Requested As-Built revisions for {cur['permit_number']}", conn=conn)
         updated = _get_permit_or_404(conn, permit_id, include_internal=True)
         applicant_email = _resolve_applicant_email(conn, updated)
-    if applicant_email:
-        subj_action = "As-Built Approved" if body.action == "approve" else "As-Built Revisions Requested"
-        send_direct_email(
-            [applicant_email],
-            f"[DocketHall] {subj_action} — Permit {updated['permit_number']}",
-            f"Your As-Built drawing for permit {updated['permit_number']} ({updated['property_address']}) status is now: {updated['as_built_status'].replace('_', ' ')}.\n\n{notes_txt}",
-            link_path=f"/app#my-permits/{permit_id}",
-            request=request,
-        )
+        if applicant_email:
+            subj_action = "As-Built Approved" if body.action == "approve" else "As-Built Revisions Requested"
+            send_direct_email(
+                [applicant_email],
+                f"[DocketHall] {subj_action} — Permit {updated['permit_number']}",
+                f"Your As-Built drawing for permit {updated['permit_number']} ({updated['property_address']}) status is now: {updated['as_built_status'].replace('_', ' ')}.\n\n{notes_txt}",
+                link_path=f"/app#my-permits/{permit_id}",
+                request=request,
+                conn=conn,
+            )
     return updated
 
 

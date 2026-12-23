@@ -634,13 +634,14 @@ def self_register_contractor(
         c = _row_to_contractor(row, city_today(conn))
         _attach_contractor_documents(conn, [c])
         record_audit(user["username"], "permits.contractor_self_register", "contractor_licenses", str(c["id"]), f"{lic} ({biz})", conn=conn)
-    send_notification_email(
-        "permits_submitted",
-        f"[DocketHall] New Contractor Registration Pending Review: {biz}",
-        f"Contractor {biz} (License {lic}) was submitted by {user['username']} and is pending staff approval.",
-        link_path="/app#contractors",
-        request=request,
-    )
+        send_notification_email(
+            "permits_submitted",
+            f"[DocketHall] New Contractor Registration Pending Review: {biz}",
+            f"Contractor {biz} (License {lic}) was submitted by {user['username']} and is pending staff approval.",
+            link_path="/app#contractors",
+            request=request,
+            conn=conn,
+        )
     return {"contractor": c}
 
 
@@ -726,22 +727,23 @@ def update_my_contractor_profile(
             c["notes"] = ""
         _attach_contractor_documents(conn, [c])
         record_audit(user["username"], "permits.contractor_self_update", "contractor_licenses", str(c["id"]), f"{c['license_number']} (status={next_status})", conn=conn)
-    if compliance_changed:
-        from ..rate_limit import is_rate_limiting_enabled, rate_limiter
-        from ..tenancy import get_current_tenant_slug
+        if compliance_changed:
+            from ..rate_limit import is_rate_limiting_enabled, rate_limiter
+            from ..tenancy import get_current_tenant_slug
 
-        can_email = True
-        if is_rate_limiting_enabled():
-            tenant = (get_current_tenant_slug() or "default").lower().strip()
-            can_email, _, _ = rate_limiter.check("contractor_coi_email", f"{tenant}:{c['id']}", 2, 3600)
-        if can_email:
-            send_notification_email(
-                "permits_submitted",
-                f"[DocketHall] Contractor Registration Updated (Pending Review): {c['business_name']}",
-                f"Contractor {c['business_name']} ({c['license_number']}) updated license/insurance details and is pending review.",
-                link_path="/app#contractors",
-                request=request,
-            )
+            can_email = True
+            if is_rate_limiting_enabled():
+                tenant = (get_current_tenant_slug() or "default").lower().strip()
+                can_email, _, _ = rate_limiter.check("contractor_coi_email", f"{tenant}:{c['id']}", 2, 3600)
+            if can_email:
+                send_notification_email(
+                    "permits_submitted",
+                    f"[DocketHall] Contractor Registration Updated (Pending Review): {c['business_name']}",
+                    f"Contractor {c['business_name']} ({c['license_number']}) updated license/insurance details and is pending review.",
+                    link_path="/app#contractors",
+                    request=request,
+                    conn=conn,
+                )
     return {"contractor": c}
 
 

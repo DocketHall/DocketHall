@@ -32,7 +32,7 @@ def make_order(admin, **fields):
 
 def test_a_status_counts_however_it_is_typed(admin_client, monkeypatch):
     told = []
-    monkeypatch.setattr("app.webhooks.dispatch_webhook_event", lambda event, data: told.append(event))
+    monkeypatch.setattr("app.webhooks.dispatch_webhook_event", lambda event, data, **_: told.append(event))
     monkeypatch.setattr("app.integrations.send_direct_email", lambda to, *a, **kw: told.append(to))
     asset = ok(admin_client.post("/api/complaints/assets", json={"name": "Hydrant", "maintenance_interval_days": 30}), 201)["id"]
     order = make_order(admin_client, asset_record_id=asset, reporter_email="pat@example.com")

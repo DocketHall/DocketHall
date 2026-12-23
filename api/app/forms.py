@@ -623,49 +623,52 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
             (form_id, sname, semail, serialized_resp, voter_user_key, voter_email_key),
         ).fetchone()
         poll_res = _compute_poll_results(conn, form_id, fields) if (f_row[3] == "poll" and f_row[7]) else None
-
-    if _should_send_form_notification(form_id):
-        send_notification_email(
-            "forms_submitted",
-            f"[DocketHall] New Submission: {f_row[2]}",
-            f"A new response was submitted for '{f_row[2]}' by {sname or 'Anonymous'}.",
-            link_path="/app#forms-manage",
-            request=request,
-        )
-    fwd_raw = (f_row[14] or "").strip() if len(f_row) > 14 else ""
-    fwd_recipients = parse_and_validate_forward_emails(fwd_raw, strict=False)
-    if fwd_recipients:
-        from .integrations import send_direct_email
-        from .rate_limit import check_form_forward_email_rate_limit
-        if check_form_forward_email_rate_limit(form_id):
-            lines = [
-                f"Form: {f_row[2]}",
-                f"Submission ID: #{s_row[0]}",
-                f"Submitted By: {sname or 'Anonymous'}" + (f" ({semail})" if semail else ""),
-                "",
-                "Responses:",
-            ]
-            for fld in fields:
-                val = _format_response_value(resp.get(fld["key"], ""))
-                lines.append(f"- {fld.get('label', fld['key'])}: {val}")
-            send_direct_email(
-                fwd_recipients,
-                f"[DocketHall] Form Submission: {f_row[2]} (#{s_row[0]})",
-                "\n".join(lines),
+        if _should_send_form_notification(form_id):
+            send_notification_email(
+                "forms_submitted",
+                f"[DocketHall] New Submission: {f_row[2]}",
+                f"A new response was submitted for '{f_row[2]}' by {sname or 'Anonymous'}.",
                 link_path="/app#forms-manage",
                 request=request,
+                conn=conn,
             )
-    if semail and "@" in semail:
-        from .integrations import send_direct_email
-        from .rate_limit import check_public_confirm_email_rate_limit
-        if check_public_confirm_email_rate_limit(semail):
-            send_direct_email(
-                [semail],
-                f"[DocketHall] Confirmation: {f_row[2]}",
-                f"Hello,\n\nThank you for submitting '{f_row[2]}'. Your confirmation ID is #{s_row[0]}.",
-                link_path="/#forms",
-                request=request,
-            )
+        fwd_raw = (f_row[14] or "").strip() if len(f_row) > 14 else ""
+        fwd_recipients = parse_and_validate_forward_emails(fwd_raw, strict=False)
+        if fwd_recipients:
+            from .integrations import send_direct_email
+            from .rate_limit import check_form_forward_email_rate_limit
+            if check_form_forward_email_rate_limit(form_id):
+                lines = [
+                    f"Form: {f_row[2]}",
+                    f"Submission ID: #{s_row[0]}",
+                    f"Submitted By: {sname or 'Anonymous'}" + (f" ({semail})" if semail else ""),
+                    "",
+                    "Responses:",
+                ]
+                for fld in fields:
+                    val = _format_response_value(resp.get(fld["key"], ""))
+                    lines.append(f"- {fld.get('label', fld['key'])}: {val}")
+                send_direct_email(
+                    fwd_recipients,
+                    f"[DocketHall] Form Submission: {f_row[2]} (#{s_row[0]})",
+                    "\n".join(lines),
+                    link_path="/app#forms-manage",
+                    request=request,
+                    conn=conn,
+                )
+        if semail and "@" in semail:
+            from .integrations import send_direct_email
+            from .rate_limit import check_public_confirm_email_rate_limit
+            if check_public_confirm_email_rate_limit(semail):
+                send_direct_email(
+                    [semail],
+                    f"[DocketHall] Confirmation: {f_row[2]}",
+                    f"Hello,\n\nThank you for submitting '{f_row[2]}'. Your confirmation ID is #{s_row[0]}.",
+                    link_path="/#forms",
+                    request=request,
+                    conn=conn,
+                )
+
     return {
         "id": s_row[0],
         "form_id": form_id,

@@ -530,6 +530,31 @@ def _settle_captured_payment(
                     )
             if not changed:
                 held = _hold_unapplied_payment(conn, item_type, item_id, session_id, amount_cents, currency, reason)
+            if held:
+                from ..integrations import send_notification_email
+                from .bills import bill_ledger_route
+
+                reference, reason, bill_type = held
+                send_notification_email(
+                    "payment_unapplied",
+                    f"[DocketHall] Online payment needs attention: {reference or item_type}",
+                    f"A payment of ${amount_cents / 100:.2f} was received but could not be credited ({reason}).\n"
+                    f"Payment session: {session_id}\nApply it to a bill or refund it in Stripe.",
+                    link_path=f"/app/{bill_ledger_route(bill_type)}",
+                    conn=conn,
+                )
+            if changed:
+                if item_type == "spot_order":
+                    from ..spots_core import send_confirmation
+
+                    send_confirmation(applied_id, conn=conn)
+                from ..webhooks import dispatch_webhook_event
+
+                dispatch_webhook_event(
+                    "payment.succeeded",
+                    {"id": applied_id, "bill_type": item_type, "reference_number": session_id, "status": "paid"},
+                    conn=conn,
+                )
     except HTTPException as exc:
         if exc.status_code == 409:
             return "duplicate"
@@ -537,31 +562,11 @@ def _settle_captured_payment(
     if held:
         reference, reason, bill_type = held
         logger.error("Stripe payment %s for %s #%s could not be credited: %s", session_id, item_type, item_id, reason)
-        from ..integrations import send_notification_email
-        from .bills import bill_ledger_route
-
-        send_notification_email(
-            "payment_unapplied",
-            f"[DocketHall] Online payment needs attention: {reference or item_type}",
-            f"A payment of ${amount_cents / 100:.2f} was received but could not be credited ({reason}).\n"
-            f"Payment session: {session_id}\nApply it to a bill or refund it in Stripe.",
-            link_path=f"/app/{bill_ledger_route(bill_type)}",
-        )
         return "unapplied"
     detail = f"{item_type} #{applied_id} {source}"
     if applied_id != item_id:
         detail += f" (paid on rolled-over bill #{item_id})"
     record_audit("stripe", f"payment.{item_type}_paid", item_type, str(applied_id), detail)
-    if item_type == "spot_order":
-        from ..spots_core import send_confirmation
-
-        send_confirmation(applied_id)
-    from ..webhooks import dispatch_webhook_event
-
-    dispatch_webhook_event(
-        "payment.succeeded",
-        {"id": applied_id, "bill_type": item_type, "reference_number": session_id, "status": "paid"},
-    )
     return "applied"
 
 

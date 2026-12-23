@@ -27,6 +27,7 @@ import Pagination, { usePagination } from './Pagination.jsx';
 
 import { BulletinComposer, PrintMailCard, StripePaymentsCard } from './IntegrationsCards.jsx';
 import WebhooksTab from './WebhooksTab.jsx';
+import UnsentMessagesCard from './UnsentMessagesCard.jsx';
 import BusyButton from './BusyButton.jsx';
 import RequiredMark from './RequiredMark.jsx';
 import FormError from './FormError.jsx';
@@ -1055,6 +1056,8 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
         </form>
       </div>
       )}
+
+      {tab === 'email' && <UnsentMessagesCard />}
 
       {tab === 'subscribers' && (
       <div className="card">

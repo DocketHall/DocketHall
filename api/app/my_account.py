@@ -156,7 +156,7 @@ def request_my_email_verification(request: Request, user: dict = Depends(_requir
             f"Requested email verification for {cur_email}",
             conn=conn,
         )
-    send_direct_email(*email_msg)
+        send_direct_email(*email_msg, conn=conn)
     return {"ok": True, "already_verified": False, "message": f"Verification link sent to {cur_email}."}
 
 

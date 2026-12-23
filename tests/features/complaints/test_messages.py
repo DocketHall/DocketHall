@@ -66,10 +66,12 @@ def test_a_message_sent_while_staff_close_the_complaint_is_refused(applicant_cli
 
 
 @pytest.mark.parametrize("sender", ["resident", "staff"])
-def test_mail_goes_out_after_the_message_is_saved(admin_client, applicant_client, complaint, monkeypatch, sender):
-    saved = []
-    # `messages` uses its own connection, so it sees only what has been saved.
-    monkeypatch.setattr("app.complaints.enforcement.send_notification_email", lambda *a, **kw: saved.append(messages(complaint)))
-    monkeypatch.setattr("app.integrations.send_direct_email", lambda *a, **kw: saved.append(messages(complaint)))
-    ok(say(applicant_client if sender == "resident" else admin_client, complaint), 201)
-    assert saved == [1]
+def test_a_message_and_its_mail_are_saved_together(admin_client, applicant_client, complaint, monkeypatch, sender):
+    def cannot_save(*_, **__):
+        raise RuntimeError("cannot save the message")
+
+    for name in ("app.complaints.enforcement.send_notification_email", "app.integrations.send_direct_email"):
+        monkeypatch.setattr(name, cannot_save)
+    with pytest.raises(RuntimeError):
+        say(applicant_client if sender == "resident" else admin_client, complaint)
+    assert messages(complaint) == 0

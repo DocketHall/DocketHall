@@ -663,6 +663,8 @@ DELETE /api/integrations/o365 +password
 GET /api/integrations/o365
 PUT /api/integrations/o365 +password
 DELETE /api/integrations/print-mail +password +self-hosted
+GET /api/integrations/outbox
+POST /api/integrations/outbox/{message_id}/retry
 GET /api/integrations/print-mail
 PUT /api/integrations/print-mail +password +self-hosted
 GET /api/integrations/webhooks

@@ -21,6 +21,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
+from tests.support.outbox import deliver
 from tests.support.payments import sql
 from tests.support.platform import nothing_leaves_this_computer, outside_calls_blocked  # noqa: F401
 
@@ -62,9 +63,9 @@ def _text_messages(url, admin, monkeypatch):
     from app import subscriptions
 
     monkeypatch.setenv("SMS_WEBHOOK_URL", url)
-    monkeypatch.setattr(subscriptions, "_submit_subscription_job", lambda job: job())
     sql("INSERT INTO public_subscriptions (email, phone, sms_enabled, topic, token) VALUES ('pat@example.com', '555-0100', TRUE, 'agendas', 't')")
     subscriptions.notify_topic_subscribers("agendas", "Meeting", "Tonight")
+    deliver()
 
 
 def _webhook(url, admin, monkeypatch):

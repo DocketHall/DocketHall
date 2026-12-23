@@ -41,7 +41,7 @@ Backend paths are relative to `api/app/` and frontend paths to `web/src/` unless
   - Done when: `date.today()` is refused by a lint rule and a test runs one deadline at 11 p.m. city time.
 - [x] **Repair the pre-commit hook.** `.githooks/pre-commit` runs six test files that no longer exist, so it fails for anyone who installs it.
   - Done when: it runs only fast checks (lint, types, `pytest -m "not db"`) and leaves the full suites to CI.
-- [ ] **Stop dropping email and webhooks.** Email, subscription mail and webhooks wait in memory. When 64 are pending, new ones are dropped with only a log line, and anything waiting is lost if the process is killed (`integrations.py:55`, `subscriptions.py:49`, `webhooks.py:294`).
+- [x] **Stop dropping email and webhooks.** Email, subscription mail and webhooks wait in memory. When 64 are pending, new ones are dropped with only a log line, and anything waiting is lost if the process is killed (`integrations.py:55`, `subscriptions.py:49`, `webhooks.py:294`).
   - Done when: messages are saved to a database table in the same transaction as the change that caused them, then sent with retries, and staff can see failures.
 - [x] **Make slugs consistent.** Seven functions make web addresses from titles. Forms and pages keep accents ("café-hours") while the rest drop them ("caf-hours"), and forms and pages can end in a hyphen.
   - Done when: one function turns "Café" into "cafe" everywhere, and existing addresses still work.

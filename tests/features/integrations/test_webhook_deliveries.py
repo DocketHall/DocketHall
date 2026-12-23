@@ -21,6 +21,7 @@ import time
 
 import pytest
 
+from tests.support.outbox import deliver
 from tests.support.integrations import open_network, web_server  # noqa: F401
 from tests.support.payments import ok, sql
 
@@ -38,7 +39,13 @@ def at_once(monkeypatch):
     """Events are delivered before the call that caused them returns."""
     from app import webhooks
 
-    monkeypatch.setattr(webhooks._WEBHOOK_EXECUTOR, "submit", lambda job: job())
+    original = webhooks.dispatch_webhook_event
+
+    def dispatch(event_type, data, **kwargs):
+        original(event_type, data, **kwargs)
+        deliver()
+
+    monkeypatch.setattr(webhooks, "dispatch_webhook_event", dispatch)
 
 
 def make_hook(url="https://hooks.example.com/a", secret="", events='["*"]') -> int:

@@ -968,7 +968,7 @@ def register(body: RegisterIn, response: Response, request: Request = None):
         raise HTTPException(status_code=409, detail=detail)
 
     try:
-        with pool.connection() as conn:
+        with pool.connection() as conn, conn.transaction():
             dup_user = conn.execute(
                 "SELECT 1 FROM users WHERE LOWER(username) = LOWER(%s) LIMIT 1",
                 (username,),
@@ -998,17 +998,14 @@ def register(body: RegisterIn, response: Response, request: Request = None):
             from .audit import record_audit
 
             record_audit(username, "auth.register", "user", str(row[0]), "Self-registered applicant account", conn=conn)
+            if pending_verify_email:
+                send_direct_email(*pending_verify_email, conn=conn)
     except UniqueViolation as exc:
         constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
         if "email" in constraint.lower() or "email" in str(exc).lower():
             raise HTTPException(status_code=409, detail="Email address is already registered") from exc
         raise HTTPException(status_code=409, detail="Username is already taken") from exc
 
-    if pending_verify_email:
-        try:
-            send_direct_email(*pending_verify_email)
-        except Exception:
-            pass
 
     response.set_cookie(
         SESSION_COOKIE, token,
@@ -1460,7 +1457,7 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
         return generic
 
     pending_emails: list[tuple[list[str], str, str]] = []
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         rows = conn.execute(
             "SELECT id, username, email FROM users "
             "WHERE is_active = TRUE AND email <> '' "
@@ -1504,10 +1501,10 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
                     "If you did not request this, you can safely ignore this email."
                 ),
             ))
+        if pending_emails:
+            for to_list, subj, msg_body in pending_emails:
+                send_direct_email(to_list, subj, msg_body, conn=conn)
 
-    if pending_emails:
-        for to_list, subj, msg_body in pending_emails:
-            send_direct_email(to_list, subj, msg_body)
     return generic
 
 

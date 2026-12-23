@@ -237,8 +237,11 @@ def test_release_check_is_not_repeated_on_every_poll(monkeypatch):
     assert calls == ["city/app"]
 
 
-def test_dropped_email_is_not_counted_as_queued(smtp, api_client, monkeypatch):
+def test_email_that_cannot_be_saved_is_not_counted_as_queued(smtp, api_client, monkeypatch):
     from app import integrations
 
-    monkeypatch.setattr(integrations, "_submit_background_email", lambda *a: False)
+    def cannot_save(*_, **__):
+        raise RuntimeError("cannot save the message")
+
+    monkeypatch.setattr("app.outbox.enqueue", cannot_save)
     assert integrations.send_direct_email(["a@example.com"], "Hi", "Body") == 0

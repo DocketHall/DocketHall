@@ -104,6 +104,8 @@ def _send_review_request_email(
     actor_username: str,
     message: str = "",
     request: Request | None = None,
+    *,
+    conn=None,
 ) -> None:
     if not target_email:
         return
@@ -121,6 +123,7 @@ def _send_review_request_email(
         "\n".join(lines),
         link_path=f"/app#permits-review/{permit['id']}",
         request=request,
+        conn=conn,
     )
 
 
@@ -219,16 +222,17 @@ def send_permit_for_review(
         )
         record_audit(user["username"], "permits.sent_for_review", "permits", str(permit_id), act_note, conn=conn)
         updated = _get_permit_or_404(conn, permit_id, include_internal=True)
+        for target_email, dept_label in email_targets:
+            _send_review_request_email(
+                target_email,
+                dept_label,
+                updated,
+                user["username"],
+                message=msg,
+                request=request,
+                conn=conn,
+            )
 
-    for target_email, dept_label in email_targets:
-        _send_review_request_email(
-            target_email,
-            dept_label,
-            updated,
-            user["username"],
-            message=msg,
-            request=request,
-        )
     return updated
 
 
@@ -310,23 +314,25 @@ def add_workflow_step(
                 reviewer_email = (u_row[0] or "").strip()
                 reviewer_dept = reviewer_dept or (u_row[1] or "").strip() or _STAFF_ROLE_LABELS.get(u_row[2], u_row[2])
         updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
-    _notify_permit_staff(
-        "permits_activity",
-        updated,
-        "Workflow Step Added",
-        f"Step: {body.step_name.strip()} ({body.status})",
-        user["username"],
-        request=request,
-    )
-    if reviewer_email:
-        _send_review_request_email(
-            reviewer_email,
-            reviewer_dept or body.step_name.strip(),
+        _notify_permit_staff(
+            "permits_activity",
             updated,
+            "Workflow Step Added",
+            f"Step: {body.step_name.strip()} ({body.status})",
             user["username"],
-            message=body.notes.strip(),
             request=request,
+            conn=conn,
         )
+        if reviewer_email:
+            _send_review_request_email(
+                reviewer_email,
+                reviewer_dept or body.step_name.strip(),
+                updated,
+                user["username"],
+                message=body.notes.strip(),
+                request=request,
+                conn=conn,
+            )
     return updated
 
 
@@ -432,34 +438,37 @@ def update_workflow_step(
             moved_to_needs_info = True
         _sync_assigned_to_from_workflow(conn, permit_id)
         updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
-    _notify_permit_staff(
-        "permits_activity",
-        updated,
-        "Workflow Step Updated",
-        f"Step: {row[0]} -> {row[1]}",
-        user["username"],
-        request=request,
-    )
-    if auto_reviewer_email:
-        _send_review_request_email(
-            auto_reviewer_email,
-            auto_reviewer_dept or row[0],
+        _notify_permit_staff(
+            "permits_activity",
             updated,
+            "Workflow Step Updated",
+            f"Step: {row[0]} -> {row[1]}",
             user["username"],
-            message=auto_reviewer_notes,
             request=request,
+            conn=conn,
         )
-    if moved_to_needs_info and applicant_email:
-        pnum = updated.get("permit_number") or f"#{updated.get('id')}"
-        send_direct_email(
-            [applicant_email],
-            f"[DocketHall] Permit {pnum} — Revisions Required",
-            f"Permit {pnum} requires revisions on step '{row[0]}' before review can continue."
-            + (f"\n\nNotes from the city:\n{applicant_message}" if applicant_message else "")
-            + "\n\nOpen the application under My Permits to correct it, add documents and send it back.",
-            link_path=f"/app/my-permits/{updated['id']}",
-            request=request,
-        )
+        if auto_reviewer_email:
+            _send_review_request_email(
+                auto_reviewer_email,
+                auto_reviewer_dept or row[0],
+                updated,
+                user["username"],
+                message=auto_reviewer_notes,
+                request=request,
+                conn=conn,
+            )
+        if moved_to_needs_info and applicant_email:
+            pnum = updated.get("permit_number") or f"#{updated.get('id')}"
+            send_direct_email(
+                [applicant_email],
+                f"[DocketHall] Permit {pnum} — Revisions Required",
+                f"Permit {pnum} requires revisions on step '{row[0]}' before review can continue."
+                + (f"\n\nNotes from the city:\n{applicant_message}" if applicant_message else "")
+                + "\n\nOpen the application under My Permits to correct it, add documents and send it back.",
+                link_path=f"/app/my-permits/{updated['id']}",
+                request=request,
+                conn=conn,
+            )
     return updated
 
 
@@ -471,7 +480,7 @@ def delete_workflow_step(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Deleting permit workflow steps")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         row = conn.execute(
             "DELETE FROM permit_workflow_steps WHERE id = %s AND permit_id = %s RETURNING step_name",
             (step_id, permit_id),
@@ -486,15 +495,16 @@ def delete_workflow_step(
                 conn=conn,
             )
         updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
-    if row:
-        _notify_permit_staff(
-            "permits_activity",
-            updated,
-            "Workflow Step Removed",
-            f"Step: {row[0]}",
-            user["username"],
-            request=request,
-        )
+        if row:
+            _notify_permit_staff(
+                "permits_activity",
+                updated,
+                "Workflow Step Removed",
+                f"Step: {row[0]}",
+                user["username"],
+                request=request,
+                conn=conn,
+            )
     return updated
 
 
@@ -613,24 +623,26 @@ def add_inspection(
         )
         record_audit(user["username"], "permits.inspection_added", "permits", str(permit_id), f"{body.inspection_type.strip()} ({result})", conn=conn)
         updated = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
-    _notify_permit_staff(
-        "permits_activity",
-        updated,
-        "Inspection Scheduled" if result == "scheduled" else f"Inspection {result.title()}",
-        f"Type: {body.inspection_type.strip()}" + (f" ({body.scheduled_date.strip()})" if body.scheduled_date.strip() else ""),
-        user["username"],
-        request=request,
-    )
-    if is_mgr and applicant_email:
-        send_direct_email(
-            [applicant_email],
-            f"[DocketHall] Inspection {result.title()} — Permit {permit['permit_number']}",
-            f"An inspection ({body.inspection_type.strip()}) for permit {permit['permit_number']} ({permit['property_address']}) is {result}"
-            + (f" for {body.scheduled_date.strip()}" if body.scheduled_date.strip() else "")
-            + ".",
-            link_path="/app#my-permits",
+        _notify_permit_staff(
+            "permits_activity",
+            updated,
+            "Inspection Scheduled" if result == "scheduled" else f"Inspection {result.title()}",
+            f"Type: {body.inspection_type.strip()}" + (f" ({body.scheduled_date.strip()})" if body.scheduled_date.strip() else ""),
+            user["username"],
             request=request,
+            conn=conn,
         )
+        if is_mgr and applicant_email:
+            send_direct_email(
+                [applicant_email],
+                f"[DocketHall] Inspection {result.title()} — Permit {permit['permit_number']}",
+                f"An inspection ({body.inspection_type.strip()}) for permit {permit['permit_number']} ({permit['property_address']}) is {result}"
+                + (f" for {body.scheduled_date.strip()}" if body.scheduled_date.strip() else "")
+                + ".",
+                link_path="/app#my-permits",
+                request=request,
+                conn=conn,
+            )
     return updated
 
 
@@ -696,25 +708,27 @@ def update_inspection(
             from .helpers import _maybe_trigger_as_built_pending
             _maybe_trigger_as_built_pending(conn, permit_id)
         updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
-    _notify_permit_staff(
-        "permits_activity",
-        updated,
-        f"Inspection Updated ({row[1].title()})",
-        f"Type: {row[0]} -> {row[1]}",
-        user["username"],
-        request=request,
-    )
-    # Checklist ticks and notes are saved many times per visit; email only when the outcome or time changes.
-    if applicant_email and before and tuple(before) != tuple(row[1:4]):
-        send_direct_email(
-            [applicant_email],
-            f"[DocketHall] Inspection Updated ({row[1].title()}) — Permit {permit['permit_number']}",
-            f"Inspection '{row[0]}' for permit {permit['permit_number']} ({permit['property_address']}) is now marked '{row[1]}'"
-            + (f" for {row[2]}" + (f" ({row[3]})" if row[3] else "") if row[1] == "scheduled" and row[2] else "")
-            + ".",
-            link_path="/app#my-permits",
+        _notify_permit_staff(
+            "permits_activity",
+            updated,
+            f"Inspection Updated ({row[1].title()})",
+            f"Type: {row[0]} -> {row[1]}",
+            user["username"],
             request=request,
+            conn=conn,
         )
+        # Checklist ticks and notes are saved many times per visit; email only when the outcome or time changes.
+        if applicant_email and before and tuple(before) != tuple(row[1:4]):
+            send_direct_email(
+                [applicant_email],
+                f"[DocketHall] Inspection Updated ({row[1].title()}) — Permit {permit['permit_number']}",
+                f"Inspection '{row[0]}' for permit {permit['permit_number']} ({permit['property_address']}) is now marked '{row[1]}'"
+                + (f" for {row[2]}" + (f" ({row[3]})" if row[3] else "") if row[1] == "scheduled" and row[2] else "")
+                + ".",
+                link_path="/app#my-permits",
+                request=request,
+                conn=conn,
+            )
     return updated
 
 
@@ -727,7 +741,7 @@ def delete_inspection(
 ):
     require_not_demo_mode("Deleting permit inspections")
     _require_inspections_enabled()
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         row = conn.execute(
             "DELETE FROM permit_inspections WHERE id = %s AND permit_id = %s RETURNING inspection_type",
             (insp_id, permit_id),
@@ -742,15 +756,16 @@ def delete_inspection(
                 conn=conn,
             )
         updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
-    if row:
-        _notify_permit_staff(
-            "permits_activity",
-            updated,
-            "Inspection Removed",
-            f"Type: {row[0]}",
-            user["username"],
-            request=request,
-        )
+        if row:
+            _notify_permit_staff(
+                "permits_activity",
+                updated,
+                "Inspection Removed",
+                f"Type: {row[0]}",
+                user["username"],
+                request=request,
+                conn=conn,
+            )
     return updated
 
 
@@ -802,22 +817,24 @@ def post_permit_message(
         if not is_mgr:
             _reopen_on_applicant_resubmission(conn, permit_id, user["username"])
         updated = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
-    _notify_permit_staff(
-        "permits_activity",
-        updated,
-        "Internal Note Added" if internal else "New Permit Message",
-        text[:300],
-        user["username"],
-        request=request,
-    )
-    if is_mgr and not internal and applicant_email and user["id"] != permit.get("applicant_user_id"):
-        send_direct_email(
-            [applicant_email],
-            f"[DocketHall] New Message on Permit {permit['permit_number']}",
-            f"{user['username']} sent a message regarding permit {permit['permit_number']} ({permit['property_address']}):\n\n{text}",
-            link_path="/app#my-permits",
+        _notify_permit_staff(
+            "permits_activity",
+            updated,
+            "Internal Note Added" if internal else "New Permit Message",
+            text[:300],
+            user["username"],
             request=request,
+            conn=conn,
         )
+        if is_mgr and not internal and applicant_email and user["id"] != permit.get("applicant_user_id"):
+            send_direct_email(
+                [applicant_email],
+                f"[DocketHall] New Message on Permit {permit['permit_number']}",
+                f"{user['username']} sent a message regarding permit {permit['permit_number']} ({permit['property_address']}):\n\n{text}",
+                link_path="/app#my-permits",
+                request=request,
+                conn=conn,
+            )
     return updated
 
 
@@ -939,38 +956,41 @@ def renew_permit(
         result = _get_permit_or_404(conn, new_id, include_internal=has_permission(user, "permits.manage"))
         applicant_email = _resolve_applicant_email(conn, result)
         pay_ctx = _build_payment_context(conn, result)
-    for r_email, r_dept in initial_reviewer_emails:
-        _send_review_request_email(
-            r_email,
-            r_dept,
-            result,
-            user["username"],
+        for r_email, r_dept in initial_reviewer_emails:
+            _send_review_request_email(
+                r_email,
+                r_dept,
+                result,
+                user["username"],
+                request=request,
+                conn=conn,
+            )
+        send_notification_email(
+            "permits_submitted",
+            f"[DocketHall] Renewal Application {final_num} (from {src['permit_number']})",
+            f"Renewal {final_num} ({t_row[1]} — {u_row[1]}) was submitted by {user['username']}.",
+            link_path=f"/app#permits-review/{new_id}",
             request=request,
+            conn=conn,
         )
-    send_notification_email(
-        "permits_submitted",
-        f"[DocketHall] Renewal Application {final_num} (from {src['permit_number']})",
-        f"Renewal {final_num} ({t_row[1]} — {u_row[1]}) was submitted by {user['username']}.",
-        link_path=f"/app#permits-review/{new_id}",
-        request=request,
-    )
-    if applicant_email and _applicant_notice_allowed(applicant_email):
-        email_body = (
-            f"Your renewal application {final_num} ({t_row[1]} — {u_row[1]}) "
-            f"from {src['permit_number']} has been received and is now in 'submitted' status."
-        )
-        if pay_ctx["payable"]:
-            email_body += f"\n\nFee Amount: {result['fee_amount']}"
-            if pay_ctx["pay_url"] and not pay_ctx["stripe_enabled"]:
-                email_body += f"\nPay online: {pay_ctx['pay_url']}"
-        email_body += escrow_notice(result)
-        send_direct_email(
-            [applicant_email],
-            f"[DocketHall] Renewal Application Received: {final_num}",
-            email_body,
-            link_path="/app#my-permits",
-            request=request,
-        )
+        if applicant_email and _applicant_notice_allowed(applicant_email):
+            email_body = (
+                f"Your renewal application {final_num} ({t_row[1]} — {u_row[1]}) "
+                f"from {src['permit_number']} has been received and is now in 'submitted' status."
+            )
+            if pay_ctx["payable"]:
+                email_body += f"\n\nFee Amount: {result['fee_amount']}"
+                if pay_ctx["pay_url"] and not pay_ctx["stripe_enabled"]:
+                    email_body += f"\nPay online: {pay_ctx['pay_url']}"
+            email_body += escrow_notice(result)
+            send_direct_email(
+                [applicant_email],
+                f"[DocketHall] Renewal Application Received: {final_num}",
+                email_body,
+                link_path="/app#my-permits",
+                request=request,
+                conn=conn,
+            )
     return result
 
 

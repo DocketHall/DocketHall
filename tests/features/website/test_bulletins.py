@@ -15,8 +15,6 @@
 
 """Bulletins to subscribers: who may send one, what it may hold, and what happens when mail is backed up."""
 
-import threading
-
 import pytest
 
 from tests.support.payments import ok
@@ -45,7 +43,7 @@ def test_staff_write_only_to_followers_of_what_they_manage(admin_client, sent, t
     for other in [*TOPICS, "all"]:
         res = clerk.post(URL, json=bulletin(other))
         assert res.status_code == (200 if other == topic else 403), f"{other}: {res.text}"
-    assert [m["to"] for m in sent] == [[readers[topic]]]
+    assert [m["to"] for m in sent if m["subject"] == "Update"] == [[readers[topic]]]  # not the new clerk's own mail
 
 
 def test_administrators_may_write_to_everyone_once_each(admin_client, sent):
@@ -91,16 +89,6 @@ def test_a_bulletin_is_audited(admin_client, sent):
     subscribe("notices")
     ok(admin_client.post(URL, json=bulletin()))
     assert audits("subscription.") == [("admin", "subscription.bulletin_sent", "public_subscriptions", "notices")]
-
-
-def test_a_bulletin_is_refused_while_the_mail_queue_is_full(admin_client, sent, monkeypatch):
-    from app import subscriptions
-
-    subscribe("notices")
-    monkeypatch.setattr(subscriptions, "_SUBSCRIPTION_PENDING_SEM", threading.Semaphore(0))
-    assert admin_client.post(URL, json=bulletin()).status_code == 503
-    assert not sent
-    assert not audits("subscription.")
 
 
 def test_demo_sites_send_no_bulletins(admin_client, sent, monkeypatch):

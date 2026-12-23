@@ -36,14 +36,11 @@ def due(bill):
 
 @pytest.fixture()
 def sent(monkeypatch):
-    """Subjects of the emails sent, each with whether the change it reports was already saved."""
+    """Subjects of the emails, each with whether it was saved in the transaction of the change it reports."""
     mails = []
 
-    def send(_to, subject, *_a, **_k):
-        reference = subject.split("— ")[1]
-        fee, noticed = sql("SELECT late_fee_applied, statement_meta ? 'last_delinquency_notice_date' "
-                           "FROM municipal_bills WHERE reference_number = %s", reference)
-        mails.append((subject.split("] ")[1].split(" —")[0], noticed if "Delinquency" in subject else fee))
+    def send(_to, subject, *_a, conn=None, **_k):
+        mails.append((subject.split("] ")[1].split(" —")[0], conn is not None))
 
     monkeypatch.setattr("app.integrations.send_direct_email", send)
     return mails
@@ -82,7 +79,7 @@ def test_a_fee_is_charged_once(admin_client):
 
 
 @pytest.mark.parametrize("url", [BILLS, UTILITIES])
-def test_emails_go_out_after_the_fee_is_saved(admin_client, sent, url):
+def test_emails_are_saved_with_the_fee(admin_client, sent, url):
     ok(admin_client.put("/api/utilities/settings", json={"late_fee_mode": "flat", "late_fee_flat": 15}))
     kind = "citation" if url == BILLS else "utility"
     overdue(admin_client, kind)
@@ -91,7 +88,7 @@ def test_emails_go_out_after_the_fee_is_saved(admin_client, sent, url):
     assert all(saved for _, saved in sent)
 
 
-def test_daily_notices_go_out_after_the_changes_are_saved(admin_client, sent):
+def test_daily_notices_are_saved_with_the_changes(admin_client, sent):
     from app import payments
 
     overdue(admin_client)

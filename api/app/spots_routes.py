@@ -564,27 +564,29 @@ def promise_to_pay(order_number: str, request: Request):
         )
         email = conn.execute("SELECT buyer_email FROM spot_orders WHERE id = %s", (row[0],)).fetchone()[0]
         result = _public_order_dict(conn, _public_order(conn, order_number))
-    spots = ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in result["bookings"])
-    owed = f"${result['total_cents'] / 100:.2f}"
-    due_day = due.astimezone(tz).strftime("%B %d, %Y")
-    send_notification_email(
-        "calendar_reservation_requested",
-        f"[DocketHall] Spot reservation awaiting payment: {result['order_number']}",
-        f"{spots}\n{owed} is due by {due_day}.",
-        link_path="/app#calendar-manage/spots",
-        request=request,
-    )
-    from .rate_limit import check_public_confirm_email_rate_limit
-
-    if check_public_confirm_email_rate_limit(email):
-        send_direct_email(
-            [email],
-            f"[DocketHall] Pay by {due_day} to keep your spot: {result['order_number']}",
-            f"{spots}\nPlease pay {owed} by {due_day}, or the spot goes back on sale.\n\n"
-            f"{period[14]}\n\nReference number: {result['order_number']}",
-            link_path=f"/reserve/{period_link_name(period[15], period[1])}",
+        spots = ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in result["bookings"])
+        owed = f"${result['total_cents'] / 100:.2f}"
+        due_day = due.astimezone(tz).strftime("%B %d, %Y")
+        send_notification_email(
+            "calendar_reservation_requested",
+            f"[DocketHall] Spot reservation awaiting payment: {result['order_number']}",
+            f"{spots}\n{owed} is due by {due_day}.",
+            link_path="/app#calendar-manage/spots",
             request=request,
+            conn=conn,
         )
+        from .rate_limit import check_public_confirm_email_rate_limit
+
+        if check_public_confirm_email_rate_limit(email):
+            send_direct_email(
+                [email],
+                f"[DocketHall] Pay by {due_day} to keep your spot: {result['order_number']}",
+                f"{spots}\nPlease pay {owed} by {due_day}, or the spot goes back on sale.\n\n"
+                f"{period[14]}\n\nReference number: {result['order_number']}",
+                link_path=f"/reserve/{period_link_name(period[15], period[1])}",
+                request=request,
+                conn=conn,
+            )
     return result
 
 
@@ -976,15 +978,16 @@ def record_payment(order_id: int, body: PaymentIn, user: dict = Depends(require_
             conn, conn.execute(f"SELECT {_ORDER_COLS} FROM spot_orders WHERE id = %s", (order_id,)).fetchone()
         )
         page = spot_order_page(conn, order_id)
+        if result["buyer_email"]:
+            send_direct_email(
+                [result["buyer_email"]],
+                f"[DocketHall] Payment received: {result['order_number']}",
+                "Your reservation is confirmed: "
+                + ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in result["bookings"]),
+                link_path=page,
+                conn=conn,
+            )
     record_audit(user["username"], "spot_order.payment_recorded", "spot_orders", order_id, result["order_number"])
-    if result["buyer_email"]:
-        send_direct_email(
-            [result["buyer_email"]],
-            f"[DocketHall] Payment received: {result['order_number']}",
-            "Your reservation is confirmed: "
-            + ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in result["bookings"]),
-            link_path=page,
-        )
     return result
 
 

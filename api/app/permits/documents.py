@@ -225,22 +225,24 @@ async def upload_permit_document(
                     ).fetchall()
                     approver_emails = [r[0].strip() for r in approver_rows if r[0] and r[0].strip()]
                 updated = _get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
-        if approver_emails:
-            send_direct_email(
-                approver_emails,
-                f"[DocketHall] As-Built Drawing Submitted — Permit {updated['permit_number']}",
-                f"An As-Built drawing ({orig_name}) was uploaded for permit {updated['permit_number']} ({updated['property_address']}) and is ready for review.",
-                link_path=f"/app#permits-review/{permit_id}",
-                request=request,
-            )
-        _notify_permit_staff(
-            "permits_documents",
-            updated,
-            "Document Uploaded",
-            f"Category: {clean_cat}\nFile: {clean_title} ({orig_name}, Round {max(1, revision_round)})",
-            user["username"],
-            request=request,
-        )
+                if approver_emails:
+                    send_direct_email(
+                        approver_emails,
+                        f"[DocketHall] As-Built Drawing Submitted — Permit {updated['permit_number']}",
+                        f"An As-Built drawing ({orig_name}) was uploaded for permit {updated['permit_number']} ({updated['property_address']}) and is ready for review.",
+                        link_path=f"/app#permits-review/{permit_id}",
+                        request=request,
+                        conn=conn,
+                    )
+                _notify_permit_staff(
+                    "permits_documents",
+                    updated,
+                    "Document Uploaded",
+                    f"Category: {clean_cat}\nFile: {clean_title} ({orig_name}, Round {max(1, revision_round)})",
+                    user["username"],
+                    request=request,
+                    conn=conn,
+                )
         return updated
 
     return await run_in_threadpool(_store_permit_doc)
@@ -531,7 +533,7 @@ def toggle_supersede_document(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Toggling permit document superseded status")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         row = conn.execute(
             "UPDATE permit_documents SET is_superseded = NOT is_superseded "
             "WHERE id = %s AND permit_id = %s RETURNING id, title, filename, is_superseded",
@@ -548,15 +550,16 @@ def toggle_supersede_document(
             f"{'Superseded' if row[3] else 'Restored'} {row[1]} ({row[2]}) on permit #{permit_id}",
             conn=conn,
         )
-    state_label = "Marked Superseded" if row[3] else "Restored from Superseded"
-    _notify_permit_staff(
-        "permits_documents",
-        updated,
-        f"Document {state_label}",
-        f"File: {row[1]} ({row[2]})",
-        user["username"],
-        request=request,
-    )
+        state_label = "Marked Superseded" if row[3] else "Restored from Superseded"
+        _notify_permit_staff(
+            "permits_documents",
+            updated,
+            f"Document {state_label}",
+            f"File: {row[1]} ({row[2]})",
+            user["username"],
+            request=request,
+            conn=conn,
+        )
     return updated
 
 
@@ -617,18 +620,18 @@ def delete_permit_document(
             conn=conn,
         )
         updated = _get_permit_or_404(conn, permit_id, include_internal=is_mgr)
+        if updated["status"] != "draft":  # the city has not received a draft yet
+            _notify_permit_staff(
+                "permits_documents",
+                updated,
+                "Document Removed",
+                f"Category: {row[1]}\nFile: {row[2]} ({row[3]})",
+                user["username"],
+                request=request,
+                conn=conn,
+            )
     if object_key_to_remove:
         _remove_storage_objects([object_key_to_remove])
-    if updated["status"] == "draft":
-        return updated  # the city has not received it yet
-    _notify_permit_staff(
-        "permits_documents",
-        updated,
-        "Document Removed",
-        f"Category: {row[1]}\nFile: {row[2]} ({row[3]})",
-        user["username"],
-        request=request,
-    )
     return updated
 
 

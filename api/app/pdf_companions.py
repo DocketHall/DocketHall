@@ -1133,14 +1133,10 @@ def _contact_line(contact: dict[str, Any]) -> str:
     return f"{who}: {' or '.join(reach)}" if reach else who
 
 
-def _send_request_email(email: str, subject: str, body: str) -> bool:
+def _send_request_email(email: str, subject: str, body: str, *, conn=None) -> bool:
     from .integrations import send_direct_email
 
-    try:
-        return send_direct_email([email], subject, body) > 0
-    except Exception:
-        logger.warning("Accessibility request email could not be queued", exc_info=True)
-        return False
+    return send_direct_email([email], subject, body, conn=conn) > 0
 
 
 @router.post("/public/remediation-requests")
@@ -1157,7 +1153,7 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
     phone = body.requester_phone.strip()
     if email and not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+", email):
         raise HTTPException(status_code=400, detail="Enter a valid email address, or leave it empty and give a phone number.")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         settings = _get_pdf_settings_row(conn)
         contact = get_accessibility_contact(conn)
         sla_days = max(1, min(30, int(settings["remediation_sla_days"] or 5)))
@@ -1188,18 +1184,19 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
                 due,
             ),
         ).fetchone()
+        due_text = f"{due:%A, %B} {due.day}, {due.year}"
+        emailed = False
+        if email and recent < _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY:
+            # Nothing the sender typed is repeated, so the form cannot be used to send someone else a message
+            emailed = _send_request_email(
+                email,
+                f"We received your accessibility request #{row[0]}",
+                f"We received your request for an accessible version of a document. Request number: {row[0]}.\n\n"
+                f"We aim to answer by {due_text} ({sla_days} business days, Monday to Friday).\n\n"
+                f"Questions: {_contact_line(contact)}",
+                conn=conn,
+            )
 
-    due_text = f"{due:%A, %B} {due.day}, {due.year}"
-    emailed = False
-    if email and recent < _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY:
-        # Nothing the sender typed is repeated, so the form cannot be used to send someone else a message
-        emailed = _send_request_email(
-            email,
-            f"We received your accessibility request #{row[0]}",
-            f"We received your request for an accessible version of a document. Request number: {row[0]}.\n\n"
-            f"We aim to answer by {due_text} ({sla_days} business days, Monday to Friday).\n\n"
-            f"Questions: {_contact_line(contact)}",
-        )
     message = f"Accessibility request #{row[0]} received."
     if email or phone:
         message += f" We aim to answer by {due_text} ({sla_days} business day(s), Monday to Friday)."
@@ -1258,7 +1255,7 @@ def update_remediation_request(
         raise HTTPException(status_code=400, detail="Unsupported request status")
     is_done = new_status in ("fulfilled", "declined")
     note = body.resolution_note.strip() if "resolution_note" in body.model_fields_set else None
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         previous = conn.execute(
             "SELECT status FROM pdf_remediation_requests WHERE id = %s FOR UPDATE", (request_id,)
         ).fetchone()
@@ -1272,8 +1269,20 @@ def update_remediation_request(
             f"WHERE id = %s RETURNING {_REQ_COLS}",
             (new_status, note, is_done, user["username"], is_done, request_id),
         ).fetchone()
-    if not row:
-        raise HTTPException(status_code=404, detail="Remediation request not found")
+        if not row:
+            raise HTTPException(status_code=404, detail="Remediation request not found")
+        result = _row_to_req(row)
+        result["result_emailed"] = False
+        if is_done and previous and previous[0] != new_status and result["requester_email"]:
+            outcome = "is ready" if new_status == "fulfilled" else "could not be completed as requested"
+            lines = [f"Your accessibility request #{request_id} for \"{result['document_title']}\" {outcome}."]
+            if result["resolution_note"]:
+                lines.append(result["resolution_note"])
+            lines.append(f"Questions: {_contact_line(contact)}")
+            result["result_emailed"] = _send_request_email(
+                result["requester_email"], f"Your accessibility request #{request_id}", "\n\n".join(lines),
+                conn=conn,
+            )
     record_audit(
         user["username"],
         "pdf.remediation_request_update",
@@ -1281,17 +1290,6 @@ def update_remediation_request(
         str(request_id),
         f"Updated PDF accessibility request #{request_id} to {new_status}",
     )
-    result = _row_to_req(row)
-    result["result_emailed"] = False
-    if is_done and previous and previous[0] != new_status and result["requester_email"]:
-        outcome = "is ready" if new_status == "fulfilled" else "could not be completed as requested"
-        lines = [f"Your accessibility request #{request_id} for \"{result['document_title']}\" {outcome}."]
-        if result["resolution_note"]:
-            lines.append(result["resolution_note"])
-        lines.append(f"Questions: {_contact_line(contact)}")
-        result["result_emailed"] = _send_request_email(
-            result["requester_email"], f"Your accessibility request #{request_id}", "\n\n".join(lines)
-        )
     return result
 
 

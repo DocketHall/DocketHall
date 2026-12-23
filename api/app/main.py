@@ -28,7 +28,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg import DataError
 
-from . import ai_assistant, audit, auth, backup, blog, body_guard, branding, docs, integrations, job_runs, migrations, my_account, notices, notifications, observability, payments, pdf_check, pdf_companions, permits, rate_limit, registry, search, sla, sso, storage, subscriptions, tenancy, updates, users
+from . import ai_assistant, audit, auth, backup, blog, body_guard, branding, docs, integrations, job_runs, migrations, my_account, notices, notifications, observability, outbox, payments, pdf_check, pdf_companions, permits, rate_limit, registry, search, sla, sso, storage, subscriptions, tenancy, updates, users
 from . import feature_gate
 from . import agendas as agendas_mod
 from .db import open_pool, pool, raw_connection
@@ -191,11 +191,15 @@ async def lifespan(app: FastAPI):
 
         digest_task = asyncio.create_task(_digest_loop())
         publish_task = asyncio.create_task(_publish_loop())
+    dispatch_env = os.environ.get("OUTBOX_DISPATCH_ENABLED", "").strip().lower()
+    if dispatch_env == "true" or (not is_test and dispatch_env != "false"):
+        outbox.start_dispatcher()
     yield
     if digest_task:
         digest_task.cancel()
     if publish_task:
         publish_task.cancel()
+    await run_in_threadpool(outbox.stop_dispatcher)
     pool.close()
 
 
@@ -451,6 +455,7 @@ app.include_router(audit.router)
 app.include_router(users.router)
 app.include_router(branding.router)
 app.include_router(integrations.router)
+app.include_router(outbox.router)
 app.include_router(sso.router)
 app.include_router(sla.router)
 app.include_router(payments.router)

@@ -158,23 +158,25 @@ def add_fee_entry(
             if etype == "fee" and updated["fee_summary"]["balance_due_cents"] > 0
             else {"payable": False}
         )
-    _notify_permit_staff(
-        "permits_activity",
-        updated,
-        f"Fee Ledger: {etype.replace('_', ' ').title()}",
-        f"{desc} (${cents / 100:,.2f})",
-        user["username"],
-        request=request,
-    )
-    if etype == "fee" and applicant_email and pay_ctx["payable"]:
-        bal_cents = updated["fee_summary"]["balance_due_cents"]
-        _send_permit_payment_request(
-            applicant_email,
+        _notify_permit_staff(
+            "permits_activity",
             updated,
-            pay_ctx,
+            f"Fee Ledger: {etype.replace('_', ' ').title()}",
+            f"{desc} (${cents / 100:,.2f})",
+            user["username"],
             request=request,
-            balance_due_text=f"${bal_cents / 100:,.2f}",
+            conn=conn,
         )
+        if etype == "fee" and applicant_email and pay_ctx["payable"]:
+            bal_cents = updated["fee_summary"]["balance_due_cents"]
+            _send_permit_payment_request(
+                applicant_email,
+                updated,
+                pay_ctx,
+                request=request,
+                balance_due_text=f"${bal_cents / 100:,.2f}",
+                conn=conn,
+            )
     return updated
 
 
@@ -254,14 +256,15 @@ def update_fee_entry(
         )
         record_audit(user["username"], "permits.fee_updated", "permits", permit_id, f"{row[0]} (${row[1] / 100:,.2f}, {row[2]})", conn=conn)
         updated = _get_permit_or_404(conn, permit_id, include_internal=True)
-    _notify_permit_staff(
-        "permits_activity",
-        updated,
-        "Fee Ledger Entry Updated",
-        f"{row[0]} (${row[1] / 100:,.2f}, {row[2]})",
-        user["username"],
-        request=request,
-    )
+        _notify_permit_staff(
+            "permits_activity",
+            updated,
+            "Fee Ledger Entry Updated",
+            f"{row[0]} (${row[1] / 100:,.2f}, {row[2]})",
+            user["username"],
+            request=request,
+            conn=conn,
+        )
     return updated
 
 
@@ -296,14 +299,15 @@ def delete_fee_entry(
         )
         record_audit(user["username"], "permits.fee_deleted", "permits", permit_id, f"{row[0]} (${row[1] / 100:,.2f})", conn=conn)
         updated = _get_permit_or_404(conn, permit_id, include_internal=True)
-    _notify_permit_staff(
-        "permits_activity",
-        updated,
-        "Fee Ledger Entry Removed",
-        f"{row[0]} (${row[1] / 100:,.2f})",
-        user["username"],
-        request=request,
-    )
+        _notify_permit_staff(
+            "permits_activity",
+            updated,
+            "Fee Ledger Entry Removed",
+            f"{row[0]} (${row[1] / 100:,.2f})",
+            user["username"],
+            request=request,
+            conn=conn,
+        )
     return updated
 
 
@@ -474,14 +478,15 @@ def calculate_permit_fees(
         )
         record_audit(user["username"], "permits.fee_calculated", "permits", permit_id, f"Total ${total_fee:,.2f} ({basis_label})", conn=conn)
         updated = _get_permit_or_404(conn, permit_id, include_internal=True)
-    _notify_permit_staff(
-        "permits_activity",
-        updated,
-        "Calculated Fees Added",
-        f"Total ${total_fee:,.2f} ({basis_label})",
-        user["username"],
-        request=request,
-    )
+        _notify_permit_staff(
+            "permits_activity",
+            updated,
+            "Calculated Fees Added",
+            f"Total ${total_fee:,.2f} ({basis_label})",
+            user["username"],
+            request=request,
+            conn=conn,
+        )
     return updated
 
 
@@ -773,7 +778,7 @@ def run_recurring_renewals(
             "items": [],
         }
     pending_emails: list[tuple[str, str, str]] = []
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         items = _collect_upcoming_renewals(conn, days_ahead=days_ahead)
         pay_note = (_load_settings(conn).get("payment_instructions") or "").strip() if send_emails and items else ""
         has_bills = conn.execute("SELECT to_regclass('municipal_bills')").fetchone()
@@ -835,10 +840,10 @@ def run_recurring_renewals(
                     "or contact City Hall and quote the Payment Reference #."
                     + (f"\n\n{pay_note}" if pay_note else ""),
                 ))
+        for recipient, subject, body_txt in pending_emails:
+            send_direct_email([recipient], subject, body_txt, link_path="/app/my-account", request=request, conn=conn)
+            emailed += 1
 
-    for recipient, subject, body_txt in pending_emails:
-        send_direct_email([recipient], subject, body_txt, link_path="/app/my-account", request=request)
-        emailed += 1
 
     return {
         "days_ahead": days_ahead,

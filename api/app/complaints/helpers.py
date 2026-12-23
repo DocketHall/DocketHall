@@ -703,17 +703,18 @@ def _create_complaint_row(
             )
             docs = _fetch_docs(conn, cid, include_confidential=True)
             act = _fetch_activity(conn, cid, include_internal=False)
-    send_notification_email(
-        "complaints_submitted",
-        f"[DocketHall] New Complaint {cnum}",
-        f"Complaint {cnum} ({'anonymous' if is_anon else channel}) was filed"
-        + (f" regarding {body.subject_property_address.strip()}" if body.subject_property_address.strip() else "")
-        + ".\n\n(Complainant identity is kept confidential in DocketHall per applicable public-records law.)",
-        link_path=f"/app#complaints-manage/{cid}",
-        request=request,
-    )
-    from ..webhooks import dispatch_webhook_event
-    dispatch_webhook_event("complaint.created", {"id": cid, "reference_number": cnum, "status": "submitted", "category": channel})
+            send_notification_email(
+                "complaints_submitted",
+                f"[DocketHall] New Complaint {cnum}",
+                f"Complaint {cnum} ({'anonymous' if is_anon else channel}) was filed"
+                + (f" regarding {body.subject_property_address.strip()}" if body.subject_property_address.strip() else "")
+                + ".\n\n(Complainant identity is kept confidential in DocketHall per applicable public-records law.)",
+                link_path=f"/app#complaints-manage/{cid}",
+                request=request,
+                conn=conn,
+            )
+            from ..webhooks import dispatch_webhook_event
+            dispatch_webhook_event("complaint.created", {"id": cid, "reference_number": cnum, "status": "submitted", "category": channel}, conn=conn)
     out = _serialize_private(row, docs=docs, activity=act, include_internal=False)
     if out.get("complainant_user_id") is None and raw_upload_token:
         out["upload_token"] = raw_upload_token

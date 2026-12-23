@@ -1037,8 +1037,19 @@ def _notify_permit_staff(
     actor: str,
     *,
     request: Request | None = None,
+    conn=None,
 ) -> None:
-    """Send a staff group notification and per-permit watcher emails with a direct link to the permit."""
+    """Queue a staff group notification and per-permit watcher emails with a direct link to the permit.
+
+    With ``conn`` they are saved in the caller's transaction. Without it, this is best effort.
+    """
+    if conn is None:
+        try:
+            with pool.connection() as own, own.transaction():
+                _notify_permit_staff(event_key, permit, action_label, details, actor, request=request, conn=own)
+        except Exception:
+            logger.warning("Failed notifying staff about permit %s", permit.get("id"), exc_info=True)
+        return
     pnum = permit.get("permit_number") or f"#{permit.get('id')}"
     addr = permit.get("property_address") or ""
     header = f"Permit {pnum} ({addr})" if addr else f"Permit {pnum}"
@@ -1054,32 +1065,28 @@ def _notify_permit_staff(
         body_text,
         link_path=link,
         request=request,
+        conn=conn,
     )
-    try:
-        from ..integrations import _resolve_event_recipients
-        with pool.connection() as conn:
-            group_emails = {e.lower() for e in _resolve_event_recipients(conn, event_key)}
-            w_rows = conn.execute(
-                "SELECT u.email FROM permit_watchers pw "
-                "JOIN users u ON u.id = pw.user_id "
-                "WHERE pw.permit_id = %s AND u.is_active = TRUE AND u.email <> '' "
-                "AND u.role NOT IN ('applicant', 'read_only')",
-                (permit["id"],),
-            ).fetchall()
-        watcher_emails = [
-            r[0].strip() for r in w_rows
-            if r[0] and r[0].strip().lower() not in group_emails
-        ]
-        if watcher_emails:
-            send_direct_email(
-                watcher_emails,
-                subject,
-                body_text,
-                link_path=link,
-                request=request,
-            )
-    except Exception:
-        logger.warning("Failed notifying per-permit watchers for permit %s", permit.get("id"), exc_info=True)
+    from ..integrations import _resolve_event_recipients
+
+    group_emails = {e.lower() for e in _resolve_event_recipients(conn, event_key)}
+    w_rows = conn.execute(
+        "SELECT u.email FROM permit_watchers pw "
+        "JOIN users u ON u.id = pw.user_id "
+        "WHERE pw.permit_id = %s AND u.is_active = TRUE AND u.email <> '' "
+        "AND u.role NOT IN ('applicant', 'read_only')",
+        (permit["id"],),
+    ).fetchall()
+    watcher_emails = [r[0].strip() for r in w_rows if r[0] and r[0].strip().lower() not in group_emails]
+    if watcher_emails:
+        send_direct_email(
+            watcher_emails,
+            subject,
+            body_text,
+            link_path=link,
+            request=request,
+            conn=conn,
+        )
 
 
 def build_external_payment_url(base_url: str, permit: dict) -> str:
@@ -1192,6 +1199,7 @@ def _send_permit_payment_request(
     *,
     request: Request | None = None,
     balance_due_text: str = "",
+    conn=None,
 ) -> None:
     """Email a payment request to the applicant when a payable fee is set."""
     if not applicant_email or not pay_ctx.get("payable"):
@@ -1210,6 +1218,7 @@ def _send_permit_payment_request(
         "\n\n".join(lines),
         link_path="/app#my-permits",
         request=request,
+        conn=conn,
     )
 
 
@@ -1546,7 +1555,7 @@ def apply_permit_status_change(
     }
 
 
-def notify_permit_status_change(change: dict, *, request: Request | None = None, payment_text: str = "") -> None:
+def notify_permit_status_change(change: dict, *, request: Request | None = None, payment_text: str = "", conn=None) -> None:
     """Send the webhook and applicant email for a committed `apply_permit_status_change` result."""
     if not change.get("changed"):
         return
@@ -1555,6 +1564,7 @@ def notify_permit_status_change(change: dict, *, request: Request | None = None,
     dispatch_webhook_event(
         "permit.status_changed",
         {"id": change["id"], "permit_number": change["permit_number"], "status": change["status"]},
+        conn=conn,
     )
     if change.get("applicant_email"):
         label = change["status"].replace("_", " ")
@@ -1571,6 +1581,7 @@ def notify_permit_status_change(change: dict, *, request: Request | None = None,
             "\n\n".join(paragraphs),
             link_path="/app#my-permits",
             request=request,
+            conn=conn,
         )
 
 

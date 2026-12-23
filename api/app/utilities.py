@@ -1977,7 +1977,7 @@ def apply_utility_late_fees(
 
     deferred_emails: list[tuple[str, str, str]] = []
     preview: dict | None = {} if dry_run else None
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
         sr = conn.execute(sql.SQL("SELECT {} FROM utility_billing_settings WHERE id = 1").format(sql.SQL(_SETTINGS_COLS))).fetchone()
         settings = _row_to_settings(sr)
@@ -1998,10 +1998,10 @@ def apply_utility_late_fees(
             combine=mode == "both",
             preview=preview,
         )
+        for recipient, subject, body_txt in deferred_emails:
+            send_direct_email([recipient], subject, body_txt, link_path="/#pay", request=request, conn=conn)
     if preview is not None:
         return {"dry_run": True, "mode": mode, **preview}
-    for recipient, subject, body_txt in deferred_emails:
-        send_direct_email([recipient], subject, body_txt, link_path="/#pay", request=request)
     return {"applied": applied, "emailed": emailed, "mode": mode, "late_penalty_pct": pct, "late_fee_flat": flat_cents / 100.0}
 
 

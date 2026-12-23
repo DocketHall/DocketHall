@@ -51,6 +51,28 @@ MIGRATIONS: tuple[Migration, ...] = (
         name="audit_log_created_at_index",
         up="CREATE INDEX IF NOT EXISTS idx_core_audit_log_created_at ON core_audit_log (created_at DESC);",
     ),
+    Migration(
+        version="0003",
+        name="core_outbox",
+        up="""
+CREATE TABLE IF NOT EXISTS core_outbox (
+    id              BIGSERIAL PRIMARY KEY,
+    kind            TEXT NOT NULL,
+    label           TEXT NOT NULL DEFAULT '',
+    module_id       TEXT NOT NULL DEFAULT '',
+    recipient       TEXT NOT NULL DEFAULT '',
+    subject         TEXT NOT NULL DEFAULT '',
+    payload         TEXT NOT NULL DEFAULT '',
+    status          TEXT NOT NULL DEFAULT 'pending',
+    attempts        INTEGER NOT NULL DEFAULT 0,
+    last_error      TEXT NOT NULL DEFAULT '',
+    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at      TIMESTAMPTZ NOT NULL,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS core_outbox_due_idx ON core_outbox (next_attempt_at, id) WHERE status = 'pending';
+""",
+    ),
 )
 
 

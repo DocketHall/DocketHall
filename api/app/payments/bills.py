@@ -958,15 +958,16 @@ async def import_bills_csv(
                 from ..utilities import sync_utility_account_balance
                 for util_acct in sorted(affected_utility_accounts):
                     sync_utility_account_balance(conn, util_acct)
-        for recipient, subject, body_txt, ref_num in pending_emails:
-            send_direct_email(
-                [recipient],
-                subject,
-                body_txt,
-                link_path=_pay_link(ref_num),
-                request=request,
-            )
-            emailed += 1
+            for recipient, subject, body_txt, ref_num in pending_emails:
+                send_direct_email(
+                    [recipient],
+                    subject,
+                    body_txt,
+                    link_path=_pay_link(ref_num),
+                    request=request,
+                    conn=conn,
+                )
+                emailed += 1
         record_audit(user["username"], "bill.import_csv", "municipal_bills", "csv_import", f"created={created}, updated={updated}, skipped={skipped}, emailed={emailed}")
         return {"created": created, "updated": updated, "skipped": skipped, "emailed": emailed, "errors": errors}
 
@@ -1090,7 +1091,7 @@ def apply_late_fees(
     pct = max(0.0, float(body.percent_fee or 0.0))
     deferred_emails: list[tuple[str, str, str]] = []
     preview: dict | None = {} if body.dry_run else None
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         applied, emailed = _apply_late_fees_impl(
             conn,
             flat_cents,
@@ -1103,10 +1104,10 @@ def apply_late_fees(
             deferred_emails=deferred_emails,
             preview=preview,
         )
+        for recipient, subj, body_txt in deferred_emails:
+            send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request, conn=conn)
     if preview is not None:
         return {"dry_run": True, **preview}
-    for recipient, subj, body_txt in deferred_emails:
-        send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request)
     return {"applied": applied, "emailed": emailed}
 
 
@@ -1191,7 +1192,7 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
 
     deferred_late_fee_emails: list[tuple[str, str, str]] = []
     pending_delinq_emails: list[tuple[str, str, str, str, str]] = []
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         cfg = conn.execute(
             "SELECT auto_late_fees_enabled, grace_days, flat_fee, percent_fee, delinquency_notice_days, send_emails "
             "FROM billing_automation_settings WHERE id = 1"
@@ -1247,18 +1248,19 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
                     ).fetchone()
                     if claimed:
                         pending_delinq_emails.append((r[5], r[1], r[4], r[9], r[8]))
-    for recipient, subj, body_txt in deferred_late_fee_emails:
-        send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request)
-    delinq_sent = 0
-    for recipient, ref_num, payer_name, orig_due, amt_due in pending_delinq_emails:
-        send_direct_email(
-            [recipient],
-            f"[DocketHall] Delinquency Notice — {ref_num}",
-            f"Hello {payer_name or 'Resident'},\n\nStatement {ref_num} (due {orig_due}) remains unpaid/partial. Current amount due: {amt_due}. Please remit payment promptly.",
-            link_path=_pay_link(ref_num),
-            request=request,
-        )
-        delinq_sent += 1
+        for recipient, subj, body_txt in deferred_late_fee_emails:
+            send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request, conn=conn)
+        delinq_sent = 0
+        for recipient, ref_num, payer_name, orig_due, amt_due in pending_delinq_emails:
+            send_direct_email(
+                [recipient],
+                f"[DocketHall] Delinquency Notice — {ref_num}",
+                f"Hello {payer_name or 'Resident'},\n\nStatement {ref_num} (due {orig_due}) remains unpaid/partial. Current amount due: {amt_due}. Please remit payment promptly.",
+                link_path=_pay_link(ref_num),
+                request=request,
+                conn=conn,
+            )
+            delinq_sent += 1
     return {"enabled": True, "late_fees_applied": applied, "late_fee_emails": emailed, "delinquency_notices": delinq_sent}
 
 
@@ -1632,7 +1634,7 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
     reason = body.reason.strip()
     if not ref or not reason:
         raise HTTPException(status_code=400, detail="Reference number and reason are required")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         load_verified_public_bill(conn, ref, body.verify, request)
         row = conn.execute(
             sql.SQL(
@@ -1652,14 +1654,15 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
             if already:
                 raise HTTPException(status_code=409, detail="Citation has already been contested")
             raise HTTPException(status_code=404, detail="Unpaid citation not found")
-    from ..integrations import send_notification_email
-    send_notification_email(
-        "citations_contested",
-        f"[DocketHall] Citation Contested: {ref}",
-        f"Citation {ref} was contested online.\nReason: {reason}",
-        link_path="/app#citations-manage",
-        request=request,
-    )
+        from ..integrations import send_notification_email
+        send_notification_email(
+            "citations_contested",
+            f"[DocketHall] Citation Contested: {ref}",
+            f"Citation {ref} was contested online.\nReason: {reason}",
+            link_path="/app#citations-manage",
+            request=request,
+            conn=conn,
+        )
     return _row_to_bill(row, include_private=False)
 
 
