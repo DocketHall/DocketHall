@@ -13,49 +13,47 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The sections of the City Code that cases point to. Everything complaints read of the code is read here."""
+"""The sections of the City Code that cases point to. Everything complaints read of the code is asked for here.
+
+Cases keep their sections while the City Code is off, so it is asked even then.
+"""
 from __future__ import annotations
 
 import logging
 from collections.abc import Iterable
 
+from ..offers import CodeCitations
+from ..registry import find_offer
 from ..rows import Conn
 
 logger = logging.getLogger(__name__)
 
 
 def section_exists(conn: Conn, section_id: int) -> bool:
-    return conn.execute("SELECT 1 FROM code_sections WHERE id = %s", (section_id,)).fetchone() is not None
+    code = find_offer(CodeCitations, even_if_off=True)
+    return code is not None and section_id in code.sections(conn, [section_id])
 
 
 def linked_sections(conn: Conn, section_ids: Iterable[int | None]) -> dict[int, dict]:
     """What a case shows of each section, by ID. A case can be read without them, so a failure leaves them out."""
     wanted = sorted({number for number in section_ids if number})
-    if not wanted:
+    code = find_offer(CodeCitations, even_if_off=True)
+    if not wanted or not code:
         return {}
     try:
         with conn.transaction():
-            rows = conn.execute(
-                "SELECT s.id, s.section_number, s.title, s.summary, c.code_prefix, c.title AS chapter_title "
-                "FROM code_sections s LEFT JOIN code_chapters c ON c.id = s.chapter_id "
-                "WHERE s.id = ANY(%s)",
-                (wanted,),
-            ).fetchall()
+            found = code.sections(conn, wanted)
     except Exception:
         logger.warning("Could not load code sections", exc_info=True)
         return {}
-    return {
-        r["id"]: {
-            "id": r["id"],
-            "section_number": r["section_number"] or "",
-            "title": r["title"] or "",
-            "summary": r["summary"] or "",
-            "chapter_number": r["code_prefix"] or "",
-            "chapter_title": r["chapter_title"] or "",
-        }
-        for r in rows
-    }
+    return {number: section._asdict() for number, section in found.items()}
 
 
 def linked_section(conn: Conn, section_id: int | None) -> dict | None:
     return linked_sections(conn, [section_id]).get(section_id or 0)
+
+
+def published_sections(conn: Conn) -> list[tuple[str, str]]:
+    """The number and title of each section the public may see."""
+    code = find_offer(CodeCitations, even_if_off=True)
+    return code.published(conn) if code else []

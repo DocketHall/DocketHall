@@ -15,6 +15,7 @@
 
 import pytest
 
+from tests.support.modules import leave_out, switch_off
 from tests.support.payments import ok, sql, uid
 
 
@@ -32,3 +33,15 @@ def test_the_performance_page_names_only_sections_the_public_can_open(admin_clie
     page = anon_client.get("/api/public/performance")
     assert page.status_code == 200
     assert ("Zebrafish" in page.text) is (hidden is None)
+
+
+@pytest.mark.parametrize(("take_away", "named"), [(switch_off, True), (leave_out, False)])
+def test_the_performance_page_without_the_city_code(admin_client, anon_client, monkeypatch, take_away, named):
+    chapter = ok(admin_client.post("/api/codification/chapters", json={
+        "code_prefix": uid(), "title": "Animals", "is_published": True}), 201)["id"]
+    ok(admin_client.post("/api/codification/sections", json={
+        "chapter_id": chapter, "section_number": "78.1.5", "title": "Zebrafish", "is_published": True}), 201)
+    ok(admin_client.post("/api/complaints", json={"conduct_description": "Too many fish", "ordinance_section": "78.1.5"}))
+    take_away(monkeypatch, "codification")
+    cases = ok(anon_client.get("/api/public/performance"))["complaints_by_category"]
+    assert ("§ 78.1.5 — Zebrafish" in [c["category"] for c in cases]) is named
