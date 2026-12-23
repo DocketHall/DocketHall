@@ -57,7 +57,7 @@ class EmailTests(unittest.TestCase):
                 validate_optional_email(bad)
 
     def test_public_submission_email_validators(self):
-        from app.complaints.public import PublicWorkOrderIn
+        from app.complaints.models import PublicWorkOrderIn
         from app.forms import FormSubmitIn
         from app.notices import NoticeResponseIn
         from app.records import FoiaRequestIn

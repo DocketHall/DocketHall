@@ -1,0 +1,270 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Files on a case: who may add, open, release or delete one."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import io
+import os
+import secrets
+from typing import NamedTuple
+
+from fastapi import HTTPException
+
+from .. import storage
+from ..audit import record_audit
+from ..auth.roles import has_permission
+from ..blog_utils import strip_image_metadata
+from ..db import pool
+from ..registry import is_public_card_enabled
+from ..rows import Conn, Row, require_row
+from ..storage import (
+    document_bucket,
+    document_storage,
+    remove_storage_objects,
+    safe_inline_media_type,
+    staged_object,
+    validate_document_upload,
+)
+from ..tenancy import tenant_object_key
+from . import queries
+from .answers import FiledComplaintOut, PublicComplaintOut
+from .case_view import fetch_activity, fetch_docs, load_staff_case, serialize_private, serialize_public
+from .filing import hash_upload_token
+from .schema import _SAFE_FILENAME_RE, MAX_COMPLAINT_DOC_BYTES, VALID_DOC_CATEGORIES
+
+MAX_PUBLIC_COMPLAINT_DOCS = 10
+_PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".gif")
+
+
+class Sender(NamedTuple):
+    """Who is adding a file. A filer holds the token issued on filing."""
+
+    user: dict | None
+    is_staff: bool
+    is_owner: bool
+    is_filer: bool
+
+    @property
+    def needs_review(self) -> bool:
+        """What residents attach stays off the public log until staff review it."""
+        return not self.is_staff or self.is_owner or self.is_filer
+
+    @property
+    def shown_name(self) -> str:
+        if self.user and (self.is_staff or self.is_owner):
+            return self.user["username"]
+        # Someone who filed signed out and has since signed in still filed anonymously.
+        return "resident" if self.user else "public"
+
+
+def safe_filename(name: str | None) -> str:
+    return _SAFE_FILENAME_RE.sub("_", name or "attachment").strip("._") or "attachment"
+
+
+def _check_room(conn: Conn, complaint_id: int, sender: Sender) -> None:
+    if not sender.is_staff and queries.count_documents(conn, complaint_id) >= MAX_PUBLIC_COMPLAINT_DOCS:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Maximum of {MAX_PUBLIC_COMPLAINT_DOCS} public attachments per complaint reached",
+        )
+
+
+def check_sender(complaint_id: int, user: dict | None, upload_token: str) -> Sender:
+    """Refuse a file before it is read, if this person may not add one."""
+    with pool.connection() as conn:
+        case = queries.upload_rights(conn, complaint_id)
+        if not case:
+            raise HTTPException(status_code=404, detail="Complaint not found")
+        token_hash, token = (case["upload_token_hash"] or "").strip(), upload_token.strip()
+        sender = Sender(
+            user,
+            is_staff=bool(user and has_permission(user, "complaints.manage")),
+            is_owner=bool(user and case["complainant_user_id"] is not None and user["id"] == case["complainant_user_id"]),
+            is_filer=bool(token_hash and token and hmac.compare_digest(hash_upload_token(token), token_hash)),
+        )
+        just_filed = case["complainant_user_id"] is None and case["is_recent"] and sender.is_filer
+        if not (sender.is_staff or sender.is_owner or just_filed):
+            raise HTTPException(status_code=403, detail="Not authorized to upload documents to this complaint")
+        _check_room(conn, complaint_id, sender)
+    return sender
+
+
+def _as_others_see_it(row: Row, docs: list[dict], activity: list[dict], is_owner: bool) -> dict:
+    """The case for someone who is not staff. Staff get the whole case from the upload route too, so it
+    has no response model and what others get is filtered here."""
+    model: type[PublicComplaintOut] = PublicComplaintOut
+    out = serialize_public(row, docs=docs, activity=activity)
+    if is_owner:
+        model = FiledComplaintOut
+        out = serialize_private(row, docs=docs, activity=activity, include_internal=False, include_complainant_private=True)
+    return model.model_validate(out).model_dump(exclude_unset=True)
+
+
+def _case_for(conn: Conn, complaint_id: int, sender: Sender) -> dict:
+    user, is_owner = sender.user, sender.is_owner
+    private = bool(user and has_permission(user, "complaints.view_private"))
+    if sender.is_staff:
+        return load_staff_case(conn, complaint_id, private)
+    row = require_row(queries.case_row(conn, complaint_id))
+    docs = fetch_docs(
+        conn, complaint_id, include_confidential=private, include_pending=private or is_owner,
+        own_uploader=user["username"] if user and is_owner else "",
+    )
+    activity = fetch_activity(
+        conn, complaint_id, include_internal=False, include_complainant_private=(private or is_owner),
+        complainant_username=row["complainant_username"] or "",
+    )
+    return _as_others_see_it(row, docs, activity, is_owner)
+
+
+def _record(complaint_id: int, sender: Sender, document: dict) -> dict:
+    """Save the document's row and history, unless the case is gone or has filled up meanwhile."""
+    name, category, is_confidential = document["filename"], document["doc_category"], document["is_confidential"]
+    with pool.connection() as conn, conn.transaction():
+        if queries.lock_case_number(conn, complaint_id) is None:
+            raise HTTPException(status_code=404, detail="Complaint not found")
+        # Files sent at the same moment all passed the first check.
+        _check_room(conn, complaint_id, sender)
+        uploader = "anonymous" if sender.is_filer and queries.is_anonymous(conn, complaint_id) else sender.shown_name
+        queries.insert_document(conn, {
+            **document, "complaint_id": complaint_id, "pending_review": sender.needs_review, "uploaded_by": uploader,
+        })
+        queries.touch_case(conn, complaint_id)
+        queries.add_activity(
+            conn, complaint_id, "document_uploaded", uploader, f"Uploaded {category}: {name}",
+            is_internal=is_confidential or sender.needs_review,
+        )
+        record_audit(
+            uploader,
+            "complaint.document_uploaded",
+            "complaints",
+            str(complaint_id),
+            f"Uploaded {category} document '{name}' (confidential={is_confidential})",
+            conn=conn,
+        )
+        return _case_for(conn, complaint_id, sender)
+
+
+def add_document(
+    complaint_id: int, sender: Sender, raw: bytes, *, filename: str | None, category: str, title: str, is_confidential: bool
+) -> dict:
+    """Store the file and record it. Returns the case as the sender may see it."""
+    category = category.strip().lower()
+    name = safe_filename(os.path.basename(filename or "attachment"))
+    content_type = validate_document_upload(name, raw)
+    ext = os.path.splitext(name)[1].lower()
+    if ext in _PICTURES:
+        try:
+            raw = strip_image_metadata(raw, ext, strict=True)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    object_key = tenant_object_key(f"complaints/{complaint_id}/{secrets.token_hex(8)}_{name}")
+    document = {
+        "doc_category": category if category in VALID_DOC_CATEGORIES else "other",
+        "is_confidential": is_confidential,
+        "title": title.strip() or name,
+        "filename": name,
+        "content_type": content_type,
+        "size_bytes": len(raw),
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "object_key": object_key,
+    }
+    with staged_object(
+        document_storage(), document_bucket(), object_key, io.BytesIO(raw), length=len(raw), content_type=content_type
+    ):
+        return _record(complaint_id, sender, document)
+
+
+def _check_reader(doc: Row, user: dict | None, complaint_number: str) -> None:
+    """Refuse someone who may not open this file."""
+    private = bool(user and has_permission(user, "complaints.view_private"))
+    is_staff = bool(user and (private or has_permission(user, "complaints.manage")))
+    is_owner = bool(user and doc["complainant_user_id"] and user["id"] == doc["complainant_user_id"])
+    if not (is_staff or is_owner):
+        if not is_public_card_enabled("complaints"):
+            raise HTTPException(status_code=404, detail='Public feature "complaints" is disabled')
+        given = complaint_number.strip().upper()
+        if not given or not hmac.compare_digest(given, (doc["complaint_number"] or "").upper()):
+            raise HTTPException(status_code=403, detail="Complaint number or authorization required")
+        if doc["pending_review"]:
+            raise HTTPException(status_code=404, detail="Document not found")
+    if doc["is_confidential"] and not (private or (is_owner and user and doc["uploaded_by"] == user["username"])):
+        raise HTTPException(status_code=403, detail="Confidential document requires complaints.view_private")
+
+
+def open_document(doc_id: int, user: dict | None, complaint_number: str) -> tuple[bytes, str, str, str]:
+    """The file's contents, media type, how a browser may show it, and its name."""
+    with pool.connection() as conn:
+        doc = queries.document_to_download(conn, doc_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+    _check_reader(doc, user, complaint_number)
+
+    obj = storage.get_object_or_404(document_bucket(), doc["object_key"], detail="Document file not found in storage")
+    try:
+        data = obj.read(MAX_COMPLAINT_DOC_BYTES + 1)
+    finally:
+        obj.close()
+        obj.release_conn()
+    if len(data) > MAX_COMPLAINT_DOC_BYTES:
+        raise HTTPException(status_code=413, detail="Stored document exceeds size limit")
+    media_type, disposition = safe_inline_media_type(data, doc["content_type"])
+    return data, media_type, disposition, safe_filename(doc["filename"])
+
+
+def _lock_document(conn: Conn, complaint_id: int, doc_id: int, user: dict) -> Row:
+    doc = queries.lock_document(conn, complaint_id, doc_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+    if doc["is_confidential"] and not has_permission(user, "complaints.view_private"):
+        raise HTTPException(status_code=403, detail="Confidential document requires complaints.view_private")
+    return doc
+
+
+def set_visibility(complaint_id: int, doc_id: int, is_confidential: bool, user: dict) -> dict:
+    """Make a document public or confidential; either decision completes its review."""
+    with pool.connection() as conn, conn.transaction():
+        doc = _lock_document(conn, complaint_id, doc_id, user)
+        if doc["pending_review"] or doc["is_confidential"] != is_confidential:
+            queries.review_document(conn, doc_id, is_confidential)
+            record_audit(
+                user["username"],
+                "complaint.document_visibility",
+                "complaints",
+                str(complaint_id),
+                f"Marked '{doc['filename']}' {'confidential' if is_confidential else 'public'}",
+                conn=conn,
+            )
+        return load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
+
+
+def delete_document(complaint_id: int, doc_id: int, user: dict) -> dict:
+    with pool.connection() as conn, conn.transaction():
+        doc = _lock_document(conn, complaint_id, doc_id, user)
+        queries.delete_document(conn, doc_id)
+        record_audit(
+            user["username"],
+            "complaint.document_deleted",
+            "complaints",
+            str(complaint_id),
+            f"Deleted document '{doc['filename']}'",
+            conn=conn,
+        )
+        case = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
+    remove_storage_objects([doc["object_key"]])
+    return case

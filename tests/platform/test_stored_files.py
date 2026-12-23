@@ -311,7 +311,7 @@ def test_a_deletion_that_fails_keeps_the_files(admin_client):
 
 
 def test_residents_cannot_add_evidence_without_limit(admin_client, applicant_client):
-    from app.complaints.enforcement import MAX_PUBLIC_COMPLAINT_DOCS
+    from app.complaints.documents import MAX_PUBLIC_COMPLAINT_DOCS
 
     kind = KINDS["complaint"]
     complaint = _complaint(applicant_client)

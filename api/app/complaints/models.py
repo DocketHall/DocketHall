@@ -13,118 +13,158 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""What the public complaint and 311 endpoints answer, for the generated API description.
-
-Only the fields listed here are sent; see ``app.answers``.
-"""
-
+"""The bodies of complaint, work order and asset requests."""
 from __future__ import annotations
 
-from ..answers import NoFields, PublicAnswer
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+from ..blog_utils import validate_email_field
+from .schema import DEFAULT_ORDINANCE_PRESETS, check_finite_coord
 
 
-class ComplaintSettingsOut(PublicAnswer):
-    code_citation: str
-    privacy_statute: str
-    max_compliance_days: int
-    ordinance_presets: list[str]
+class ComplaintSettingsIn(BaseModel):
+    code_citation: str = Field(default="", max_length=200)
+    privacy_statute: str = Field(default="", max_length=200)
+    max_compliance_days: int = 60
+    ordinance_presets: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(DEFAULT_ORDINANCE_PRESETS), max_length=200)
 
 
-class DocumentOut(PublicAnswer):
-    """A case document. The public log leaves ``pending_review`` out."""
+class ComplaintCreateIn(BaseModel):
+    intake_channel: str = Field(default="written", max_length=32)
+    is_anonymous: bool = False
+    is_real_property_complaint: bool = True
+    complainant_name: str = Field(default="", max_length=200)
+    complainant_email: str = Field(default="", max_length=254)
+    complainant_phone: str = Field(default="", max_length=40)
+    complainant_address: str = Field(default="", max_length=300)
+    subject_property_address: str = Field(default="", max_length=300)
+    subject_person_name: str = Field(default="", max_length=200)
+    ordinance_section: str = Field(default="", max_length=200)
+    conduct_description: str = Field(..., max_length=5000)
+    date_observed: str = Field(default="", max_length=64)
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
 
-    id: int
-    complaint_id: int
-    doc_category: str | None
-    is_confidential: bool | None
-    pending_review: bool | None = None
-    title: str | None
-    filename: str | None
-    content_type: str | None
-    size_bytes: int | None
-    created_at: str
+    _validate_email = field_validator("complainant_email")(validate_email_field)
 
-
-class ActivityOut(PublicAnswer):
-    id: int
-    complaint_id: int
-    action: str | None
-    is_internal: bool | None
-    note: str | None
-    created_at: str
+    _check_finite_coord = field_validator("latitude", "longitude")(check_finite_coord)
 
 
-class PublicComplaintOut(PublicAnswer):
-    """A case as the log book shows it. The public views carry no messages or reinspections."""
-
-    id: int
-    complaint_number: str | None
-    intake_channel: str | None
-    is_anonymous: bool | None
-    is_real_property_complaint: bool | None
-    subject_property_address: str | None
-    subject_person_name: str | None
-    ordinance_section: str | None
-    conduct_description: str | None
-    date_observed: str | None
-    status: str | None
-    assisting_agency: str | None
-    investigation_report: str | None
-    nov_issued_at: str
-    nov_issuing_official: str | None
-    nov_violation_datetime: str | None
-    nov_required_action: str | None
-    nov_compliance_deadline: str | None
-    hearing_requested_at: str
-    council_meeting_date: str | None
-    final_resolution: str | None
-    resolved_at: str
-    created_at: str
-    updated_at: str
-    code_section_id: int | None
-    enforcement_stage: str
-    reinspection_date: str
-    citation_amount: str
-    citation_issued_at: str
-    linked_code_section: NoFields | None
-    reinspections: list[NoFields]
-    documents: list[DocumentOut]
-    activity: list[ActivityOut]
-    messages: list[NoFields]
+class ComplaintPatchIn(BaseModel):
+    status: str | None = Field(default=None, max_length=32)
+    assigned_to: str | None = Field(default=None, max_length=120)
+    assisting_agency: str | None = Field(default=None, max_length=200)
+    investigation_report: str | None = Field(default=None, max_length=20000)
+    internal_notes: str | None = Field(default=None, max_length=20000)
+    ordinance_section: str | None = Field(default=None, max_length=200)
+    subject_property_address: str | None = Field(default=None, max_length=300)
+    subject_person_name: str | None = Field(default=None, max_length=200)
+    council_meeting_date: str | None = Field(default=None, max_length=64)
+    final_resolution: str | None = Field(default=None, max_length=10000)
+    hearing_requested: bool | None = None
+    code_section_id: int | None = None
+    enforcement_stage: str | None = Field(default=None, max_length=64)
+    reinspection_date: str | None = Field(default=None, max_length=64)
+    citation_amount: str | None = Field(default=None, max_length=64)
 
 
-class PublicComplaintLogOut(PublicAnswer):
-    items: list[PublicComplaintOut]
+class ReinspectionIn(BaseModel):
+    inspect_date: str = Field(default="", max_length=64)
+    inspector: str = Field(default="", max_length=120)
+    outcome: str = Field(default="scheduled", max_length=64)
+    notes: str = Field(default="", max_length=5000)
+    resolve_if_compliant: bool = False
 
 
-class FiledComplaintOut(PublicComplaintOut):
-    """What the person filing gets back, without the contact details they sent. ``upload_token`` is only for a filing with no account."""
-
-    upload_token: str | None = None
+class ComplaintDocumentPatch(BaseModel):
+    is_confidential: bool
 
 
-class WorkOrderOut(PublicAnswer):
-    id: int
-    work_order_number: str | None
-    category: str | None
-    location: str | None
-    description: str | None
-    priority: str | None
-    status: str | None
-    reporter_name: str | None
-    completed_at: str
-    created_at: str
-    updated_at: str
-    latitude: float | None
-    longitude: float | None
+class NoticeOfViolationIn(BaseModel):
+    issuing_official: str = Field(..., max_length=200)
+    violation_datetime: str = Field(..., max_length=64)  # YYYY-MM-DD, or YYYY-MM-DDTHH:MM when the time is known
+    required_action: str = Field(..., max_length=5000)
+    compliance_deadline: str = Field(..., max_length=64)  # YYYY-MM-DD, <= 60 days from today per Section 618.040
 
 
-class WorkOrderStatusOut(PublicAnswer):
-    work_order_number: str | None
-    category: str | None
-    location: str | None
-    priority: str | None
-    status: str | None
-    assigned_crew: str | None
-    completed_at: str
-    created_at: str
+class ComplaintMessageIn(BaseModel):
+    body: str = Field(..., max_length=5000)
+    is_internal: bool = False
+
+
+class WorkOrderIn(BaseModel):
+    category: str = Field(default="Pothole / Street", max_length=120)
+    asset_id: str = Field(default="", max_length=120)
+    asset_record_id: int | None = None
+    location: str = Field(default="", max_length=300)
+    description: str = Field(..., max_length=5000)
+    priority: str = Field(default="normal", max_length=32)
+    assigned_crew: str = Field(default="", max_length=200)
+    estimated_cost: str = Field(default="", max_length=64)
+    reporter_name: str = Field(default="", max_length=200)
+    reporter_email: str = Field(default="", max_length=254)
+    source_complaint_id: int | None = None
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
+
+    _validate_email = field_validator("reporter_email")(validate_email_field)
+
+    _check_finite_coord = field_validator("latitude", "longitude")(check_finite_coord)
+
+
+class WorkOrderPatch(BaseModel):
+    status: str | None = Field(default=None, max_length=32)
+    priority: str | None = Field(default=None, max_length=32)
+    assigned_crew: str | None = Field(default=None, max_length=200)
+    asset_id: str | None = Field(default=None, max_length=120)
+    asset_record_id: int | None = None
+    estimated_cost: str | None = Field(default=None, max_length=64)
+    completion_notes: str | None = Field(default=None, max_length=5000)
+
+
+class PublicWorkOrderIn(BaseModel):
+    category: str = Field(default="Pothole / Street", max_length=120)
+    location: str = Field(default="", max_length=300)
+    description: str = Field(..., max_length=5000)
+    reporter_name: str = Field(default="", max_length=200)
+    reporter_email: str = Field(default="", max_length=254)
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
+
+    _validate_email = field_validator("reporter_email")(validate_email_field)
+
+    _check_finite_coord = field_validator("latitude", "longitude")(check_finite_coord)
+
+
+class AssetIn(BaseModel):
+    asset_tag: str = Field("", max_length=60)
+    name: str = Field(..., min_length=1, max_length=200)
+    category: str = Field("Streets & Sidewalks", max_length=100)
+    location: str = Field("", max_length=240)
+    status: Literal["operational", "needs_maintenance", "out_of_service", "retired"] = "operational"
+    condition: Literal["excellent", "good", "fair", "poor", "critical"] = "good"
+    manufacturer: str = Field("", max_length=160)
+    model_serial: str = Field("", max_length=160)
+    installed_date: str = Field(default="", max_length=64)
+    warranty_expires: str = Field(default="", max_length=64)
+    maintenance_interval_days: int = Field(0, ge=0, le=3650)
+    last_maintained_at: str = Field(default="", max_length=64)
+    notes: str = Field("", max_length=2000)
+
+
+class AssetPatch(BaseModel):
+    asset_tag: str | None = Field(None, max_length=60)
+    name: str | None = Field(None, max_length=200)
+    category: str | None = Field(None, max_length=100)
+    location: str | None = Field(None, max_length=240)
+    status: Literal["operational", "needs_maintenance", "out_of_service", "retired"] | None = None
+    condition: Literal["excellent", "good", "fair", "poor", "critical"] | None = None
+    manufacturer: str | None = Field(None, max_length=160)
+    model_serial: str | None = Field(None, max_length=160)
+    installed_date: str | None = Field(default=None, max_length=64)
+    warranty_expires: str | None = Field(default=None, max_length=64)
+    maintenance_interval_days: int | None = Field(None, ge=0, le=3650)
+    last_maintained_at: str | None = Field(default=None, max_length=64)
+    notes: str | None = Field(None, max_length=2000)

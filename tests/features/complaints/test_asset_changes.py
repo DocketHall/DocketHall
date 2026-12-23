@@ -37,14 +37,14 @@ def test_changes_are_recorded(admin_client):
 
 
 def test_an_asset_is_not_deleted_without_a_record_of_it(admin_client, monkeypatch):
-    from app.complaints import assets
+    from app.complaints import asset_inventory
 
     number = make_asset(admin_client)["id"]
 
     def fail(*_args, **_kwargs):
         raise RuntimeError("the audit log is unavailable")
 
-    monkeypatch.setattr(assets, "record_audit", fail)
+    monkeypatch.setattr(asset_inventory, "record_audit", fail)
     with pytest.raises(RuntimeError):
         admin_client.delete(f"{URL}/{number}")
     assert sql("SELECT count(*) FROM municipal_assets WHERE id = %s", number) == (1,)

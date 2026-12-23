@@ -106,7 +106,7 @@ class PlanningDataTests(unittest.TestCase):
 
     def test_finite_float_models_reject_nan_and_inf(self) -> None:
         from app.ai_assistant.routes import AiConfigIn
-        from app.complaints.helpers import ComplaintCreateIn
+        from app.complaints.models import ComplaintCreateIn
         from app.directory import LocationIn
         from app.payments.late_fees import LateFeeIn
         from app.permits.fee_routes import FeeCalculateIn
