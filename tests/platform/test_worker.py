@@ -30,7 +30,7 @@ def ran(monkeypatch):
     """Which of the scheduled runs were started."""
     calls: list[str] = []
     monkeypatch.setattr(background, "run_daily_jobs_for_all_tenants", lambda *_: calls.append("daily"))
-    monkeypatch.setattr(background, "run_scheduled_publishing_for_all_tenants", lambda *_: calls.append("publish"))
+    monkeypatch.setattr(background, "run_minute_jobs_for_all_tenants", lambda *_: calls.append("minute"))
     return calls
 
 
@@ -44,19 +44,19 @@ def a_worker(**kinds) -> background.BackgroundWork:
 
 def test_the_web_server_does_the_work_when_there_is_no_worker(api_client, ran):
     web().daily()
-    web().publish()
-    assert ran == ["daily", "publish"]
+    web().every_minute()
+    assert ran == ["daily", "minute"]
     assert web().may_send()
 
 
 def test_the_web_server_leaves_the_work_to_a_running_worker(api_client, ran):
     a_worker().beat()
     web().daily()
-    web().publish()
+    web().every_minute()
     assert ran == [] and not web().may_send()
     a_worker().daily()
-    a_worker().publish()
-    assert ran == ["daily", "publish"] and a_worker().may_send()
+    a_worker().every_minute()
+    assert ran == ["daily", "minute"] and a_worker().may_send()
 
 
 def test_the_web_server_takes_the_work_back_from_a_worker_that_stopped(api_client, ran):

@@ -252,12 +252,14 @@ def test_its_jobs_run_while_it_is_on(garden_plots, admin_client):
     background.run_daily_jobs_for_all_tenants()
     background.run_daily_jobs_for_all_tenants()
     assert len(counted) == 1
-    background.run_scheduled_publishing_for_all_tenants()
-    background.run_scheduled_publishing_for_all_tenants()
-    assert len(counted) == 3
+    background.run_minute_jobs_for_all_tenants()
+    background.run_minute_jobs_for_all_tenants()
+    background.run_queue_jobs_for_all_tenants()
+    assert len(counted) == 4
     ok(admin_client.patch(SWITCH, json={"enabled": False}))
-    background.run_scheduled_publishing_for_all_tenants()
-    assert len(counted) == 3
+    background.run_minute_jobs_for_all_tenants()
+    background.run_queue_jobs_for_all_tenants()
+    assert len(counted) == 4
 
 
 @pytest.mark.usefixtures("garden_plots")

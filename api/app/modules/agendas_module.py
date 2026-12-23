@@ -212,5 +212,7 @@ MODULE = CivicModule(
     readable_copy=READABLE_COPY,
     content_tables={"agendas": "agendas"},
     add_samples=add_sample,
+    minute_jobs={"scheduled_agendas": agendas.run_scheduled_publishing},
+    queue_jobs={"waiting_packets": agendas.make_waiting_packets},
     assistant_tools=agendas_tools.TOOLS,
 )

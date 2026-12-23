@@ -54,7 +54,7 @@ def _bell(client):
 
 def test_publishing_queues_the_packet_and_the_background_loop_makes_it(published, api_client, monkeypatch):
     assert _waiting(published) == (0, False)
-    background.make_waiting_packets_for_all_tenants()
+    background.run_queue_jobs_for_all_tenants()
     assert _waiting(published) is None
     monkeypatch.setattr(packets, "build_agenda_packet_pdf", lambda *_a, **_k: pytest.fail("Made again"))
     assert api_client.get(f"/api/agendas/public/{published}/packet.pdf").content.startswith(b"%PDF-")

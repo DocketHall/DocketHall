@@ -51,6 +51,7 @@ MODULE = CivicModule(
     own_events=("garden_plots_", "garden_plot."),
     daily_jobs={"count_plots": parts.count_plots},
     minute_jobs={"open_gardens": parts.count_plots},
+    queue_jobs={"water_plots": lambda _should_stop: parts.count_plots()},
     rate_limits=[("GET", "/api/garden-plots/public", 7, 60)],
     public_uploads=[(r"^/api/garden-plots/public/photo$", 5 * 1024 * 1024)],
     assistant_tools=[
