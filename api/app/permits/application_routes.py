@@ -48,6 +48,7 @@ def create_permit(
     request: Request,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
+    # audit-exempt: apply_for_permit calls record_audit()
     return apply_for_permit(body, user, request=request)
 
 
