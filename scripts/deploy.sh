@@ -302,6 +302,7 @@ fi
 docker stack deploy "${DEPLOY_FLAGS[@]}" "${STACK_FILES[@]}" "$STACK_NAME"
 
 # Force services onto freshly built/pulled images
+# shellcheck disable=SC2034  # read below through ${!IMAGE_VAR}
 IMAGE_worker="$IMAGE_api"
 UPDATE_SVCS="api worker web"
 for svc in $UPDATE_SVCS; do
