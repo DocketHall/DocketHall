@@ -16,15 +16,16 @@
 """Agenda packet and minutes PDFs: rendering, caching, uploads and compliance checks."""
 import hashlib
 import io
+from itertools import chain
 import json
 import logging
 import os
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from typing import Literal
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 from psycopg import sql
 
 from ..env import settings as env_settings
@@ -39,7 +40,7 @@ from ..pdf_accessibility import companions as pdf_companions
 from ..storage import document_bucket, document_storage, safe_inline_media_type, staged_object
 from ..pdf.check import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER, check_pdf_compliance
 from ..registry import is_module_enabled, is_public_card_enabled, require_public_card_enabled
-from ..render_limits import render_gate
+from ..render_limits import RenderGate, render_gate
 from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context, tenant_object_key
 from .helpers import (
     final_category_names,
@@ -59,6 +60,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 document_router = APIRouter()
 
+# A packet with photos takes hundreds of megabytes while it is put together, so only one is made at a time.
+packet_gate = RenderGate(slots=1, public_slots=1)
+
 
 def _fetch_storage_bytes(object_key: str) -> bytes:
     obj = storage.get_object_or_404(document_bucket(), object_key, detail="Agenda file not found")
@@ -67,6 +71,20 @@ def _fetch_storage_bytes(object_key: str) -> bytes:
     finally:
         obj.close()
         obj.release_conn()
+
+
+def _stored_chunks(object_key: str) -> Iterator[bytes]:
+    """The stored file in pieces: a packet can be 50 MB, and many people read it at once. Raises if it is not there."""
+    obj = storage.get_object_or_404(document_bucket(), object_key, detail="Agenda file not found")
+
+    def chunks() -> Iterator[bytes]:
+        try:
+            yield from obj.stream(65536)
+        finally:
+            obj.close()
+            obj.release_conn()
+
+    return chunks()
 
 
 def _is_finalized_agenda(agenda: dict) -> bool:
@@ -185,7 +203,23 @@ def _cached_or_rendered_pdf(
                 logger.debug("Failed to cache agenda PDF %s", key, exc_info=True)
         return pdf_bytes
 
-    return render_gate.run(f"{get_current_tenant_slug() or 'default'}:{key}", render_and_store, public=public)
+    gate = packet_gate if kind == "packet" else render_gate
+    return gate.run(f"{get_current_tenant_slug() or 'default'}:{key}", render_and_store, public=public)
+
+
+def _stored_packet(agenda: dict, prefs: dict, summary: bool) -> Iterator[bytes] | None:
+    """The packet as it was uploaded or already made, or None if it has yet to be made."""
+    uploaded_key = (agenda.get("uploaded_packet_key") or "").strip()
+    if not summary and uploaded_key:
+        return _stored_chunks(uploaded_key)
+    if not _is_finalized_agenda(agenda):
+        return None
+    if not summary:
+        _add_accessible_urls(agenda)
+    try:
+        return _stored_chunks(_agenda_pdf_cache_key(agenda, prefs, "summary" if summary else "packet"))
+    except HTTPException:
+        return None  # Not made yet.
 
 
 def _get_or_render_packet_bytes(agenda: dict, prefs: dict, summary: bool, *, public: bool = False) -> bytes:
@@ -267,7 +301,9 @@ def _build_packet_response(
     *,
     public_cache: bool = False,
 ) -> Response:
-    pdf_bytes = _get_or_render_packet_bytes(agenda, prefs, summary=summary, public=public_cache)
+    content = _stored_packet(agenda, prefs, summary=summary) or iter(
+        [_get_or_render_packet_bytes(agenda, prefs, summary=summary, public=public_cache)]
+    )
     safe_title = _SAFE_NAME_RE.sub("_", agenda["title"]).strip("._") or f"agenda_{agenda_id}"
     suffix = "_agenda_only" if summary else "_packet"
     disp = "attachment" if download else "inline"
@@ -278,7 +314,7 @@ def _build_packet_response(
     }
     if public_cache:
         headers["Vary"] = "Host"
-    return Response(content=pdf_bytes, media_type="application/pdf", headers=headers)
+    return StreamingResponse(content, media_type="application/pdf", headers=headers)
 
 
 def _build_minutes_response(
@@ -576,8 +612,9 @@ def get_packet_attachment_file(agenda_id: int, doc_id: int, request: Request):
             raise HTTPException(status_code=404, detail="Attachment not found")
     if not row or not (row["filename"] or "").lower().endswith(".pdf"):
         raise HTTPException(status_code=404, detail="Attachment not found")
-    data = _fetch_storage_bytes(row["object_key"])
-    media_type, disposition = safe_inline_media_type(data, "application/pdf")
+    chunks = _stored_chunks(row["object_key"])
+    head = next(chunks, b"")
+    media_type, disposition = safe_inline_media_type(head, "application/pdf")
     name = _SAFE_NAME_RE.sub("_", os.path.basename(row["filename"])).strip("._") or f"attachment-{doc_id}.pdf"
     headers = {
         "Content-Disposition": f'{disposition}; filename="{name}"',
@@ -586,7 +623,7 @@ def get_packet_attachment_file(agenda_id: int, doc_id: int, request: Request):
     }
     if public:
         headers["Vary"] = "Host"
-    return Response(content=data, media_type=media_type, headers=headers)
+    return StreamingResponse(chain([head], chunks), media_type=media_type, headers=headers)
 
 
 @router.get("/{agenda_id}/packet.pdf")
@@ -667,8 +704,8 @@ def check_agenda_packet_pdf_compliance(
         else ""
     )
     def _run():
-        resp = _build_packet_response(agenda, prefs, agenda_id, summary, False)
-        return check_pdf_compliance(bytes(resp.body), f"{agenda['title']} ({suffix}).pdf", context_note=note)
+        packet = _get_or_render_packet_bytes(agenda, prefs, summary=summary)
+        return check_pdf_compliance(packet, f"{agenda['title']} ({suffix}).pdf", context_note=note)
     return _run_guarded_pdf_compliance(_run)
 
 
