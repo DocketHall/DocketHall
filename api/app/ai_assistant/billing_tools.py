@@ -24,25 +24,36 @@ from .. import registry
 from ..auth import roles as auth_roles
 from ..db import pool
 from ..money import format_cents, parse_fee_cents
-from ..payments.bill_queries import BILL_TYPE_MODULES
+from ..payments.bill_kinds import GENERAL_KINDS, find_bill_kind
 from ..payments.bills import (
     BillPatchIn,
     apply_bill_payment,
     bill_ledger_route,
     edit_bill,
 )
-from ..registry import is_module_enabled
 from ..tool_call import ToolCall, ToolHandler, ToolResult
 from ..tool_helpers import date_arg, sent_args, text_arg
 
 
+def _module_refusal(bill_type: str) -> str | None:
+    """Why the assistant leaves every bill of this type alone, or None."""
+    kind = find_bill_kind(bill_type)
+    if not kind:
+        return f"The module for {bill_type} bills is not installed."
+    if kind.module and not registry.is_module_enabled(kind.module):
+        return f"The '{kind.module}' module is currently disabled."
+    return None
+
+
 def _bill_payment_refusal(user: dict, bill_type: str, ref: str) -> str | None:
     """Why this user may not record a payment on a bill of this type, or None."""
-    module = BILL_TYPE_MODULES.get(bill_type)
-    if module and not registry.is_module_enabled(module):
-        return f"The '{module}' module is currently disabled."
-    req_perm = "utilities.manage" if bill_type == "utility" else ("citations.manage" if bill_type == "citation" else "settings.manage")
-    if not (auth_roles.has_permission(user, "settings.manage") or auth_roles.has_permission(user, req_perm)):
+    refusal = _module_refusal(bill_type)
+    if refusal:
+        return refusal
+    kind = find_bill_kind(bill_type)
+    # Payments on the general kinds need settings.manage here, though the screen also lets licensing staff record them.
+    own_permission = kind.permission if kind and kind not in GENERAL_KINDS else "settings.manage"
+    if not (auth_roles.has_permission(user, "settings.manage") or auth_roles.has_permission(user, own_permission)):
         return f"Insufficient permissions to record payment on {bill_type} bill {ref}"
     return None
 
@@ -103,9 +114,9 @@ def update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
         found = conn.execute("SELECT id, bill_type FROM municipal_bills WHERE reference_number = %s", (ref,)).fetchone()
     if not found:
         return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
-    module = BILL_TYPE_MODULES.get(found["bill_type"])
-    if module and not is_module_enabled(module):
-        return {"ok": False, "error": f"The '{module}' module is currently disabled."}, None
+    refusal = _module_refusal(found["bill_type"])
+    if refusal:
+        return {"ok": False, "error": refusal}, None
     fields = sent_args(args, "amount_due", "dispute_status", "notes")
     if "amount_due" in fields and parse_fee_cents(str(fields["amount_due"])) > 100_000_000:
         return {"ok": False, "error": "amount_due must be at most $1,000,000"}, None

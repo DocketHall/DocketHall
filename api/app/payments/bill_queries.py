@@ -24,9 +24,6 @@ from psycopg import sql
 from ..writes import insert_row, insert_row_if_new, update_row
 from ..rows import Conn, Row, require_row
 
-# For the assistant. Payments asks ``bill_kinds.find_bill_kind``, and a test keeps the two the same.
-BILL_TYPE_MODULES = {"utility": "utilities", "citation": "citations", "license": "licensing"}
-
 BILL_COLS = (
     "id, reference_number, bill_type, account_number, payer_name, payer_email, "
     "service_address, description, amount_due_cents, due_date, payment_status, paid_at, "
