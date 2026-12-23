@@ -16,6 +16,7 @@
 """Administrative & Code Complaints module definition."""
 from .. import complaints
 from ..module_parts import RetentionRule, StoredFiles
+from ..complaints.queries import CODE_CASES
 from ..complaints.retention import delete_old_complaints
 from ..registry import CivicModule
 from . import complaints_parts as parts, complaints_tools
@@ -143,6 +144,7 @@ MODULE = CivicModule(
         },
     ],
     backup_tables=COMPLAINTS_BACKUP_TABLES,
+    offers=(CODE_CASES,),
     public_figures=parts.public_figures,
     performance=parts.PERFORMANCE,
     deadlines=[parts.DEADLINE],

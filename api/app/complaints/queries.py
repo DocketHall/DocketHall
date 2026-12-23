@@ -16,11 +16,14 @@
 """The SQL behind complaints. Work orders and assets have their own, and the City Code is read in ``city_code``."""
 from __future__ import annotations
 
+from collections import Counter
+from datetime import date
 from typing import Any
 
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
+from ..offers import CaseTotals, CodeCase, CodeCases
 from ..rows import Conn, Row, returned_row
 from ..writes import NOW, insert_row, update_row, upsert_row
 
@@ -391,3 +394,41 @@ def delete_reinspection(conn: Conn, complaint_id: int, reinspection_id: int) -> 
         "DELETE FROM complaint_reinspections WHERE id = %s AND complaint_id = %s RETURNING id",
         (reinspection_id, complaint_id),
     ).fetchone() is not None
+
+
+# ------------------------------------------------------------------ for other modules
+
+
+def cases_at_address(conn: Conn, pattern: str) -> list[CodeCase]:
+    """Cases whose address matches the regular expression, newest first."""
+    rows = conn.execute(
+        "SELECT id, complaint_number, subject_property_address, ordinance_section, "
+        "       status, enforcement_stage, nov_compliance_deadline, reinspection_date, "
+        "       citation_amount_cents, conduct_description, created_at "
+        "FROM complaints WHERE subject_property_address ~* %s ORDER BY id DESC",
+        (pattern,),
+    ).fetchall()
+    return [CodeCase(*r) for r in rows]
+
+
+def case_totals(conn: Conn, today: date) -> CaseTotals:
+    rows = conn.execute("SELECT status, nov_compliance_deadline, reinspection_date FROM complaints").fetchall()
+    still_open = [r for r in rows if r["status"] not in ("resolved", "dismissed")]
+    day = today.isoformat()
+    overdue = sum(
+        1 for r in still_open
+        if (r["nov_compliance_deadline"] and r["nov_compliance_deadline"] < day)
+        or (r["reinspection_date"] and r["reinspection_date"] < day)
+    )
+    return CaseTotals(total=len(rows), open=len(still_open), overdue=overdue)
+
+
+def open_cases_by_address(conn: Conn) -> dict[str, int]:
+    """How many cases are open at each address, in small letters."""
+    rows = conn.execute(
+        "SELECT subject_property_address FROM complaints WHERE status NOT IN ('resolved','dismissed')"
+    ).fetchall()
+    return dict(Counter(r["subject_property_address"].lower() for r in rows if r["subject_property_address"]))
+
+
+CODE_CASES = CodeCases(at_address=cases_at_address, totals=case_totals, open_by_address=open_cases_by_address)
