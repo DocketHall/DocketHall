@@ -34,7 +34,8 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { focusElement } from '../../core/useViewFocus.js';
-import { agendaReturn, holdFocus } from './holdFocus.js';
+import { holdFocus } from '../../core/holdFocus.js';
+import { agendaReturn } from './agendaReturn.js';
 
 const AGENDA_LIST_TABS = ['agendas', 'queue', 'create'];
 
@@ -404,8 +405,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
     setLoadErr('');
 
     await loadSubs();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadSubs, backlogOn]);
+  }, [loadSubs, backlogOn, onBacklogCount]);
 
   const loadFirst = useCallback(() => loadAll().catch((e) => setLoadErr(e.message || 'Agendas could not be loaded.')), [loadAll]);
 
@@ -414,7 +414,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
   }, [loadFirst]);
 
   useEffect(() => {
-    const onAiAction = () => loadAll().catch(() => {});
+    const onAiAction = () => loadAll().catch(() => {}); // a background refresh: what is on screen stays
     window.addEventListener('dockethall:ai-action', onAiAction);
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [loadAll]);

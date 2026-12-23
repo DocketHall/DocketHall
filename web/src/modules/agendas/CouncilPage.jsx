@@ -29,8 +29,8 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
-import { holdFocus } from './holdFocus.js';
-import { warnPdf } from './warnPdf.js';
+import { holdFocus } from '../../core/holdFocus.js';
+import { warnPdf } from '../../core/warnPdf.js';
 
 async function uploadFiles(subId, files) {
   const failed = [];
@@ -106,7 +106,7 @@ export default function CouncilPage({ onNavigate }) {
   }, [loadFirst]);
 
   useEffect(() => {
-    const onAiAction = () => { loadData().catch(() => {}); };
+    const onAiAction = () => { loadData().catch(() => {}); }; // a background refresh: what is on screen stays
     window.addEventListener('dockethall:ai-action', onAiAction);
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [loadData]);

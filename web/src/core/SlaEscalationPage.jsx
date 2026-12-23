@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from './a11y.js';
 import LoadingSkeleton from './LoadingSkeleton.jsx';
 import StatusBadge from './StatusBadge.jsx';
@@ -25,6 +25,7 @@ import { useToast } from './toast.jsx';
 import { useUrlTab } from './useUrlTab.js';
 import BusyButton from './BusyButton.jsx';
 import { usePageTitle } from './pageTitle.js';
+import { useLoad } from './useLoad.js';
 
 const SLA_TABS = ['alerts', 'rules'];
 const SLA_EVENTS = [
@@ -41,30 +42,19 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
   const [rules, setRules] = useState([]);
   const [alertsData, setAlertsData] = useState({ summary: { total: 0, overdue: 0, warning: 0, by_rule: {} }, alerts: [] });
   const [filterSeverity, setFilterSeverity] = useState('all');
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
   const [savingKey, setSavingKey] = useState('');
   const [runningDigest, setRunningDigest] = useState(false);
   const toast = useToast();
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [rRes, aRes] = await Promise.all([
-        api('/api/sla/rules'),
-        api('/api/sla/alerts'),
-      ]);
-      setRules(rRes.rules || []);
-      setAlertsData(aRes || { summary: { total: 0, overdue: 0, warning: 0, by_rule: {} }, alerts: [] });
-      setLoadError('');
-    } catch (e) {
-      setLoadError(e.message || 'Failed to load SLA rules');
-    } finally {
-      setLoading(false);
-    }
+  const fetchAll = useCallback(async () => {
+    const [rRes, aRes] = await Promise.all([
+      api('/api/sla/rules'),
+      api('/api/sla/alerts'),
+    ]);
+    setRules(rRes.rules || []);
+    setAlertsData(aRes || { summary: { total: 0, overdue: 0, warning: 0, by_rule: {} }, alerts: [] });
   }, []);
-
-  useEffect(() => { loadAll(); }, [loadAll]);
+  const { loading, loadError, reload: loadAll } = useLoad(fetchAll, 'Failed to load SLA rules');
 
   function updateLocalRule(ruleKey, patch) {
     setRules((prev) => prev.map((r) => (r.rule_key === ruleKey ? { ...r, ...patch } : r)));

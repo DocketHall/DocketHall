@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { focusElement } from '../../core/useViewFocus.js';
+import { focusElement } from './useViewFocus.js';
 
 /**
  * Call before an action that may remove or move the focused control (delete, accept,
@@ -46,6 +46,3 @@ export function holdFocus(control = document.activeElement) {
     }
   }, 0);
 }
-
-/** The agenda to return focus to when the list reappears after "All Agendas" or Back. */
-export const agendaReturn = { id: null };

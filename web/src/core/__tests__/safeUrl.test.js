@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isExternalHttpUrl, safeAppRedirectPath, safeHttpUrl } from '../safeUrl.js';
-import { buildPermitPaymentUrl } from '../../modules/permits/paymentUrl.js';
+import { buildPermitPaymentUrl } from '../paymentUrl.js';
 
 describe('safeHttpUrl', () => {
   it('allows http, https, and safe root-relative paths', () => {

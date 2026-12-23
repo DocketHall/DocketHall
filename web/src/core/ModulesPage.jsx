@@ -58,7 +58,7 @@ export default function ModulesPage({ onModulesChanged }) {
   });
 
   useEffect(() => {
-    const onAiAction = () => loadAll().catch(() => {});
+    const onAiAction = () => loadAll().catch(() => {}); // a background refresh: what is on screen stays
     window.addEventListener('dockethall:ai-action', onAiAction);
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [loadAll]);

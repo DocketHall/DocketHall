@@ -38,7 +38,7 @@ import LoadError from '../../core/LoadError.jsx';
 import { LoadMore } from './shared/ListStatus.jsx';
 import { useDetailFromUrl } from './shared/useDetailFromUrl.js';
 import { usePagedList } from './shared/usePagedList.js';
-import { warnPdf } from '../agendas/warnPdf.js';
+import { warnPdf } from '../../core/warnPdf.js';
 import { usePdfUpload } from './shared/usePdfUpload.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from './shared/useKeepFocus.js';

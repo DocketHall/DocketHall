@@ -23,7 +23,7 @@ import ModalDialog from '../../core/ModalDialog.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import { api, formatDate, formatDateOnly } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
-import { warnPdf } from '../agendas/warnPdf.js';
+import { warnPdf } from '../../core/warnPdf.js';
 import { usePdfUpload } from '../records/shared/usePdfUpload.js';
 import { StructuredCodeBody } from './codeHelpers.jsx';
 import BusyButton from '../../core/BusyButton.jsx';

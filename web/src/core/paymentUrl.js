@@ -1,5 +1,5 @@
-import { hasPayableFee } from '../../core/money.js';
-import { safeHttpUrl } from '../../core/safeUrl';
+import { hasPayableFee } from './money.js';
+import { safeHttpUrl } from './safeUrl';
 
 /**
  * Build an external payment portal URL for a permit.

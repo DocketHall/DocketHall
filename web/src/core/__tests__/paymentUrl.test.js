@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasPayableFee } from '../../../core/money.js';
+import { hasPayableFee } from '../money.js';
 import { buildItemPaymentUrl, buildPermitPaymentUrl, payableAmount } from '../paymentUrl.js';
 
 describe('buildPermitPaymentUrl', () => {

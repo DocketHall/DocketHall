@@ -40,8 +40,9 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
-import { agendaReturn, holdFocus } from './holdFocus.js';
-import { warnPdf } from './warnPdf.js';
+import { holdFocus } from '../../core/holdFocus.js';
+import { agendaReturn } from './agendaReturn.js';
+import { warnPdf } from '../../core/warnPdf.js';
 
 function AgendaCommentsPanel({ agendaId }) {
   const [comments, setComments] = useState([]);
@@ -253,8 +254,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
     setPopupDismissed(false);
     setAgenda(ag);
     setLoadErr('');
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agendaId, backlogOn]);
+  }, [agendaId, backlogOn, onBacklogCount]);
 
   const loadFirst = useCallback(() => loadAll().catch((err) => setLoadErr(err.message || 'The agenda could not be loaded.')), [loadAll]);
 
@@ -263,7 +263,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
   }, [loadFirst]);
 
   useEffect(() => {
-    const onAiAction = () => loadAll().catch(() => {});
+    const onAiAction = () => loadAll().catch(() => {}); // a background refresh: what is on screen stays
     window.addEventListener('dockethall:ai-action', onAiAction);
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [loadAll]);

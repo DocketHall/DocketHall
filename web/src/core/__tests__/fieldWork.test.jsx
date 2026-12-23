@@ -5,7 +5,7 @@ import { ConfirmDialogHost } from '../ConfirmDialog.jsx';
 import { FIELD_WORK_MAX_AGE_DAYS, expireFieldWork, signOutWithFieldWork } from '../fieldWork.js';
 
 const photos = vi.hoisted(() => new Map());
-vi.mock('../../modules/permits/fieldPhotoStore.js', () => ({
+vi.mock('../fieldPhotoStore.js', () => ({
   fieldPhotoStore: {
     put: async (p) => { photos.set(p.id, p); },
     remove: async (id) => { photos.delete(id); },

@@ -6,7 +6,7 @@ import FieldInspectorPage from '../FieldInspectorPage.jsx';
 const mockApi = vi.fn();
 const stored = vi.hoisted(() => new Map());
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
-vi.mock('../fieldPhotoStore.js', () => ({
+vi.mock('../../../core/fieldPhotoStore.js', () => ({
   fieldPhotoStore: {
     put: async (p) => { stored.set(p.id, p); },
     remove: async (id) => { stored.delete(id); },

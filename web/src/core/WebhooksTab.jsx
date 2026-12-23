@@ -15,21 +15,20 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { confirmAction } from './ConfirmDialog.jsx';
 import DataTable from './DataTable.jsx';
 import { api, formatDate } from './api.js';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
 import FormError from './FormError.jsx';
+import { useLoad } from './useLoad.js';
 
 export default function WebhooksTab() {
   const showToast = useToast();
   const [eventsCatalog, setEventsCatalog] = useState([]);
   const [webhooks, setWebhooks] = useState([]);
   const [deliveries, setDeliveries] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
 
   const [name, setName] = useState('');
   const [targetUrl, setTargetUrl] = useState('');
@@ -39,24 +38,13 @@ export default function WebhooksTab() {
   const [createdSecret, setCreatedSecret] = useState('');
   const [testingId, setTestingId] = useState(null);
 
-  const loadWebhooks = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api('/api/integrations/webhooks');
-      setEventsCatalog(res.events || []);
-      setWebhooks(res.webhooks || []);
-      setDeliveries(res.recent_deliveries || []);
-      setLoadError('');
-    } catch (err) {
-      setLoadError(err.message || 'Failed to load webhooks');
-    } finally {
-      setLoading(false);
-    }
+  const fetchWebhooks = useCallback(async () => {
+    const res = await api('/api/integrations/webhooks');
+    setEventsCatalog(res.events || []);
+    setWebhooks(res.webhooks || []);
+    setDeliveries(res.recent_deliveries || []);
   }, []);
-
-  useEffect(() => {
-    loadWebhooks();
-  }, [loadWebhooks]);
+  const { loading, loadError, reload: loadWebhooks } = useLoad(fetchWebhooks, 'Failed to load webhooks');
 
   function toggleEvent(key) {
     if (key === '*') {

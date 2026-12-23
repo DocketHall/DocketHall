@@ -38,7 +38,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
-import { holdFocus } from '../agendas/holdFocus.js';
+import { holdFocus } from '../../core/holdFocus.js';
 import { useFeature } from '../../core/features.js';
 
 const EMPTY_EVENT = {
