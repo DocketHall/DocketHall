@@ -21,6 +21,7 @@ import json
 import pytest
 from tests.support.accounts import make_user, sign_in
 from tests.support.assistant import run, staff
+from tests.support.complaints import attach, file_complaint
 from tests.support.payments import ok, sql
 from tests.support.permits import sign_up
 
@@ -77,3 +78,31 @@ def test_the_assistant_tells_only_case_staff_who_is_assigned(case):
     for user, named in ((owner, False), (staff("complaints.manage"), True)):
         answer = run("get_complaint_details", user, complaint_number=made["complaint_number"])
         assert answer["ok"] and ("inspector_bob" in json.dumps(answer, default=str)) == named
+
+
+def test_the_assistant_finds_only_what_a_person_may_see(admin_client, anon_client, api_app, case):
+    from app.complaints import listings
+    from app.db import pool
+
+    resident, made = case
+    other = file_complaint(anon_client, complainant_name="Pat Payer", subject_property_address="9 Oak Ave")
+    ok(attach(admin_client, made, b"witness", "witness.txt", is_confidential="true"))
+    ok(attach(resident, made, b"mine", "mine.txt"))
+    owner = {**staff("complaints.log"), "id": resident.user["id"]}
+    manager, trusted = staff("complaints.manage"), staff("complaints.manage", "complaints.view_private")
+    with pool.connection() as conn:
+        def found(user, text="", status=""):
+            return [r["id"] for r in listings.cases_open_to(conn, user, text, status, 12)]
+
+        assert found(owner) == [made["id"]]
+        assert found(manager) == [other["id"], made["id"]]
+        assert found(manager, "oak", " Submitted ") == [other["id"]]
+        assert found(trusted, "Pat Payer") == []
+
+        def shown(user, complaint):
+            return listings.case_open_to(conn, user, f" {complaint['complaint_number'].lower()} ")
+
+        assert shown(owner, other) is None
+        assert [d["filename"] for d in shown(owner, made)["documents"]] == ["mine.txt"]
+        assert [d["filename"] for d in shown(trusted, made)["documents"]] == ["witness.txt", "mine.txt"]
+        assert (shown(manager, other)["complainant_name"], shown(trusted, other)["complainant_name"]) == ("", "Pat Payer")

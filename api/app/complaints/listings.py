@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Finding cases: the public log book, a resident's own complaints and the staff queue."""
+"""Finding cases: the public log book, a resident's own complaints, the staff queue and the assistant's answers."""
 from __future__ import annotations
 
 from fastapi import HTTPException
@@ -21,6 +21,7 @@ from fastapi import HTTPException
 from ..auth.roles import has_permission
 from ..civic_time import city_today
 from ..db import pool
+from ..rows import Conn, Row
 from . import queries
 from .case_view import (
     batch_fetch_activity,
@@ -36,6 +37,7 @@ from .case_view import (
 from .city_code import linked_sections
 
 _PUBLIC_SEARCH = ("complaint_number", "subject_property_address", "ordinance_section", "conduct_description", "final_resolution")
+_ASSISTANT_SEARCH = ("complaint_number", "subject_property_address", "ordinance_section", "conduct_description")
 _STAFF_SEARCH = ("complaint_number", "subject_property_address", "subject_person_name", "ordinance_section", "conduct_description")
 
 
@@ -135,3 +137,29 @@ def staff_queue(user: dict, text: str, status: str, limit: int, offset: int) -> 
         "overdue_nov_count": int(counts["overdue_nov_count"] or 0),
         "avg_resolution_days": float(average) if average is not None else None,
     }
+
+
+def cases_open_to(conn: Conn, user: dict, text: str, status: str, limit: int) -> list[Row]:
+    """Cases for the assistant: every one for complaint managers, and for anyone else those they filed."""
+    return queries.find_cases(
+        conn, limit, 0, text=text.strip(), text_columns=_ASSISTANT_SEARCH, status=status.strip().lower(),
+        filed_by=None if has_permission(user, "complaints.manage") else user["id"],
+    )
+
+
+def case_open_to(conn: Conn, user: dict, number: str) -> dict | None:
+    """One case and its files for the assistant, or None when this person may not see it.
+
+    Who complained and confidential files need complaints.view_private. History and messages are left out.
+    """
+    row = queries.case_by_number(conn, number.strip().upper())
+    is_manager = has_permission(user, "complaints.manage")
+    if not row or not (is_manager or row["complainant_user_id"] == user["id"]):
+        return None
+    private = has_permission(user, "complaints.view_private")
+    return serialize_private(
+        row,
+        docs=fetch_docs(conn, row["id"], include_confidential=private, include_pending=True),
+        include_internal=is_manager,
+        include_complainant_private=private,
+    )
