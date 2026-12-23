@@ -18,7 +18,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { jsonResponse, stubFetch } from '../../test/fetch.js';
+import { jsonResponse, stubFetch } from '../../../test/fetch.js';
 import AgendasPublicTab from '../AgendasPublicTab.jsx';
 
 describe('public agendas', () => {

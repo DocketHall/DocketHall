@@ -16,10 +16,10 @@
  */
 
 import React from 'react';
-import { formatDateOnly } from '../../core/api.js';
-import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
-import EmptyState from '../../core/EmptyState.jsx';
-import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
+import { formatDateOnly } from '../../../core/api.js';
+import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../../core/EmptyState.jsx';
+import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import AgendaComments from './AgendaComments.jsx';
 
 function AgendaDetailHeader({ detail, headingRef: detailHeadingRef, onBack, onLiveBoard }) {

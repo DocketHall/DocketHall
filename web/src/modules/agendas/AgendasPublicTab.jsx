@@ -16,18 +16,18 @@
  */
 
 import React, { useRef, useState } from 'react';
-import { usePagination } from '../core/Pagination.jsx';
-import { usePageTitle } from '../core/pageTitle.js';
-import { useViewFocus } from '../core/useViewFocus.js';
-import { useResultAnnouncement, countFound } from './useResultAnnouncement.js';
+import { usePagination } from '../../core/Pagination.jsx';
+import { usePageTitle } from '../../core/pageTitle.js';
+import { useViewFocus } from '../../core/useViewFocus.js';
+import { useResultAnnouncement, countFound } from '../../public/useResultAnnouncement.js';
 import LiveVotingBoardModal from './LiveVotingBoardModal.jsx';
-import MeetingRecording from './agendas/MeetingRecording.jsx';
-import AgendaList from './agendas/AgendaList.jsx';
-import AgendaDetailView from './agendas/AgendaDetailView.jsx';
-import { useAgendaList } from './agendas/useAgendaList.js';
-import { useAgendaDetail } from './agendas/useAgendaDetail.js';
-import { useCommentDraft } from './agendas/useCommentDraft.js';
-import { parseTimestampSeconds } from './agendas/media.js';
+import MeetingRecording from './public/MeetingRecording.jsx';
+import AgendaList from './public/AgendaList.jsx';
+import AgendaDetailView from './public/AgendaDetailView.jsx';
+import { useAgendaList } from './public/useAgendaList.js';
+import { useAgendaDetail } from './public/useAgendaDetail.js';
+import { useCommentDraft } from './public/useCommentDraft.js';
+import { parseTimestampSeconds } from './public/media.js';
 
 export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = '', onItemChange }) {
   const [activeMedia, setActiveMedia] = useState(null);

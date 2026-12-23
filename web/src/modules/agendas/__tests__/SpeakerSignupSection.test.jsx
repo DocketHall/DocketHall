@@ -19,7 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SpeakerSignupSection from '../SpeakerSignupSection.jsx';
-import { reply, serveFetch } from '../../test/fetch.js';
+import { reply, serveFetch } from '../../../test/fetch.js';
 
 const URL = '/api/agendas/public/4/speakers';
 const ITEMS = [{ id: 11, position: 2, title: 'Zoning change' }];

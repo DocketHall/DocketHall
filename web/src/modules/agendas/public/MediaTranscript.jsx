@@ -16,7 +16,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { api } from '../../core/api.js';
+import { api } from '../../../core/api.js';
 
 /** "Read transcript" beside the player. Fetches the text unless the record already has it. */
 export default function MediaTranscript({ media }) {

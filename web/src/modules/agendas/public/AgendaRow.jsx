@@ -16,8 +16,8 @@
  */
 
 import React from 'react';
-import { formatDate, formatDateOnly, formatTime12h } from '../../core/api.js';
-import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
+import { formatDate, formatDateOnly, formatTime12h } from '../../../core/api.js';
+import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 
 function AgendaDocumentLinks({ a, companionKeys, updatingKeys }) {
   return (

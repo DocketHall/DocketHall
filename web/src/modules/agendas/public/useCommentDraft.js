@@ -16,9 +16,9 @@
  */
 
 import { useCallback, useMemo, useState } from 'react';
-import { api } from '../../core/api.js';
-import { loadKnownContact } from '../../core/contactPrefill.js';
-import { announce } from '../../core/announce.js';
+import { api } from '../../../core/api.js';
+import { loadKnownContact } from '../../../core/contactPrefill.js';
+import { announce } from '../../../core/announce.js';
 
 /** The public comment being written. Kept by the tab, so the words survive moving between meetings. */
 export function useCommentDraft(me) {

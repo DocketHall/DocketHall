@@ -16,9 +16,9 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { formatApiError } from '../core/api.js';
-import ModalDialog from '../core/ModalDialog.jsx';
-import { publicRequest } from '../core/publicRequest.js';
+import { formatApiError } from '../../core/api.js';
+import ModalDialog from '../../core/ModalDialog.jsx';
+import { publicRequest } from '../../core/publicRequest.js';
 
 function voteStyle(vote) {
   const v = String(vote || '').toLowerCase();

@@ -16,8 +16,8 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from '../../core/api.js';
-import { scrollBehavior } from '../../core/a11y.js';
+import { api } from '../../../core/api.js';
+import { scrollBehavior } from '../../../core/a11y.js';
 
 /** The meeting whose items and comments are open; follows the address. */
 export function useAgendaDetail(initialItemId, onOpen) {
