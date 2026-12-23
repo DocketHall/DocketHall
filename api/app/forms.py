@@ -50,6 +50,7 @@ from .rate_limit import check_form_forward_email_rate_limit, check_public_confir
 from .pdf.ua import esc, kv_table_html, render_pdf_ua
 from .paging import cut_page
 from . import migrations
+from .forms_models import FormReceiptOut, PublicFormOut
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS city_forms (
@@ -459,7 +460,7 @@ class SubmissionPatch(BaseModel):
     staff_notes: str | None = Field(None, max_length=5000)
 
 
-@router.get("/public", dependencies=[Depends(require_public_card_enabled("forms"))])
+@router.get("/public", dependencies=[Depends(require_public_card_enabled("forms"))], response_model=list[PublicFormOut], response_model_exclude_unset=True)
 def list_public_forms():
     with pool.connection() as conn:
         rows = conn.execute(
@@ -540,7 +541,7 @@ def _check_poll_voter(conn, form_id: int, allow_anonymous: bool, user: dict | No
     return user_key, email_key
 
 
-@router.post("/public/{form_id}/submit", status_code=201, dependencies=[Depends(require_public_card_enabled("forms"))])
+@router.post("/public/{form_id}/submit", status_code=201, dependencies=[Depends(require_public_card_enabled("forms"))], response_model=FormReceiptOut, response_model_exclude_unset=True)
 def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):  # noqa: C901, PLR0912, PLR0915
     user = current_user(request)
     with pool.connection() as conn, conn.transaction():

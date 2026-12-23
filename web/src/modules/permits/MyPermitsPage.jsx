@@ -30,6 +30,7 @@ import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { useLoad } from '../../core/useLoad.js';
 import RowActions from '../../core/RowActions.jsx';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 export function permitExpiryInfo(expiresAt) {
   if (!expiresAt) return null;
@@ -65,7 +66,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
 
   const loadPermits = useCallback(async () => {
     const [list, cat] = await Promise.all([
-      api('/api/permits/mine'),
+      fetchAllPages('/api/permits/mine', { firstPageBare: true }),
       api('/api/permits/public/catalog').catch(() => ({ settings: {} })),
     ]);
     setPermits(Array.isArray(list) ? list : []);

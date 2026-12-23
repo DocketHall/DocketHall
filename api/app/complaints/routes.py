@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from psycopg import sql
 
+from ..paging import PAGE_SIZE, Limit, Offset, cut_page
 from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
@@ -201,7 +202,10 @@ def update_complaint(  # noqa: C901, PLR0912, PLR0915
 
 
 @router.get("/reinspections/queue")
-def list_reinspection_queue(_: dict = Depends(require_permission("complaints.manage"))):
+def list_reinspection_queue(
+    response: Response, limit: Limit = PAGE_SIZE, offset: Offset = 0,
+    _: dict = Depends(require_permission("complaints.manage")),
+):
     """Open enforcement cases with a scheduled reinspection date or NOV compliance deadline."""
     with pool.connection() as conn:
         rows = conn.execute(
@@ -213,9 +217,12 @@ def list_reinspection_queue(_: dict = Depends(require_permission("complaints.man
             "ORDER BY LEAST("
             "  NULLIF(reinspection_date, ''), "
             "  NULLIF(nov_compliance_deadline, '')"
-            ") ASC NULLS LAST, id ASC"
+            ") ASC NULLS LAST, id ASC "
+            "LIMIT %s OFFSET %s",
+            (limit + 1, offset),
         ).fetchall()
         today_str = city_today(conn).isoformat()
+    rows = cut_page(response, rows, limit, offset)
     return [
         {
             "id": r["id"],

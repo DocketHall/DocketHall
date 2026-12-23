@@ -406,6 +406,9 @@ async def upload_my_contractor_coi(
 @router.get("/contractors/{contractor_id}/permits")
 def list_contractor_permits(
     contractor_id: int,
+    response: Response,
+    limit: Limit = 50,
+    offset: Offset = 0,
     _: dict = Depends(require_permission("permits.manage")),
 ):
     """Return permits linked to a contractor registration."""
@@ -421,9 +424,10 @@ def list_contractor_permits(
             "SELECT id, permit_number, permit_type_name, property_address, status, created_at "
             "FROM permits "
             "WHERE contractor_id = %s OR (contractor_id IS NULL AND %s <> '' AND LOWER(contractor_license) = LOWER(%s)) "
-            "ORDER BY created_at DESC LIMIT 50",
-            (contractor_id, lic, lic),
+            "ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
+            (contractor_id, lic, lic, limit + 1, offset),
         ).fetchall()
+    rows = cut_page(response, rows, limit, offset)
     return [
         {
             "id": r["id"],

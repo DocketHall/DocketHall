@@ -41,6 +41,7 @@ from ..registry import require_public_card_enabled
 from ..mail import get_app_base_url, send_notification_email
 from ..tenancy import get_current_tenant_slug
 from .. import storage
+from .answers import PublicBlogOut, PublicBlogPostPageOut, SubmittedBlogCommentOut
 
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -73,7 +74,11 @@ from .helpers import (
 
 router = APIRouter()
 
-@router.get("/public", dependencies=[Depends(require_public_card_enabled("blog"))])
+@router.get(
+    "/public", dependencies=[Depends(require_public_card_enabled("blog"))],
+    response_model=PublicBlogOut,
+    response_model_exclude_unset=True,
+)
 def list_public_blog(
     category: str = Query("", max_length=64),
     tag: str = Query("", max_length=64),
@@ -162,7 +167,11 @@ def list_public_blog(
     }
 
 
-@router.get("/public/posts/{slug_or_id}", dependencies=[Depends(require_public_card_enabled("blog"))])
+@router.get(
+    "/public/posts/{slug_or_id}", dependencies=[Depends(require_public_card_enabled("blog"))],
+    response_model=PublicBlogPostPageOut,
+    response_model_exclude_unset=True,
+)
 def get_public_blog_post(slug_or_id: str, request: Request, preview: int = 0):
     """Fetch a single published blog post and its approved comments (or preview for staff)."""
     can_preview = False
@@ -211,7 +220,11 @@ def get_public_blog_post(slug_or_id: str, request: Request, preview: int = 0):
     }
 
 
-@router.post("/public/posts/{post_id}/comments", status_code=201, dependencies=[Depends(require_public_card_enabled("blog"))])
+@router.post(
+    "/public/posts/{post_id}/comments", status_code=201, dependencies=[Depends(require_public_card_enabled("blog"))],
+    response_model=SubmittedBlogCommentOut,
+    response_model_exclude_unset=True,
+)
 def submit_public_comment(post_id: int, body: CommentIn, request: Request):
     """Submit a resident comment on a published blog post respecting its moderation policy."""
     if body.website.strip():

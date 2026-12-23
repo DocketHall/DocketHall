@@ -51,6 +51,7 @@ from .spots import SPOT_SCHEMA
 from ..locks import AdvisoryLock
 from ..paging import cut_page
 from .. import migrations
+from .answers import CreatedReservationOut, PublicCalendarOut, PublicFacilitiesOut, ReservationLookupOut
 
 router = APIRouter(prefix="/api/calendar", tags=["calendar"])
 # Facilities, programs and their bookings belong to the Reservations module.
@@ -282,7 +283,11 @@ def _parse_date(val: str, label: str = "Date") -> date:
 
 
 # ------------------------------------------------------------------ public endpoints
-@router.get("/public", dependencies=[Depends(require_public_card_enabled("calendar"))])
+@router.get(
+    "/public", dependencies=[Depends(require_public_card_enabled("calendar"))],
+    response_model=PublicCalendarOut,
+    response_model_exclude_unset=True,
+)
 def get_public_calendar(month: str = Query("", max_length=16)):
     """Return public meetings, city events, approved facility bookings, and reservable facilities."""
     if month:
@@ -557,7 +562,11 @@ def download_event_ics(kind: Literal["meeting", "event"], item_id: int):
     )
 
 
-@rentals_router.get("/reservations/public-lookup", dependencies=[Depends(require_public_card_enabled("reservations"))])
+@rentals_router.get(
+    "/reservations/public-lookup", dependencies=[Depends(require_public_card_enabled("reservations"))],
+    response_model=ReservationLookupOut,
+    response_model_exclude_unset=True,
+)
 def lookup_public_reservation(reservation_number: str = Query("", max_length=64)):
     num = reservation_number.strip().upper()
     if not num:
@@ -665,7 +674,11 @@ def _send_reservation_received(res: dict, request: Request, *, conn=None) -> Non
     )
 
 
-@rentals_router.post("/reservations/public", status_code=201, dependencies=[Depends(require_public_card_enabled("reservations"))])
+@rentals_router.post(
+    "/reservations/public", status_code=201, dependencies=[Depends(require_public_card_enabled("reservations"))],
+    response_model=CreatedReservationOut,
+    response_model_exclude_unset=True,
+)
 def create_public_reservation(body: PublicReservationIn, request: Request):  # noqa: C901, PLR0912, PLR0915
     name = body.requester_name.strip()
     if not name:
@@ -864,7 +877,11 @@ def confirm_reservation(request: Request, token: str = Query(..., min_length=8, 
     )
 
 
-@rentals_router.get("/facilities/public", dependencies=[Depends(require_public_card_enabled("reservations"))])
+@rentals_router.get(
+    "/facilities/public", dependencies=[Depends(require_public_card_enabled("reservations"))],
+    response_model=PublicFacilitiesOut,
+    response_model_exclude_unset=True,
+)
 def list_public_facilities():
     """What the reservation pages need. Works with the calendar module turned off."""
     with pool.connection() as conn:

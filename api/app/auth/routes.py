@@ -48,6 +48,7 @@ from .platform_support import (
     verify_platform_totp,
     is_reserved_platform_username,
 )
+from .models import LoginOut, OkOut, PasswordResetConfirmOut, PasswordResetRequestOut, SignedInOut
 from .sessions import (
     REAUTH_TTL_SECONDS,
     is_known_device,
@@ -88,7 +89,7 @@ class ChangePasswordIn(BaseModel):
     new_password: str = Field(..., max_length=1024)
 
 
-@router.post("/login")
+@router.post("/login", response_model=LoginOut, response_model_exclude_unset=True)
 def login(body: LoginIn, request: Request, response: Response):  # noqa: C901, PLR0912, PLR0915
 
     client_ip = rate_limit.get_client_ip(request)
@@ -223,7 +224,7 @@ _DEMO_ACCOUNTS: dict[str, tuple[str, str, str, list[str]]] = {
 }
 
 
-@router.post("/demo-login")
+@router.post("/demo-login", response_model=SignedInOut, response_model_exclude_unset=True)
 def demo_login(body: DemoLoginIn, response: Response):
     """One-click role login enabled only when DEMO_MODE=true."""
     if not is_demo_mode():
@@ -262,7 +263,7 @@ def demo_login(body: DemoLoginIn, response: Response):
 
 
 # FastAPI injects only a plain `Request` annotation, so the None default is ignored by mypy.
-@router.post("/register", status_code=201)
+@router.post("/register", status_code=201, response_model=SignedInOut, response_model_exclude_unset=True)
 def register(body: RegisterIn, response: Response, request: Request = None):  # noqa: C901, PLR0912, PLR0915  # type: ignore[assignment]
     """Self-service registration for citizen/contractor permit applicants."""
     require_not_demo_mode("Self-service registration")
@@ -369,7 +370,7 @@ def register(body: RegisterIn, response: Response, request: Request = None):  # 
     return {"username": username, "role": "applicant"}
 
 
-@router.post("/logout")
+@router.post("/logout", response_model=OkOut, response_model_exclude_unset=True)
 def logout(request: Request, response: Response):
     token = request.cookies.get(SESSION_COOKIE)
     if token:
@@ -753,7 +754,7 @@ def confirm_email_verification(body: EmailVerificationConfirmIn, user: dict = De
     return {"ok": True, "username": uname, "email": cur_email, "email_verified": True}
 
 
-@router.post("/password-reset/request")
+@router.post("/password-reset/request", response_model=PasswordResetRequestOut, response_model_exclude_unset=True)
 def request_password_reset(body: PasswordResetRequestIn, request: Request):
     require_not_demo_mode("Password reset")
     """Email a one-time password reset link to an active user with a configured email."""
@@ -814,7 +815,7 @@ def request_password_reset(body: PasswordResetRequestIn, request: Request):
     return generic
 
 
-@router.post("/password-reset/confirm")
+@router.post("/password-reset/confirm", response_model=PasswordResetConfirmOut, response_model_exclude_unset=True)
 def confirm_password_reset(body: PasswordResetConfirmIn):
     """Validate a reset token, update the user's password, and revoke active sessions."""
     require_not_demo_mode("Password reset")

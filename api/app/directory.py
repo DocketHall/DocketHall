@@ -16,10 +16,11 @@
 """Staff & Council Directory, Local Business / Community Resources, and Self-Service FAQs module."""
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
 
+from .paging import Limit, Offset, cut_pages
 from .audit import record_audit
 from .auth.config import is_demo_mode, require_not_demo_mode
 from .auth.sessions import require_permission
@@ -29,6 +30,7 @@ from . import directory_queries
 from .registry import is_feature_enabled, require_public_card_enabled
 from .locks import AdvisoryLock
 from . import migrations
+from .directory_models import PublicDirectoryOut
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS city_directory_entries (
@@ -458,10 +460,14 @@ class LocationPatch(BaseModel):
     _check_email = field_validator("email")(validate_email_field)
 
 
-@router.get("/public", dependencies=[Depends(require_public_card_enabled("directory"))])
-def get_public_directory(q: str = Query("", max_length=200), resource_category: str = Query("", max_length=100)):
+@router.get("/public", dependencies=[Depends(require_public_card_enabled("directory"))], response_model=PublicDirectoryOut, response_model_exclude_unset=True)
+def get_public_directory(
+    response: Response, q: str = Query("", max_length=200), resource_category: str = Query("", max_length=100),
+    limit: Limit = 200, offset: Offset = 0,
+):
     ql = f"%{q.strip()}%"
     rc_filter = resource_category.strip()
+    page = (limit + 1, offset)
     with pool.connection() as conn:
         if q.strip():
             c_rows = conn.execute(
@@ -469,15 +475,15 @@ def get_public_directory(q: str = Query("", max_length=200), resource_category: 
                 "       is_elected, sort_order, is_public, created_at "
                 "FROM city_directory_entries "
                 "WHERE is_public = TRUE AND (name ILIKE %s OR title_role ILIKE %s OR department ILIKE %s OR email ILIKE %s) "
-                "ORDER BY is_elected DESC, sort_order ASC, name ASC LIMIT 200",
-                (ql, ql, ql, ql),
+                "ORDER BY is_elected DESC, sort_order ASC, name ASC, id ASC LIMIT %s OFFSET %s",
+                (ql, ql, ql, ql, *page),
             ).fetchall()
             f_rows = conn.execute(
                 "SELECT id, question, answer, category, sort_order, is_public, created_at, updated_at "
                 "FROM city_faqs "
                 "WHERE is_public = TRUE AND (question ILIKE %s OR answer ILIKE %s OR category ILIKE %s) "
-                "ORDER BY category ASC, sort_order ASC, id ASC LIMIT 200",
-                (ql, ql, ql),
+                "ORDER BY category ASC, sort_order ASC, id ASC LIMIT %s OFFSET %s",
+                (ql, ql, ql, *page),
             ).fetchall()
             r_rows = conn.execute(
                 "SELECT id, name, category, description, address, phone, email, website_url, hours, "
@@ -485,63 +491,70 @@ def get_public_directory(q: str = Query("", max_length=200), resource_category: 
                 "FROM city_community_resources "
                 "WHERE is_public = TRUE AND (%s = '' OR category = %s) "
                 "AND (name ILIKE %s OR category ILIKE %s OR description ILIKE %s OR address ILIKE %s) "
-                "ORDER BY is_featured DESC, sort_order ASC, name ASC LIMIT 200",
-                (rc_filter, rc_filter, ql, ql, ql, ql),
+                "ORDER BY is_featured DESC, sort_order ASC, name ASC, id ASC LIMIT %s OFFSET %s",
+                (rc_filter, rc_filter, ql, ql, ql, ql, *page),
             ).fetchall()
             b_rows = conn.execute(
                 "SELECT id, board_name, seat_name, member_name, email, term_start, term_end, "
                 "       is_vacant, is_public, sort_order, notes, created_at "
                 "FROM city_board_members "
                 "WHERE is_public = TRUE AND (board_name ILIKE %s OR seat_name ILIKE %s OR member_name ILIKE %s) "
-                "ORDER BY board_name ASC, sort_order ASC, id ASC LIMIT 200",
-                (ql, ql, ql),
+                "ORDER BY board_name ASC, sort_order ASC, id ASC LIMIT %s OFFSET %s",
+                (ql, ql, ql, *page),
             ).fetchall()
             l_rows = conn.execute(
                 "SELECT id, name, category, description, address, hours, phone, email, website_url, "
                 "       amenities, ada_accessible, latitude, longitude, sort_order, is_public, created_at, updated_at "
                 "FROM city_locations "
                 "WHERE is_public = TRUE AND (name ILIKE %s OR category ILIKE %s OR description ILIKE %s OR address ILIKE %s OR amenities ILIKE %s) "
-                "ORDER BY sort_order ASC, name ASC LIMIT 200",
-                (ql, ql, ql, ql, ql),
+                "ORDER BY sort_order ASC, name ASC, id ASC LIMIT %s OFFSET %s",
+                (ql, ql, ql, ql, ql, *page),
             ).fetchall()
         else:
             c_rows = conn.execute(
                 "SELECT id, name, title_role, department, email, phone, office_hours, notes, "
                 "       is_elected, sort_order, is_public, created_at "
                 "FROM city_directory_entries WHERE is_public = TRUE "
-                "ORDER BY is_elected DESC, sort_order ASC, name ASC LIMIT 200"
+                "ORDER BY is_elected DESC, sort_order ASC, name ASC, id ASC LIMIT %s OFFSET %s",
+                page,
             ).fetchall()
             f_rows = conn.execute(
                 "SELECT id, question, answer, category, sort_order, is_public, created_at, updated_at "
                 "FROM city_faqs WHERE is_public = TRUE "
-                "ORDER BY category ASC, sort_order ASC, id ASC LIMIT 200"
+                "ORDER BY category ASC, sort_order ASC, id ASC LIMIT %s OFFSET %s",
+                page,
             ).fetchall()
             r_rows = conn.execute(
                 "SELECT id, name, category, description, address, phone, email, website_url, hours, "
                 "       is_featured, sort_order, is_public, created_at, updated_at "
                 "FROM city_community_resources "
                 "WHERE is_public = TRUE AND (%s = '' OR category = %s) "
-                "ORDER BY is_featured DESC, sort_order ASC, name ASC LIMIT 200",
-                (rc_filter, rc_filter),
+                "ORDER BY is_featured DESC, sort_order ASC, name ASC, id ASC LIMIT %s OFFSET %s",
+                (rc_filter, rc_filter, *page),
             ).fetchall()
             b_rows = conn.execute(
                 "SELECT id, board_name, seat_name, member_name, email, term_start, term_end, "
                 "       is_vacant, is_public, sort_order, notes, created_at "
                 "FROM city_board_members WHERE is_public = TRUE "
-                "ORDER BY board_name ASC, sort_order ASC, id ASC LIMIT 200"
+                "ORDER BY board_name ASC, sort_order ASC, id ASC LIMIT %s OFFSET %s",
+                page,
             ).fetchall()
             l_rows = conn.execute(
                 "SELECT id, name, category, description, address, hours, phone, email, website_url, "
                 "       amenities, ada_accessible, latitude, longitude, sort_order, is_public, created_at, updated_at "
                 "FROM city_locations WHERE is_public = TRUE "
-                "ORDER BY sort_order ASC, name ASC LIMIT 200"
+                "ORDER BY sort_order ASC, name ASC, id ASC LIMIT %s OFFSET %s",
+                page,
             ).fetchall()
+    cut = cut_pages(
+        response, {"contacts": c_rows, "faqs": f_rows, "resources": r_rows, "boards": b_rows, "locations": l_rows}, limit, offset,
+    )
     return {
-        "contacts": [_row_to_contact(r) for r in c_rows],
-        "faqs": [_row_to_faq(r) for r in f_rows],
-        "resources": [_row_to_resource(r) for r in r_rows] if is_feature_enabled("communications", "resources") else [],
-        "boards": [_row_to_board(r) for r in b_rows],
-        "locations": [_row_to_location(r) for r in l_rows],
+        "contacts": [_row_to_contact(r) for r in cut["contacts"]],
+        "faqs": [_row_to_faq(r) for r in cut["faqs"]],
+        "resources": [_row_to_resource(r) for r in cut["resources"]] if is_feature_enabled("communications", "resources") else [],
+        "boards": [_row_to_board(r) for r in cut["boards"]],
+        "locations": [_row_to_location(r) for r in cut["locations"]],
     }
 
 

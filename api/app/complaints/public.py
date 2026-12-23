@@ -59,6 +59,14 @@ from psycopg.types.json import Jsonb
 from psycopg.errors import ForeignKeyViolation
 from .. import mail, webhooks
 from ..paging import PAGE_SIZE, Limit, Offset, cut_page
+from .models import (
+    ComplaintSettingsOut,
+    FiledComplaintOut,
+    PublicComplaintLogOut,
+    PublicComplaintOut,
+    WorkOrderOut,
+    WorkOrderStatusOut,
+)
 
 router = APIRouter()
 
@@ -69,7 +77,7 @@ class ComplaintSettingsIn(BaseModel):
     ordinance_presets: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(_DEFAULT_ORDINANCE_PRESETS), max_length=200)
 
 
-@router.get("/settings")
+@router.get("/settings", response_model=ComplaintSettingsOut, response_model_exclude_unset=True)
 def get_complaint_settings(request: Request):
     if not is_public_card_enabled("complaints"):
         user = current_user(request)
@@ -109,7 +117,7 @@ def update_complaint_settings(
     return res
 
 
-@router.post("/public", dependencies=[Depends(require_public_card_enabled("complaints"))])
+@router.post("/public", dependencies=[Depends(require_public_card_enabled("complaints"))], response_model=FiledComplaintOut, response_model_exclude_unset=True)
 def file_public_complaint(body: ComplaintCreateIn, request: Request):
     """Public / anonymous complaint filing endpoint (no fee, confidential complainant protection)."""
     user = current_user(request)
@@ -128,7 +136,7 @@ def file_complaint(
     return create_complaint_row(body, user, allow_staff_channel=is_staff, request=request)
 
 
-@router.get("/public-log", dependencies=[Depends(require_public_card_enabled("complaints"))])
+@router.get("/public-log", dependencies=[Depends(require_public_card_enabled("complaints"))], response_model=PublicComplaintLogOut, response_model_exclude_unset=True)
 def public_complaint_log(
     response: Response,
     q: str = Query("", max_length=120),
@@ -218,7 +226,7 @@ def public_complaint_log(
     return {"items": items}
 
 
-@router.get("/public-lookup", dependencies=[Depends(require_public_card_enabled("complaints"))])
+@router.get("/public-lookup", dependencies=[Depends(require_public_card_enabled("complaints"))], response_model=PublicComplaintOut, response_model_exclude_unset=True)
 def public_complaint_lookup(number: str = Query(..., min_length=3, max_length=64)):
     """Public status lookup by COM-YYYY-XXXX tracking number (MN Stat. 13.44 compliant)."""
     num = number.strip().upper()
@@ -237,15 +245,19 @@ def public_complaint_lookup(number: str = Query(..., min_length=3, max_length=64
 
 
 @router.get("/mine")
-def my_complaints(user: dict = Depends(require_permission("complaints.submit", "complaints.manage"))):
+def my_complaints(
+    response: Response, limit: Limit = 200, offset: Offset = 0,
+    user: dict = Depends(require_permission("complaints.submit", "complaints.manage")),
+):
     """Complaints filed by the current logged-in user."""
     with pool.connection() as conn:
         rows = conn.execute(
-            sql.SQL("SELECT {} FROM complaints WHERE complainant_user_id = %s ORDER BY id DESC LIMIT 200").format(
+            sql.SQL("SELECT {} FROM complaints WHERE complainant_user_id = %s ORDER BY id DESC LIMIT %s OFFSET %s").format(
                 sql.SQL(_SELECT_COLS)
             ),
-            (user["id"],),
+            (user["id"], limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
         ids = [r["id"] for r in rows]
         docs_by_cid = batch_fetch_docs(conn, ids, include_confidential=True, include_pending=True)
         act_by_cid = batch_fetch_activity(conn, ids, include_internal=False)
@@ -520,7 +532,7 @@ class PublicWorkOrderIn(BaseModel):
     _check_finite_coord = field_validator("latitude", "longitude")(check_finite_coord)
 
 
-@router.post("/work-orders/public", status_code=201, dependencies=[Depends(require_public_card_enabled("complaints"))])
+@router.post("/work-orders/public", status_code=201, dependencies=[Depends(require_public_card_enabled("complaints"))], response_model=WorkOrderOut, response_model_exclude_unset=True)
 def submit_public_311_request(body: PublicWorkOrderIn, request: Request):
     sanitized = WorkOrderIn(
         category=body.category,
@@ -545,7 +557,7 @@ def submit_public_311_request(body: PublicWorkOrderIn, request: Request):
     return wo
 
 
-@router.get("/work-orders/public-lookup", dependencies=[Depends(require_public_card_enabled("complaints"))])
+@router.get("/work-orders/public-lookup", dependencies=[Depends(require_public_card_enabled("complaints"))], response_model=WorkOrderStatusOut, response_model_exclude_unset=True)
 def lookup_public_311_request(work_order_number: str = Query("", max_length=64)):
     num = work_order_number.strip().upper()
     if not num:

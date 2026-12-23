@@ -30,6 +30,7 @@ from .auth.passwords import hash_password
 from .crypto import decrypt_secret, encrypt_secret
 from .db import pool
 from .mail import get_app_base_url
+from .sso_models import SsoProvidersOut
 from psycopg.errors import UniqueViolation
 
 logger = logging.getLogger(__name__)
@@ -188,7 +189,7 @@ def delete_o365_config(admin: dict = Depends(require_admin_recent_reauth)):
     return {"deleted": True}
 
 
-@router.get("/api/auth/sso-providers")
+@router.get("/api/auth/sso-providers", response_model=SsoProvidersOut, response_model_exclude_unset=True)
 def list_sso_providers():
     with pool.connection() as conn:
         cfg = _load_o365_config(conn)

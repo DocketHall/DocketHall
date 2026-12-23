@@ -18,6 +18,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { api } from '../api.js';
+import { fetchAllPages } from '../fetchAllPages.js';
 
 /** Residents' requests for accessible versions. */
 export function useRequests({ loadAudit, showToast }) {
@@ -30,8 +31,7 @@ export function useRequests({ loadAudit, showToast }) {
   const loadRequests = useCallback(async () => {
     setLoadingReqs(true);
     try {
-      const res = await api('/api/pdf/remediation-requests');
-      setRequests(res.items || []);
+      setRequests(await fetchAllPages('/api/pdf/remediation-requests', { rowsOf: (answer) => answer.items || [], firstPageBare: true }));
       setRequestsErr('');
     } catch (err) {
       setRequestsErr(err.message || 'Failed to load accessibility requests');

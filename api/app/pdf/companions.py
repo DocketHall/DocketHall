@@ -33,6 +33,7 @@ from psycopg.errors import UndefinedTable
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from ..paging import PAGE_SIZE, Limit, Offset, cut_page
 from ..rows import Row
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
@@ -54,6 +55,13 @@ from ..auth import roles as auth_roles
 from .. import mail, registry
 from . import check as pdf_check, remediate as pdf_remediate
 from .check import OFFICE_EXTENSIONS, check_office_compliance
+from .models import (
+    AccessibilityContactOut,
+    ArchiveOut,
+    PublicCompanionOut,
+    PublicCompanionsOut,
+    RemediationRequestReceiptOut,
+)
 from ..agendas.helpers import is_council_finalized
 from ..registry import is_public_card_enabled
 from .. import migrations
@@ -1048,7 +1056,7 @@ def _send_request_email(email: str, subject: str, body: str, *, conn=None) -> bo
     return mail.send_direct_email([email], subject, body, conn=conn) > 0
 
 
-@router.post("/public/remediation-requests")
+@router.post("/public/remediation-requests", response_model=RemediationRequestReceiptOut, response_model_exclude_unset=True)
 def create_public_remediation_request(body: RemediationRequestCreateIn):
     """Public intake for requesting an accessible version of a document."""
     require_not_demo_mode("Submitting accessibility remediation requests")
@@ -1123,7 +1131,7 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
     }
 
 
-@router.get("/public/accessibility-contact")
+@router.get("/public/accessibility-contact", response_model=AccessibilityContactOut, response_model_exclude_unset=True)
 def public_accessibility_contact():
     """Who to phone or write to about an inaccessible document."""
     with pool.connection() as conn:
@@ -1132,7 +1140,10 @@ def public_accessibility_contact():
 
 @router.get("/remediation-requests")
 def list_remediation_requests(
+    response: Response,
     status: str = "all",
+    limit: Limit = PAGE_SIZE,
+    offset: Offset = 0,
     _: dict = Depends(require_permission("agendas.manage", "settings.manage")),
 ):
     st = (status or "all").strip().lower()
@@ -1140,16 +1151,17 @@ def list_remediation_requests(
         if st in _VALID_REQUEST_STATUSES:
             rows = conn.execute(
                 f"SELECT {_REQ_COLS} FROM pdf_remediation_requests WHERE status = %s "
-                "ORDER BY due_at ASC NULLS LAST, created_at DESC",
-                (st,),
+                "ORDER BY due_at ASC NULLS LAST, created_at DESC, id DESC LIMIT %s OFFSET %s",
+                (st, limit + 1, offset),
             ).fetchall()
         else:
             rows = conn.execute(
                 f"SELECT {_REQ_COLS} FROM pdf_remediation_requests "
                 "ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END, "
-                "due_at ASC NULLS LAST, created_at DESC"
+                "due_at ASC NULLS LAST, created_at DESC, id DESC LIMIT %s OFFSET %s",
+                (limit + 1, offset),
             ).fetchall()
-    return {"items": [_row_to_req(r) for r in rows]}
+    return {"items": [_row_to_req(r) for r in cut_page(response, rows, limit, offset)]}
 
 
 @router.patch("/remediation-requests/{request_id}")
@@ -1621,8 +1633,11 @@ def _public_pdf_url(source_type: str, source_id: int, agenda_id: int | None) -> 
     return f"/api/agendas/public/{agenda_id}/packet.pdf"
 
 
-@router.get("/public/archive")
-def public_document_archive(request: Request, output_format: str = Query("", alias="format", max_length=16)):
+@router.get("/public/archive", response_model=ArchiveOut, response_model_exclude_unset=True)
+def public_document_archive(
+    request: Request, response: Response, output_format: str = Query("", alias="format", max_length=16),
+    limit: Limit = PAGE_SIZE, offset: Offset = 0,
+):
     """Exempt documents, listed in one place clearly marked as an archive."""
 
     items: list[dict[str, Any]] = []
@@ -1630,7 +1645,8 @@ def public_document_archive(request: Request, output_format: str = Query("", ali
         contact = get_accessibility_contact(conn)
         rows = conn.execute(
             "SELECT source_type, source_id, exemption_type, document_date FROM pdf_triage_status "
-            "WHERE triage_status = 'archived_exempt' AND exemption_type <> '' ORDER BY document_date DESC NULLS LAST"
+            "WHERE triage_status = 'archived_exempt' AND exemption_type <> '' "
+            "ORDER BY document_date DESC NULLS LAST, source_type, source_id"
         ).fetchall()
         for r in rows:
             st, sid = r["source_type"], r["source_id"]
@@ -1650,6 +1666,8 @@ def public_document_archive(request: Request, output_format: str = Query("", ali
                 "label": "Archived document. It may not work with assistive technology.",
                 "url": web_only_url(conn, st, int(sid)) or _public_pdf_url(st, int(sid), target["agenda_id"]),
             })
+    # Paged after the visibility check, so every page but the last is full.
+    items = cut_page(response, items[offset:offset + limit + 1], limit, offset)
     accept = (request.headers.get("accept") or "").lower()
     if output_format.lower() == "html" or (output_format.lower() != "json" and "text/html" in accept):
         entries = "".join(
@@ -1659,16 +1677,20 @@ def public_document_archive(request: Request, output_format: str = Query("", ali
             for i in items
         )
         listing = f"<ul>{entries}</ul>" if entries else "<p>There are no archived documents.</p>"
-        return _plain_public_page(
+        if response.headers["X-Has-More"] == "true":
+            listing += f'<p><a href="?format=html&amp;offset={offset + limit}&amp;limit={limit}">More archived documents</a></p>'
+        page = _plain_public_page(
             "Document archive",
             "<p>These older documents are kept only for reference and have not been made accessible. "
             f"To get one in a form you can use, contact {html.escape(_contact_line(contact))}.</p>{listing}"
             '<p><a href="/">Back to the city portal</a></p>',
         )
+        page.headers.update({k: v for k, v in response.headers.items() if k.startswith("x-")})
+        return page
     return {"items": items, "contact": contact}
 
 
-@router.get("/public/companions")
+@router.get("/public/companions", response_model=PublicCompanionsOut, response_model_exclude_unset=True)
 def list_public_companions(
     response: Response,
     source_type: str = Query("", max_length=200),
@@ -1723,7 +1745,7 @@ def list_public_companions(
     return {"items": visible_items, "updating": updating}
 
 
-@router.get("/public/companions/{source_type}/{source_id}")
+@router.get("/public/companions/{source_type}/{source_id}", response_model=PublicCompanionOut, response_model_exclude_unset=True)
 def get_public_companion(
     source_type: str,
     source_id: int,

@@ -32,8 +32,9 @@ import logging
 import threading
 import urllib.request
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 
+from .paging import Limit, Offset, cut_page
 from .env import settings as env_settings
 from .audit import record_audit
 from .auth.config import is_demo_mode, require_not_demo_mode
@@ -274,7 +275,9 @@ def stop_dispatcher() -> None:
 
 
 @router.get("")
-def list_message_problems(_: dict = Depends(require_admin)):
+def list_message_problems(
+    response: Response, limit: Limit = 100, offset: Offset = 0, _: dict = Depends(require_admin),
+):
     """Messages that have failed at least once, without their bodies."""
     with pool.connection() as conn:
         waiting = conn.execute("SELECT count(*) FROM core_outbox WHERE status = 'pending'").fetchone()[0]
@@ -283,8 +286,10 @@ def list_message_problems(_: dict = Depends(require_admin)):
             "SELECT id, kind, recipient, subject, status, attempts, last_error, created_at, next_attempt_at, "
             "payload <> '' AND expires_at > now() AS sendable FROM core_outbox "
             "WHERE status = 'failed' OR (status = 'pending' AND last_error <> '') "
-            "ORDER BY id DESC LIMIT 100"
+            "ORDER BY id DESC LIMIT %s OFFSET %s",
+            (limit + 1, offset),
         ).fetchall()
+    rows = cut_page(response, rows, limit, offset)
     return {
         "waiting": waiting,
         "failed": failed,

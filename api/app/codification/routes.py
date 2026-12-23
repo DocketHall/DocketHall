@@ -59,6 +59,7 @@ from .schema import (
     _SAFE_FILENAME_RE,
 )
 from .. import storage
+from .models import CodeOut
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 
 router = APIRouter(prefix="/api/codification", tags=["codification"])
@@ -276,7 +277,7 @@ def _load_tree(conn, published_only: bool, q: str = "") -> list[dict]:  # noqa: 
 
 
 # ------------------------------------------------------------------ public endpoints
-@router.get("/public", dependencies=[Depends(require_public_card_enabled("codification"))])
+@router.get("/public", dependencies=[Depends(require_public_card_enabled("codification"))], response_model=CodeOut, response_model_exclude_unset=True)
 def get_public_code(q: str = Query("", max_length=120)):
     with pool.connection() as conn:
         return {"chapters": _load_tree(conn, published_only=True, q=q)}

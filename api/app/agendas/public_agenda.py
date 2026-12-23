@@ -24,11 +24,16 @@ from .helpers import (
     is_council_finalized,
     load_agenda,
 )
+from .answers import PublicAgendaOut
 
 router = APIRouter()
 
 
-@router.get("/public/{agenda_id}", dependencies=[Depends(require_public_card_enabled("agendas"))])
+@router.get(
+    "/public/{agenda_id}", dependencies=[Depends(require_public_card_enabled("agendas"))],
+    response_model=PublicAgendaOut,
+    response_model_exclude_unset=True,
+)
 def get_public_agenda_detail(agenda_id: int, response: Response):
     with pool.connection() as conn:
         if not is_council_finalized(conn, agenda_id):

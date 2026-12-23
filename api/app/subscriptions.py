@@ -42,6 +42,7 @@ from .public_limits import enforce_visitor_limit
 from .registry import get_enabled_module_ids, is_module_enabled
 from .paging import cut_page
 from . import migrations
+from .subscriptions_models import SubscribeOut, TopicsOut
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 logger = logging.getLogger(__name__)
@@ -216,7 +217,7 @@ class SubscribeIn(BaseModel):
     sms_enabled: bool = False
 
 
-@router.get("/topics")
+@router.get("/topics", response_model=TopicsOut, response_model_exclude_unset=True)
 def list_public_topics():
     enabled = set(get_enabled_module_ids())
     return {
@@ -224,7 +225,7 @@ def list_public_topics():
     }
 
 
-@router.post("/subscribe")
+@router.post("/subscribe", response_model=SubscribeOut, response_model_exclude_unset=True)
 def subscribe(body: SubscribeIn, request: Request):  # noqa: C901
     try:
         email = validate_optional_email(body.email).lower()

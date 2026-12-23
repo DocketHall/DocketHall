@@ -47,6 +47,7 @@ from .storage import get_object_or_404, read_object_limited, staged_object
 from .tenancy import tenant_object_key
 from .paging import cut_page
 from . import migrations
+from .gallery_answers import PhotoLikesOut, PublicAlbumOut, PublicAlbumPageOut
 
 logger = logging.getLogger(__name__)
 
@@ -237,7 +238,11 @@ _ALBUM_COLS_A = (
 
 
 # ------------------------------------------------------------------ Public API
-@router.get("/public/albums", dependencies=[Depends(require_public_card_enabled("gallery"))])
+@router.get(
+    "/public/albums", dependencies=[Depends(require_public_card_enabled("gallery"))],
+    response_model=list[PublicAlbumOut],
+    response_model_exclude_unset=True,
+)
 def list_public_albums():
     with pool.connection() as conn:
         rows = conn.execute(
@@ -255,7 +260,11 @@ def list_public_albums():
         return [_album_dict(conn, r, public_only=True) for r in rows]
 
 
-@router.get("/public/albums/{album_ref}", dependencies=[Depends(require_public_card_enabled("gallery"))])
+@router.get(
+    "/public/albums/{album_ref}", dependencies=[Depends(require_public_card_enabled("gallery"))],
+    response_model=PublicAlbumPageOut,
+    response_model_exclude_unset=True,
+)
 def get_public_album(album_ref: str, offset: int = Query(0, ge=0)):
     ref = album_ref.strip()
     with pool.connection() as conn:
@@ -352,7 +361,11 @@ def get_photo_image(photo_id: int, request: Request):
     )
 
 
-@router.post("/public/photos/{photo_id}/like", dependencies=[Depends(require_public_card_enabled("gallery"))])
+@router.post(
+    "/public/photos/{photo_id}/like", dependencies=[Depends(require_public_card_enabled("gallery"))],
+    response_model=PhotoLikesOut,
+    response_model_exclude_unset=True,
+)
 def like_public_photo(photo_id: int, request: Request):
     uid = db_user_id(current_user(request))
     who = f"user:{uid}" if uid else f"ip:{get_client_ip(request)}"

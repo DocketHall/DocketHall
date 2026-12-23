@@ -50,6 +50,7 @@ from . import storage
 from .pdf import companions as pdf_companions
 from .paging import cut_page
 from . import migrations
+from .notices_answers import NoticeResponseReceiptOut, PublicNoticeOut
 
 logger = logging.getLogger(__name__)
 
@@ -210,7 +211,11 @@ _COLS = (
 )
 
 
-@router.get("/public", dependencies=[Depends(require_public_card_enabled("notices"))])
+@router.get(
+    "/public", dependencies=[Depends(require_public_card_enabled("notices"))],
+    response_model=list[PublicNoticeOut],
+    response_model_exclude_unset=True,
+)
 def list_public_notices(
     response: Response,
     category: str | None = Query(None, max_length=64),
@@ -640,7 +645,11 @@ def _should_send_notice_response_notification(notice_id: int) -> bool:
         return True
 
 
-@router.post("/public/{notice_id}/respond", status_code=201, dependencies=[Depends(require_public_card_enabled("notices"))])
+@router.post(
+    "/public/{notice_id}/respond", status_code=201, dependencies=[Depends(require_public_card_enabled("notices"))],
+    response_model=NoticeResponseReceiptOut,
+    response_model_exclude_unset=True,
+)
 def submit_notice_response(notice_id: int, body: NoticeResponseIn, request: Request):
     name = body.applicant_name.strip()
     if not name:

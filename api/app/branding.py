@@ -23,11 +23,12 @@ from . import agendas
 from .audit import record_audit
 from .auth.config import require_not_demo_mode
 from .auth.sessions import require_permission
+from .branding_models import BrandingOut
 
 router = APIRouter(prefix="/api/branding", tags=["branding"])
 
 
-@router.get("")
+@router.get("", response_model=BrandingOut, response_model_exclude_unset=True)
 def get_branding():
     return agendas.get_preferences_branding()
 

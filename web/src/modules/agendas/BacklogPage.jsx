@@ -220,7 +220,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
 
   const loadAll = useCallback(async () => {
     const [bl, ags, prefs] = await Promise.all([
-      api('/api/agendas/backlog'),
+      fetchAllPages('/api/agendas/backlog', { firstPageBare: true }),
       fetchAllPages('/api/agendas', { firstPageBare: true }),
       api('/api/agendas/preferences'),
     ]);

@@ -1,0 +1,49 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""What the public sign-in endpoints answer, for the generated API description.
+
+See ``app.answers`` for why these can neither drop a field nor add one.
+"""
+
+from __future__ import annotations
+
+from ..answers import Answer
+
+
+class LoginOut(Answer):
+    """``is_platform_support`` is only there when the platform support account signs in."""
+
+    username: str
+    is_platform_support: bool | None = None
+
+
+class SignedInOut(Answer):
+    username: str
+    role: str
+
+
+class OkOut(Answer):
+    ok: bool
+
+
+class PasswordResetRequestOut(Answer):
+    ok: bool
+    message: str
+
+
+class PasswordResetConfirmOut(Answer):
+    ok: bool
+    username: str

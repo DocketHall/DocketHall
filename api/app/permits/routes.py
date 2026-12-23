@@ -108,6 +108,7 @@ _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from .. import webhooks
 from .documents import file_permit_surveys
 from ..paging import PAGE_SIZE, Limit, Offset, cut_page
+from .response_models import CatalogOut, PermitStatusOut
 
 router = APIRouter()
 
@@ -119,13 +120,13 @@ def get_authenticated_catalog(_: dict = Depends(require_permission("permits.subm
         return load_catalog(conn, active_only=True)
 
 
-@router.get("/public/catalog", dependencies=[Depends(require_public_card_enabled("permits"))])
+@router.get("/public/catalog", dependencies=[Depends(require_public_card_enabled("permits"))], response_model=CatalogOut, response_model_exclude_unset=True)
 def get_public_catalog():
     with pool.connection() as conn:
         return load_catalog(conn, active_only=True)
 
 
-@router.get("/public/lookup", dependencies=[Depends(require_public_card_enabled("permits"))])
+@router.get("/public/lookup", dependencies=[Depends(require_public_card_enabled("permits"))], response_model=list[PermitStatusOut], response_model_exclude_unset=True)
 def public_permit_lookup(q: str = Query("", max_length=120)):
     term = q.strip()
     if len(term) < 2:
@@ -155,15 +156,19 @@ def public_permit_lookup(q: str = Query("", max_length=120)):
 
 # ------------------------------------------------------------------ applicant endpoints
 @router.get("/mine")
-def list_my_permits(user: dict = Depends(require_permission("permits.submit", "permits.manage"))):
+def list_my_permits(
+    response: Response, limit: Limit = PAGE_SIZE, offset: Offset = 0,
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
     with pool.connection() as conn:
         rows = conn.execute(
             sql.SQL(
                 "SELECT {} FROM permits "
-                "WHERE applicant_user_id = %s ORDER BY created_at DESC, id DESC"
+                "WHERE applicant_user_id = %s ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s"
             ).format(sql.SQL(_PERMIT_COLS)),
-            (user["id"],),
+            (user["id"], limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
         return hydrate_permits(conn, rows, include_internal=has_permission(user, "permits.manage"))
 
 

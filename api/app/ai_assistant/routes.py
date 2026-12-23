@@ -78,6 +78,7 @@ from .tool_helpers import (
 )
 from .executor import execute_tool
 from .proposals import action_details, resolve_action
+from .models import PublicAiStatusOut
 from ..crypto import encrypt_secret
 from ..locks import AdvisoryLock
 from ..bounded_types import validate_jsonb_payload
@@ -711,7 +712,7 @@ def _run_ai_command(  # noqa: C901, PLR0912, PLR0915
     }
 
 
-@router.get("/public/status")
+@router.get("/public/status", response_model=PublicAiStatusOut, response_model_exclude_unset=True)
 def get_public_ai_status():
     enabled = is_module_enabled("ai_assistant") and is_feature_enabled("ai_assistant", "public_front_page")
     if not enabled:
