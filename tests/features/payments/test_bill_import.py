@@ -18,7 +18,7 @@ import re
 
 import pytest
 
-from tests.support.payments import account, make_account, make_bill, meanwhile, ok, sql, upload
+from tests.support.payments import account, clerk, make_account, make_bill, meanwhile, ok, sql, upload
 
 URL = "/api/payments/bills/import-csv"
 COLUMNS = "reference_number,bill_type,account_number,payer_name,payer_email,amount_due,due_date\n"
@@ -116,3 +116,159 @@ def test_made_up_reference_numbers_cannot_be_guessed(admin_client):
     imported = sql("SELECT reference_number FROM municipal_bills WHERE payer_name = 'Import One'")[0]
     for prefix, reference in (("CITA", imported), ("CIT", make_bill(admin_client)["reference_number"])):
         assert re.fullmatch(prefix + r"-\d{5}-[0-9A-F]{8}", reference)
+
+
+def audits():
+    return sql("SELECT json_agg(summary ORDER BY id) FROM core_audit_log WHERE action = 'bill.import_csv'")[0]
+
+
+def bills():
+    return sql("SELECT count(*) FROM municipal_bills")[0]
+
+
+def test_an_empty_file_is_refused_and_one_with_only_headings_adds_nothing(admin_client):
+    res = upload(admin_client, URL, "")
+    assert (res.status_code, res.json()["detail"]) == (400, "Uploaded CSV file is empty")
+    assert audits() is None
+    assert ok(upload(admin_client, URL, COLUMNS)) == {"created": 0, "updated": 0, "skipped": 0, "emailed": 0, "errors": []}
+    assert audits() == ["created=0, updated=0, skipped=0, emailed=0"]
+
+
+def test_an_import_of_exactly_the_row_limit_is_saved(admin_client, monkeypatch):
+    from app.payments import bill_imports
+
+    monkeypatch.setattr(bill_imports, "MAX_BILLS_CSV_ROWS", 2)
+    assert ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,,,,5,\nIMP-2,misc,,,,5,\n"))["created"] == 2
+
+
+@pytest.mark.parametrize(("amount", "problem"), [
+    ("", "amount_due must be a positive dollar amount"),
+    ("0.00", "amount_due must be a positive dollar amount"),
+    ("-5.00", "Invalid amount_due format"),
+    ("12.345", "Invalid amount_due format"),
+])
+def test_an_amount_that_cannot_be_billed_is_reported(admin_client, amount, problem):
+    data = ok(upload(admin_client, URL, f"{COLUMNS}imp-1,misc,,Pat,bad address,{amount},someday\n"))
+    assert data["errors"] == [{"row": 2, "reference_number": "IMP-1", "error": problem}]  # only the first problem
+    assert bills() == 0
+
+
+@pytest.mark.parametrize(("amount", "cents"), [("$1,234.50", 123450), ("0.07", 7), ("1.1", 110), (" 8 ", 800), ("1000000.29", 100000029)])
+def test_amounts_are_saved_as_exact_cents(admin_client, amount, cents):
+    ok(upload(admin_client, URL, f'{COLUMNS}IMP-1,misc,,,,"{amount}",\n'))
+    assert bill("IMP-1")["amount_due_cents"] == cents
+
+
+def test_a_rejected_row_without_a_reference_is_named_by_its_account_or_payer(admin_client):
+    data = ok(upload(admin_client, URL, f"{COLUMNS},misc, A-1 ,Pat,,x,\n,misc,,Pat,not-an-address,5,\n,misc,,,,5,13/45/2026\n"))
+    assert [tuple(e.values()) for e in data["errors"]] == [
+        (2, "A-1", "Invalid amount_due format"),
+        (3, "Pat", "Invalid payer_email"),
+        (4, "", "Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY"),
+    ]
+
+
+def test_every_column_is_saved(admin_client):
+    ok(upload(admin_client, URL, (
+        "\ufeffreference_number,bill_type,account_number,payer_name,payer_email,service_address,description,amount_due,due_date,extra\n"
+        " imp-1 , CITATION , a-1 , Pat , pat@example.com , 1 Main St , Parking , 35 , 12/1/26 , ignored , ignored too\n"
+        "\n"
+        "IMP-2\n"
+    )))
+    saved = bill("IMP-1")
+    assert {k: saved[k] for k in ("bill_type", "account_number", "payer_name", "payer_email", "service_address", "description",
+                                  "amount_due_cents", "due_date", "payment_status", "created_by")} == {
+        "bill_type": "citation", "account_number": "a-1", "payer_name": "Pat", "payer_email": "pat@example.com",
+        "service_address": "1 Main St", "description": "Parking", "amount_due_cents": 3500, "due_date": "2026-12-01",
+        "payment_status": "unpaid", "created_by": "admin",
+    }
+    assert bill("IMP-2") is None
+
+
+def test_a_file_in_another_encoding_is_still_read(admin_client):
+    raw = f"{COLUMNS}IMP-1,misc,,Zo\u00eb,,5,\n".encode("latin-1")
+    ok(admin_client.post(URL, files={"file": ("b.csv", raw, "text/csv")}))
+    assert bill("IMP-1")["payer_name"] == "Zo\ufffd"
+
+
+def test_a_missing_or_unknown_type_is_a_utility_bill(admin_client):
+    ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,,,,,5,\nIMP-2,parking,,,,5,\n"))
+    assert [bill(f"IMP-{n}")["bill_type"] for n in (1, 2)] == ["utility", "utility"]
+
+
+def test_a_reference_listed_twice_keeps_the_later_row(admin_client):
+    data = ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,,First,,5,\nimp-1,license,,Second,,7,2027-01-05\n"))
+    assert (data["created"], data["updated"], data["skipped"]) == (1, 1, 0)
+    saved = bill("IMP-1")
+    assert (saved["bill_type"], saved["payer_name"], saved["amount_due_cents"], saved["due_date"]) == ("license", "Second", 700, "2027-01-05")
+    assert bills() == 1
+
+
+def test_a_bill_that_is_no_longer_a_utility_bill_leaves_its_accounts_balance(admin_client):
+    made = make_account(admin_client, "OLD-1")
+    ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,utility,OLD-1,,,75,\nIMP-2,utility,old-1,,,5,\n"))
+    assert account(made["id"])["previous_balance"] == 80
+    ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,OLD-1,,,75,\nIMP-3,utility,OLD-1,,,lots,\n"))
+    assert account(made["id"])["previous_balance"] == 5
+
+
+def test_utility_bills_cannot_be_imported_while_that_is_turned_off(admin_client):
+    sql("""UPDATE core_modules SET features = '{"csv_import": false}' WHERE module_id = 'utilities'""")
+    res = upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,,,,5,\nIMP-2,utility,,,,not checked,\n")
+    assert (res.status_code, res.json()["detail"]) == (404, "Utility CSV import is turned off")
+    assert bills() == 0 and audits() is None
+    ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,,,,5,\n"))
+    refused = upload(clerk("citations.manage"), URL, f"{COLUMNS}IMP-2,utility,,,,5,\n")
+    assert refused.status_code == 403  # who may do it is checked first
+
+
+def test_a_failure_late_in_the_file_saves_none_of_it(admin_client, monkeypatch):
+    make_account(admin_client, "A-1")
+
+    def fail(*_):
+        raise RuntimeError("cannot save the balance")
+
+    monkeypatch.setattr("app.payments.bill_imports.sync_utility_account_balance", fail)
+    with pytest.raises(RuntimeError):
+        upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,,,,5,\n,misc,,,,5,\nIMP-2,utility,A-1,,,5,\n")
+    assert bills() == 0 and audits() is None
+
+
+def test_each_saved_bill_with_an_address_is_emailed(admin_client, monkeypatch):
+    mails = []
+    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, **over: mails.append((to, subject, body, over)))
+    make_bill(admin_client, reference_number="IMP-9")
+    sql("UPDATE municipal_bills SET payment_status = 'paid' WHERE reference_number = 'IMP-9'")
+    columns = COLUMNS.replace("amount_due,", "amount_due,description,")
+    rows = (f"{columns}IMP/1,citation,,Pat,pat@example.com,1234.5,Parking,12/1/2026\n"
+            "IMP-2,utility,,,sam@example.com,5,,\n"
+            "IMP-3,misc,,No Address,,5,,\n"
+            "IMP-4,misc,,Bad Row,bad@example.com,lots,,\n"
+            "IMP-9,misc,,Settled,settled@example.com,5,,\n"
+            "IMP-2,utility,,,sam@example.com,6,,\n")
+    data = ok(upload(admin_client, URL, rows, send_emails="true"))
+    assert (data["created"], data["updated"], data["skipped"], data["emailed"]) == (3, 1, 2, 3)
+    assert [(to, subject, over["link_path"]) for to, subject, _, over in mails] == [
+        (["pat@example.com"], "[DocketHall] New Citation Statement \u2014 IMP/1", "/pay?ref=IMP%2F1"),
+        (["sam@example.com"], "[DocketHall] New Utility Statement \u2014 IMP-2", "/pay?ref=IMP-2"),
+        (["sam@example.com"], "[DocketHall] New Utility Statement \u2014 IMP-2", "/pay?ref=IMP-2"),
+    ]
+    assert mails[0][2] == (
+        "Hello Pat,\n\nA municipal statement (IMP/1) for $1234.50 has been issued (Parking). Due date: 2026-12-01.\n\n"
+        "Look up and pay online with Reference #IMP/1 and one more detail from your bill: your account number, street number, or last name.")
+    assert mails[1][2].startswith(
+        "Hello Resident,\n\nA municipal statement (IMP-2) for $5.00 has been issued (utility). Due date: Upon receipt.\n\n")
+    assert mails[1][2].endswith("last name, or the amount billed.")
+    assert audits() == ["created=3, updated=1, skipped=2, emailed=3"]
+
+
+def test_a_numbered_bill_is_emailed_under_its_final_reference(admin_client, monkeypatch):
+    links = []
+    monkeypatch.setattr("app.mail.send_direct_email", lambda *_, link_path, **__: links.append(link_path))
+    ok(upload(admin_client, URL, f"{COLUMNS},misc,,Pat,pat@example.com,5,\n", send_emails="true"))
+    assert links == ["/pay?ref=" + sql("SELECT reference_number FROM municipal_bills")[0]]
+
+
+def test_nobody_is_emailed_unless_asked(admin_client, sent):
+    assert ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,,Pat,pat@example.com,5,\n"))["emailed"] == 0
+    assert sent == []

@@ -62,6 +62,25 @@ def test_the_utility_button_charges_only_utility_bills(admin_client):
     assert account(made["id"])["previous_balance"] == 115
 
 
+@pytest.mark.parametrize(("mode", "answer", "total"), [
+    ("flat", {"late_penalty_pct": 0, "late_fee_flat": 2.35}, "$102.35"),
+    ("percent", {"late_penalty_pct": 5.5, "late_fee_flat": 0}, "$105.50"),
+    ("both", {"late_penalty_pct": 5.5, "late_fee_flat": 2.35}, "$107.85"),
+])
+def test_the_utility_button_follows_the_citys_rule_after_the_grace_period(admin_client, sent, mode, answer, total):
+    rule = {"late_fee_mode": mode, "late_fee_flat": 2.35, "late_penalty_pct": 5.5}
+    ok(admin_client.put("/api/utilities/settings", json={**rule, "late_fee_grace_days": 90}))
+    water = overdue(admin_client, "utility")
+    assert ok(admin_client.post(UTILITIES)) == {"applied": 0, "emailed": 0, "mode": mode, **answer}
+    ok(admin_client.put("/api/utilities/settings", json={"late_fee_grace_days": 0}))
+    cents = round((float(total[1:]) - 100) * 100)
+    assert ok(admin_client.post(f"{UTILITIES}?dry_run=true")) == {
+        "dry_run": True, "mode": mode, "applied": 1, "fee_total_cents": cents, "emails": 1}
+    assert (due(water), sent) == ("$100.00", [])
+    assert ok(admin_client.post(UTILITIES)) == {"applied": 1, "emailed": 1, "mode": mode, **answer}
+    assert (due(water), len(sent)) == (total, 1)
+
+
 def test_automatic_fees_skip_modules_that_are_off(admin_client, sent):
     water, citation = overdue(admin_client, "utility"), overdue(admin_client)
     automatic(admin_client)
@@ -130,6 +149,7 @@ def test_demo_sites_send_no_late_fee_emails(admin_client, sent, monkeypatch):
 
     assert payments.run_daily_late_fees_and_delinquency()["enabled"] is False
     assert (due(bill), sent) == ("$100.00", [])
+    ok(admin_client.post(f"{UTILITIES}?dry_run=true"))
 
 
 @pytest.mark.parametrize("percent", [-1, 50.1])
