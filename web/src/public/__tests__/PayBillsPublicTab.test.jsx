@@ -161,7 +161,7 @@ describe('online contest switched off', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('offers no Contest button', async () => {
-    render(<PayBillsPublicTab features={{ online_contest: false }} />);
+    render(<PayBillsPublicTab publicFeatures={{ citations: { online_contest: false } }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
     expect(await screen.findByText('CIT-1')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Contest/ })).not.toBeInTheDocument();

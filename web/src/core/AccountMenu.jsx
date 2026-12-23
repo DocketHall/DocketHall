@@ -18,6 +18,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ROLE_LABELS } from './api.js';
 import ServiceIcon from './ServiceIcon.jsx';
+import { ACCOUNT_LINKS } from './siteParts.js';
 
 function getInitials(user) {
   const name = String(user?.full_name || [user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.username || user?.email || 'U').trim();
@@ -137,10 +138,12 @@ export default function AccountMenu({
               <ServiceIcon id="account" size={16} />
               <span>My Account</span>
             </a>
-            <a className="account-menu-item" href="/app/my-permits" onClick={go('my-permits')}>
-              <ServiceIcon id="permits" size={16} />
-              <span>My Permits</span>
-            </a>
+            {ACCOUNT_LINKS.map((link) => (
+              <a key={link.section} className="account-menu-item" href={`/app/${link.section}`} onClick={go(link.section)}>
+                <ServiceIcon id={link.icon} size={16} />
+                <span>{link.label}</span>
+              </a>
+            ))}
             {inWorkspace ? (
               <>
                 <a className="account-menu-item" href="/app/help" onClick={go('help')}>

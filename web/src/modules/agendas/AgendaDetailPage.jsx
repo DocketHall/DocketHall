@@ -45,12 +45,12 @@ export default function AgendaDetailPage(props) {
   return <AgendaDetail key={props.agendaId} {...props} />;
 }
 
-function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
+function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBadge }) {
   const {
     agenda, setAgenda, loadErr, setLoadErr, agendasList, configuredBodies, configuredSections,
     configuredCategories, defaultMeetingTime, postingNoticeHours, backlogMatches,
     popupDismissed, setPopupDismissed, loadAll, loadFirst,
-  } = useAgendaDetail(agendaId, onBacklogCount);
+  } = useAgendaDetail(agendaId, onBadge);
   const [busy, setBusy] = useState(false);
 
   const { values: details, changed, setValues: setDetails, markSaved } = useRecordEdits(agendaId, {

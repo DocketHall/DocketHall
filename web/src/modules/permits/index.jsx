@@ -27,6 +27,9 @@ const FieldInspectorPage = React.lazy(() => import('./FieldInspectorPage.jsx'));
 
 const permitsModule = {
   id: 'permits',
+  menuEntries: { 'permits-catalog-admin': 'preferences-permits' },
+  advancedSections: ['field-inspector', 'properties', 'permits-reports', 'preferences-permits'],
+  featurePages: [[/^permits-reports$/, 'reports'], [/^properties$/, 'property_360']],
   prefNavItems: [
     { section: 'preferences-permits', label: 'Permit Preferences', permission: 'permits.manage' },
   ],

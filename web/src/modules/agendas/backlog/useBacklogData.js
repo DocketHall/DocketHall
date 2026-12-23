@@ -19,9 +19,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { isAgendaFinalized } from './agendaRules.js';
+import { dueCount } from './dueCount.js';
 
 /** The backlog with the agendas, bodies and sections it offers, refreshed after AI actions. */
-export default function useBacklogData(onBacklogCount) {
+export default function useBacklogData(onBadge) {
   const [items, setItems] = useState([]);
   const [agendas, setAgendas] = useState([]);
   const [bodies, setBodies] = useState([]);
@@ -37,14 +38,14 @@ export default function useBacklogData(onBacklogCount) {
     ]);
     const list = Array.isArray(bl) ? bl : [];
     setItems(list);
-    onBacklogCount?.(list);
+    onBadge?.('backlog', dueCount(list));
     const cats = Array.isArray(prefs.categories) ? prefs.categories : [];
     setAgendas((Array.isArray(ags) ? ags : []).filter(a => !isAgendaFinalized(a, cats)));
     setBodies(Array.isArray(prefs.bodies) ? prefs.bodies : []);
     setSections(Array.isArray(prefs.sections) ? prefs.sections : []);
     setLoaded(true);
     setLoadErr('');
-  }, [onBacklogCount]);
+  }, [onBadge]);
 
   const loadFirst = useCallback(() => loadAll().catch((e) => setLoadErr(e.message || 'The backlog could not be loaded.')), [loadAll]);
 

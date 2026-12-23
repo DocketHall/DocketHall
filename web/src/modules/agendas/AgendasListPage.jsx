@@ -42,7 +42,7 @@ import useNewAgenda from './list/useNewAgenda.js';
 
 const AGENDA_LIST_TABS = ['agendas', 'queue', 'create'];
 
-export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab = 'agendas' }) {
+export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'agendas' }) {
   const [guideOpen, setGuideOpen] = useState(false);
   const [statusErr, setStatusErr] = useState(null);
 
@@ -58,7 +58,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
     agendas, bodies, categories, templates, submissions, dueBacklogCount, loaded, loadErr, setLoadErr,
     subsErr, notice, loadSubs, loadAll, loadFirst,
   } = useAgendaListData({
-    backlogOn, proposalsOn, onBacklogCount, setBody: form.setBody, setMeetingTime: form.setMeetingTime,
+    backlogOn, proposalsOn, onBadge, setBody: form.setBody, setMeetingTime: form.setMeetingTime,
   });
   const filters = useAgendaFilters({ agendas, bodies, categories });
 
@@ -167,7 +167,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
               onNavigate={onNavigate}
             />
           )}
-          {backlogOn && <BacklogPage embedded onNavigate={onNavigate} onBacklogCount={onBacklogCount} onAgendasChanged={loadAll} />}
+          {backlogOn && <BacklogPage embedded onNavigate={onNavigate} onBadge={onBadge} onAgendasChanged={loadAll} />}
         </>
       )}
 

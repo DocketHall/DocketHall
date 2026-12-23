@@ -19,9 +19,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../../core/api.js';
 import { useFeature } from '../../../core/features.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
+import { dueCount } from '../backlog/dueCount.js';
 
 /** The agenda on screen, with the preferences, agenda list and backlog matches it needs. */
-export default function useAgendaDetail(agendaId, onBacklogCount) {
+export default function useAgendaDetail(agendaId, onBadge) {
   const [agenda, setAgenda] = useState(/** @type {import('../types.js').Agenda} */ (null));
   const [loadErr, setLoadErr] = useState('');
   const [agendasList, setAgendasList] = useState([]);
@@ -58,12 +59,12 @@ export default function useAgendaDetail(agendaId, onBacklogCount) {
           ],
     );
     setAgendasList(Array.isArray(allAgs) ? allAgs : []);
-    onBacklogCount?.(Array.isArray(backlog) ? backlog : []);
+    onBadge?.('backlog', dueCount(Array.isArray(backlog) ? backlog : []));
     setBacklogMatches(Array.isArray(forAgendaBacklog) ? forAgendaBacklog : []);
     setPopupDismissed(false);
     setAgenda(ag);
     setLoadErr('');
-  }, [agendaId, backlogOn, onBacklogCount]);
+  }, [agendaId, backlogOn, onBadge]);
 
   const loadFirst = useCallback(() => loadAll().catch((err) => setLoadErr(err.message || 'The agenda could not be loaded.')), [loadAll]);
 

@@ -23,6 +23,12 @@ const RenewalsPage = React.lazy(() => import('../permits/RenewalsPage.jsx'));
 
 const licensingModule = {
   id: 'licensing',
+  advancedSections: ['compliance-programs', 'renewals'],
+  featurePages: [
+    [/^contractors(\/|$)/, 'contractors'],
+    [/^my-account\/contractor$/, 'contractors'],
+    [/^compliance-programs(\/|$)/, 'compliance_programs'],
+  ],
   prefNavItems: [],
   routes: [
     {

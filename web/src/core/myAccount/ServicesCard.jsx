@@ -17,33 +17,22 @@
 
 import React from 'react';
 
-export default function ServicesCard({ enabled, contractorsOn, permits, complaints, onNavigate }) {
+const LISTED = new Intl.ListFormat('en', { type: 'conjunction' });
+
+/** Buttons to the pages where people follow what they have applied for or reported. */
+export default function ServicesCard({ parts, data, onNavigate }) {
   return (
     <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.75rem' }}>
       <div>
-        <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Permits, Licensing &amp; 311</h2>
+        <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Applications &amp; Requests</h2>
         <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.88rem' }}>
-          Manage permit applications{contractorsOn ? ', contractor credentials,' : ''} and 311 requests from their dedicated workspace views.
+          Manage {LISTED.format(parts.map((part) => part.manages))} on their own pages.
         </p>
       </div>
       <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-        {enabled.has('permits') && (
-          <>
-            <button type="button" className="btn sm" onClick={() => onNavigate('my-permits')}>
-              My Permits ({permits.length}) →
-            </button>
-            {contractorsOn && (
-              <button type="button" className="btn sm" onClick={() => onNavigate('my-account/contractor')}>
-                Contractor Registration →
-              </button>
-            )}
-          </>
-        )}
-        {enabled.has('complaints') && (
-          <button type="button" className="btn sm" onClick={() => onNavigate('my-complaints')}>
-            My Reports ({complaints.length}) →
-          </button>
-        )}
+        {parts.flatMap((part) => part.links(data)).map((link) => (
+          <button key={link.to} type="button" className="btn sm" onClick={() => onNavigate(link.to)}>{link.label}</button>
+        ))}
       </div>
     </div>
   );

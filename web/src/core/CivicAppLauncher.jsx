@@ -17,19 +17,15 @@
 
 import React, { useEffect, useId, useRef, useState } from 'react';
 import ServiceIcon from './ServiceIcon.jsx';
+import { ACCOUNT_LINKS, PUBLIC_TABS } from './siteParts.js';
 
+/** @typedef {{ id: string, label: string, href: string, icon?: string, external?: boolean }} App */
+
+/** @type {App[]} */
 const DEFAULT_PUBLIC_APPS = [
-  { id: 'permits', label: 'Permits', href: '/permits' },
-  { id: 'pay', label: 'Pay Bills', href: '/pay' },
-  { id: 'agendas', label: 'Agendas', href: '/agendas' },
-  { id: 'codification', label: 'City Code', href: '/code' },
-  { id: 'complaints', label: 'Report an Issue', href: '/complaints' },
-  { id: 'calendar', label: 'Calendar', href: '/calendar' },
-  { id: 'reserve', label: 'Rentals', href: '/reserve' },
-  { id: 'records', label: 'Records', href: '/records' },
-  { id: 'directory', label: 'Directory', href: '/directory' },
-  { id: 'blog', label: 'News', href: '/blog' },
-];
+  { id: 'pay', order: 20, label: 'Pay Bills', href: '/pay' },
+  ...PUBLIC_TABS.flatMap(({ id, launcher }) => (launcher ? [{ href: `/${id}`, ...launcher, id }] : [])),
+].sort((a, b) => a.order - b.order);
 
 /**
  * 9-Dots "City Services & Apps" Launcher popover with Escape dismissal,
@@ -38,7 +34,7 @@ const DEFAULT_PUBLIC_APPS = [
  * @param {{
  *   activeId?: string,
  *   me?: any,
- *   publicApps?: typeof DEFAULT_PUBLIC_APPS,
+ *   publicApps?: App[],
  *   onSelectApp?: (app: { id: string, label: string, href: string, external?: boolean }) => void,
  *   isAppAllowed?: (id: string) => boolean,
  *   ecosystemLinks?: any[],
@@ -86,7 +82,7 @@ export default function CivicAppLauncher({
   const workspaceLinks = me
     ? [
         { id: 'account', label: 'My Account', href: '/app/my-account' },
-        { id: 'permits', label: 'My Permits', href: '/app/my-permits' },
+        ...ACCOUNT_LINKS.map((link) => ({ id: link.icon, label: link.label, href: `/app/${link.section}` })),
         ...(isStaff ? [{ id: 'workspace', label: 'Staff Workspace', href: '/app' }] : []),
       ]
     : [];

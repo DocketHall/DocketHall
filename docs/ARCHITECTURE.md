@@ -20,7 +20,7 @@ The product is DocketHall. `civicdesk` is its old name and is still used in sett
 
 ## A request
 
-nginx serves three HTML entry points: `web/index.html` (public site, `home.jsx`), `web/code.html` (City Code reader, `code.jsx`) and `web/app.html` (signed-in workspace, `main.jsx` and `core/CoreShell.jsx`). It asks the API whether there is a session before it serves the workspace.
+nginx serves three HTML entry points: `web/index.html` (public site, `home.jsx`), `web/code.html` (City Code reader, `modules/codification/reader.jsx`) and `web/app.html` (signed-in workspace, `main.jsx` and `core/CoreShell.jsx`). It asks the API whether there is a session before it serves the workspace.
 
 An API request then passes, in this order (`api/app/main.py`):
 
@@ -53,7 +53,12 @@ A module is a feature a city can turn off. Each is a `CivicModule` (`registry.py
 
 A module with `city_only=True` is made for particular cities. No other city has it or sees it on its Modules screen; `python -m app.city_modules give <module> --city <slug>` hands it out ([how](SELF_HOSTING.md#modules-made-for-one-city)). A city has it when `core_modules` has a row for it, so the choice is in the city's backups. Its tables exist in every city, empty where it is not used, so that every city's database has the same shape.
 
-In the web app, `web/src/core/registry.js` finds `web/src/modules/<name>/index.jsx` the same way and loads it when the server lists that module. The file has the module's routes and the permission each needs. `core/` imports a feature only through the `registry*.js` files; ESLint enforces it.
+In the web app, `web/src/core/registry.js` finds `web/src/modules/<name>/index.jsx` the same way and loads it when the server lists that module. The file has the module's routes and the permission each needs. `core/` does not import a feature; ESLint enforces it.
+
+Two more files in that folder load without being asked for by name:
+
+- `site.jsx` has what every page may show: icons, links in the footer and menus, and the public pages of the older modules. See `web/src/core/siteParts.js`. A module made for one city uses `public_page` for its page instead, because these pages are offered in every city's settings.
+- `account.jsx` has what the module adds to My Account. See `web/src/core/myAccount/accountParts.js`.
 
 A module can also add to these shared screens and jobs, each through a field of `CivicModule` (types in `module_parts.py`):
 
@@ -64,8 +69,8 @@ A module can also add to these shared screens and jobs, each through a field of 
 | Something to rent on the Reservations & Rentals page | `web/src/modules/<name>/reserve.jsx`; see `web/src/public/moduleRentals.js` |
 | Figures on the public transparency page | `public_figures` |
 | A topic people can sign up to be emailed about | `alert_topics` |
-| A list on a resident's My Account page | `account_items`. The older modules' lists have designs of their own: `account_lists`, `account_counts` |
-| Items under the staff bell | `action_items` |
+| A list on a resident's My Account page | `account_items`. For a design of its own, `account_lists` and `account_counts`, drawn by `web/src/modules/<name>/account.jsx` |
+| Items under the staff bell | `action_items`, and `actionLabels` in `site.jsx` |
 | A choice of who is emailed about an event | `alert_groups`; name the events `<group>_<event>` |
 | Events for outbound webhooks | `webhook_events` |
 | Messages that are not sent once the module is off | `own_events` |
@@ -82,7 +87,7 @@ A module can also add to these shared screens and jobs, each through a field of 
 | Help guides | `help_docs/` in the module's folder. Only cities that have the module see them |
 | Addresses that close with a feature switch | `routes` in that entry of `features` |
 
-Shared code asks every module for what it supplies and does not name one. `tests/rules/module_names.txt` lists where it still does; the list only gets shorter. `modules/spots/` (Pick-a-Spot) is a real module of this kind. `tests/fixtures/modules/garden_plots/` is a small made-up module that the tests add and use without a change to shared code.
+Shared code asks every module for what it supplies and does not name one. `tests/rules/test_module_names.py` fails when it does. `modules/spots/` (Pick-a-Spot) is a real module of this kind. `tests/fixtures/modules/garden_plots/` is a small made-up module that the tests add and use without a change to shared code.
 
 Code every city needs, such as sign-in, users, payments and backups, is not a module. It is included directly in `main.py`.
 

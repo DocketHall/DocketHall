@@ -18,9 +18,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, todayIso, toTimeInputValue } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
+import { dueCount } from '../backlog/dueCount.js';
 
 /** Agendas, preferences, templates and proposals, loaded together and refreshed after AI actions. */
-export default function useAgendaListData({ backlogOn, proposalsOn, onBacklogCount, setBody, setMeetingTime }) {
+export default function useAgendaListData({ backlogOn, proposalsOn, onBadge, setBody, setMeetingTime }) {
   const [agendas, setAgendas] = useState([]);
   const [bodies, setBodies] = useState([]);
   const [categories, setCategories] = useState([
@@ -72,7 +73,7 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBacklogCou
     setTemplates(Array.isArray(tpls) ? tpls : []);
 
     const bl = Array.isArray(backlog) ? backlog : [];
-    onBacklogCount?.(bl);
+    onBadge?.('backlog', dueCount(bl));
     const today = todayIso();
     setDueBacklogCount(bl.filter(b => b.todo_status !== 'done' && b.target_date && b.target_date <= today).length);
 
@@ -80,7 +81,7 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBacklogCou
     setLoadErr('');
 
     await loadSubs();
-  }, [loadSubs, backlogOn, onBacklogCount, setBody, setMeetingTime]);
+  }, [loadSubs, backlogOn, onBadge, setBody, setMeetingTime]);
 
   const loadFirst = useCallback(() => loadAll().catch((e) => setLoadErr(e.message || 'Agendas could not be loaded.')), [loadAll]);
 

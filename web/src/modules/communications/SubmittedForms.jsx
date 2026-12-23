@@ -16,11 +16,11 @@
  */
 
 import React from 'react';
-import DataTable from '../DataTable.jsx';
-import { formatDate } from '../api.js';
-import { statusBadge } from './statusBadge.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import { formatDate } from '../../core/api.js';
+import { statusBadge } from '../../core/myAccount/statusBadge.jsx';
 
-export default function SubmittedForms({ user, formSubmissions }) {
+export default function SubmittedForms({ user, items: formSubmissions }) {
   return (
         <div style={{ marginBottom: '1rem' }}>
           <h3>Submitted Forms ({formSubmissions.length})</h3>

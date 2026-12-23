@@ -19,7 +19,6 @@ import React, { useMemo, useRef, useState } from 'react';
 import { DemoBanner } from './PublicChrome.jsx';
 import { useToast } from './toast.jsx';
 import { FeaturesContext, featuresFromModules, isFeatureOn } from './features.js';
-import { FEATURE_PAGES } from './shell/constants.js';
 import PageBody from './shell/PageBody.jsx';
 import PageTopline from './shell/PageTopline.jsx';
 import PasswordDialog, { usePasswordDialog } from './shell/PasswordDialog.jsx';
@@ -51,19 +50,19 @@ function homeSectionFor(me, staffModuleMenus) {
 
 /** The page for the current address, and whether it exists and is switched on. */
 function useResolvedPage({ data, menus, hash, navigate, features }) {
-  const { me, modulesMeta, permissionsCatalog, applyBranding, backupStatus, refreshBackupBanner, reloadModules, frontendMods, updateBacklogCount, startup } = data;
-  const { isAdmin, canManageSettings, canCheckPdfs, canManageBlog, staffModuleMenus } = menus;
+  const { me, modulesMeta, permissionsCatalog, applyBranding, backupStatus, refreshBackupBanner, reloadModules, frontendMods, setBadge, startup } = data;
+  const { isAdmin, canManageSettings, canCheckPdfs, staffModuleMenus } = menus;
   const reminderDays = backupStatus.reminder_days;
   const resolved = useMemo(() => resolveRoute({
-    me, modulesMeta, hash, isAdmin, canManageSettings, canCheckPdfs, canManageBlog, permissionsCatalog, applyBranding,
-    reminderDays, refreshBackupBanner, reloadModules, frontendMods, navigate, updateBacklogCount,
-  }), [me, modulesMeta, hash, isAdmin, canManageSettings, canCheckPdfs, canManageBlog, permissionsCatalog, applyBranding, reminderDays, refreshBackupBanner, reloadModules, frontendMods, navigate, updateBacklogCount]);
+    me, modulesMeta, hash, isAdmin, canManageSettings, canCheckPdfs, permissionsCatalog, applyBranding,
+    reminderDays, refreshBackupBanner, reloadModules, frontendMods, navigate, setBadge,
+  }), [me, modulesMeta, hash, isAdmin, canManageSettings, canCheckPdfs, permissionsCatalog, applyBranding, reminderDays, refreshBackupBanner, reloadModules, frontendMods, navigate, setBadge]);
 
   const homeSection = homeSectionFor(me, staffModuleMenus);
   const routePathNow = hash.split('?')[0];
   const routeMissing = Boolean(me && !resolved && startup === 'ready' && routePathNow);
-  const switchedOff = Boolean(resolved) && FEATURE_PAGES.some(
-    ([path, mod, key]) => path.test(routePathNow) && !isFeatureOn(features, mod, key),
+  const switchedOff = Boolean(resolved) && Object.values(frontendMods).some(
+    (mod) => mod.featurePages?.some(([path, key]) => path.test(routePathNow) && !isFeatureOn(features, mod.id, key)),
   );
   return { resolved, homeSection, routeMissing, switchedOff, activeSection: resolved?.activeSection || '' };
 }
@@ -97,11 +96,12 @@ function useShell() {
   useSectionFocus({ hash, activeSection, sectionTitle, mainRef });
   const headerHeight = useBannerOffset({ headerRef, sessionWarnMinutes: session.sessionWarnMinutes, sessionExpired: session.sessionExpired });
 
-  const showAssistant = Boolean(me && me.role !== 'read_only' && me.role !== 'applicant' && modulesMeta.some(m => m.id === 'ai_assistant'));
+  const isStaff = Boolean(me && me.role !== 'read_only' && me.role !== 'applicant');
+  const headerTools = isStaff ? Object.values(data.frontendMods).flatMap(m => (m.HeaderTool ? [{ id: m.id, Tool: m.HeaderTool }] : [])) : [];
 
   return {
     ...data, ...prefs, ...menus, ...session, ...mobile, ...page, password, features, showToast, hash, navigate,
-    menuFilter, setMenuFilter, headerRef, mainRef, activeNavMeta, headerHeight, showAssistant,
+    menuFilter, setMenuFilter, headerRef, mainRef, activeNavMeta, headerHeight, headerTools,
   };
 }
 

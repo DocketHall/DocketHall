@@ -16,19 +16,19 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { api, hasPermission, todayIso } from '../api.js';
+import { api, hasPermission } from '../api.js';
 import { expireFieldWork } from '../fieldWork.js';
 import { saveKnownContact } from '../contactPrefill.js';
 import { loadEnabledFrontendModules } from '../registry.js';
 import { applyTheme } from '../theme.js';
 import { featuresFromModules, isFeatureOn } from '../features.js';
-import { fetchAllPages } from '../fetchAllPages.js';
 
-/** The city's name and logo, and the backup and backlog reminders. */
+/** The city's name and logo, the backup reminder and the numbers in the menu. */
 function useCityStatus() {
   const [branding, setBranding] = useState(() => ({ cityTitle: '', hasLogo: false, logoVer: Date.now(), demoMode: false }));
   const [backupStatus, setBackupStatus] = useState({ overdue: false, reminder_days: 0, days_since_backup: 0, last_backup_at: null });
-  const [backlogDueCount, setBacklogDueCount] = useState(0);
+  // The numbers beside menu entries, by the name of the switch they belong to.
+  const [badges, setBadges] = useState(/** @type {Record<string, number>} */ ({}));
 
   const applyBranding = useCallback((
     /** @type {{ cityTitle?: string, hasLogo?: boolean, logoVer?: number, demoMode?: boolean }} */
@@ -51,15 +51,9 @@ function useCityStatus() {
       setBackupStatus(prev => ({ ...prev, overdue: false }));
     }
   }, []);
-  const updateBacklogCount = useCallback((items) => {
-    const today = todayIso();
-    const cnt = (Array.isArray(items) ? items : []).filter(
-      it => it.todo_status !== 'done' && ((it.target_date && it.target_date <= today) || it.recurrence === 'every_agenda'),
-    ).length;
-    setBacklogDueCount(cnt);
-  }, []);
+  const setBadge = useCallback((name, count) => setBadges((all) => ({ ...all, [name]: count })), []);
 
-  return { branding, applyBranding, backupStatus, refreshBackupBanner, backlogDueCount, updateBacklogCount };
+  return { branding, applyBranding, backupStatus, refreshBackupBanner, badges, setBadge };
 }
 
 function contactOf(user) {
@@ -76,7 +70,7 @@ export function useWorkspaceData() {
   const [startup, setStartup] = useState('loading');
   const [sessionExpiresAt, setSessionExpiresAt] = useState(null);
   const status = useCityStatus();
-  const { applyBranding, refreshBackupBanner, updateBacklogCount } = status;
+  const { applyBranding, refreshBackupBanner, setBadge } = status;
 
   const reloadModules = useCallback(async () => {
     const modResp = await api('/api/modules');
@@ -125,12 +119,17 @@ export function useWorkspaceData() {
       if (user.role === 'admin') {
         refreshBackupBanner();
       }
-      if (hasPermission(user, 'agendas.manage') && isFeatureOn(featuresFromModules(mods), 'agendas', 'backlog')) {
-        fetchAllPages('/api/agendas/backlog', { firstPageBare: true }).then(updateBacklogCount).catch(() => {});
+      const features = featuresFromModules(mods);
+      for (const mod of Object.values(loaded)) {
+        for (const badge of mod.badges || []) {
+          if (hasPermission(user, badge.permission) && isFeatureOn(features, mod.id, badge.name)) {
+            badge.count().then((count) => setBadge(badge.name, count)).catch(() => {});
+          }
+        }
       }
       setStartup('ready');
     })().catch(() => setStartup('error'));
-  }, [applyBranding, refreshBackupBanner, updateBacklogCount]);
+  }, [applyBranding, refreshBackupBanner, setBadge]);
 
   useEffect(() => { startWorkspace(); }, [startWorkspace]);
 

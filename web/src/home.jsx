@@ -33,7 +33,7 @@ import { CatalogEmpty, CatalogLoading, PageNotFound } from './public/home/HomeSt
 import HomeTextDialog from './public/home/HomeTextDialog.jsx';
 import PublicAiAssistant from './public/home/PublicAiAssistantLazy.js';
 import PublicTabContent from './public/home/PublicTabContent.jsx';
-import { buildVisibleTabs, cardOf, categoryOf, isPublicTabAllowed, publicPath } from './public/home/tabs.js';
+import { buildVisibleTabs, cardOf, categoryOf, isPublicTabAllowed, isTabOn, publicPath } from './public/home/tabs.js';
 import useEmailVerification from './public/home/useEmailVerification.js';
 import useHomeData from './public/home/useHomeData.js';
 import useHomeTextEditor from './public/home/useHomeTextEditor.js';
@@ -132,7 +132,7 @@ function initialAuthModal(params) {
 
 /** The assistant's floating button, on every page but its own. */
 function FloatingAssistant({ activeTab, enabledModules, publicFeatures }) {
-  const offered = activeTab !== 'assistant' && Array.isArray(enabledModules) && enabledModules.includes('ai_assistant') && publicFeatures?.ai_assistant?.public_front_page;
+  const offered = activeTab !== 'assistant' && isTabOn('assistant', enabledModules, publicFeatures);
   if (!offered) return null;
   return (
     <Suspense fallback={null}>
@@ -206,7 +206,7 @@ function HomeHeader({ branding, activeTab, me, setMe, searchOpen, setSearchOpen,
         onClose={() => setSearchOpen(false)}
         onSelectResult={(item) => {
           if (safeHttpUrl(item.href)) window.location.href = safeHttpUrl(item.href);
-          else if (item.tab) selectTab(item.tab, item.slug || (item.tab === 'agendas' && item.id ? String(item.id) : ''));
+          else if (item.tab) selectTab(item.tab, item.slug || '');
         }}
       />
     </>
@@ -231,8 +231,8 @@ function PublicHomePage() {
   const [authModal, setAuthModal] = useState(() => initialAuthModal(params));
 
   const visibleTabs = useMemo(
-    () => buildVisibleTabs(enabledModules, publicFeatures, hiddenCards, switches, modulePages),
-    [enabledModules, publicFeatures, hiddenCards, switches, modulePages],
+    () => buildVisibleTabs(enabledModules, hiddenCards, switches, modulePages),
+    [enabledModules, hiddenCards, switches, modulePages],
   );
 
   // A city with no City Info services would otherwise open on an empty grid.

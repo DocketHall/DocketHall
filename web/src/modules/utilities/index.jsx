@@ -24,6 +24,7 @@ function UtilitiesManageWrapper({ initialTab = '' }) {
 
 const utilitiesModule = {
   id: 'utilities',
+  advancedSections: ['utilities-manage/delinquency', 'utilities-manage/rates'],
   prefNavItems: [],
   routes: [
     {

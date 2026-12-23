@@ -15,8 +15,7 @@
 
 """Shared code does not name a module: it asks every module for what it supplies (``CivicModule``).
 
-So a module can be added for one city without editing anything else. ``module_names.txt`` beside this file lists
-where shared code still names one. Delete a line when you fix it; never add one.
+So a module can be added for one city without editing anything else.
 """
 
 import ast
@@ -27,7 +26,6 @@ from tests.support.paths import REPO
 
 APP = REPO / "api" / "app"
 WEB = REPO / "web" / "src"
-LISTED = REPO / "tests" / "rules" / "module_names.txt"
 
 # Finding the modules is this package's job, and features are what the modules are made of.
 NOT_SHARED = {"modules", *LAYERS["features"].split()}
@@ -75,16 +73,16 @@ def _named_on_the_web(ids):
             yield path, next(name for name in match.groups()[1:] if name)
 
 
-def test_shared_code_names_no_new_module():
+def test_shared_code_names_no_module():
     ids = _module_ids()
     found = {
         f"{path.relative_to(REPO)} {name}" for path, name in [*_named_on_the_server(ids), *_named_on_the_web(ids)]
     }
-    listed = set(LISTED.read_text(encoding="utf-8").split("\n")) - {""}
-    new = "".join(f"\n  {line}" for line in sorted(found - listed))
-    assert not new, f"Shared code names a module here. Let the module supply this through CivicModule instead:{new}"
-    fixed = "".join(f"\n  {line}" for line in sorted(listed - found))
-    assert not fixed, f"No longer true, so delete from tests/rules/module_names.txt:{fixed}"
+    named = "".join(f"\n  {line}" for line in sorted(found))
+    assert not named, (
+        "Shared code names a module here. Let the module supply this instead, through CivicModule on the server, or "
+        f"site.jsx, account.jsx or index.jsx in its folder on the web:{named}"
+    )
 
 
 def test_every_folder_of_staff_pages_belongs_to_a_module():

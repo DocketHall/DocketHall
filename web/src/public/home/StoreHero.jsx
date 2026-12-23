@@ -17,7 +17,13 @@
 
 import React from 'react';
 import RichTextContent from '../../core/RichTextContent.jsx';
+import { PUBLIC_TABS } from '../../core/siteParts.js';
 import { GlobalSearchBar } from '../PublicHomeWidgets.jsx';
+
+const BUTTONS = [
+  { id: 'pay', order: 20, label: 'Pay a Bill', primary: false },
+  ...PUBLIC_TABS.flatMap(({ id, hero }) => (hero ? [{ primary: false, ...hero, id }] : [])),
+].sort((a, b) => a.order - b.order);
 
 export default function StoreHero({ branding, canEditHomeText, onEditText, selectTab, visibleTabs }) {
   return (
@@ -49,14 +55,8 @@ export default function StoreHero({ branding, canEditHomeText, onEditText, selec
         <GlobalSearchBar onSelectTab={selectTab} />
       </div>
       <div className="actions" role="group" aria-label="Popular resident actions">
-        {[
-          { id: 'permits', label: 'Apply for a Permit', primary: true },
-          { id: 'pay', label: 'Pay a Bill' },
-          { id: 'complaints', label: 'Report an Issue' },
-          { id: 'agendas', label: 'View Agendas' },
-          { id: 'codification', label: 'City Code' },
-        ]
-          .filter((item) => visibleTabs.some((t) => t.id === item.id || (item.id === 'pay' && ['utilities', 'citations'].includes(t.id))))
+        {BUTTONS
+          .filter((item) => visibleTabs.some((t) => (item.id === 'pay' ? t.paysBills : t.id === item.id)))
           .map((item) => (
             <button
               key={item.id}

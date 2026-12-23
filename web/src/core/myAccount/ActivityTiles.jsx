@@ -18,7 +18,15 @@
 import React from 'react';
 
 /** The count tiles, each opening the list it counts. */
-export default function ActivityTiles({ counts, enabled, inspections, showRentals, showFoia, onNavigate, setTab }) {
+export default function ActivityTiles({ parts, data, onNavigate, setTab }) {
+  const counts = data.counts || {};
+  const forms = counts.form_submissions ?? 0;
+  const alerts = counts.subscriptions ?? 0;
+  const tiles = [
+    ...parts.flatMap((part) => part.tiles?.(data) || []),
+    { label: 'Bills & Citations', value: counts.bills, detail: 'By account email', tab: 'bills' },
+    { label: 'Forms & Alerts', value: forms + alerts, detail: `${forms} forms · ${alerts} alerts`, tab: 'forms' },
+  ];
   return (
     <div
       style={{
@@ -28,55 +36,13 @@ export default function ActivityTiles({ counts, enabled, inspections, showRental
         marginBottom: '1rem',
       }}
     >
-    {enabled.has('permits') && (
-      <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => onNavigate('my-permits')}>
-        <div className="muted" style={{ fontSize: '.8rem' }}>Open Permits</div>
-        <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{counts.open_permits ?? 0}</div>
-        <div className="muted" style={{ fontSize: '.78rem' }}>{counts.total_permits ?? 0} total</div>
-      </button>
-    )}
-    {enabled.has('permits') && (
-      <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => onNavigate('my-permits')}>
-        <div className="muted" style={{ fontSize: '.8rem' }}>Upcoming Inspections</div>
-        <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{counts.upcoming_inspections ?? 0}</div>
-        <div className="muted" style={{ fontSize: '.78rem' }}>{inspections.length} total</div>
-      </button>
-    )}
-    {enabled.has('complaints') && (
-      <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => onNavigate('my-complaints')}>
-        <div className="muted" style={{ fontSize: '.8rem' }}>Open 311 Requests</div>
-        <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{counts.open_complaints ?? 0}</div>
-        <div className="muted" style={{ fontSize: '.78rem' }}>{counts.total_complaints ?? 0} total</div>
-      </button>
-    )}
-    {showRentals && (
-      <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => setTab('reservations')}>
-        <div className="muted" style={{ fontSize: '.8rem' }}>Facility Bookings</div>
-        <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{counts.reservations ?? 0}</div>
-        <div className="muted" style={{ fontSize: '.78rem' }}>By account email</div>
-      </button>
-    )}
-    {showFoia && (
-      <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => setTab('records')}>
-        <div className="muted" style={{ fontSize: '.8rem' }}>FOIA Requests</div>
-        <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{counts.records_requests ?? 0}</div>
-        <div className="muted" style={{ fontSize: '.78rem' }}>By account email</div>
-      </button>
-    )}
-    <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => setTab('bills')}>
-      <div className="muted" style={{ fontSize: '.8rem' }}>Bills &amp; Citations</div>
-      <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{counts.bills ?? 0}</div>
-      <div className="muted" style={{ fontSize: '.78rem' }}>By account email</div>
-    </button>
-    <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => setTab('forms')}>
-      <div className="muted" style={{ fontSize: '.8rem' }}>Forms &amp; Alerts</div>
-      <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>
-        {(counts.form_submissions ?? 0) + (counts.subscriptions ?? 0)}
-      </div>
-      <div className="muted" style={{ fontSize: '.78rem' }}>
-        {counts.form_submissions ?? 0} forms &middot; {counts.subscriptions ?? 0} alerts
-      </div>
-    </button>
+      {tiles.map(({ label, value, detail, to, tab }) => (
+        <button key={label} type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => (to ? onNavigate(to) : setTab(tab))}>
+          <div className="muted" style={{ fontSize: '.8rem' }}>{label}</div>
+          <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{value ?? 0}</div>
+          <div className="muted" style={{ fontSize: '.78rem' }}>{detail}</div>
+        </button>
+      ))}
     </div>
   );
 }

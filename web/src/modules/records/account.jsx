@@ -15,17 +15,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** The summary's lists, each empty when the server sent none. */
-export function listsOf(data) {
-  return {
-    permits: data?.permits || [],
-    inspections: data?.inspections || [],
-    complaints: data?.complaints || [],
-    reservations: data?.reservations || [],
-    recordsRequests: data?.records_requests || [],
-    formSubmissions: data?.form_submissions || [],
-    subscriptions: data?.subscriptions || [],
-    bills: data?.bills || [],
-    moduleLists: data?.module_lists || [],
-  };
-}
+import AccountCard from './AccountCard.jsx';
+
+/** What this module adds to My Account. See core/myAccount/accountParts.js. */
+export default {
+  order: 40,
+  feature: 'foia_requests',
+  tiles: ({ counts }) => [
+    { label: 'FOIA Requests', value: counts.records_requests, detail: 'By account email', tab: 'records' },
+  ],
+  tab: { id: 'records', label: 'FOIA Requests', list: 'records_requests', Card: AccountCard },
+  matches: 'FOIA requests',
+};

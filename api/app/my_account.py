@@ -35,7 +35,7 @@ from .module_parts import AccountPage
 from .money import parse_fee_cents
 from .payments.my_bills import bills_for_email
 from .stripe_api import get_external_payment_url
-from .registry import get_enabled_module_ids, get_enabled_modules, modules_shown
+from .registry import get_all_registered_modules, get_enabled_module_ids, get_enabled_modules, modules_shown
 from .mail import get_app_base_url
 from . import mail, rate_limit, tenancy
 
@@ -168,8 +168,10 @@ def _account_subscriptions(page: AccountPage) -> list[dict]:
         "WHERE LOWER(email) = LOWER(%s) AND is_active = TRUE ORDER BY topic, id LIMIT %s OFFSET %s",
         (page.email, page.limit, page.offset),
     ).fetchall()
+    # A topic of a module that is gone has no label.
+    labels = {topic.id: topic.label for m in get_all_registered_modules() for topic in m.alert_topics}
     return [
-        {"topic": r["topic"], "created_at": r["created_at"].isoformat() if r["created_at"] else None}
+        {"topic": r["topic"], "label": labels.get(r["topic"], ""), "created_at": r["created_at"].isoformat() if r["created_at"] else None}
         for r in sub_rows
     ]
 

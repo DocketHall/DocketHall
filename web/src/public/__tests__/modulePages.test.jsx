@@ -16,12 +16,35 @@ const PAGE = {
 
 afterEach(cleanup);
 
+describe('the cards on the home page', () => {
+  const ALL = [
+    'agendas', 'permits', 'codification', 'records', 'complaints', 'calendar', 'reservations', 'communications', 'gallery',
+    'utilities', 'citations', 'ai_assistant', 'garden_plots',
+  ];
+  const ids = (...args) => buildVisibleTabs(...args).map((t) => t.id);
+
+  it('come from the modules that are on, in one order', () => {
+    expect(ids(ALL, new Set(), { ai_assistant: { public_front_page: true } }, [PAGE])).toEqual([
+      'agendas', 'permits', 'codification', 'records', 'complaints', 'calendar', 'reserve', 'notices', 'blog', 'gallery',
+      'directory', 'forms', 'pages', 'garden_plots', 'utilities', 'citations', 'assistant',
+    ]);
+    expect(ids(['permits'], new Set(), {})).toEqual(['permits']);
+    expect(ids(ALL, new Set(['reservations', 'blog']), {})).not.toEqual(expect.arrayContaining(['reserve']));
+  });
+
+  it('name only what is switched on', () => {
+    const [notices] = buildVisibleTabs(['communications'], new Set(), { communications: { bids: false } });
+    expect(notices).toMatchObject({ label: 'News, Notices & Jobs', actionLabel: 'View Notices →' });
+    expect(ids(['communications'], new Set(), { communications: { blog: false } })).not.toContain('blog');
+  });
+});
+
 describe('a page supplied by a module', () => {
   it('has a card while the module is on and the card is not hidden', () => {
-    const [card] = buildVisibleTabs(['garden_plots'], {}, new Set(), {}, [PAGE]);
+    const [card] = buildVisibleTabs(['garden_plots'], new Set(), {}, [PAGE]);
     expect(card).toMatchObject({ id: 'garden_plots', label: 'Garden Plots', actionLabel: 'See the Gardens →' });
     expect(categoryOf(card)).toBe('city_info');
-    expect(buildVisibleTabs(['garden_plots'], {}, new Set(['garden_plots']), {}, [PAGE])).toEqual([]);
+    expect(buildVisibleTabs(['garden_plots'], new Set(['garden_plots']), {}, [PAGE])).toEqual([]);
   });
 
   it('lives under /services/, and the app\'s own pages stay where they are', () => {

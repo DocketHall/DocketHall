@@ -16,18 +16,18 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { setSectionTitle } from './core/pageTitle.js';
+import { setSectionTitle } from '../../core/pageTitle.js';
 import { createRoot } from 'react-dom/client';
-import '../app.css';
-import { ConfirmDialogHost } from './core/ConfirmDialog.jsx';
-import { signOutWithFieldWork } from './core/fieldWork.js';
-import ActionGavel from './core/ActionGavel.jsx';
-import ErrorBoundary from './core/ErrorBoundary.jsx';
-import { DemoBanner, HeaderSearchOverlay, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
-import { fetchBrandingWithRetry, loadCachedBranding } from './core/theme.js';
-import CodeLibraryViewer from './modules/codification/CodeLibraryViewer.jsx';
-import AuthModal from './public/AuthModal.jsx';
-import { publicData } from './core/publicRequest.js';
+import '../../../app.css';
+import { ConfirmDialogHost } from '../../core/ConfirmDialog.jsx';
+import { signOutWithFieldWork } from '../../core/fieldWork.js';
+import ActionGavel from '../../core/ActionGavel.jsx';
+import ErrorBoundary from '../../core/ErrorBoundary.jsx';
+import { DemoBanner, HeaderSearchOverlay, PublicFooter, PublicHeader, UrgentAlertBanner } from '../../core/PublicChrome.jsx';
+import { fetchBrandingWithRetry, loadCachedBranding } from '../../core/theme.js';
+import CodeLibraryViewer from './CodeLibraryViewer.jsx';
+import AuthModal from '../../public/AuthModal.jsx';
+import { publicData } from '../../core/publicRequest.js';
 
 function PublicCityCode() {
   const [branding, setBranding] = useState(() => loadCachedBranding());

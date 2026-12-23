@@ -16,12 +16,12 @@
  */
 
 import React from 'react';
-import DataTable from '../DataTable.jsx';
-import { formatDateOnly, formatTime12h } from '../api.js';
-import { hasPayableFee } from '../money.js';
-import { statusBadge } from './statusBadge.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import { formatDateOnly, formatTime12h } from '../../core/api.js';
+import { hasPayableFee } from '../../core/money.js';
+import { statusBadge } from '../../core/myAccount/statusBadge.jsx';
 
-export default function ReservationsCard({ user, reservations }) {
+export default function AccountCard({ user, items: reservations }) {
   return (
     <div className="card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>

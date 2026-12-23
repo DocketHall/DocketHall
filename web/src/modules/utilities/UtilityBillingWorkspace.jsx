@@ -8,6 +8,7 @@
  */
 
 import BillingManagePage from '../../core/BillingManagePage.jsx';
+import { useFeature } from '../../core/features.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import UtilityAccountsTab from './UtilityAccountsTab.jsx';
 import UtilityDelinquencyTab from './UtilityDelinquencyTab.jsx';
@@ -19,6 +20,7 @@ import BatchBilling from './billing/BatchBilling.jsx';
 
 export default function UtilityBillingWorkspace({ initialTab = '' }) {
   const data = useUtilityData();
+  const lateFeesOn = useFeature('utilities', 'late_fees');
   const [section] = useUrlTab('utilities-manage', UTILITY_TABS, 'batch', initialTab);
   const vm = { ...data, ...useUtilityActions(data) };
   const { settingsError, loadSettings, savedSettings } = vm;
@@ -40,6 +42,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
           pageTitle="Statements & Ledger"
           pageSubtitle="Manage water, sewer, and trash utility statements, late fees, and GL reconciliation."
           sectionKey="utilities-manage"
+          lateFeesOn={lateFeesOn}
           hideTabs
         />
       )}

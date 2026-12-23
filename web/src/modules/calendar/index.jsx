@@ -22,6 +22,7 @@ const CalendarPrefsPage = lazy(() => import('./CalendarPrefsPage.jsx'));
 
 const calendarModule = {
   id: 'calendar',
+  advancedSections: ['preferences-calendar'],
   prefNavItems: [
     { section: 'preferences-calendar', label: 'Calendar & Rental Settings', permission: 'calendar.manage' },
   ],

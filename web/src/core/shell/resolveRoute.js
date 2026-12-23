@@ -17,7 +17,6 @@
 
 import React from 'react';
 import { api, hasPermission } from '../api.js';
-import { BlogManagePage } from '../registryPages.js';
 
 const UsersPage = React.lazy(() => import('../UsersPage.jsx'));
 const ModulesPage = React.lazy(() => import('../ModulesPage.jsx'));
@@ -59,11 +58,10 @@ function backupPage(subSeg, { me, applyBranding, reminderDays, refreshBackupBann
 
 /** Pages that need a permission. */
 function settingsPage(basePath, subSeg, ctx) {
-  const { me, canManageSettings, canManageBlog, canCheckPdfs, applyBranding, navigate } = ctx;
+  const { me, canManageSettings, canCheckPdfs, applyBranding, navigate } = ctx;
   if (basePath === 'preferences-general' && canManageSettings) {
     return page(GeneralPrefsPage, { user: me, onBrandingChange: applyBranding, initialTab: subSeg }, 'preferences-general');
   }
-  if (basePath === 'blog-admin' && canManageBlog) return page(BlogManagePage, { initialTab: subSeg || 'settings' }, 'blog-manage');
   if (basePath === 'sla-rules' && canManageSettings) return page(SlaEscalationPage, { onNavigate: navigate, initialTab: subSeg }, 'sla-rules');
   if (basePath === 'preferences-backup' && canManageSettings) return backupPage(subSeg, ctx);
   if (basePath === 'pdf-accessibility' && canCheckPdfs) return page(PdfAccessibilityPage, {}, 'pdf-accessibility');
@@ -87,17 +85,14 @@ function personalPage(basePath, subSeg, { me, navigate }) {
   return null;
 }
 
-const MODULE_SECTIONS = { backlog: 'agendas', preferences: 'preferences-agenda', 'permits-catalog-admin': 'preferences-permits' };
-
 /** Pages the installed modules register. */
-function modulePage(basePath, { me, modulesMeta, hash, frontendMods, navigate, updateBacklogCount }) {
+function modulePage(basePath, { me, modulesMeta, hash, frontendMods, navigate, setBadge }) {
   for (const mod of Object.values(frontendMods)) {
     for (const r of (mod.routes || [])) {
       if (r.permission && !hasPermission(me, r.permission)) continue;
       const params = r.match(hash);
       if (params) {
-        const activeSection = Object.hasOwn(MODULE_SECTIONS, basePath) ? MODULE_SECTIONS[basePath] : basePath;
-        return page(r.component, { ...params, me, modulesMeta, onNavigate: navigate, onBacklogCount: updateBacklogCount }, activeSection);
+        return page(r.component, { ...params, me, modulesMeta, onNavigate: navigate, onBadge: setBadge }, mod.menuEntries?.[basePath] || basePath);
       }
     }
   }

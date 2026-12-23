@@ -16,6 +16,7 @@
  */
 
 import { api } from './api.js';
+import { ACTION_LABELS } from './siteParts.js';
 
 const RESOLVE_BATCH = 100;
 
@@ -29,18 +30,7 @@ export async function resolveActionItems(keys) {
   }
 }
 
-export const CATEGORY_LABELS = {
-  permits: 'Permits',
-  agendas: 'Agendas',
-  complaints: '311 & Code Enforcement',
-  calendar: 'Calendar',
-  records: 'Records / FOIA',
-  forms: 'Forms',
-  blog: 'Blog',
-  notices: 'Notices',
-  citations: 'Citations',
-  accessibility: 'Accessibility',
-};
+export const CATEGORY_LABELS = { accessibility: 'Accessibility', ...ACTION_LABELS };
 
 export function formatRelativeTime(iso) {
   if (!iso) return '';

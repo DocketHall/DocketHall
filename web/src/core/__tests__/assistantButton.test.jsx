@@ -22,7 +22,6 @@ import { expect, it, vi } from 'vitest';
 const mockApi = vi.fn();
 vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
 vi.mock('../toast.jsx', () => ({ useToast: () => vi.fn() }));
-vi.mock('../registry.js', () => ({ loadEnabledFrontendModules: async () => ({}) }));
 vi.mock('../MyAccountPage.jsx', () => ({ default: () => <div>Start page</div> }));
 vi.mock('../ActionItemsPage.jsx', () => ({ default: () => <div>Start page</div> }));
 
@@ -39,5 +38,7 @@ it.each([['admin', true], ['non_admin_staff', true], ['read_only', false], ['app
   }[url] || {}));
   render(<CoreShell />);
   await screen.findByText('Start page');
-  expect(Boolean(screen.queryByRole('button', { name: 'Open Staff Assistant' }))).toBe(offered);
+  // It loads by itself, after the page.
+  if (offered) await screen.findByRole('button', { name: 'Open Staff Assistant' }, { timeout: 5000 });
+  else expect(screen.queryByRole('button', { name: 'Open Staff Assistant' })).toBeNull();
 });

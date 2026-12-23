@@ -19,7 +19,8 @@ import React from 'react';
 import BusyButton from '../BusyButton.jsx';
 import { ROLE_LABELS } from '../api.js';
 
-export default function AccountHeader({ user, displayName, rentalsOn, foiaOn, loading, load, sendingVerify, handleRequestVerification }) {
+export default function AccountHeader({ user, displayName, parts, loading, load, sendingVerify, handleRequestVerification }) {
+  const matches = parts.flatMap((part) => part.matches || []);
   return (
     <div className="page-header">
       <div className="page-header-text">
@@ -51,12 +52,12 @@ export default function AccountHeader({ user, displayName, rentalsOn, foiaOn, lo
         </div>
         {!user.email && (
           <div style={{ marginTop: '.4rem', fontSize: '.85rem', color: 'var(--cd-amber-800)', background: 'var(--cd-amber-100)', padding: '.35rem .6rem', borderRadius: '6px', display: 'inline-block' }}>
-            Add your email address to automatically link your {[rentalsOn && 'facility reservations', foiaOn && 'FOIA requests', 'form submissions'].filter(Boolean).join(', ')}, and alert subscriptions.
+            Add your email address to automatically link your {[...matches, 'form submissions'].join(', ')}, and alert subscriptions.
           </div>
         )}
         {Boolean(user.email) && !user.email_verified && (
           <div style={{ marginTop: '.4rem', fontSize: '.85rem', color: 'var(--cd-amber-800)', background: 'var(--cd-amber-100)', padding: '.35rem .6rem', borderRadius: '6px', display: 'inline-block' }}>
-            Verify <strong>{user.email}</strong> to link {['utility bills', rentalsOn && 'facility reservations', foiaOn && 'FOIA requests', 'form submissions'].filter(Boolean).join(', ')}, and Microsoft 365 SSO.
+            Verify <strong>{user.email}</strong> to link {['bills', ...matches, 'form submissions'].join(', ')}, and Microsoft 365 SSO.
           </div>
         )}
       </div>

@@ -10,6 +10,7 @@ vi.mock('../registry.js', () => ({
   loadEnabledFrontendModules: async () => ({
     permits: {
       id: 'permits',
+      featurePages: [[/^permits-reports$/, 'reports']],
       routes: [{ match: (h) => (h === 'permits-reports' ? {} : null), component: () => <div data-testid="reports">Reports</div> }],
     },
   }),

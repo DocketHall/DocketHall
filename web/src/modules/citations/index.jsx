@@ -57,6 +57,7 @@ function CitationsManageWrapper({ initialTab = 'ledger' }) {
 
 const citationsModule = {
   id: 'citations',
+  advancedSections: ['citations-manage/tools', 'citations-manage/reconciliation'],
   prefNavItems: [],
   routes: [
     {

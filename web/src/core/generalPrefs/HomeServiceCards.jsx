@@ -17,24 +17,12 @@
 
 import React, { useEffect, useState } from 'react';
 import { publicData } from '../publicRequest.js';
+import { PUBLIC_TABS } from '../siteParts.js';
 
-  const SERVICE_CARDS = [
-    ['agendas', 'Meeting Agendas & Minutes'],
-    ['permits', 'Permits & Fees'],
-    ['codification', 'City Code'],
-    ['records', 'Public Records'],
-    ['complaints', 'Report an Issue'],
-    ['calendar', 'City Calendar'],
-    ['reservations', 'Reservations & Rentals'],
-    ['notices', 'News, Notices, Bids & Jobs'],
-    ['blog', 'Blog & Community Updates'],
-    ['directory', 'Directory, Locations & FAQs'],
-    ['forms', 'Forms & Opinion Polls'],
-    ['pages', 'City Info Pages & Quick Links'],
-    ['utilities', 'Pay Utility Bill'],
-    ['citations', 'Pay / Contest Citation'],
-    ['transparency', 'City Transparency Snapshot & Performance Dashboard'],
-  ];
+const SERVICE_CARDS = [
+  ...PUBLIC_TABS.map((tab) => [tab.card || tab.id, tab.label]),
+  ['transparency', 'City Transparency Snapshot & Performance Dashboard'],
+];
 
 /** Which service cards and tabs the public home page shows. */
 export default function HomeServiceCards({ form, setForm, setField }) {

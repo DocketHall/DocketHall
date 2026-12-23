@@ -15,12 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useMemo } from 'react';
+import React, { useContext, useMemo } from 'react';
 import { tabPanelAttrs } from './a11y.js';
 import LoadingSkeleton from './LoadingSkeleton.jsx';
 import { useUrlTab } from './useUrlTab.js';
-import { ContractorProfileCard } from './registrySlots.js';
-import { useFeature } from './features.js';
+import { FeaturesContext, isFeatureOn } from './features.js';
 import { usePageTitle } from './pageTitle.js';
 import AccountHeader from './myAccount/AccountHeader.jsx';
 import AccountSections from './myAccount/AccountSections.jsx';
@@ -28,27 +27,32 @@ import AccountTabs from './myAccount/AccountTabs.jsx';
 import ActivityTiles from './myAccount/ActivityTiles.jsx';
 import ProfileCard from './myAccount/ProfileCard.jsx';
 import UnpaidFeesCard from './myAccount/UnpaidFeesCard.jsx';
-import { listsOf } from './myAccount/listsOf.js';
+import { isInstalled, switchedOnParts } from './myAccount/accountParts.js';
 import { unpaidItemsOf } from './myAccount/unpaidItems.js';
 import { useAccountActions } from './myAccount/useAccountActions.js';
 import { useAccountSummary } from './myAccount/useAccountSummary.js';
 
-const ACCOUNT_TABS = ['all', 'permits', 'contractor', 'complaints', 'reservations', 'records', 'bills', 'forms'];
+const SHARED_TITLES = { bills: 'Bills & Citations', forms: 'Forms & Alerts' };
 
 export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
-  const rentalsOn = useFeature('reservations', 'reservations');
-  const foiaOn = useFeature('records', 'foia_requests');
-  const contractorsOn = useFeature('licensing', 'contractors');
-  const tabs = useMemo(() => ACCOUNT_TABS.filter(
-    (t) => (t !== 'reservations' || rentalsOn) && (t !== 'records' || foiaOn) && (t !== 'contractor' || contractorsOn),
-  ), [rentalsOn, foiaOn, contractorsOn]);
+  const features = useContext(FeaturesContext);
+  const switchedOn = useMemo(() => switchedOnParts((moduleId, key) => isFeatureOn(features, moduleId, key)), [features]);
+  const ownTabs = switchedOn.flatMap((part) => part.tab || []);
+  const tabs = useMemo(
+    () => ['all', ...switchedOn.flatMap((part) => [part.tab, part.page]).filter(Boolean).map((t) => t.id), 'bills', 'forms'],
+    [switchedOn],
+  );
   const [tab, setTab] = useUrlTab('my-account', tabs, 'all', initialTab);
-  usePageTitle({ reservations: 'Reservations', records: 'FOIA Requests', bills: 'Bills & Citations', forms: 'Forms & Alerts' }[tab]);
+  usePageTitle(SHARED_TITLES[tab] || ownTabs.find((t) => t.id === tab)?.label);
   const account = useAccountSummary();
   const { data, loading, loadError, load } = account;
   const actions = useAccountActions(account);
 
-  const unpaidItems = useMemo(() => unpaidItemsOf(data, rentalsOn), [data, rentalsOn]);
+  const parts = useMemo(
+    () => switchedOn.filter((part) => isInstalled(part, data?.enabled_modules || [])),
+    [switchedOn, data],
+  );
+  const unpaidItems = useMemo(() => unpaidItemsOf(data, parts), [data, parts]);
 
   if (loading && !data) {
     return (
@@ -72,23 +76,16 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
 
   const user = data?.user || me || {};
   const displayName = [user.first_name, user.last_name].filter(Boolean).join(' ');
-  const counts = data?.counts || {};
-  const enabled = new Set(data?.enabled_modules || []);
-  const showRentals = enabled.has('reservations') && rentalsOn;
-  const showFoia = enabled.has('records') && foiaOn;
-  const showContractor = enabled.has('permits') && contractorsOn;
-  const lists = listsOf(data);
 
-  if (tab === 'contractor' && showContractor) {
+  const page = parts.find((part) => part.page?.id === tab)?.page;
+  if (page) {
     return (
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
         <div>
-          <h1 style={{ margin: 0 }}>Contractor Registration</h1>
-          <p className="muted" style={{ margin: '.25rem 0 0' }}>
-            Register your business, upload insurance/COI and bond documents, and keep your municipal license up to date.
-          </p>
+          <h1 style={{ margin: 0 }}>{page.title}</h1>
+          <p className="muted" style={{ margin: '.25rem 0 0' }}>{page.text}</p>
         </div>
-        <ContractorProfileCard userEmail={user.email || ''} />
+        <page.Page userEmail={user.email || ''} />
       </div>
     );
   }
@@ -103,8 +100,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
       <AccountHeader
         user={user}
         displayName={displayName}
-        rentalsOn={rentalsOn}
-        foiaOn={foiaOn}
+        parts={parts}
         loading={loading}
         load={load}
         sendingVerify={actions.sendingVerify}
@@ -126,39 +122,12 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
         />
       )}
 
-      <ActivityTiles
-        counts={counts}
-        enabled={enabled}
-        inspections={lists.inspections}
-        showRentals={showRentals}
-        showFoia={showFoia}
-        onNavigate={onNavigate}
-        setTab={setTab}
-      />
+      <ActivityTiles parts={parts} data={data} onNavigate={onNavigate} setTab={setTab} />
 
-      <AccountTabs
-        tab={tab}
-        setTab={setTab}
-        showRentals={showRentals}
-        showFoia={showFoia}
-        counts={{
-          reservations: lists.reservations.length,
-          records: lists.recordsRequests.length,
-          bills: lists.bills.length,
-          forms: lists.formSubmissions.length + lists.subscriptions.length,
-        }}
-      />
+      <AccountTabs tab={tab} setTab={setTab} parts={parts} data={data} />
 
       <div {...tabPanelAttrs('account', tab)} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }}>
-        <AccountSections
-          tab={tab}
-          user={user}
-          lists={lists}
-          enabled={enabled}
-          shows={{ showRentals, showFoia, showContractor }}
-          contractorsOn={contractorsOn}
-          onNavigate={onNavigate}
-        />
+        <AccountSections tab={tab} user={user} data={data} parts={parts} onNavigate={onNavigate} />
       </div>
     </div>
   );
