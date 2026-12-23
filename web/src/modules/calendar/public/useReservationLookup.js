@@ -16,7 +16,7 @@
  */
 
 import { useState } from 'react';
-import { publicJson, startCheckout } from '../publicJson.js';
+import { publicJson, startCheckout } from '../../../public/publicJson.js';
 
 /** Looking up a reservation by number, and paying its fee. `busy` is shared with the request form. */
 export function useReservationLookup(setBusy) {

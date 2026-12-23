@@ -16,8 +16,8 @@
  */
 
 import React from 'react';
-import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
+import BusyButton from '../../../core/BusyButton.jsx';
+import FormError from '../../../core/FormError.jsx';
 
 function WhenFields({ calendar, request }) {
   const { data, facId, setFacId, evDate, setEvDate } = calendar;

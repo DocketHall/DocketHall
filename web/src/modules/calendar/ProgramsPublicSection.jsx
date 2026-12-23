@@ -16,14 +16,14 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import BusyButton from '../core/BusyButton.jsx';
-import FormError from '../core/FormError.jsx';
-import { formatDateOnly, formatDate } from '../core/api.js';
-import StatusBadge from '../core/StatusBadge.jsx';
-import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
-import { hasPayableFee } from '../core/money.js';
-import { publicJson, startCheckout } from './publicJson.js';
-import { replaceUrl } from '../core/router.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import { formatDateOnly, formatDate } from '../../core/api.js';
+import StatusBadge from '../../core/StatusBadge.jsx';
+import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
+import { hasPayableFee } from '../../core/money.js';
+import { publicJson, startCheckout } from '../../public/publicJson.js';
+import { replaceUrl } from '../../core/router.js';
 
 const EMPTY_REG = {
   participant_name: '',

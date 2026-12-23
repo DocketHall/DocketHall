@@ -4,14 +4,14 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import LoadingSkeleton from '../core/LoadingSkeleton.jsx';
-import { formatDateOnly } from '../core/api.js';
-import { facilitySlug, programSlug, reservePath } from '../core/reservePaths.js';
-import CalendarPublicTab from './CalendarPublicTab.jsx';
-import ProgramsPublicSection from './ProgramsPublicSection.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import { formatDateOnly } from '../../core/api.js';
+import { facilitySlug, programSlug, reservePath } from '../../core/reservePaths.js';
+import CalendarPublicTab from '../calendar/CalendarPublicTab.jsx';
+import ProgramsPublicSection from '../calendar/ProgramsPublicSection.jsx';
 import { anyOf, useModuleRentals } from './moduleRentals.js';
-import { publicJson } from './publicJson.js';
-import { useCheckoutReturn } from './useCheckoutReturn.js';
+import { publicJson } from '../../public/publicJson.js';
+import { useCheckoutReturn } from '../../public/useCheckoutReturn.js';
 
 const PAGE_TITLE = 'Reservations & Rentals';
 

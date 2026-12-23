@@ -16,8 +16,8 @@
  */
 
 import React from 'react';
-import { formatDateOnly, formatTime12h } from '../../core/api.js';
-import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import { formatDateOnly, formatTime12h } from '../../../core/api.js';
+import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import MonthGrid from './MonthGrid.jsx';
 import { kindLabel } from './labels.js';
 

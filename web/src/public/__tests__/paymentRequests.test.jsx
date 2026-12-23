@@ -18,7 +18,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import CalendarPublicTab from '../CalendarPublicTab.jsx';
+import CalendarPublicTab from '../../modules/calendar/CalendarPublicTab.jsx';
 import PayBillsPublicTab from '../PayBillsPublicTab.jsx';
 
 const BILL = { id: 1, bill_type: 'utility', reference_number: 'UTIL-1', account_number: 'A-1', amount_due: '$100.00', amount_paid: '$0.00', payment_status: 'unpaid', due_date: '2099-12-01', dispute_status: '' };

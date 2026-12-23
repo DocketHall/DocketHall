@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import DataTable from '../../core/DataTable.jsx';
+import DataTable from '../../../core/DataTable.jsx';
 
 export default function FacilityComparison({ facilities, facId, onSelect: setFacId }) {
   return (

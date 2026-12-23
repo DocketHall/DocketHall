@@ -16,10 +16,10 @@
  */
 
 import { useEffect, useState } from 'react';
-import { formatDateOnly } from '../../core/api.js';
-import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
-import { hasPayableFee } from '../../core/money.js';
-import { publicJson } from '../publicJson.js';
+import { formatDateOnly } from '../../../core/api.js';
+import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
+import { hasPayableFee } from '../../../core/money.js';
+import { publicJson } from '../../../public/publicJson.js';
 
 /** A request for one facility: what was typed, whether the date is taken, and sending it. */
 export function useReservationForm({ me, calendar, busy, setBusy, paymentsEnabled, setResLookupNum }) {

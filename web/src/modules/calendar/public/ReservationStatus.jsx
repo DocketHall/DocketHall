@@ -16,10 +16,10 @@
  */
 
 import React from 'react';
-import { formatDateOnly } from '../../core/api.js';
-import BusyButton from '../../core/BusyButton.jsx';
-import StatusBadge from '../../core/StatusBadge.jsx';
-import { hasPayableFee } from '../../core/money.js';
+import { formatDateOnly } from '../../../core/api.js';
+import BusyButton from '../../../core/BusyButton.jsx';
+import StatusBadge from '../../../core/StatusBadge.jsx';
+import { hasPayableFee } from '../../../core/money.js';
 
 export default function ReservationStatus({ lookup, paymentsEnabled, busy }) {
   const { resLookupNum, setResLookupNum, resLookupRes, resLookupErr, resLookupBusy, lookUp, payFee } = lookup;

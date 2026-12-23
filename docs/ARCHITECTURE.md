@@ -67,7 +67,7 @@ A module can also add to these shared screens and jobs, each through a field of 
 | --- | --- |
 | A page on the city's website, with a card on the home page | `public_page`, and `web/src/modules/<name>/PublicPage.jsx`. It is at `/services/<name>` |
 | Results in the public search | `search` |
-| Something to rent on the Reservations & Rentals page | `web/src/modules/<name>/reserve.jsx`; see `web/src/public/moduleRentals.js` |
+| Something to rent on the Reservations & Rentals page | `web/src/modules/<name>/reserve.jsx`; see `web/src/modules/reservations/moduleRentals.js` |
 | Figures on the public transparency page | `public_figures` |
 | A topic people can sign up to be emailed about | `alert_topics` |
 | A list on a resident's My Account page | `account_items`. For a design of its own, `account_lists` and `account_counts`, drawn by `web/src/modules/<name>/account.jsx` |

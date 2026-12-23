@@ -30,7 +30,7 @@ function SpotRental({ me, slug, stripeEnabled, paymentChecks }) {
   return <SpotsPublicSection me={me} stripeEnabled={stripeEnabled} paymentChecks={paymentChecks} linkName={slug} />;
 }
 
-/** What this module adds to Reservations & Rentals. See public/moduleRentals.js. */
+/** What this module adds to Reservations & Rentals. See modules/reservations/moduleRentals.js. */
 const spotRentals = {
   heading: 'Spot rentals',
   url: '/api/calendar/spots/public',
