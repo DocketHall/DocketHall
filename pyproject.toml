@@ -20,8 +20,6 @@ ignore = [
     "E501",   # line too long (SQL/HTML/UI templates)
     "E701",   # multiple statements on one line
     "E741",   # ambiguous variable name
-    "S110",   # try-except-pass in non-critical cleanup/fallback paths
-    "S112",   # try-except-continue in parser/scanner loops
     "S310",   # urllib.request.urlopen is guarded by scripts/security_guard.py (ssrf_safe_urlopen)
     "S608",   # psycopg.sql.SQL(f"...") composition using sql.Identifier/static fragments
 ]
@@ -34,7 +32,7 @@ ignore = [
 # Nested ifs here follow the shape of the syntax tree being walked.
 "scripts/security_guard.py" = ["SIM102"]
 # Stand-ins must take the real signature (ARG); nested or one-line forms read better in tests.
-"tests/**" = ["ARG", "SIM117", "SIM905", "DTZ005", "DTZ011", "S101", "S102", "S104", "S105", "S106", "S108", "S113", "S311", "S314", "S603", "S607"]
+"tests/**" = ["ARG", "S110", "S112", "SIM117", "SIM905", "DTZ005", "DTZ011", "S101", "S102", "S104", "S105", "S106", "S108", "S113", "S311", "S314", "S603", "S607"]
 
 [tool.mypy]
 python_version = "3.15"

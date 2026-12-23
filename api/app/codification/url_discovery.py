@@ -38,7 +38,7 @@ from .schema import (
     MAX_ZIP_UNCOMPRESSED_BYTES,
 )
 from ..auth import config as auth_config
-from .. import external_search
+from .. import external_search, http_client
 import logging
 import urllib.request
 
@@ -49,7 +49,7 @@ def _is_safe_public_http_url(url: str) -> bool:
     raw = (url or "").strip()
     try:
         parsed = urlparse(raw)
-    except Exception:
+    except ValueError:
         return False
     if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
         return False
@@ -143,7 +143,7 @@ def _open_public_url(url: str, max_bytes: int, timeout: int = 25) -> tuple[str, 
     if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
         raise ValueError("URL must resolve to a public HTTP/HTTPS address")
     req = urllib.request.Request(clean_url, headers={"User-Agent": "DocketHall-Codification/1.0"})
-    with external_search.ssrf_safe_urlopen(req, timeout=timeout, max_redirects=3) as resp:
+    with http_client.public_urlopen(http_client.CODE_SOURCE, req, timeout=timeout, max_redirects=3) as resp:
         final_url = resp.geturl() or clean_url
         if not _is_safe_public_http_url(final_url):
             raise ValueError("Final URL must resolve to a public HTTP/HTTPS address")

@@ -16,12 +16,12 @@
 """Generate a combined PDF agenda packet (Table of Contents + items + supporting docs)."""
 import io
 import logging
-import os
 import re
 from collections.abc import Callable
 
 from pypdf import PdfReader
 
+from ..env import settings as env_settings
 from ..pdf_ua import qr_img_html
 
 logger = logging.getLogger(__name__)
@@ -286,6 +286,7 @@ def build_agenda_packet_pdf(
         try:
             logo_bytes = fetch_doc_bytes(prefs["city_logo_key"])
         except Exception:
+            logger.warning("Could not read the city logo", exc_info=True)
             logo_bytes = None
 
     if summary_only:
@@ -307,7 +308,7 @@ def build_agenda_packet_pdf(
 
 def _resolve_minutes_base_url() -> str:
     """Resolve the public base URL for minutes verification QR codes, respecting multi-tenant hosts."""
-    app_base = (os.environ.get("APP_BASE_URL") or "").strip().rstrip("/")
+    app_base = env_settings.app_base_url.strip().rstrip("/")
     try:
         return tenancy.resolve_tenant_base_url()
     except Exception:
@@ -329,6 +330,7 @@ def build_minutes_pdf(  # noqa: C901, PLR0912, PLR0915
         try:
             logo_bytes = fetch_doc_bytes(prefs["city_logo_key"])
         except Exception:
+            logger.warning("Could not read the city logo", exc_info=True)
             logo_bytes = None
 
     kicker_text = "DRAFT MEETING MINUTES (PENDING APPROVAL)" if watermark_draft else "MEETING MINUTES (APPROVED)"

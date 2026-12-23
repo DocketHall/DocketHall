@@ -15,10 +15,10 @@
 
 """City-local dates. Containers run in UTC, so "today" must come from the city's time zone."""
 
-import os
 from datetime import date, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from .env import settings as env_settings
 from .db import pool
 
 DEFAULT_TIMEZONE = "America/Chicago"
@@ -44,7 +44,7 @@ def city_timezone(conn=None) -> ZoneInfo:
     else:
         with pool.connection() as own:
             row = own.execute(query).fetchone()
-    for name in ((row[0] if row else ""), os.environ.get("CITY_TIMEZONE", "")):
+    for name in ((row[0] if row else ""), env_settings.city_timezone):
         if is_valid_timezone(name):
             return ZoneInfo(name.strip())
     return ZoneInfo(DEFAULT_TIMEZONE)
@@ -62,7 +62,7 @@ def city_today(conn=None) -> date:
 
 
 def _default_timezone() -> str:
-    env = os.environ.get("CITY_TIMEZONE", "").strip()
+    env = env_settings.city_timezone.strip()
     return env if is_valid_timezone(env) else DEFAULT_TIMEZONE
 
 

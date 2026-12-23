@@ -18,10 +18,11 @@ from __future__ import annotations
 
 from collections import Counter
 import hashlib
-import os
 import re
 
-MAX_OCR_PAGES = int(os.environ.get("MAX_OCR_PAGES", "60"))
+from ..env import settings as env_settings
+
+MAX_OCR_PAGES = env_settings.max_ocr_pages
 
 _PAGE_HDR_PATTERNS = [
     re.compile(r"^Code\s+\d+[A-Za-z]?\s*[-–—]\s*page\s+\d+.*$", re.IGNORECASE),

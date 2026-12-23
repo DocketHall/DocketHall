@@ -16,7 +16,6 @@
 """Settings for outside providers (Google Cloud, email, print and mail) and notification routing."""
 import json
 import logging
-import os
 import re
 import urllib.request
 from fastapi import APIRouter, Depends, HTTPException
@@ -24,10 +23,10 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 from urllib.parse import urlparse
 
-from . import external_search, mail_server
+from . import external_search, http_client, mail_server
 from .audit import record_audit
 from .auth.roles import has_permission
-from .env import is_managed_hosting
+from .env import is_managed_hosting, settings as env_settings
 from .auth.sessions import require_admin, require_infra_admin, require_permission, require_recent_reauth
 from .auth.config import require_not_demo_mode
 from .blog_utils import validate_optional_email
@@ -67,13 +66,13 @@ def bootstrap() -> None:
         conn.execute(SCHEMA)
         conn.execute(WEBHOOK_SCHEMA)
 
-        smtp_email = os.environ.get("SMTP_SENDER_EMAIL", "").strip()
+        smtp_email = env_settings.smtp_sender_email.strip()
         smtp_pass = read_env_or_file("SMTP_PASSWORD")
-        smtp_user = os.environ.get("SMTP_USERNAME", "").strip()
+        smtp_user = env_settings.smtp_username.strip()
         if smtp_email and smtp_pass:
-            smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip() or "smtp.gmail.com"
+            smtp_host = env_settings.smtp_host.strip() or "smtp.gmail.com"
             try:
-                smtp_port = int(os.environ.get("SMTP_PORT", "587"))
+                smtp_port = env_settings.smtp_port
             except ValueError:
                 smtp_port = 587
             cfg_seed: dict = {"smtp_host": smtp_host, "smtp_port": smtp_port}
@@ -119,7 +118,7 @@ def _validate_google_api_key(api_key: str) -> tuple[bool, str]:  # noqa: C901
         method="GET",
     )
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with http_client.vendor_urlopen(http_client.GOOGLE, req) as resp:
             if resp.status == 200:
                 return True, "Valid Google Cloud API key (Discovery API responded 200 OK)."
             return False, f"Unexpected response from Google Cloud API (HTTP {resp.status})."
@@ -136,7 +135,7 @@ def _validate_google_api_key(api_key: str) -> tuple[bool, str]:  # noqa: C901
                 if isinstance(d, dict) and d.get("reason"):
                     reason = d["reason"]
                     break
-        except Exception:
+        except (ValueError, AttributeError, TypeError):
             pass
         if reason in ("API_KEY_SERVICE_BLOCKED", "SERVICE_DISABLED") or (
             exc.code == 403 and "permission denied on the service" in msg.lower()
@@ -753,7 +752,7 @@ def update_print_mail_config(  # noqa: C901, PLR0912, PLR0915
         raw_api_url = body.api_url.strip()
         if raw_api_url:
             parsed_url = urlparse(raw_api_url)
-            allow_http = os.environ.get("ALLOW_INSECURE_HTTP_WEBHOOKS", "").strip().lower() in ("1", "true", "yes")
+            allow_http = env_settings.allow_insecure_http_webhooks
             if parsed_url.scheme != "https" and not (allow_http and parsed_url.scheme == "http"):
                 raise HTTPException(status_code=400, detail="Print & Mail API URL must use https://")
             if active_vendor in _VENDOR_ALLOWED_HOSTS:

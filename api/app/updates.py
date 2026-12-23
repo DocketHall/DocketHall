@@ -28,6 +28,8 @@ import urllib.request
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from . import http_client
+from .env import settings as env_settings
 from .audit import record_audit
 from .auth.sessions import require_infra_admin, require_recent_reauth
 from .auth.config import require_not_demo_mode
@@ -35,13 +37,13 @@ from .auth.config import require_not_demo_mode
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/system", tags=["system"])
 
-UPGRADE_DIR = os.environ.get("CIVICDESK_UPGRADE_DIR", "/upgrade")
-GITHUB_REPO = os.environ.get("CIVICDESK_GITHUB_REPO", "DocketHall/DocketHall").strip()
+UPGRADE_DIR = env_settings.civicdesk_upgrade_dir
+GITHUB_REPO = env_settings.civicdesk_github_repo.strip()
 _GITHUB_REPO_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
 
 
 def _current_commit() -> str:
-    raw = os.environ.get("CIVICDESK_COMMIT", "unknown").strip()
+    raw = env_settings.civicdesk_commit.strip()
     return raw[:7] if raw and raw != "unknown" else "unknown"
 
 
@@ -73,7 +75,7 @@ def _read_upgrade_state() -> tuple[bool, dict, str]:
                 "interrupted": True,
             }
     except Exception:
-        pass
+        logger.warning("Could not read the upgrade status", exc_info=True)
     return supported, status_data, ""
 
 
@@ -89,7 +91,7 @@ def _fetch_github_commits(repo: str) -> tuple[list[dict], str]:
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=6) as resp:
+        with http_client.vendor_urlopen(http_client.GITHUB, req) as resp:
             raw_bytes = resp.read(1024 * 1024 + 1)
             if len(raw_bytes) > 1024 * 1024:
                 return [], "GitHub API response exceeded size limit"
@@ -207,6 +209,8 @@ def trigger_system_upgrade(
             if os.path.lexists(tmp):
                 with contextlib.suppress(OSError):
                     os.unlink(tmp)
-    with contextlib.suppress(Exception):
+    try:
         record_audit(user.get("username", "admin"), "system.upgrade_requested", "system", "upgrade", "Requested in-app DocketHall upgrade")
+    except Exception:
+        logger.warning("Could not record the upgrade request in the audit log", exc_info=True)
     return {"queued": True, "upgrade_status": status_payload}

@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
+from . import http_client
 from .audit import record_audit
 from .auth.platform_support import is_reserved_platform_username
 from .auth.config import COOKIE_SECURE, SESSION_COOKIE, SESSION_TTL, _token_hash, require_not_demo_mode
@@ -209,7 +210,7 @@ def _exchange_o365_code(tenant_id: str, client_id: str, client_secret: str, code
         "scope": "openid profile email",
     }).encode("utf-8")
     req = urllib.request.Request(token_url, data=body, headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST")
-    with urllib.request.urlopen(req, timeout=10) as resp:
+    with http_client.vendor_urlopen(http_client.MICROSOFT, req) as resp:
         raw = resp.read(_MAX_OIDC_RESP_BYTES + 1)
         if len(raw) > _MAX_OIDC_RESP_BYTES:
             raise ValueError("OIDC token response too large")
@@ -232,7 +233,7 @@ def _fetch_o365_jwks(tenant_id: str, *, force_refresh: bool = False) -> dict:
         if cached and (now - cached[0]) < _JWKS_CACHE_TTL_SECONDS:
             return cached[1]
     jwks_url = f"https://login.microsoftonline.com/{tid}/discovery/v2.0/keys"
-    with urllib.request.urlopen(jwks_url, timeout=10) as resp:
+    with http_client.vendor_urlopen(http_client.MICROSOFT, jwks_url) as resp:
         raw = resp.read(_MAX_OIDC_RESP_BYTES + 1)
         if len(raw) > _MAX_OIDC_RESP_BYTES:
             raise ValueError("OIDC JWKS response too large")
@@ -250,7 +251,7 @@ def _resolve_o365_tenant_guid(tenant_id: str) -> str:
     if _UUID_RE.match(tid):
         return tid.lower()
     disc_url = f"https://login.microsoftonline.com/{tid}/v2.0/.well-known/openid-configuration"
-    with urllib.request.urlopen(disc_url, timeout=10) as resp:
+    with http_client.vendor_urlopen(http_client.MICROSOFT, disc_url) as resp:
         raw = resp.read(_MAX_OIDC_RESP_BYTES + 1)
         if len(raw) > _MAX_OIDC_RESP_BYTES:
             raise ValueError("OIDC discovery response too large")

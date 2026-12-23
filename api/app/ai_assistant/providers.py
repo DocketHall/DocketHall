@@ -19,7 +19,6 @@ from __future__ import annotations
 from contextlib import contextmanager, suppress
 import json
 import logging
-import os
 import sys
 import threading
 from typing import Any
@@ -32,8 +31,8 @@ from fastapi import HTTPException
 from ..auth.config import is_demo_mode
 from ..db import pool
 from ..crypto import decrypt_secret
-from ..env import read_env_or_file
-from .. import tenancy
+from ..env import read_env_or_file, settings as env_settings
+from .. import http_client, tenancy
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +44,7 @@ _MAX_SSE_TOTAL_BYTES = 8 * 1024 * 1024
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 DEFAULT_MUSE_MODEL = "muse-ember-1.1"
 DEMO_GEMINI_MODEL = "gemini-3.5-flash-lite"
-META_AI_API_URL = os.environ.get("META_AI_API_URL") or "https://api.meta.ai/v1/chat/completions"
+META_AI_API_URL = env_settings.meta_ai_api_url or "https://api.meta.ai/v1/chat/completions"
 DEFAULT_DAILY_SPEND_LIMIT_USD = 1.00
 DEMO_DAILY_SPEND_LIMIT_USD = 1.00
 _ALLOWED_MODELS = (
@@ -68,7 +67,7 @@ _MODEL_RATES_PER_M: dict[str, tuple[float, float]] = {
 def _is_muse_model(model: str) -> bool:
     return (model or "").strip().startswith("muse-")
 def _default_daily_limit_usd() -> float:
-    raw = (os.environ.get("AI_DAILY_SPEND_LIMIT_USD") or "").strip()
+    raw = env_settings.ai_daily_spend_limit_usd.strip()
     if raw:
         try:
             return max(0.0, float(raw))
@@ -119,7 +118,7 @@ def _load_provider_keys() -> tuple[str, str, str, str, str, float]:
         model = DEMO_GEMINI_MODEL
         limit = DEMO_DAILY_SPEND_LIMIT_USD
     else:
-        raw_model = (cfg.get("model") or os.environ.get("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL).strip()
+        raw_model = (cfg.get("model") or env_settings.gemini_model or DEFAULT_GEMINI_MODEL).strip()
         if raw_model in _ALLOWED_MODELS:
             model = raw_model
         elif _is_muse_model(raw_model):
@@ -405,7 +404,7 @@ def _openai_response_to_gemini(data: dict) -> dict:
         raw_args = fn.get("arguments") or "{}"
         try:
             args = json.loads(raw_args) if isinstance(raw_args, str) else (raw_args or {})
-        except Exception:
+        except ValueError:
             args = {}
         fc: dict[str, Any] = {"name": fn.get("name") or "", "args": args}
         if tc.get("id"):
@@ -416,7 +415,7 @@ def _openai_response_to_gemini(data: dict) -> dict:
 
 def _open_provider(req: urllib.request.Request, meter: _UsageMeter):
     try:
-        return urllib.request.urlopen(req, timeout=60)
+        return http_client.vendor_urlopen(http_client.AI, req)
     except urllib.error.HTTPError as exc:
         meter.refused = 400 <= exc.code < 500
         raise
@@ -443,7 +442,7 @@ def _call_meta(api_key: str, model: str, payload: dict) -> dict:
         raw = exc.read(_MAX_UPSTREAM_ERR_BYTES).decode("utf-8", errors="replace")
         try:
             detail = json.loads(raw).get("error", {}).get("message") or raw
-        except Exception:
+        except (ValueError, AttributeError):
             detail = raw
         logger.warning("Meta AI API HTTP %s: %s", exc.code, detail[:240])
         raise HTTPException(status_code=502, detail=f"AI provider error (HTTP {exc.code})") from exc
@@ -483,7 +482,7 @@ def _call_gemini_inner(api_key: str, model: str, payload: dict) -> dict:
         raw = exc.read(_MAX_UPSTREAM_ERR_BYTES).decode("utf-8", errors="replace")
         try:
             detail = json.loads(raw).get("error", {}).get("message") or raw
-        except Exception:
+        except (ValueError, AttributeError):
             detail = raw
         logger.warning("Gemini API HTTP %s: %s", exc.code, detail[:240])
         raise HTTPException(status_code=502, detail=f"AI provider error (HTTP {exc.code})") from exc
@@ -524,7 +523,7 @@ def _iter_sse_json(resp):  # noqa: C901, PLR0912
                 joined = "\n".join(data_lines).strip()
                 data_lines.clear()
                 if joined and joined != "[DONE]":
-                    with suppress(Exception):
+                    with suppress(ValueError):
                         yield json.loads(joined)
             continue
         if line.startswith("data:"):
@@ -532,7 +531,7 @@ def _iter_sse_json(resp):  # noqa: C901, PLR0912
     if data_lines:
         joined = "\n".join(data_lines).strip()
         if joined and joined != "[DONE]":
-            with suppress(Exception):
+            with suppress(ValueError):
                 yield json.loads(joined)
 
 
@@ -574,7 +573,7 @@ def _stream_meta(api_key: str, model: str, payload: dict):  # noqa: C901, PLR091
         raw = exc.read(_MAX_UPSTREAM_ERR_BYTES).decode("utf-8", errors="replace")
         try:
             detail = json.loads(raw).get("error", {}).get("message") or raw
-        except Exception:
+        except (ValueError, AttributeError):
             detail = raw
         logger.warning("Meta AI API stream HTTP %s: %s", exc.code, detail[:240])
         raise HTTPException(status_code=502, detail=f"AI provider error (HTTP {exc.code})") from exc
@@ -589,7 +588,7 @@ def _stream_meta(api_key: str, model: str, payload: dict):  # noqa: C901, PLR091
         tc = tc_map[idx]
         try:
             args = json.loads(tc["arguments"] or "{}")
-        except Exception:
+        except ValueError:
             args = {}
         fc: dict[str, Any] = {"name": tc["name"], "args": args}
         if tc["id"]:
@@ -638,7 +637,7 @@ def _stream_gemini_or_meta_inner(api_key: str, model: str, payload: dict):  # no
         raw = exc.read(_MAX_UPSTREAM_ERR_BYTES).decode("utf-8", errors="replace")
         try:
             detail = json.loads(raw).get("error", {}).get("message") or raw
-        except Exception:
+        except (ValueError, AttributeError):
             detail = raw
         logger.warning("Gemini API stream HTTP %s: %s", exc.code, detail[:240])
         raise HTTPException(status_code=502, detail=f"AI provider error (HTTP {exc.code})") from exc

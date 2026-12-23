@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """News Flash, Public Notices, Bids/RFPs, and Job Postings module."""
-import contextlib
+import logging
 import hashlib
 import os
 import re
@@ -47,6 +47,8 @@ from .tenancy import get_current_tenant_slug, tenant_object_key
 from .locks import AdvisoryLock
 from .pdf_companions import enforce_document_upload_policy, mark_companion_stale_if_changed, web_only_url
 from . import pdf_companions, storage
+
+logger = logging.getLogger(__name__)
 
 NOTICE_CATEGORIES = ("news", "public_notice", "bid", "job")
 
@@ -478,8 +480,10 @@ def delete_notice(
         if not row:
             raise HTTPException(status_code=404, detail="Notice not found")
     if row[2]:
-        with contextlib.suppress(Exception):
+        try:
             _storage().remove_object(_bucket(), row[2])
+        except Exception:
+            logger.warning("Could not delete a stored attachment", exc_info=True)
     record_audit(user["username"], "notice.delete", "city_notices", str(notice_id), f"Deleted notice #{notice_id}: {row[1]}")
     return {"deleted": True, "id": notice_id}
 

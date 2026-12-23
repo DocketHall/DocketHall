@@ -74,10 +74,15 @@ BOUNDED_TYPE_NAMES = {
     "BoundedUrlList",
 }
 
-# Modules explicitly allowlisted to call urllib.request.urlopen (hardcoded vendor hosts / OIDC / SSRF wrapper).
+# The only modules that may call urllib.request.urlopen: the shared client and the SSRF wrapper.
 URLOPEN_ALLOWLIST = {
-    "ai_assistant/providers.py",
     "external_search.py",
+    "http_client.py",
+}
+
+# Modules allowed to open a request without the SSRF checks, because the host is a fixed vendor.
+VENDOR_HOST_ALLOWLIST = {
+    "ai_assistant/providers.py",
     "integrations.py",
     "payments/schema.py",
     "sso.py",
@@ -292,9 +297,20 @@ def check_raw_urlopen(source: Source) -> list[str]:
     if source.rel in URLOPEN_ALLOWLIST:
         return []
     return [
-        f"{source.rel}:{node.lineno}: raw urllib.request.urlopen() outside allowlist; use ssrf_safe_urlopen()"
+        f"{source.rel}:{node.lineno}: raw urllib.request.urlopen() outside allowlist; use http_client.public_urlopen()"
         for node in _calls(source.tree)
         if _call_name(node) == "urllib.request.urlopen"
+    ]
+
+
+# 6a. A request without the SSRF checks outside the fixed-vendor modules
+def check_vendor_urlopen(source: Source) -> list[str]:
+    if source.rel in VENDOR_HOST_ALLOWLIST or source.rel == "http_client.py":
+        return []
+    return [
+        f"{source.rel}:{node.lineno}: vendor_urlopen() outside allowlist; use http_client.public_urlopen()"
+        for node in _calls(source.tree)
+        if _call_name(node).endswith("vendor_urlopen")
     ]
 
 
@@ -580,6 +596,12 @@ def check_io_inside_db_checkout(source: Source) -> list[str]:
 
 
 # 9. Unbounded iteration over HTTP/SSE response objects (`for ... in resp:`)
+_OPENERS = (
+    "urllib.request.urlopen", "ssrf_safe_urlopen", "external_search.ssrf_safe_urlopen",
+    "http_client.vendor_urlopen", "http_client.public_urlopen",
+)
+
+
 def check_response_iteration(source: Source) -> list[str]:
     findings: list[str] = []
     for node in ast.walk(source.tree):
@@ -589,7 +611,7 @@ def check_response_iteration(source: Source) -> list[str]:
             item.optional_vars.id
             for item in node.items
             if isinstance(item.context_expr, ast.Call)
-            and _call_name(item.context_expr) in ("urllib.request.urlopen", "ssrf_safe_urlopen")
+            and _call_name(item.context_expr) in _OPENERS
             and isinstance(item.optional_vars, ast.Name)
         }
         findings.extend(
@@ -711,6 +733,7 @@ FILE_RULES = (
     check_email_list_splitting,
     check_model_str_fields,
     check_raw_urlopen,
+    check_vendor_urlopen,
     check_raw_storage_client,
     check_form_strings,
     check_response_iteration,
@@ -880,8 +903,10 @@ def _find_function(src: str, fn_name: str) -> str | None:
 def check_demo_mode_in_main() -> list[str]:
     findings: list[str] = []
     main_src = _app_source("main.py")
-    if "def demo_mode_infra_guard_middleware" not in main_src:
+    if 'app.middleware("http")(demo_mode_infra_guard_middleware)' not in main_src:
         findings.append("api/app/main.py: missing demo_mode_infra_guard_middleware")
+    if _find_function(_app_source("middleware/demo_mode.py"), "demo_mode_infra_guard_middleware") is None:
+        findings.append("api/app/middleware/demo_mode.py: missing demo_mode_infra_guard_middleware()")
     if "def _run_daily_jobs_for_all_tenants" in main_src:
         idx = main_src.index("def _run_daily_jobs_for_all_tenants")
         if "is_demo_mode()" not in main_src[idx : idx + 200]:
@@ -971,6 +996,7 @@ def _checked_files() -> set[str]:
     """Every file a rule names, so that moving one cannot silently switch its rule off."""
     app_files = (
         URLOPEN_ALLOWLIST
+        | VENDOR_HOST_ALLOWLIST
         | _AUDIT_REQUIRED_FILES
         | set(BACKUP_INFRA_ROUTES)
         | set(BACKUP_NO_DEMO_ROUTES)
@@ -978,7 +1004,7 @@ def _checked_files() -> set[str]:
         | {rel for rel, *_ in _JOB_CHECKS}
         | {rel for rel, _ in _ROW_LOCK_CHECKS}
         | {"main.py", "rate_limit.py", "ai_assistant/providers.py", "ai_assistant/routes.py",
-           "ai_assistant/tool_helpers.py"}
+           "ai_assistant/tool_helpers.py", "middleware/demo_mode.py"}
     )
     nginx_files = set(NGINX_CONFIGS) | set(_NGINX_INCLUDES.values())
     nginx_files |= {source for extras in _NGINX_OPTIONAL_INCLUDES.values() for source in extras.values()}

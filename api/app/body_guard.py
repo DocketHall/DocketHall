@@ -27,6 +27,7 @@ import time
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
+from .env import settings as env_settings
 from .auth import sessions as auth_sessions
 from . import rate_limit, tenancy
 from .rate_limit import client_rate_key
@@ -56,9 +57,9 @@ _SPOOL_NAME = ".upload-spool"
 
 def configure_upload_spool() -> None:
     """Keep uploads in progress on disk: /tmp in the container is memory and counts against its limit."""
-    if os.environ.get("TMPDIR", "").strip() or os.environ.get("CIVICDESK_TEST_PG", "").strip() == "1":
+    if env_settings.tmpdir.strip() or env_settings.civicdesk_test_pg.strip() == "1":
         return
-    records_dir = os.environ.get("LOCAL_RECORDS_DIR", "").strip()
+    records_dir = (env_settings.local_records_dir or "").strip()
     if not records_dir or not os.path.isdir(records_dir):
         return
     path = os.path.join(records_dir, _SPOOL_NAME)

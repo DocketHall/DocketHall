@@ -16,7 +16,6 @@
 """Pluggable module registry for DocketHall."""
 from dataclasses import dataclass, field
 import logging
-import os
 from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -24,6 +23,7 @@ from psycopg.types.json import Jsonb
 from psycopg_pool import PoolClosed
 from pydantic import BaseModel, Field
 
+from .env import settings as env_settings
 from .audit import record_audit
 from .auth.sessions import current_user, require_admin
 from .auth.roles import has_permission
@@ -101,7 +101,7 @@ def register_module(mod: CivicModule) -> None:
 
 def _default_enabled_set() -> set[str]:
     """Modules a city starts with: ``ENABLED_MODULES``, or every module in ``modules/__init__.py``."""
-    raw = os.environ.get("ENABLED_MODULES")
+    raw = env_settings.enabled_modules
     if raw is None:
         return set(_REGISTERED)
     return {m.strip() for m in raw.split(",") if m.strip()}

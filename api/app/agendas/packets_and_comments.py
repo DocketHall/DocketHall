@@ -31,6 +31,7 @@ from fastapi.responses import Response
 from psycopg import sql
 from pydantic import BaseModel, Field
 
+from ..env import settings as env_settings
 from ..agenda_pdf import build_agenda_packet_pdf, build_minutes_pdf
 from ..agenda_pdf.packet_and_minutes import (
     MINUTES_DRAFT_END,
@@ -179,7 +180,7 @@ def _cached_or_rendered_pdf(
         try:
             return _fetch_storage_bytes(key)
         except Exception:
-            pass
+            logger.warning("Could not read a stored file; trying the next place", exc_info=True)
 
     def render_and_store() -> bytes:
         pdf_bytes = render()
@@ -253,7 +254,7 @@ def prewarm_finalized_agenda_pdfs(agenda_id: int) -> None:
 
 def prewarm_finalized_agenda_pdfs_async(agenda_id: int) -> None:
     """Fire-and-forget background pre-generation of finalized agenda & packet PDFs."""
-    if os.environ.get("CIVICDESK_TEST_PG", "").strip() == "1":
+    if env_settings.civicdesk_test_pg.strip() == "1":
         return
     tenant_slug = get_current_tenant_slug()
     tenant_schema = get_current_tenant_schema()

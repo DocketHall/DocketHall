@@ -157,7 +157,7 @@ def _d(val) -> Decimal:
     try:
         d = Decimal(str(val or 0))
         return d if d.is_finite() else Decimal("0")
-    except Exception:
+    except (ArithmeticError, TypeError, ValueError):
         return Decimal("0")
 
 

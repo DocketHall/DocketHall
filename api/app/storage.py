@@ -24,6 +24,7 @@ import shutil
 import tempfile
 from types import SimpleNamespace
 import socket
+from .env import settings as env_settings
 from . import tenancy
 from .tenancy import tenant_object_key
 from .db import _read_secret
@@ -250,10 +251,10 @@ class BotoS3StorageClient:
         ep = endpoint.strip()
         if not ep.startswith(("http://", "https://")):
             ep = f"{'https' if secure else 'http'}://{ep}"
-        use_iam_role = os.environ.get("S3_USE_IAM_ROLE", "").strip().lower() in ("1", "true", "yes")
+        use_iam_role = env_settings.s3_use_iam_role
         client_kwargs = {
             "endpoint_url": ep,
-            "region_name": os.environ.get("S3_REGION", "us-east-1"),
+            "region_name": env_settings.s3_region,
             "config": Config(
                 signature_version="s3v4",
                 s3={"addressing_style": "path"},
@@ -318,7 +319,7 @@ class BotoS3StorageClient:
     def put_object(self, bucket_name: str, object_name: str, data, length: int = -1, content_type: str = "application/octet-stream"):  # noqa: ARG002
         self._ensure_bucket(bucket_name)
         if hasattr(data, "seek"):
-            with suppress(Exception):
+            with suppress(OSError, ValueError):
                 data.seek(0)
         self._client.put_object(
             Bucket=bucket_name,
@@ -446,12 +447,14 @@ def get_raw_storage_client():
     """Return the underlying unwrapped storage backend client."""
     global _storage_client
     if _storage_client is None:
-        backend = os.environ.get("STORAGE_BACKEND", "s3").strip().lower()
-        endpoint = (os.environ.get("S3_ENDPOINT") or "seaweedfs:8333").strip()
+        backend = env_settings.storage_backend.strip().lower()
+        endpoint = (env_settings.s3_endpoint or "seaweedfs:8333").strip()
         if backend == "local" or not endpoint:
-            _storage_client = LocalStorageClient(os.environ.get("LOCAL_RECORDS_DIR", "/data/records"))
+            _storage_client = LocalStorageClient(
+                "/data/records" if env_settings.local_records_dir is None else env_settings.local_records_dir
+            )
         else:
-            secure = os.environ.get("S3_SECURE", "false").lower() == "true"
+            secure = env_settings.s3_secure
             access_key = _read_secret("S3_ACCESS_KEY_FILE", "S3_ACCESS_KEY")
             secret_key = _read_secret("S3_SECRET_KEY_FILE", "S3_SECRET_KEY")
             _storage_client = BotoS3StorageClient(

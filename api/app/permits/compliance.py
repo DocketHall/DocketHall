@@ -18,13 +18,13 @@
 from datetime import date, timedelta
 from typing import Any
 import logging
-import os
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from psycopg import sql
 
+from ..env import settings as env_settings
 from ..dates import add_months, parse_optional_date
 from ..civic_time import CITY_TIMEZONE_SQL, city_timezone, city_today
 from ..money import parse_estimate_dollars
@@ -43,7 +43,7 @@ from .models import (
     ComplianceRecordInspectionIn,
 )
 
-MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
+MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from .contractors import _CONTRACTOR_COLS, _row_to_contractor
@@ -463,7 +463,7 @@ def get_property_profile(  # noqa: C901
                         "created_at": cr[10].isoformat() if cr[10] else None,
                     })
             except Exception:
-                pass
+                logger.warning("Could not read related complaints", exc_info=True)
 
         surveys_list: list[dict] = []
         if parcel_row:
@@ -847,7 +847,7 @@ def get_parcels_map(user: dict = Depends(require_permission("permits.manage"))):
                     if cr[0]:
                         ce_counts[cr[0].lower()] = ce_counts.get(cr[0].lower(), 0) + 1
             except Exception:
-                pass
+                logger.warning("Could not count open complaints by address", exc_info=True)
     out = []
     for r in rows:
         pid = r[1] or ""

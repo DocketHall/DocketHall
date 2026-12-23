@@ -25,6 +25,7 @@ import urllib.request
 
 from fastapi import HTTPException
 
+from .. import http_client
 from ..crypto import decrypt_secret
 from ..db import pool
 from ..integrations import _mask_key
@@ -265,7 +266,7 @@ def _stripe_request(
         headers["Content-Type"] = "application/x-www-form-urlencoded"
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=12) as resp:
+        with http_client.vendor_urlopen(http_client.STRIPE, req) as resp:
             body_bytes = resp.read(_MAX_STRIPE_RESP_BYTES + 1)
             if len(body_bytes) > _MAX_STRIPE_RESP_BYTES:
                 raise ValueError("Stripe API response exceeded size limit")
@@ -274,7 +275,7 @@ def _stripe_request(
         raw = e.read(_MAX_STRIPE_ERR_BYTES).decode("utf-8", errors="replace")
         try:
             err_msg = (json.loads(raw).get("error") or {}).get("message") or raw
-        except Exception:
+        except (ValueError, AttributeError):
             err_msg = raw
         logger.warning("Stripe API HTTP %s: %s", e.code, str(err_msg)[:240])
         raise HTTPException(status_code=400, detail="Payment provider rejected the request") from e

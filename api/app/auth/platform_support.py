@@ -17,14 +17,13 @@
 import hashlib
 import hmac
 import logging
-import os
 import secrets
 import time as _time
 from fastapi import HTTPException
 
 from .. import tenancy
 from ..db import raw_connection
-from ..env import constant_time_equal, is_managed_hosting, read_env_or_file
+from ..env import constant_time_equal, is_managed_hosting, read_env_or_file, settings as env_settings
 from .config import SESSION_MAX_LIFETIME, SESSION_TTL, _token_hash
 from .passwords import _DUMMY_HASH, verify_password
 from .two_factor import verify_totp_step
@@ -76,23 +75,22 @@ def _platform_signing_key() -> bytes:
     global _FALLBACK_SIGNING_WARNED
     _, pw = _platform_support_creds()
     secret = read_env_or_file("SESSION_SECRET") or read_env_or_file("PLATFORM_ADMIN_TOKEN") or ""
-    if is_managed_hosting() and os.environ.get("CIVICDESK_TEST_PG", "").strip() != "1" and len(secret) < 16:
+    if is_managed_hosting() and env_settings.civicdesk_test_pg.strip() != "1" and len(secret) < 16:
         raise RuntimeError("SESSION_SECRET must be set to at least 16 characters when MANAGED_HOSTING=true")
     if not secret:
         if not _FALLBACK_SIGNING_WARNED:
             _FALLBACK_SIGNING_WARNED = True
-            replicas_raw = os.environ.get("API_REPLICAS", "1").strip()
             try:
-                replicas = int(replicas_raw)
+                replicas = env_settings.api_replicas
             except ValueError:
                 replicas = 1
-            multi_tenant = os.environ.get("MULTI_TENANT", "").strip().lower() in ("1", "true", "yes")
+            multi_tenant = env_settings.multi_tenant
             if replicas > 1 or multi_tenant:
                 _logger.warning(
                     "Neither SESSION_SECRET nor PLATFORM_ADMIN_TOKEN is set while API_REPLICAS=%s "
                     "or MULTI_TENANT=%s; using an ephemeral per-process signing key that will break "
                     "across replicas and restarts.",
-                    replicas_raw,
+                    replicas,
                     multi_tenant,
                 )
             else:
@@ -160,6 +158,7 @@ def _verify_platform_token(token: str, expected_tenant_slug: str | None = None) 
             if revoked:
                 return False
     except Exception:
+        _logger.warning("Could not check whether a platform token was revoked; refusing it", exc_info=True)
         return False
     return True
 

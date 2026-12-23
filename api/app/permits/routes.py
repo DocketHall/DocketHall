@@ -20,7 +20,6 @@ from datetime import date
 import io
 import json
 import logging
-import os
 import re
 import uuid
 
@@ -31,6 +30,7 @@ from fastapi.responses import Response
 from psycopg import sql
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 
+from ..env import settings as env_settings
 from ..dates import parse_optional_date
 from ..civic_time import CITY_TODAY_SQL, city_today
 from ..agendas import _remove_storage_objects
@@ -102,7 +102,7 @@ from .schema import (
     PERMIT_STATUSES,
 )
 
-MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
+MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from .. import webhooks
@@ -342,8 +342,8 @@ def _send_submission_emails(
         )
 
 
-_MAX_DRAFTS_PER_USER = int(os.environ.get("MAX_PERMIT_DRAFTS_PER_USER", "20"))
-_MAX_ACTIVE_PERMITS_PER_USER = int(os.environ.get("MAX_ACTIVE_PERMITS_PER_USER", "50"))
+_MAX_DRAFTS_PER_USER = env_settings.max_permit_drafts_per_user
+_MAX_ACTIVE_PERMITS_PER_USER = env_settings.max_active_permits_per_user
 
 
 @router.post("", status_code=201)
@@ -1245,7 +1245,7 @@ def update_portal_settings(
         return _load_settings(conn)
 
 
-_MAX_LINKS_PER_PERMIT = int(os.environ.get("MAX_LINKS_PER_PERMIT", "25"))
+_MAX_LINKS_PER_PERMIT = env_settings.max_links_per_permit
 
 
 @router.post("/{permit_id}/links")

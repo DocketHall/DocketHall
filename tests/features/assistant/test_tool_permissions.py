@@ -177,10 +177,10 @@ def test_tools_that_remove_or_reconfigure_also_check_demo_mode_themselves(monkey
     ("delete", "/api/ai/config", None),
 ])
 def test_demo_sites_refuse_the_matching_pages_too(admin_client, monkeypatch, method, path, body):
-    from app import main
+    from app.middleware import demo_mode
 
     monkeypatch.setenv("DEMO_MODE", "true")
-    monkeypatch.setattr(main, "_DEMO_BLOCKED_MUTATION_PREFIXES", ())  # each page has its own check behind this one
+    monkeypatch.setattr(demo_mode, "_DEMO_BLOCKED_MUTATION_PREFIXES", ())  # each page has its own check behind this one
     res = admin_client.request(method, path, json=body)
     assert res.status_code == 403 and "demo" in res.text.lower(), res.text
 

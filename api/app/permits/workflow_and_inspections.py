@@ -17,7 +17,6 @@
 """Core permit catalog, application, review, workflow, inspection, and message routes."""
 import json
 import logging
-import os
 import re
 import uuid
 
@@ -25,6 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg import sql
 from pydantic import BaseModel, Field
 
+from ..env import settings as env_settings
 from ..civic_time import city_today
 from ..audit import record_audit
 from ..auth.roles import has_permission
@@ -57,7 +57,7 @@ from .schema import (
     WORKFLOW_STATUSES,
 )
 
-MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
+MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from . import routes
@@ -566,8 +566,8 @@ def list_inspection_queue(
     ]
 
 
-_MAX_INSPECTIONS_PER_PERMIT = int(os.environ.get("MAX_INSPECTIONS_PER_PERMIT", "25"))
-_MAX_MESSAGES_PER_PERMIT = int(os.environ.get("MAX_MESSAGES_PER_PERMIT", "100"))
+_MAX_INSPECTIONS_PER_PERMIT = env_settings.max_inspections_per_permit
+_MAX_MESSAGES_PER_PERMIT = env_settings.max_messages_per_permit
 
 
 @router.post("/{permit_id}/inspections", status_code=201)

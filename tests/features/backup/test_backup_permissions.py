@@ -69,9 +69,9 @@ def test_a_demo_site_hands_out_no_backups(admin_client, monkeypatch, path):
 ])
 def test_each_change_checks_for_a_demo_site_itself(admin_client, monkeypatch, request_):
     """The app also refuses these addresses as a group; that is switched off here."""
-    from app import main
+    from app.middleware import demo_mode
 
-    monkeypatch.setattr(main, "_DEMO_BLOCKED_MUTATION_PREFIXES", ())
+    monkeypatch.setattr(demo_mode, "_DEMO_BLOCKED_MUTATION_PREFIXES", ())
     monkeypatch.setenv("DEMO_MODE", "true")
     method, path, body = request_
     body = {**body, "params": {**body.get("params", {}), "action": "Visit evil.example"}}

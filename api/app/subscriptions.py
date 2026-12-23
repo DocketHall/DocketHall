@@ -17,7 +17,6 @@
 from datetime import datetime, timedelta, UTC
 import hashlib
 import logging
-import os
 import re
 import secrets
 
@@ -27,6 +26,7 @@ from typing import Annotated
 from urllib.parse import urlencode
 from pydantic import BaseModel, Field
 
+from .env import settings as env_settings
 from .audit import record_audit
 from .auth.roles import has_permission
 from .auth.config import is_demo_mode, require_not_demo_mode
@@ -194,7 +194,7 @@ def _queue_topic(conn, topic: str, subject: str, body: str, base: str, view_line
                 conn, email, token, base, subject, f"{body}{view_line}{unsub_line}", label=label, module_id=module_id
             )
     phones = [r[2] for r in rows if r[3] and (r[2] or "").strip()]
-    if phones and (os.environ.get("SMS_WEBHOOK_URL") or "").strip():
+    if phones and env_settings.sms_webhook_url.strip():
         outbox.enqueue(
             conn,
             "sms",

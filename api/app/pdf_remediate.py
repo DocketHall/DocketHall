@@ -242,6 +242,7 @@ def remediate_pdf_bytes(  # noqa: C901, PLR0912, PLR0915
         resolved_root = raw_root.get_object() if hasattr(raw_root, "get_object") else raw_root
         has_outlines = isinstance(resolved_root, dict) and ("/Outlines" in resolved_root)
     except Exception:
+        logger.debug("Could not read the document outline", exc_info=True)
         has_outlines = False
 
     if add_bookmarks and len(reader.pages) > 1 and not has_outlines:
@@ -335,6 +336,7 @@ def source_gaps(pdf_bytes: bytes) -> list[dict[str, str]]:  # noqa: C901, PLR091
                     try:
                         found = [t for t in page.find_tables(strategy="lines_strict").tables if t.row_count >= 2 and t.col_count >= 2]
                     except Exception:
+                        logger.debug("Could not find tables on a page", exc_info=True)
                         found = []
                     if found:
                         add(f"tables-{number}", f"Page {number}: {len(found)} table(s) were not converted. Rebuild each with header cells.")
