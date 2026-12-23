@@ -41,12 +41,11 @@ from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..codification_parser.ocr_and_clean import extract_pdf_document, format_page_list
 from ..db import pool
-from ..registry import is_module_enabled
+from ..registry import StoredPdfKind, find_stored_pdf_kind, is_module_enabled
 from ..storage import document_bucket, document_storage, staged_object
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from .. import storage
 from . import check as pdf_check
-from ..agendas.helpers import is_council_finalized, require_agenda_not_finalized
 from .check import (
     NEEDS_REVIEW,
     _TENANT_CHECK_LIMITER,
@@ -863,24 +862,17 @@ def _target_matches_triage(
     return True
 
 
-def _finalized_target_keys(conn: Conn, targets: list[dict[str, Any]]) -> set[tuple[str, int]]:
+def _stored_pdf_kind(source_type: str) -> StoredPdfKind:
+    found = find_stored_pdf_kind(source_type)
+    if not found:
+        # Never treat a kind nobody registered as unlocked.
+        raise RuntimeError(f"No module registered the stored PDF kind {source_type!r}")
+    return found[1]
 
-    finalized_keys: set[tuple[str, int]] = set()
-    for t in targets:
-        st = str(t["source_type"])
-        sid = int(t["source_id"])
-        if st in ("agenda_packet", "agenda_minutes"):
-            if is_council_finalized(conn, sid):
-                finalized_keys.add((st, sid))
-        elif st == "agenda_document":
-            ag_row = conn.execute(
-                "SELECT i.agenda_id FROM agenda_documents d "
-                "JOIN agenda_items i ON i.id = d.agenda_item_id WHERE d.id = %s",
-                (sid,),
-            ).fetchone()
-            if ag_row and ag_row["agenda_id"] is not None and is_council_finalized(conn, int(ag_row["agenda_id"])):
-                finalized_keys.add((st, sid))
-    return finalized_keys
+
+def _finalized_target_keys(conn: Conn, targets: list[dict[str, Any]]) -> set[tuple[str, int]]:
+    keys = {(str(t["source_type"]), int(t["source_id"])) for t in targets}
+    return {(st, sid) for st, sid in keys if _stored_pdf_kind(st).is_locked(conn, sid)}
 
 
 def _load_audit_context(conn: Conn, *, module: str, status: str, triage: str, limit: int, offset: int) -> _AuditContext:
@@ -1171,12 +1163,7 @@ def remediate_stored_pdf(  # noqa: PLR0915
         target = resolve_single_target(conn, body.source_type, body.source_id)
         if not target["object_key"].lower().endswith(".pdf"):
             raise HTTPException(status_code=400, detail="Only PDF files can be updated here")
-        if target.get("agenda_id") is not None:
-            require_agenda_not_finalized(
-                conn,
-                int(target["agenda_id"]),
-                conflict_detail="This agenda is finalized, so its stored PDF cannot be modified in place. Use Accessible HTML to publish a web version instead.",
-            )
+        _stored_pdf_kind(body.source_type).require_unlocked(conn, body.source_id)
 
     tenant_slug = get_current_tenant_slug() or "default"
     if not _TENANT_OCR_LIMITER.acquire(tenant_slug):
@@ -1227,8 +1214,7 @@ def remediate_stored_pdf(  # noqa: PLR0915
             old_key = row[0].lstrip("/")
             if old_key != target["object_key"]:
                 raise HTTPException(status_code=409, detail="This PDF was replaced while it was being fixed. Run the fix again on the new file.")
-            if target.get("agenda_id") is not None:
-                require_agenda_not_finalized(conn, int(target["agenda_id"]))
+            _stored_pdf_kind(body.source_type).require_unlocked(conn, body.source_id)
             if has_size_sha:
                 conn.execute(
                     sql.SQL("UPDATE {} SET {} = %s, size_bytes = %s, sha256 = %s WHERE id = %s").format(

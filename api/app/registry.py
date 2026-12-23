@@ -38,6 +38,31 @@ from .rows import Conn, returned_row
 logger = logging.getLogger(__name__)
 
 
+def _never_locked(_conn: Conn, _source_id: int) -> bool:
+    return False
+
+
+def _allow_changes(_conn: Conn, _source_id: int) -> None:
+    return None
+
+
+@dataclass(frozen=True)
+class StoredPdfKind:
+    """One kind of stored PDF, with its feature's own rules, for the accessibility tools in ``pdf/``.
+
+    Those tools work on every feature's files, so they ask here instead of importing the features.
+    """
+
+    source_type: str
+    public_card: str
+    # Whether residents can open this file now. The module and its public card are checked first.
+    is_public: Callable[[Conn, int], bool]
+    # Whether the stored file may no longer change, for lists.
+    is_locked: Callable[[Conn, int], bool] = _never_locked
+    # Refuses a change to a locked file, and keeps it from being locked until the transaction ends.
+    require_unlocked: Callable[[Conn, int], None] = _allow_changes
+
+
 @dataclass
 class CivicModule:
     id: str
@@ -49,6 +74,7 @@ class CivicModule:
     nav_groups: list[dict] = field(default_factory=list)
     features: list[dict] = field(default_factory=list)
     backup_tables: list[tuple[str, list[str], set[str], bool]] = field(default_factory=list)
+    stored_pdfs: list[StoredPdfKind] = field(default_factory=list)
 
 
 _REGISTERED: dict[str, CivicModule] = {}
@@ -166,6 +192,15 @@ def get_enabled_module_ids() -> list[str]:
 
 def get_all_registered_modules() -> list[CivicModule]:
     return list(_REGISTERED.values())
+
+
+def find_stored_pdf_kind(source_type: str) -> tuple[str, StoredPdfKind] | None:
+    """The module a kind of stored PDF belongs to and its rules, whether or not the module is on."""
+    for mod in _REGISTERED.values():
+        for kind in mod.stored_pdfs:
+            if kind.source_type == source_type:
+                return mod.id, kind
+    return None
 
 
 def get_enabled_modules() -> list[CivicModule]:

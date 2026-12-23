@@ -15,7 +15,7 @@
 
 """Website & Communications module (Blog, Notices/Bids/Jobs, Directory/FAQs, City Pages, Forms/Polls)."""
 from .. import blog, directory, forms, notices, pages
-from ..registry import CivicModule
+from ..registry import CivicModule, StoredPdfKind
 
 COMMUNICATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
@@ -158,6 +158,7 @@ MODULE = CivicModule(
     description="Publish blog articles, news, bids & jobs, staff/board directory & FAQs, custom city pages, and online forms/polls.",
     routers=[notices.router, directory.router, pages.router, forms.router, blog.router],
     bootstrap=_bootstrap_communications,
+    stored_pdfs=[StoredPdfKind("notice", "notices", is_public=notices.is_notice_public)],
     permissions=[
         {"key": "blog.manage", "label": "Manage Blog Categories, Posts & Comments"},
         {"key": "notices.manage", "label": "Manage City News, Public Notices, Bids & Jobs"},

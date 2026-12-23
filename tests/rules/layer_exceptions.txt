@@ -12,8 +12,6 @@ app.outbox -> app.registry
 app.payments.stripe_routes -> app.city_calendar.spots
 app.payments.stripe_routes -> app.permits.fees
 app.payments.stripe_routes -> app.permits.status_changes
-app.pdf.companions -> app.agendas.helpers
-app.pdf.remediate -> app.agendas.helpers
 app.pdf.remediate -> app.codification_parser.ocr_and_clean
 app.permits.loading -> app.city_calendar.spots
 app.permits.notices -> app.payments.schema

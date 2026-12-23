@@ -1060,3 +1060,22 @@ def foia_request_items(cur: Cursor) -> list[dict]:
             "created_at": created_at.isoformat() if created_at else "",
         })
     return items
+
+
+def is_file_public(conn: Conn, file_id: int) -> bool:
+    """Whether residents can open this file of a public document now."""
+    row = conn.execute(
+        "SELECT d.is_public, d.auto_unpublish_on_expire, d.expiration_date "
+        "FROM repository_files f JOIN repository_documents d ON d.id = f.document_id "
+        "WHERE f.id = %s",
+        (file_id,),
+    ).fetchone()
+    if not row or not row["is_public"]:
+        return False
+    if row["auto_unpublish_on_expire"] and row["expiration_date"]:
+        try:
+            if date.fromisoformat(str(row["expiration_date"]).strip()) < city_today(conn):
+                return False
+        except ValueError:
+            return False
+    return True

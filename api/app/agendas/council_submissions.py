@@ -31,6 +31,7 @@ from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
 from ..db import pool
+from ..pdf import companions as pdf_companions
 from ..mail import send_direct_email, send_notification_email
 from ..storage import document_bucket, document_storage, read_upload_limited, remove_storage_objects, staged_object
 from ..tenancy import tenant_object_key
@@ -368,9 +369,7 @@ async def upload_council_submission_document(  # noqa: C901, PLR0915
             if attach_now:
                 _lock_accepted_item(conn, sub["accepted_item_id"])
             if content_type == "application/pdf":
-                # Imported here: at the top it loops through a package __init__.
-                from ..pdf.companions import enforce_pdf_upload_policy
-                enforce_pdf_upload_policy(
+                pdf_companions.enforce_pdf_upload_policy(
                     conn, user, "agenda_document", sub_id, data,
                     filename=safe_name, override_reason=override_reason,
                 )

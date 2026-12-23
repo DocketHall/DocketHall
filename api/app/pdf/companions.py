@@ -38,7 +38,7 @@ from ..rows import Conn, Cursor, Row, returned_row
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
-from ..civic_time import CITY_TODAY_SQL, city_timezone, city_today
+from ..civic_time import city_timezone, city_today
 from ..db import pool
 from ..notification_items import snippet
 from .status import (
@@ -62,7 +62,6 @@ from .models import (
     PublicCompanionsOut,
     RemediationRequestReceiptOut,
 )
-from ..agendas.helpers import is_council_finalized
 from ..registry import is_public_card_enabled
 from .. import migrations
 
@@ -1302,77 +1301,16 @@ def delete_companion(
     return {"deleted": True, "source_type": st, "source_id": source_id}
 
 
-def _is_parent_publicly_visible(conn: Conn, source_type: str, source_id: int) -> bool:  # noqa: C901, PLR0912
+def _is_parent_publicly_visible(conn: Conn, source_type: str, source_id: int) -> bool:
     """Fail-closed check ensuring the source PDF record is currently publicly visible."""
 
-    if source_type in ("agenda_document", "agenda_packet", "agenda_minutes"):
-        if not registry.is_module_enabled("agendas") or not is_public_card_enabled("agendas"):
-            return False
-        if source_type == "agenda_document":
-            row = conn.execute(
-                "SELECT i.agenda_id FROM agenda_documents d "
-                "JOIN agenda_items i ON i.id = d.agenda_item_id WHERE d.id = %s",
-                (source_id,),
-            ).fetchone()
-            return bool(row and is_council_finalized(conn, int(row["agenda_id"])))
-        if source_type == "agenda_packet":
-            return is_council_finalized(conn, source_id)
-        if not is_council_finalized(conn, source_id):
-            return False
-        m_row = conn.execute("SELECT minutes_status FROM agendas WHERE id = %s", (source_id,)).fetchone()
-        return bool(m_row and (m_row["minutes_status"] or "draft") == "approved")
-
-    if source_type == "notice":
-        if not registry.is_module_enabled("communications") or not is_public_card_enabled("notices"):
-            return False
-        row = conn.execute(
-            "SELECT 1 FROM city_notices WHERE id = %s AND is_published = TRUE "
-            "AND publish_at <= now() "
-            f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL})",
-            (source_id,),
-        ).fetchone()
-        return row is not None
-
-    if source_type == "codification":
-        if not registry.is_module_enabled("codification") or not is_public_card_enabled("codification"):
-            return False
-        row = conn.execute(
-            "WITH RECURSIVE anc AS ("
-            "  SELECT id, parent_id, chapter_id, is_published FROM code_sections WHERE id = %s "
-            "  UNION ALL "
-            "  SELECT p.id, p.parent_id, p.chapter_id, p.is_published "
-            "  FROM code_sections p JOIN anc ON anc.parent_id = p.id"
-            ") "
-            "SELECT 1 FROM anc "
-            "JOIN code_chapters c ON c.id = anc.chapter_id "
-            "WHERE EXISTS (SELECT 1 FROM anc) "
-            "  AND NOT EXISTS (SELECT 1 FROM anc WHERE is_published = FALSE) "
-            "  AND c.is_published = TRUE "
-            "LIMIT 1",
-            (source_id,),
-        ).fetchone()
-        return row is not None
-
-    if source_type == "record":
-        if not registry.is_module_enabled("records") or not is_public_card_enabled("records"):
-            return False
-        row = conn.execute(
-            "SELECT d.is_public, d.auto_unpublish_on_expire, d.expiration_date "
-            "FROM repository_files f JOIN repository_documents d ON d.id = f.document_id "
-            "WHERE f.id = %s",
-            (source_id,),
-        ).fetchone()
-        if not row or not row["is_public"]:
-            return False
-        if row["auto_unpublish_on_expire"] and row["expiration_date"]:
-            try:
-                if date.fromisoformat(str(row["expiration_date"]).strip()) < city_today(conn):
-                    return False
-            except ValueError:
-                return False
-        return True
-
-    return False
+    found = registry.find_stored_pdf_kind(source_type)
+    if not found:
+        return False
+    module_id, kind = found
+    if not registry.is_module_enabled(module_id) or not is_public_card_enabled(kind.public_card):
+        return False
+    return kind.is_public(conn, source_id)
 
 
 _OUTER_ARTICLE_RE = re.compile(r"^\s*<article[^>]*>(.*)</article>\s*$", re.I | re.S)

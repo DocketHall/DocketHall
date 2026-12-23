@@ -32,7 +32,6 @@ from unittest.mock import MagicMock, patch
 
 import pymupdf
 import pytest
-import app.agendas  # noqa: F401, I001 - first, because app.pdf.remediate and app.agendas import each other
 from app.pdf import companions as pdf_companions, remediate as pdf_remediate
 from app.codification_parser import ocr_and_clean
 from app.db import pool
