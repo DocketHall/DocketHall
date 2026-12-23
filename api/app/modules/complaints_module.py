@@ -40,7 +40,7 @@ COMPLAINTS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
             "nov_required_action", "nov_compliance_deadline", "hearing_requested_at",
             "council_meeting_date", "final_resolution", "resolved_at",
             "code_section_id", "enforcement_stage", "reinspection_date",
-            "citation_amount", "citation_issued_at",
+            "citation_amount_cents", "citation_issued_at",
             "created_at", "updated_at", "latitude", "longitude", "upload_token_hash",
         ],
         set(),

@@ -30,6 +30,7 @@ from ..blog_utils import validate_email_field
 from ..db import pool
 from ..field_errors import field_error
 from ..mail import send_notification_email
+from ..money import format_cents
 
 
 from .schema import (
@@ -430,7 +431,7 @@ _SELECT_COLS = """
     nov_required_action, nov_compliance_deadline, hearing_requested_at,
     council_meeting_date, final_resolution, resolved_at,
     created_at, updated_at,
-    code_section_id, enforcement_stage, reinspection_date, citation_amount, citation_issued_at
+    code_section_id, enforcement_stage, reinspection_date, citation_amount_cents, citation_issued_at
 """
 
 
@@ -473,7 +474,7 @@ def serialize_public(
         "code_section_id": row["code_section_id"],
         "enforcement_stage": row["enforcement_stage"] or "intake",
         "reinspection_date": row["reinspection_date"] or "",
-        "citation_amount": row["citation_amount"] or "",
+        "citation_amount": format_cents(row["citation_amount_cents"]),
         "citation_issued_at": iso_or_empty(row["citation_issued_at"]),
         "linked_code_section": linked_code_section,
         "reinspections": reinspections if reinspections is not None else [],

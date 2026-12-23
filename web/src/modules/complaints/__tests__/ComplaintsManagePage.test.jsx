@@ -435,10 +435,10 @@ describe('staff work on complaints', () => {
     });
 
     it('shows a refusal and keeps what was typed', async () => {
-      await openCase({}, { [`PATCH ${CASE}`]: new Error('Invalid citation_amount: must be a non-negative number') });
+      await openCase({}, { [`PATCH ${CASE}`]: new Error('Invalid citation_amount: enter an amount such as $150.00, up to $1,000,000') });
       type('Citation / Fine Amount', 'lots');
       press('Save Case');
-      expect(await screen.findByRole('alert')).toHaveTextContent('must be a non-negative number');
+      expect(await screen.findByRole('alert')).toHaveTextContent('enter an amount such as $150.00');
       expect(screen.getByLabelText('Citation / Fine Amount')).toHaveValue('lots');
       press('COM-2026-0042');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();

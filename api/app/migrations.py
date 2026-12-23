@@ -60,11 +60,13 @@ def run_baseline(conn: Conn, *statements: str) -> None:
 
 
 # Money that was stored as text and is now whole cents: table, old column, new column.
-TEXT_MONEY_COLUMNS = (
+_BILL_MONEY = (
     ("municipal_bills", "amount_due", "amount_due_cents"),
     ("municipal_bills", "amount_paid", "amount_paid_cents"),
     ("billing_automation_settings", "flat_fee", "flat_fee_cents"),
 )
+_FINE_MONEY = (("complaints", "citation_amount", "citation_amount_cents"),)
+TEXT_MONEY_COLUMNS = (*_BILL_MONEY, *_FINE_MONEY)
 
 
 def stored_cents(text: str | None, where: str) -> int | None:
@@ -77,10 +79,14 @@ def stored_cents(text: str | None, where: str) -> int | None:
         return total
 
 
-def _read_text_money(conn: Conn, *, lock: bool) -> tuple[list[tuple[str, str, list[int], list[int | None]]], list[str]]:
+type _TextColumns = tuple[tuple[str, str, str], ...]
+type _Amounts = list[tuple[str, str, list[int], list[int | None]]]
+
+
+def _read_text_money(conn: Conn, columns: _TextColumns, *, lock: bool) -> tuple[_Amounts, list[str]]:
     """The cents for each text column as (table, new column, ids, cents), and the amounts that cannot be read exactly."""
     found, unreadable = [], []
-    for table, old, new in TEXT_MONEY_COLUMNS:
+    for table, old, new in columns:
         rows = conn.execute(
             f"SELECT id, {old} AS amount FROM {table} ORDER BY id{' FOR UPDATE' if lock else ''}"
         ).fetchall()
@@ -96,35 +102,56 @@ def _read_text_money(conn: Conn, *, lock: bool) -> tuple[list[tuple[str, str, li
     return found, unreadable
 
 
-def _unreadable_money(conn: Conn) -> list[str]:
-    return _read_text_money(conn, lock=False)[1]
+def _unreadable_bills(conn: Conn) -> list[str]:
+    return _read_text_money(conn, _BILL_MONEY, lock=False)[1]
 
 
-def _bill_money_to_cents(conn: Conn) -> None:
-    """Replace the text amounts on bills and late-fee settings with whole cents.
+def _unreadable_fines(conn: Conn) -> list[str]:
+    return _read_text_money(conn, _FINE_MONEY, lock=False)[1]
 
-    Every value is read before anything changes. One that cannot be read exactly stops the upgrade,
-    which leaves the text as it was.
-    """
-    found, unreadable = _read_text_money(conn, lock=True)
+
+def _exact_amounts(conn: Conn, columns: _TextColumns) -> _Amounts:
+    """The cents for each text column. One that cannot be read exactly stops the upgrade before anything changes."""
+    found, unreadable = _read_text_money(conn, columns, lock=True)
     if unreadable:
         listed = "\n  ".join(unreadable[:50])
         raise RuntimeError(
             f"Upgrade stopped: {len(unreadable)} stored amount(s) cannot be read exactly, and none were changed."
             f"\n  {listed}\nCorrect each to a plain amount such as '$150.00' (or '' for none), then start again."
         )
-    conn.execute("ALTER TABLE municipal_bills ADD COLUMN amount_due_cents BIGINT")
-    conn.execute("ALTER TABLE municipal_bills ADD COLUMN amount_paid_cents BIGINT")
-    conn.execute("ALTER TABLE billing_automation_settings ADD COLUMN flat_fee_cents BIGINT DEFAULT 1500")
-    for table, new, ids, cents in found:
+    return found
+
+
+def _save_cents(conn: Conn, amounts: _Amounts) -> None:
+    for table, new, ids, cents in amounts:
         conn.execute(
             f"UPDATE {table} t SET {new} = v.cents FROM unnest(%s::bigint[], %s::bigint[]) AS v(id, cents) "
             "WHERE t.id = v.id",
             (ids, cents),
         )
+
+
+def _bill_money_to_cents(conn: Conn) -> None:
+    """Replace the text amounts on bills and late-fee settings with whole cents."""
+    amounts = _exact_amounts(conn, _BILL_MONEY)
+    conn.execute("ALTER TABLE municipal_bills ADD COLUMN amount_due_cents BIGINT")
+    conn.execute("ALTER TABLE municipal_bills ADD COLUMN amount_paid_cents BIGINT")
+    conn.execute("ALTER TABLE billing_automation_settings ADD COLUMN flat_fee_cents BIGINT DEFAULT 1500")
+    _save_cents(conn, amounts)
     conn.execute("ALTER TABLE municipal_bills DROP COLUMN amount_due")
     conn.execute("ALTER TABLE municipal_bills DROP COLUMN amount_paid")
     conn.execute("ALTER TABLE billing_automation_settings DROP COLUMN flat_fee")
+
+
+def _fines_to_cents(conn: Conn) -> None:
+    """Replace the text amount of a citation on a complaint with whole cents."""
+    amounts = _exact_amounts(conn, _FINE_MONEY)
+    conn.execute(
+        "ALTER TABLE complaints ADD COLUMN citation_amount_cents BIGINT "
+        "CONSTRAINT complaints_citation_amount_cents_not_negative CHECK (citation_amount_cents >= 0)"
+    )
+    _save_cents(conn, amounts)
+    conn.execute("ALTER TABLE complaints DROP COLUMN citation_amount")
 
 
 @dataclass(frozen=True)
@@ -222,7 +249,7 @@ CREATE INDEX IF NOT EXISTS property_surveys_permit_idx ON property_surveys (perm
 CREATE INDEX IF NOT EXISTS spot_bookings_spot_idx ON spot_bookings (spot_id);
 """,
     ),
-    Migration(version="0009", name="bill_money_in_cents", up=_bill_money_to_cents, check=_unreadable_money),
+    Migration(version="0009", name="bill_money_in_cents", up=_bill_money_to_cents, check=_unreadable_bills),
     Migration(version="0010", name="data_rules", up=add_constraints, check=offenders),
     Migration(
         version="0011",
@@ -237,6 +264,7 @@ CREATE TABLE IF NOT EXISTS agenda_packet_queue (
 );
 """,
     ),
+    Migration(version="0012", name="citation_fines_in_cents", up=_fines_to_cents, check=_unreadable_fines),
 )
 
 
