@@ -20,6 +20,7 @@ from psycopg import sql
 
 from ..rows import Conn, Row, returned_row
 from ..writes import NOW, insert_row, update_row
+from .published import VISIBLE_SECTIONS_CTE
 
 _CHAPTER_COLS = "id, code_prefix, title, description, sort_order, is_published"
 SECTION_COLS = (
@@ -141,6 +142,83 @@ def descendants(conn: Conn, section_id: int, include_drafts: bool) -> list[Row]:
 def stored_pdf_keys(conn: Conn) -> dict[int, str]:
     rows = conn.execute("SELECT id, object_key FROM code_sections WHERE object_key <> ''").fetchall()
     return {r["id"]: r["object_key"] for r in rows}
+
+
+# ------------------------------------------------------------------ looking sections up
+# Without `include_drafts`, these find only what the public may see.
+
+_FOUND_FROM = sql.SQL(
+    "FROM code_sections s "
+    "LEFT JOIN code_chapters c ON c.id = s.chapter_id "
+    "LEFT JOIN code_sections p ON p.id = s.parent_id "
+)
+_FOUND = sql.SQL(
+    "SELECT s.section_number, s.title, s.body, c.title AS chapter, "
+    "p.section_number AS parent_number, p.title AS parent_title "
+)
+
+
+def _visible(include_drafts: bool) -> tuple[sql.SQL, sql.SQL]:
+    """What goes before the query, and the condition on `s`."""
+    if include_drafts:
+        return sql.SQL(""), sql.SQL("TRUE")
+    return sql.SQL(VISIBLE_SECTIONS_CTE), sql.SQL("s.id IN (SELECT id FROM vis)")
+
+
+def _any_term(terms: list[str]) -> tuple[sql.Composable, list[str]]:
+    """The condition that a term is in the number, title or text. Hyphens are ignored (nonconforming, non-conforming)."""
+    one = sql.SQL(
+        "(REPLACE(s.section_number, '-', '') ILIKE %s OR REPLACE(s.title, '-', '') ILIKE %s OR REPLACE(s.body, '-', '') ILIKE %s)"
+    )
+    return sql.SQL(" OR ").join([one] * len(terms)), [like for t in terms for like in [f"%{t.replace('-', '')}%"] * 3]
+
+
+def first_sections(conn: Conn, *, include_drafts: bool, limit: int) -> list[Row]:
+    before, visible = _visible(include_drafts)
+    query = sql.SQL("{}{}{}WHERE {} ORDER BY s.sort_order ASC, s.id ASC LIMIT %s").format(
+        before, _FOUND, _FOUND_FROM, visible
+    )
+    return conn.execute(query, (limit,)).fetchall()
+
+
+def best_matches(conn: Conn, terms: list[str], *, include_drafts: bool, limit: int) -> list[Row]:
+    """Sections with any of the terms. One in the number counts for more than one in the title, and that more than one in the text."""
+    before, visible = _visible(include_drafts)
+    matches, params = _any_term(terms)
+    score = sql.SQL(" + ").join([sql.SQL(
+        "(CASE WHEN REPLACE(s.section_number, '-', '') ILIKE %s THEN 5 "
+        "WHEN REPLACE(s.title, '-', '') ILIKE %s THEN 3 "
+        "WHEN REPLACE(s.body, '-', '') ILIKE %s THEN 1 ELSE 0 END)"
+    )] * len(terms))
+    query = sql.SQL(
+        "{}SELECT s.section_number, s.title, s.body, c.title AS chapter, "
+        "p.section_number AS parent_number, p.title AS parent_title, ({}) AS score "
+        "{}WHERE ({}) AND {} ORDER BY score DESC, s.sort_order ASC, s.id ASC LIMIT %s"
+    ).format(before, score, _FOUND_FROM, matches, visible)
+    return conn.execute(query, (*params, *params, limit)).fetchall()
+
+
+def matching_titles(conn: Conn, terms: list[str], *, include_drafts: bool, limit: int) -> list[Row]:
+    """Number, title and chapter of the sections with any of the terms, in the order of the code."""
+    before, visible = _visible(include_drafts)
+    matches, params = _any_term(terms)
+    query = sql.SQL(
+        "{}SELECT s.section_number, s.title, c.title AS chapter "
+        "FROM code_sections s LEFT JOIN code_chapters c ON c.id = s.chapter_id "
+        "WHERE ({}) AND {} ORDER BY s.sort_order ASC, s.id ASC LIMIT %s"
+    ).format(before, matches, visible)
+    return conn.execute(query, (*params, limit)).fetchall()
+
+
+def section_by_number(conn: Conn, number: str, *, include_drafts: bool) -> Row | None:
+    """The section with this number, or else the first one whose number contains it."""
+    before, visible = _visible(include_drafts)
+    find = sql.SQL("{}{}{}WHERE s.section_number {} AND {}{}")
+    parts = (before, _FOUND, _FOUND_FROM)
+    exact = conn.execute(find.format(*parts, sql.SQL("= %s"), visible, sql.SQL("")), (number,)).fetchone()
+    return exact or conn.execute(
+        find.format(*parts, sql.SQL("ILIKE %s"), visible, sql.SQL(" ORDER BY s.id ASC LIMIT 1")), (f"%{number}%",)
+    ).fetchone()
 
 
 # ------------------------------------------------------------------ changing sections
