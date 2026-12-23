@@ -298,7 +298,7 @@ class DocumentUploadsTests(unittest.TestCase):
             notices.pool, "connection", side_effect=lambda: _pool_of(_VanishedNoticeConn())
         ), patch.object(notices, "document_storage", return_value=notice_storage), patch.object(
             notices, "document_bucket", return_value="bkt"
-        ), patch(f"{notices.__package__}.pdf.companions.enforce_pdf_upload_policy"):
+        ), patch(f"{notices.__package__}.pdf_accessibility.companions.enforce_pdf_upload_policy"):
             with self.assertRaises(HTTPException) as ctx:
                 asyncio.run(
                     notices.upload_notice_attachment(
