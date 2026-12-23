@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from psycopg import sql
 from pydantic import BaseModel, Field
 
+from .rows import Conn
 from .audit import record_audit
 from .db import pool, raw_connection
 from .env import constant_time_equal, is_managed_hosting, read_env_or_file, settings as env_settings
@@ -43,6 +44,7 @@ _CUSTOM_DOMAIN_RE = re.compile(
 _RESERVED_SLUGS = {"default", "public", "pg_catalog", "information_schema", "platform", "admin"}
 
 _bootstrap_schema_cb: Callable[[str, str], None] | None = None
+_name_city_cb: Callable[[Conn, str], None] | None = None
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS public.platform_tenants (
@@ -142,6 +144,12 @@ def strip_tenant_prefix(key: str) -> str:
 def register_schema_bootstrapper(fn: Callable[[str, str], None]) -> None:
     global _bootstrap_schema_cb
     _bootstrap_schema_cb = fn
+
+
+def register_city_namer(fn: Callable[[Conn, str], None]) -> None:
+    """What saves a new city's title in its own settings."""
+    global _name_city_cb
+    _name_city_cb = fn
 
 
 def bootstrap() -> None:
@@ -348,15 +356,9 @@ def create_tenant(body: TenantCreateIn):
     try:
         if _bootstrap_schema_cb is not None:
             _bootstrap_schema_cb(slug, schema)
-        if display_name:
+        if display_name and _name_city_cb is not None:
             with tenant_context(slug, schema), pool.connection() as conn:
-                conn.execute(
-                    "INSERT INTO agenda_preferences (id, city_title) VALUES (1, %s) "
-                    "ON CONFLICT (id) DO UPDATE SET city_title = CASE "
-                    "WHEN agenda_preferences.city_title = '' THEN EXCLUDED.city_title "
-                    "ELSE agenda_preferences.city_title END",
-                    (display_name,),
-                )
+                _name_city_cb(conn, display_name)
     except Exception:
         with raw_connection() as conn:
             conn.execute(

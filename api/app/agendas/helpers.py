@@ -87,6 +87,14 @@ def is_council_finalized(conn: Conn, agenda_id: int) -> bool:
     return row is not None
 
 
+def first_category_name(conn: Conn) -> str:
+    """The status a new agenda starts with: the city's first category."""
+    row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()
+    categories = row["categories"] if row and isinstance(row["categories"], list) else []
+    first = categories[0] if categories else None
+    return (first.get("name") if isinstance(first, dict) else "") or "In Progress"
+
+
 def final_category_names(conn: Conn) -> list[str]:
     """Return the configured category names that mean an agenda is final."""
     row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()

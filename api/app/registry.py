@@ -34,7 +34,8 @@ from .locks import AdvisoryLock
 from . import migrations
 from .registry_models import ModulesOut, PublicModulesOut
 from .payable import PayableKind
-from .rows import Conn, returned_row
+from .rows import Conn
+from .site_settings.queries import hidden_home_cards, hide_reservations_card_with_calendar
 
 logger = logging.getLogger(__name__)
 
@@ -171,11 +172,7 @@ def _split_reservations_from_calendar(conn: Conn) -> None:
     if not moved:
         return
     # A hidden calendar card also hid the reservation forms.
-    if returned_row(conn.execute("SELECT to_regclass('agenda_preferences')"))[0]:
-        conn.execute(
-            "UPDATE agenda_preferences SET home_hidden_cards = home_hidden_cards || '[\"reservations\"]'::jsonb "
-            "WHERE home_hidden_cards ? 'calendar' AND NOT home_hidden_cards ? 'reservations'"
-            )
+    hide_reservations_card_with_calendar(conn)
 
 
 def get_enabled_module_ids() -> list[str]:
@@ -237,15 +234,13 @@ def get_hidden_home_cards() -> set[str]:
     """Return the set of service card IDs hidden on the public home page."""
     try:
         with pool.connection() as conn:
-            row = conn.execute("SELECT home_hidden_cards FROM agenda_preferences WHERE id = 1").fetchone()
-        if row and row[0]:
-            return {str(c).strip().lower() for c in row[0] if c and str(c).strip()}
+            cards = hidden_home_cards(conn)
+        return {str(c).strip().lower() for c in cards if c and str(c).strip()}
     except PoolClosed:
         return set()
     except Exception as exc:
         logger.warning("Failed to query hidden home cards; failing closed", exc_info=True)
         raise HTTPException(status_code=503, detail="Service temporarily unavailable") from exc
-    return set()
 
 
 _PUBLIC_CARD_MODULES: dict[str, str] = {

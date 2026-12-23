@@ -46,6 +46,7 @@ from ..auth.roles import has_permission
 from ..auth.config import require_not_demo_mode
 from ..blog_utils import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, detect_safe_image_type, strip_image_metadata
 from ..db import pool
+from ..site_settings.queries import load_city_title
 from ..mail import get_app_base_url
 from ..registry import is_public_card_enabled, require_public_card_enabled
 from ..render_limits import render_gate
@@ -578,8 +579,7 @@ def get_full_code_pdf(download: bool = False):
     """Compile all published City Code chapters and hierarchical sections into a single PDF."""
     with pool.connection() as conn:
         chapters = _load_tree(conn, published_only=True, q="")
-        b_row = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
-        city_title = (b_row[0] or "").strip() if b_row else ""
+        city_title = load_city_title(conn)
         sec_keys = {
             r["id"]: r["object_key"]
             for r in conn.execute("SELECT id, object_key FROM code_sections WHERE object_key <> ''").fetchall()

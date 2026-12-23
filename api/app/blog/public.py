@@ -36,6 +36,7 @@ from ..blog_utils import (
 )
 from ..civic_time import CITY_TODAY_SQL
 from ..db import pool
+from ..site_settings.queries import load_city_title
 from ..public_names import public_author_name
 from ..registry import require_public_card_enabled
 from ..mail import get_app_base_url, send_notification_email
@@ -363,8 +364,7 @@ def get_blog_rss(request: Request, category: str = Query("", max_length=64)):
     base = get_app_base_url(request, require_configured=True).rstrip("/")
     cat_filter = category.strip().lower()
     with pool.connection() as conn:
-        pref = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
-        city_title = (pref[0] or "").strip() if pref else ""
+        city_title = load_city_title(conn)
 
         clauses = [
             sql.SQL("c.is_public = TRUE"),

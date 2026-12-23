@@ -42,7 +42,7 @@ from ..auth.sessions import require_admin, require_infra_admin, require_recent_r
 from ..auth.config import require_not_demo_mode
 from ..audit import record_audit
 from ..integration_queries import merge_provider_config
-from ..site_settings.queries import record_backup_time, save_preference_columns
+from ..site_settings.queries import load_backup_reminder, record_backup_time, save_preference_columns
 from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..registry import get_module_backup_tables
@@ -432,9 +432,7 @@ class BackupSettingsIn(BaseModel):
 
 
 def load_backup_status(conn: Conn) -> dict:
-    row = conn.execute(
-        "SELECT backup_reminder_days, last_backup_at FROM agenda_preferences WHERE id = 1"
-    ).fetchone()
+    row = load_backup_reminder(conn)
     days = int(row["backup_reminder_days"]) if row and row["backup_reminder_days"] is not None else 0
     last_at = row["last_backup_at"] if row else None
     now = datetime.now(UTC)
