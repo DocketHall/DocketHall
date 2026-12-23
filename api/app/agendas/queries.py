@@ -16,9 +16,11 @@
 """Agenda, item and council submission queries, shared by the staff screens and the assistant."""
 from __future__ import annotations
 
+from datetime import date
+
 from psycopg.types.json import Jsonb
 
-from ..offers import AgendaBacklog, BacklogItem
+from ..offers import AgendaBacklog, BacklogItem, PublicMeeting, PublicMeetings
 from ..writes import NOW, insert_row, update_row, upsert_row
 from ..rows import Conn, Row, returned_row
 from .helpers import AGENDA_IS_FINALIZED
@@ -378,3 +380,28 @@ def lock_submission(conn: Conn, submission_id: int) -> Row | None:
 
 def update_submission(conn: Conn, submission_id: int, changes: dict) -> None:
     update_row(conn, "council_submissions", changes, {"id": submission_id})
+
+
+# ------------------------------------------------------------------ for other modules
+
+_PUBLIC_MEETINGS = (
+    "SELECT id, title, body, meeting_date, meeting_time FROM agendas "
+    "WHERE (finalized_at IS NOT NULL OR STARTS_WITH(LOWER(status), 'finalized')) "
+)
+
+
+def public_meetings_between(conn: Conn, start: date, end: date) -> list[PublicMeeting]:
+    """Meetings with a published agenda, from ``start`` until the day before ``end``."""
+    rows = conn.execute(
+        _PUBLIC_MEETINGS + "AND meeting_date >= %s AND meeting_date < %s ORDER BY meeting_date ASC, id ASC", (start, end)
+    ).fetchall()
+    return [PublicMeeting(*r) for r in rows]
+
+
+def find_public_meeting(conn: Conn, meeting_id: int) -> PublicMeeting | None:
+    """One such meeting, if it has a date."""
+    row = conn.execute(_PUBLIC_MEETINGS + "AND id = %s AND meeting_date IS NOT NULL", (meeting_id,)).fetchone()
+    return PublicMeeting(*row) if row else None
+
+
+PUBLIC_MEETINGS = PublicMeetings(between=public_meetings_between, find=find_public_meeting)

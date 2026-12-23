@@ -45,10 +45,10 @@ class _Entry:
 
 def _find(conn: Conn, kind: EventKind, item_id: int) -> _Entry:
     if kind == "meeting":
-        r = published_meeting(conn, item_id)
-        if not r:
+        meeting = published_meeting(conn, item_id)
+        if not meeting:
             raise HTTPException(status_code=404, detail="Meeting not found")
-        return _Entry(r["title"], r["meeting_date"], r["meeting_time"] or "", "", "City Hall", r["body"] or "")
+        return _Entry(meeting.title, meeting.meeting_date, meeting.meeting_time, "", "City Hall", meeting.body)
     r = events.public_event(conn, item_id)
     if not r:
         raise HTTPException(status_code=404, detail="Event not found")

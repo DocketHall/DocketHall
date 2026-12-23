@@ -22,6 +22,7 @@ import pytest
 
 from tests.support.agendas import finalize, make_agenda
 from tests.support.complaints import audits
+from tests.support.modules import leave_out, switch_off
 from tests.support.payments import ok, sql
 
 URL = "/api/calendar"
@@ -101,14 +102,20 @@ def test_bookings_go_when_facility_reservations_are_off(admin_client, anon_clien
     assert (data["items"], data["booked_slots"], data["facilities"]) == ([], [], [])
 
 
-def test_meetings_go_when_agendas_are_off(admin_client, anon_client):
+def hide(monkeypatch, card):
+    monkeypatch.setattr("app.registry.get_hidden_home_cards", lambda: {card})
+
+
+@pytest.mark.parametrize("take_away", [switch_off, leave_out, hide])
+def test_meetings_go_when_agendas_are_off_or_gone_or_hidden(admin_client, anon_client, monkeypatch, take_away):
     meeting = make_agenda(admin_client, meeting_date="2030-01-15")["id"]
     finalize(admin_client, meeting)
     file = {"kind": "meeting", "item_id": meeting}
     assert anon_client.get(f"{URL}/public/ics", params=file).status_code == 200
-    ok(admin_client.patch("/api/modules/admin/agendas", json={"enabled": False}))
+    take_away(monkeypatch, "agendas")
     assert month(anon_client)["items"] == []
-    assert anon_client.get(f"{URL}/public/ics", params=file).status_code == 404
+    gone = anon_client.get(f"{URL}/public/ics", params=file)
+    assert (gone.status_code, gone.json()["detail"]) == (404, "Meeting not found")
 
 
 @pytest.mark.parametrize("bad", ["soon", "2030-13", "2030"])

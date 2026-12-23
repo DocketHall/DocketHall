@@ -22,6 +22,7 @@ from fastapi import HTTPException
 
 from ..civic_time import city_today
 from ..db import pool
+from ..offers import PublicMeeting
 from ..rows import Row
 from . import events
 from .bookings import public_bookings
@@ -45,13 +46,13 @@ def _read_month(typed: str) -> tuple[date, date]:
         raise HTTPException(status_code=400, detail="month must be YYYY-MM") from exc
 
 
-def _meeting_item(r: Row) -> dict:
+def _meeting_item(meeting: PublicMeeting) -> dict:
     return {
-        "uid": f"agenda-{r['id']}",
+        "uid": f"agenda-{meeting.id}",
         "kind": "meeting",
-        "title": f"{r['body']}: {r['title']}" if r["body"] else r["title"],
-        "event_date": r["meeting_date"].isoformat(),
-        "start_time": r["meeting_time"] or "",
+        "title": f"{meeting.body}: {meeting.title}" if meeting.body else meeting.title,
+        "event_date": meeting.meeting_date.isoformat(),
+        "start_time": meeting.meeting_time,
         "location": "",
         "category": "Public Meeting",
         "description": "Finalized meeting agenda published on Public Portal.",
