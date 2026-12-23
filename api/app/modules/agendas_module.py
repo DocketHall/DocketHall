@@ -149,7 +149,8 @@ MODULE = CivicModule(
     bootstrap=agendas.bootstrap,
     permissions=[
         {"key": "agendas.manage", "label": "Manage Agendas, Backlog & Agenda Preferences"},
-        {"key": "agendas.submit", "label": "Submit Agenda Items & View Finalized Agendas"},
+        {"key": "agendas.view", "label": "View Finalized Agendas & Packets"},
+        {"key": "agendas.submit", "label": "Propose Agenda Items"},
     ],
     features=[
         {"key": "backlog", "label": "Todos & Action Item Backlog", "description": "Track recurring agenda items and post-meeting action items.", "default": True},
@@ -171,9 +172,9 @@ MODULE = CivicModule(
             "id": "agenda-council",
             "label": "Agendas",
             "section_title": "Member",
-            "permission": "agendas.submit",
+            "permission": "agendas.view",
             "items": [
-                {"section": "finalized-agendas", "label": "Finalized Agendas", "permission": "agendas.submit"},
+                {"section": "finalized-agendas", "label": "Finalized Agendas", "permission": "agendas.view"},
                 {"section": "council", "label": "Propose Agenda Item", "permission": "agendas.submit", "feature": "council_submissions"},
             ],
         },

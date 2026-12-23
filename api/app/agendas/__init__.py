@@ -22,6 +22,7 @@ from .council_submissions import router as council_submissions_router
 from .helpers import (
     DEFAULT_THEME_COLORS,
     _validate_media,
+    get_agenda_viewer_user,
     get_council_or_staff_user,
     get_staff_user,
 )

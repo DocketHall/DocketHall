@@ -16,6 +16,8 @@ Council and board members and staff with permission to submit agenda items. Prop
 
 ## Before you start
 
+Your account needs permission to propose agenda items. Council members have it. For others, an administrator grants it.
+
 Have a title, and any background and files.
 
 ## Steps

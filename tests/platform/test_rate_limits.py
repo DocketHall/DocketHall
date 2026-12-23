@@ -222,7 +222,7 @@ class RateLimitsTests(unittest.TestCase):
             has_auth_dep = any(
                 k in name
                 for name in dep_names
-                for k in ("require_", "get_current_user", "get_staff_user", "get_council_or_staff_user", "_dep")
+                for k in ("require_", "get_current_user", "get_staff_user", "get_council_or_staff_user", "get_agenda_viewer_user", "_dep")
                 if name != "require_public_card_enabled"
             )
             if has_auth_dep:
