@@ -14,10 +14,10 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What the assistant can do with this module. The work is in ``citations_handlers.py``."""
+"""What the assistant can do with this module. The work is in ``handlers.py``."""
 
-from ..module_parts import AssistantTool
-from . import citations_handlers as handlers
+from ...module_parts import AssistantTool
+from . import handlers
 
 TOOLS: list[AssistantTool] = [
     AssistantTool(

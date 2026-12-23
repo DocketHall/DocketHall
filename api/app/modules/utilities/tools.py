@@ -31,6 +31,7 @@ from ...payments.bills import BillIn, validate_optional_iso_date
 from ...tool_call import ToolCall, ToolResult
 from ...untrusted_text import wrap_untrusted
 from .balances import carry_charge_forward
+from .queries import search_statements
 
 
 def _create_utility_bill(call: ToolCall) -> ToolResult:
@@ -78,14 +79,7 @@ def _list_utility_bills(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     q = str(args.get("query") or "").strip()
     st_f = str(args.get("payment_status") or "").strip().lower()
-    like = f"%{q}%"
-    rows = conn.execute(
-        "SELECT reference_number, account_number, payer_name, service_address, amount_due_cents, due_date, payment_status "
-        "FROM municipal_bills WHERE bill_type = 'utility' "
-        "AND (%s = '' OR reference_number ILIKE %s OR account_number ILIKE %s OR payer_name ILIKE %s OR service_address ILIKE %s) "
-        "AND (%s = '' OR LOWER(payment_status) = %s) ORDER BY id DESC LIMIT 20",
-        (q, like, like, like, like, st_f, st_f),
-    ).fetchall()
+    rows = search_statements(conn, q, st_f, 20)
     return (
         {
             "ok": True,
