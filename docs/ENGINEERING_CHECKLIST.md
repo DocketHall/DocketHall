@@ -144,6 +144,19 @@ On the web, `modules/records/shared/` is used by most features and belongs in `c
 
 A module that is off still has its tables, so that every city's database has the same shape, and the server still loads its code, because another city on the same server may use it.
 
+### Before the first city, and after
+
+Site settings and the starting schema get much harder to change once there is live data, so do those two first. Splitting the app into separate services, or adding an ORM, would add work without fixing any of these.
+
+- [ ] Move the site settings out of `agenda_preferences` into a table of their own. Time, backups and settings all read a table that the agendas feature creates.
+- [ ] Settle on one way to change the database: one starting schema, then migrations only. Today the startup SQL runs again at every start, beside the migrations, and has brought back a dropped column.
+- [ ] Keep rules out of route files. Other code imports working functions from the routes of the City Code, complaints, the calendar and the blog. Split them as agendas, billing, programs and Pick-a-Spot were.
+- [ ] Break up `ai_assistant/routes.py` (about 1,000 lines): settings, the conversation, confirmations and permit reviews. `_run_ai_command` has three complexity exemptions. Create the permit reviews table with the other tables, not while answering a request.
+- [ ] Let modules describe their own bills. Payments maps bill types to modules, and the assistant holds the permission for each type. A module could supply both, as Utilities does for account balances.
+- [ ] Trim `web/src/core/` (about 27,000 lines). Go through it file by file, and give feature code and whole admin screens folders of their own.
+- [ ] Shrink the lists of known exceptions: `tests/rules/import_cycles.txt`, `tests/rules/private_imports.txt` and the complexity exemptions.
+- [ ] Clean up old branches and worktrees (more than 60 on 2026-12-23), after checking each for work that is not merged.
+
 ### Functions to split
 
 - [x] `execute_search_records_tool` (741 lines, 19 tools in one chain): one function per tool and a lookup table. Do the same for `execute_ops_permits_tool` (458), `execute_agendas_cms_tool` (401), `execute_admin_ext_tool` (328) and `execute_civic_ext_tool` (294).
