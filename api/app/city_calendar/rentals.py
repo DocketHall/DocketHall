@@ -105,16 +105,31 @@ def reservation_by_number(conn: Conn, number: str) -> Row | None:
     return conn.execute(_RESERVATIONS + "WHERE UPPER(reservation_number) = %s", (number,)).fetchone()
 
 
-def list_reservations(conn: Conn, status: str, limit: int, offset: int) -> list[Row]:
-    """Those with this status, or all when it is empty. Ones still waiting for their emailed link are only listed by status."""
+def _with_status(status: str) -> tuple[str, tuple]:
+    """The condition for one status, or for all when it is empty, and its parameters.
+
+    Requests still waiting for their emailed link are only listed by status, and only while the link works.
+    """
     if status:
-        where = "WHERE status = %s AND (status <> 'unconfirmed' OR confirm_expires_at > now()) "
-        params: tuple = (status, limit, offset)
-    else:
-        where = "WHERE status <> 'unconfirmed' "
-        params = (limit, offset)
+        return "status = %s AND (status <> 'unconfirmed' OR confirm_expires_at > now())", (status,)
+    return "status <> 'unconfirmed'", ()
+
+
+def list_reservations(conn: Conn, status: str, limit: int, offset: int) -> list[Row]:
+    shown, params = _with_status(status)
     return conn.execute(
-        _RESERVATIONS + where + "ORDER BY event_date ASC, id DESC LIMIT %s OFFSET %s", params
+        _RESERVATIONS + "WHERE " + shown + " ORDER BY event_date ASC, id DESC LIMIT %s OFFSET %s", (*params, limit, offset)
+    ).fetchall()
+
+
+def search_reservations(conn: Conn, text: str, status: str, limit: int = 20) -> list[Row]:
+    """Those with these words in the number, facility, title or requester's name, latest date first."""
+    shown, params = _with_status(status)
+    like = f"%{text}%"
+    return conn.execute(
+        _RESERVATIONS + "WHERE (%s = '' OR reservation_number ILIKE %s OR facility_name ILIKE %s "
+        "OR event_title ILIKE %s OR requester_name ILIKE %s) AND " + shown + " ORDER BY event_date DESC, id DESC LIMIT %s",
+        (text, like, like, like, like, *params, limit),
     ).fetchall()
 
 
