@@ -40,9 +40,6 @@ import { useSectionFocus } from './shell/useSectionFocus.js';
 import { useSession } from './shell/useSession.js';
 import { useWorkspaceData } from './shell/useWorkspaceData.js';
 
-// Residents get the public assistant; the one in the header is for staff.
-const PublicAiAssistant = React.lazy(() => import('./PublicAiAssistant.jsx'));
-
 /** The first page this person works from. */
 function homeSectionFor(me, staffModuleMenus) {
   if (!me) return '';
@@ -101,10 +98,13 @@ function useShell() {
 
   const isStaff = Boolean(me && me.role !== 'read_only' && me.role !== 'applicant');
   const headerTools = isStaff ? Object.values(data.frontendMods).flatMap(m => (m.HeaderTool ? [{ id: m.id, Tool: m.HeaderTool }] : [])) : [];
+  const residentTools = me?.role === 'applicant'
+    ? Object.values(data.frontendMods).flatMap(m => (m.ResidentTool && isFeatureOn(features, m.id, m.ResidentTool.feature) ? [{ id: m.id, Tool: m.ResidentTool.Tool }] : []))
+    : [];
 
   return {
     ...data, ...prefs, ...menus, ...session, ...mobile, ...page, password, features, showToast, hash, navigate,
-    menuFilter, setMenuFilter, headerRef, mainRef, activeNavMeta, headerHeight, headerTools,
+    menuFilter, setMenuFilter, headerRef, mainRef, activeNavMeta, headerHeight, headerTools, residentTools,
   };
 }
 
@@ -144,11 +144,7 @@ export default function CoreShell() {
 
       <ShellFooter />
 
-      {shell.me?.role === 'applicant' && shell.modulesMeta.some(m => m.id === 'ai_assistant') && isFeatureOn(shell.features, 'ai_assistant', 'public_front_page') && (
-        <React.Suspense fallback={null}>
-          <PublicAiAssistant activeTab={shell.activeSection} />
-        </React.Suspense>
-      )}
+      {shell.residentTools.map((tool) => <React.Suspense key={tool.id} fallback={null}><tool.Tool activeTab={activeSection} /></React.Suspense>)}
 
       {pwOpen && <PasswordDialog {...password} me={me} setMe={shell.setMe} />}
     </FeaturesContext.Provider>

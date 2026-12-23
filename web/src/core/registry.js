@@ -28,6 +28,7 @@
  *   - badges: Array<{ name, permission, count: () => Promise<number> }>, a number beside the menu entry whose
  *     `badge` is this name, which is also the name of the switch it belongs to
  *   - HeaderTool: a component in the header, for staff
+ *   - ResidentTool: { Tool, feature }, a component on residents' pages while that switch of the module is on
  */
 const FOLDERS = import.meta.glob('../modules/*/index.jsx');
 const MODULE_LOADERS = Object.fromEntries(
