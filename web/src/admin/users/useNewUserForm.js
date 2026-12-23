@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { api } from '../api.js';
+import { api } from '../../core/api.js';
 import { CUSTOM } from './constants.js';
 
 /**

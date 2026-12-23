@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { useToast } from '../toast.jsx';
+import { useToast } from '../../core/toast.jsx';
 
 /** A temporary password, shown once. */
 export default function PasswordBanner({ pwBanner, copied, setCopied, onDismiss }) {

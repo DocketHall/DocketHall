@@ -16,11 +16,11 @@
  */
 
 import React, { useState } from 'react';
-import BusyButton from '../BusyButton.jsx';
-import RequiredMark from '../RequiredMark.jsx';
-import { api } from '../api.js';
-import { useToast } from '../toast.jsx';
-import { useViewFocus } from '../useViewFocus.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import RequiredMark from '../../core/RequiredMark.jsx';
+import { api } from '../../core/api.js';
+import { useToast } from '../../core/toast.jsx';
+import { useViewFocus } from '../../core/useViewFocus.js';
 
 /** Turn two-factor sign-in on or off for the signed-in administrator. */
 export default function TwoFactorCard({ enabled, loaded, onChanged }) {

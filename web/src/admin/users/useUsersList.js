@@ -16,7 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { fetchAllPages } from '../fetchAllPages.js';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 /** Every account, reloaded when the AI assistant changes something. */
 export function useUsersList() {

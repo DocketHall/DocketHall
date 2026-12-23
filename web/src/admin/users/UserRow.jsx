@@ -16,8 +16,8 @@
  */
 
 import React from 'react';
-import { InlineEditable } from '../InlineEditable.jsx';
-import { ROLE_LABELS, api, formatDate } from '../api.js';
+import { InlineEditable } from '../../core/InlineEditable.jsx';
+import { ROLE_LABELS, api, formatDate } from '../../core/api.js';
 import UserActions from './UserActions.jsx';
 import UserGrantsCell from './UserGrantsCell.jsx';
 

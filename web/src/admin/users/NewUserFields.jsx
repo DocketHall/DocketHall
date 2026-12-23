@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import RequiredMark from '../RequiredMark.jsx';
+import RequiredMark from '../../core/RequiredMark.jsx';
 
 /** The name, email and title fields of the Add User form. */
 export default function NewUserFields({ form }) {

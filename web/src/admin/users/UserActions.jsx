@@ -16,10 +16,10 @@
  */
 
 import React from 'react';
-import ActionMenu from '../ActionMenu.jsx';
-import { confirmAction } from '../ConfirmDialog.jsx';
-import { api } from '../api.js';
-import { useToast } from '../toast.jsx';
+import ActionMenu from '../../core/ActionMenu.jsx';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { api } from '../../core/api.js';
+import { useToast } from '../../core/toast.jsx';
 
 export default function UserActions({ user: u, isSelf, loadUsers, showPassword }) {
   const showToast = useToast();

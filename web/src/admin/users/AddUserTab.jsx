@@ -16,8 +16,8 @@
  */
 
 import React from 'react';
-import FormError from '../FormError.jsx';
-import RequiredMark from '../RequiredMark.jsx';
+import FormError from '../../core/FormError.jsx';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import AccessSummary from './AccessSummary.jsx';
 import { CUSTOM } from './constants.js';
 import NewUserPermissions from './NewUserPermissions.jsx';

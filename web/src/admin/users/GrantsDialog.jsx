@@ -16,10 +16,10 @@
  */
 
 import React from 'react';
-import BusyButton from '../BusyButton.jsx';
-import FormError from '../FormError.jsx';
-import ModalDialog from '../ModalDialog.jsx';
-import { ROLE_LABELS } from '../api.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import ModalDialog from '../../core/ModalDialog.jsx';
+import { ROLE_LABELS } from '../../core/api.js';
 import AccessSummary from './AccessSummary.jsx';
 import { CUSTOM } from './constants.js';
 
