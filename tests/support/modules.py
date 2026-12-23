@@ -29,7 +29,8 @@ GARDEN_PLOTS = "app.modules.garden_plots"
 @contextmanager
 def garden_plots_installed(app, monkeypatch):
     """The app as it is after the module's folder is added and the server restarted."""
-    from app import main, modules, rate_limit, registry, startup
+    from app import main, modules, rate_limit, registry, startup, tenancy
+    from app.db import pool
 
     monkeypatch.setattr(modules, "__path__", [*modules.__path__, str(FOLDER)])
     monkeypatch.setattr(registry, "_REGISTERED", dict(registry._REGISTERED))
@@ -42,6 +43,10 @@ def garden_plots_installed(app, monkeypatch):
         startup.bootstrap_tenant_schema("default", "public")
         yield module
     finally:
+        for slug, schema in tenancy.all_cities():
+            with tenancy.tenant_context(slug, schema), pool.connection() as conn:
+                conn.execute("DROP TABLE IF EXISTS garden_plots")
+                conn.execute("DELETE FROM schema_migrations WHERE version LIKE 'garden_plots:%'")
         app.router.routes[:] = routes
         for name in [n for n in sys.modules if n.startswith(GARDEN_PLOTS)]:
             del sys.modules[name]

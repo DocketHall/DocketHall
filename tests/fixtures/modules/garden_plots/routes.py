@@ -16,6 +16,7 @@
 from fastapi import APIRouter, Depends
 
 from app.auth.sessions import require_permission
+from app.db import pool
 
 router = APIRouter(prefix="/api/garden-plots", tags=["garden plots"])
 
@@ -27,4 +28,6 @@ def list_waiting(_: dict = Depends(require_permission("garden_plots.manage"))):
 
 @router.get("")
 def list_plots(_: dict = Depends(require_permission("garden_plots.manage"))):
-    return []
+    with pool.connection() as conn:
+        rows = conn.execute("SELECT id, name, size_sq_ft FROM garden_plots ORDER BY id").fetchall()
+    return [{"id": r["id"], "name": r["name"], "size_sq_ft": r["size_sq_ft"]} for r in rows]

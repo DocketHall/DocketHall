@@ -17,9 +17,10 @@
 
 import pytest
 
-from app import background, city_modules, rate_limit, registry, tenancy
+from app import background, city_modules, migrations, rate_limit, registry, startup, tenancy
 from app.ai_assistant import routes as assistant_routes, tool_helpers
 from tests.support import assistant
+from tests.support.backup import download_archive, restore
 from tests.support.integrations import audits, staff
 from tests.support.modules import garden_plots_installed
 from tests.support.payments import ok, sql
@@ -225,3 +226,30 @@ def test_the_assistant_offers_its_tools_to_its_staff(admin_client):
     assert audits("ai.clear") == [("clerk", "ai.clear_garden_plot", "ai_tool", "")]
     ok(admin_client.patch(SWITCH, json={"enabled": False}))
     assert "disabled" in assistant.refused("list_garden_plots", keeper)
+
+
+def test_its_tables_are_made_by_its_own_migrations_and_only_once(garden_plots, admin_client):
+    recorded = "SELECT array_agg(version ORDER BY version) FROM schema_migrations WHERE name IN ('garden_plots', 'plot_sizes')"
+    assert sql(recorded)[0] == ["garden_plots:0001", "garden_plots:0002"]
+    sql("INSERT INTO garden_plots (name) VALUES ('Rose Lane')")
+    startup.bootstrap_tenant_schema("default", "public")
+    assert ok(admin_client.get("/api/garden-plots")) == [{"id": 1, "name": "Rose Lane", "size_sq_ft": 100}]
+
+
+@pytest.mark.usefixtures("garden_plots")
+def test_a_later_release_adds_only_what_is_new(monkeypatch):
+    module = registry._REGISTERED["garden_plots"]
+    added = migrations.Migration("0003", "plot_notes", "ALTER TABLE garden_plots ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
+    monkeypatch.setattr(module, "migrations", (*module.migrations, added))
+    assert migrations.run_migrations(registry.module_migrations()) == ["garden_plots:0003"]
+
+
+@pytest.mark.usefixtures("garden_plots")
+def test_a_backup_brings_back_its_data_and_who_has_it(admin_client):
+    sql("INSERT INTO garden_plots (name, size_sq_ft) VALUES ('Rose Lane', 80)")
+    saved = download_archive(admin_client)
+    sql("DELETE FROM garden_plots")
+    sql("DELETE FROM core_modules WHERE module_id = 'garden_plots'")
+    restore(admin_client, saved)
+    assert tuple(sql("SELECT name, size_sq_ft FROM garden_plots")) == ("Rose Lane", 80)
+    assert registry.is_module_enabled("garden_plots")

@@ -100,8 +100,8 @@ def _extract_schema_columns() -> dict[str, set[str]]:
             tname = m.group(1).lower()
             col = m.group(2).lower()
             tables.setdefault(tname, set()).add(col)
-    with open(os.path.join(API_APP, "migrations.py"), encoding="utf-8") as f:
-        for m in _ALTER_DROP_COL_RE.finditer(f.read()):
+    for path in (Path(API_APP) / "migrations.py", *sorted((Path(API_APP) / "modules").glob("*/*.py"))):
+        for m in _ALTER_DROP_COL_RE.finditer(path.read_text(encoding="utf-8")):
             tables[m.group(1).lower()].discard(m.group(2).lower())
     return tables
 
@@ -184,10 +184,10 @@ class DatabaseTests(unittest.TestCase):
 
     def test_migration_versions_are_unique_and_ordered(self):
         from app.migrations import MIGRATIONS
+        from app.modules import find_modules
 
-        versions = [m.version for m in MIGRATIONS]
-        self.assertEqual(len(versions), len(set(versions)))
-        self.assertEqual(versions, sorted(versions))
+        for migrations in (MIGRATIONS, *(m.migrations for m in find_modules())):
+            self.assertEqual([m.version for m in migrations], [f"{n:04}" for n in range(1, len(migrations) + 1)])
 
     def test_apply_migrations_is_idempotent(self):
         from app.migrations import MIGRATIONS, apply_migrations

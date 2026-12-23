@@ -43,5 +43,5 @@ def _baseline() -> list[str]:
 
 def test_the_startup_sql_has_not_changed():
     assert _baseline() == RECORDED.read_text(encoding="utf-8").split("\n")[:-1], (
-        "Change the schema with a new migration in api/app/migrations.py, not the startup SQL."
+        "Change the schema with a new migration (see docs/ARCHITECTURE.md), not the startup SQL."
     )

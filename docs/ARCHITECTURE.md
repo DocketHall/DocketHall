@@ -107,7 +107,7 @@ The AI assistant (`ai_assistant/`, one `*_tools.py` file for each subject) can c
 
 ## Database changes
 
-The startup SQL of each core feature and module is a frozen baseline. A city runs it until it has recorded the baseline in `schema_migrations`, and never again; `tests/rules/test_schema_baseline.py` fails if it changes. Every later change to a table, including a new one, is a migration in `migrations.py`. Add a new table or column to the module's `*_BACKUP_TABLES` too (`tests/rules/test_database.py` checks this), and if a column is renamed or converted, convert it when an older backup archive is restored.
+The startup SQL of each core feature and module is a frozen baseline. A city runs it until it has recorded the baseline in `schema_migrations`, and never again; `tests/rules/test_schema_baseline.py` fails if it changes. Every later change to a table, including a new one, is a migration: in the module's `migrations` if it has a folder of its own, otherwise in `migrations.py`. A module numbers its own from `0001`, and `schema_migrations` records them as `<module>:0001`. They run after the shared ones, in every city, including those without the module. Add a new table or column to the module's list of backup tables too (`tests/rules/test_database.py` checks this), and if a column is renamed or converted, convert it when an older backup archive is restored.
 
 The database itself refuses unknown statuses and types, negative amounts and references to missing rows (`constraints.py`, migration 0010). A new status or type needs a migration that widens its rule before any code writes it.
 
@@ -141,7 +141,7 @@ To send a message, add it to the outbox on the same connection as the change tha
 | A staff screen | `web/src/modules/<name>/`, listed in its `index.jsx` |
 | A public page | `web/src/public/`, reached from `home.jsx` |
 | A shared component or helper | `web/src/core/`, which should not import features |
-| A schema change | `api/app/migrations.py` |
+| A schema change | The module's own `migrations`, or `api/app/migrations.py` |
 | A change to a screen | Also its guide in `api/app/help_docs/` |
 | A test | See [`tests/README.md`](../tests/README.md) and [`web/src/test/README.md`](../web/src/test/README.md) |
 

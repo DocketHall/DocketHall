@@ -88,6 +88,9 @@ class CivicModule:
     nav_groups: list[dict] = field(default_factory=list)
     # Switches inside the module. ``routes`` in one lists patterns of the addresses that it also turns off.
     features: list[dict] = field(default_factory=list)
+    # Changes to the module's own tables, numbered from "0001". They run in every city, whether or not it has the
+    # module, after those in migrations.py. Never change one that has been released: add another.
+    migrations: tuple[migrations.Migration, ...] = ()
     backup_tables: list[tuple[str, list[str], set[str], bool]] = field(default_factory=list)
     stored_pdfs: list[StoredPdfKind] = field(default_factory=list)
     payables: list[PayableKind] = field(default_factory=list)
@@ -268,6 +271,10 @@ def find_payable_kind(item_type: str) -> PayableKind | None:
 def permit_types_sold_by_modules(conn: Conn) -> set[int]:
     """Permit types that come with a purchase from another module, so residents cannot apply for them."""
     return {t for mod in _REGISTERED.values() if mod.sold_permit_types for t in mod.sold_permit_types(conn)}
+
+
+def module_migrations() -> list[migrations.Migration]:
+    return [migration for m in _REGISTERED.values() for migration in migrations.of_module(m.id, m.migrations)]
 
 
 def feature_routes() -> list[tuple[str, str, str]]:
