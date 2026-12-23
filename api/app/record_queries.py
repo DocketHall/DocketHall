@@ -35,6 +35,7 @@ _REQUEST_COLS = (
     "fee_estimate, response_notes, fulfillment_filename, fulfilled_at, created_at, updated_at"
 )
 _HAS_WORDS = "(doc_number ILIKE %s OR title ILIKE %s OR counterparty ILIKE %s OR tags ILIKE %s)"
+_NOT_EXPIRED = "(NOT auto_unpublish_on_expire OR expiration_date = '' OR expiration_date >= %s)"
 _EXPIRING = (
     "status IN ('active', 'pending') "
     "AND expiration_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' "
@@ -57,7 +58,7 @@ def public_records(
     """Records residents may see. One without a date of its own counts under the year it was added."""
     clauses: list[tuple[str, list]] = [
         ("is_public = TRUE", []),
-        ("(NOT auto_unpublish_on_expire OR expiration_date = '' OR expiration_date >= %s)", [today.isoformat()]),
+        (_NOT_EXPIRED, [today.isoformat()]),
     ]
     if category:
         clauses.append(("category = %s", [category]))
@@ -84,6 +85,22 @@ def staff_records(
     if words:
         clauses.append((_HAS_WORDS, [f"%{words}%"] * 4))
     return _records_where(conn, clauses, "updated_at DESC, id DESC", limit, offset)
+
+
+def newest_records_with(conn: Conn, terms: list[str], *, public_on: date | None, search_notes: bool, limit: int) -> list[Row]:
+    """The newest records with any of these words in them or in a file's name. With ``public_on``, those public that day."""
+    clauses: list[tuple[str, list]] = [("TRUE", [])]
+    if public_on:
+        clauses = [("is_public = TRUE", []), (_NOT_EXPIRED, [public_on.isoformat()])]
+    if terms:
+        columns = ["title", "tags", "doc_number", *(["notes"] if search_notes else [])]
+        has_term = " OR ".join([
+            *(f"{column} ILIKE %s" for column in columns),
+            "EXISTS (SELECT 1 FROM repository_files f WHERE f.document_id = repository_documents.id AND f.filename ILIKE %s)",
+        ])
+        likes = [f"%{term}%" for term in terms for _ in range(len(columns) + 1)]
+        clauses.append(("(" + " OR ".join([has_term] * len(terms)) + ")", likes))
+    return _records_where(conn, clauses, "id DESC", limit, 0)
 
 
 def count_expiring(conn: Conn, today: date) -> int:
@@ -197,7 +214,7 @@ def find_request(conn: Conn, req_id: int) -> Row | None:
 def find_request_by_number(conn: Conn, number: str) -> Row | None:
     """The request with this number, given in capitals."""
     return conn.execute(
-        "SELECT request_number, subject, department, status, due_date, fee_estimate, response_notes, "
+        "SELECT id, request_number, subject, department, status, due_date, fee_estimate, response_notes, "
         "fulfillment_object_key, fulfillment_filename, fulfilled_at, created_at "
         "FROM public_records_requests WHERE UPPER(request_number) = %s",
         (number,),

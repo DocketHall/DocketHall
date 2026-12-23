@@ -124,3 +124,46 @@ def test_a_deleted_request_takes_its_packet_with_it(admin_client, anon_client):
     assert ok(admin_client.delete(url)) == {"deleted": True, "id": number}
     assert stored() == before
     assert admin_client.delete(url).status_code == 404
+
+
+def search(*terms, internal=False):
+    from app.db import pool
+    from app.records.documents import search_records
+
+    with pool.connection() as conn:
+        return search_records(conn, list(terms), include_internal=internal)
+
+
+def test_the_assistant_searches_what_the_reader_may_see(admin_client):
+    make(admin_client, "Shown", is_public=True, notes="secret plan", tags="zebra")
+    make(admin_client, "Hidden", notes="zebra")
+    expired = make(admin_client, "Expired", is_public=True, auto_unpublish_on_expire=True, expiration_date="2020-01-01", doc_number="Zebra-1")
+    unreadable = make(admin_client, "Unreadable", is_public=True, auto_unpublish_on_expire=True, tags="zebra")
+    sql("UPDATE repository_documents SET expiration_date = 'when it ends' WHERE id = %s", unreadable)  # from an old import
+    ok(admin_client.post(f"/api/records/{expired}/files", files={"file": ("map.txt", b"text", "text/plain")}), 201)
+
+    def titles(*terms, internal=False):
+        return [r["title"] for r in search(*terms, internal=internal)]
+
+    assert titles("ZEBRA") == titles() == ["Shown"]
+    assert titles("zebra", internal=True) == titles(internal=True) == ["Unreadable", "Expired", "Hidden", "Shown"]
+    assert titles("secret") == titles("map") == []
+    assert titles("secret", "map", internal=True) == ["Expired", "Shown"]
+    assert search("zebra")[0]["notes"] == ""
+
+
+@pytest.mark.parametrize(("over", "public"), [
+    ({"is_public": True}, True),
+    ({}, False),
+    ({"is_public": True, "auto_unpublish_on_expire": True, "expiration_date": "2020-01-01"}, False),
+])
+def test_a_file_is_readable_while_its_record_is(admin_client, over, public):
+    from app.db import pool
+    from app.records.documents import readable_file
+
+    record = make(admin_client, "Lease", **over)
+    number = ok(admin_client.post(f"/api/records/{record}/files", files={"file": ("p.txt", b"text", "text/plain")}), 201)["files"][0]["id"]
+    with pool.connection() as conn:
+        assert readable_file(conn, number, include_internal=True)["filename"] == "p.txt"
+        assert (readable_file(conn, number, include_internal=False) is not None) == public
+        assert readable_file(conn, 99999999, include_internal=True) is None
