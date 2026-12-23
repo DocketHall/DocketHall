@@ -53,7 +53,7 @@ def _named_on_the_server(ids):
     for path in APP.rglob("*.py"):
         name = str(path.relative_to(APP))
         # The tools that belong to no module, such as recording a payment. The assistant is a module too, and may name itself.
-        if name in {"ai_assistant/billing_tools.py", "ai_assistant/shared_tools.py"}:
+        if name == "ai_assistant/shared_tools.py":
             continue
         if path.relative_to(APP).parts[0].removesuffix(".py") in NOT_SHARED:
             continue

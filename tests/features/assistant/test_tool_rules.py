@@ -180,8 +180,8 @@ class ToolRulesTests(unittest.TestCase):
 
         # update_bill: invalid amount_due and dispute_status
         for bad in ({"amount_due": "-10"}, {"dispute_status": "bogus_status"}):
-            with mock.patch.object(billing_tools, "pool") as fake_pool, mock.patch.object(
-                billing_tools, "is_module_enabled", return_value=True
+            with mock.patch.object(billing_tools, "pool") as fake_pool, mock.patch(
+                "app.registry.is_module_enabled", return_value=True
             ):
                 conn = fake_pool.connection.return_value.__enter__.return_value
                 conn.execute.return_value.fetchone.return_value = row(id=10, bill_type="citation")
@@ -504,7 +504,7 @@ class ToolRulesTests(unittest.TestCase):
         )
         self.assertFalse(out_email["ok"])
 
-        with patch.object(billing_tools, "pool") as fake_pool, patch.object(billing_tools, "is_module_enabled", return_value=True):
+        with patch.object(billing_tools, "pool") as fake_pool, patch("app.registry.is_module_enabled", return_value=True):
             conn = fake_pool.connection.return_value.__enter__.return_value
             conn.execute.return_value.fetchone.return_value = row(id=9, bill_type="utility")
             out_due, _ = act(
@@ -675,7 +675,7 @@ class ToolRulesTests(unittest.TestCase):
 
         with (
             patch.object(billing_tools, "pool") as fake_pool,
-            patch.object(billing_tools, "is_module_enabled", side_effect=lambda m: m == "citations"),
+            patch("app.registry.is_module_enabled", side_effect=lambda m: m == "citations"),
         ):
             conn = fake_pool.connection.return_value.__enter__.return_value
             conn.execute.return_value.fetchone.return_value = row(id=11, bill_type="utility")

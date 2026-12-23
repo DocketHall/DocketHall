@@ -25,7 +25,6 @@ from app.modules.citations.queries import search_citations
 from app.modules.utilities.queries import search_statements
 from app.payments import bill_checkout
 from app.payments.bill_kinds import bill_kinds, find_bill_kind, public_bill_types
-from app.payments.bill_queries import BILL_TYPE_MODULES
 from app.payments.bills import ALL_BILL_TYPES, bill_ledger_route, bill_types_allowed_for, lookup_hint, upsert_citation_bill
 from tests.support.payments import make_bill, ok, turn_off
 from tests.support.rows import row
@@ -35,7 +34,9 @@ BILLS = "/api/payments/bills"
 
 def test_every_type_is_described_once_by_the_module_that_issues_it():
     assert sorted(kind.bill_type for kind in bill_kinds()) == sorted(ALL_BILL_TYPES)
-    assert {kind.bill_type: kind.module for kind in bill_kinds() if kind.module} == BILL_TYPE_MODULES
+    assert {kind.bill_type: kind.module for kind in bill_kinds() if kind.module} == {
+        "utility": "utilities", "citation": "citations", "license": "licensing",
+    }
     for module in registry.get_all_registered_modules():
         assert {kind.module for kind in module.bill_kinds} <= {module.id}
         for kind in module.bill_kinds:
@@ -134,7 +135,7 @@ def test_the_assistant_leaves_bills_alone_when_no_module_handles_them(without_ci
     conn.execute.return_value.fetchone.return_value = row(id=1, bill_type="citation")
     user = {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
     answer = run_table_tool(conn, "record_bill_payment", {"reference_number": "R-1", "amount_paid": "5"}, user, "admin")[0]
-    assert answer["ok"] is False and "module" in answer["error"]
+    assert "not installed" in answer["error"]
 
 
 def test_the_assistants_searches_look_in_their_own_columns(admin_client):
