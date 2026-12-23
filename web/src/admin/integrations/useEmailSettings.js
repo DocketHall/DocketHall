@@ -16,8 +16,8 @@
  */
 
 import { useCallback, useState } from 'react';
-import { api } from '../api.js';
-import { confirmAction } from '../ConfirmDialog.jsx';
+import { api } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 
 export function useEmailSettings(showToast) {
   const [emailCfg, setEmailCfg] = useState(null);

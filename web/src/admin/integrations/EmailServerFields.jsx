@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import RequiredMark from '../RequiredMark.jsx';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import EmailPasswordField from './EmailPasswordField.jsx';
 
 export default function EmailServerFields({ email }) {

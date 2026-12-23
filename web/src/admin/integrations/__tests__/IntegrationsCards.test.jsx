@@ -18,7 +18,7 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { reply, stubFetch } from '../../test/fetch.js';
+import { reply, stubFetch } from '../../../test/fetch.js';
 import { PrintMailCard, StripePaymentsCard } from '../IntegrationsCards.jsx';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });

@@ -16,8 +16,8 @@
  */
 
 import React from 'react';
-import { formatDate } from '../api.js';
-import FormError from '../FormError.jsx';
+import { formatDate } from '../../core/api.js';
+import FormError from '../../core/FormError.jsx';
 import EmailActions from './EmailActions.jsx';
 import EmailServerFields from './EmailServerFields.jsx';
 

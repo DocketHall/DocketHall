@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import RequiredMark from '../RequiredMark.jsx';
+import RequiredMark from '../../core/RequiredMark.jsx';
 
 export default function ReturnAddressFields({ mail }) {
   const {

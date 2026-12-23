@@ -16,8 +16,8 @@
  */
 
 import React from 'react';
-import BusyButton from '../BusyButton.jsx';
-import FormError from '../FormError.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
 import MailVendorFields from './MailVendorFields.jsx';
 import ReturnAddressFields from './ReturnAddressFields.jsx';
 import SettingsLoadError from './SettingsLoadError.jsx';

@@ -16,11 +16,11 @@
  */
 
 import React, { useState } from 'react';
-import BusyButton from '../BusyButton.jsx';
-import { confirmAction } from '../ConfirmDialog.jsx';
-import FormError from '../FormError.jsx';
-import RequiredMark from '../RequiredMark.jsx';
-import { api } from '../api.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import FormError from '../../core/FormError.jsx';
+import RequiredMark from '../../core/RequiredMark.jsx';
+import { api } from '../../core/api.js';
 
 export function BulletinComposer({ topics, showToast }) {
   const [topic, setTopic] = useState('all');

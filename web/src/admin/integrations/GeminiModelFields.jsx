@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { formatMoney } from '../api.js';
+import { formatMoney } from '../../core/api.js';
 
 export default function GeminiModelFields({ gemini }) {
   const { geminiCfg, geminiModel, setGeminiModel, geminiDailyCap, setGeminiDailyCap } = gemini;

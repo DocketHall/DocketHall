@@ -16,8 +16,8 @@
  */
 
 import React from 'react';
-import BusyButton from '../BusyButton.jsx';
-import FormError from '../FormError.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
 import ExternalUrlsField from './ExternalUrlsField.jsx';
 import GeminiKeyFields from './GeminiKeyFields.jsx';
 import GeminiModelFields from './GeminiModelFields.jsx';

@@ -16,7 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../api.js';
+import { api } from '../../core/api.js';
 
 /** The saved Stripe settings and the form that changes them. */
 export function useStripeSettings(showToast) {

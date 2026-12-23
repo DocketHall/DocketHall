@@ -16,8 +16,8 @@
  */
 
 import React from 'react';
-import BusyButton from '../BusyButton.jsx';
-import FormError from '../FormError.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
 import O365Fields from './O365Fields.jsx';
 
 export default function O365Tab({ o365, reload }) {

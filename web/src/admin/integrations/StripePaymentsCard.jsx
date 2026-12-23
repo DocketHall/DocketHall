@@ -16,8 +16,8 @@
  */
 
 import React from 'react';
-import BusyButton from '../BusyButton.jsx';
-import FormError from '../FormError.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
 import SettingsLoadError from './SettingsLoadError.jsx';
 import StripeSecretFields from './StripeSecretFields.jsx';
 import { useStripeSettings } from './useStripeSettings.js';

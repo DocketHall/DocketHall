@@ -16,7 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../api.js';
+import { api } from '../../core/api.js';
 
 /**
  * Read the saved settings and hand each section's answer to its owner. The appliers must be stable.

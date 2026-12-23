@@ -4,6 +4,11 @@
       "count": 1
     }
   },
+  "src/admin/integrations/WebhooksTab.jsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
   "src/core/ActionGavel.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -69,11 +74,6 @@
     "complexity": {
       "count": 1
     },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/core/WebhooksTab.jsx": {
     "max-lines-per-function": {
       "count": 1
     }
