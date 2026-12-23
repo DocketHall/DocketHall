@@ -87,7 +87,7 @@ class FrontendTests(unittest.TestCase):
         src = _read("web/src/public/AuthModal.jsx")
         # Ensure URLSearchParams deletion of 'reset' happens inside the initialResetToken effect
         self.assertIn("sp.delete('reset')", src)
-        self.assertIn("history.replaceState", src)
+        self.assertIn("replaceUrl(", src)
 
     def test_theme_validates_hex_colors_before_set_property(self):
         src = _read("web/src/core/theme.js")
