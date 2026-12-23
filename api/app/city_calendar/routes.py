@@ -41,11 +41,11 @@ from ..field_errors import field_error
 from ..public_limits import enforce_visitor_limit
 from ..rate_limit import check_public_confirm_email_rate_limit
 from ..registry import is_feature_enabled, is_public_card_enabled, require_public_card_enabled
-from ..reserve_links import facility_path
 from ..mail import get_app_base_url, send_direct_email, send_notification_email
 from ..mail_server import get_smtp_config
 from .events import delete_event, insert_event, update_event
 from . import rentals
+from .rental_links import facility_path
 from .programs import PROGRAM_SCHEMA, router as _programs_router
 from ..locks import AdvisoryLock
 from ..paging import cut_page

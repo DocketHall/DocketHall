@@ -24,8 +24,8 @@ from ..auth.roles import has_permission
 from ..money import parse_fee_cents
 from ..payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_owner
 from ..registry import is_feature_enabled, is_module_enabled, is_public_card_enabled
-from ..reserve_links import registration_page, reservation_page
 from ..rows import Conn, Row
+from .rental_links import registration_page, reservation_page
 
 
 def _mark_reservation_paid(conn: Conn, item_id: int, _session_id: str, paid_amount_cents: int | None) -> int | None:

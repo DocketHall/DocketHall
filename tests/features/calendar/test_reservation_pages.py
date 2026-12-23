@@ -22,7 +22,8 @@ import uuid
 import pytest
 
 from app.modules.spots.links import default_link_name
-from app.reserve_links import facility_path, is_link_name, program_path
+from app.city_calendar.rental_links import facility_path, program_path
+from app.reserve_links import is_link_name
 from tests.support.payments import sql
 
 
