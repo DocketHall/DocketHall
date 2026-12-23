@@ -23,7 +23,7 @@ from unittest import mock
 
 import pytest
 
-from tests.support.assistant import command
+from tests.support.assistant import command, streamed
 from app import ai_assistant
 from app.db import pool
 
@@ -181,20 +181,17 @@ def test_public_ai_endpoint_refuses_injection_and_does_not_leak_internal_notes(a
     )
 
     # Verify public ask endpoint refuses cleanly when AI is not configured or returns grounded reply with mocked Gemini
-    with mock.patch.object(ai_assistant, "_load_gemini_config", return_value=("fake-key", "gemini-2.5-flash", 5.0)), \
-         mock.patch.object(
-             ai_assistant,
-             "_call_gemini",
-             return_value={
-                 "candidates": [{
-                     "content": {
-                         "parts": [{
-                             "text": "I searched Oakridge City Code and the permit fee schedule, and there is no permit or fee listed for a backyard heliport."
-                         }]
-                     }
+    answer = {
+         "candidates": [{
+             "content": {
+                 "parts": [{
+                     "text": "I searched Oakridge City Code and the permit fee schedule, and there is no permit or fee listed for a backyard heliport."
                  }]
-             },
-         ):
+             }
+         }]
+     }
+    with mock.patch.object(ai_assistant, "_load_gemini_config", return_value=("fake-key", "gemini-2.5-flash", 5.0)), \
+         mock.patch.object(ai_assistant, "_stream_gemini_or_meta", streamed(lambda *_: answer)):
         res = command(anon_client,
             "/api/ai/public/command/stream",
             json={"prompt": "What is the permit fee for a backyard heliport?"},
