@@ -55,5 +55,6 @@ def test_an_older_database_gains_the_token_column_at_startup(anon_client):
     sql("ALTER TABLE complaints DROP COLUMN upload_token_hash")
     sql("DELETE FROM schema_migrations WHERE version = %s", BASELINE_VERSION)
     bootstrap()
+    sql("ALTER TABLE complaints DROP COLUMN citation_amount")  # a later migration removed what this SQL adds again
     complaint = file_complaint(anon_client)
     ok(attach(anon_client, complaint, upload_token=complaint["upload_token"]))
