@@ -52,13 +52,23 @@ def get_staff_user(request: Request) -> dict:
     return user
 
 
+def get_agenda_viewer_user(request: Request) -> dict:
+    """Require someone who may open finalized agendas in the workspace."""
+    user = current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if not (_is_agenda_staff(user) or has_permission(user, "agendas.view")):
+        raise HTTPException(status_code=403, detail="Permission to view agendas required")
+    return user
+
+
 def get_council_or_staff_user(request: Request) -> dict:
-    """Require an authenticated council member, staff member, or admin."""
+    """Require someone who may propose agenda items, or agenda staff."""
     user = current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
     if not (_is_agenda_staff(user) or has_permission(user, "agendas.submit")):
-        raise HTTPException(status_code=403, detail="Council or staff access required")
+        raise HTTPException(status_code=403, detail="Permission to propose agenda items required")
     return user
 
 

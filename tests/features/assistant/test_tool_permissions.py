@@ -35,7 +35,8 @@ RULES = [
      "create_agenda add_agenda_item update_agenda_item add_agenda_item_attachment create_todo finalize_agenda list_backlog_todos "
      "delete_agenda_item merge_agenda_items update_todo assign_todo_to_agenda decide_council_submission"),
     ([("agendas", ["agendas.manage", "agendas.submit"])],
-     "list_agendas get_agenda_details list_council_submissions propose_agenda_item update_council_submission"),
+     "list_council_submissions propose_agenda_item update_council_submission"),
+    ([("agendas", ["agendas.manage", "agendas.view"])], "list_agendas get_agenda_details"),
     ([("agendas", EVERYONE)], "search_agendas"),
     ([AGENDAS, RECORDS], "archive_item_to_records"),
     ([PERMITS, AGENDAS], "push_permit_to_agenda"),

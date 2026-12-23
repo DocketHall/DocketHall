@@ -572,13 +572,15 @@ GET /api/utilities/tax-certification.pdf
 POST /api/utilities/tax-certification/certify
 
 [any of: agendas.manage, agendas.submit]
-GET /api/agendas/council
 GET /api/agendas/council/submissions
 POST /api/agendas/council/submissions
 DELETE /api/agendas/council/submissions/{sub_id}
 PATCH /api/agendas/council/submissions/{sub_id}
 POST /api/agendas/council/submissions/{sub_id}/documents
 GET /api/agendas/council/targets
+
+[any of: agendas.manage, agendas.submit, agendas.view]
+GET /api/agendas/council
 GET /api/agendas/{agenda_id}/minutes.pdf
 GET /api/agendas/{agenda_id}/minutes.pdf/compliance
 GET /api/agendas/{agenda_id}/packet.pdf
@@ -683,6 +685,7 @@ PUT /api/payments/admin/stripe +password
 GET /api/system/updates +self-hosted
 POST /api/system/upgrade +password +self-hosted
 GET /api/users
+GET /api/users/positions
 POST /api/users +password
 DELETE /api/users/{user_id} +password
 PATCH /api/users/{user_id} +password

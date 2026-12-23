@@ -194,7 +194,7 @@ def list_public_finalized_agendas():
 
 
 @router.get("/council")
-def list_council_finalized_agendas(_: dict = Depends(get_council_or_staff_user)):
+def list_council_finalized_agendas(_: dict = Depends(get_agenda_viewer_user)):
     """List finalized council agendas (agenda-only access for council members)."""
     return _query_finalized_agendas()
 

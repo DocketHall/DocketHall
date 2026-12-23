@@ -54,6 +54,7 @@ AUTH_DEP_NAMES = {
     "require_recent_reauth",
     "require_permission",
     "get_staff_user",
+    "get_agenda_viewer_user",
     "get_council_or_staff_user",
     "_require_ai_user",
     "_require_authenticated",

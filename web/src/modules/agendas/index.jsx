@@ -62,7 +62,7 @@ const agendasModule = {
     },
     {
       match: (hash) => (hash === 'finalized-agendas' ? {} : null),
-      permission: 'agendas.submit',
+      permission: 'agendas.view',
       component: FinalizedAgendasPage,
     },
     {

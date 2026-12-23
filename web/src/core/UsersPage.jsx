@@ -46,12 +46,32 @@ const MODULE_LABELS = {
   codification: 'City Code & Rules',
 };
 
+// The fields a position fills in, and the value of the list when an administrator fills them in by hand.
+const CUSTOM = 'custom';
+const NO_PERMISSIONS = []; // one array, so effects that depend on the catalog do not rerun
+
+/** What an account of this type, with these extra permissions, can do, in the catalog's words. */
+function AccessSummary({ role, extra, typePermissions, catalog }) {
+  const held = new Set([...(typePermissions[role] || []), ...extra]);
+  if (held.has('agendas.submit')) held.add('agendas.view');
+  const can = catalog.filter(p => held.has(p.key));
+  if (!typePermissions[role] || can.length === 0) return null;
+  return (
+    <div style={{ fontSize: '.86rem', margin: '.5rem 0' }} aria-live="polite">
+      <strong>This person will be able to:</strong>
+      <ul style={{ margin: '.25rem 0 0', paddingLeft: '1.2rem' }}>
+        {can.map(p => <li key={p.key}>{p.label}</li>)}
+      </ul>
+    </div>
+  );
+}
+
 function moduleTitle(modId) {
   if (MODULE_LABELS[modId]) return MODULE_LABELS[modId];
   return (modId || 'Other').replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
-export default function UsersPage({ me, permissionsCatalog = [], initialTab = '' }) {
+export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, initialTab = '' }) {
   const [tab, setTab] = useUrlTab('users', USERS_TABS, 'directory', initialTab);
   usePageTitle({ directory: 'Users Directory', add: 'Add User', security: 'Two-Factor Sign-In' }[tab]);
   const [users, setUsers] = useState([]);
@@ -62,6 +82,12 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
   const [title, setTitle] = useState('');
   const [role, setRole] = useState('council_member');
   const [newPerms, setNewPerms] = useState([]);
+  const [positions, setPositions] = useState([]);
+  const [typePermissions, setTypePermissions] = useState({});
+  const [position, setPosition] = useState('');
+  const [customOpen, setCustomOpen] = useState(false);
+  const [grantsRole, setGrantsRole] = useState('');
+  const [grantsPosition, setGrantsPosition] = useState(CUSTOM);
   const [loaded, setLoaded] = useState(false);
   const [err, setErr] = useState(null);
   const [pwBanner, setPwBanner] = useState(null);
@@ -118,6 +144,27 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
     loadUsers().catch(() => {});
   }, [loadUsers]);
 
+  // Modules can be turned on or off while this page is open, which changes what a position grants.
+  useEffect(() => {
+    api('/api/users/positions')
+      .then((data) => {
+        setPositions(Array.isArray(data?.positions) ? data.positions : []);
+        setTypePermissions(data?.type_permissions || {});
+      })
+      .catch(() => setCustomOpen(true)); // the fields can still be filled in by hand
+  }, [permissionsCatalog]);
+
+  const choosePosition = (key) => {
+    setPosition(key);
+    const chosen = positions.find(p => p.key === key);
+    if (!chosen) {
+      setCustomOpen(true);
+      return;
+    }
+    setRole(chosen.role);
+    setNewPerms(chosen.permissions);
+  };
+
   useEffect(() => {
     const onAiAction = () => loadUsers().catch(() => {});
     window.addEventListener('dockethall:ai-action', onAiAction);
@@ -125,6 +172,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
   }, [loadUsers]);
 
   const toggleNewPerm = (key) => {
+    setPosition(CUSTOM);
     setNewPerms(prev => (prev.includes(key) ? prev.filter(p => p !== key) : [...prev, key]));
   };
 
@@ -149,6 +197,8 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
       setTitle('');
       setRole('council_member');
       setNewPerms([]);
+      setPosition('');
+      setCustomOpen(false);
       setPwBanner({ username: created.username, password: created.generated_password });
       setCopied(false);
       setTab('directory');
@@ -161,10 +211,20 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
   const openGrantsModal = (u) => {
     setGrantsError(null);
     setGrantsUser(u);
+    setGrantsRole(u.role);
+    setGrantsPosition(CUSTOM);
     setGrantsDraft(Array.isArray(u.permissions) ? [...u.permissions] : []);
   };
 
+  const chooseGrantsPosition = (key) => {
+    setGrantsPosition(key);
+    const chosen = positions.find(p => p.key === key);
+    setGrantsRole(chosen ? chosen.role : grantsUser.role);
+    setGrantsDraft(chosen ? chosen.permissions : [...(grantsUser.permissions || [])]);
+  };
+
   const toggleDraftPerm = (key) => {
+    setGrantsPosition(CUSTOM);
     setGrantsDraft(prev => (prev.includes(key) ? prev.filter(p => p !== key) : [...prev, key]));
   };
 
@@ -175,11 +235,14 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
     try {
       await api(`/api/users/${grantsUser.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ permissions: grantsDraft }),
+        body: JSON.stringify({
+          permissions: grantsDraft,
+          ...(grantsRole !== grantsUser.role ? { role: grantsRole } : {}),
+        }),
       });
       setGrantsUser(null);
       await loadUsers();
-      showToast('Module grants updated.', 'success');
+      showToast('Access updated.', 'success');
     } catch (error) {
       setGrantsError(error);
     } finally {
@@ -256,7 +319,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
       {tab === 'add' && (
       <div className="card">
         <h2>Add User</h2>
-        <form onSubmit={handleCreate} className="row">
+        <form id="add-user-form" onSubmit={handleCreate} className="row">
           <FormError error={err} fields={{ email: 'new-email', first_name: 'new-first-name', last_name: 'new-last-name', title: 'new-title', role: 'new-role' }} />
           <div className="field">
             <label htmlFor="new-email">Email<RequiredMark /></label>
@@ -299,9 +362,25 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
               onChange={(e) => setTitle(e.target.value)}
             />
           </div>
-          <div className="field">
+          {positions.length > 0 && (
+            <div className="field">
+              <label htmlFor="new-position">Position<RequiredMark /></label>
+              <select id="new-position" required value={position} onChange={(e) => choosePosition(e.target.value)}>
+                <option value="" disabled>Choose their job…</option>
+                {positions.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+                <option value={CUSTOM}>Custom</option>
+              </select>
+            </div>
+          )}
+        </form>
+        {position && position !== CUSTOM && (
+          <AccessSummary role={role} extra={newPerms} typePermissions={typePermissions} catalog={permissionsCatalog} />
+        )}
+        <details open={customOpen} onToggle={(e) => setCustomOpen(e.currentTarget.open)} style={{ marginTop: '.75rem' }}>
+          <summary>Customize</summary>
+          <div className="field" style={{ marginTop: '.6rem' }}>
             <label htmlFor="new-role">User Type</label>
-            <select id="new-role" value={role} onChange={(e) => setRole(e.target.value)}>
+            <select id="new-role" value={role} onChange={(e) => { setPosition(CUSTOM); setRole(e.target.value); }}>
               <option value="council_member">Council Member</option>
               <option value="admin_staff">Administrative Staff</option>
               <option value="non_admin_staff">Non-Administrative Staff</option>
@@ -309,8 +388,6 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
               <option value="read_only">Read-Only</option>
             </select>
           </div>
-          <button type="submit" className="btn primary">Create User</button>
-        </form>
         {groupedPerms.length > 0 && (
           <div style={{ marginTop: '.95rem' }}>
             <div style={{ fontSize: '.86rem', fontWeight: 600, color: '#334e68', marginBottom: '.45rem' }}>
@@ -340,6 +417,8 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
             </div>
           </div>
         )}
+        </details>
+        <button type="submit" form="add-user-form" className="btn primary" style={{ marginTop: '.95rem' }}>Create User</button>
       </div>
       )}
 
@@ -642,6 +721,21 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
               Select any additional module permissions to grant beyond this user&apos;s default role preset.
             </p>
             <FormError error={grantsError} />
+            {positions.length > 0 && (
+              <div className="field" style={{ marginBottom: '.75rem' }}>
+                <label htmlFor="grants-position">Position</label>
+                <select id="grants-position" value={grantsPosition} onChange={(e) => chooseGrantsPosition(e.target.value)}>
+                  <option value={CUSTOM}>Custom</option>
+                  {positions.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
+                </select>
+              </div>
+            )}
+            {grantsRole !== grantsUser.role && (
+              <p role="status" style={{ fontSize: '.86rem' }}>
+                Saving changes the user type from {ROLE_LABELS[grantsUser.role] || grantsUser.role} to {ROLE_LABELS[grantsRole] || grantsRole}.
+              </p>
+            )}
+            <AccessSummary role={grantsRole} extra={grantsDraft} typePermissions={typePermissions} catalog={permissionsCatalog} />
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))', gap: '.75rem' }}>
               {groupedPerms.map(grp => (
                 <div key={grp.id} style={{ border: '1px solid #e2e8f0', borderRadius: '6px', padding: '.65rem .8rem', background: '#f8fafc' }}>
@@ -669,7 +763,7 @@ export default function UsersPage({ me, permissionsCatalog = [], initialTab = ''
                 type="button"
                 className="btn sm"
                 busy={savingGrants || grantsDraft.length === 0}
-                onClick={() => setGrantsDraft([])}
+                onClick={() => { setGrantsPosition(CUSTOM); setGrantsDraft([]); }}
               >
                 Clear Extra Grants ({grantsDraft.length})
               </BusyButton>
