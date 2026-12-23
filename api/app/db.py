@@ -213,6 +213,9 @@ class _TenantAwarePool:
                         with suppress(Exception):
                             conn.close()
 
+    def get_stats(self) -> dict[str, int]:
+        return _raw_pool.get_stats()
+
     def open(self, *args, **kwargs):
         return _raw_pool.open(*args, **kwargs)
 

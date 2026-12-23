@@ -70,7 +70,7 @@ def _is_public_ip(ip_str: str) -> bool:
         ip = ipaddress.ip_address(ip_str)
     except ValueError:
         return False
-    if getattr(ip, "ipv4_mapped", None):
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
         ip = ip.ipv4_mapped
     if isinstance(ip, ipaddress.IPv6Address):
         if ip in _NAT64_WELL_KNOWN or ip in _NAT64_LOCAL:
@@ -130,7 +130,7 @@ def resolve_public_url(  # noqa: C901, PLR0912
             if not infos:
                 raise ValueError(f"Could not resolve hostname '{host}'") from exc
             for info in infos:
-                addr = info[4][0]
+                addr = str(info[4][0])
                 if not _is_public_ip(addr):
                     raise ValueError(f"Hostname '{host}' resolves to non-public IP {addr}") from exc
                 if pinned_ip is None:
@@ -206,6 +206,8 @@ def _build_pinned_opener(
     """Build an opener whose HTTP/HTTPS sockets connect strictly to validated pinned IPs."""
 
     class _PinnedHTTP(http.client.HTTPConnection):
+        source_address: tuple[str, int] | None  # set by HTTPConnection; missing from its type stubs
+
         def connect(self):
             target = pinned_ips.get((self.host or "").lower())
             if not target:
@@ -213,6 +215,8 @@ def _build_pinned_opener(
             self.sock = socket.create_connection((target, self.port), self.timeout, self.source_address)
 
     class _PinnedHTTPS(http.client.HTTPSConnection):
+        source_address: tuple[str, int] | None  # set by HTTPConnection; missing from its type stubs
+
         def connect(self):
             target = pinned_ips.get((self.host or "").lower())
             if not target:

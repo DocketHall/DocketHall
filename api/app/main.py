@@ -174,7 +174,8 @@ def health():
 
 @app.get("/api/ready", response_model=ReadyOut, response_model_exclude_unset=True)
 def readiness(request: Request):
-    peer = request.client.host if getattr(request, "client", None) and request.client.host else ""
+    client = getattr(request, "client", None)
+    peer = client.host if client and client.host else ""
     xff = (request.headers.get("x-forwarded-for") or "").strip()
     is_local_probe = peer in ("127.0.0.1", "::1", "testclient") and not xff
     show_checks = is_local_probe

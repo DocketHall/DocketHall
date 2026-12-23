@@ -35,7 +35,7 @@ def _placed(value: Any) -> tuple[sql.Composable, list]:
 
 
 def _columns(returning: str) -> sql.Composable:
-    return sql.SQL(returning)  # type: ignore[arg-type]  # fixed column lists from the query modules
+    return sql.SQL(returning)  # fixed column lists from the query modules
 
 
 def insert_row(conn, table: str, values: dict, returning: str = "id"):

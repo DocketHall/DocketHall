@@ -57,7 +57,7 @@ def _resolve_smtp_target(raw_host: str, *, resolve_dns: bool = True) -> tuple[st
 
     def _check_ip(addr_str: str) -> str:
         ip = ipaddress.ip_address(addr_str)
-        if getattr(ip, "ipv4_mapped", None) is not None:
+        if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
             ip = ip.ipv4_mapped
         if allow_private:
             if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified:
@@ -97,7 +97,7 @@ def _resolve_smtp_target(raw_host: str, *, resolve_dns: bool = True) -> tuple[st
     for info in infos:
         sockaddr = info[4]
         if sockaddr:
-            checked = _check_ip(sockaddr[0])
+            checked = _check_ip(str(sockaddr[0]))
             if pinned_ip is None:
                 pinned_ip = checked
     if pinned_ip is None:
@@ -123,6 +123,8 @@ class _PinnedSMTP(smtplib.SMTP):
 
 class _PinnedSMTP_SSL(smtplib.SMTP_SSL):
     """SMTP_SSL client that connects directly to a pre-validated IP while preserving TLS SNI/hostname."""
+
+    _host: str  # set by SMTP_SSL; missing from its type stubs
 
     def __init__(self, host: str, port: int, pinned_ip: str, timeout: float = 15, context=None):
         self._pinned_ip = pinned_ip

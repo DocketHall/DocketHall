@@ -523,11 +523,11 @@ def _check_poll_voter(conn, form_id: int, allow_anonymous: bool, user: dict | No
     uid = db_user_id(user)
     email = (user.get("email") or "").strip().lower() if (user and user.get("email_verified")) else ""
     if not allow_anonymous:
-        if not uid:
+        if not user or not uid:
             raise HTTPException(status_code=401, detail="Sign in to vote in this poll")
         if user.get("role") == "applicant" and not email and _mail_is_configured(conn):
             raise HTTPException(status_code=403, detail="Verify your email address under My Account before voting in this poll")
-    if not uid or is_demo_mode():
+    if not user or not uid or is_demo_mode():
         return "", ""
     user_key = _voter_key(form_id, "user", str(uid))
     email_key = _voter_key(form_id, "email", email)
@@ -753,7 +753,7 @@ def update_form(form_id: int, body: FormPatch, user: dict = Depends(require_perm
             "sort_order": body.sort_order,
             "forward_emails": body.forward_emails.strip() if body.forward_emails is not None else None,
         }
-        changes = {name: value for name, value in sent.items() if value is not None}
+        changes: dict[str, object] = {name: value for name, value in sent.items() if value is not None}
         if clear_closes:
             changes["closes_at"] = None
         row = form_queries.update_form(conn, {"id": form_id}, changes, _FORM_COLS)

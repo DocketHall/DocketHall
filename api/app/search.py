@@ -534,7 +534,7 @@ def _build_performance_metrics() -> dict:  # noqa: C901
     complaints_by_cat: list[dict] = []
     permits_by_type: list[dict] = []
     foia_by_dept: list[dict] = []
-    foia_summary = {
+    foia_summary: dict[str, float | None] = {
         "total_requests": 0,
         "fulfilled_count": 0,
         "on_time_count": 0,
