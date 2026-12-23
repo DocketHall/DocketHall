@@ -158,6 +158,7 @@ PERMITS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 MODULE = CivicModule(
     id="permits",
     position=20,
+    public_cards=("permits",),
     name="City Permitting",
     description="Online permit catalog, applications, document uploads, field inspections, and staff review.",
     routers=[permits.router],
@@ -170,8 +171,8 @@ MODULE = CivicModule(
     features=[
         {"key": "inspections", "label": "Permit Inspections", "description": "Schedule and record building/site inspections on permits and generate Certificates of Occupancy.", "default": True},
         {"key": "field_inspector", "label": "Field Inspector Mode", "description": "Mobile-friendly daily inspection queue and checklist interface for field inspectors.", "default": True},
-        {"key": "property_360", "label": "Property & Parcel Profile", "description": "Unified parcel lookup linking permits, complaints, and inspections.", "default": True},
-        {"key": "reports", "label": "Reports & Revenue Analytics", "description": "Permit volume, fee revenue, and turnaround reporting.", "default": True},
+        {"key": "property_360", "label": "Property & Parcel Profile", "description": "Unified parcel lookup linking permits, complaints, and inspections.", "default": True, "routes": [r"^/api/permits/parcels/profile$"]},
+        {"key": "reports", "label": "Reports & Revenue Analytics", "description": "Permit volume, fee revenue, and turnaround reporting.", "default": True, "routes": [r"^/api/permits/reports(/|$)"]},
     ],
     nav_groups=[
         {

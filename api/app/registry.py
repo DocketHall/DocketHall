@@ -14,8 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Pluggable module registry for DocketHall."""
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 import logging
+import re
 from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -31,10 +32,11 @@ from .auth.config import is_demo_mode, require_not_demo_mode
 from .db import pool
 from .module_queries import save_module
 from .locks import AdvisoryLock
-from . import migrations
+from . import migrations, rate_limit
 from .registry_models import ModulesOut, PublicModulesOut
+from .module_parts import AccountItem, AssistantTool, PublicPage, StoredFiles
 from .payable import PayableKind
-from .rows import Conn
+from .rows import Conn, Cursor
 from .site_settings.queries import hidden_home_cards, hide_reservations_card_with_calendar
 
 logger = logging.getLogger(__name__)
@@ -84,12 +86,33 @@ class CivicModule:
     bootstrap: Callable[[], None] = lambda: None
     permissions: list[dict] = field(default_factory=list)
     nav_groups: list[dict] = field(default_factory=list)
+    # Switches inside the module. ``routes`` in one lists patterns of the addresses that it also turns off.
     features: list[dict] = field(default_factory=list)
     backup_tables: list[tuple[str, list[str], set[str], bool]] = field(default_factory=list)
     stored_pdfs: list[StoredPdfKind] = field(default_factory=list)
     payables: list[PayableKind] = field(default_factory=list)
     # The permit types that residents can only get by buying something from this module.
     sold_permit_types: Callable[[Conn], set[int]] | None = None
+    # Sections of the home page, by the name in the hidden-cards setting, that close with the module.
+    public_cards: tuple[str, ...] = ()
+    public_page: PublicPage | None = None
+    # Public search: given a connection and an ILIKE pattern, results in the shape search.py builds.
+    search: Callable[[Conn, str], list[dict]] | None = None
+    # My Account: the signed-in person's own things. Match by email only if ``user["email_verified"]``.
+    account_items: Callable[[Conn, dict], list[AccountItem]] | None = None
+    # The bell: what waits for this person, as notifications.py builds it. Each key starts with the module's id and "-".
+    action_items: Callable[[Cursor, dict], list[dict]] | None = None
+    # Whether staff can choose who is told of the module's events, which are named ``<module id>_<event>``.
+    has_alerts: bool = False
+    # Run once a day, or every minute, in each city that has the module on. Skipped in a demo. Name to function.
+    daily_jobs: dict[str, Callable[[], None]] = field(default_factory=dict)
+    minute_jobs: dict[str, Callable[[], None]] = field(default_factory=dict)
+    stored_files: list[StoredFiles] = field(default_factory=list)
+    # (method, address prefix, requests, seconds) for each visitor.
+    rate_limits: list[tuple[str, str, int, int]] = field(default_factory=list)
+    # (address pattern, bytes) for uploads that need no account, allowing for the form around the file.
+    public_uploads: list[tuple[str, int]] = field(default_factory=list)
+    assistant_tools: list[AssistantTool] = field(default_factory=list)
 
 
 _REGISTERED: dict[str, CivicModule] = {}
@@ -142,6 +165,7 @@ ALTER TABLE core_modules ADD COLUMN IF NOT EXISTS features JSONB NOT NULL DEFAUL
 
 def register_module(mod: CivicModule) -> None:
     _REGISTERED[mod.id] = mod
+    rate_limit.add_rules(mod.rate_limits)
 
 
 def _default_enabled_set() -> set[str]:
@@ -246,6 +270,23 @@ def permit_types_sold_by_modules(conn: Conn) -> set[int]:
     return {t for mod in _REGISTERED.values() if mod.sold_permit_types for t in mod.sold_permit_types(conn)}
 
 
+def feature_routes() -> list[tuple[str, str, str]]:
+    """(module, feature, pattern) for the addresses each feature switch turns off."""
+    return [(m.id, f["key"], pattern) for m in _REGISTERED.values() for f in m.features for pattern in f.get("routes", ())]
+
+
+def public_upload_limit(path: str) -> int | None:
+    """The size allowed for an upload without an account at this address, or None if there is none."""
+    return next(
+        (size for m in _REGISTERED.values() for pattern, size in m.public_uploads if re.match(pattern, path)), None
+    )
+
+
+def find_assistant_tool(name: str) -> tuple[str, AssistantTool] | None:
+    """A module's assistant tool, with the module it belongs to."""
+    return next(((m.id, tool) for m in _REGISTERED.values() for tool in m.assistant_tools if tool.name == name), None)
+
+
 def get_enabled_modules() -> list[CivicModule]:
     enabled_ids = set(get_enabled_module_ids())
     return [m for mid, m in _REGISTERED.items() if mid in enabled_ids]
@@ -275,33 +316,17 @@ def get_hidden_home_cards() -> set[str]:
         raise HTTPException(status_code=503, detail="Service temporarily unavailable") from exc
 
 
-_PUBLIC_CARD_MODULES: dict[str, str] = {
-    "agendas": "agendas",
-    "permits": "permits",
-    "codification": "codification",
-    "records": "records",
-    "complaints": "complaints",
-    "calendar": "calendar",
-    "reservations": "reservations",
-    "utilities": "utilities",
-    "citations": "citations",
-    "licensing": "licensing",
-    "blog": "communications",
-    "notices": "communications",
-    "pages": "communications",
-    "forms": "communications",
-    "directory": "communications",
-    "gallery": "gallery",
-    "bids": "communications",
-    "jobs": "communications",
-    "resources": "communications",
-}
+def public_card_modules() -> dict[str, str]:
+    """Which module each section of the public home page belongs to."""
+    return {
+        card: m.id for m in _REGISTERED.values() for card in (*m.public_cards, *((m.id,) if m.public_page else ()))
+    }
 
 
 def is_public_card_enabled(card_id: str) -> bool:
     key = card_id.strip().lower()
-    mod_id = _PUBLIC_CARD_MODULES.get(key)
-    if mod_id and mod_id in _REGISTERED and not is_module_enabled(mod_id):
+    mod_id = public_card_modules().get(key)
+    if mod_id and not is_module_enabled(mod_id):
         return False
     return key not in get_hidden_home_cards()
 
@@ -391,6 +416,9 @@ def list_public_modules():
     return {
         "enabled": enabled_ids,
         "features": {mid: all_feats.get(mid, {}) for mid in enabled_ids},
+        "pages": [
+            {"id": mid, **asdict(page)} for mid in enabled_ids if (page := _REGISTERED[mid].public_page) is not None
+        ],
     }
 
 

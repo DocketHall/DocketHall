@@ -29,7 +29,7 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 from .env import settings as env_settings
 from .auth import sessions as auth_sessions
-from . import rate_limit, tenancy
+from . import rate_limit, registry, tenancy
 from .rate_limit import client_rate_key
 
 logger = logging.getLogger(__name__)
@@ -111,7 +111,9 @@ class BodyGuardMiddleware:
 
         request = Request(scope)
         path = scope["path"]
-        public_limit = next((size for pattern, size in _PUBLIC_UPLOADS if pattern.match(path)), None)
+        public_limit = next(
+            (size for pattern, size in _PUBLIC_UPLOADS if pattern.match(path)), None
+        ) or registry.public_upload_limit(path)
         limit = public_limit or ANONYMOUS_BODY_BYTES
         client = f"ip:{client_rate_key(rate_limit.get_client_ip(request))}"
         checked_user = False

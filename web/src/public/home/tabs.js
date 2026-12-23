@@ -96,6 +96,18 @@ const TAB_DEFS = [
   },
 ];
 
+// A page that is not in this list is supplied by a module and lives under /services/.
+const OWN_ADDRESSES = new Set([
+  ...TAB_DEFS.map((t) => t.id), 'overview', 'pay', 'utilities', 'citations', 'transparency', 'assistant', 'help',
+]);
+
+/** The address of a public page, or of one thing on it. */
+export function publicPath(tabId, slug = '') {
+  if (tabId === 'overview') return '/';
+  const base = OWN_ADDRESSES.has(tabId) ? `/${tabId}` : `/services/${tabId}`;
+  return slug ? `${base}/${encodeURIComponent(slug)}` : base;
+}
+
 export function isPublicTabAllowed(tabId, enabledList, publicFeatures = {}) {
   if (!tabId) return false;
   if (['pay', 'utilities', 'citations', 'transparency', 'assistant', 'help'].includes(tabId)) return true;
@@ -150,7 +162,7 @@ function safeDecodeURIComponent(raw) {
 }
 
 export function parsePublicLocation(pathname, rawHash) {
-  const pathClean = (pathname || '/').replace(/^\/+|\/+$/g, '');
+  const pathClean = (pathname || '/').replace(/^\/+|\/+$/g, '').replace(/^services\//, '');
   if (pathClean && pathClean !== 'index.html') {
     const slashIdx = pathClean.indexOf('/');
     if (slashIdx === -1) return { tab: pathClean, slug: '', fromHash: false };
@@ -171,7 +183,7 @@ export function parsePublicLocation(pathname, rawHash) {
   };
 }
 
-export const SERVICE_CATEGORY_MAP = {
+const SERVICE_CATEGORY_MAP = {
   permits: 'services',
   calendar: 'services',
   reserve: 'services',
@@ -191,6 +203,9 @@ export const SERVICE_CATEGORY_MAP = {
   gallery: 'city_info',
   pages: 'city_info',
 };
+
+/** The filter that shows a card. */
+export const categoryOf = (tile) => tile.category || SERVICE_CATEGORY_MAP[tile.id];
 
 export const SERVICE_CATEGORIES = [
   { id: 'city_info', label: 'City Info' },
@@ -244,9 +259,12 @@ function addOptionalTiles(out, enabledModules, publicFeatures, hiddenCards) {
 }
 
 /** The service cards the city has switched on and not hidden. */
-export function buildVisibleTabs(enabledModules, publicFeatures, hiddenCards, switches) {
+export function buildVisibleTabs(enabledModules, publicFeatures, hiddenCards, switches, modulePages = []) {
   if (!enabledModules) return [];
   const out = moduleTiles(enabledModules, publicFeatures, hiddenCards, switches);
+  out.push(...modulePages
+    .filter((page) => !hiddenCards.has(page.id))
+    .map(({ id, label, description, action_label: action, category }) => ({ id, label, description, category, icon: 'modules', actionLabel: `${action} →` })));
   addOptionalTiles(out, enabledModules, publicFeatures, hiddenCards);
   return out;
 }

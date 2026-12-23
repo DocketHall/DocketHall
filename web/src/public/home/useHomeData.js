@@ -23,7 +23,7 @@ import { safeAppRedirectPath } from '../../core/safeUrl.js';
 import { onLocationChange, replaceUrl } from '../../core/router.js';
 import { publicData, publicRequest } from '../../core/publicRequest.js';
 import { RESERVATIONS_OFF } from '../../core/features.js';
-import { cardOf, isPublicTabAllowed, parsePublicLocation } from './tabs.js';
+import { cardOf, isPublicTabAllowed, parsePublicLocation, publicPath } from './tabs.js';
 
 function loadMe(params, setMe) {
   publicData('/api/me', null, { credentials: 'same-origin' })
@@ -63,9 +63,7 @@ function openStartingPage(list, feats, { setActiveTab, setActiveItemSlug, setNot
     setActiveTab(parsed.tab);
     setActiveItemSlug(parsed.slug || '');
     if (parsed.fromHash) {
-      const cleanUrl = parsed.tab === 'overview'
-        ? '/'
-        : (parsed.slug ? `/${parsed.tab}/${encodeURIComponent(parsed.slug)}` : `/${parsed.tab}`);
+      const cleanUrl = publicPath(parsed.tab, parsed.slug);
       // Keep the query string: Stripe returns with ?payment=success&session_id=…
       replaceUrl(`${cleanUrl}${location.search || ''}`);
     }
@@ -78,7 +76,7 @@ function openStartingPage(list, feats, { setActiveTab, setActiveItemSlug, setNot
 }
 
 function loadCatalog(setters) {
-  const { setEnabledModules, setPublicFeatures, setCatalogState } = setters;
+  const { setEnabledModules, setPublicFeatures, setModulePages, setCatalogState } = setters;
   publicRequest('/api/modules/public')
     .then((r) => {
       if (!r.ok) throw new Error('modules');
@@ -89,6 +87,7 @@ function loadCatalog(setters) {
       const feats = d && typeof d.features === 'object' && d.features ? d.features : {};
       setEnabledModules(list);
       setPublicFeatures(feats);
+      setModulePages(Array.isArray(d.pages) ? d.pages : []);
       setCatalogState('ready');
       openStartingPage(list, feats, setters);
     })
@@ -100,6 +99,8 @@ export default function useHomeData(params, setVerifyToken) {
   const [branding, setBranding] = useState(() => loadCachedBranding());
   const [enabledModules, setEnabledModules] = useState(null);
   const [publicFeatures, setPublicFeatures] = useState({});
+  // The pages that modules supply: {id, label, description, action_label, category}.
+  const [modulePages, setModulePages] = useState([]);
   // A module that is turned off reports no switches, so say its switches are off.
   const switches = useMemo(() => (
     Array.isArray(enabledModules) && !enabledModules.includes('reservations')
@@ -120,7 +121,7 @@ export default function useHomeData(params, setVerifyToken) {
     loadMe(params, setMe);
     takeVerifyToken(params, setVerifyToken);
     loadCatalog({
-      setEnabledModules, setPublicFeatures, setCatalogState, setActiveTab, setActiveItemSlug, setNotFound,
+      setEnabledModules, setPublicFeatures, setModulePages, setCatalogState, setActiveTab, setActiveItemSlug, setNotFound,
     });
     return cancelBranding;
   }, [params, setVerifyToken]);
@@ -153,7 +154,7 @@ export default function useHomeData(params, setVerifyToken) {
   }, [activeTab, hiddenCards]);
 
   return {
-    branding, setBranding, enabledModules, publicFeatures, switches, me, setMe, catalogState,
+    branding, setBranding, enabledModules, publicFeatures, modulePages, switches, me, setMe, catalogState,
     activeTab, setActiveTab, activeItemSlug, setActiveItemSlug, notFound, setNotFound, hiddenCards,
   };
 }

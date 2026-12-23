@@ -109,14 +109,15 @@ RESERVATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 MODULE = CivicModule(
     id="reservations",
     position=80,
+    public_cards=("reservations",),
     name="Reservations & Rentals",
     description="Residents reserve what the city rents: halls, pavilions, numbered spots and recreation programs.",
     routers=[calendar_routes.rentals_router, spot_routes.router],
     permissions=[],
     features=[
-        {"key": "reservations", "label": "Municipal Facility Reservations", "description": "Allow residents to book pavilions/halls online with optional fee collection.", "default": True},
-        {"key": "programs", "new_install": False, "label": "Recreation Programs & Activities", "description": "Publish classes and activities and take registrations.", "default": True},
-        {"key": "spot_reservations", "new_install": False, "label": "Pick-a-Spot Reservations", "description": "Sell numbered spots from a diagram, such as storage racks, pavilions or seats.", "default": True},
+        {"key": "reservations", "label": "Municipal Facility Reservations", "description": "Allow residents to book pavilions/halls online with optional fee collection.", "default": True, "routes": [r"^/api/calendar/(reservations|facilities)(/|$)"]},
+        {"key": "programs", "new_install": False, "label": "Recreation Programs & Activities", "description": "Publish classes and activities and take registrations.", "default": True, "routes": [r"^/api/calendar/programs(/|$)"]},
+        {"key": "spot_reservations", "new_install": False, "label": "Pick-a-Spot Reservations", "description": "Sell numbered spots from a diagram, such as storage racks, pavilions or seats.", "default": True, "routes": [r"^/api/calendar/spots(/|$)"]},
     ],
     nav_groups=[
         {

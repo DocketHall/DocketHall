@@ -26,5 +26,6 @@ export function listsOf(data) {
     formSubmissions: data?.form_submissions || [],
     subscriptions: data?.subscriptions || [],
     bills: data?.bills || [],
+    moduleLists: data?.module_lists || [],
   };
 }

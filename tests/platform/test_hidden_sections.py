@@ -83,7 +83,7 @@ def hide(*cards):
 def all_cards():
     from app import registry
 
-    return [*registry._PUBLIC_CARD_MODULES, "transparency"]
+    return [*registry.public_card_modules(), "transparency"]
 
 
 def test_hiding_every_section_closes_every_public_route(api_app, anon_client):
@@ -189,7 +189,7 @@ def test_a_module_that_is_off_hides_its_section(admin_client):
     from app import registry
 
     still_shown = []
-    for card, module in registry._PUBLIC_CARD_MODULES.items():
+    for card, module in registry.public_card_modules().items():
         assert registry.is_public_card_enabled(card)
         sql("UPDATE core_modules SET enabled = FALSE WHERE module_id = %s", module)
         if registry.is_public_card_enabled(card):

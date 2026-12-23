@@ -5,7 +5,7 @@ import re
 
 import pytest
 
-from app.feature_gate import FEATURE_ROUTES
+from app.modules import find_modules
 from app.registry import MODULE_PRESETS
 from tests.support.payments import sql
 
@@ -15,13 +15,16 @@ def _switch(admin, module: str, feature: str, on: bool) -> None:
     assert res.status_code == 200, res.text
 
 
+GATED = [(m.id, f["key"], pattern) for m in find_modules() for f in m.features for pattern in f.get("routes", ())]
+
+
 def _paths(app) -> list[str]:
     return [re.sub(r"\{[^}]+\}", "1", path) for path in app.openapi()["paths"]]
 
 
-@pytest.mark.parametrize(("module", "feature", "pattern"), FEATURE_ROUTES, ids=lambda v: getattr(v, "pattern", v))
+@pytest.mark.parametrize(("module", "feature", "pattern"), GATED)
 def test_every_gated_pattern_still_matches_a_route(api_app, module, feature, pattern):
-    assert any(pattern.search(p) for p in _paths(api_app)), f"nothing left to gate for {module}.{feature}"
+    assert any(re.search(pattern, p) for p in _paths(api_app)), f"nothing left to gate for {module}.{feature}"
 
 
 @pytest.mark.parametrize(

@@ -63,6 +63,7 @@ UTILITIES_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 MODULE = CivicModule(
     id="utilities",
     position=100,
+    public_cards=("utilities",),
     name="Utility Billing",
     description="Water, sewer, and trash utility accounts, batch CSV statements, late-fee aging, and online payment.",
     routers=[utilities.router],
@@ -71,8 +72,8 @@ MODULE = CivicModule(
         {"key": "utilities.manage", "label": "Manage Utility Accounts & Billing Statements"},
     ],
     features=[
-        {"key": "late_fees", "label": "Automated Late-Fee Aging", "description": "Apply flat or percentage late fees to past-due utility accounts.", "default": True},
-        {"key": "csv_import", "label": "Batch CSV Statement Import", "description": "Bulk-import monthly utility billing cycles from CSV.", "default": True},
+        {"key": "late_fees", "label": "Automated Late-Fee Aging", "description": "Apply flat or percentage late fees to past-due utility accounts.", "default": True, "routes": [r"^/api/utilities/apply-late-fees$"]},
+        {"key": "csv_import", "label": "Batch CSV Statement Import", "description": "Bulk-import monthly utility billing cycles from CSV.", "default": True, "routes": [r"^/api/utilities/(import-csv|csv-template)$"]},
     ],
     nav_groups=[
         {

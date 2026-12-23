@@ -33,7 +33,7 @@ import { CatalogEmpty, CatalogLoading, PageNotFound } from './public/home/HomeSt
 import HomeTextDialog from './public/home/HomeTextDialog.jsx';
 import PublicAiAssistant from './public/home/PublicAiAssistantLazy.js';
 import PublicTabContent from './public/home/PublicTabContent.jsx';
-import { SERVICE_CATEGORY_MAP, buildVisibleTabs, cardOf, isPublicTabAllowed } from './public/home/tabs.js';
+import { buildVisibleTabs, cardOf, categoryOf, isPublicTabAllowed, publicPath } from './public/home/tabs.js';
 import useEmailVerification from './public/home/useEmailVerification.js';
 import useHomeData from './public/home/useHomeData.js';
 import useHomeTextEditor from './public/home/useHomeTextEditor.js';
@@ -159,9 +159,7 @@ function useSiteNavigation({ enabledModules, publicFeatures, hiddenCards, catalo
     setNotFound(false);
     setActiveTab(tabId);
     setActiveItemSlug(slug || '');
-    const targetPath = tabId === 'overview'
-      ? '/'
-      : (slug ? `/${tabId}/${encodeURIComponent(slug)}` : `/${tabId}`);
+    const targetPath = publicPath(tabId, slug);
     if (location.pathname !== targetPath || location.hash) {
       pushUrl(targetPath);
     }
@@ -222,7 +220,7 @@ function PublicHomePage() {
   const verification = useEmailVerification();
   const data = useHomeData(params, verification.setVerifyToken);
   const {
-    branding, setBranding, enabledModules, publicFeatures, switches, me, catalogState,
+    branding, setBranding, enabledModules, publicFeatures, modulePages, switches, me, catalogState,
     activeTab, activeItemSlug, notFound, hiddenCards,
   } = data;
   // null until the visitor picks a filter.
@@ -233,13 +231,13 @@ function PublicHomePage() {
   const [authModal, setAuthModal] = useState(() => initialAuthModal(params));
 
   const visibleTabs = useMemo(
-    () => buildVisibleTabs(enabledModules, publicFeatures, hiddenCards, switches),
-    [enabledModules, publicFeatures, hiddenCards, switches],
+    () => buildVisibleTabs(enabledModules, publicFeatures, hiddenCards, switches, modulePages),
+    [enabledModules, publicFeatures, hiddenCards, switches, modulePages],
   );
 
   // A city with no City Info services would otherwise open on an empty grid.
   const serviceCategory = pickedCategory
-    ?? (visibleTabs.some((vt) => SERVICE_CATEGORY_MAP[vt.id] === 'city_info') ? 'city_info' : 'all');
+    ?? (visibleTabs.some((vt) => categoryOf(vt) === 'city_info') ? 'city_info' : 'all');
 
   const canEditHomeText = Boolean(
     me && Array.isArray(me.permissions) && ['*', 'settings.manage', 'pages.manage', 'blog.manage'].some((p) => me.permissions.includes(p))

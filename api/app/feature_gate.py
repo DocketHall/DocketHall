@@ -15,51 +15,33 @@
 
 """Turn off every route that belongs to a switched-off feature.
 
-A feature with routes of its own is listed here once. Data that shares a route
+A feature with routes of its own lists them in its module's ``features``. Data that shares a route
 with something else (notice categories, directory resources, search results) is
 filtered where it is read.
 """
 from __future__ import annotations
 
+from functools import cache
 import re
 
 from fastapi import HTTPException, Request
 
-from .registry import is_feature_enabled
+from .registry import feature_routes, is_feature_enabled
 
 # (module, feature, path pattern)
-FEATURE_ROUTES: tuple[tuple[str, str, re.Pattern[str]], ...] = tuple(
-    (module, feature, re.compile(pattern))
-    for module, feature, pattern in (
-        ("agendas", "backlog", r"^/api/agendas/backlog(/|$)"),
-        ("agendas", "backlog", r"^/api/agendas/[^/]+/items/[^/]+/move-to-backlog$"),
-        ("agendas", "council_submissions", r"^/api/agendas/council/"),
-        ("reservations", "reservations", r"^/api/calendar/(reservations|facilities)(/|$)"),
-        ("reservations", "spot_reservations", r"^/api/calendar/spots(/|$)"),
-        ("reservations", "programs", r"^/api/calendar/programs(/|$)"),
-        ("citations", "online_contest", r"^/api/payments/public/bills/contest$"),
-        ("communications", "blog", r"^/api/blog(/|$)"),
-        ("communications", "resources", r"^/api/directory/resources(/|$)"),
-        ("complaints", "work_orders", r"^/api/complaints/work-orders(/|$)"),
-        ("complaints", "nov_enforcement", r"^/api/complaints/[^/]+/nov(-pdf)?$"),
-        ("licensing", "contractors", r"^/api/permits/contractors(/|$)"),
-        ("licensing", "compliance_programs", r"^/api/permits/compliance-programs(/|$)"),
-        ("permits", "property_360", r"^/api/permits/parcels/profile$"),
-        ("permits", "reports", r"^/api/permits/reports(/|$)"),
-        ("records", "foia_requests", r"^/api/records/requests(/|$)"),
-        ("utilities", "late_fees", r"^/api/utilities/apply-late-fees$"),
-        ("utilities", "csv_import", r"^/api/utilities/(import-csv|csv-template)$"),
-    )
-)
 
-# Notice categories that have their own switch.
+@cache
+def _pattern(text: str) -> re.Pattern[str]:
+    return re.compile(text)
+
+
 _NOTICE_CATEGORY_FEATURES = {"bid": "bids", "job": "jobs"}
 
 
 def enforce_feature_switches(request: Request) -> None:
     path = request.url.path
-    for module, feature, pattern in FEATURE_ROUTES:
-        if pattern.search(path) and not is_feature_enabled(module, feature):
+    for module, feature, pattern in feature_routes():
+        if _pattern(pattern).search(path) and not is_feature_enabled(module, feature):
             raise HTTPException(status_code=404, detail=f'Feature "{feature}" in "{module}" is disabled')
 
 

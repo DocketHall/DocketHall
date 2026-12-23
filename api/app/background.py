@@ -26,10 +26,11 @@ import asyncio
 from collections.abc import Callable
 from contextlib import suppress
 import logging
+from typing import Literal
 
 from fastapi.concurrency import run_in_threadpool
 
-from . import agendas, backup, blog, job_runs, metrics, notices, outbox, payments, permits, sla, tenancy
+from . import agendas, backup, blog, job_runs, metrics, notices, outbox, payments, permits, registry, sla, tenancy
 from .auth.config import is_demo_mode
 from .db import advisory_lock
 from .env import settings as env_settings
@@ -61,6 +62,22 @@ def worker_is_running(heartbeat: str) -> bool:
     return job_runs.seen_within(heartbeat, WORKER_GONE_AFTER_SECONDS)
 
 
+def _module_jobs(kind: Literal["daily", "minute"]) -> list[tuple[str, Callable[[], None]]]:
+    """The jobs of the modules this city has on. The ones named above check that for themselves."""
+    if is_demo_mode():
+        return []
+    try:
+        modules = registry.get_enabled_modules()
+    except Exception:
+        # The other jobs must still run.
+        logger.exception("Could not read which modules are on, so their jobs were skipped")
+        return []
+    return [
+        (f"{m.id}.{name}", job)
+        for m in modules for name, job in (m.daily_jobs if kind == "daily" else m.minute_jobs).items()
+    ]
+
+
 def run_scheduled_publishing_for_all_tenants(should_stop: Callable[[], bool] = lambda: False) -> None:
     with advisory_lock(AdvisoryLock.SCHEDULED_PUBLISH) as acquired:
         if not acquired:
@@ -69,11 +86,13 @@ def run_scheduled_publishing_for_all_tenants(should_stop: Callable[[], bool] = l
             if should_stop():
                 return
             with tenancy.tenant_context(slug, schema):
-                for label, fn in (
+                publishing: list[tuple[str, Callable[[], object]]] = [
                     ("scheduled_notices", notices.run_scheduled_publishing),
                     ("scheduled_agendas", agendas.run_scheduled_publishing),
                     ("scheduled_blog_posts", blog.run_scheduled_publishing),
-                ):
+                    *_module_jobs("minute"),
+                ]
+                for label, fn in publishing:
                     try:
                         fn()
                     except Exception:
@@ -89,14 +108,16 @@ def run_daily_jobs_for_all_tenants(should_stop: Callable[[], bool] = lambda: Fal
             return
         for slug, schema in tenancy.all_cities():
             with tenancy.tenant_context(slug, schema):
-                for label, fn in (
+                daily: list[tuple[str, Callable[[], object]]] = [
                     ("compliance_digest", permits.run_daily_compliance_digest),
                     ("sla_escalation_digest", sla.run_sla_escalation_digest),
                     ("late_fees_and_delinquency", payments.run_daily_late_fees_and_delinquency),
                     ("recurring_renewals", lambda: permits.run_recurring_renewals(days_ahead=60, send_emails=True)),
                     ("scheduled_offsite_backup", backup.run_scheduled_offsite_backup),
                     ("retention_policies", backup.run_retention_policies),
-                ):
+                    *_module_jobs("daily"),
+                ]
+                for label, fn in daily:
                     # Checked before the run is claimed, so a job not started now is run later.
                     if should_stop():
                         return

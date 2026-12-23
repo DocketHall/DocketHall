@@ -57,6 +57,7 @@ LICENSING_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 MODULE = CivicModule(
     id="licensing",
     position=30,
+    public_cards=("licensing",),
     name="Licensing & Compliance",
     description="Contractor licenses, COI/bond tracking, rental & fire compliance inspections, and automated recurring renewals.",
     routers=[],
@@ -65,8 +66,8 @@ MODULE = CivicModule(
         {"key": "licensing.manage", "label": "Manage Contractors, Compliance Programs & Renewals"},
     ],
     features=[
-        {"key": "contractors", "label": "Contractor Licensing & Registry", "description": "Track contractor licenses, insurance, and bond expirations.", "default": True},
-        {"key": "compliance_programs", "label": "Rental & Fire Compliance Programs", "description": "Recurring inspection cycles for rental properties and businesses.", "default": True},
+        {"key": "contractors", "label": "Contractor Licensing & Registry", "description": "Track contractor licenses, insurance, and bond expirations.", "default": True, "routes": [r"^/api/permits/contractors(/|$)"]},
+        {"key": "compliance_programs", "label": "Rental & Fire Compliance Programs", "description": "Recurring inspection cycles for rental properties and businesses.", "default": True, "routes": [r"^/api/permits/compliance-programs(/|$)"]},
     ],
     nav_groups=[
         {

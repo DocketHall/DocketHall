@@ -28,7 +28,13 @@ from .csv_utils import safe_csv_writer
 from .civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_today
 from .db import pool
 from .feature_gate import off_notice_categories
-from .registry import get_enabled_module_ids, is_feature_enabled, is_public_card_enabled, require_public_card_enabled
+from .registry import (
+    get_enabled_module_ids,
+    get_enabled_modules,
+    is_feature_enabled,
+    is_public_card_enabled,
+    require_public_card_enabled,
+)
 from .complaints.schema import load_complaint_settings
 from .mail import get_app_base_url
 from .search_models import PerformanceOut, SearchOut, TransparencyOut
@@ -397,6 +403,9 @@ def global_public_search(q: str = Query("", max_length=200)):
             results += _search_calendar(conn, like)
         if _shows(enabled, "permits"):
             results += _search_permits(conn, like)
+        for module in get_enabled_modules():
+            if module.search and is_public_card_enabled(module.id):
+                results += module.search(conn, like)
 
     return {"query": term, "results": results[:40]}
 

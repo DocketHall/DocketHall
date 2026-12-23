@@ -45,7 +45,7 @@ from ..integration_queries import merge_provider_config
 from ..site_settings.queries import load_backup_reminder, record_backup_time, save_preference_columns
 from ..csv_utils import safe_csv_writer
 from ..db import pool
-from ..registry import get_module_backup_tables
+from ..registry import get_all_registered_modules, get_module_backup_tables
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from .. import external_search, storage
 from ..webhooks import validate_target_url
@@ -537,7 +537,9 @@ def _write_table_json(
     hasher = hashlib.sha256()
     rows: list[dict] = []
     count = 0
-    key_cols = _OBJECT_KEY_COLUMNS.get(tname, ())
+    key_cols = _OBJECT_KEY_COLUMNS.get(tname, ()) or tuple(
+        files.column for module in get_all_registered_modules() for files in module.stored_files if files.table == tname
+    )
     keep_human = tname in _HUMAN_EXPORT_TABLES
     is_code_sections = tname == "code_sections"
 

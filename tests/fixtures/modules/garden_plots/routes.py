@@ -20,6 +20,11 @@ from app.auth.sessions import require_permission
 router = APIRouter(prefix="/api/garden-plots", tags=["garden plots"])
 
 
+@router.get("/waitlist")
+def list_waiting(_: dict = Depends(require_permission("garden_plots.manage"))):
+    return []
+
+
 @router.get("")
 def list_plots(_: dict = Depends(require_permission("garden_plots.manage"))):
     return []

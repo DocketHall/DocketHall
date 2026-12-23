@@ -474,6 +474,7 @@ describe('axe-core WCAG 2.2 AA automated audit', () => {
 
   it('Staff GeneralPrefsPage passes axe-core across Identity, Homepage, and Theme tabs', async () => {
     stubPublicFetch({
+      '/api/modules/public': { enabled: [], features: {}, pages: [] },
       '/api/branding': {
         city_title: 'Oakridge', footer_text: 'City Hall', city_timezone: '', city_timezone_effective: 'America/Chicago', has_city_logo: true, has_hero_image: true,
         alert_enabled: true, alert_level: 'danger', alert_title: 'Water main break', alert_message: 'Boil water', home_heading: 'Welcome', home_hidden_cards: [],

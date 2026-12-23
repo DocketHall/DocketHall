@@ -145,6 +145,7 @@ AGENDAS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 MODULE = CivicModule(
     id="agendas",
     position=10,
+    public_cards=("agendas",),
     name="Agenda Management",
     description="Create, organize, and publish meeting agendas, packets, minutes, and submissions.",
     routers=[agendas.router],
@@ -156,8 +157,8 @@ MODULE = CivicModule(
         {"key": "agendas.submit", "label": "Propose Agenda Items"},
     ],
     features=[
-        {"key": "backlog", "label": "Todos & Action Item Backlog", "description": "Track recurring agenda items and post-meeting action items.", "default": True},
-        {"key": "council_submissions", "label": "Council Member Item Proposals", "description": "Allow council/board members to submit agenda items for clerk review.", "default": True},
+        {"key": "backlog", "label": "Todos & Action Item Backlog", "description": "Track recurring agenda items and post-meeting action items.", "default": True, "routes": [r"^/api/agendas/backlog(/|$)", r"^/api/agendas/[^/]+/items/[^/]+/move-to-backlog$"]},
+        {"key": "council_submissions", "label": "Council Member Item Proposals", "description": "Allow council/board members to submit agenda items for clerk review.", "default": True, "routes": [r"^/api/agendas/council/"]},
     ],
     nav_groups=[
         {

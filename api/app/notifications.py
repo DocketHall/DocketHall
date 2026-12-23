@@ -43,7 +43,7 @@ from .permits.notifications import (
     submitted_permit_items,
 )
 from .records import foia_request_items
-from .registry import is_feature_enabled, get_enabled_module_ids
+from .registry import get_all_registered_modules, get_enabled_module_ids, get_enabled_modules, is_feature_enabled
 from .locks import AdvisoryLock
 from . import migrations
 from .rows import Cursor
@@ -264,6 +264,9 @@ def list_pending_notifications(request: Request):
             user_title = (title_row[0] if title_row else "") or ""
             ctx = _Bell(cur, user, uid, username, user_title, is_resident, enabled, routing)
             items = [item for section in _SECTIONS for item in section(ctx)]
+            for module in get_enabled_modules():
+                if module.action_items:
+                    items += module.action_items(cur, user)
 
     visible = [it for it in items if it["key"] not in resolved_keys]
     visible.sort(key=lambda x: (0 if x["severity"] == "urgent" else 1, x["created_at"]), reverse=False)
@@ -302,7 +305,8 @@ _NOTIFICATION_KEY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,120}$")
 
 
 def _is_valid_notification_key(key: str) -> bool:
-    return bool(_NOTIFICATION_KEY_RE.fullmatch(key or "") and key.startswith(_VALID_NOTIFICATION_KEY_PREFIXES))
+    prefixes = _VALID_NOTIFICATION_KEY_PREFIXES + tuple(f"{m.id}-" for m in get_all_registered_modules() if m.action_items)
+    return bool(_NOTIFICATION_KEY_RE.fullmatch(key or "") and key.startswith(prefixes))
 
 
 def _prune_user_resolutions(cur: Cursor, uid: int) -> None:

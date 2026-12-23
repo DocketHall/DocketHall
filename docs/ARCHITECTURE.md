@@ -55,6 +55,21 @@ A module with `city_only=True` is made for particular cities. No other city has 
 
 In the web app, `web/src/core/registry.js` finds `web/src/modules/<name>/index.jsx` the same way and loads it when the server lists that module. The file has the module's routes and the permission each needs. `core/` imports a feature only through the `registry*.js` files; ESLint enforces it.
 
+A module can also add to these shared screens and jobs, each through a field of `CivicModule` (types in `module_parts.py`):
+
+| To add | Set |
+| --- | --- |
+| A page on the city's website, with a card on the home page | `public_page`, and `web/src/modules/<name>/PublicPage.jsx`. It is at `/services/<name>` |
+| Results in the public search | `search` |
+| A list on a resident's My Account page | `account_items` |
+| Items under the staff bell | `action_items` |
+| A choice of who is emailed about an event | `has_alerts`; name the events `<name>_<event>` |
+| Work once a day or every minute | `daily_jobs`, `minute_jobs` |
+| Files in storage | `stored_files` |
+| A limit on requests, or an upload without an account | `rate_limits`, `public_uploads` |
+| Something the AI assistant can do | `assistant_tools` |
+| Addresses that close with a feature switch | `routes` in that entry of `features` |
+
 Shared code asks every module for what it supplies and does not name one. `tests/rules/module_names.txt` lists where it still does; the list only gets shorter. `tests/fixtures/modules/garden_plots/` is a small made-up module that the tests add and use without a change to shared code.
 
 Code every city needs, such as sign-in, users, payments and backups, is not a module. It is included directly in `main.py`.

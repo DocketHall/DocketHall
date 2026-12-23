@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { publicData } from '../publicRequest.js';
 
   const SERVICE_CARDS = [
     ['agendas', 'Meeting Agendas & Minutes'],
@@ -37,6 +38,14 @@ import React from 'react';
 
 /** Which service cards and tabs the public home page shows. */
 export default function HomeServiceCards({ form, setForm, setField }) {
+  const [pages, setPages] = useState([]);
+  useEffect(() => {
+    // Only what modules add; the cards above are always listed.
+    publicData('/api/modules/public', null)
+      .then((d) => setPages((d?.pages || []).map((page) => [page.id, page.label])))
+      .catch(() => {});
+  }, []);
+  const cards = [...SERVICE_CARDS, ...pages];
   return (
     <>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem', marginBottom: '.35rem' }}>
@@ -52,7 +61,7 @@ export default function HomeServiceCards({ form, setForm, setField }) {
         <button
           type="button"
           className="btn sm"
-          onClick={() => setField('home_hidden_cards', SERVICE_CARDS.map(([id]) => id))}
+          onClick={() => setField('home_hidden_cards', cards.map(([id]) => id))}
         >
           Uncheck All
         </button>
@@ -62,7 +71,7 @@ export default function HomeServiceCards({ form, setForm, setField }) {
       Choose which service cards and tabs are visible on the public home page. Unchecking a card hides it from residents while keeping staff tools active.
     </p>
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '.45rem .85rem', marginBottom: '1rem' }}>
-      {SERVICE_CARDS.map(([id, label]) => {
+      {cards.map(([id, label]) => {
         const isVisible = !form.home_hidden_cards.includes(id);
         return (
           <label key={id} style={{ display: 'inline-flex', alignItems: 'center', gap: '.45rem', cursor: 'pointer', fontSize: '.88rem' }}>
