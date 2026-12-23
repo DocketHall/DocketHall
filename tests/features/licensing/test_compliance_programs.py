@@ -24,6 +24,7 @@ from unittest.mock import patch
 import pytest
 from pydantic import ValidationError
 
+from tests.support.assistant import act
 from tests.support.paths import REPO
 from tests.support.payments import ok, sql
 
@@ -34,10 +35,9 @@ API_ROOT = REPO_ROOT / "api"
 
 @pytest.mark.parametrize(("result", "status", "next_due"), [("passed", "active", 365), ("failed", "non_compliant", 30)])
 def test_the_assistant_records_an_inspection_like_staff_do(admin_client, result, status, next_due):
-    from app.ai_assistant.rest_actions import run_rest_action
 
     program = ok(admin_client.post("/api/permits/compliance-programs", json={"property_address": "1 Main St"}), 201)["id"]
-    done, _ = run_rest_action("record_compliance_inspection", {"program_id": program, "result": result}, {"id": 1, "username": "admin"})
+    done, _ = act("record_compliance_inspection", {"program_id": program, "result": result}, {"id": 1, "username": "admin"})
     assert done["ok"], done
     row = sql("SELECT last_result, status, next_inspection_date::date - last_inspected_date::date, certificate_number <> '' "
               "FROM recurring_compliance_programs WHERE id = %s", program)
@@ -50,11 +50,10 @@ class ComplianceProgramsTests(unittest.TestCase):
     def test_record_compliance_inspection_rejects_an_unknown_result(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.ai_assistant import rest_actions
         from app.permits import compliance
 
         with patch.object(compliance, "pool") as fake_pool:
-            res, action = rest_actions.run_rest_action(
+            res, action = act(
                 "record_compliance_inspection", {"program_id": 7, "result": "bogus_status"}, {"id": 1, "username": "admin"}
             )
         self.assertFalse(res["ok"])

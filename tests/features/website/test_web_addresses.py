@@ -107,7 +107,7 @@ def test_a_period_without_a_stored_link_name_keeps_its_address(admin_client):
 
 @pytest.mark.parametrize("typed", ["café-hours", "Café-Hours"])
 def test_the_assistant_finds_a_page_by_an_accented_address(admin_client, typed):
-    from app.ai_assistant.tool_helpers import find_cms_record
+    from app.tool_helpers import find_cms_record
     from app.db import pool
 
     made = ok(admin_client.post("/api/pages", json={"title": "Opening times", "body": "Text"}), 201)

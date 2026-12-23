@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Assistant tools for the city calendar and facility reservations."""
+"""What the assistant's tools for this module do. ``reservations_tools.py`` says who may use each."""
 from __future__ import annotations
 
 import secrets
@@ -22,87 +22,39 @@ from typing import cast
 
 from fastapi import HTTPException
 
-from ..auth.roles import has_permission
-from ..civic_time import city_today
-from .tool_helpers import (
-    find_active_facility,
-    require_screen_limits,
-)
-from ..untrusted_text import wrap_untrusted
-from ..tool_call import ToolCall, ToolHandler, ToolResult
-from .. import audit
-from ..auth import config as auth_config
 from ..blog_utils import validate_optional_email
-from ..money import require_fee, require_plain_amount
 from ..city_calendar import rentals
-from ..city_calendar.events import delete_event, insert_event, update_event
 from ..city_calendar.routes import (
     FacilityIn,
     PublicReservationIn,
+    ReservationPatch,
     compute_reservation_fee,
+    edit_reservation,
     find_reservation_conflict,
     parse_hhmm_minutes,
 )
+from ..civic_time import city_today
+from ..db import pool
+from ..money import require_fee, require_plain_amount
+from ..rows import Conn, Row
+from ..tool_call import ToolCall, ToolResult
+from ..tool_helpers import (
+    require_screen_limits,
+    text_arg,
+)
+from ..untrusted_text import wrap_untrusted
 
 
-def _create_calendar_event(call: ToolCall) -> ToolResult:
-    conn, name, args, username = call.conn, call.name, call.args, call.username
-    title = str(args.get("title") or "").strip()
-    ev_date = date.fromisoformat(str(args["event_date"]).strip())
-    start_time = str(args.get("start_time") or "").strip()
-    location = str(args.get("location") or "").strip()
-    desc = str(args.get("description") or "").strip()
-    row = insert_event(conn, {
-        "title": title,
-        "event_date": ev_date,
-        "start_time": start_time,
-        "location": location,
-        "description": desc,
-        "is_public": bool(args.get("is_public")),
-        "created_by": username,
-    })
-    return (
-        {"ok": True, "event_id": row["id"], "title": title, "event_date": ev_date.isoformat()},
-        {"tool": name, "summary": f"Created calendar event: {title} ({ev_date.isoformat()})", "route": "/app/calendar-manage"},
-    )
+def find_active_facility(conn: Conn, name: str) -> Row | None:
+    """Look up an active reservable facility by its exact name; a near match could book the wrong place."""
+    return conn.execute(
+        "SELECT id, name, daily_fee, hourly_fee, deposit_amount FROM reservable_facilities "
+        "WHERE is_active = TRUE AND LOWER(trim(name)) = LOWER(trim(%s)) ORDER BY id LIMIT 1",
+        (name,),
+    ).fetchone()
 
 
-def _list_calendar_events(call: ToolCall) -> ToolResult:
-    conn, args, user = call.conn, call.args, call.user
-    q = str(args.get("query") or "").strip()
-    from_raw = str(args.get("from_date") or "").strip()
-    from_d = date.fromisoformat(from_raw) if from_raw else None
-    like = f"%{q}%"
-    pub_and = "" if has_permission(user, "calendar.manage") else " AND is_public = TRUE"
-    if from_d is not None:
-        rows = conn.execute(
-            "SELECT id, title, event_date, start_time, location, category, description "
-            "FROM calendar_events "
-            "WHERE (%s = '' OR title ILIKE %s OR location ILIKE %s OR description ILIKE %s) "
-            f"AND event_date >= %s{pub_and} ORDER BY event_date ASC, id ASC LIMIT 20",
-            (q, like, like, like, from_d),
-        ).fetchall()
-    else:
-        rows = conn.execute(
-            "SELECT id, title, event_date, start_time, location, category, description "
-            "FROM calendar_events "
-            f"WHERE (%s = '' OR title ILIKE %s OR location ILIKE %s OR description ILIKE %s){pub_and} "
-            "ORDER BY event_date ASC, id ASC LIMIT 20",
-            (q, like, like, like),
-        ).fetchall()
-    return (
-        {
-            "ok": True,
-            "events": [
-                {"id": r["id"], "title": r["title"], "event_date": r["event_date"].isoformat() if r["event_date"] else None, "start_time": r["start_time"], "location": r["location"], "category": r["category"], "description": (r["description"] or "")[:200]}
-                for r in rows
-            ],
-        },
-        None,
-    )
-
-
-def _list_facility_reservations(call: ToolCall) -> ToolResult:
+def list_facility_reservations_tool(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     q = str(args.get("query") or "").strip()
     st_f = str(args.get("status") or "").strip().lower()
@@ -139,7 +91,7 @@ def _list_facility_reservations(call: ToolCall) -> ToolResult:
     )
 
 
-def _list_facilities(call: ToolCall) -> ToolResult:
+def list_facilities_tool(call: ToolCall) -> ToolResult:
     conn = call.conn
     rows = conn.execute(
         "SELECT id, name, description, daily_fee, hourly_fee, capacity, is_active "
@@ -164,7 +116,7 @@ def _list_facilities(call: ToolCall) -> ToolResult:
     )
 
 
-def _create_facility(call: ToolCall) -> ToolResult:
+def create_facility_tool(call: ToolCall) -> ToolResult:
     conn, name, args = call.conn, call.name, call.args
     fac_name = str(args.get("name") or "").strip()
     if not fac_name:
@@ -195,7 +147,7 @@ def _create_facility(call: ToolCall) -> ToolResult:
     )
 
 
-def _create_facility_reservation(call: ToolCall) -> ToolResult:
+def create_facility_reservation_tool(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
     fname_req = str(args.get("facility_name") or "").strip()
     ev_date = date.fromisoformat(str(args["event_date"]).strip())
@@ -267,50 +219,43 @@ def _create_facility_reservation(call: ToolCall) -> ToolResult:
     )
 
 
-def _delete_calendar_event(call: ToolCall) -> ToolResult:
-    conn, name, args, username = call.conn, call.name, call.args, call.username
-    if auth_config.is_demo_mode():
-        return {"ok": False, "error": "Deleting calendar events is disabled in demo mode"}, None
-    eid = int(args["event_id"])
-    title = delete_event(conn, eid)
-    if title is None:
-        return {"ok": False, "error": f"Calendar event #{eid} not found"}, None
-    audit.record_audit(username, "calendar.event_deleted", "calendar_events", eid, f"Deleted calendar event '{title}' via AI assistant", conn=conn)
+def decide_facility_reservation_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
+    status = text_arg(args, "status").lower()
+    row = edit_reservation(
+        int(args["reservation_id"]),
+        ReservationPatch.model_validate({
+            "status": "declined" if status == "denied" else status,
+            "staff_notes": text_arg(args, "staff_notes") or None,
+        }),
+        user,
+    )
     return (
-        {"ok": True, "deleted_event_id": eid},
-        {"tool": name, "summary": f"Deleted calendar event '{title}'", "route": "/app/calendar-manage"},
+        {"ok": True, "reservation_id": row["id"], "reservation_number": row["reservation_number"], "status": row["status"]},
+        {"summary": f"Set reservation {row['reservation_number']} to {row['status']}", "route": "/app/calendar-manage"},
     )
 
 
-def _update_calendar_event(call: ToolCall) -> ToolResult:
-    conn, name, args = call.conn, call.name, call.args
-    eid = int(args["event_id"])
-    changes: dict = {}
-    for k in ("title", "start_time", "location", "description"):
-        if args.get(k) is not None:
-            changes[k] = str(args[k]).strip()
-    if args.get("event_date"):
-        changes["event_date"] = date.fromisoformat(str(args["event_date"]).strip())
-    if args.get("is_public") is not None:
-        changes["is_public"] = bool(args["is_public"])
-    if not changes:
-        return {"ok": False, "error": "No fields provided"}, None
-    row = update_event(conn, eid, changes)
-    if not row:
-        return {"ok": False, "error": f"Calendar event #{eid} not found"}, None
-    return (
-        {"ok": True, "event_id": row["id"], "title": row["title"], "event_date": row["event_date"].isoformat()},
-        {"tool": name, "summary": f"Updated calendar event '{row['title']}'", "route": "/app/calendar-manage"},
-    )
-
-
-TOOLS: dict[str, ToolHandler] = {
-    "create_calendar_event": _create_calendar_event,
-    "list_calendar_events": _list_calendar_events,
-    "list_facility_reservations": _list_facility_reservations,
-    "list_facilities": _list_facilities,
-    "create_facility": _create_facility,
-    "create_facility_reservation": _create_facility_reservation,
-    "delete_calendar_event": _delete_calendar_event,
-    "update_calendar_event": _update_calendar_event,
-}
+def name_facility(args: dict, planned: list[dict]) -> dict:
+    """The arguments with the facility's exact name. One that is proposed at the same time need not exist yet."""
+    wanted = str(args.get("facility_name") or "").strip()
+    with pool.connection() as conn:
+        facility = find_active_facility(conn, wanted)
+        available = [
+            r["name"]
+            for r in conn.execute(
+                "SELECT name FROM reservable_facilities WHERE is_active = TRUE ORDER BY sort_order, id"
+            ).fetchall()
+        ]
+    if facility:
+        return {**args, "facility_name": facility["name"]}
+    new = {str(p["args"].get("name") or "").strip().lower() for p in planned if p["tool"] == "create_facility"}
+    if wanted.lower() not in new:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                f"Active reservable facility '{wanted}' does not exist yet. "
+                f"Available facilities: {available or 'none'}. Use one of these exact names, or "
+                f"ask the user whether they would like to create '{wanted}' as a new reservable facility first."
+            ),
+        )
+    return args

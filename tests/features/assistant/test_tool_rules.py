@@ -21,16 +21,25 @@ import io
 import sys
 import unittest
 from contextlib import contextmanager
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
-from app.ai_assistant import agenda_tools, rest_actions
-from app.ai_assistant.executor import run_table_tool
+from app.ai_assistant import billing_tools
 from app.ai_assistant.catalog import find_tool
+from app.ai_assistant.executor import run_table_tool
+from app.modules import (
+    agendas_handlers,
+    codification_handlers,
+    complaints_handlers,
+    licensing_handlers,
+    permits_handlers,
+    records_handlers,
+)
 
-from tests.support.rows import row
+from tests.support.assistant import act
 from tests.support.paths import REPO
+from tests.support.rows import row
 
 
 class _DummyCursor:
@@ -130,8 +139,6 @@ class ToolRulesTests(unittest.TestCase):
             self.assertIsNotNone(check_tool_access("archive_item_to_records", both_user))
 
     def test_ai_add_permit_fee_rejects_invalid_inputs(self):
-        from app.ai_assistant.rest_actions import run_rest_action
-
         user = {"id": 1, "username": "clerk", "role": "admin"}
 
         for bad_args in (
@@ -141,7 +148,7 @@ class ToolRulesTests(unittest.TestCase):
             {"permit_number": "PRM-1", "amount_dollars": 2_000_000, "entry_type": "fee", "description": "Bad"},
             {"permit_number": "PRM-1", "amount_dollars": 50, "entry_type": "arbitrary_type", "description": "Bad"},
         ):
-            res, action = run_rest_action("add_permit_fee", bad_args, user)
+            res, action = act("add_permit_fee", bad_args, user)
             self.assertFalse(res["ok"])
             self.assertIsNone(action)
 
@@ -172,15 +179,13 @@ class ToolRulesTests(unittest.TestCase):
         self.assertIn("payment_method", res["error"])
 
         # update_bill: invalid amount_due and dispute_status
-        from app.ai_assistant import rest_actions
-
         for bad in ({"amount_due": "-10"}, {"dispute_status": "bogus_status"}):
-            with mock.patch.object(rest_actions, "pool") as fake_pool, mock.patch.object(
-                rest_actions, "is_module_enabled", return_value=True
+            with mock.patch.object(billing_tools, "pool") as fake_pool, mock.patch.object(
+                billing_tools, "is_module_enabled", return_value=True
             ):
                 conn = fake_pool.connection.return_value.__enter__.return_value
                 conn.execute.return_value.fetchone.return_value = row(id=10, bill_type="citation")
-                res, _ = rest_actions.run_rest_action(
+                res, _ = act(
                     "update_bill", {"reference_number": "CITE-0001", **bad}, admin_user
                 )
             self.assertFalse(res["ok"])
@@ -199,21 +204,21 @@ class ToolRulesTests(unittest.TestCase):
         self.assertEqual(len(conn.executed), 0)
 
         # Contractor and work order updates with an invalid value are refused by the REST function
-        from app.ai_assistant import rest_actions
-
         for tool, args in (
             ("update_contractor_license", {"contractor_id": 1, "status": "super_active"}),
             ("update_work_order", {"work_order_number": "WO-1", "status": "bogus"}),
             ("update_work_order", {"work_order_number": "WO-1", "priority": "critical_max"}),
         ):
-            with mock.patch.object(rest_actions, "_id_by_number", return_value=1):
-                res, _ = rest_actions.run_rest_action(tool, args, admin_user)
+            with mock.patch.object(licensing_handlers, "id_by_number", return_value=1), mock.patch.object(
+                complaints_handlers, "id_by_number", return_value=1
+            ):
+                res, _ = act(tool, args, admin_user)
             self.assertFalse(res["ok"])
             self.assertIn("Invalid", res["error"])
 
         # update_foia_request refuses an invalid status before touching the database
-        with mock.patch.object(rest_actions, "pool") as fake_pool:
-            res, _ = rest_actions.run_rest_action(
+        with mock.patch.object(records_handlers, "pool") as fake_pool:
+            res, _ = act(
                 "update_foia_request", {"request_number": "FOIA-1", "status": "secret_state"}, admin_user
             )
             self.assertFalse(res["ok"])
@@ -317,7 +322,7 @@ class ToolRulesTests(unittest.TestCase):
             pass
 
         with patch("app.auth.config.is_demo_mode", return_value=True):
-            res, act = agenda_tools.delete_agenda_item_tool({"agenda_id": 1, "item_id": 2}, {"id": 1, "role": "admin"})
+            res, act = agendas_handlers.delete_agenda_item_tool({"agenda_id": 1, "item_id": 2}, {"id": 1, "role": "admin"})
         self.assertFalse(res["ok"])
         self.assertIsNone(act)
         self.assertIn("demo mode", res["error"].lower())
@@ -356,8 +361,6 @@ class ToolRulesTests(unittest.TestCase):
     def test_ai_toggle_module_records_audit_and_update_code_section_enforces_revision_and_uniqueness(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.ai_assistant import rest_actions
-
         # 1. toggle_module records audit entry
         class _ModConn:
             def __init__(self):
@@ -388,14 +391,14 @@ class ToolRulesTests(unittest.TestCase):
 
         # 2. update_code_section rejects empty identifier
         admin = {"id": 1, "role": "admin", "username": "admin"}
-        res_empty, _ = rest_actions.run_rest_action("update_code_section", {"title": "New Title"}, admin)
+        res_empty, _ = act("update_code_section", {"title": "New Title"}, admin)
         self.assertFalse(res_empty["ok"])
 
         # 3. update_code_section rejects ambiguous section_number across chapters
-        with patch.object(rest_actions, "pool") as fake_pool:
+        with patch.object(codification_handlers, "pool") as fake_pool:
             conn = fake_pool.connection.return_value.__enter__.return_value
             conn.execute.return_value.fetchall.return_value = [(10,), (20,)]
-            res_ambig, _ = rest_actions.run_rest_action(
+            res_ambig, _ = act(
                 "update_code_section", {"section_number": "100.01", "body": "updated"}, admin
             )
         self.assertFalse(res_ambig["ok"])
@@ -404,7 +407,6 @@ class ToolRulesTests(unittest.TestCase):
     def test_ai_complaint_and_email_validation(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.ai_assistant import rest_actions
         from app.permits import spreadsheet_imports as ic
 
         user = {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
@@ -413,8 +415,10 @@ class ToolRulesTests(unittest.TestCase):
             ("add_contractor_license", {"business_name": "Acme", "license_number": "L-1", "email": "not-an-email"}, "email"),
             ("update_contractor_license", {"contractor_id": 1, "email": "bad\r\nBcc:evil@example.com"}, "email"),
         ):
-            with patch.object(rest_actions, "_id_by_number", return_value=1):
-                out, _ = rest_actions.run_rest_action(tool, args, user)
+            with patch.object(licensing_handlers, "id_by_number", return_value=1), patch.object(
+                complaints_handlers, "id_by_number", return_value=1
+            ):
+                out, _ = act(tool, args, user)
             self.assertFalse(out["ok"])
             self.assertIn(field, out["error"].lower())
 
@@ -500,12 +504,10 @@ class ToolRulesTests(unittest.TestCase):
         )
         self.assertFalse(out_email["ok"])
 
-        from app.ai_assistant import rest_actions
-
-        with patch.object(rest_actions, "pool") as fake_pool, patch.object(rest_actions, "is_module_enabled", return_value=True):
+        with patch.object(billing_tools, "pool") as fake_pool, patch.object(billing_tools, "is_module_enabled", return_value=True):
             conn = fake_pool.connection.return_value.__enter__.return_value
             conn.execute.return_value.fetchone.return_value = row(id=9, bill_type="utility")
-            out_due, _ = rest_actions.run_rest_action(
+            out_due, _ = act(
                 "update_bill",
                 {"reference_number": "UTIL-1", "due_date": "12/31/2026"},
                 {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]},
@@ -517,15 +519,15 @@ class ToolRulesTests(unittest.TestCase):
         staff = {"id": 2, "username": "staff1", "role": "staff"}
 
         with (
-            patch.object(rest_actions, "find_permit_choice", return_value=(row(id=1, name="Building"), row(id=2, name="Deck"))),
-            patch.object(rest_actions, "_find_permit", return_value=row(id=1, permit_number="PRM-1")),
+            patch.object(permits_handlers, "find_permit_choice", return_value=(row(id=1, name="Building"), row(id=2, name="Deck"))),
+            patch.object(permits_handlers, "find_permit", return_value=row(id=1, permit_number="PRM-1")),
         ):
             for tool, args in (
                 ("create_permit", {"applicant_email": "not-an-email"}),
                 ("schedule_inspection", {"permit_number": "PRM-1", "scheduled_date": "not-a-date"}),
                 ("create_complaint", {"description": "   "}),
             ):
-                res, _ = rest_actions.run_rest_action(tool, args, staff)
+                res, _ = act(tool, args, staff)
                 self.assertFalse(res["ok"], tool)
 
     def test_dead_duplicate_handlers_removed(self):
@@ -537,9 +539,9 @@ class ToolRulesTests(unittest.TestCase):
 
     def test_decide_council_submission_rejects_unrecognized_decision(self):
         user = {"id": 1, "username": "clerk", "role": "staff"}
-        with patch("app.ai_assistant.rest_actions.pool") as fake_pool:
+        with patch("app.modules.agendas_handlers.pool") as fake_pool:
             for bad in ("reject", "deny", "hold", ""):
-                res, audit = rest_actions.run_rest_action(
+                res, audit = act(
                     "decide_council_submission", {"submission_id": 5, "decision": bad, "agenda_id": 1}, user
                 )
                 self.assertFalse(res["ok"])
@@ -643,13 +645,13 @@ class ToolRulesTests(unittest.TestCase):
         with (
             patch("app.auth.config.is_demo_mode", return_value=False),
             patch("app.db.pool", fake_pool),
-            patch("app.ai_assistant.agenda_tools.check_agenda_mutable", return_value=None),
+            patch("app.modules.agendas_handlers.check_agenda_mutable", return_value=None),
             patch("app.agendas.helpers.renumber_items"),
             patch("app.agendas.helpers.touch_agenda"),
             patch("app.audit.record_audit"),
             patch("app.storage.remove_storage_objects", side_effect=removed.extend),
         ):
-            res, _ = agenda_tools.delete_agenda_item_tool({"agenda_id": 1, "item_id": 2}, user)
+            res, _ = agendas_handlers.delete_agenda_item_tool({"agenda_id": 1, "item_id": 2}, user)
 
         self.assertTrue(res["ok"])
         self.assertEqual(removed, ["unique/key.pdf"])
@@ -672,12 +674,12 @@ class ToolRulesTests(unittest.TestCase):
         self.assertIn("citations", res_pay["error"])
 
         with (
-            patch.object(rest_actions, "pool") as fake_pool,
-            patch.object(rest_actions, "is_module_enabled", side_effect=lambda m: m == "citations"),
+            patch.object(billing_tools, "pool") as fake_pool,
+            patch.object(billing_tools, "is_module_enabled", side_effect=lambda m: m == "citations"),
         ):
             conn = fake_pool.connection.return_value.__enter__.return_value
             conn.execute.return_value.fetchone.return_value = row(id=11, bill_type="utility")
-            res_upd, _ = rest_actions.run_rest_action(
+            res_upd, _ = act(
                 "update_bill", {"reference_number": "UTL-2026-0001", "amount_due": "50.00"}, user
             )
         self.assertFalse(res_upd["ok"])

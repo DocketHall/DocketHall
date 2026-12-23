@@ -24,7 +24,7 @@ from contextlib import contextmanager
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
-from app.ai_assistant import tool_helpers as ai_helpers
+from app.ai_assistant import question_limit
 from tests.support.rows import row
 
 
@@ -32,7 +32,7 @@ class PublicAssistantTests(unittest.TestCase):
     def test_public_ai_uses_shared_rate_limiter(self) -> None:
         from app import rate_limit
 
-        self.assertIs(ai_helpers._PUBLIC_AI_LIMITER, rate_limit.rate_limiter)
+        self.assertIs(question_limit.rate_limiter, rate_limit.rate_limiter)
 
     @pytest.mark.usefixtures("api_app")  # reads which modules are on
     def test_public_ai_tool_blocked_when_portal_card_disabled(self) -> None:

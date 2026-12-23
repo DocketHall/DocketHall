@@ -19,7 +19,6 @@
 from ..ai_assistant import web_search
 from ..module_parts import AssistantTool
 
-
 TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="search_external_website",

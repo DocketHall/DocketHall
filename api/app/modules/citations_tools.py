@@ -14,17 +14,16 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What the assistant can do with this module. The work is in ``ai_assistant/``."""
+"""What the assistant can do with this module. The work is in ``citations_handlers.py``."""
 
-from ..ai_assistant import billing_tools
 from ..module_parts import AssistantTool
-
+from . import citations_handlers as handlers
 
 TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_citation",
         description="Create a municipal code or parking citation.",
-        handler=billing_tools.TOOLS["create_citation"],
+        handler=handlers.create_citation_tool,
         permissions=("citations.manage",),
         parameters={
             "type": "OBJECT",
@@ -43,7 +42,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="list_citations",
         description="List or search municipal citations.",
-        handler=billing_tools.TOOLS["list_citations"],
+        handler=handlers.list_citations_tool,
         permissions=("citations.manage",),
         parameters={
             "type": "OBJECT",

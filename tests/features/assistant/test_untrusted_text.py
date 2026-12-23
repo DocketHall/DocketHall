@@ -24,7 +24,7 @@ from contextlib import contextmanager
 from datetime import date, datetime, UTC
 from unittest.mock import MagicMock, patch
 
-from app.ai_assistant import permit_tools, records_tools
+from app.modules import permits_handlers, records_handlers
 from app.ai_assistant.executor import run_table_tool
 from app.untrusted_text import wrap_untrusted
 
@@ -81,7 +81,7 @@ class UntrustedTextTests(unittest.TestCase):
                 _read_zip_xml(zf, "word/document.xml")
 
     def test_docx_extractor_rejects_oversized_decompressed_xml(self):
-        from app.ai_assistant.tool_helpers import extract_document_text
+        from app.tool_helpers import extract_document_text
         from fastapi import HTTPException
 
         # Small valid DOCX works
@@ -140,11 +140,11 @@ class UntrustedTextTests(unittest.TestCase):
         with (
             patch("app.storage.document_bucket", return_value="test-bucket"),
             patch("app.storage.get_storage_client", return_value=MagicMock()),
-            patch("app.ai_assistant.permit_tools.read_storage_object_limited", return_value=payload),
-            patch("app.ai_assistant.permit_tools.extract_document_text", return_value=(payload.decode(), False)),
-            patch("app.ai_assistant.permit_tools.wrap_untrusted", wraps=permit_tools.wrap_untrusted) as wrap_spy,
+            patch("app.modules.permits_handlers.read_storage_object_limited", return_value=payload),
+            patch("app.modules.permits_handlers.extract_document_text", return_value=(payload.decode(), False)),
+            patch("app.modules.permits_handlers.wrap_untrusted", wraps=permits_handlers.wrap_untrusted) as wrap_spy,
         ):
-            out, _ = permit_tools._extract_permit_docs_from_storage(
+            out, _ = permits_handlers._extract_permit_docs_from_storage(
                 "PRM-2026-0001",
                 [row(id=1, filename="plan.txt", doc_category="site_plan", content_type="text/plain", object_key="k1", is_superseded=False)],
             )
@@ -155,11 +155,11 @@ class UntrustedTextTests(unittest.TestCase):
         with (
             patch("app.storage.document_bucket", return_value="test-bucket"),
             patch("app.storage.get_storage_client", return_value=MagicMock()),
-            patch("app.ai_assistant.records_tools.read_storage_object_limited", return_value=payload),
-            patch("app.ai_assistant.records_tools.extract_document_text", return_value=(payload.decode(), False)),
-            patch("app.ai_assistant.records_tools.wrap_untrusted", wraps=records_tools.wrap_untrusted) as wrap_spy2,
+            patch("app.modules.records_handlers.read_storage_object_limited", return_value=payload),
+            patch("app.modules.records_handlers.extract_document_text", return_value=(payload.decode(), False)),
+            patch("app.modules.records_handlers.wrap_untrusted", wraps=records_handlers.wrap_untrusted) as wrap_spy2,
         ):
-            rec_out, _ = records_tools._read_record_file_from_storage(1, "rec.txt", "text/plain", "k2")
+            rec_out, _ = records_handlers._read_record_file_from_storage(1, "rec.txt", "text/plain", "k2")
         wrap_spy2.assert_called_once_with(payload.decode())
         self.assertIn("[/untrusted_document_content]", rec_out["text"])
 
@@ -191,7 +191,7 @@ class UntrustedTextTests(unittest.TestCase):
             [row(id=7, complaint_number="CMP-2026-0007", intake_channel="written", is_anonymous=False, complainant_name="Carol Reporter", subject_property_address="789 Pine", subject_person_name="Dan Subject", ordinance_section="Sec 12", conduct_description="tall grass", date_observed="2026-01-15", status="open", assigned_to="staff1", investigation_report="report", enforcement_stage="intake", nov_required_action="mow lawn", nov_compliance_deadline="2026-02-01", final_resolution="")],
             [],
         ])
-        with patch("app.ai_assistant.complaint_tools.has_permission", return_value=True):
+        with patch("app.modules.complaints_handlers.has_permission", return_value=True):
             res_cmp_det, _ = run_table_tool(conn_cmp_det, "get_complaint_details", {"complaint_number": "CMP-2026-0007"}, user, "staff1")
         cd = res_cmp_det["complaint"]
         self.assertTrue(cd["complainant_name"].startswith("<untrusted_document_content>"))

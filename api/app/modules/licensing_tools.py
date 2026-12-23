@@ -14,18 +14,17 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What the assistant can do with this module. The work is in ``ai_assistant/``."""
+"""What the assistant can do with this module. The work is in ``licensing_handlers.py``."""
 
-from ..ai_assistant import permit_tools
-from ..ai_assistant.rest_actions import rest_action
 from ..module_parts import AssistantTool
-
+from ..tool_helpers import rest_action
+from . import licensing_handlers as handlers
 
 TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="add_contractor_license",
         description="Add a contractor license record.",
-        action=rest_action("add_contractor_license"),
+        action=rest_action("add_contractor_license", handlers.add_contractor_license_tool),
         permissions=("licensing.manage",),
         parameters={
             "type": "OBJECT",
@@ -41,11 +40,12 @@ TOOLS: list[AssistantTool] = [
         features=("contractors",),
         also_needs=("permits", "permits.manage"),
         title=lambda a: f"Add contractor license '{a.get('business_name', '')}' ({a.get('license_number', '')})",
+        defaults={"license_type": "General Contractor"},
     ),
     AssistantTool(
         name="list_contractor_licenses",
         description="List or search licensed contractors.",
-        handler=permit_tools.TOOLS["list_contractor_licenses"],
+        handler=handlers.list_contractor_licenses_tool,
         permissions=("licensing.manage",),
         parameters={
             "type": "OBJECT",
@@ -61,7 +61,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="list_compliance_programs",
         description="List or search Rental & Fire Recurring Compliance Programs by property address, owner, parcel ID, certificate number, or program type.",
-        handler=permit_tools.TOOLS["list_compliance_programs"],
+        handler=handlers.list_compliance_programs_tool,
         permissions=("licensing.manage",),
         parameters={
             "type": "OBJECT",
@@ -78,7 +78,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_contractor_license",
         description="Update a contractor license (status, email, phone, license_type).",
-        action=rest_action("update_contractor_license"),
+        action=rest_action("update_contractor_license", handlers.update_contractor_license_tool),
         permissions=("licensing.manage",),
         parameters={
             "type": "OBJECT",
@@ -97,7 +97,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_compliance_program",
         description="Register a recurring compliance inspection program (e.g. Rental, Fire, Health).",
-        action=rest_action("create_compliance_program"),
+        action=rest_action("create_compliance_program", handlers.create_compliance_program_tool),
         permissions=("licensing.manage",),
         parameters={
             "type": "OBJECT",
@@ -115,11 +115,12 @@ TOOLS: list[AssistantTool] = [
         also_needs=("permits", "permits.manage"),
         open_in_demo=True,
         title=lambda a: f"Create {a.get('program_type', 'compliance')} program at {a.get('property_address', '')}",
+        defaults={"cycle_months": 12},
     ),
     AssistantTool(
         name="record_compliance_inspection",
         description="Record an inspection outcome on a recurring compliance program.",
-        action=rest_action("record_compliance_inspection"),
+        action=rest_action("record_compliance_inspection", handlers.record_compliance_inspection_tool),
         permissions=("licensing.manage",),
         parameters={
             "type": "OBJECT",

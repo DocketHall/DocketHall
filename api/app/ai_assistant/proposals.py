@@ -21,205 +21,107 @@ looked up by ID or exact title, and the user is told who will be able to see the
 
 from __future__ import annotations
 
-from typing import Any
-
 from fastapi import HTTPException
 from psycopg import sql
 
-from .action_text import action_value_text
 from ..db import pool
-from .tool_helpers import find_active_facility, find_cms_record
-from . import rest_actions
-from .rest_actions import require_new_title
+from ..module_parts import AssistantTool, RecordToChange
 from ..rows import Conn
-
-# Tools that create something the public may see, and the argument that decides it.
-# Unless the user asked to publish, the result stays private.
-_CREATE_VISIBILITY = {
-    "create_notice": "is_public",
-    "create_page": "is_public",
-    "create_public_record": "is_public",
-    "create_calendar_event": "is_public",
-    "create_directory_entry": "is_public",
-    "create_faq": "is_public",
-    "create_blog_post": "is_published",
-    "create_code_chapter": "is_published",
-    "create_code_section": "is_published",
-    "archive_item_to_records": "is_public",
-}
-
-_ACTION_DEFAULTS: dict[str, dict[str, Any]] = {
-    **{tool: {flag: False} for tool, flag in _CREATE_VISIBILITY.items()},
-    "create_agenda": {"title": "Meeting Agenda", "body": "City Council", "meeting_time": "6:30 PM"},
-    "add_agenda_item": {"section_name": "New Business"},
-    "assign_todo_to_agenda": {"section_name": "New Business"},
-    "push_permit_to_agenda": {"section_name": "New Business"},
-    "propose_agenda_item": {"section": "New Business"},
-    "create_notice": {"category": "Notice", "is_public": False},
-    "create_faq": {"category": "General", "is_public": False},
-    "create_public_record": {"category": "Policy", "is_public": False},
-    "archive_item_to_records": {"category": "Resolution", "is_public": False},
-    "create_permit": {"accepted_terms": False},
-    "send_permit_message": {"is_internal": False},
-    "schedule_inspection": {"inspection_type": "Site Inspection"},
-    "add_permit_fee": {"entry_type": "fee"},
-    "add_contractor_license": {"license_type": "General Contractor"},
-    "create_compliance_program": {"cycle_months": 12},
-    "create_work_order": {"category": "Pothole / Street", "priority": "normal"},
-    "create_utility_bill": {"description": "Quarterly Utility Bill"},
-    "record_bill_payment": {"payment_method": "check"},
-    "create_facility": {"daily_fee": "$0.00"},
-    "toggle_module": {"enabled": True},
-    "update_urgent_alert": {"enabled": False},
-}
-
-_FLAGS = frozenset({
-    "is_public", "is_published", "is_internal", "is_anonymous", "is_elected", "is_active",
-    "enabled", "accepted_terms", "allow_anonymous",
-})
-
-# Tools that change a record: table, ID argument, title column, visibility column, visibility argument
-_UPDATE_TARGETS = {
-    "update_notice": ("city_notices", "notice_id", "title", "is_published", "is_public"),
-    "update_blog_post": ("blog_posts", "post_id", "title", "is_published", "is_published"),
-    "update_page": ("city_pages", "page_id", "title", "is_public", "is_public"),
-    "update_public_record": ("repository_documents", "doc_id", "title", "is_public", "is_public"),
-    "update_code_section": ("code_sections", "section_id", "title", "is_published", "is_published"),
-    "update_calendar_event": ("calendar_events", "event_id", "title", "is_public", "is_public"),
-    "update_directory_entry": ("city_directory_entries", "entry_id", "name", "is_public", "is_public"),
-    "update_faq": ("city_faqs", "faq_id", "question", "is_public", "is_public"),
-    "update_form": ("city_forms", "form_id", "title", "is_public", "is_public"),
-}
-_TITLE_MATCHED = {"update_notice": False, "update_blog_post": True, "update_page": True}
-_NEW_TITLES = {
-    "create_notice": ("city_notices", "notice", "update_notice", False),
-    "create_blog_post": ("blog_posts", "blog post", "update_blog_post", True),
-    "create_page": ("city_pages", "page", "update_page", True),
-}
+from ..tool_helpers import find_cms_record, require_new_title
+from .action_text import action_value_text
+from .catalog import find_tool
 
 PUBLIC = "Public: anyone can see this as soon as you confirm."
 PRIVATE = "Not public: only staff can see this until it is published."
 
 
+def _yes_or_no(value: object) -> bool | None:
+    if isinstance(value, str):
+        word = value.strip().lower()
+        return True if word in ("true", "yes", "1") else (False if word in ("false", "no", "0") else None)
+    return None if value is None else bool(value)
+
+
 def with_defaults(name: str, args: dict | None) -> dict:
     """The arguments as they will run: flags as real yes/no values, and defaults spelled out."""
     out = dict(args or {})
-    for key in _FLAGS & out.keys():
-        value = out[key]
-        if isinstance(value, str):
-            word = value.strip().lower()
-            out[key] = True if word in ("true", "yes", "1") else (False if word in ("false", "no", "0") else None)
-        elif value is not None:
-            out[key] = bool(value)
-    for key, value in _ACTION_DEFAULTS.get(name, {}).items():
-        if out.get(key) is None or out[key] == "":
-            out[key] = value
-    if name == "create_complaint" and out.get("is_anonymous") is None:
-        out["is_anonymous"] = not str(out.get("complainant_name") or "").strip()
-    return out
+    found = find_tool(name)
+    if not found:
+        return out
+    tool = found[1]
+    out.update({key: _yes_or_no(out[key]) for key in tool.flags & out.keys()})
+    # Unless the person asked to publish, the result stays private.
+    defaults = {**({tool.publishes: False} if tool.publishes else {}), **tool.defaults}
+    out.update({key: value for key, value in defaults.items() if out.get(key) is None or out[key] == ""})
+    return tool.complete(out) if tool.complete else out
 
 
-def _load_update_target(conn: Conn, name: str, args: dict) -> tuple[Any, str, bool] | None:
+def _load_record(conn: Conn, target: RecordToChange, args: dict) -> tuple[int, str, bool] | None:
     """The ID, title and current visibility of the record an update tool will change."""
-    table, id_arg, title_col, visible_col, _ = _UPDATE_TARGETS[name]
     where: sql.Composable = sql.SQL("id = %s")
-    value = args.get(id_arg)
-    if name in _TITLE_MATCHED:
-        found = find_cms_record(
-            conn, table, value, str(args.get("title_match") or args.get("title") or ""), has_slug=_TITLE_MATCHED[name]
-        )
+    value = args.get(target.id_arg)
+    if target.by_title:
+        title = str(args.get("title_match") or args.get("title") or "")
+        found = find_cms_record(conn, target.table, value, title, has_slug=target.has_slug)
         if not found:
             return None
         value = found["id"]
     elif value is None:
-        column = {"update_code_section": "section_number", "update_directory_entry": "name", "update_form": "slug"}.get(name)
-        value = str(args.get({"name": "name_match"}.get(column or "", column or "")) or "").strip()
-        if not column or not value:
+        value = str(args.get(target.name_arg) or "").strip()
+        if not target.name_column or not value:
             return None
-        where = sql.SQL("LOWER(trim({})) = LOWER(%s)").format(sql.Identifier(column))
+        where = sql.SQL("LOWER(trim({})) = LOWER(%s)").format(sql.Identifier(target.name_column))
     else:
         value = int(value)
     rows = conn.execute(
         sql.SQL("SELECT id, {} AS title, {} AS visible FROM {} WHERE {} LIMIT 2").format(
-            sql.Identifier(title_col), sql.Identifier(visible_col), sql.Identifier(table), where
+            sql.Identifier(target.title_column), sql.Identifier(target.visible_column), sql.Identifier(target.table), where
         ),
         (value,),
     ).fetchall()
     if len(rows) > 1:
-        raise HTTPException(status_code=409, detail=f"More than one record matches '{value}'; use {id_arg}")
+        raise HTTPException(status_code=409, detail=f"More than one record matches '{value}'; use {target.id_arg}")
     return (rows[0]["id"], str(rows[0]["title"]), bool(rows[0]["visible"])) if rows else None
 
 
-def _fixed_visibility(name: str, args: dict) -> str:
-    if name in _CREATE_VISIBILITY:
-        return PUBLIC if args.get(_CREATE_VISIBILITY[name]) else PRIVATE
-    if name == "send_permit_message":
-        if args.get("is_internal"):
-            return "Internal note: only staff can see this."
-        return "The applicant will see this message and may be emailed a copy."
-    if name == "update_urgent_alert":
-        return "Public: shown at the top of the public site." if args.get("enabled") else "Removes the alert from the public site."
-    if name == "create_facility":
-        return "Public: people can request this facility as soon as you confirm."
-    if name == "finalize_agenda":
-        return "Public: the finalized agenda is published and subscribers may be notified."
-    if name == "update_branding":
-        return "Public: shown across the site."
-    if name == "create_permit" and not args.get("accepted_terms"):
-        return "Saved as a draft. It is not submitted until the application terms are accepted in My Permits."
-    return ""
+def _audience(tool: AssistantTool, args: dict) -> str:
+    if tool.publishes:
+        return PUBLIC if args.get(tool.publishes) else PRIVATE
+    return tool.audience(args) if tool.audience else ""
 
 
-def resolve_action(name: str, args: dict | None, *, planned_facilities: frozenset[str] = frozenset()) -> tuple[dict, str, str]:
+def _audience_of_change(wanted: bool | None, is_visible: bool) -> str:
+    if wanted is None or wanted == is_visible:
+        if is_visible:
+            return "Already public: anyone can see the change as soon as you confirm."
+        return "Stays private: only staff can see this until it is published."
+    return PUBLIC if wanted else "Removed from public view as soon as you confirm."
+
+
+def resolve_action(name: str, args: dict | None, planned: list[dict]) -> tuple[dict, str, str]:
     """Return the final arguments, the title of the record being changed, and who will see the result.
 
-    Raises HTTPException when the action cannot run, so the user is not asked to confirm it.
+    ``planned`` has the actions already proposed with it. Raises HTTPException when the action cannot run, so the
+    user is not asked to confirm it.
     """
     out = with_defaults(name, args)
-    record, visibility = "", _fixed_visibility(name, out)
-    if name == "create_permit":
-        ptype, puse = rest_actions.find_permit_choice(out)
-        out.update(permit_type_name=ptype["name"], permit_use_name=puse["name"])
-    elif name == "create_facility_reservation":
-        wanted = str(out.get("facility_name") or "").strip()
+    found = find_tool(name)
+    if not found:
+        return out, "", ""
+    tool = found[1]
+    record, visibility = "", _audience(tool, out)
+    if tool.prepare:
+        out = tool.prepare(out, planned)
+    if new := tool.new_title:
+        require_new_title(new.table, str(out.get("title") or "").strip(), new.kind, new.update_tool, has_slug=new.has_slug)
+    if tool.changes:
         with pool.connection() as conn:
-            facility = find_active_facility(conn, wanted)
-            available = [
-                r["name"]
-                for r in conn.execute(
-                    "SELECT name FROM reservable_facilities WHERE is_active = TRUE ORDER BY sort_order, id"
-                ).fetchall()
-            ]
-        if facility:
-            out["facility_name"] = facility["name"]
-        elif wanted.lower() not in planned_facilities:
-            raise HTTPException(
-                status_code=404,
-                detail=(
-                    f"Active reservable facility '{wanted}' does not exist yet. "
-                    f"Available facilities: {available or 'none'}. Use one of these exact names, or "
-                    f"ask the user whether they would like to create '{wanted}' as a new reservable facility first."
-                ),
-            )
-    elif name in _NEW_TITLES:
-        table, kind, update_tool, has_slug = _NEW_TITLES[name]
-        require_new_title(table, str(out.get("title") or "").strip(), kind, update_tool, has_slug=has_slug)
-    elif name in _UPDATE_TARGETS:
-        with pool.connection() as conn:
-            target = _load_update_target(conn, name, out)
+            target = _load_record(conn, tool.changes, out)
         if not target:
             raise HTTPException(status_code=404, detail="Record not found. Use the matching list or search tool to find its ID or exact title.")
-        out[_UPDATE_TARGETS[name][1]], record, is_visible = target
+        out[tool.changes.id_arg], record, is_visible = target
         out.pop("title_match", None)
-        wanted_visible = out.get(_UPDATE_TARGETS[name][4])
-        if wanted_visible is None or wanted_visible == is_visible:
-            visibility = (
-                "Already public: anyone can see the change as soon as you confirm."
-                if is_visible
-                else "Stays private: only staff can see this until it is published."
-            )
-        else:
-            visibility = PUBLIC if wanted_visible else "Removed from public view as soon as you confirm."
+        visibility = _audience_of_change(out.get(tool.changes.visible_arg), is_visible)
     return out, record, visibility
 
 

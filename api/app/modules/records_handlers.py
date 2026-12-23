@@ -13,27 +13,36 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Assistant tools for public records and records requests."""
+
+"""What the assistant's tools for this module do. ``records_tools.py`` says who may use each."""
 from __future__ import annotations
 
 import logging
-import secrets
+
 from psycopg import sql
 
+from .. import db, storage
 from ..auth.roles import has_permission
 from ..civic_time import city_today
-from ..record_queries import insert_record, number_record
-from ..records import RecordCreateIn
-from .tool_helpers import (
-    require_screen_limits,
+from ..db import pool
+from ..records import (
+    FOIA_STATUSES,
+    FoiaRequestPatch,
+    RecordCreateIn,
+    RecordPatchIn,
+    add_record,
+    edit_foia_request,
+    edit_record,
+)
+from ..tool_call import ToolCall, ToolResult
+from ..tool_helpers import (
     extract_document_text,
     extract_search_terms,
     read_storage_object_limited,
+    sent_args,
+    text_arg,
 )
 from ..untrusted_text import wrap_untrusted
-from ..tool_call import ToolCall, ToolHandler, ToolResult
-from .. import db, storage, registry
-from ..auth import config as auth_config, roles as auth_roles
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +91,7 @@ def read_record_file_tool(args: dict, user: dict) -> tuple[dict, None]:
     return _read_record_file_from_storage(fid, frow["filename"], frow["content_type"] or "", frow["object_key"])
 
 
-def _search_records(call: ToolCall) -> ToolResult:
+def search_records_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     q = str(args.get("query") or "").strip()
     terms = extract_search_terms(q)
@@ -147,7 +156,7 @@ def _search_records(call: ToolCall) -> ToolResult:
     return ({"ok": True, "records": records}, None)
 
 
-def _list_foia_requests(call: ToolCall) -> ToolResult:
+def list_foia_requests_tool(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     q = str(args.get("query") or "").strip()
     st_f = str(args.get("status") or "").strip().lower()
@@ -171,48 +180,53 @@ def _list_foia_requests(call: ToolCall) -> ToolResult:
     )
 
 
-def _archive_item_to_records(call: ToolCall) -> ToolResult:
-    conn, name, args, user, username = call.conn, call.name, call.args, call.user, call.username
-    if auth_config.is_demo_mode():
-        return {"ok": False, "error": "Archiving agenda items is disabled in demo mode"}, None
-    if not registry.is_module_enabled("records"):
-        return {"ok": False, "error": "The 'records' module is currently disabled."}, None
-    if not auth_roles.has_permission(user, "records.manage"):
-        return {"ok": False, "error": "Insufficient permissions: records.manage required"}, None
-    ag_id, item_id = int(args["agenda_id"]), int(args["item_id"])
-    cat = str(args.get("category") or "").strip() or "Resolution"
-    is_public = bool(args["is_public"]) if args.get("is_public") is not None else False
-    it = conn.execute(
-        "SELECT i.title, i.description, a.finalized_at, a.status "
-        "FROM agenda_items i JOIN agendas a ON a.id = i.agenda_id "
-        "WHERE i.id = %s AND i.agenda_id = %s",
-        (item_id, ag_id),
-    ).fetchone()
-    if not it:
-        return {"ok": False, "error": f"Item #{item_id} not found on agenda #{ag_id}"}, None
-    is_finalized = bool(it["finalized_at"] is not None or str(it["status"] or "").lower().startswith("finalized"))
-    if is_public and not is_finalized:
-        return {"ok": False, "error": "Cannot publish an unfinalized draft agenda item publicly; finalize the agenda first or set is_public=false."}, None
-    notes = it["description"] or ""
-    require_screen_limits(RecordCreateIn, title=it["title"], category=cat, notes=notes)
-    year = city_today(conn).year
-    doc_id = insert_record(conn, {
-        "doc_number": f"REC-{year}-TMP-{secrets.token_hex(4).upper()}",
-        "category": cat,
-        "title": it["title"],
-        "notes": notes,
-        "is_public": is_public,
-        "created_by": username,
-    })
-    dnum = number_record(conn, doc_id, year)
+def update_foia_request_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
+    fields = {k: str(args[k]) for k in ("status", "assigned_to", "response_notes") if args.get(k) is not None}
+    status = fields.get("status", "").strip().lower()
+    if "status" in fields and status not in FOIA_STATUSES:
+        return {"ok": False, "error": f"Invalid status '{status}'. Must be one of: {', '.join(FOIA_STATUSES)}"}, None
+    fee = args.get("fee_estimate") if args.get("fee_estimate") is not None else args.get("estimated_fee")
+    if fee is not None:
+        fields["fee_estimate"] = str(fee)
+    number = str(args["request_number"]).strip()
+    with pool.connection() as conn:
+        found = conn.execute(
+            "SELECT id FROM public_records_requests WHERE request_number = %s", (number,)
+        ).fetchone()
+    if not found:
+        return {"ok": False, "error": f"FOIA request {number} not found"}, None
+    row = edit_foia_request(found["id"], FoiaRequestPatch(**fields), user)
     return (
-        {"ok": True, "doc_id": doc_id, "doc_number": dnum, "title": it["title"], "is_public": is_public},
-        {"tool": name, "summary": f"Archived '{it['title']}' to Records ({dnum})", "route": "/app/records-repo"},
+        {"ok": True, "request_id": row["id"], "request_number": row["request_number"], "status": row["status"]},
+        {"summary": f"Updated FOIA {row['request_number']} ({row['status']})", "route": "/app/records-repo"},
     )
 
 
-TOOLS: dict[str, ToolHandler] = {
-    "search_records": _search_records,
-    "list_foia_requests": _list_foia_requests,
-    "archive_item_to_records": _archive_item_to_records,
-}
+def create_public_record_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
+    row = add_record(
+        RecordCreateIn(
+            title=text_arg(args, "title"),
+            category=text_arg(args, "category", "Policy"),
+            counterparty=text_arg(args, "counterparty"),
+            notes=text_arg(args, "notes"),
+            is_public=bool(args.get("is_public")),
+        ),
+        user,
+    )
+    return (
+        {"ok": True, "record_id": row["id"], "doc_number": row["doc_number"], "title": row["title"], "category": row["category"], "is_public": row["is_public"]},
+        {"summary": f"Created {row['category']} {row['doc_number']}: {row['title']}", "route": "/app/records-repo"},
+    )
+
+
+def update_public_record_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
+    fields: dict = sent_args(args, "title", "category", "notes")
+    if args.get("is_public") is not None:
+        fields["is_public"] = bool(args["is_public"])
+    if not fields:
+        return {"ok": False, "error": "No fields provided to update"}, None
+    row = edit_record(int(args["doc_id"]), RecordPatchIn(**fields), user)
+    return (
+        {"ok": True, "doc_id": row["id"], "doc_number": row["doc_number"], "title": row["title"], "is_public": row["is_public"]},
+        {"summary": f"Updated record {row['doc_number']} ('{row['title']}')", "route": "/app/records-repo"},
+    )

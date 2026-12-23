@@ -130,7 +130,7 @@ Move each feature a city can turn off into `api/app/modules/<name>/`, as `module
 
 - [x] Photo Gallery. Nothing imported it.
 - [x] Utilities. `payments/` stays shared. It changed account balances itself; now it asks the module through `CivicModule.billed_accounts`.
-- [ ] Give each module its own assistant tools. `ai_assistant/*_tools.py` imports every feature below, so none of them can move first. Move each file's work into the module, and leave the shared helpers.
+- [x] Give each module its own assistant tools. `AssistantTool` also holds what `ai_assistant/proposals.py` listed for each tool by name.
 - [ ] Give each module its own jobs. `background.py` imports agendas, blog, notices and permits; use `daily_jobs` and `minute_jobs`.
 - [ ] Public Records. `sla.py` reads its requests.
 - [ ] Website & Communications: blog, notices, directory, forms and pages. `sla.py` takes its email address checks from `forms.py`; move those to a service. Records search reads the directory.

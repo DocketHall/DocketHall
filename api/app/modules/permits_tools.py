@@ -14,11 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What the assistant can do with this module. The work is in ``ai_assistant/``."""
+"""What the assistant can do with this module. The work is in ``permits_handlers.py``."""
 
-from ..ai_assistant import permit_tools
-from ..ai_assistant.rest_actions import rest_action
 from ..module_parts import AssistantTool
+from ..tool_helpers import rest_action
+from . import permits_handlers as handlers
 
 
 def _create_permit_title(a: dict) -> str:
@@ -30,7 +30,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_permit",
         description="Start a permit or land-use application. It is saved as a draft unless the applicant has accepted the application terms (e.g., Variance Application, Building Permit, Zoning Permit, Conditional Use Permit, Mechanical/Plumbing Permit, Small Craft Permit).",
-        action=rest_action("create_permit"),
+        action=rest_action("create_permit", handlers.create_permit_tool),
         permissions=("permits.manage", "permits.submit"),
         parameters={
             "type": "OBJECT",
@@ -48,11 +48,14 @@ TOOLS: list[AssistantTool] = [
         },
         open_in_demo=True,
         title=_create_permit_title,
+        defaults={"accepted_terms": False},
+        audience=lambda a: "" if a.get("accepted_terms") else "Saved as a draft. It is not submitted until the application terms are accepted in My Permits.",
+        prepare=handlers.name_permit_choice,
     ),
     AssistantTool(
         name="update_permit_status",
         description="Update the status of an existing permit by permit_number (e.g. PRM-2026-0001).",
-        action=rest_action("update_permit_status"),
+        action=rest_action("update_permit_status", handlers.update_permit_status_tool),
         permissions=("permits.manage",),
         parameters={
             "type": "OBJECT",
@@ -69,7 +72,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="schedule_inspection",
         description="Schedule an inspection for an existing permit by permit_number.",
-        action=rest_action("schedule_inspection"),
+        action=rest_action("schedule_inspection", handlers.schedule_inspection_tool),
         permissions=("permits.manage",),
         parameters={
             "type": "OBJECT",
@@ -85,11 +88,12 @@ TOOLS: list[AssistantTool] = [
         features=("inspections",),
         open_in_demo=True,
         title=lambda a: f"Schedule {a.get('inspection_type', 'inspection')} for permit {a.get('permit_number', '')} on {a.get('scheduled_date', '')}",
+        defaults={"inspection_type": "Site Inspection"},
     ),
     AssistantTool(
         name="list_permits",
         description="List or search existing permits and variance applications.",
-        handler=permit_tools.TOOLS["list_permits"],
+        handler=handlers.list_permits_tool,
         permissions=("permits.manage",),
         parameters={
             "type": "OBJECT",
@@ -103,7 +107,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="get_permit_details",
         description="Fetch full details, custom/planning fields, fee payment status, and attached documents for a specific permit or variance application.",
-        handler=permit_tools.TOOLS["get_permit_details"],
+        handler=handlers.get_permit_details_tool,
         permissions=("permits.manage",),
         parameters={
             "type": "OBJECT",
@@ -117,7 +121,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="read_permit_document",
         description="Extract and read the text contents of uploaded PDF, Word (.docx), or plain-text documents attached to a permit (when enabled in Modules -> Ask City Hall (AI)).",
-        action=lambda args, _user: permit_tools.read_permit_document_tool(args),
+        action=lambda args, _user: handlers.read_permit_document_tool(args),
         permissions=("permits.manage",),
         parameters={
             "type": "OBJECT",
@@ -128,12 +132,12 @@ TOOLS: list[AssistantTool] = [
             "required": ["permit_number"],
         },
         changes_data=False,
-        unavailable=permit_tools.document_reading_off,
+        unavailable=handlers.document_reading_off,
     ),
     AssistantTool(
         name="list_inspections",
         description="List or search permit inspections by permit number or result.",
-        handler=permit_tools.TOOLS["list_inspections"],
+        handler=handlers.list_inspections_tool,
         permissions=("permits.manage",),
         parameters={
             "type": "OBJECT",
@@ -148,7 +152,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_inspection",
         description="Record an inspection result (passed, failed, partial, cancelled, scheduled) or reschedule an inspection.",
-        action=rest_action("update_inspection"),
+        action=rest_action("update_inspection", handlers.update_inspection_tool),
         permissions=("permits.manage",),
         parameters={
             "type": "OBJECT",
@@ -168,7 +172,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="add_permit_fee",
         description="Add a fee or payment entry to a permit.",
-        action=rest_action("add_permit_fee"),
+        action=rest_action("add_permit_fee", handlers.add_permit_fee_tool),
         permissions=("permits.manage",),
         parameters={
             "type": "OBJECT",
@@ -183,11 +187,12 @@ TOOLS: list[AssistantTool] = [
         },
         open_in_demo=True,
         title=lambda a: f"Add ${a.get('amount_dollars', '')} {a.get('entry_type', 'fee')} to permit {a.get('permit_number', '')}",
+        defaults={"entry_type": "fee"},
     ),
     AssistantTool(
         name="send_permit_message",
         description="Post a staff comment or message on a permit application.",
-        action=rest_action("send_permit_message"),
+        action=rest_action("send_permit_message", handlers.send_permit_message_tool),
         permissions=("permits.manage",),
         parameters={
             "type": "OBJECT",
@@ -200,11 +205,13 @@ TOOLS: list[AssistantTool] = [
         },
         open_in_demo=True,
         title=lambda a: f"Post message on permit {a.get('permit_number', '')}",
+        defaults={"is_internal": False},
+        audience=lambda a: "Internal note: only staff can see this." if a.get("is_internal") else "The applicant will see this message and may be emailed a copy.",
     ),
     AssistantTool(
         name="push_permit_to_agenda",
         description="Push a permit or variance application onto a meeting agenda for council/board review.",
-        handler=permit_tools.TOOLS["push_permit_to_agenda"],
+        handler=handlers.push_permit_to_agenda_tool,
         permissions=("permits.manage",),
         parameters={
             "type": "OBJECT",
@@ -218,11 +225,12 @@ TOOLS: list[AssistantTool] = [
         also_needs=("agendas", "agendas.manage"),
         open_in_demo=True,
         title=lambda a: f"Push permit {a.get('permit_number', '')} to agenda #{a.get('agenda_id', '')}",
+        defaults={"section_name": "New Business"},
     ),
     AssistantTool(
         name="list_parcels",
         description="List or search municipal property parcels (address, parcel ID, owner, zoning).",
-        handler=permit_tools.TOOLS["list_parcels"],
+        handler=handlers.list_parcels_tool,
         permissions=("permits.manage",),
         parameters={
             "type": "OBJECT",
@@ -236,7 +244,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_parcel",
         description="Add a property parcel record to the municipal parcel registry.",
-        action=rest_action("create_parcel"),
+        action=rest_action("create_parcel", handlers.create_parcel_tool),
         permissions=("permits.manage",),
         parameters={
             "type": "OBJECT",

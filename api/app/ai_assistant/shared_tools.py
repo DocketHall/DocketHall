@@ -19,8 +19,8 @@
 from ..docs import search_guides
 from ..module_parts import AssistantTool
 from ..tool_call import ToolResult
+from ..tool_helpers import rest_action
 from . import admin_tools, billing_tools
-from .rest_actions import rest_action
 
 
 def _search_help(args: dict, user: dict) -> ToolResult:
@@ -58,6 +58,8 @@ SHARED_TOOLS: list[AssistantTool] = [
             "required": ["module_id", "enabled"],
         },
         title=lambda a: f"{'Enable' if a.get('enabled', True) else 'Disable'} module '{a.get('module_id', '')}'",
+        defaults={"enabled": True},
+        records_own_audit=True,
     ),
     AssistantTool(
         name="update_branding",
@@ -75,6 +77,7 @@ SHARED_TOOLS: list[AssistantTool] = [
             },
         },
         title=lambda _a: "Update city preferences / branding",
+        audience=lambda _a: "Public: shown across the site.",
     ),
     AssistantTool(
         name="record_bill_payment",
@@ -94,11 +97,13 @@ SHARED_TOOLS: list[AssistantTool] = [
         },
         open_in_demo=True,
         title=lambda a: f"Record ${a.get('amount_paid', '')} payment on {a.get('reference_number', '')}",
+        defaults={"payment_method": "check"},
+        records_own_audit=True,
     ),
     AssistantTool(
         name="update_bill",
         description="Update a utility bill or citation (amount_due, due_date, dispute_status, notes).",
-        action=rest_action("update_bill"),
+        action=rest_action("update_bill", billing_tools.update_bill),
         permissions=("utilities.manage", "citations.manage"),
         parameters={
             "type": "OBJECT",
@@ -144,6 +149,7 @@ SHARED_TOOLS: list[AssistantTool] = [
             "required": ["username"],
         },
         title=lambda a: f"Update user '{a.get('username', '')}'",
+        records_own_audit=True,
     ),
     AssistantTool(
         name="list_audit_log",

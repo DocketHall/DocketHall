@@ -13,83 +13,27 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Assistant tools for bills, citations and payments."""
+"""Assistant tools for bills of every kind."""
 from __future__ import annotations
 
 import math
-import secrets
+
 from fastapi import HTTPException
 
-from ..civic_time import city_today
-from ..untrusted_text import wrap_untrusted
-from ..tool_call import ToolCall, ToolHandler, ToolResult
 from .. import registry
 from ..auth import roles as auth_roles
-from ..money import format_cents, read_cents
+from ..db import pool
+from ..money import format_cents, parse_fee_cents
 from ..payments.bill_queries import BILL_TYPE_MODULES
-from ..payments.bill_queries import insert_numbered_bill
-from ..payments.bills import BillIn, apply_bill_payment, bill_ledger_route, validate_optional_iso_date
-from .tool_helpers import require_screen_limits
-
-
-def _create_citation(call: ToolCall) -> ToolResult:
-    conn, name, args, username = call.conn, call.name, call.args, call.username
-    pname = str(args.get("payer_name") or "").strip()
-    addr = str(args.get("service_address") or "").strip()
-    desc = str(args.get("description") or "").strip()
-    raw_amt = str(args.get("amount_due") or "").strip().lstrip("$").replace(",", "")
-    try:
-        amt_val = float(raw_amt)
-    except (TypeError, ValueError):
-        return {"ok": False, "error": "amount_due must be a valid positive dollar amount"}, None
-    if not math.isfinite(amt_val) or amt_val <= 0.0 or amt_val > 1_000_000.0:
-        return {"ok": False, "error": "amount_due must be a finite value between $0.01 and $1,000,000"}, None
-    amt = f"{amt_val:.2f}"
-    try:
-        due = validate_optional_iso_date(str(args.get("due_date") or ""))
-    except HTTPException as exc:
-        return {"ok": False, "error": str(exc.detail)}, None
-    require_screen_limits(BillIn, payer_name=pname, service_address=addr, description=desc)
-    year = city_today(conn).year
-    row = insert_numbered_bill(conn, {
-        "reference_number": f"CIT-{year}-{secrets.token_hex(6).upper()}",
-        "bill_type": "citation",
-        "payer_name": pname,
-        "service_address": addr,
-        "description": desc,
-        "amount_due_cents": read_cents(amt),
-        "due_date": due,
-        "created_by": username,
-    }, lambda bill_id: f"CIT-{year}-{bill_id:04d}-{secrets.token_hex(4).upper()}")
-    cid, ref = row["id"], row["reference_number"]
-    return (
-        {"ok": True, "citation_id": cid, "reference_number": ref, "payer_name": pname, "amount_due": amt},
-        {"tool": name, "summary": f"Issued citation {ref} (${amt}) to {pname}", "route": "/app/citations-manage"},
-    )
-
-
-def _list_citations(call: ToolCall) -> ToolResult:
-    conn, args = call.conn, call.args
-    q = str(args.get("query") or "").strip()
-    st_f = str(args.get("payment_status") or "").strip().lower()
-    like = f"%{q}%"
-    rows = conn.execute(
-        "SELECT reference_number, payer_name, service_address, description, amount_due_cents, due_date, payment_status "
-        "FROM municipal_bills WHERE bill_type = 'citation' "
-        "AND (%s = '' OR reference_number ILIKE %s OR payer_name ILIKE %s OR service_address ILIKE %s OR description ILIKE %s) "
-        "AND (%s = '' OR LOWER(payment_status) = %s) ORDER BY id DESC LIMIT 20",
-        (q, like, like, like, like, st_f, st_f),
-    ).fetchall()
-    return (
-        {
-            "ok": True,
-            "citations": [
-                {"reference_number": r["reference_number"], "payer_name": wrap_untrusted(r["payer_name"]), "service_address": wrap_untrusted(r["service_address"]), "description": wrap_untrusted((r["description"] or "")[:200]), "amount_due": format_cents(r["amount_due_cents"]), "due_date": r["due_date"], "payment_status": r["payment_status"]}
-                for r in rows
-            ],
-        },
-        None,
-    )
+from ..payments.bills import (
+    BillPatchIn,
+    apply_bill_payment,
+    bill_ledger_route,
+    edit_bill,
+)
+from ..registry import is_module_enabled
+from ..tool_call import ToolCall, ToolHandler, ToolResult
+from ..tool_helpers import date_arg, sent_args, text_arg
 
 
 def _bill_payment_refusal(user: dict, bill_type: str, ref: str) -> str | None:
@@ -153,8 +97,29 @@ def _record_bill_payment(call: ToolCall) -> ToolResult:
     )
 
 
+def update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
+    ref = text_arg(args, "reference_number")
+    with pool.connection() as conn:
+        found = conn.execute("SELECT id, bill_type FROM municipal_bills WHERE reference_number = %s", (ref,)).fetchone()
+    if not found:
+        return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
+    module = BILL_TYPE_MODULES.get(found["bill_type"])
+    if module and not is_module_enabled(module):
+        return {"ok": False, "error": f"The '{module}' module is currently disabled."}, None
+    fields = sent_args(args, "amount_due", "dispute_status", "notes")
+    if "amount_due" in fields and parse_fee_cents(str(fields["amount_due"])) > 100_000_000:
+        return {"ok": False, "error": "amount_due must be at most $1,000,000"}, None
+    if text_arg(args, "due_date"):
+        fields["due_date"] = date_arg(args, "due_date")
+    if not fields:
+        return {"ok": False, "error": "No fields provided to update"}, None
+    edit_bill(found["id"], BillPatchIn.model_validate(fields), user)
+    return (
+        {"ok": True, "bill_id": found["id"], "reference_number": ref},
+        {"summary": f"Updated {ref}", "route": f"/app/{bill_ledger_route(found['bill_type'])}"},
+    )
+
+
 TOOLS: dict[str, ToolHandler] = {
-    "create_citation": _create_citation,
-    "list_citations": _list_citations,
     "record_bill_payment": _record_bill_payment,
 }

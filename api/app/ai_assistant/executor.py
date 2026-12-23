@@ -25,14 +25,6 @@ from ..tool_call import ToolCall, ToolResult
 from .catalog import check_tool_access, find_tool
 from .proposals import with_defaults
 
-_SELF_AUDITED_TOOLS = {
-    "create_form",
-    "update_form",
-    "record_bill_payment",
-    "update_user_role",
-    "toggle_module",
-}
-
 _ENTITY_ID_KEYS = (
     ("item_id", "agenda_items"),
     ("deleted_item_id", "agenda_items"),
@@ -70,7 +62,8 @@ def run_table_tool(conn: Conn, name: str, args: dict, user: dict, username: str)
 
 
 def _record_ai_tool_audit(conn: Conn, name: str, result_obj: dict, action_card: dict | None, username: str) -> None:
-    if name in _SELF_AUDITED_TOOLS or not action_card or not result_obj.get("ok"):
+    found = find_tool(name)
+    if (found and found[1].records_own_audit) or not action_card or not result_obj.get("ok"):
         return
 
     target_type = "ai_tool"

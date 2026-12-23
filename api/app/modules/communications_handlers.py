@@ -13,38 +13,54 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Assistant tools for the public website: notices, posts, pages, FAQs, directory and forms."""
+"""What the assistant's tools for this module do. ``communications_tools.py`` says who may use each."""
 from __future__ import annotations
 
 import json
+from typing import Literal
+
 from psycopg import sql
 
-from .. import directory_queries, form_queries, page_queries
+from .. import audit, directory_queries, form_queries, page_queries
+from ..auth import config as auth_config
+from ..auth import roles as auth_roles
+from ..auth.roles import has_permission
+from ..blog.helpers import PostIn, PostPatch, first_category_id
+from ..blog.routes import add_post, edit_post
+from ..blog_utils import validate_optional_email
+from ..civic_time import CITY_TODAY_SQL
+from ..dates import parse_optional_date
+from ..db import pool
+from ..directory import ContactIn, ContactPatch, FaqIn, FaqPatch
+from ..forms import FormPatch, clean_fields, normalize_forward_emails
+from ..notice_categories import off_notice_categories
+from ..notices import NoticeIn, NoticePatch, add_notice, edit_notice
+from ..pages import PageIn, PagePatch
+from ..registry import get_enabled_modules, is_feature_enabled, is_public_card_enabled
 from ..site_settings.models import GeneralPreferencesIn
 from ..site_settings.queries import save_preference_columns
-from ..directory import ContactIn, ContactPatch, FaqIn, FaqPatch
-from ..pages import PageIn, PagePatch
-from ..auth.roles import has_permission
-from ..civic_time import CITY_TODAY_SQL
-from .tool_helpers import (
+from ..slugs import slugify
+from ..tool_call import ToolCall, ToolResult
+from ..tool_helpers import (
     extract_search_terms,
     find_cms_record,
+    require_cms_record,
+    require_new_title,
     require_screen_limits,
     require_text,
+    text_arg,
 )
 from ..untrusted_text import wrap_untrusted
-from ..tool_call import ToolCall, ToolHandler, ToolResult
-from .. import audit
-from ..auth import config as auth_config, roles as auth_roles
-from ..blog_utils import validate_optional_email
-from ..notice_categories import off_notice_categories
-from ..registry import get_enabled_modules, is_feature_enabled, is_public_card_enabled
-from ..slugs import slugify
-from ..dates import parse_optional_date
-from ..forms import FormPatch, clean_fields, normalize_forward_emails
 
 
-def _list_notices(call: ToolCall) -> ToolResult:
+def format_blog_body(body_txt: str) -> str:
+    txt = body_txt.strip()
+    if not txt:
+        return ""
+    return txt if txt.lstrip().startswith("<") else f"<p>{txt}</p>"
+
+
+def list_notices_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     lim = max(1, min(int(args.get("limit") or 10), 25))
     q = str(args.get("search") or "").strip()
@@ -92,7 +108,7 @@ def _list_notices(call: ToolCall) -> ToolResult:
     )
 
 
-def _list_blog_posts(call: ToolCall) -> ToolResult:
+def list_blog_posts_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     lim = max(1, min(int(args.get("limit") or 10), 25))
     q = str(args.get("search") or "").strip()
@@ -141,7 +157,7 @@ def _list_blog_posts(call: ToolCall) -> ToolResult:
     )
 
 
-def _update_urgent_alert(call: ToolCall) -> ToolResult:
+def update_urgent_alert_tool(call: ToolCall) -> ToolResult:
     conn, name, args = call.conn, call.name, call.args
     if auth_config.is_demo_mode():
         return {"ok": False, "error": "Updating urgent alerts is disabled in demo mode"}, None
@@ -155,7 +171,7 @@ def _update_urgent_alert(call: ToolCall) -> ToolResult:
     )
 
 
-def _search_portal_info(call: ToolCall) -> ToolResult:
+def search_portal_info_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     q = str(args.get("query") or "").strip()
     terms = extract_search_terms(q) or [q]
@@ -230,7 +246,7 @@ def _search_portal_info(call: ToolCall) -> ToolResult:
     )
 
 
-def _create_directory_entry(call: ToolCall) -> ToolResult:
+def create_directory_entry_tool(call: ToolCall) -> ToolResult:
     conn, name, args = call.conn, call.name, call.args
     entry_name = str(args.get("name") or "").strip()
     role = str(args.get("title_role") or "").strip()
@@ -259,7 +275,7 @@ def _create_directory_entry(call: ToolCall) -> ToolResult:
     )
 
 
-def _create_faq(call: ToolCall) -> ToolResult:
+def create_faq_tool(call: ToolCall) -> ToolResult:
     conn, name, args = call.conn, call.name, call.args
     q = str(args.get("question") or "").strip()
     a = str(args.get("answer") or "").strip()
@@ -274,7 +290,7 @@ def _create_faq(call: ToolCall) -> ToolResult:
     )
 
 
-def _create_page(call: ToolCall) -> ToolResult:
+def create_page_tool(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
     title = str(args.get("title") or "").strip()
     summary = str(args.get("summary") or "").strip()
@@ -300,7 +316,7 @@ def _create_page(call: ToolCall) -> ToolResult:
     )
 
 
-def _list_pages(call: ToolCall) -> ToolResult:
+def list_pages_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     lim = max(1, min(int(args.get("limit") or 10), 25))
     q = str(args.get("search") or "").strip()
@@ -337,7 +353,7 @@ def _list_pages(call: ToolCall) -> ToolResult:
     )
 
 
-def _update_page(call: ToolCall) -> ToolResult:
+def update_page_tool(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
     target = find_cms_record(conn, "city_pages", args.get("page_id"), str(args.get("title_match") or args.get("title") or ""), has_slug=True)
     if not target:
@@ -363,7 +379,7 @@ def _update_page(call: ToolCall) -> ToolResult:
     )
 
 
-def _search_directory(call: ToolCall) -> ToolResult:
+def search_directory_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     q = str(args.get("query") or "").strip()
     like = f"%{q}%"
@@ -387,7 +403,7 @@ def _search_directory(call: ToolCall) -> ToolResult:
     )
 
 
-def _list_forms(call: ToolCall) -> ToolResult:
+def list_forms_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     q = str(args.get("query") or "").strip()
     like = f"%{q}%"
@@ -422,7 +438,7 @@ def _list_forms(call: ToolCall) -> ToolResult:
     )
 
 
-def _update_directory_entry(call: ToolCall) -> ToolResult:
+def update_directory_entry_tool(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
     eid = args.get("entry_id")
     nmatch = str(args.get("name_match") or "").strip()
@@ -457,7 +473,7 @@ def _update_directory_entry(call: ToolCall) -> ToolResult:
     )
 
 
-def _list_faqs(call: ToolCall) -> ToolResult:
+def list_faqs_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     lim = max(1, min(int(args.get("limit") or 15), 30))
     q = str(args.get("search") or "").strip()
@@ -484,7 +500,7 @@ def _list_faqs(call: ToolCall) -> ToolResult:
     )
 
 
-def _update_faq(call: ToolCall) -> ToolResult:
+def update_faq_tool(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
     fid = int(args["faq_id"])
     changes: dict = {k: str(args[k]).strip() for k in ("question", "answer", "category") if args.get(k) is not None}
@@ -503,7 +519,7 @@ def _update_faq(call: ToolCall) -> ToolResult:
     )
 
 
-def _list_form_submissions(call: ToolCall) -> ToolResult:
+def list_form_submissions_tool(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     fid = int(args["form_id"])
     lim = max(1, min(int(args.get("limit") or 15), 30))
@@ -541,7 +557,7 @@ def _form_changes(args: dict) -> dict | str:
     return changes
 
 
-def _update_form(call: ToolCall) -> ToolResult:
+def update_form_tool(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
     fid = args.get("form_id")
     fslug = str(args.get("slug") or "").strip()
@@ -561,21 +577,91 @@ def _update_form(call: ToolCall) -> ToolResult:
     )
 
 
-TOOLS: dict[str, ToolHandler] = {
-    "list_notices": _list_notices,
-    "list_blog_posts": _list_blog_posts,
-    "update_urgent_alert": _update_urgent_alert,
-    "search_portal_info": _search_portal_info,
-    "create_directory_entry": _create_directory_entry,
-    "create_faq": _create_faq,
-    "create_page": _create_page,
-    "list_pages": _list_pages,
-    "update_page": _update_page,
-    "search_directory": _search_directory,
-    "list_forms": _list_forms,
-    "update_directory_entry": _update_directory_entry,
-    "list_faqs": _list_faqs,
-    "update_faq": _update_faq,
-    "list_form_submissions": _list_form_submissions,
-    "update_form": _update_form,
-}
+def _notice_category(args: dict) -> Literal["news", "public_notice", "bid", "job"]:
+    raw = text_arg(args, "category").lower()
+    categories: dict[str, Literal["news", "bid", "job"]] = {"news": "news", "bid": "bid", "bid / rfp": "bid", "rfp": "bid", "job": "job", "job posting": "job"}
+    return categories.get(raw, "public_notice")
+
+
+def create_notice_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
+    title, summary = text_arg(args, "title"), text_arg(args, "summary")
+    require_new_title("city_notices", title, "notice", "update_notice", has_slug=False)
+    row = add_notice(
+        NoticeIn(
+            title=title,
+            category=_notice_category(args),
+            summary=summary,
+            body=text_arg(args, "body", summary or title),
+            is_published=bool(args.get("is_public")),
+        ),
+        user,
+    )
+    return (
+        {"ok": True, "notice_id": row["id"], "title": row["title"], "category": row["category"], "is_published": row["is_published"]},
+        {"summary": f"Created {row['category']} ({_state(row['is_published'])}): {row['title']}", "route": "/app/notices-manage"},
+    )
+
+
+def update_notice_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
+    notice_id = require_cms_record(
+        "city_notices", args.get("notice_id"), text_arg(args, "title_match") or text_arg(args, "title"),
+        "Notice", "list_notices", has_slug=False,
+    )
+    fields = _content_fields(args, summary_field="summary", flag="is_public")
+    if text_arg(args, "category"):
+        fields["category"] = _notice_category(args)
+    row = edit_notice(notice_id, NoticePatch(**fields), user)
+    return (
+        {"ok": True, "notice_id": row["id"], "title": row["title"], "is_published": row["is_published"]},
+        {"summary": f"Updated notice '{row['title']}' ({_state(row['is_published'])})", "route": "/app/notices-manage"},
+    )
+
+
+def _content_fields(args: dict, *, summary_field: str, flag: str) -> dict:
+    """Changed fields of a notice or blog post. An empty title or body leaves the saved one alone."""
+    fields: dict = {k: text_arg(args, k) for k in ("title", "body") if text_arg(args, k)}
+    if args.get("summary") is not None:
+        fields[summary_field] = text_arg(args, "summary")
+    if args.get(flag) is not None:
+        fields["is_published"] = bool(args[flag])
+    return fields
+
+
+def _state(published: bool) -> str:
+    return "published" if published else "draft"
+
+
+def create_blog_post_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
+    title = text_arg(args, "title")
+    require_new_title("blog_posts", title, "blog post", "update_blog_post", has_slug=True)
+    with pool.connection() as conn:
+        category_id = first_category_id(conn)
+    row = add_post(
+        PostIn(
+            category_id=category_id,
+            title=title,
+            lead_in=text_arg(args, "summary"),
+            body=format_blog_body(text_arg(args, "body")),
+            is_published=bool(args.get("is_published")),
+        ),
+        user,
+    )
+    return (
+        {"ok": True, "post_id": row["id"], "slug": row["slug"], "title": row["title"], "is_published": row["is_published"]},
+        {"summary": f"Created blog post ({_state(row['is_published'])}): {row['title']}", "route": "/app/blog-manage"},
+    )
+
+
+def update_blog_post_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
+    post_id = require_cms_record(
+        "blog_posts", args.get("post_id"), text_arg(args, "title_match") or text_arg(args, "title"),
+        "Blog post", "list_blog_posts", has_slug=True,
+    )
+    fields = _content_fields(args, summary_field="lead_in", flag="is_published")
+    if "body" in fields:
+        fields["body"] = format_blog_body(fields["body"])
+    row = edit_post(post_id, PostPatch(**fields), user)
+    return (
+        {"ok": True, "post_id": row["id"], "slug": row["slug"], "title": row["title"], "is_published": row["is_published"]},
+        {"summary": f"Updated blog post '{row['title']}' ({_state(row['is_published'])})", "route": "/app/blog-manage"},
+    )

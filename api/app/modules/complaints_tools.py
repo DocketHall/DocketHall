@@ -14,18 +14,17 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What the assistant can do with this module. The work is in ``ai_assistant/``."""
+"""What the assistant can do with this module. The work is in ``complaints_handlers.py``."""
 
-from ..ai_assistant import complaint_tools
-from ..ai_assistant.rest_actions import rest_action
 from ..module_parts import AssistantTool
-
+from ..tool_helpers import rest_action
+from . import complaints_handlers as handlers
 
 TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="list_complaints",
         description="List or search code-enforcement complaints by complaint number, property address, ordinance section, or description.",
-        handler=complaint_tools.TOOLS["list_complaints"],
+        handler=handlers.list_complaints_tool,
         permissions=("complaints.manage", "complaints.log"),
         parameters={
             "type": "OBJECT",
@@ -39,7 +38,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="get_complaint_details",
         description="Fetch full details, alleged conduct, ordinance section, investigation report, and non-confidential documents for a specific complaint (e.g. 'CMP-2026-0002').",
-        handler=complaint_tools.TOOLS["get_complaint_details"],
+        handler=handlers.get_complaint_details_tool,
         permissions=("complaints.manage", "complaints.log"),
         parameters={
             "type": "OBJECT",
@@ -53,7 +52,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_complaint",
         description="Log a code-enforcement or administrative complaint.",
-        action=rest_action("create_complaint"),
+        action=rest_action("create_complaint", handlers.create_complaint_tool),
         permissions=("complaints.manage", "complaints.submit"),
         parameters={
             "type": "OBJECT",
@@ -68,11 +67,12 @@ TOOLS: list[AssistantTool] = [
         },
         open_in_demo=True,
         title=lambda a: f"Log code-enforcement complaint at {a.get('property_address', '')}",
+        complete=handlers.anonymous_without_a_name,
     ),
     AssistantTool(
         name="create_work_order",
         description="Create a 311 / Public Works work order (e.g. pothole, streetlight, snowplow, tree, water leak).",
-        action=rest_action("create_work_order"),
+        action=rest_action("create_work_order", handlers.create_work_order_tool),
         permissions=("complaints.manage",),
         parameters={
             "type": "OBJECT",
@@ -87,11 +87,12 @@ TOOLS: list[AssistantTool] = [
         features=("work_orders",),
         open_in_demo=True,
         title=lambda a: f"Create 311 work order ({a.get('category', 'Public Works')}) at {a.get('location', '')}",
+        defaults={"category": "Pothole / Street", "priority": "normal"},
     ),
     AssistantTool(
         name="list_work_orders",
         description="List or search 311 / Public Works work orders.",
-        handler=complaint_tools.TOOLS["list_work_orders"],
+        handler=handlers.list_work_orders_tool,
         permissions=("complaints.manage",),
         parameters={
             "type": "OBJECT",
@@ -106,7 +107,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_complaint",
         description="Update a code-enforcement complaint (status, assigned_to, enforcement_stage, investigation_report, final_resolution).",
-        action=rest_action("update_complaint"),
+        action=rest_action("update_complaint", handlers.update_complaint_tool),
         permissions=("complaints.manage",),
         parameters={
             "type": "OBJECT",
@@ -126,7 +127,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_work_order",
         description="Update a 311 / Public Works work order (status, priority, assigned_crew, completion_notes).",
-        action=rest_action("update_work_order"),
+        action=rest_action("update_work_order", handlers.update_work_order_tool),
         permissions=("complaints.manage",),
         parameters={
             "type": "OBJECT",
