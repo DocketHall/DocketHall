@@ -37,20 +37,32 @@ def test_deleting_a_meeting_keeps_the_items_that_are_nowhere_else(admin_client):
     agenda = make_agenda(admin_client, "Roll Call", "Paving", "Followed up", "Parks", "Follow-up", title="June")
     ok(admin_client.post("/api/agendas/backlog", json={"title": "Call them", "source_item_id": agenda["items"][2]["id"]}), 201)
     sql("UPDATE agenda_items SET source_item_id = %s WHERE id = %s", other["items"][0]["id"], agenda["items"][4]["id"])
-    attach(admin_client, agenda, 0, b"of the duplicate")
     attach(admin_client, agenda, 1, b"of the only one")
     ok(admin_client.post("/api/agendas/backlog", json={"title": "Earlier"}), 201)
 
     assert ok(admin_client.delete(f"/api/agendas/{agenda['id']}")) == {
-        "deleted": True, "id": agenda["id"], "moved_to_backlog": 2, "folder": "From: June (2027-03-01)"}
+        "deleted": True, "id": agenda["id"], "moved_to_backlog": 4, "folder": "From: June (2027-03-01)"}
     kept = {i["title"]: i for i in backlog(admin_client)}
-    assert set(kept) == {"Call them", "Earlier", "Paving", "Parks"}
+    assert set(kept) == {"Call them", "Earlier", "Paving", "Followed up", "Parks", "Follow-up"}
     assert kept["Paving"]["folder"] == "From: June (2027-03-01)"
     assert (kept["Paving"]["target_body"], kept["Paving"]["todo_status"]) == ("City Council", "open")
     positions = dict(tuple(sql("SELECT json_object_agg(title, position) FROM agenda_items WHERE agenda_id IS NULL"))[0])
     assert positions["Earlier"] < positions["Paving"] < positions["Parks"]
     assert [raw for raw in stored().values() if raw.startswith(b"of the")] == [b"of the only one"]
     assert audits("agenda.deleted") == [("admin", "agenda.deleted", "agendas", str(agenda["id"]))]
+
+
+@pytest.mark.parametrize("own", [{"recommended_motion": "Approve $5,000"}, {"fiscal_impact": "$5,000"}, {"presenter": "Pat Lee"}, None])
+def test_an_item_with_something_of_its_own_is_kept(admin_client, own):
+    make_agenda(admin_client, "Paving")
+    agenda = make_agenda(admin_client, "Paving")
+    if own:
+        ok(admin_client.patch(f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}", json=own))
+    else:
+        attach(admin_client, agenda, 0, b"the only copy")
+    assert ok(admin_client.delete(f"/api/agendas/{agenda['id']}"))["moved_to_backlog"] == 1
+    assert [i["title"] for i in backlog(admin_client)] == ["Paving"]
+    assert own or b"the only copy" in stored().values()
 
 
 def test_deleting_a_meeting_whose_items_are_all_elsewhere_moves_nothing(admin_client):
