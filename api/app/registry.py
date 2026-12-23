@@ -49,6 +49,7 @@ from .module_parts import (
     StoredFiles,
 )
 from .notification_items import Bell
+from .offers import Offer
 from .payable import BilledAccounts, FeeLines, PayableKind
 from .rows import Conn
 from .site_settings.queries import hidden_home_cards, hide_card_with
@@ -191,6 +192,8 @@ class CivicModule:
     # (address pattern, bytes) for uploads that need no account, allowing for the form around the file.
     public_uploads: list[tuple[str, int]] = field(default_factory=list)
     assistant_tools: list[AssistantTool] = field(default_factory=list)
+    # What other modules may use of this one, found with ``find_offer``. One module at most offers each kind.
+    offers: tuple[Offer, ...] = ()
 
 
 _REGISTERED: dict[str, CivicModule] = {}
@@ -379,6 +382,15 @@ def get_enabled_modules() -> list[CivicModule]:
 
 def is_module_enabled(module_id: str) -> bool:
     return module_id in set(get_enabled_module_ids())
+
+
+def find_offer[T: Offer](kind: type[T], *, even_if_off: bool = False) -> T | None:
+    """What a module offers of this kind, or None if that module is off or not in the app.
+
+    ``even_if_off`` is for finishing what began while the module was on, and for reading what it still holds.
+    """
+    modules = get_all_registered_modules() if even_if_off else get_enabled_modules()
+    return next((offer for mod in modules for offer in mod.offers if isinstance(offer, kind)), None)
 
 
 def require_module_enabled(module_id: str):

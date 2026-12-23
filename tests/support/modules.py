@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Install the made-up module in tests/fixtures/modules while a test runs."""
+"""Add the made-up module in tests/fixtures/modules, or leave a real one out, while a test runs."""
 
 from __future__ import annotations
 
@@ -51,3 +51,12 @@ def garden_plots_installed(app, monkeypatch):
         app.router.routes[:] = routes
         for name in [n for n in sys.modules if n.startswith(GARDEN_PLOTS)]:
             del sys.modules[name]
+
+
+def leave_out(monkeypatch, module_id):
+    """The app as it is with one module's folder deleted, as far as the other modules can tell."""
+    from app import registry
+
+    left = {name: module for name, module in registry._REGISTERED.items() if name != module_id}
+    assert left != registry._REGISTERED, f"There is no module {module_id}"
+    monkeypatch.setattr(registry, "_REGISTERED", left)
