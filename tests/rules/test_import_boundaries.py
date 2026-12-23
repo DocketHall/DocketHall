@@ -236,3 +236,22 @@ def test_no_imports_of_another_features_routes():
         if f"{target}.{name}" in routes and _feature(module) != _feature(target)
     )
     assert not found, f"These import a route. Move its work into a function that both can call:{found}"
+
+
+def _module_folder(module):
+    """``app.modules.<folder>`` for code in a module's own folder, else ""."""
+    parts = module.split(".")
+    if parts[1:2] != ["modules"] or len(parts) < 3 or not _modules()[".".join(parts[:3])][1]:
+        return ""
+    return ".".join(parts[:3])
+
+
+def test_module_folders_stand_alone():
+    """So a module can be added or removed without touching anything else."""
+    found = "".join(
+        f"\n  {module} -> {target}"
+        for module in _modules()
+        for target, _ in _imports(module)
+        if _module_folder(target) and _module_folder(module) != _module_folder(target)
+    )
+    assert not found, f"Only a module's own folder may import from it. Supply what others need through CivicModule:{found}"

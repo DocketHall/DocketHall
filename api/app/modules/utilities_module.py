@@ -62,6 +62,7 @@ UTILITIES_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="utilities",
+    position=100,
     name="Utility Billing",
     description="Water, sewer, and trash utility accounts, batch CSV statements, late-fee aging, and online payment.",
     routers=[utilities.router],

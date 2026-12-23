@@ -56,6 +56,7 @@ LICENSING_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="licensing",
+    position=30,
     name="Licensing & Compliance",
     description="Contractor licenses, COI/bond tracking, rental & fire compliance inspections, and automated recurring renewals.",
     routers=[],

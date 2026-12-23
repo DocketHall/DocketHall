@@ -157,6 +157,7 @@ PERMITS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="permits",
+    position=20,
     name="City Permitting",
     description="Online permit catalog, applications, document uploads, field inspections, and staff review.",
     routers=[permits.router],

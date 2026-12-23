@@ -21,6 +21,7 @@ import ast
 import glob
 import os
 import re
+from pathlib import Path
 import unittest
 
 from app.locks import AdvisoryLock
@@ -32,11 +33,6 @@ ROOT = str(REPO)
 _LITERAL_LOCK_RE = re.compile(r"pg_advisory_xact_lock\(\s*\d+\s*\)")
 
 API_APP = os.path.join(ROOT, "api", "app")
-
-EXPECTED_MODULES = {
-    "agendas", "permits", "licensing", "codification", "records", "complaints",
-    "calendar", "reservations", "communications", "utilities", "citations", "ai_assistant", "gallery",
-}
 
 EPHEMERAL_TABLES = {"core_help_feedback",
     "sessions",
@@ -152,23 +148,19 @@ class DatabaseTests(unittest.TestCase):
             f"Hardcoded pg_advisory_xact_lock(<digits>) found; use AdvisoryLock enum instead: {offenders}",
         )
 
-    def test_all_six_modules_and_core_match_sql_schemas(self):
+    def test_backups_cover_every_table_of_the_modules_and_core(self):
         core_tables = _extract_backup_var(os.path.join(API_APP, "backup", "archive.py"), "_CORE_TABLES")
         backup_cols: dict[str, list[str]] = {t: cols for t, cols, _, _ in core_tables}
 
-        found_modules: set[str] = set()
-        for mod_path in sorted(glob.glob(os.path.join(API_APP, "modules", "*_module.py"))):
-            mod_name = os.path.basename(mod_path).removesuffix("_module.py")
-            var_name = f"{mod_name.upper()}_BACKUP_TABLES"
-            entries = _extract_backup_var(mod_path, var_name)
-            if mod_name not in {"utilities", "citations"}:
-                self.assertGreater(len(entries), 0, f"{mod_name} has empty {var_name}")
-            found_modules.add(mod_name)
-            for tname, cols, _, _ in entries:
+        folder = Path(API_APP) / "modules"
+        # A module in a folder of its own calls its list BACKUP_TABLES, and may leave it out if it has no tables.
+        lists = [(p, f"{p.stem.removesuffix('_module').upper()}_BACKUP_TABLES") for p in sorted(folder.glob("*_module.py"))]
+        lists += [(p, "BACKUP_TABLES") for p in sorted(folder.glob("*/__init__.py")) if "BACKUP_TABLES" in p.read_text(encoding="utf-8")]
+        self.assertGreater(len(lists), 10, "The check no longer finds the modules")
+        for path, var_name in lists:
+            for tname, cols, _, _ in _extract_backup_var(str(path), var_name):
                 self.assertNotIn(tname, backup_cols, f"Duplicate backup table {tname}")
                 backup_cols[tname] = cols
-
-        self.assertEqual(found_modules, EXPECTED_MODULES)
 
         schema_cols = _extract_schema_columns()
         expected_tables = set(schema_cols.keys()) - EPHEMERAL_TABLES

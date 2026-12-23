@@ -144,6 +144,7 @@ AGENDAS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="agendas",
+    position=10,
     name="Agenda Management",
     description="Create, organize, and publish meeting agendas, packets, minutes, and submissions.",
     routers=[agendas.router],

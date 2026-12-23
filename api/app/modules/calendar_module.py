@@ -28,6 +28,7 @@ CALENDAR_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
 
 MODULE = CivicModule(
     id="calendar",
+    position=70,
     name="City Calendar",
     description="Public community calendar of city events and closures, synced with council meetings.",
     routers=[calendar_routes.router],
