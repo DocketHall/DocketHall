@@ -22,8 +22,9 @@ from ..rows import Conn, Row
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
 from .. import audit, registry, user_queries
-from ..agendas.models import AgendaPreferencesIn, GeneralPreferencesIn
-from ..agendas.preference_queries import save_preference_columns
+from ..agendas.models import AgendaPreferencesIn
+from ..site_settings.models import GeneralPreferencesIn
+from ..site_settings.queries import save_preference_columns
 from ..auth import config as auth_config
 from ..module_queries import save_module
 from .tool_helpers import require_screen_limits

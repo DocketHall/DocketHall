@@ -65,7 +65,7 @@ Each module or package directly under `api/app/` is in one layer, and may import
 | --- | --- |
 | App | What puts features together: `main.py`, the worker and background loops, `modules/`, the AI assistant, search, notifications, backups |
 | Features | One subject each: `agendas/`, `permits/`, `payments/`, `records.py`, `blog/` and so on. Two features never import each other in a loop |
-| Services | What features share: `auth/`, `registry.py`, email, the outbox, webhooks, rate limits |
+| Services | What features share: `auth/`, `registry.py`, `site_settings/` (city name, logo, colors, home page text), email, the outbox, webhooks, rate limits |
 | Core | What everything uses, such as `db.py`, `tenancy.py`, `storage.py`, `audit.py` and `money.py` |
 
 `tests/rules/test_import_boundaries.py` lists every name by layer and fails on an import that goes up or makes a loop. A new module needs a line there. `tests/rules/layer_exceptions.txt` holds the imports that already break the rule; delete lines from it, never add them. The rule covers Python imports only, not one feature reading another's tables in SQL.

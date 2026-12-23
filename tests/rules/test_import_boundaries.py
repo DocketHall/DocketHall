@@ -40,17 +40,17 @@ LAYERS = {
     """,
     "services": """
         auth body_guard feature_gate integrations job_runs mail mail_server module_queries notification_items outbox
-        pdf positions public_limits public_names rate_limit registry registry_models reserve_links subscriptions
-        subscriptions_models user_queries webhook_delivery webhooks
+        pdf positions public_limits public_names rate_limit registry registry_models reserve_links site_settings
+        subscriptions subscriptions_models user_queries webhook_delivery webhooks
     """,
     "features": """
-        agenda_pdf agendas blog city_calendar codification codification_parser complaints directory directory_models
+        agenda_pdf agendas blog branding branding_models city_calendar codification codification_parser complaints directory directory_models
         directory_queries docs docs_models form_queries forms forms_models gallery gallery_answers notices
         notices_answers page_queries pages pages_models payments permits record_queries records records_models sla
         utilities utility_balances
     """,
     "app": """
-        ai_assistant audit_routes background backup branding branding_models main main_models middleware modules
+        ai_assistant audit_routes background backup main main_models middleware modules
         my_account notifications search search_models sso sso_models startup updates users worker
     """,
 }

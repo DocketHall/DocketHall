@@ -20,7 +20,6 @@ from fastapi import APIRouter
 from .backlog import router as backlog_router
 from .council_submissions import router as council_submissions_router
 from .helpers import (
-    DEFAULT_THEME_COLORS,
     validate_media,
     get_agenda_viewer_user,
     get_council_or_staff_user,
@@ -28,28 +27,14 @@ from .helpers import (
 )
 from .item_documents import create_text_document, router as item_documents_router
 from .items import router as items_router
-from .models import (
-    GeneralPreferencesIn,
-    TextDocIn,
-)
+from .models import TextDocIn
 from .captions import router as captions_router
 from .comments import router as comments_router
 from .live_meeting import router as live_meeting_router
 from .minutes import router as minutes_router
 from .packets import document_router as document_compliance_router, router as packets_router
 from .public_agenda import router as public_agenda_router
-from .preferences import (
-    delete_preferences_hero,
-    delete_preferences_logo,
-    get_preferences_branding,
-    get_preferences_hero,
-    get_preferences_logo,
-    router as preferences_router,
-    update_general_preferences,
-    update_home_text,
-    upload_preferences_hero,
-    upload_preferences_logo,
-)
+from .preferences import router as preferences_router
 from .routes import (
     router as core_router,
     run_scheduled_publishing,

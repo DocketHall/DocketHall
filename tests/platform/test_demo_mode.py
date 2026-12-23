@@ -171,6 +171,7 @@ class DemoModeTests(unittest.TestCase):
         from app.agendas import preferences
         from app.ai_assistant.agenda_tools import add_agenda_item_attachment_tool
         from app.ai_assistant.executor import run_table_tool
+        from app.site_settings import general, images
         from fastapi import HTTPException
 
         fake_file = MagicMock()
@@ -182,23 +183,23 @@ class DemoModeTests(unittest.TestCase):
 
         with patch("app.auth.config.is_demo_mode", return_value=True):
             with self.assertRaises(HTTPException) as c1:
-                preferences.update_general_preferences(preferences.GeneralPreferencesIn(), {"username": "demo"})
+                general.update_general_preferences(general.GeneralPreferencesIn(), {"username": "demo"})
             self.assertEqual(c1.exception.status_code, 403)
 
             with self.assertRaises(HTTPException) as c2:
-                preferences.update_home_text(home_heading="Defaced")
+                general.update_home_text(home_heading="Defaced")
             self.assertEqual(c2.exception.status_code, 403)
 
             with self.assertRaises(HTTPException) as c3:
-                asyncio.run(preferences.upload_preferences_logo(fake_file, {"username": "demo"}))
+                asyncio.run(images.upload_preferences_logo(fake_file, {"username": "demo"}))
             self.assertEqual(c3.exception.status_code, 403)
 
             with self.assertRaises(HTTPException) as c4:
-                asyncio.run(preferences.upload_preferences_hero(fake_file, {"username": "demo"}))
+                asyncio.run(images.upload_preferences_hero(fake_file, {"username": "demo"}))
             self.assertEqual(c4.exception.status_code, 403)
 
             with self.assertRaises(HTTPException) as c5:
-                preferences.delete_preferences_hero({"username": "demo"})
+                images.delete_preferences_hero({"username": "demo"})
             self.assertEqual(c5.exception.status_code, 403)
 
             with self.assertRaises(HTTPException) as c6:

@@ -16,7 +16,6 @@
 """Staff agenda management and supporting document object storage."""
 """Shared helpers for the agendas package."""
 import os
-import re
 from datetime import date
 from urllib.parse import urlsplit
 
@@ -38,6 +37,7 @@ from .schema import (
     _ZIP_EXTS,
 )
 from ..rows import Conn, returned_row
+from ..site_settings.queries import load_site_settings
 
 
 def _is_agenda_staff(user: dict) -> bool:
@@ -468,46 +468,22 @@ def validate_media(media_url: str | None, media_type: str | None) -> tuple[str |
 
 
 
-DEFAULT_THEME_COLORS = {
-    "theme_primary": "#2563eb",
-    "theme_secondary": "#1d4ed8",
-    "theme_tint": "#e6f0ff",
-    "theme_bg": "#f3f5f8",
-    "theme_surface": "#ffffff",
-    "theme_header_bg": "#ffffff",
-    "theme_footer_bg": "",
-}
-_HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
-
-
-def validate_hex_color(value: str, fallback: str, label: str) -> str:
-    clean = (value or "").strip()
-    if not clean:
-        return fallback
-    if not _HEX_COLOR_RE.match(clean):
-        raise HTTPException(status_code=400, detail=f"{label} must be a 6-digit hex color like #2d4a2d")
-    return clean.lower()
-
-
 def load_preferences(conn: Conn) -> dict:
+    """The agenda settings together with the site settings that agendas print, such as the logo."""
+    return {**load_site_settings(conn), **_load_agenda_settings(conn)}
+
+
+def _load_agenda_settings(conn: Conn) -> dict:
     row = conn.execute(
         "SELECT include_item_cover_sheets, include_page_numbers, "
         "       city_name, meeting_location, meeting_time, other_notes, "
-        "       footer_disclosures, bodies, city_logo_key, sections, categories, "
-        "       city_title, posting_notice_hours, "
-        "       alert_enabled, alert_level, alert_title, alert_message, alert_link_url, alert_link_label, "
-        "       footer_text, city_website_url, city_website_label, "
-        "       theme_primary, theme_secondary, theme_tint, theme_bg, theme_surface, theme_header_bg, "
-        "       directory_url, directory_label, home_heading, home_intro_body, "
-        "       home_blog_enabled, home_blog_count, home_blog_style, home_blog_position, home_blog_heading, "
-        "       home_hidden_cards, hero_image_key, theme_footer_bg, footer_important_numbers "
+        "       footer_disclosures, bodies, sections, categories, posting_notice_hours "
         "FROM agenda_preferences WHERE id = 1"
     ).fetchone()
     if not row:
         return {
             "include_item_cover_sheets": True,
             "include_page_numbers": True,
-            "city_title": "",
             "city_name": "",
             "meeting_location": "",
             "meeting_time": "",
@@ -517,34 +493,7 @@ def load_preferences(conn: Conn) -> dict:
             "sections": list(DEFAULT_SECTIONS),
             "categories": [dict(c) for c in DEFAULT_CATEGORIES],
             "posting_notice_hours": 72,
-            "alert_enabled": False,
-            "alert_level": "danger",
-            "alert_title": "",
-            "alert_message": "",
-            "alert_link_url": "",
-            "alert_link_label": "",
-            "footer_text": "",
-            "footer_important_numbers": "",
-            "city_website_url": "",
-            "city_website_label": "",
-            "directory_url": "",
-            "directory_label": "",
-            "home_heading": "",
-            "home_intro_body": "",
-            "home_blog_enabled": True,
-            "home_blog_count": 3,
-            "home_blog_style": "cards",
-            "home_blog_position": "below_services",
-            "home_blog_heading": "",
-            "home_hidden_cards": [],
-            **DEFAULT_THEME_COLORS,
-            "city_logo_key": "",
-            "has_city_logo": False,
-            "hero_image_key": "",
-            "has_hero_image": False,
         }
-    logo_key = row["city_logo_key"] or ""
-    hero_key = row["hero_image_key"] or ""
     raw_cats = row["categories"] if row["categories"] else DEFAULT_CATEGORIES
     cats = [
         {"name": str(c.get("name", "")).strip(), "warn_on_leave": bool(c.get("warn_on_leave", False))}
@@ -553,13 +502,9 @@ def load_preferences(conn: Conn) -> dict:
     ]
     if not cats:
         cats = [dict(c) for c in DEFAULT_CATEGORIES]
-    blog_count = max(1, min(20, int(row["home_blog_count"]) if row["home_blog_count"] is not None else 3))
-    blog_style = row["home_blog_style"] if row["home_blog_style"] in ("cards", "full") else "cards"
-    blog_pos = row["home_blog_position"] if row["home_blog_position"] in ("above_services", "below_services") else "below_services"
     return {
         "include_item_cover_sheets": bool(row["include_item_cover_sheets"]),
         "include_page_numbers": bool(row["include_page_numbers"]),
-        "city_title": row["city_title"] or "",
         "city_name": row["city_name"],
         "meeting_location": row["meeting_location"],
         "meeting_time": row["meeting_time"],
@@ -569,37 +514,6 @@ def load_preferences(conn: Conn) -> dict:
         "sections": list(row["sections"]) if row["sections"] is not None else list(DEFAULT_SECTIONS),
         "categories": cats,
         "posting_notice_hours": int(row["posting_notice_hours"]) if row["posting_notice_hours"] is not None else 72,
-        "alert_enabled": bool(row["alert_enabled"]),
-        "alert_level": row["alert_level"] or "danger",
-        "alert_title": row["alert_title"] or "",
-        "alert_message": row["alert_message"] or "",
-        "alert_link_url": row["alert_link_url"] or "",
-        "alert_link_label": row["alert_link_label"] or "",
-        "footer_text": row["footer_text"] or "",
-        "footer_important_numbers": row["footer_important_numbers"] or "",
-        "city_website_url": row["city_website_url"] or "",
-        "city_website_label": row["city_website_label"] or "",
-        "theme_primary": row["theme_primary"] or DEFAULT_THEME_COLORS["theme_primary"],
-        "theme_secondary": row["theme_secondary"] or DEFAULT_THEME_COLORS["theme_secondary"],
-        "theme_tint": row["theme_tint"] or DEFAULT_THEME_COLORS["theme_tint"],
-        "theme_bg": row["theme_bg"] or DEFAULT_THEME_COLORS["theme_bg"],
-        "theme_surface": row["theme_surface"] or DEFAULT_THEME_COLORS["theme_surface"],
-        "theme_header_bg": row["theme_header_bg"] or DEFAULT_THEME_COLORS["theme_header_bg"],
-        "theme_footer_bg": row["theme_footer_bg"] or "",
-        "directory_url": row["directory_url"] or "",
-        "directory_label": row["directory_label"] or "",
-        "home_heading": row["home_heading"] or "",
-        "home_intro_body": row["home_intro_body"] or "",
-        "home_blog_enabled": True if row["home_blog_enabled"] is None else bool(row["home_blog_enabled"]),
-        "home_blog_count": blog_count,
-        "home_blog_style": blog_style,
-        "home_blog_position": blog_pos,
-        "home_blog_heading": row["home_blog_heading"] or "",
-        "home_hidden_cards": list(row["home_hidden_cards"]) if row["home_hidden_cards"] else [],
-        "city_logo_key": logo_key,
-        "has_city_logo": bool(logo_key),
-        "hero_image_key": hero_key,
-        "has_hero_image": bool(hero_key),
     }
 
 

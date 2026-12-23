@@ -168,7 +168,7 @@ class DocumentUploadsTests(unittest.TestCase):
 
     def test_orphan_cleanup_on_db_failure_across_upload_endpoints(self):  # noqa: C901
         from app import notices, records
-        from app.agendas import preferences
+        from app.site_settings import images
         from app.blog import routes as blog_routes
         from app.permits import documents as permit_docs
         from fastapi import HTTPException
@@ -322,14 +322,14 @@ class DocumentUploadsTests(unittest.TestCase):
         removed_logo = []
         logo_storage = MagicMock()
         logo_storage.remove_object.side_effect = lambda bkt, key: removed_logo.append(key)
-        with patch.object(preferences, "require_not_demo_mode"), patch.object(
-            preferences.pool, "connection", side_effect=lambda: _pool_of(_FailPrefConn())
-        ), patch.object(preferences, "document_storage", return_value=logo_storage), patch.object(
-            preferences, "document_bucket", return_value="bkt"
+        with patch.object(images, "require_not_demo_mode"), patch.object(
+            images.pool, "connection", side_effect=lambda: _pool_of(_FailPrefConn())
+        ), patch.object(images, "document_storage", return_value=logo_storage), patch.object(
+            images, "document_bucket", return_value="bkt"
         ):
             with self.assertRaises(RuntimeError):
                 asyncio.run(
-                    preferences.upload_preferences_logo(
+                    images.upload_preferences_logo(
                         file=_FakeUpload("logo.png", _make_png_bytes()),
                         _={"username": "admin"},
                     )

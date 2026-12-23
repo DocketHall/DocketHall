@@ -19,18 +19,19 @@ from typing import Literal
 from fastapi import APIRouter, Depends, File, UploadFile
 from pydantic import BaseModel, Field
 
-from . import agendas
 from .audit import record_audit
 from .auth.config import require_not_demo_mode
 from .auth.sessions import require_permission
 from .branding_models import BrandingOut
+from .site_settings import general, images
+from .site_settings.models import GeneralPreferencesIn
 
 router = APIRouter(prefix="/api/branding", tags=["branding"])
 
 
 @router.get("", response_model=BrandingOut, response_model_exclude_unset=True)
 def get_branding():
-    return agendas.get_preferences_branding()
+    return general.get_preferences_branding()
 
 
 class HomeTextIn(BaseModel):
@@ -45,11 +46,11 @@ class HomeTextIn(BaseModel):
 
 @router.put("")
 def update_branding(
-    body: agendas.GeneralPreferencesIn,
+    body: GeneralPreferencesIn,
     user: dict = Depends(require_permission("settings.manage")),
 ):
-    # audit-exempt: delegates to agendas.update_general_preferences which calls record_audit()
-    return agendas.update_general_preferences(body, user)
+    # audit-exempt: delegates to general.update_general_preferences which calls record_audit()
+    return general.update_general_preferences(body, user)
 
 
 @router.put("/home-text")
@@ -57,8 +58,8 @@ def update_branding_home_text(
     body: HomeTextIn,
     user: dict = Depends(require_permission("settings.manage", "pages.manage", "blog.manage")),
 ):
-    # audit-exempt: delegates to agendas.update_home_text which calls record_audit()
-    return agendas.update_home_text(
+    # audit-exempt: delegates to general.update_home_text which calls record_audit()
+    return general.update_home_text(
         body.home_heading,
         body.home_intro_body,
         home_blog_enabled=body.home_blog_enabled,
@@ -72,7 +73,7 @@ def update_branding_home_text(
 
 @router.get("/logo")
 def get_branding_logo():
-    return agendas.get_preferences_logo()
+    return images.get_preferences_logo()
 
 
 @router.post("/logo")
@@ -80,7 +81,7 @@ async def upload_branding_logo(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("settings.manage")),
 ):
-    res = await agendas.upload_preferences_logo(file=file, _=user)
+    res = await images.upload_preferences_logo(file=file, _=user)
     record_audit(user["username"], "branding.logo_uploaded", "agenda_preferences", 1, "Uploaded site branding logo")
     return res
 
@@ -90,14 +91,14 @@ def delete_branding_logo(
     user: dict = Depends(require_permission("settings.manage")),
 ):
     require_not_demo_mode("Deleting branding logo")
-    res = agendas.delete_preferences_logo(user)
+    res = images.delete_preferences_logo(user)
     record_audit(user["username"], "branding.logo_deleted", "agenda_preferences", 1, "Deleted site branding logo")
     return res
 
 
 @router.get("/hero")
 def get_branding_hero():
-    return agendas.get_preferences_hero()
+    return images.get_preferences_hero()
 
 
 @router.post("/hero")
@@ -105,7 +106,7 @@ async def upload_branding_hero(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("settings.manage")),
 ):
-    res = await agendas.upload_preferences_hero(file=file, _=user)
+    res = await images.upload_preferences_hero(file=file, _=user)
     record_audit(user["username"], "branding.hero_uploaded", "agenda_preferences", 1, "Uploaded site branding hero image")
     return res
 
@@ -115,6 +116,6 @@ def delete_branding_hero(
     user: dict = Depends(require_permission("settings.manage")),
 ):
     require_not_demo_mode("Deleting branding hero image")
-    res = agendas.delete_preferences_hero(user)
+    res = images.delete_preferences_hero(user)
     record_audit(user["username"], "branding.hero_deleted", "agenda_preferences", 1, "Deleted site branding hero image")
     return res
