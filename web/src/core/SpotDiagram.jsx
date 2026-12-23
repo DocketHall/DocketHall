@@ -25,6 +25,7 @@ export function formatCents(cents) {
 /**
  * A diagram of numbered spots, grouped into blocks placed on a grid.
  * Every spot is a button whose text says its state, so it never depends on colour.
+ * A group with "rack" in its name is drawn as a storage rack.
  *
  * @param {object} props
  * @param {Array<any>} props.groups
@@ -41,10 +42,11 @@ export default function SpotDiagram({ groups, selected, describe, onPick, groupA
         {groups.map((g, gi) => {
           const name = g.label || `Group ${gi + 1}`;
           const cols = Math.max(1, ...g.spots.map((s) => s.col));
+          const rack = /\brack/i.test(name);
           return (
-            <div key={g.id} role="group" aria-label={name} className="spot-group" style={{ gridColumn: g.pos_col, gridRow: g.pos_row }}>
+            <div key={g.id} role="group" aria-label={name} className={`spot-group${rack ? ' rack' : ''}`} style={{ gridColumn: g.pos_col, gridRow: g.pos_row }}>
               <div className="spot-group-name">{name}</div>
-              <div className="spot-grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(4.5rem, 1fr))` }}>
+              <div className="spot-grid" style={{ '--cols': cols, gridTemplateColumns: `repeat(${cols}, minmax(${rack ? '7rem' : '4.5rem'}, 1fr))` }}>
                 {g.spots.map((s) => {
                   const info = describe(s);
                   const isSelected = Boolean(selected?.has(s.id));

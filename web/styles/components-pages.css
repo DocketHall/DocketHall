@@ -28,6 +28,21 @@
 .spot:disabled { cursor: default; }
 .spot-group-actions { display: flex; gap: .2rem; margin-top: .35rem; }
 .spot-list-item { display: inline-flex; gap: .35rem; align-items: center; margin: 0 1rem .5rem 0; }
+/* A rack: uprights between the columns, an arm under every spot, and a boat
+   hull on each spot that is in use. The posts and arms are only decoration. */
+.spot-group.rack .spot-grid {
+  --post: .5rem;
+  column-gap: var(--post);
+  row-gap: 1rem;
+  padding: .75rem var(--post) 1.25rem;
+  background: linear-gradient(90deg, #64748b var(--post), transparent 0) repeat-x;
+  background-size: calc((100% - var(--post)) / var(--cols)) 100%;
+  border-bottom: 4px solid #475569;
+}
+.spot-group.rack .spot { position: relative; justify-content: center; max-width: none; margin: 0 .3rem; }
+.spot-group.rack .spot::after { content: ''; position: absolute; top: calc(100% + 2px); left: -.3rem; right: -.3rem; height: .4rem; background: #475569; border-radius: 2px; }
+.spot-group.rack .spot.taken,
+.spot-group.rack .spot.selected { border-radius: 45% 45% 50% 50% / 30% 30% 70% 70%; }
 .spot-waiver { max-height: 10rem; overflow: auto; white-space: pre-wrap; border: 1px solid var(--cd-border); border-radius: 6px; padding: .6rem; margin: .5rem 0; font-size: .88rem; }
 @media (max-width: 640px) {
   .spot-canvas { display: flex; flex-direction: column; }
