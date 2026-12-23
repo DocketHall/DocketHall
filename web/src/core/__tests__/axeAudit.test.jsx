@@ -16,7 +16,7 @@ import PdfAccessibilityPage from '../PdfAccessibilityPage.jsx';
 import GeneralPrefsPage from '../GeneralPrefsPage.jsx';
 import RichTextEditor from '../RichTextEditor.jsx';
 import { GlobalSearchBar } from '../../public/PublicHomeWidgets.jsx';
-import ComplaintsPublicTab from '../../public/ComplaintsPublicTab.jsx';
+import ComplaintsPublicTab from '../../modules/complaints/ComplaintsPublicTab.jsx';
 import CalendarPublicTab from '../../public/CalendarPublicTab.jsx';
 import PayBillsPublicTab from '../../public/PayBillsPublicTab.jsx';
 import { NoticesPublicTab } from '../../public/DirectoryAndNoticesPublicTabs.jsx';

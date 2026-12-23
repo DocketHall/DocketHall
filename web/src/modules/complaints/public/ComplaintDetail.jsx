@@ -16,8 +16,8 @@
  */
 
 import React from 'react';
-import { formatDate } from '../../core/api.js';
-import { ComplaintStatusBadge } from '../../modules/complaints/constants.jsx';
+import { formatDate } from '../../../core/api.js';
+import { ComplaintStatusBadge } from '../constants.jsx';
 
 export default function ComplaintDetail({ complaint: selected, headingRef: detailHeadingRef, onClose }) {
   return (

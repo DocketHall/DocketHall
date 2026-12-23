@@ -16,14 +16,14 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { AttachmentRetry } from '../modules/complaints/EvidenceUpload.jsx';
-import { useOrdinancePresets } from '../modules/complaints/useOrdinancePresets.js';
-import ServiceRequestForm from './complaints/ServiceRequestForm.jsx';
-import ComplaintForm from './complaints/ComplaintForm.jsx';
-import ComplaintLog from './complaints/ComplaintLog.jsx';
-import { useServiceRequest } from './complaints/useServiceRequest.js';
-import { useComplaintFiling } from './complaints/useComplaintFiling.js';
-import { useComplaintLog } from './complaints/useComplaintLog.js';
+import { AttachmentRetry } from './EvidenceUpload.jsx';
+import { useOrdinancePresets } from './useOrdinancePresets.js';
+import ServiceRequestForm from './public/ServiceRequestForm.jsx';
+import ComplaintForm from './public/ComplaintForm.jsx';
+import ComplaintLog from './public/ComplaintLog.jsx';
+import { useServiceRequest } from './public/useServiceRequest.js';
+import { useComplaintFiling } from './public/useComplaintFiling.js';
+import { useComplaintLog } from './public/useComplaintLog.js';
 
 // /complaints/report and /complaints/request are the two forms; anything else names a complaint.
 const VIEW_OF_SLUG = { report: 'file', request: '311' };

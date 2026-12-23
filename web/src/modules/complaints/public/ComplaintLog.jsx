@@ -16,13 +16,13 @@
  */
 
 import React from 'react';
-import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
-import EmptyState from '../../core/EmptyState.jsx';
-import LoadError from '../../core/LoadError.jsx';
-import Pagination from '../../core/Pagination.jsx';
-import { LoadMore } from '../../core/LoadMore.jsx';
-import { publicFetch } from '../../core/publicFetch.js';
-import { COMPLAINT_STATUSES } from '../../modules/complaints/constants.jsx';
+import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../../core/EmptyState.jsx';
+import LoadError from '../../../core/LoadError.jsx';
+import Pagination from '../../../core/Pagination.jsx';
+import { LoadMore } from '../../../core/LoadMore.jsx';
+import { publicFetch } from '../../../core/publicFetch.js';
+import { COMPLAINT_STATUSES } from '../constants.jsx';
 import ComplaintCard from './ComplaintCard.jsx';
 import ComplaintDetail from './ComplaintDetail.jsx';
 

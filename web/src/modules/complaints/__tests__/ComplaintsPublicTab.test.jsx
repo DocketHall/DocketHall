@@ -18,7 +18,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { reply, serveFetch, stubFetch } from '../../test/fetch.js';
+import { reply, serveFetch, stubFetch } from '../../../test/fetch.js';
 import ComplaintsPublicTab from '../ComplaintsPublicTab.jsx';
 
 let routes;

@@ -17,7 +17,7 @@
 
 import React, { lazy } from 'react';
 
-const ComplaintsPublicTab = lazy(() => import('../../public/ComplaintsPublicTab.jsx'));
+const ComplaintsPublicTab = lazy(() => import('./ComplaintsPublicTab.jsx'));
 
 /** What the shared pages show of this module. See core/siteParts.js. */
 export default {

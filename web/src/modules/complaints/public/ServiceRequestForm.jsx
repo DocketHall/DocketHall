@@ -16,9 +16,9 @@
  */
 
 import React from 'react';
-import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
-import { formatStatusLabel } from '../../core/StatusBadge.jsx';
+import BusyButton from '../../../core/BusyButton.jsx';
+import FormError from '../../../core/FormError.jsx';
+import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 
 function ServiceRequestTracker({ service }) {
   const { woLookupNum, setWoLookupNum, woLookupRes, lookUpRequest } = service;

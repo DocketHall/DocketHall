@@ -16,9 +16,9 @@
  */
 
 import { useEffect, useState } from 'react';
-import { loadKnownContact } from '../../core/contactPrefill.js';
+import { loadKnownContact } from '../../../core/contactPrefill.js';
 
-import { publicFetch } from '../../core/publicFetch.js';
+import { publicFetch } from '../../../core/publicFetch.js';
 
 /** A 311 service request and the status lookup. Kept by the tab, so switching views keeps what was typed. */
 export function useServiceRequest(me) {

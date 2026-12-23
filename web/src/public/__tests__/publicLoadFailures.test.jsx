@@ -20,7 +20,7 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { reply, serveFetch } from '../../test/fetch.js';
 import { PermitsPublicTab, RecordsPublicTab, TransparencyPublicTab } from '../CivicRecordsPublicTabs.jsx';
-import ComplaintsPublicTab from '../ComplaintsPublicTab.jsx';
+import ComplaintsPublicTab from '../../modules/complaints/ComplaintsPublicTab.jsx';
 import { DirectoryPublicTab, NoticesPublicTab } from '../DirectoryAndNoticesPublicTabs.jsx';
 
 let routes;
