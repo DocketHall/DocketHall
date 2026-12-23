@@ -23,7 +23,9 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from ..audit import record_audit
-from ..auth import has_permission, require_not_demo_mode, require_permission
+from ..auth.roles import has_permission
+from ..auth.config import require_not_demo_mode
+from ..auth.sessions import require_permission
 from ..blog_utils import checked_email
 from ..db import pool
 from ..registry import is_public_card_enabled

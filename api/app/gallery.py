@@ -33,7 +33,9 @@ from pydantic import BaseModel, Field
 from .dates import parse_optional_date, parse_optional_timestamp
 from .agendas import _bucket, _storage
 from .audit import record_audit
-from .auth import current_user, db_user_id, has_permission, require_not_demo_mode, require_permission
+from .auth.sessions import current_user, db_user_id, require_permission
+from .auth.roles import has_permission
+from .auth.config import require_not_demo_mode
 from .blog_utils import detect_safe_image_type, strip_image_metadata
 from .civic_time import CITY_TODAY_SQL
 from .db import pool

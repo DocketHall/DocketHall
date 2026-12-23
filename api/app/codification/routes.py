@@ -42,10 +42,12 @@ from ..agenda_pdf.packet_and_minutes import PDF_RENDERER_VERSION
 from ..pdf_ua import NO_DESCRIPTION_ALT, esc, is_placeholder_alt, render_pdf_ua
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
-from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
+from ..auth.sessions import current_user, require_permission
+from ..auth.roles import has_permission
+from ..auth.config import require_not_demo_mode
 from ..blog_utils import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, detect_safe_image_type, strip_image_metadata
 from ..db import pool
-from ..integrations import get_app_base_url
+from ..mail import get_app_base_url
 from ..registry import is_public_card_enabled, require_public_card_enabled
 from ..render_limits import render_gate
 from ..storage import safe_inline_media_type, staged_object

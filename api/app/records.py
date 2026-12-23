@@ -33,7 +33,9 @@ from .agendas import _bucket, _storage, _remove_storage_objects
 from .audit import record_audit
 from .blog_utils import validate_email_field
 from .pdf_check import _TENANT_CHECK_LIMITER, check_office_compliance, check_pdf_compliance
-from .auth import has_permission, require_not_demo_mode, require_permission
+from .auth.roles import has_permission
+from .auth.config import require_not_demo_mode
+from .auth.sessions import require_permission
 from .civic_time import CITY_TIMEZONE_SQL, city_today
 from .db import pool
 from .registry import require_public_card_enabled
@@ -53,7 +55,7 @@ from .notification_items import snippet
 from .locks import AdvisoryLock
 from .pdf_companions import enforce_document_upload_policy, public_file_states, web_only_url
 from .sla import get_sla_target_days
-from . import integrations, pdf_check, pdf_companions, tenancy
+from . import mail, pdf_check, pdf_companions, tenancy
 
 MAX_REPO_FILE_BYTES = int(os.environ.get("MAX_REPO_FILE_BYTES", str(50 * 1024 * 1024)))
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -438,7 +440,7 @@ def submit_public_foia_request(body: FoiaRequestIn):
             ),
             (final_num, row[0]),
         ).fetchone()
-        integrations.send_notification_email(
+        mail.send_notification_email(
             "records_foia",
             f"[DocketHall] New FOIA Request {full[1]}: {subj}",
             f"Requester: {name} ({body.requester_email.strip() or 'no email'})\nDue: {due}\n\n{body.description.strip()}",
@@ -485,7 +487,7 @@ def _email_foia_requester(row, *, conn=None) -> None:
     """Tell the requester their request was answered (packet ready, fulfilled or denied)."""
     if not row[3] or "@" not in row[3]:
         return
-    integrations.send_direct_email(
+    mail.send_direct_email(
         [row[3]],
         f"[DocketHall] Public Records Request {row[1]} — {row[8].replace('_', ' ').title()}",
         f"Hello {row[2]},\n\nYour public records request ({row[1]}: {row[5]}) is now marked '{row[8]}'.\n\n{row[12] or ''}",

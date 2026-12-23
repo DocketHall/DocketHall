@@ -16,7 +16,7 @@
 """Action items about bills and payments for the notification bell."""
 from __future__ import annotations
 
-from .. import auth
+from ..auth import roles as auth_roles
 from ..notification_items import snippet
 from .bills import _allowed_bill_types, bill_ledger_route
 
@@ -58,7 +58,7 @@ def unapplied_payment_items(cur, user: dict) -> list[dict]:
         "SELECT id, reference_number, item_type, bill_type, amount_cents, reason, created_at "
         "FROM unapplied_payments WHERE status = 'open' "
         "AND (%s OR (item_type = 'bill' AND bill_type = ANY(%s))) ORDER BY id LIMIT 20",
-        (auth.has_permission(user, "settings.manage"), bill_types),
+        (auth_roles.has_permission(user, "settings.manage"), bill_types),
     )
     for pid, ref_num, itype, btype, cents, reason, created_at in cur.fetchall():
         items.append({

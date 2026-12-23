@@ -25,7 +25,8 @@ from pydantic import BaseModel, Field
 
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
-from ..auth import require_not_demo_mode, require_permission
+from ..auth.config import require_not_demo_mode
+from ..auth.sessions import require_permission
 from ..codification_parser import (
     clean_pdf_pages,
     extract_ordinance_metadata,

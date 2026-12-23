@@ -43,14 +43,15 @@ def test_sign_in_links_have_a_limited_length(anon_client, path, field, most):
 
 
 def test_only_whoever_runs_the_server_can_test_a_google_key(admin_client, monkeypatch):
-    from app import auth, integrations
+    from app import integrations
+    from app.auth import sessions as auth_sessions
 
     tested = []
     monkeypatch.setattr(integrations, "_validate_google_api_key", lambda key: tested.append(key) or (True, "ok"))
     url, body = "/api/integrations/google-cloud/validate", {"api_key": "key-1"}
     assert clerk("settings.manage").post(url, json=body).status_code == 403
     with monkeypatch.context() as hosted:
-        hosted.setattr(auth, "is_managed_hosting", lambda: True)
+        hosted.setattr(auth_sessions, "is_managed_hosting", lambda: True)
         assert admin_client.post(url, json=body).status_code == 403
     with monkeypatch.context() as demo:
         demo.setenv("DEMO_MODE", "true")

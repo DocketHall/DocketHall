@@ -36,7 +36,8 @@ from psycopg.types.json import Jsonb
 from starlette.background import BackgroundTask
 
 from ..agendas import _bucket, _storage
-from ..auth import require_admin, require_infra_admin, require_not_demo_mode, require_recent_reauth
+from ..auth.sessions import require_admin, require_infra_admin, require_recent_reauth
+from ..auth.config import require_not_demo_mode
 from ..audit import record_audit
 from ..csv_utils import safe_csv_writer
 from ..db import pool

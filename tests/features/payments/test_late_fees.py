@@ -136,7 +136,7 @@ def test_late_fees_charge_only_the_requested_bill_type_and_can_be_previewed(admi
 
 def test_contested_citations_get_no_late_fee_or_overdue_notice(admin_client, monkeypatch):
     sent: list[str] = []
-    monkeypatch.setattr("app.integrations.send_direct_email", lambda _to, subject, *_a, **_k: sent.append(subject))
+    monkeypatch.setattr("app.mail.send_direct_email", lambda _to, subject, *_a, **_k: sent.append(subject))
     monkeypatch.setattr(late_fees, "is_module_enabled", lambda _m: True)
     due = _days_ago(60)
     contested = _create_bill(admin_client, due_date=due, payer_email="a@example.com")
@@ -270,7 +270,7 @@ class LateFeesTests(unittest.TestCase):
 
         email_mock = MagicMock()
         deferred_emails: list[tuple[str, str, str]] = []
-        with patch("app.integrations.send_direct_email", email_mock):
+        with patch("app.mail.send_direct_email", email_mock):
             applied, emailed = late_fees._apply_late_fees_impl(
                 _LateFeeRaceConn(),
                 flat_cents=1000,
@@ -286,7 +286,7 @@ class LateFeesTests(unittest.TestCase):
         email_mock.assert_not_called()
 
     def test_apply_utility_late_fees_saves_email_with_the_fees(self):
-        from app import integrations
+        from app import mail
         from app.utilities import billing as utility_billing
 
         state = {"in_conn": False}
@@ -325,7 +325,7 @@ class LateFeesTests(unittest.TestCase):
                 return_value={"late_fee_mode": "flat", "late_fee_flat": 10.0, "late_penalty_pct": 0.0, "late_fee_grace_days": 5},
             ),
             patch("app.payments.late_fees._apply_late_fees_impl", side_effect=_fake_apply_impl),
-            patch.object(integrations, "send_direct_email", side_effect=_fake_send) as mock_send,
+            patch.object(mail, "send_direct_email", side_effect=_fake_send) as mock_send,
         ):
             res = utility_billing.apply_utility_late_fees(MagicMock(), send_emails=True, user={"username": "staff"})
         self.assertEqual(res["applied"], 1)

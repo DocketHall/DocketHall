@@ -25,7 +25,8 @@ from fastapi.responses import Response
 from psycopg import sql
 
 from ..agendas import _bucket
-from ..auth import current_user, has_permission
+from ..auth.sessions import current_user
+from ..auth.roles import has_permission
 from ..blog_utils import (
     build_rss_xml,
     detect_safe_image_type,
@@ -37,7 +38,7 @@ from ..civic_time import CITY_TODAY_SQL
 from ..db import pool
 from ..public_names import public_author_name
 from ..registry import require_public_card_enabled
-from ..integrations import get_app_base_url, send_notification_email
+from ..mail import get_app_base_url, send_notification_email
 from ..tenancy import get_current_tenant_slug
 from .. import storage
 

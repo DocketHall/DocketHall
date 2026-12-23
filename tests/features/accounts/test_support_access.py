@@ -25,7 +25,7 @@ from tests.support.payments import ok
 
 
 def test_signing_out_ends_every_copy_of_a_support_session(api_client, support_account):
-    from app.auth import SESSION_COOKIE
+    from app.auth.config import SESSION_COOKIE
 
     support, copied = sign_in(**support_account), browser()
     copied.cookies.set(SESSION_COOKIE, support.cookies[SESSION_COOKIE])
@@ -35,37 +35,37 @@ def test_signing_out_ends_every_copy_of_a_support_session(api_client, support_ac
 
 
 def test_signing_out_works_in_a_city_with_its_own_schema(api_client, support_account):
-    from app import auth
+    from app.auth import platform_support as auth_platform_support, routes as auth_routes, config as auth_config
     from app.tenancy import tenant_context
     from fastapi import Response
 
     with tenant_context("elmwood", "tenant_elmwood"):
-        token = auth._issue_platform_token()
-        assert auth._verify_platform_token(token)
-        auth.logout(request_to(cookie=f"{auth.SESSION_COOKIE}={token}"), Response())
-        assert not auth._verify_platform_token(token)
+        token = auth_platform_support._issue_platform_token()
+        assert auth_platform_support._verify_platform_token(token)
+        auth_routes.logout(request_to(cookie=f"{auth_config.SESSION_COOKIE}={token}"), Response())
+        assert not auth_platform_support._verify_platform_token(token)
 
 
 def test_a_support_session_is_refused_when_sign_outs_cannot_be_checked(api_client, support_account, monkeypatch):
-    from app import auth
+    from app.auth import platform_support as auth_platform_support
 
     def broken():
         raise RuntimeError("no database")
 
-    token = auth._issue_platform_token()
-    assert auth._verify_platform_token(token)
-    monkeypatch.setattr(auth, "raw_connection", broken)
-    assert not auth._verify_platform_token(token)
+    token = auth_platform_support._issue_platform_token()
+    assert auth_platform_support._verify_platform_token(token)
+    monkeypatch.setattr(auth_platform_support, "raw_connection", broken)
+    assert not auth_platform_support._verify_platform_token(token)
 
 
 def test_each_start_without_a_configured_secret_signs_with_a_new_key(monkeypatch):
-    from app import auth
+    from app.auth import platform_support
 
     for name in ("SESSION_SECRET", "SESSION_SECRET_FILE", "PLATFORM_ADMIN_TOKEN", "PLATFORM_ADMIN_TOKEN_FILE", "MANAGED_HOSTING"):
         monkeypatch.delenv(name, raising=False)
     keys = set()
     for start in ("first", "second"):
-        spec = importlib.util.spec_from_file_location(f"app.auth_{start}_start", auth.__file__)
+        spec = importlib.util.spec_from_file_location(f"app.auth.platform_support_{start}_start", platform_support.__file__)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         keys.add(module._platform_signing_key())

@@ -28,7 +28,7 @@ from ..civic_time import city_today
 from ..blog_utils import validate_email_field
 from ..db import pool
 from ..field_errors import field_error
-from ..integrations import send_notification_email
+from ..mail import send_notification_email
 
 
 from .schema import (

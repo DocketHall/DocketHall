@@ -184,7 +184,7 @@ class RequestHandlingTests(unittest.TestCase):
             WorkOrderIn(description="fix", latitude=99.0)
 
     def test_bounded_models_and_email_validation(self):
-        from app.auth import DemoLoginIn
+        from app.auth.routes import DemoLoginIn
         from app.backup.offsite_and_demo import BackupPolicyIn
         from app.city_calendar.routes import PublicReservationIn
         from app.codification.url_discovery import DiscoverUrlsIn
@@ -364,21 +364,21 @@ class RequestHandlingTests(unittest.TestCase):
         req.headers = {}
 
         with (
-            patch.object(main.auth, "current_user", return_value={"username": "resident", "role": "applicant", "permissions": []}),
+            patch.object(main.auth_sessions, "current_user", return_value={"username": "resident", "role": "applicant", "permissions": []}),
             patch.object(main.observability, "check_readiness", return_value=(True, {"db": "ok", "storage": "ok"})),
         ):
             res_non_admin = main.readiness(req)
         self.assertEqual(res_non_admin, {"status": "ready"})
 
         with (
-            patch.object(main.auth, "current_user", return_value={"username": "admin", "role": "admin", "permissions": ["*"]}),
+            patch.object(main.auth_sessions, "current_user", return_value={"username": "admin", "role": "admin", "permissions": ["*"]}),
             patch.object(main.observability, "check_readiness", return_value=(True, {"db": "ok", "storage": "ok"})),
         ):
             res_admin = main.readiness(req)
         self.assertEqual(res_admin, {"status": "ready", "checks": {"db": "ok", "storage": "ok"}})
 
         with (
-            patch.object(main.auth, "current_user", return_value={"username": "resident", "role": "applicant", "permissions": []}),
+            patch.object(main.auth_sessions, "current_user", return_value={"username": "resident", "role": "applicant", "permissions": []}),
             patch.object(main.observability, "check_readiness", return_value=(False, {"db": "down"})),
         ):
             res_deg = main.readiness(req)

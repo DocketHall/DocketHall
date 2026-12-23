@@ -30,7 +30,8 @@ from pydantic import BaseModel, Field
 
 from ..agenda_pdf import render_legislative_document_pdf, render_single_document_pdf
 from ..audit import record_audit
-from ..auth import has_permission, require_not_demo_mode
+from ..auth.roles import has_permission
+from ..auth.config import require_not_demo_mode
 from ..db import pool
 from ..storage import safe_inline_media_type, staged_object
 from ..tenancy import tenant_object_key

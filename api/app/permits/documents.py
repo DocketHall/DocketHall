@@ -30,24 +30,21 @@ from fastapi.responses import Response
 from ..civic_time import CITY_TIMEZONE_SQL, city_date_text, city_timezone, city_today
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
-from ..auth import has_permission, require_not_demo_mode, require_permission
+from ..auth.roles import has_permission
+from ..auth.config import require_not_demo_mode
+from ..auth.sessions import require_permission
 from ..storage import ALLOWED_PERMIT_DOCUMENT_EXTS, safe_inline_media_type, staged_object, validate_document_upload
 from ..db import pool
 from ..tenancy import resolve_tenant_base_url, tenant_object_key
-from ..integrations import (
-    send_direct_email,
-)
+from ..mail import send_direct_email
 
 MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
 MAX_DOCS_PER_PERMIT = int(os.environ.get("MAX_DOCS_PER_PERMIT", "50"))
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-from .helpers import (
-    _as_built_approver_filter,
-    _check_permit_access,
-    _get_permit_or_404,
-    _notify_permit_staff,
-)
+from .workflow import _as_built_approver_filter
+from .loading import _check_permit_access, _get_permit_or_404
+from .notices import _notify_permit_staff
 
 router = APIRouter()
 

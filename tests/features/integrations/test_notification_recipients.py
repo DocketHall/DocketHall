@@ -30,13 +30,13 @@ BAD = ["not-an-address", "a@example.com, nope", "a@example.com;b@example.com", "
 @pytest.fixture()
 def sent(api_client, monkeypatch):
     """Working mail settings. Returns the addresses of each message."""
-    from app import integrations
+    from app import mail_server
     from app.crypto import encrypt_secret
 
     messages = []
     sql("INSERT INTO core_integrations (provider, enabled, api_key, project_id) VALUES ('gmail_smtp', TRUE, %s, 'city@example.com')",
         encrypt_secret("app-password"))
-    monkeypatch.setattr(integrations, "_send_smtp_mail", lambda *args, **_: messages.append(args[4]))
+    monkeypatch.setattr(mail_server, "send_smtp_mail", lambda *args, **_: messages.append(args[4]))
     deliver_after_requests(monkeypatch)
     return messages
 
@@ -61,7 +61,7 @@ def test_a_test_message_is_logged_whether_it_arrives_or_not(admin_client, sent, 
     def refuse(*_, **__):
         raise OSError("535 bad password app-password")
 
-    monkeypatch.setattr("app.integrations._send_smtp_mail", refuse)
+    monkeypatch.setattr("app.mail_server.send_smtp_mail", refuse)
     failed = admin_client.post(TEST, json={"to_email": "pat@example.com"})
     assert failed.status_code == 400 and "535" not in failed.text
     assert audits("integrations.") == [
@@ -78,7 +78,7 @@ def test_checking_a_google_key_is_logged(admin_client, monkeypatch):
 
 @pytest.mark.parametrize("role", ["applicant", "read_only"])
 def test_only_staff_can_be_chosen(admin_client, sent, role):
-    from app.integrations import send_notification_email
+    from app.mail import send_notification_email
 
     clerk, resident = staff(), staff(role=role)
     deliver()

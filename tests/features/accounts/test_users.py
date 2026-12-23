@@ -24,7 +24,8 @@ import uuid
 from contextlib import contextmanager, nullcontext
 from unittest.mock import MagicMock, patch
 
-from app import auth, my_account
+from app import db, my_account
+from app.auth import routes as auth_routes
 from fastapi import HTTPException
 
 from tests.support.paths import REPO
@@ -104,12 +105,12 @@ class _FakeConn_2:
 
 
 def test_h3_email_verification_flow_and_swap_protection(admin_client, anon_client, monkeypatch):
-    from app import integrations
+    from app import mail
 
     sent_messages: list[tuple[list[str], str, str]] = []
     monkeypatch.setenv("APP_BASE_URL", "http://localhost:8080")
     monkeypatch.setattr(
-        integrations,
+        mail,
         "send_direct_email",
         lambda to_emails, subject, body, **kw: sent_messages.append((list(to_emails), subject, body)) or True,
     )
@@ -251,7 +252,7 @@ class UsersTests(unittest.TestCase):
         with (
             patch.object(users_mod, "pool", fake_pool),
             patch.object(users_mod, "record_audit"),
-            patch("app.auth.is_demo_mode", return_value=False),
+            patch("app.auth.config.is_demo_mode", return_value=False),
         ):
             res = users_mod.update_user(
                 2,
@@ -312,7 +313,8 @@ class UsersTests(unittest.TestCase):
             self.assertEqual(ctx.exception.status_code, 400)
 
     def test_unique_violation_maps_to_409_in_auth_users_and_profile(self):
-        from app import auth, my_account, users
+        from app import my_account, users
+        from app.auth import routes as auth_routes
         from fastapi import HTTPException, Response
         from psycopg.errors import UniqueViolation
 
@@ -347,19 +349,19 @@ class UsersTests(unittest.TestCase):
         email_exc = UniqueViolation('duplicate key value violates unique constraint "users_lower_email_uniq"')
         uname_exc = UniqueViolation('duplicate key value violates unique constraint "users_username_key"')
 
-        with patch.object(auth.pool, "connection", side_effect=lambda: _fake_pool(_EmailDupConn(email_exc))):
+        with patch.object(db.pool, "connection", side_effect=lambda: _fake_pool(_EmailDupConn(email_exc))):
             with self.assertRaises(HTTPException) as ctx:
-                auth.register(
-                    auth.RegisterIn(username="alice", password="StrongPass!2026", email="dup@example.com"),
+                auth_routes.register(
+                    auth_routes.RegisterIn(username="alice", password="StrongPass!2026", email="dup@example.com"),
                     Response(),
                 )
             self.assertEqual(ctx.exception.status_code, 409)
             self.assertEqual(ctx.exception.detail, "Email address is already registered")
 
-        with patch.object(auth.pool, "connection", side_effect=lambda: _fake_pool(_EmailDupConn(uname_exc))):
+        with patch.object(db.pool, "connection", side_effect=lambda: _fake_pool(_EmailDupConn(uname_exc))):
             with self.assertRaises(HTTPException) as ctx:
-                auth.register(
-                    auth.RegisterIn(username="alice", password="StrongPass!2026", email="ok@example.com"),
+                auth_routes.register(
+                    auth_routes.RegisterIn(username="alice", password="StrongPass!2026", email="ok@example.com"),
                     Response(),
                 )
             self.assertEqual(ctx.exception.status_code, 409)
@@ -406,11 +408,11 @@ class UsersTests(unittest.TestCase):
         resp = MagicMock()
 
         with (
-            patch.object(auth, "require_not_demo_mode"),
-            patch.object(auth, "_platform_support_creds", return_value=("PlatformOps", "pw")),
+            patch.object(auth_routes, "require_not_demo_mode"),
+            patch.object(auth_routes, "_platform_support_creds", return_value=("PlatformOps", "pw")),
             self.assertRaises(HTTPException) as ctx_ps,
         ):
-            auth.register(auth.RegisterIn(username="platformops", password="Password123!"), resp)
+            auth_routes.register(auth_routes.RegisterIn(username="platformops", password="Password123!"), resp)
         self.assertEqual(ctx_ps.exception.status_code, 409)
 
         conn_dup = _FakeConn_2([[(1,)]])
@@ -421,10 +423,10 @@ class UsersTests(unittest.TestCase):
 
         fake_pool = type("_FakePool", (), {"connection": staticmethod(_fake_conn_ctx)})()
         with (
-            patch.object(auth, "require_not_demo_mode"),
-            patch.object(auth, "_platform_support_creds", return_value=("", "")),
-            patch.object(auth, "pool", fake_pool),
+            patch.object(auth_routes, "require_not_demo_mode"),
+            patch.object(auth_routes, "_platform_support_creds", return_value=("", "")),
+            patch.object(auth_routes, "pool", fake_pool),
             self.assertRaises(HTTPException) as ctx_dup,
         ):
-            auth.register(auth.RegisterIn(username="Admin", password="Password123!"), resp)
+            auth_routes.register(auth_routes.RegisterIn(username="Admin", password="Password123!"), resp)
         self.assertEqual(ctx_dup.exception.status_code, 409)

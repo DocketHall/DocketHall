@@ -29,7 +29,7 @@ def mail(api_client, monkeypatch):
     """Working mail settings. Returns what reached the mail server."""
     sent = []
     mail_settings()
-    monkeypatch.setattr("app.integrations._send_smtp_mail", lambda *args, **_: sent.append(args))
+    monkeypatch.setattr("app.mail_server.send_smtp_mail", lambda *args, **_: sent.append(args))
     return sent
 
 

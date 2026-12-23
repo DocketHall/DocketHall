@@ -31,12 +31,14 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from ..audit import record_audit
-from ..auth import current_user, has_permission, require_admin, require_admin_recent_reauth, require_not_demo_mode
+from ..auth.sessions import current_user, require_admin, require_admin_recent_reauth
+from ..auth.roles import has_permission
+from ..auth.config import require_not_demo_mode
 from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
 from ..reserve_links import registration_page, reservation_page, spot_order_page
 from ..registry import is_module_enabled, is_public_card_enabled, is_feature_enabled
-from ..integrations import get_app_base_url
+from ..mail import get_app_base_url
 from ..tenancy import get_current_tenant_slug, is_multi_tenant, resolve_active_tenant_by_slug, tenant_context
 
 
@@ -44,7 +46,7 @@ from ..money import parse_fee_cents
 from .schema import _get_external_payment_url, _load_stripe_row
 from ..city_calendar.spots import confirm_order, send_confirmation
 from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
-from .. import integrations, webhooks
+from .. import mail, webhooks
 from .bills import bill_ledger_route
 
 
@@ -191,7 +193,7 @@ def _compute_permit_balance_cents(conn, permit_id: int, fallback_fee_amount: str
         "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s",
         (permit_id,),
     ).fetchall()
-    from ..permits.helpers import compute_permit_ledger_cents
+    from ..permits.fees import compute_permit_ledger_cents
 
     summary = compute_permit_ledger_cents(rows)
     if summary["fees_assessed_cents"] > 0:
@@ -297,7 +299,7 @@ def _record_full_permit_payment(
         "VALUES (%s, 'Payment Received', 'stripe', %s)",
         (item_id, f"Paid online via Stripe ({session_id})"),
     )
-    from ..permits.helpers import _maybe_auto_issue_permit
+    from ..permits.status_changes import _maybe_auto_issue_permit
     _maybe_auto_issue_permit(conn, item_id, "stripe")
     return True
 
@@ -573,7 +575,7 @@ def _settle_captured_payment(  # noqa: C901, PLR0912
                 held = _hold_unapplied_payment(conn, item_type, item_id, session_id, amount_cents, currency, reason)
             if held:
                 reference, reason, bill_type = held
-                integrations.send_notification_email(
+                mail.send_notification_email(
                     "payment_unapplied",
                     f"[DocketHall] Online payment needs attention: {reference or item_type}",
                     f"A payment of ${amount_cents / 100:.2f} was received but could not be credited ({reason}).\n"

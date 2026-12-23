@@ -25,7 +25,9 @@ from psycopg_pool import PoolClosed
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import current_user, has_permission, is_demo_mode, require_admin, require_not_demo_mode
+from .auth.sessions import current_user, require_admin
+from .auth.roles import has_permission
+from .auth.config import is_demo_mode, require_not_demo_mode
 from .db import pool
 from .locks import AdvisoryLock
 

@@ -35,12 +35,13 @@ from .civic_time import city_today
 
 from .agendas import _bucket, _remove_storage_objects, _storage
 from .audit import record_audit
-from .auth import is_demo_mode, require_not_demo_mode, require_permission
+from .auth.config import is_demo_mode, require_not_demo_mode
+from .auth.sessions import require_permission
 from .db import pool
 from .pdf_ua import is_placeholder_alt
 from .feature_gate import off_notice_categories, require_notice_category
 from .registry import is_module_enabled, require_public_card_enabled
-from .integrations import send_notification_email
+from .mail import send_notification_email
 from .storage import safe_inline_media_type, staged_object, validate_document_upload
 from .tenancy import get_current_tenant_slug, tenant_object_key
 from .locks import AdvisoryLock

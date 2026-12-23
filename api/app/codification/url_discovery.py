@@ -27,7 +27,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from ..auth import require_permission
+from ..auth.sessions import require_permission
 from ..codification_parser import (
     infer_section_info_from_filename,
 )
@@ -37,7 +37,8 @@ from .schema import (
     MAX_ZIP_FILES,
     MAX_ZIP_UNCOMPRESSED_BYTES,
 )
-from .. import auth, external_search
+from ..auth import config as auth_config
+from .. import external_search
 import logging
 import urllib.request
 
@@ -283,7 +284,7 @@ async def discover_code_pdf_urls(
     _: dict = Depends(require_permission("codification.manage")),
 ):
     # audit-exempt: read-only URL discovery endpoint
-    auth.require_not_demo_mode("External URL discovery")
+    auth_config.require_not_demo_mode("External URL discovery")
     if not (body.page_url or "").strip() and not (body.urls_text or "").strip():
         raise HTTPException(status_code=400, detail="Enter a webpage URL or paste PDF URLs")
     try:

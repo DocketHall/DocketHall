@@ -23,9 +23,10 @@ from ..civic_time import city_today
 from ..tool_call import ToolCall, ToolHandler, ToolResult, dispatch
 from fastapi import HTTPException
 from ..agendas.helpers import _require_agenda_not_finalized, _require_minutes_editable
-from .. import audit, auth, db, registry
+from .. import audit, db, registry
+from ..auth import config as auth_config, roles as auth_roles
 from ..agendas import helpers, schema
-from ..auth import db_user_id
+from ..auth.sessions import db_user_id
 import secrets
 
 
@@ -41,7 +42,7 @@ def _check_agenda_mutable(conn, agenda_id: int, user: dict) -> str | None:
 def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     """Delete an agenda item inside a transaction and remove attached S3 objects post-commit."""
 
-    if auth.is_demo_mode():
+    if auth_config.is_demo_mode():
         return {"ok": False, "error": "Deleting agenda items is disabled in demo mode"}, None
     ag_id, item_id = int(args["agenda_id"]), int(args["item_id"])
     keys: list[str] = []
@@ -96,7 +97,7 @@ def _delete_agenda_item(call: ToolCall) -> ToolResult:
 
 def _merge_agenda_items(call: ToolCall) -> ToolResult:
     conn, name, args, user = call.conn, call.name, call.args, call.user
-    if auth.is_demo_mode():
+    if auth_config.is_demo_mode():
         return {"ok": False, "error": "Merging agenda items is disabled in demo mode"}, None
     ag_id = int(args["agenda_id"])
     err = _check_agenda_mutable(conn, ag_id, user)
@@ -175,7 +176,7 @@ def _list_council_submissions(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     lim = max(1, min(int(args.get("limit") or 12), 25))
     st = str(args.get("status") or "").strip().lower()
-    is_mgr = auth.has_permission(user, "agendas.manage")
+    is_mgr = auth_roles.has_permission(user, "agendas.manage")
     clauses: list[sql.Composable] = []
     params: list = []
     if not is_mgr:
@@ -276,11 +277,11 @@ def _update_council_submission(call: ToolCall) -> ToolResult:
 
 def _archive_item_to_records(call: ToolCall) -> ToolResult:
     conn, name, args, user, username = call.conn, call.name, call.args, call.user, call.username
-    if auth.is_demo_mode():
+    if auth_config.is_demo_mode():
         return {"ok": False, "error": "Archiving agenda items is disabled in demo mode"}, None
     if not registry.is_module_enabled("records"):
         return {"ok": False, "error": "The 'records' module is currently disabled."}, None
-    if not auth.has_permission(user, "records.manage"):
+    if not auth_roles.has_permission(user, "records.manage"):
         return {"ok": False, "error": "Insufficient permissions: records.manage required"}, None
     ag_id, item_id = int(args["agenda_id"]), int(args["item_id"])
     cat = str(args.get("category") or "Resolution").strip()
@@ -314,7 +315,7 @@ def _push_permit_to_agenda(call: ToolCall) -> ToolResult:
     conn, name, args, user = call.conn, call.name, call.args, call.user
     if not registry.is_module_enabled("agendas"):
         return {"ok": False, "error": "The 'agendas' module is currently disabled."}, None
-    if not auth.has_permission(user, "agendas.manage"):
+    if not auth_roles.has_permission(user, "agendas.manage"):
         return {"ok": False, "error": "Insufficient permissions: agendas.manage required"}, None
     pnum, ag_id = str(args["permit_number"]).strip(), int(args["agenda_id"])
     sec = str(args.get("section_name") or "New Business").strip() or "New Business"

@@ -27,22 +27,22 @@ from pydantic import BaseModel, Field
 
 from ..civic_time import city_today
 from ..audit import record_audit
-from ..auth import has_permission, require_not_demo_mode, require_permission
+from ..auth.roles import has_permission
+from ..auth.config import require_not_demo_mode
+from ..auth.sessions import require_permission
 from ..db import pool
 from ..city_calendar.spots import refuse_if_sold_by_spot
-from ..integrations import send_direct_email, send_notification_email
+from ..mail import send_direct_email, send_notification_email
 from ..registry import is_feature_enabled
-from .helpers import (
+from .notices import (
     _applicant_notice_allowed,
     _build_payment_context,
-    _check_permit_access,
-    _get_permit_or_404,
-    _maybe_trigger_as_built_pending,
     _notify_permit_staff,
-    _reopen_on_applicant_resubmission,
     _resolve_applicant_email,
     escrow_notice,
 )
+from .loading import _check_permit_access, _get_permit_or_404
+from .workflow import _maybe_trigger_as_built_pending, _reopen_on_applicant_resubmission
 from .models import (
     InspectionIn,
     InspectionPatch,

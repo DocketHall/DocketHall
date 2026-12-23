@@ -24,23 +24,22 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from .audit import record_audit
-from .auth import (
-    ROLE_PRESET_PERMISSIONS,
+from .auth.roles import ROLE_PRESET_PERMISSIONS, effective_permissions
+from .auth.sessions import (
     _verify_recent_reauth_for_user,
-    effective_permissions,
-    hash_password,
-    is_reserved_platform_username,
     issue_email_verification_token,
     require_admin,
     require_admin_recent_reauth,
-    require_not_demo_mode,
 )
+from .auth.passwords import hash_password
+from .auth.platform_support import is_reserved_platform_username
+from .auth.config import require_not_demo_mode
 from .blog_utils import checked_email
 from .db import pool
 from .positions import positions_for
 from .registry import all_permissions_catalog, get_all_registered_modules
-from .integrations import get_app_base_url
-from . import integrations, rate_limit, tenancy
+from .mail import get_app_base_url
+from . import mail, rate_limit, tenancy
 
 
 def _validate_permissions(perms: list[str]) -> list[str]:
@@ -203,7 +202,7 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
             if clean_email and base_url:
                 pending_verify_email = issue_email_verification_token(conn, row[0], username, clean_email, base_url)
             if pending_verify_email:
-                integrations.send_direct_email(*pending_verify_email, conn=conn)
+                mail.send_direct_email(*pending_verify_email, conn=conn)
     except UniqueViolation as exc:
         constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
         if "email" in constraint.lower() or "email" in str(exc).lower():
@@ -380,7 +379,7 @@ def admin_send_verification_email(
             f"Sent email verification link to '{target[1]}' ({target_email})",
             conn=conn,
         )
-        integrations.send_direct_email(*email_msg, conn=conn)
+        mail.send_direct_email(*email_msg, conn=conn)
     return {"ok": True, "already_verified": False, "message": f"Verification link sent to {target_email}."}
 
 

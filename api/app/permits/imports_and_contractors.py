@@ -32,10 +32,12 @@ from ..dates import parse_optional_date
 from ..civic_time import city_today
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
-from ..auth import has_permission, require_not_demo_mode, require_permission
+from ..auth.roles import has_permission
+from ..auth.config import require_not_demo_mode
+from ..auth.sessions import require_permission
 from ..blog_utils import validate_optional_email
 from ..db import pool
-from ..integrations import send_notification_email
+from ..mail import send_notification_email
 from ..storage import get_object_or_404, safe_inline_media_type, staged_object, validate_document_upload
 from ..tenancy import tenant_object_key
 from .models import (
@@ -54,7 +56,7 @@ MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _PERMIT_NUMBER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-from .helpers import (
+from .contractors import (
     _CONTRACTOR_COLS,
     _attach_contractor_documents,
     _check_contractor_compliance,

@@ -27,9 +27,10 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from ..audit import record_audit
-from ..auth import has_permission, require_not_demo_mode
+from ..auth.roles import has_permission
+from ..auth.config import require_not_demo_mode
 from ..db import pool
-from ..integrations import send_direct_email, send_notification_email
+from ..mail import send_direct_email, send_notification_email
 from ..storage import staged_object
 from ..tenancy import tenant_object_key
 from .helpers import (

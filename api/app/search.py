@@ -31,7 +31,7 @@ from .feature_gate import off_notice_categories
 from .registry import get_enabled_module_ids, is_feature_enabled, is_public_card_enabled, require_public_card_enabled
 from .complaints.schema import _load_complaint_settings
 from . import agendas
-from .integrations import get_app_base_url
+from .mail import get_app_base_url
 
 router = APIRouter(prefix="/api/public", tags=["public-search"])
 logger = logging.getLogger(__name__)

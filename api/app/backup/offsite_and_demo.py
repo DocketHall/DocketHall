@@ -26,7 +26,8 @@ from psycopg.types.json import Jsonb
 from ..civic_time import CITY_TODAY_SQL
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
-from ..auth import is_demo_mode, require_infra_admin, require_not_demo_mode, require_permission, require_recent_reauth
+from ..auth.config import is_demo_mode, require_not_demo_mode
+from ..auth.sessions import require_infra_admin, require_permission, require_recent_reauth
 from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
 from ..integrations import _load_email_state

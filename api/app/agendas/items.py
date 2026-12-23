@@ -23,7 +23,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg import sql
 
-from ..auth import require_not_demo_mode
+from ..auth.config import require_not_demo_mode
 from ..audit import record_audit
 from ..db import pool
 from ..tenancy import tenant_object_key

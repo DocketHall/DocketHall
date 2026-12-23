@@ -33,12 +33,12 @@ from . import (
     ai_assistant,
     audit,
     audit_routes,
-    auth,
     backup,
     blog,
     body_guard,
     branding,
     docs,
+    env,
     feature_gate,
     integrations,
     job_runs,
@@ -64,6 +64,13 @@ from . import (
     updates,
     users,
 )
+from .auth import (
+    config as auth_config,
+    roles as auth_roles,
+    routes as auth_routes,
+    schema as auth_schema,
+    sessions as auth_sessions,
+)
 from .db import open_pool, pool, raw_connection
 from .modules import register_builtin_modules
 from .locks import AdvisoryLock
@@ -76,7 +83,7 @@ register_builtin_modules()
 
 def _bootstrap_tenant_schema(slug: str, schema: str) -> None:
     with tenancy.tenant_context(slug, schema):
-        auth.bootstrap()
+        auth_schema.bootstrap()
         audit.bootstrap()
         job_runs.bootstrap()
         integrations.bootstrap()
@@ -136,7 +143,7 @@ def _run_scheduled_publishing_for_all_tenants() -> None:
 
 
 def _run_daily_jobs_for_all_tenants() -> None:
-    if auth.is_demo_mode():
+    if auth_config.is_demo_mode():
         return
 
     with _advisory_lock(AdvisoryLock.DAILY_JOBS) as acquired:
@@ -162,7 +169,7 @@ def _run_daily_jobs_for_all_tenants() -> None:
 
 
 def _warn_plaintext_managed_secrets() -> None:
-    if not auth.is_managed_hosting() or os.environ.get("CIVICDESK_TEST_PG", "").strip() == "1":
+    if not env.is_managed_hosting() or os.environ.get("CIVICDESK_TEST_PG", "").strip() == "1":
         return
     for var in (
         "PLATFORM_ADMIN_TOKEN",
@@ -275,7 +282,7 @@ async def refuse_unstorable_text(request: Request, exc: DataError):  # noqa: ARG
 @app.middleware("http")
 async def demo_mode_infra_guard_middleware(request: Request, call_next):
     if (
-        auth.is_demo_mode()
+        auth_config.is_demo_mode()
         and request.method in ("POST", "PUT", "PATCH", "DELETE")
         and any(request.url.path.startswith(prefix) for prefix in _DEMO_BLOCKED_MUTATION_PREFIXES)
     ):
@@ -290,7 +297,7 @@ async def origin_csrf_middleware(request: Request, call_next):  # noqa: C901, PL
         app_url = (os.environ.get("APP_BASE_URL") or "").strip()
         parsed_app = urlparse(app_url) if app_url else None
         app_host = (parsed_app.netloc or "").lower() if parsed_app else ""
-        require_https = bool((parsed_app and (parsed_app.scheme or "").lower() == "https") or auth.COOKIE_SECURE)
+        require_https = bool((parsed_app and (parsed_app.scheme or "").lower() == "https") or auth_config.COOKIE_SECURE)
         if app_host and not tenancy.is_multi_tenant():
             allowed = {app_host}
         elif tenancy.is_multi_tenant():
@@ -318,7 +325,7 @@ async def origin_csrf_middleware(request: Request, call_next):  # noqa: C901, PL
                 ref_scheme = (parsed_ref.scheme or "").lower()
                 if not ref_host or not allowed or ref_host not in allowed or (require_https and ref_scheme != "https"):
                     return JSONResponse(status_code=403, content={"detail": "Cross-origin state-changing request rejected"})
-            elif auth.SESSION_COOKIE in request.cookies:
+            elif auth_config.SESSION_COOKIE in request.cookies:
                 has_custom_hdr = bool((request.headers.get("x-requested-with") or "").strip())
                 if sec_fetch_site != "same-origin" and not has_custom_hdr:
                     return JSONResponse(status_code=403, content={"detail": "Missing Origin or CSRF header"})
@@ -395,10 +402,10 @@ async def observability_and_rate_limit_middleware(request: Request, call_next): 
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     if not (response.headers.get("content-type") or "").startswith("text/html"):
         response.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
-    if auth.COOKIE_SECURE:
+    if auth_config.COOKIE_SECURE:
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     has_auth_hdr = bool(
-        request.cookies.get(auth.SESSION_COOKIE)
+        request.cookies.get(auth_config.SESSION_COOKIE)
         or (request.headers.get("authorization") or "").strip()
         or (request.headers.get("x-platform-token") or "").strip()
         or (request.headers.get("x-platform-admin-token") or "").strip()
@@ -475,7 +482,7 @@ async def tenant_middleware(request: Request, call_next):
 
 
 app.include_router(tenancy.router)
-app.include_router(auth.router)
+app.include_router(auth_routes.router)
 app.include_router(audit_routes.router)
 app.include_router(users.router)
 app.include_router(branding.router)
@@ -514,10 +521,10 @@ def readiness(request: Request):
     is_local_probe = peer in ("127.0.0.1", "::1", "testclient") and not xff
     show_checks = is_local_probe
     if not is_local_probe:
-        user = auth.current_user(request)
+        user = auth_sessions.current_user(request)
         if not user:
             return JSONResponse(status_code=401, content={"detail": "Not authenticated"})
-        show_checks = auth.has_permission(user, "settings.manage")
+        show_checks = auth_roles.has_permission(user, "settings.manage")
     ok, checks = observability.check_readiness(pool, storage.get_storage_client, agendas_mod._bucket)
     if not ok:
         payload = {"status": "degraded", "checks": checks} if show_checks else {"status": "degraded"}

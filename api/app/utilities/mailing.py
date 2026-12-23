@@ -32,7 +32,7 @@ from psycopg import sql
 
 from .. import external_search
 from ..audit import record_audit
-from ..auth import is_demo_mode, require_not_demo_mode
+from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..crypto import decrypt_config_secrets, decrypt_secret
 from ..db import pool
 from ..env import read_env_or_file

@@ -21,9 +21,9 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..audit import record_audit
-from ..auth import is_demo_mode, require_not_demo_mode
+from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..db import pool
-from ..integrations import send_notification_email
+from ..mail import send_notification_email
 from ..registry import is_module_enabled, require_public_card_enabled
 from ..subscriptions import notify_topic_subscribers
 from .helpers import (

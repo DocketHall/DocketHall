@@ -400,7 +400,7 @@ class LoginAttemptTracker:
 
     @staticmethod
     def _tenant_acct_key(username: str) -> str:
-        from .auth import is_reserved_platform_username
+        from .auth.platform_support import is_reserved_platform_username
 
         if is_reserved_platform_username(username):
             # One account serves every tenant, so its failures are counted together.

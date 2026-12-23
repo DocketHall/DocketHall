@@ -19,7 +19,8 @@ from __future__ import annotations
 from psycopg import sql
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult, dispatch
-from .. import audit, auth, registry
+from .. import audit, registry
+from ..auth import config as auth_config, roles as auth_roles
 from ..blog_utils import validate_optional_email
 import json
 import math
@@ -31,7 +32,7 @@ from ..payments.bills import apply_bill_payment, bill_ledger_route
 
 def _delete_calendar_event(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
-    if auth.is_demo_mode():
+    if auth_config.is_demo_mode():
         return {"ok": False, "error": "Deleting calendar events is disabled in demo mode"}, None
     eid = int(args["event_id"])
     row = conn.execute("DELETE FROM calendar_events WHERE id = %s RETURNING title", (eid,)).fetchone()
@@ -93,7 +94,7 @@ def _list_faqs(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     lim = max(1, min(int(args.get("limit") or 15), 30))
     q = str(args.get("search") or "").strip()
-    is_mgr = auth.has_permission(user, "directory.manage")
+    is_mgr = auth_roles.has_permission(user, "directory.manage")
     if q:
         where = (
             sql.SQL("(question ILIKE %s OR answer ILIKE %s)")
@@ -226,7 +227,7 @@ def _bill_payment_refusal(user: dict, bill_type: str, ref: str) -> str | None:
     if bill_type == "citation" and not registry.is_module_enabled("citations"):
         return "The 'citations' module is currently disabled."
     req_perm = "utilities.manage" if bill_type == "utility" else ("citations.manage" if bill_type == "citation" else "settings.manage")
-    if not (auth.has_permission(user, "settings.manage") or auth.has_permission(user, req_perm)):
+    if not (auth_roles.has_permission(user, "settings.manage") or auth_roles.has_permission(user, req_perm)):
         return f"Insufficient permissions to record payment on {bill_type} bill {ref}"
     return None
 
@@ -330,7 +331,7 @@ def _role_updates(new_role: str | None, cur_role: str, new_active: bool | None) 
 
 def _update_user_role(call: ToolCall) -> ToolResult:
     conn, name, args, user, username = call.conn, call.name, call.args, call.user, call.username
-    if auth.is_demo_mode():
+    if auth_config.is_demo_mode():
         return {"ok": False, "error": "User role changes are disabled in demo mode"}, None
     uname = str(args["username"]).strip()
     target = conn.execute(

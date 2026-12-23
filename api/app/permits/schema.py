@@ -515,7 +515,7 @@ def bootstrap() -> None:  # noqa: C901
             )
         # Sample records are for demo sites only. A real city starts empty, and a restart never puts
         # back what it removed.
-        from ..auth import is_demo_mode
+        from ..auth.config import is_demo_mode
 
         seed_samples = is_demo_mode()
         if seed_samples:

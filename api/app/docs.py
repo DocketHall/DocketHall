@@ -32,7 +32,9 @@ from pydantic import BaseModel, Field
 
 from . import registry
 from .audit import record_audit
-from .auth import current_user, has_permission, is_demo_mode, require_not_demo_mode, require_permission
+from .auth.sessions import current_user, require_permission
+from .auth.roles import has_permission
+from .auth.config import is_demo_mode, require_not_demo_mode
 from .db import pool
 from .slugs import slugify
 from .locks import AdvisoryLock

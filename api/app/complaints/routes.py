@@ -25,7 +25,9 @@ from fastapi.responses import Response
 from psycopg import sql
 
 from ..audit import record_audit
-from ..auth import has_permission, require_not_demo_mode, require_permission
+from ..auth.roles import has_permission
+from ..auth.config import require_not_demo_mode
+from ..auth.sessions import require_permission
 from ..civic_time import city_timezone, city_today
 from ..db import pool
 
@@ -48,7 +50,7 @@ from .schema import (
 import math
 import re as _re
 from ..payments import upsert_citation_bill
-from .. import integrations
+from .. import mail
 from ..pdf_ua import esc, kv_table_html, render_pdf_ua
 
 router = APIRouter()
@@ -187,7 +189,7 @@ def update_complaint(  # noqa: C901, PLR0912, PLR0915
         )
         result = _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
         if status_changed and row[8]:
-            integrations.send_direct_email(
+            mail.send_direct_email(
                 [row[8]],
                 f"[DocketHall] Code Complaint {row[1]} Status Updated: {row[16]}",
                 f"Your complaint {row[1]} status has been updated to: {row[16]}.\n\n{row[28] or ''}".strip(),

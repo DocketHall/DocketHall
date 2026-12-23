@@ -33,13 +33,15 @@ from psycopg import sql
 
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
-from ..auth import current_user, has_permission, require_not_demo_mode, require_permission
+from ..auth.sessions import current_user, require_permission
+from ..auth.roles import has_permission
+from ..auth.config import require_not_demo_mode
 from ..blog_utils import strip_image_metadata
 from ..civic_time import city_now, city_today
 from ..storage import safe_inline_media_type, staged_object, validate_document_upload
 from ..db import pool
 from ..tenancy import tenant_object_key
-from ..integrations import send_notification_email
+from ..mail import send_notification_email
 
 
 from .helpers import (
@@ -58,7 +60,7 @@ from .helpers import (
 )
 from .schema import MAX_COMPLAINT_DOC_BYTES, VALID_DOC_CATEGORIES, _SAFE_FILENAME_RE, _load_complaint_settings
 from ..registry import is_public_card_enabled
-from .. import integrations, storage
+from .. import mail, storage
 
 router = APIRouter()
 
@@ -534,7 +536,7 @@ def post_complaint_message(  # noqa: C901
                     include_complainant_private=can_priv,
                 )
             if is_mgr and not internal and recipient_email and "@" in recipient_email and user["id"] != row[5]:
-                integrations.send_direct_email(
+                mail.send_direct_email(
                     [recipient_email],
                     f"[DocketHall] Update on Complaint {row[1]}",
                     f"City staff posted an update regarding complaint {row[1]}:\n\n{text}",

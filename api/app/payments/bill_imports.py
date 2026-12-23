@@ -25,9 +25,9 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
-from .. import integrations
+from .. import mail
 from ..audit import record_audit
-from ..auth import require_not_demo_mode
+from ..auth.config import require_not_demo_mode
 from ..blog_utils import validate_optional_email
 from ..csv_utils import safe_csv_writer
 from ..db import pool
@@ -204,7 +204,7 @@ async def import_bills_csv(  # noqa: C901, PLR0915
                 for util_acct in sorted(affected_utility_accounts):
                     sync_utility_account_balance(conn, util_acct)
             for recipient, subject, body_txt, ref_num in pending_emails:
-                integrations.send_direct_email(
+                mail.send_direct_email(
                     [recipient],
                     subject,
                     body_txt,

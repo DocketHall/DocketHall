@@ -17,7 +17,7 @@
 import re
 import unicodedata
 
-from .auth import _PRIVILEGED_ROLES
+from .auth.passwords import _PRIVILEGED_ROLES
 
 ANONYMOUS_NAME = "Resident"
 MAX_PUBLIC_NAME = 80

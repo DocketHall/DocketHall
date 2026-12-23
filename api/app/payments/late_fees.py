@@ -23,9 +23,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg import sql
 from pydantic import BaseModel, Field
 
-from .. import integrations
+from .. import mail
 from ..audit import record_audit
-from ..auth import is_demo_mode, require_not_demo_mode, require_permission
+from ..auth.config import is_demo_mode, require_not_demo_mode
+from ..auth.sessions import require_permission
 from ..civic_time import city_today
 from ..db import pool
 from ..money import parse_fee_cents
@@ -161,7 +162,7 @@ def apply_late_fees(
             preview=preview,
         )
         for recipient, subj, body_txt in deferred_emails:
-            integrations.send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request, conn=conn)
+            mail.send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request, conn=conn)
     if preview is not None:
         return {"dry_run": True, **preview}
     return {"applied": applied, "emailed": emailed}
@@ -302,10 +303,10 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
                     if claimed:
                         pending_delinq_emails.append((r[5], r[1], r[4], r[9], r[8]))
         for recipient, subj, body_txt in deferred_late_fee_emails:
-            integrations.send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request, conn=conn)
+            mail.send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request, conn=conn)
         delinq_sent = 0
         for recipient, ref_num, payer_name, orig_due, amt_due in pending_delinq_emails:
-            integrations.send_direct_email(
+            mail.send_direct_email(
                 [recipient],
                 f"[DocketHall] Delinquency Notice — {ref_num}",
                 f"Hello {payer_name or 'Resident'},\n\nStatement {ref_num} (due {orig_due}) remains unpaid/partial. Current amount due: {amt_due}. Please remit payment promptly.",

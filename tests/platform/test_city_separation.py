@@ -95,13 +95,13 @@ def test_a_connection_is_handed_back_without_the_citys_schema(city):
 
 
 def test_mail_sent_in_the_background_belongs_to_the_city_that_asked(city, monkeypatch):
-    from app import integrations, outbox, tenancy
+    from app import mail, mail_server, outbox, tenancy
 
     seen = []
-    monkeypatch.setattr(integrations, "_send_smtp_mail",
+    monkeypatch.setattr(mail_server, "send_smtp_mail",
                         lambda *args, **_: seen.append((tenancy.get_current_tenant_slug(), args[5])))
-    monkeypatch.setattr("app.subscriptions._get_smtp_config", lambda conn: ("h", 587, "a@b.c", "p", ""))
-    integrations.send_direct_email(["pat@example.com"], "From the new city", "Body")
+    monkeypatch.setattr("app.mail_server.get_smtp_config", lambda conn: ("h", 587, "a@b.c", "p", ""))
+    mail.send_direct_email(["pat@example.com"], "From the new city", "Body")
     with tenancy.tenant_context("default", "public"):
         assert outbox.dispatch_due() == 0
     assert outbox.dispatch_due() == 1
@@ -110,7 +110,7 @@ def test_mail_sent_in_the_background_belongs_to_the_city_that_asked(city, monkey
 
 @pytest.mark.parametrize(("sent", "used"), [("https", "https"), ("http", "http"), ("javascript", "http"), ("https, http", "https")])
 def test_only_web_schemes_are_taken_from_a_forwarded_request(monkeypatch, sent, used):
-    from app.integrations import get_app_base_url
+    from app.mail import get_app_base_url
     from starlette.requests import Request
 
     monkeypatch.delenv("APP_BASE_URL", raising=False)
