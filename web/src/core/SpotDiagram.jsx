@@ -46,7 +46,7 @@ export default function SpotDiagram({ groups, selected, describe, onPick, groupA
           return (
             <div key={g.id} role="group" aria-label={name} className={`spot-group${rack ? ' rack' : ''}`} style={{ gridColumn: g.pos_col, gridRow: g.pos_row }}>
               <div className="spot-group-name">{name}</div>
-              <div className="spot-grid" style={{ '--cols': cols, gridTemplateColumns: `repeat(${cols}, minmax(${rack ? '7rem' : '4.5rem'}, 1fr))` }}>
+              <div className="spot-grid" style={/** @type {React.CSSProperties} */ ({ '--cols': cols, gridTemplateColumns: `repeat(${cols}, minmax(${rack ? '7rem' : '4.5rem'}, 1fr))` })}>
                 {g.spots.map((s) => {
                   const info = describe(s);
                   const isSelected = Boolean(selected?.has(s.id));
