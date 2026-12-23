@@ -61,7 +61,7 @@ class DemoModeTests(unittest.TestCase):
     def test_background_jobs_short_circuit_when_disabled_or_demo(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app import notices as notices_mod
+        from app.notices import publishing as notices_mod
         from app.agendas import publishing
         from app.backup import offsite as backup_mod
         from app.payments import late_fees
@@ -243,7 +243,7 @@ class DemoModeTests(unittest.TestCase):
     def test_demo_mode_blocks_all_patched_upload_endpoints(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app import notices
+        from app.notices import routes as notice_routes
         from app.agendas import (
             backlog,
             council_submissions,
@@ -274,7 +274,7 @@ class DemoModeTests(unittest.TestCase):
                 permit_documents.upload_historical_survey(1, fake_file, "boundary", "", "", "", demo_user),
                 contractor_routes.upload_contractor_coi(1, fake_file, True, demo_user),
                 contractor_routes.upload_contractor_document(1, fake_file, "COI", True, demo_user),
-                notices.upload_notice_attachment(1, fake_file, demo_user),
+                notice_routes.upload_notice_attachment(1, fake_file, demo_user),
                 complaints_enforcement.upload_complaint_document(1, fake_req, fake_file, "evidence", "", False, ""),
                 codification_routes.upload_section_image(1, fake_file, demo_user),
             ]
@@ -296,7 +296,7 @@ class DemoModeTests(unittest.TestCase):
     def test_demo_mode_blocks_uploads_registration_and_scheduled_jobs(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app import notices
+        from app.notices import publishing as notices, routes as notice_routes
         from app.agendas import publishing
         from app.permits import compliance
         from app.permits import documents as pdocs
@@ -309,7 +309,7 @@ class DemoModeTests(unittest.TestCase):
         with patch("app.auth.config.is_demo_mode", return_value=True):
             # Upload & self-registration endpoints raise 403
             with self.assertRaises(HTTPException) as c1:
-                asyncio.run(notices.upload_notice_attachment(1, fake_file, user))
+                asyncio.run(notice_routes.upload_notice_attachment(1, fake_file, user))
             self.assertEqual(c1.exception.status_code, 403)
 
             with self.assertRaises(HTTPException) as c2:

@@ -253,7 +253,7 @@ def test_deadline_day_follows_the_city_clock(admin_client, anon_client, monkeypa
     respond = f"/api/notices/public/{n['id']}/respond"
 
     def set_city_day(day):
-        monkeypatch.setattr("app.notices.city_today", lambda conn=None: day)
+        monkeypatch.setattr("app.notices.queries.city_today", lambda conn=None: day)
 
     def listed():
         return n["id"] in [x["id"] for x in anon_client.get("/api/notices/public").json()]

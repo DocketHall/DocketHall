@@ -1,0 +1,72 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Reading notices: what the public can see, and what staff see."""
+from fastapi import HTTPException, Response
+
+from . import queries
+from ..db import pool
+from ..paging import cut_page
+from ..rows import Conn, Row
+
+NOTICE_CATEGORIES = ("news", "public_notice", "bid", "job")
+
+
+def shown_notice(r: Row, public_only: bool = False) -> dict:
+    out = {
+        "id": r["id"],
+        "title": r["title"],
+        "category": r["category"],
+        "summary": r["summary"],
+        "body": r["body"],
+        "department": r["department"],
+        "contact_info": r["contact_info"],
+        "attachment_url": r["attachment_url"],
+        "publish_at": r["publish_at"].isoformat() if r["publish_at"] else None,
+        "expires_at": r["expires_at"].isoformat() if r["expires_at"] else None,
+        "deadline_at": r["deadline_at"].isoformat() if r["deadline_at"] else None,
+        "is_pinned": bool(r["is_pinned"]),
+        "is_published": bool(r["is_published"]),
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
+        "attachment_alt": r["attachment_alt"],
+        "attachment_filename": r["attachment_filename"],
+    }
+    if not public_only:
+        out["created_by"] = r["created_by"]
+    return out
+
+
+def page_of(response: Response, category: str | None, search: str, limit: int, offset: int, *, public_only: bool) -> list[dict]:
+    """One page of notices. An unknown category is ignored."""
+    with pool.connection() as conn:
+        rows = queries.notices_page(
+            conn, public_only=public_only, category=category if category in NOTICE_CATEGORIES else None,
+            search=search, limit=limit + 1, offset=offset,
+        )
+    return [shown_notice(r, public_only) for r in cut_page(response, rows, limit, offset)]
+
+
+def one_notice(notice_id: int) -> dict:
+    with pool.connection() as conn:
+        row = queries.notice(conn, notice_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Notice not found")
+    return shown_notice(row)
+
+
+def is_notice_public(conn: Conn, notice_id: int) -> bool:
+    """Whether residents can see this notice now."""
+    return queries.public_attachment(conn, notice_id) is not None

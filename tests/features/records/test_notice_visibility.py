@@ -56,9 +56,9 @@ def test_no_response_after_the_deadline(anon_client, notice):
 
 
 def test_a_posting_takes_a_limited_number_of_responses(anon_client, notice, monkeypatch):
-    from app import notices
+    from app.notices import responses
 
-    monkeypatch.setattr(notices, "_MAX_RESPONSES_PER_NOTICE", 2)
+    monkeypatch.setattr(responses, "_MAX_RESPONSES_PER_NOTICE", 2)
     respond(anon_client, notice)
     hold = ("SELECT 1 FROM city_notices WHERE id = %s FOR UPDATE", (notice,))
     answers = at_the_same_moment(hold, *[lambda: respond(anon_client, notice)] * 2)
@@ -66,13 +66,13 @@ def test_a_posting_takes_a_limited_number_of_responses(anon_client, notice, monk
 
 
 def test_staff_get_one_email_for_a_burst_of_responses(anon_client, notice, monkeypatch):
-    from app import notices
+    from app.notices import responses
 
     sent = []
-    monkeypatch.setattr(notices, "send_notification_email", lambda *a, **kw: sent.append(a[0]))
-    monkeypatch.setattr(notices, "_NOTICE_RESPONSE_NOTIFY_LAST", {})  # an earlier test may have used the same number
+    monkeypatch.setattr(responses, "send_notification_email", lambda *a, **kw: sent.append(a[0]))
+    monkeypatch.setattr(responses, "_NOTIFY_LAST", {})  # an earlier test may have used the same number
     just_started = SimpleNamespace(**{**vars(time), "monotonic": lambda: 5.0})
-    monkeypatch.setattr(notices, "time", just_started)  # the first email must not wait then either
+    monkeypatch.setattr(responses, "time", just_started)  # the first email must not wait then either
     assert [respond(anon_client, notice).status_code for _ in range(2)] == [201, 201]
     assert sent == ["notices_responses"]
 

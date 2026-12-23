@@ -167,8 +167,8 @@ class DocumentUploadsTests(unittest.TestCase):
             self.assertEqual(ctx.exception.status_code, 400, f"Expected 400 for {spoof_name}")
 
     def test_orphan_cleanup_on_db_failure_across_upload_endpoints(self):  # noqa: C901
-        from app import notices
         from app.modules.records import files as record_files, request_routes
+        from app.notices import attachments as notice_files, routes as notice_routes
         from app.site_settings import images
         from app.blog import pictures as blog_pictures, routes as blog_routes
         from app.permits import documents as permit_docs
@@ -295,14 +295,14 @@ class DocumentUploadsTests(unittest.TestCase):
         removed_notice = []
         notice_storage = MagicMock()
         notice_storage.remove_object.side_effect = lambda bkt, key: removed_notice.append(key)
-        with patch.object(notices, "require_not_demo_mode"), patch.object(
-            notices.pool, "connection", side_effect=lambda: _pool_of(_VanishedNoticeConn())
-        ), patch.object(notices, "document_storage", return_value=notice_storage), patch.object(
-            notices, "document_bucket", return_value="bkt"
-        ), patch(f"{notices.__package__}.pdf_accessibility.companions.enforce_pdf_upload_policy"):
+        with patch.object(notice_routes, "require_not_demo_mode"), patch.object(
+            notice_files.pool, "connection", side_effect=lambda: _pool_of(_VanishedNoticeConn())
+        ), patch.object(notice_files, "document_storage", return_value=notice_storage), patch.object(
+            notice_files, "document_bucket", return_value="bkt"
+        ), patch(f"{records.__package__}.pdf_accessibility.companions.enforce_pdf_upload_policy"):
             with self.assertRaises(HTTPException) as ctx:
                 asyncio.run(
-                    notices.upload_notice_attachment(
+                    notice_routes.upload_notice_attachment(
                         notice_id=9,
                         file=_FakeUpload("notice.pdf", b"%PDF-1.4\n%%EOF"),
                         user={"username": "admin"},
