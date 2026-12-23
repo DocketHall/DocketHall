@@ -130,14 +130,14 @@ def cancel_expired_holds(conn: Conn, program_id: int) -> list[Row]:
     ).fetchall()
 
 
-def lock_waitlist(conn: Conn, program_id: int, limit: int | None) -> list[Row]:
-    """The participants who have waited longest, locked. No `limit` means all of them."""
+def lock_waitlist(conn: Conn, program_id: int, limit: int | None, passing_over: int | None) -> list[Row]:
+    """The participants who have waited longest, locked, without `passing_over`. No `limit` means all of them."""
     return conn.execute(
         "SELECT id, registration_number, participant_name, contact_email, fee_amount, payment_status, confirmed_at "
         "FROM program_registrations "
-        "WHERE program_id = %s AND status = 'waitlisted' "
+        "WHERE program_id = %s AND status = 'waitlisted' AND id IS DISTINCT FROM %s "
         "ORDER BY created_at ASC, id ASC LIMIT %s FOR UPDATE",
-        (program_id, limit),
+        (program_id, passing_over, limit),
     ).fetchall()
 
 

@@ -82,13 +82,15 @@ def _open_places(conn: Conn, program: Row) -> int | None:
     return max(0, program["capacity"] - queries.count_registrations(conn, program["id"], "confirmed"))
 
 
-def promote_waitlist(conn: Conn, program: Row, limit: int | None = None) -> list[Promotion]:
+def promote_waitlist(conn: Conn, program: Row, limit: int | None = None, passing_over: int | None = None) -> list[Promotion]:
     """Give open spots to the earliest waitlisted participants, at most `limit` of them.
+
+    `passing_over` is the ID of a registration that gets none, because staff just took its place away.
 
     A spot that is neither paid nor confirmed is held for a limited time. Returns the promotions to email.
     """
     bounds = [n for n in (_open_places(conn, program), limit) if n is not None]
-    waiting = queries.lock_waitlist(conn, program["id"], min(bounds, default=None))
+    waiting = queries.lock_waitlist(conn, program["id"], min(bounds, default=None), passing_over)
     return [_promote(conn, registration) for registration in waiting]
 
 
