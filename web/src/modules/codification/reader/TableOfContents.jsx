@@ -134,7 +134,7 @@ export default function TableOfContents({
       </button>
 
       {loading ? (
-        <p className="muted" style={{ fontSize: '.85rem', padding: '.5rem' }}>Loading code…</p>
+        <p className="muted" role="status" style={{ fontSize: '.85rem', padding: '.5rem' }}>Loading code…</p>
       ) : !tocChapters.length ? (
         <p className="muted" style={{ fontSize: '.85rem', padding: '.5rem' }}>
           {loadFailed ? 'The contents could not be loaded.' : 'No matching sections.'}

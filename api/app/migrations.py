@@ -90,6 +90,12 @@ CREATE INDEX IF NOT EXISTS permits_renewed_from_idx ON permits (renewed_from_id)
 CREATE INDEX IF NOT EXISTS spot_orders_period_idx ON spot_orders (period_id);
 """,
     ),
+    Migration(
+        version="0006",
+        name="council_submission_submitter_index",
+        # Looked up by the submitter's own list and pending count (agendas/council_submissions.py).
+        up="CREATE INDEX IF NOT EXISTS council_submissions_submitter_idx ON council_submissions (submitted_by);",
+    ),
 )
 
 

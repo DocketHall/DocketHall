@@ -22,6 +22,7 @@ import unittest
 from pathlib import Path
 
 from app.field_errors import field_error
+from security_guard import read_nginx_config
 
 from tests.support.paths import REPO, stylesheet
 
@@ -149,7 +150,7 @@ class AccessibilityTests(unittest.TestCase):
         crawler_js = (REPO_ROOT / "e2e" / "specs" / "10-route-crawler-a11y.spec.js").read_text(encoding="utf-8")
         for route in ("'/agendas'", "'/complaints'", "'/records'", "'/pay'", "'/assistant'", "'/gallery'"):
             self.assertIn(route, crawler_js)
-        nginx_conf = (WEB_DIR / "nginx.conf").read_text(encoding="utf-8")
+        nginx_conf = read_nginx_config("web/nginx.conf")
         self.assertRegex(
             nginx_conf,
             r"location\s+~\s+\^/\([^)]*\bgallery\b[^)]*\)",

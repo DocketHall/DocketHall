@@ -17,6 +17,8 @@
 
 import re
 
+from security_guard import read_nginx_config
+
 from tests.support.paths import REPO
 
 
@@ -34,5 +36,5 @@ def test_the_web_container_does_not_run_as_root():
 def test_the_web_server_uses_an_unprivileged_port():
     assert re.findall(r"^EXPOSE (\d+)", _read("web/Dockerfile"), re.M) == ["8080"]
     for conf in ("web/nginx.conf", "web/nginx.demo.conf"):
-        assert re.findall(r"^\s*listen\s+([^;]+);", _read(conf), re.M) == ["8080"], conf
+        assert re.findall(r"^\s*listen\s+([^;]+);", read_nginx_config(conf), re.M) == ["8080"], conf
     assert "target: 8080" in _read("docker-stack.yml")

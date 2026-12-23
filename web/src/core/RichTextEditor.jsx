@@ -598,7 +598,7 @@ export default function RichTextEditor({
                 </div>
 
                 {pickerLoading ? (
-                  <p className="muted">Loading gallery photos…</p>
+                  <p className="muted" role="status">Loading gallery photos…</p>
                 ) : (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '.5rem', marginBottom: '1rem' }}>
                     {galleryPhotos

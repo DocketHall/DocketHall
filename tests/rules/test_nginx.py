@@ -17,16 +17,15 @@
 
 import unittest
 
+from security_guard import NGINX_CONFIGS, read_nginx_config
+
 from tests.support.paths import REPO as ROOT
 
 
 class NginxTests(unittest.TestCase):
     def test_nginx_configs_rate_limit_change_password_and_public_record_downloads(self) -> None:
-        rl_inc = (ROOT / "web" / "nginx_rate_limits.conf").read_text(encoding="utf-8")
-        for rel in ("web/nginx.conf", "web/nginx.demo.conf"):
-            cfg = (ROOT / rel).read_text(encoding="utf-8").replace(
-                "include /etc/nginx/nginx_rate_limits.conf;", rl_inc
-            )
+        for rel in NGINX_CONFIGS:
+            cfg = read_nginx_config(rel)
             self.assertIn("change-password", cfg, f"{rel} missing /api/change-password rate limit")
             self.assertIn(
                 "records/public/files/[0-9]+/download",
@@ -35,8 +34,9 @@ class NginxTests(unittest.TestCase):
             )
 
     def test_demo_nginx_scopes_sub_filter_and_hardens_headers(self) -> None:
-        conf = (ROOT / "web" / "nginx.demo.conf").read_text(encoding="utf-8")
+        conf = read_nginx_config("web/nginx.demo.conf")
         self.assertIn("server_tokens off;", conf)
+        self.assertIn("sub_filter", conf)
         self.assertNotIn("172.16.0.0/12", conf)
         self.assertNotIn("10.0.0.0/8", conf)
 
@@ -55,13 +55,8 @@ class NginxTests(unittest.TestCase):
         self.assertIn("proxy_set_header X-Forwarded-Proto $forwarded_proto;", auth_block)
 
     def test_nginx_production_and_demo_pdf_and_sse_parity(self) -> None:
-        rl_inc = (ROOT / "web" / "nginx_rate_limits.conf").read_text(encoding="utf-8")
-        prod = (ROOT / "web" / "nginx.conf").read_text(encoding="utf-8").replace(
-            "include /etc/nginx/nginx_rate_limits.conf;", rl_inc
-        )
-        demo = (ROOT / "web" / "nginx.demo.conf").read_text(encoding="utf-8").replace(
-            "include /etc/nginx/nginx_rate_limits.conf;", rl_inc
-        )
+        prod = read_nginx_config("web/nginx.conf")
+        demo = read_nginx_config("web/nginx.demo.conf")
 
         self.assertIn("zone=heavy_pdf:", prod)
         self.assertIn("agendas/public/[0-9]+/(packet|minutes)\\.pdf", prod)
@@ -76,3 +71,14 @@ class NginxTests(unittest.TestCase):
             idx = cfg.index("location = /api/ai/public/command/stream")
             block = cfg[idx : idx + 600]
             self.assertIn("proxy_buffering off;", block, f"{name} SSE block missing proxy_buffering off")
+
+    def test_only_the_demo_adds_analytics_to_pages(self) -> None:
+        self.assertNotIn("sub_filter", read_nginx_config("web/nginx.conf"))
+
+    def test_every_included_file_reaches_both_containers(self) -> None:
+        dockerfile = (ROOT / "web" / "Dockerfile").read_text(encoding="utf-8")
+        demo_compose = (ROOT / "docker-compose.demo.yml").read_text(encoding="utf-8")
+        for name in ("nginx_http_common.conf", "nginx_server_common.conf", "nginx_rate_limits.conf"):
+            self.assertIn(f"COPY {name} /etc/nginx/{name}", dockerfile)
+            self.assertIn(f"./web/{name}:/etc/nginx/{name}:ro", demo_compose)
+        self.assertIn("./web/demo_page_extras.conf:/etc/nginx/page_extras.conf:ro", demo_compose)

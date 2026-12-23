@@ -276,7 +276,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
             <button type="button" className="btn sm" style={{ marginBottom: '.75rem' }} onClick={() => onNavigate('#agendas')}><span aria-hidden="true">←</span> Back to Agendas</button>
             <LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} />
           </>
-        ) : <div className="muted">Loading agenda…</div>}
+        ) : <div className="muted" role="status">Loading agenda…</div>}
       </section>
     );
   }

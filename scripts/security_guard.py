@@ -24,7 +24,8 @@ Detects recurring vulnerability classes audited across security hardening rounds
   4. Naive email-list splitting with `"@" in` instead of a strict email validator.
   5. Unbounded `str` fields in Pydantic BaseModel subclasses across all backend modules.
   6. Raw `urllib.request.urlopen` calls outside explicitly allowlisted modules.
-  7. Dangerous dynamic execution primitives (`eval`, `exec`, `pickle.loads`, `shell=True`).
+  7. (Removed: Ruff's S102, S301, S302, S307, S506, S602, S604 and S605 cover eval, exec,
+     pickle, marshal, unsafe yaml.load and shell=True.)
   8. Unbounded `Form(...)` string parameters missing `max_length=...` (positional, kwonly, or Annotated).
   9. Unbounded line-by-line iteration over HTTP/SSE responses (`for ... in resp:`).
  10. Frontend URL checks using raw `/^https?:\/\//i.test(...)` or inline `startsWith('/')` instead of `safeHttpUrl`.
@@ -53,7 +54,9 @@ from __future__ import annotations
 import ast
 import re
 import sys
+from collections.abc import Iterator
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent.parent
 API_APP = ROOT / "api" / "app"
@@ -231,129 +234,147 @@ def _iter_same_scope_calls(fn_node: ast.AST):
         stack.extend(ast.iter_child_nodes(cur))
 
 
-def check_file(path: Path) -> list[str]:  # noqa: C901, PLR0912, PLR0915
-    rel = _rel(path)
-    src = path.read_text(encoding="utf-8")
-    tree = ast.parse(src, filename=str(path))
+class Source(NamedTuple):
+    """One parsed backend module, as the per-file rules see it."""
+
+    rel: str
+    text: str
+    tree: ast.Module
+
+
+def _functions(tree: ast.AST) -> Iterator[ast.FunctionDef | ast.AsyncFunctionDef]:
+    return (n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)))
+
+
+def _calls(tree: ast.AST) -> Iterator[ast.Call]:
+    return (n for n in ast.walk(tree) if isinstance(n, ast.Call))
+
+
+def _segment(source: Source, node: ast.AST) -> str:
+    return ast.get_source_segment(source.text, node) or ""
+
+
+# 1. Backup route auth & demo-mode guards
+def check_backup_route_guards(source: Source) -> list[str]:
     findings: list[str] = []
+    infra_funcs = BACKUP_INFRA_ROUTES.get(source.rel, set())
+    no_demo_funcs = BACKUP_NO_DEMO_ROUTES.get(source.rel, set())
+    for node in _functions(source.tree):
+        if node.name in infra_funcs and "Depends(require_infra_admin)" not in _segment(source, node):
+            findings.append(f"{source.rel}:{node.lineno}: {node.name} must require Depends(require_infra_admin)")
+        if node.name in no_demo_funcs and "require_not_demo_mode(" not in _segment(source, node):
+            findings.append(f"{source.rel}:{node.lineno}: {node.name} must call require_not_demo_mode(...)")
+    return findings
 
-    router_prefixes: dict[str, str] = {}
-    for top_node in tree.body:
-        if isinstance(top_node, ast.Assign) and len(top_node.targets) == 1 and isinstance(top_node.targets[0], ast.Name):
-            if isinstance(top_node.value, ast.Call) and _call_name(top_node.value) == "APIRouter":
-                for kw in top_node.value.keywords:
-                    if kw.arg == "prefix" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
-                        router_prefixes[top_node.targets[0].id] = kw.value.value
 
-    # 1. Backup route auth & demo-mode guards
-    infra_funcs = BACKUP_INFRA_ROUTES.get(rel, set())
-    no_demo_funcs = BACKUP_NO_DEMO_ROUTES.get(rel, set())
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            if node.name in infra_funcs:
-                fn_src = ast.get_source_segment(src, node) or ""
-                if "Depends(require_infra_admin)" not in fn_src:
-                    findings.append(
-                        f"{rel}:{node.lineno}: {node.name} must require Depends(require_infra_admin)"
-                    )
-            if node.name in no_demo_funcs:
-                fn_src = ast.get_source_segment(src, node) or ""
-                if "require_not_demo_mode(" not in fn_src:
-                    findings.append(
-                        f"{rel}:{node.lineno}: {node.name} must call require_not_demo_mode(...)"
-                    )
+# 3. Weak URL validators
+def check_weak_url_validators(source: Source) -> list[str]:
+    findings: list[str] = []
+    for node in _functions(source.tree):
+        name = node.name.lower()
+        if "url" not in name or not any(tok in name for tok in ("clean", "valid", "check", "safe")):
+            continue
+        fn_src = _segment(source, node)
+        if 'startswith("http://' not in fn_src and "startswith('http://" not in fn_src:
+            continue
+        if any(tok in fn_src for tok in ("urlparse(", "validate_public_url", "_validate_and_resolve_public_url")):
+            continue
+        # Relative-path quick links that allow `/` plus http(s) are okay if they check control chars
+        if 'val.startswith("/")' not in fn_src:
+            findings.append(
+                f"{source.rel}:{node.lineno}: {node.name} uses weak startswith('http') URL check without urlparse()"
+            )
+    return findings
 
-            # 3. Weak URL validators
-            if "url" in node.name.lower() and any(
-                tok in node.name.lower() for tok in ("clean", "valid", "check", "safe")
-            ):
-                fn_src = ast.get_source_segment(src, node) or ""
-                if (
-                    'startswith("http://' in fn_src or "startswith('http://" in fn_src
-                ) and "urlparse(" not in fn_src and "validate_public_url" not in fn_src and "_validate_and_resolve_public_url" not in fn_src:
-                    # Relative-path quick links that allow `/` plus http(s) are okay if they check control chars
-                    if 'val.startswith("/")' not in fn_src:
-                        findings.append(
-                            f"{rel}:{node.lineno}: {node.name} uses weak startswith('http') URL check without urlparse()"
-                        )
 
-    # 2. Content-Disposition raw subscript interpolation & PDF/ZIP nosniff
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call):
-            cname = _call_name(node)
+# 6. Raw urllib.request.urlopen outside allowlist
+def check_raw_urlopen(source: Source) -> list[str]:
+    if source.rel in URLOPEN_ALLOWLIST:
+        return []
+    return [
+        f"{source.rel}:{node.lineno}: raw urllib.request.urlopen() outside allowlist; use ssrf_safe_urlopen()"
+        for node in _calls(source.tree)
+        if _call_name(node) == "urllib.request.urlopen"
+    ]
 
-            # 6. Raw urllib.request.urlopen outside allowlist
-            if cname == "urllib.request.urlopen" and rel not in URLOPEN_ALLOWLIST:
-                findings.append(
-                    f"{rel}:{node.lineno}: raw urllib.request.urlopen() outside allowlist; use ssrf_safe_urlopen()"
-                )
 
-            # 6b. Raw storage client outside storage.py
-            if cname == "get_raw_storage_client" and rel != "storage.py":
-                findings.append(
-                    f"{rel}:{node.lineno}: get_raw_storage_client() outside storage.py; use get_storage_client() (TenantStorage)"
-                )
+# 6b. Raw storage client outside storage.py
+def check_raw_storage_client(source: Source) -> list[str]:
+    if source.rel == "storage.py":
+        return []
+    return [
+        f"{source.rel}:{node.lineno}: get_raw_storage_client() outside storage.py; use get_storage_client() (TenantStorage)"
+        for node in _calls(source.tree)
+        if _call_name(node) == "get_raw_storage_client"
+    ]
 
-            # 7. Dangerous primitives
-            if cname in ("eval", "exec", "pickle.loads", "pickle.load", "os.system", "os.popen", "marshal.loads"):
-                findings.append(f"{rel}:{node.lineno}: dangerous call {cname}() is forbidden")
-            if cname == "yaml.load" and not any(
-                kw.arg == "Loader" and isinstance(kw.value, ast.Attribute) and kw.value.attr == "SafeLoader"
-                for kw in node.keywords
-            ):
-                findings.append(f"{rel}:{node.lineno}: unsafe yaml.load() without SafeLoader is forbidden")
-            if cname.startswith("subprocess.") and any(
-                kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True
-                for kw in node.keywords
-            ):
-                findings.append(f"{rel}:{node.lineno}: {cname}(..., shell=True) is forbidden")
 
-            # Response / StreamingResponse / FileResponse checks
-            if cname in ("Response", "StreamingResponse", "FileResponse"):
-                media_type = None
-                headers_node = None
-                for kw in node.keywords:
-                    if kw.arg == "media_type" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
-                        media_type = kw.value.value.lower()
-                    elif kw.arg == "headers":
-                        headers_node = kw.value
+def _response_headers(source: Source) -> Iterator[tuple[ast.Call, str | None, dict[str, ast.AST]]]:
+    """Each Response-like call with a literal headers dict: (call, media type, lower-cased headers)."""
+    for node in _calls(source.tree):
+        if _call_name(node) not in ("Response", "StreamingResponse", "FileResponse"):
+            continue
+        media_type = None
+        headers_node = None
+        for kw in node.keywords:
+            if kw.arg == "media_type" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+                media_type = kw.value.value.lower()
+            elif kw.arg == "headers":
+                headers_node = kw.value
+        if isinstance(headers_node, ast.Dict):
+            headers = {
+                k.value.lower(): v
+                for k, v in zip(headers_node.keys, headers_node.values)  # noqa: B905
+                if isinstance(k, ast.Constant) and isinstance(k.value, str)
+            }
+            yield node, media_type, headers
 
-                if isinstance(headers_node, ast.Dict):
-                    header_keys: dict[str, ast.AST] = {}
-                    for k, v in zip(headers_node.keys, headers_node.values):  # noqa: B905
-                        if isinstance(k, ast.Constant) and isinstance(k.value, str):
-                            header_keys[k.value.lower()] = v
 
-                    if media_type in ("application/pdf", "application/zip"):
-                        if "x-content-type-options" not in header_keys:
-                            findings.append(
-                                f"{rel}:{node.lineno}: {cname}(media_type={media_type!r}) missing X-Content-Type-Options: nosniff"
-                            )
+# 2a. PDF/ZIP responses carry nosniff
+def check_download_nosniff(source: Source) -> list[str]:
+    return [
+        f"{source.rel}:{node.lineno}: {_call_name(node)}(media_type={media_type!r}) missing X-Content-Type-Options: nosniff"
+        for node, media_type, headers in _response_headers(source)
+        if media_type in ("application/pdf", "application/zip") and "x-content-type-options" not in headers
+    ]
 
-                    cd_val = header_keys.get("content-disposition")
-                    if isinstance(cd_val, ast.JoinedStr):
-                        for part in cd_val.values:
-                            if isinstance(part, ast.FormattedValue) and isinstance(part.value, ast.Subscript):
-                                findings.append(
-                                    f"{rel}:{node.lineno}: Content-Disposition interpolates raw subscript without sanitization"
-                                )
 
-    # 4. Naive email-list splitting (`"@" in` inside list comprehension over split)
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ListComp):
-            comp_src = ast.get_source_segment(src, node) or ""
-            if '"@" in' in comp_src or "'@' in" in comp_src:
-                if "re.split(" in comp_src or ".split(" in comp_src:
-                    findings.append(
-                        f"{rel}:{node.lineno}: naive email-list splitting using '@' check; use strict email validator"
-                    )
+# 2b. Content-Disposition raw subscript interpolation
+def check_content_disposition(source: Source) -> list[str]:
+    findings: list[str] = []
+    for node, _media_type, headers in _response_headers(source):
+        value = headers.get("content-disposition")
+        if not isinstance(value, ast.JoinedStr):
+            continue
+        findings.extend(
+            f"{source.rel}:{node.lineno}: Content-Disposition interpolates raw subscript without sanitization"
+            for part in value.values
+            if isinstance(part, ast.FormattedValue) and isinstance(part.value, ast.Subscript)
+        )
+    return findings
 
-    # 5, 11, 16, 17. Unbounded Pydantic BaseModel fields across all backend modules
+
+# 4. Naive email-list splitting (`"@" in` inside list comprehension over split)
+def check_email_list_splitting(source: Source) -> list[str]:
+    findings: list[str] = []
+    for node in ast.walk(source.tree):
+        if not isinstance(node, ast.ListComp):
+            continue
+        comp_src = _segment(source, node)
+        if ('"@" in' in comp_src or "'@' in" in comp_src) and ("re.split(" in comp_src or ".split(" in comp_src):
+            findings.append(
+                f"{source.rel}:{node.lineno}: naive email-list splitting using '@' check; use strict email validator"
+            )
+    return findings
+
+
+def _model_fields(source: Source) -> Iterator[tuple[str, int, ast.AnnAssign]]:
+    """(class.field, line, statement) for each field of a BaseModel, or of a subclass in the same file."""
     pydantic_classes: set[str] = {"BaseModel"}
     changed = True
     while changed:
         changed = False
-        for node in tree.body:
+        for node in source.tree.body:
             if isinstance(node, ast.ClassDef) and node.name not in pydantic_classes:
                 base_names = {
                     (b.id if isinstance(b, ast.Name) else b.attr if isinstance(b, ast.Attribute) else "")
@@ -363,246 +384,354 @@ def check_file(path: Path) -> list[str]:  # noqa: C901, PLR0912, PLR0915
                     pydantic_classes.add(node.name)
                     changed = True
 
-    for node in tree.body:
+    for node in source.tree.body:
         if isinstance(node, ast.ClassDef) and node.name in pydantic_classes:
             for stmt in node.body:
                 if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
-                    if _is_str_annotation(stmt.annotation) and not _has_field_max_length(stmt.value):
-                        findings.append(
-                            f"{rel}:{stmt.lineno}: {node.name}.{stmt.target.id} is an unbounded str field; add Field(..., max_length=...)"
-                        )
-                    elif _is_unbounded_list_str_annotation(stmt.annotation):
-                        findings.append(
-                            f"{rel}:{stmt.lineno}: {node.name}.{stmt.target.id} uses unbounded list[str]; use list[Annotated[str, Field(max_length=...)]]"
-                        )
-                    elif _is_complex_collection_annotation(stmt.annotation) and not _has_field_max_length(stmt.value):
-                        findings.append(
-                            f"{rel}:{stmt.lineno}: {node.name}.{stmt.target.id} is an unbounded dict/list field; add Field(..., max_length=...)"
-                        )
-                    elif _is_float_annotation(stmt.annotation) and not _has_field_allow_inf_nan_false(stmt.value):
-                        findings.append(
-                            f"{rel}:{stmt.lineno}: {node.name}.{stmt.target.id} is a float field missing allow_inf_nan=False; add Field(..., allow_inf_nan=False)"
-                        )
+                    yield f"{node.name}.{stmt.target.id}", stmt.lineno, stmt
 
-    # 8. Unbounded Form(...) string parameters across all route handlers (positional, kwonly, Annotated)
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            pairs: list[tuple[ast.arg, ast.AST | None]] = []
-            args = node.args.args
-            defaults = node.args.defaults
-            offset = len(args) - len(defaults)
-            for idx, default in enumerate(defaults):
-                pairs.append((args[offset + idx], default))
-            for arg, default in zip(node.args.kwonlyargs, node.args.kw_defaults):  # noqa: B905
-                pairs.append((arg, default))
-            for arg, default in pairs:
-                if isinstance(default, ast.Call) and _call_name(default) == "Form":
-                    if _is_str_annotation(arg.annotation) and not _has_field_max_length(default, "Form"):
-                        findings.append(
-                            f"{rel}:{arg.lineno}: {node.name}({arg.arg}) uses unbounded Form(...) string; add max_length=..."
-                        )
-                ann = arg.annotation
-                if isinstance(ann, ast.Subscript) and isinstance(ann.value, ast.Name) and ann.value.id == "Annotated":
-                    if isinstance(ann.slice, ast.Tuple) and len(ann.slice.elts) >= 2:
-                        base_ann = ann.slice.elts[0]
-                        for meta in ann.slice.elts[1:]:
-                            if isinstance(meta, ast.Call) and _call_name(meta) == "Form":
-                                if _is_str_annotation(base_ann) and not _has_field_max_length(meta, "Form"):
-                                    findings.append(
-                                        f"{rel}:{arg.lineno}: {node.name}({arg.arg}) uses unbounded Annotated Form(...) string; add max_length=..."
-                                    )
 
-            # 18. Unbounded str query parameters on /public route handlers
-            public_paths: list[str] = []
-            for dec in node.decorator_list:
-                if isinstance(dec, ast.Call) and isinstance(dec.func, ast.Attribute):
-                    if dec.func.attr in ("get", "post", "put", "patch", "delete"):
-                        if dec.args and isinstance(dec.args[0], ast.Constant) and isinstance(dec.args[0].value, str):
-                            rname = dec.func.value.id if isinstance(dec.func.value, ast.Name) else ""
-                            full_path = router_prefixes.get(rname, "") + dec.args[0].value
-                            if "/public" in full_path:
-                                public_paths.append(full_path)
-            if public_paths:
-                path_params = set()
-                for p in public_paths:
-                    path_params.update(re.findall(r"\{([^}:]+)", p))
-                all_param_pairs: list[tuple[ast.arg, ast.AST | None]] = []
-                p_args = node.args.args
-                p_defs = node.args.defaults
-                p_off = len(p_args) - len(p_defs)
-                for i, a in enumerate(p_args):
-                    d = p_defs[i - p_off] if i >= p_off else None
-                    all_param_pairs.append((a, d))
-                for a, d in zip(node.args.kwonlyargs, node.args.kw_defaults):  # noqa: B905
-                    all_param_pairs.append((a, d))
-                for a, d in all_param_pairs:
-                    if a.arg in path_params:
-                        continue
-                    if not _is_str_annotation(a.annotation):
-                        continue
-                    if isinstance(d, ast.Call) and _call_name(d) in ("Depends", "Form", "Body", "Header", "Cookie", "File", "Path"):
-                        continue
-                    if isinstance(d, ast.Call) and _call_name(d) == "Query":
-                        if not _has_field_max_length(d, "Query"):
-                            findings.append(
-                                f"{rel}:{a.lineno}: public route {node.name}({a.arg}) uses Query(...) without max_length=..."
-                            )
-                    else:
-                        findings.append(
-                            f"{rel}:{a.lineno}: public route {node.name}({a.arg}) uses unbounded str query parameter; add Query(..., max_length=...)"
-                        )
+# 5. Unbounded str model fields
+def check_model_str_fields(source: Source) -> list[str]:
+    return [
+        f"{source.rel}:{line}: {field} is an unbounded str field; add Field(..., max_length=...)"
+        for field, line, stmt in _model_fields(source)
+        if _is_str_annotation(stmt.annotation) and not _has_field_max_length(stmt.value)
+    ]
 
-    # 12. Blocking PDF/OCR/subprocess/DB/storage/SMTP calls directly inside async def handlers
-    _BLOCKING_ASYNC_CALLS = {
-        "remediate_pdf_bytes",
-        "pdf_to_accessible_html",
-        "extract_pdf_document",
-        "subprocess.run",
-        "pool.connection",
-        "raw_connection",
-        "_storage",
-        "staged_object",
-        "send_direct_email",
-        "tenancy.resolve_tenant_for_request",
-        "resolve_tenant_for_request",
-        "observability.send_error_alert",
-        "send_error_alert",
-    }
-    for node in ast.walk(tree):
-        if isinstance(node, ast.AsyncFunctionDef):
-            for sub in _iter_same_scope_calls(node):
-                if _call_name(sub) in _BLOCKING_ASYNC_CALLS:
-                    findings.append(
-                        f"{rel}:{sub.lineno}: blocking call {_call_name(sub)}() inside async def {node.name}(); offload via run_in_threadpool()"
-                    )
 
-    # 12b. Object-storage I/O or SMTP calls nested inside an open pool.connection() block
-    _IN_POOL_FORBIDDEN_CALLS = {"staged_object", "send_direct_email", "_remove_storage_objects"}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.With) and any(
-            isinstance(item.context_expr, ast.Call)
-            and _call_name(item.context_expr) in ("pool.connection", "raw_connection")
-            for item in node.items
-        ):
-            for sub in _iter_same_scope_calls(node):
-                cname = _call_name(sub)
-                # With conn=, send_direct_email only saves the message in that transaction; nothing leaves yet.
-                if cname == "send_direct_email" and any(k.arg == "conn" for k in sub.keywords):
-                    continue
-                if cname in _IN_POOL_FORBIDDEN_CALLS or (
-                    isinstance(sub.func, ast.Attribute) and sub.func.attr in ("copy_object", "remove_object")
-                ):
-                    findings.append(
-                        f"{rel}:{sub.lineno}: {cname or sub.func.attr}() inside with pool.connection(); move I/O outside DB checkout"
-                    )
+# 11. Unbounded list[str] elements
+def check_model_str_lists(source: Source) -> list[str]:
+    return [
+        f"{source.rel}:{line}: {field} uses unbounded list[str]; use list[Annotated[str, Field(max_length=...)]]"
+        for field, line, stmt in _model_fields(source)
+        if _is_unbounded_list_str_annotation(stmt.annotation)
+    ]
 
-    # 9. Unbounded iteration over HTTP/SSE response objects (`for ... in resp:`)
-    for node in ast.walk(tree):
-        if isinstance(node, ast.With):
-            urlopen_vars: set[str] = set()
-            for item in node.items:
-                if isinstance(item.context_expr, ast.Call):
-                    cname = _call_name(item.context_expr)
-                    if cname in ("urllib.request.urlopen", "ssrf_safe_urlopen") and isinstance(item.optional_vars, ast.Name):
-                        urlopen_vars.add(item.optional_vars.id)
-            if urlopen_vars:
-                for sub in ast.walk(node):
-                    if isinstance(sub, ast.For) and isinstance(sub.iter, ast.Name) and sub.iter.id in urlopen_vars:
-                        findings.append(
-                            f"{rel}:{sub.lineno}: unbounded `for ... in {sub.iter.id}:` over HTTP response; read with explicit byte cap"
-                        )
-    if rel == "ai_assistant/providers.py":
-        for node in ast.walk(tree):
-            if isinstance(node, ast.For) and isinstance(node.iter, ast.Name) and node.iter.id == "resp":
-                findings.append(
-                    f"{rel}:{node.lineno}: unbounded `for ... in resp:` over SSE stream; use bounded readline()"
-                )
 
-    # 20. Raw .put_object() calls outside storage.py, backup/, and explicit non-transactional allowlist
-    _PUT_OBJECT_ALLOWLIST = {
-        ("agendas/packets_and_comments.py", "_get_or_render_packet_bytes"),
-        ("agendas/packets_and_comments.py", "_get_or_render_minutes_bytes"),
-        ("agendas/item_documents.py", "update_document"),
-        ("codification/routes.py", "upload_section_image"),
-    }
-    if rel != "storage.py" and not rel.startswith("backup/"):
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                if (rel, node.name) in _PUT_OBJECT_ALLOWLIST:
-                    continue
-                for sub in _iter_same_scope_calls(node):
-                    if isinstance(sub.func, ast.Attribute) and sub.func.attr == "put_object":
-                        findings.append(
-                            f"{rel}:{sub.lineno}: raw .put_object() in {node.name}(); use staged_object() from app.storage"
-                        )
+# 16. Unbounded dict/list fields (list[str] is rule 11's)
+def check_model_collections(source: Source) -> list[str]:
+    return [
+        f"{source.rel}:{line}: {field} is an unbounded dict/list field; add Field(..., max_length=...)"
+        for field, line, stmt in _model_fields(source)
+        if _is_complex_collection_annotation(stmt.annotation)
+        and not _is_unbounded_list_str_annotation(stmt.annotation)
+        and not _has_field_max_length(stmt.value)
+    ]
 
-    # 21. Legacy _EMAIL_RE regexes
-    if re.search(r"(?<![A-Z0-9_])_EMAIL_RE\b", src):
-        findings.append(
-            f"{rel}: legacy _EMAIL_RE found; use canonical EmailStr / validate_optional_email from app.models"
-        )
 
-    # 22. Depends(require_not_demo_mode) leaks `action` query param into OpenAPI
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and _call_name(node) == "Depends" and node.args:
-            arg0 = node.args[0]
-            if isinstance(arg0, ast.Name) and arg0.id == "require_not_demo_mode":
-                findings.append(
-                    f"{rel}:{node.lineno}: Depends(require_not_demo_mode) is forbidden; call require_not_demo_mode() directly or use middleware"
-                )
-            elif isinstance(arg0, ast.Call) and _call_name(arg0) == "require_not_demo_mode":
-                findings.append(
-                    f"{rel}:{node.lineno}: Depends(require_not_demo_mode(...)) is forbidden; call require_not_demo_mode() directly"
-                )
+# 17. float fields that accept NaN and infinity
+def check_model_floats(source: Source) -> list[str]:
+    return [
+        f"{source.rel}:{line}: {field} is a float field missing allow_inf_nan=False; add Field(..., allow_inf_nan=False)"
+        for field, line, stmt in _model_fields(source)
+        if _is_float_annotation(stmt.annotation) and not _has_field_allow_inf_nan_false(stmt.value)
+    ]
 
-    # 26. Admin/infra/staff mutating endpoints & all DELETE endpoints must emit record_audit(...) or # audit-exempt:
-    _AUDIT_REQUIRED_FILES = {
-        "users.py",
-        "integrations.py",
-        "webhooks.py",
-        "updates.py",
-        "registry.py",
-        "backup/archive.py",
-        "backup/offsite_and_demo.py",
-        "backup/storage_admin.py",
-    }
-    _AUDIT_ALLOWLIST = {
-        ("integrations.py", "validate_google_cloud_key"),
-        ("integrations.py", "test_email_config"),
-    }
-    _STAFF_AUTH_RE = re.compile(
-        r"\b(?:require_admin|require_infra_admin|require_staff|_require_ai_user|_require_billing_staff|_require_utilities_staff)\b"
-        r"|require_permission\((?![\s'\"]*(?:permits|complaints)\.submit['\"\s]*\))"
+
+def _parameters(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[tuple[ast.arg, ast.AST | None]]:
+    """Positional and keyword-only parameters with their defaults (None when there is none)."""
+    args = node.args.args
+    defaults = node.args.defaults
+    offset = len(args) - len(defaults)
+    pairs: list[tuple[ast.arg, ast.AST | None]] = [
+        (arg, defaults[i - offset] if i >= offset else None) for i, arg in enumerate(args)
+    ]
+    pairs.extend(zip(node.args.kwonlyargs, node.args.kw_defaults))  # noqa: B905
+    return pairs
+
+
+def _annotated_form_is_unbounded(ann: ast.AST | None) -> bool:
+    if not (isinstance(ann, ast.Subscript) and isinstance(ann.value, ast.Name) and ann.value.id == "Annotated"):
+        return False
+    if not (isinstance(ann.slice, ast.Tuple) and len(ann.slice.elts) >= 2):
+        return False
+    base_ann = ann.slice.elts[0]
+    return _is_str_annotation(base_ann) and any(
+        isinstance(meta, ast.Call) and _call_name(meta) == "Form" and not _has_field_max_length(meta, "Form")
+        for meta in ann.slice.elts[1:]
     )
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            decs = [ast.unparse(d) for d in node.decorator_list]
-            is_del = any(".delete(" in d for d in decs)
-            is_post_patch = any(m in d for d in decs for m in (".post(", ".patch(", ".put("))
-            is_any_mut = is_del or is_post_patch
-            if not is_any_mut:
-                continue
-            if (rel, node.name) in _AUDIT_ALLOWLIST:
-                continue
-            fsrc = ast.get_source_segment(src, node) or ""
-            must_audit = (
-                rel in _AUDIT_REQUIRED_FILES
-                or is_del
-                or (is_post_patch and bool(_STAFF_AUTH_RE.search(fsrc)))
-            )
-            if must_audit and "record_audit(" not in fsrc and "# audit-exempt:" not in fsrc:
+
+
+# 8. Unbounded Form(...) string parameters (positional, kwonly, Annotated)
+def check_form_strings(source: Source) -> list[str]:
+    findings: list[str] = []
+    for node in _functions(source.tree):
+        for arg, default in _parameters(node):
+            if isinstance(default, ast.Call) and _call_name(default) == "Form":
+                if _is_str_annotation(arg.annotation) and not _has_field_max_length(default, "Form"):
+                    findings.append(
+                        f"{source.rel}:{arg.lineno}: {node.name}({arg.arg}) uses unbounded Form(...) string; add max_length=..."
+                    )
+            if _annotated_form_is_unbounded(arg.annotation):
                 findings.append(
-                    f"{rel}:{node.lineno}: mutating route {node.name}() must call record_audit() or declare # audit-exempt: <reason>"
+                    f"{source.rel}:{arg.lineno}: {node.name}({arg.arg}) uses unbounded Annotated Form(...) string; add max_length=..."
                 )
-
-    # 28. Unbounded threading.Thread spawning (must use bounded ThreadPoolExecutor)
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and _call_name(node) == "threading.Thread":
-            findings.append(
-                f"{rel}:{node.lineno}: raw threading.Thread() found; use a bounded ThreadPoolExecutor"
-            )
-
     return findings
+
+
+def _router_prefixes(tree: ast.Module) -> dict[str, str]:
+    prefixes: dict[str, str] = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            if isinstance(node.value, ast.Call) and _call_name(node.value) == "APIRouter":
+                for kw in node.value.keywords:
+                    if kw.arg == "prefix" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+                        prefixes[node.targets[0].id] = kw.value.value
+    return prefixes
+
+
+def _public_paths(node: ast.FunctionDef | ast.AsyncFunctionDef, prefixes: dict[str, str]) -> list[str]:
+    paths: list[str] = []
+    for dec in node.decorator_list:
+        if not (isinstance(dec, ast.Call) and isinstance(dec.func, ast.Attribute)):
+            continue
+        if dec.func.attr not in ("get", "post", "put", "patch", "delete"):
+            continue
+        if dec.args and isinstance(dec.args[0], ast.Constant) and isinstance(dec.args[0].value, str):
+            router = dec.func.value.id if isinstance(dec.func.value, ast.Name) else ""
+            full_path = prefixes.get(router, "") + dec.args[0].value
+            if "/public" in full_path:
+                paths.append(full_path)
+    return paths
+
+
+# 18. Unbounded str query parameters on /public route handlers
+def check_public_query_strings(source: Source) -> list[str]:
+    findings: list[str] = []
+    prefixes = _router_prefixes(source.tree)
+    for node in _functions(source.tree):
+        public_paths = _public_paths(node, prefixes)
+        if not public_paths:
+            continue
+        path_params = {name for p in public_paths for name in re.findall(r"\{([^}:]+)", p)}
+        for a, d in _parameters(node):
+            if a.arg in path_params or not _is_str_annotation(a.annotation):
+                continue
+            default = _call_name(d) if isinstance(d, ast.Call) else ""
+            if default in ("Depends", "Form", "Body", "Header", "Cookie", "File", "Path"):
+                continue
+            if default != "Query":
+                findings.append(
+                    f"{source.rel}:{a.lineno}: public route {node.name}({a.arg}) uses unbounded str query parameter; add Query(..., max_length=...)"
+                )
+            elif not _has_field_max_length(d, "Query"):
+                findings.append(
+                    f"{source.rel}:{a.lineno}: public route {node.name}({a.arg}) uses Query(...) without max_length=..."
+                )
+    return findings
+
+
+# 12. Blocking PDF/OCR/subprocess/DB/storage/SMTP calls directly inside async def handlers
+_BLOCKING_ASYNC_CALLS = {
+    "remediate_pdf_bytes",
+    "pdf_to_accessible_html",
+    "extract_pdf_document",
+    "subprocess.run",
+    "pool.connection",
+    "raw_connection",
+    "_storage",
+    "staged_object",
+    "send_direct_email",
+    "tenancy.resolve_tenant_for_request",
+    "resolve_tenant_for_request",
+    "observability.send_error_alert",
+    "send_error_alert",
+}
+
+
+def check_blocking_async_calls(source: Source) -> list[str]:
+    return [
+        f"{source.rel}:{sub.lineno}: blocking call {_call_name(sub)}() inside async def {node.name}(); offload via run_in_threadpool()"
+        for node in ast.walk(source.tree)
+        if isinstance(node, ast.AsyncFunctionDef)
+        for sub in _iter_same_scope_calls(node)
+        if _call_name(sub) in _BLOCKING_ASYNC_CALLS
+    ]
+
+
+# 12b. Object-storage I/O or SMTP calls nested inside an open pool.connection() block
+_IN_POOL_FORBIDDEN_CALLS = {"staged_object", "send_direct_email", "_remove_storage_objects"}
+
+
+def check_io_inside_db_checkout(source: Source) -> list[str]:
+    findings: list[str] = []
+    for node in ast.walk(source.tree):
+        if not (
+            isinstance(node, ast.With)
+            and any(
+                isinstance(item.context_expr, ast.Call)
+                and _call_name(item.context_expr) in ("pool.connection", "raw_connection")
+                for item in node.items
+            )
+        ):
+            continue
+        for sub in _iter_same_scope_calls(node):
+            cname = _call_name(sub)
+            # With conn=, send_direct_email only saves the message in that transaction; nothing leaves yet.
+            if cname == "send_direct_email" and any(k.arg == "conn" for k in sub.keywords):
+                continue
+            attr = sub.func.attr if isinstance(sub.func, ast.Attribute) else ""
+            if cname in _IN_POOL_FORBIDDEN_CALLS or attr in ("copy_object", "remove_object"):
+                findings.append(
+                    f"{source.rel}:{sub.lineno}: {cname or attr}() inside with pool.connection(); move I/O outside DB checkout"
+                )
+    return findings
+
+
+# 9. Unbounded iteration over HTTP/SSE response objects (`for ... in resp:`)
+def check_response_iteration(source: Source) -> list[str]:
+    findings: list[str] = []
+    for node in ast.walk(source.tree):
+        if not isinstance(node, ast.With):
+            continue
+        urlopen_vars = {
+            item.optional_vars.id
+            for item in node.items
+            if isinstance(item.context_expr, ast.Call)
+            and _call_name(item.context_expr) in ("urllib.request.urlopen", "ssrf_safe_urlopen")
+            and isinstance(item.optional_vars, ast.Name)
+        }
+        findings.extend(
+            f"{source.rel}:{sub.lineno}: unbounded `for ... in {sub.iter.id}:` over HTTP response; read with explicit byte cap"
+            for sub in ast.walk(node)
+            if isinstance(sub, ast.For) and isinstance(sub.iter, ast.Name) and sub.iter.id in urlopen_vars
+        )
+    if source.rel == "ai_assistant/providers.py":
+        findings.extend(
+            f"{source.rel}:{node.lineno}: unbounded `for ... in resp:` over SSE stream; use bounded readline()"
+            for node in ast.walk(source.tree)
+            if isinstance(node, ast.For) and isinstance(node.iter, ast.Name) and node.iter.id == "resp"
+        )
+    return findings
+
+
+# 20. Raw .put_object() calls outside storage.py, backup/, and explicit non-transactional allowlist
+_PUT_OBJECT_ALLOWLIST = {
+    ("agendas/packets_and_comments.py", "_get_or_render_packet_bytes"),
+    ("agendas/packets_and_comments.py", "_get_or_render_minutes_bytes"),
+    ("agendas/item_documents.py", "update_document"),
+    ("codification/routes.py", "upload_section_image"),
+}
+
+
+def check_raw_put_object(source: Source) -> list[str]:
+    if source.rel == "storage.py" or source.rel.startswith("backup/"):
+        return []
+    return [
+        f"{source.rel}:{sub.lineno}: raw .put_object() in {node.name}(); use staged_object() from app.storage"
+        for node in _functions(source.tree)
+        if (source.rel, node.name) not in _PUT_OBJECT_ALLOWLIST
+        for sub in _iter_same_scope_calls(node)
+        if isinstance(sub.func, ast.Attribute) and sub.func.attr == "put_object"
+    ]
+
+
+# 21. Legacy _EMAIL_RE regexes
+def check_legacy_email_regex(source: Source) -> list[str]:
+    if not re.search(r"(?<![A-Z0-9_])_EMAIL_RE\b", source.text):
+        return []
+    return [f"{source.rel}: legacy _EMAIL_RE found; use canonical EmailStr / validate_optional_email from app.models"]
+
+
+# 22. Depends(require_not_demo_mode) leaks `action` query param into OpenAPI
+def check_demo_mode_dependency(source: Source) -> list[str]:
+    findings: list[str] = []
+    for node in _calls(source.tree):
+        if _call_name(node) != "Depends" or not node.args:
+            continue
+        arg0 = node.args[0]
+        if isinstance(arg0, ast.Name) and arg0.id == "require_not_demo_mode":
+            findings.append(
+                f"{source.rel}:{node.lineno}: Depends(require_not_demo_mode) is forbidden; call require_not_demo_mode() directly or use middleware"
+            )
+        elif isinstance(arg0, ast.Call) and _call_name(arg0) == "require_not_demo_mode":
+            findings.append(
+                f"{source.rel}:{node.lineno}: Depends(require_not_demo_mode(...)) is forbidden; call require_not_demo_mode() directly"
+            )
+    return findings
+
+
+# 26. Admin/infra/staff mutating endpoints & all DELETE endpoints must emit record_audit(...) or # audit-exempt:
+_AUDIT_REQUIRED_FILES = {
+    "users.py",
+    "integrations.py",
+    "webhooks.py",
+    "updates.py",
+    "registry.py",
+    "backup/archive.py",
+    "backup/offsite_and_demo.py",
+    "backup/storage_admin.py",
+}
+_AUDIT_ALLOWLIST = {
+    ("integrations.py", "validate_google_cloud_key"),
+    ("integrations.py", "test_email_config"),
+}
+_STAFF_AUTH_RE = re.compile(
+    r"\b(?:require_admin|require_infra_admin|require_staff|_require_ai_user|_require_billing_staff|_require_utilities_staff)\b"
+    r"|require_permission\((?![\s'\"]*(?:permits|complaints)\.submit['\"\s]*\))"
+)
+
+
+def check_audited_mutations(source: Source) -> list[str]:
+    findings: list[str] = []
+    for node in _functions(source.tree):
+        decs = [ast.unparse(d) for d in node.decorator_list]
+        is_del = any(".delete(" in d for d in decs)
+        is_post_patch = any(m in d for d in decs for m in (".post(", ".patch(", ".put("))
+        if not (is_del or is_post_patch) or (source.rel, node.name) in _AUDIT_ALLOWLIST:
+            continue
+        fsrc = _segment(source, node)
+        must_audit = (
+            source.rel in _AUDIT_REQUIRED_FILES
+            or is_del
+            or (is_post_patch and bool(_STAFF_AUTH_RE.search(fsrc)))
+        )
+        if must_audit and "record_audit(" not in fsrc and "# audit-exempt:" not in fsrc:
+            findings.append(
+                f"{source.rel}:{node.lineno}: mutating route {node.name}() must call record_audit() or declare # audit-exempt: <reason>"
+            )
+    return findings
+
+
+# 28. Unbounded threading.Thread spawning (must use bounded ThreadPoolExecutor)
+def check_raw_threads(source: Source) -> list[str]:
+    return [
+        f"{source.rel}:{node.lineno}: raw threading.Thread() found; use a bounded ThreadPoolExecutor"
+        for node in _calls(source.tree)
+        if _call_name(node) == "threading.Thread"
+    ]
+
+
+FILE_RULES = (
+    check_backup_route_guards,
+    check_download_nosniff,
+    check_content_disposition,
+    check_weak_url_validators,
+    check_email_list_splitting,
+    check_model_str_fields,
+    check_raw_urlopen,
+    check_raw_storage_client,
+    check_form_strings,
+    check_response_iteration,
+    check_model_str_lists,
+    check_blocking_async_calls,
+    check_io_inside_db_checkout,
+    check_model_collections,
+    check_model_floats,
+    check_public_query_strings,
+    check_raw_put_object,
+    check_legacy_email_regex,
+    check_demo_mode_dependency,
+    check_audited_mutations,
+    check_raw_threads,
+)
+
+
+def check_file(path: Path) -> list[str]:
+    text = path.read_text(encoding="utf-8")
+    source = Source(_rel(path), text, ast.parse(text, filename=str(path)))
+    return [finding for rule in FILE_RULES for finding in rule(source)]
 
 
 _RAW_HTTP_TEST_RE = re.compile(r"/\^https\?:\\/\\//i\.test\(")
@@ -615,162 +744,272 @@ _LOC_CALL_RE = re.compile(r"\b(?:window\.)?location\.(?:replace|assign)\s*\(\s*(
 _SAFE_LOC_RHS_RE = re.compile(r"^(?:['\"`]/|safeHttpUrl\s*\(|safe[A-Za-z0-9_]*\b|candidate\.includes\b|dest\b)")
 
 
+# 10. Raw http(s) regex test
+def check_raw_http_test(rel: str, line: str) -> str | None:  # noqa: ARG001
+    if _RAW_HTTP_TEST_RE.search(line):
+        return "inline /^https?:\\/\\//i.test(...) URL check; use safeHttpUrl() from safeUrl.js"
+    return None
+
+
+# 10b. Inline relative-path check
+def check_inline_slash_url(rel: str, line: str) -> str | None:
+    if not rel.endswith("RichTextContent.jsx") and _INLINE_SLASH_URL_RE.search(line):
+        return "inline startsWith('/') URL check; use safeHttpUrl() from safeUrl.js"
+    return None
+
+
+# 13. Dangerous DOM/eval sinks
+def check_dom_sinks(rel: str, line: str) -> str | None:  # noqa: ARG001
+    if _DANGEROUS_DOM_RE.search(line):
+        return "dangerous DOM/eval sink found; avoid raw HTML/eval execution"
+    return None
+
+
+# 14a. location.href assignment
+def check_location_assignment(rel: str, line: str) -> str | None:  # noqa: ARG001
+    match = _LOC_HREF_ASSIGN_RE.search(line)
+    if match and not _SAFE_LOC_RHS_RE.match(rhs := match.group(1).strip()):
+        return f"unvalidated location.href assignment ({rhs}); validate via safeHttpUrl() first"
+    return None
+
+
+# 14b. location.replace / location.assign
+def check_location_call(rel: str, line: str) -> str | None:
+    match = _LOC_CALL_RE.search(line)
+    if not match:
+        return None
+    arg = match.group(1).strip()
+    if _SAFE_LOC_RHS_RE.match(arg) or (rel.endswith("home.jsx") and arg.startswith("raw.includes(")):
+        return None
+    return f"unvalidated location.replace/assign ({arg}); validate via safeHttpUrl() or use a static '/' path"
+
+
+LINE_RULES = (
+    check_raw_http_test,
+    check_inline_slash_url,
+    check_dom_sinks,
+    check_location_assignment,
+    check_location_call,
+)
+
+
 def check_frontend_file(path: Path) -> list[str]:
     rel = path.relative_to(ROOT).as_posix()
     if rel.endswith("safeUrl.js") or ".test." in path.name or "__tests__" in path.parts:
         return []
-    src = path.read_text(encoding="utf-8")
     findings: list[str] = []
-    for lineno, line in enumerate(src.splitlines(), start=1):
-        if _RAW_HTTP_TEST_RE.search(line):
-            findings.append(
-                f"{rel}:{lineno}: inline /^https?:\\/\\//i.test(...) URL check; use safeHttpUrl() from safeUrl.js"
-            )
-        if not rel.endswith("RichTextContent.jsx") and _INLINE_SLASH_URL_RE.search(line):
-            findings.append(
-                f"{rel}:{lineno}: inline startsWith('/') URL check; use safeHttpUrl() from safeUrl.js"
-            )
-        if _DANGEROUS_DOM_RE.search(line):
-            findings.append(
-                f"{rel}:{lineno}: dangerous DOM/eval sink found; avoid raw HTML/eval execution"
-            )
-        m_loc = _LOC_HREF_ASSIGN_RE.search(line)
-        if m_loc:
-            rhs = m_loc.group(1).strip()
-            if not _SAFE_LOC_RHS_RE.match(rhs):
-                findings.append(
-                    f"{rel}:{lineno}: unvalidated location.href assignment ({rhs}); validate via safeHttpUrl() first"
-                )
-        m_call = _LOC_CALL_RE.search(line)
-        if m_call:
-            arg = m_call.group(1).strip()
-            if not _SAFE_LOC_RHS_RE.match(arg) and not (rel.endswith("home.jsx") and arg.startswith("raw.includes(")):
-                findings.append(
-                    f"{rel}:{lineno}: unvalidated location.replace/assign ({arg}); validate via safeHttpUrl() or use a static '/' path"
-                )
+    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        findings.extend(f"{rel}:{lineno}: {message}" for rule in LINE_RULES if (message := rule(rel, line)))
     return findings
 
 
-def check_rate_limit_configs() -> list[str]:
+# Where each included file comes from. security_headers.conf is left as an include.
+NGINX_CONFIGS = ("web/nginx.conf", "web/nginx.demo.conf")
+_NGINX_INCLUDES = {
+    "/etc/nginx/nginx_http_common.conf": "web/nginx_http_common.conf",
+    "/etc/nginx/nginx_server_common.conf": "web/nginx_server_common.conf",
+    "/etc/nginx/nginx_rate_limits.conf": "web/nginx_rate_limits.conf",
+}
+# Optional files only one configuration is given (included with a trailing `*`, so nginx allows none).
+_NGINX_OPTIONAL_INCLUDES = {
+    "web/nginx.demo.conf": {"/etc/nginx/page_extras.conf": "web/demo_page_extras.conf"},
+}
+_NGINX_INCLUDE_RE = re.compile(r"include (/etc/nginx/[\w./-]+?\.conf)(\*?);")
+
+
+def read_nginx_config(cfg_rel: str) -> str:
+    """The configuration as nginx sees it, with the shared files put where they are included."""
+    optional = _NGINX_OPTIONAL_INCLUDES.get(cfg_rel, {})
+
+    def expand(match: re.Match[str]) -> str:
+        target, wildcard = match.groups()
+        source = optional.get(target) if wildcard else _NGINX_INCLUDES.get(target)
+        if source is None:
+            return "" if wildcard else match.group(0)
+        return _NGINX_INCLUDE_RE.sub(expand, (ROOT / source).read_text(encoding="utf-8"))
+
+    return _NGINX_INCLUDE_RE.sub(expand, (ROOT / cfg_rel).read_text(encoding="utf-8"))
+
+
+# 15 and 19. (text the expanded nginx configuration must hold, finding when any is absent)
+_NGINX_REQUIRED = (
+    (("change-password",), "missing rate-limit coverage for /api/change-password"),
+    (
+        ("records/public/files/[0-9]+/download",),
+        "missing rate-limit coverage for /api/records/public/files/{id}/download",
+    ),
+    (
+        ("agendas/public/[0-9]+/(packet|minutes)\\.pdf", "zone=heavy_pdf"),
+        "missing heavy_pdf rate-limit coverage for /api/agendas/public/{id}/(packet|minutes).pdf",
+    ),
+    (
+        ("location = /api/ai/public/command/stream", "proxy_buffering off;"),
+        "missing dedicated unbuffered SSE location = /api/ai/public/command/stream",
+    ),
+)
+
+
+def check_app_rate_limit() -> list[str]:
+    if '"/api/change-password"' not in (API_APP / "rate_limit.py").read_text(encoding="utf-8"):
+        return ["api/app/rate_limit.py: missing rate-limit rule for POST /api/change-password"]
+    return []
+
+
+def check_nginx_rules() -> list[str]:
     findings: list[str] = []
-    rl_path = API_APP / "rate_limit.py"
-    if rl_path.is_file():
-        rl_src = rl_path.read_text(encoding="utf-8")
-        if '"/api/change-password"' not in rl_src:
-            findings.append("api/app/rate_limit.py: missing rate-limit rule for POST /api/change-password")
-    rate_limits_path = ROOT / "web" / "nginx_rate_limits.conf"
-    rate_limits_src = rate_limits_path.read_text(encoding="utf-8") if rate_limits_path.is_file() else ""
-    for cfg_rel in ("web/nginx.conf", "web/nginx.demo.conf"):
-        cfg_path = ROOT / cfg_rel
-        if not cfg_path.is_file():
-            continue
-        cfg_src = cfg_path.read_text(encoding="utf-8")
-        if "include /etc/nginx/nginx_rate_limits.conf;" in cfg_src and rate_limits_src:
-            cfg_src = cfg_src.replace("include /etc/nginx/nginx_rate_limits.conf;", rate_limits_src)
-        if "change-password" not in cfg_src:
-            findings.append(f"{cfg_rel}: missing rate-limit coverage for /api/change-password")
-        if "records/public/files/[0-9]+/download" not in cfg_src:
-            findings.append(f"{cfg_rel}: missing rate-limit coverage for /api/records/public/files/{{id}}/download")
-        if "agendas/public/[0-9]+/(packet|minutes)\\.pdf" not in cfg_src or "zone=heavy_pdf" not in cfg_src:
-            findings.append(f"{cfg_rel}: missing heavy_pdf rate-limit coverage for /api/agendas/public/{{id}}/(packet|minutes).pdf")
-        if "location = /api/ai/public/command/stream" not in cfg_src or "proxy_buffering off;" not in cfg_src:
-            findings.append(f"{cfg_rel}: missing dedicated unbuffered SSE location = /api/ai/public/command/stream")
-    return findings
-
-
-def check_structural_invariants() -> list[str]:  # noqa: C901, PLR0912
-    findings: list[str] = []
-
-    main_path = API_APP / "main.py"
-    if main_path.is_file():
-        main_src = main_path.read_text(encoding="utf-8")
-        if "def demo_mode_infra_guard_middleware" not in main_src:
-            findings.append("api/app/main.py: missing demo_mode_infra_guard_middleware")
-        if "def _run_daily_jobs_for_all_tenants" in main_src:
-            idx = main_src.index("def _run_daily_jobs_for_all_tenants")
-            snippet = main_src[idx : idx + 200]
-            if "is_demo_mode()" not in snippet:
-                findings.append("api/app/main.py: _run_daily_jobs_for_all_tenants must short-circuit on is_demo_mode()")
-
-    th_path = API_APP / "ai_assistant" / "tool_helpers.py"
-    if th_path.is_file():
-        th_src = th_path.read_text(encoding="utf-8")
-        if "_DEMO_BLOCKED_TOOLS" not in th_src or "if is_demo_mode() and name in _DEMO_BLOCKED_TOOLS:" not in th_src:
-            findings.append("api/app/ai_assistant/tool_helpers.py: _check_tool_access must enforce _DEMO_BLOCKED_TOOLS")
-
-    ai_routes_path = API_APP / "ai_assistant" / "routes.py"
-    if ai_routes_path.is_file():
-        ai_src = ai_routes_path.read_text(encoding="utf-8")
-        if "if not public_mode:" not in ai_src:
-            findings.append("api/app/ai_assistant/routes.py: _run_ai_command must guard record_audit with `if not public_mode:`")
-
-    # 25. Scheduled/background jobs must check is_demo_mode() (and is_module_enabled() when module-scoped)
-    _JOB_CHECKS = (
-        ("payments/late_fees.py", "run_daily_late_fees_and_delinquency", True, True),
-        ("permits/compliance.py", "run_daily_compliance_digest", True, True),
-        ("permits/fees_and_renewals.py", "run_recurring_renewals", True, True),
-        ("notices.py", "run_scheduled_publishing", True, True),
-        ("agendas/routes.py", "run_scheduled_publishing", True, True),
-        ("sla.py", "run_sla_escalation_digest", True, True),
-        ("backup/offsite_and_demo.py", "run_scheduled_offsite_backup", True, False),
-        ("backup/offsite_and_demo.py", "run_retention_policies", True, False),
-    )
-    for rel_path, fn_name, req_demo, req_mod in _JOB_CHECKS:
-        fpath = API_APP / rel_path
-        if not fpath.is_file():
-            continue
-        fsrc = fpath.read_text(encoding="utf-8")
-        ftree = ast.parse(fsrc)
-        fn_node = next(
-            (n for n in ast.walk(ftree) if isinstance(n, ast.FunctionDef) and n.name == fn_name),
-            None,
+    for cfg_rel in NGINX_CONFIGS:
+        cfg_src = read_nginx_config(cfg_rel)
+        findings.extend(
+            f"{cfg_rel}: {message}"
+            for needed, message in _NGINX_REQUIRED
+            if not all(text in cfg_src for text in needed)
         )
-        if fn_node is None:
+    return findings
+
+
+def _app_source(rel_path: str) -> str:
+    return (API_APP / rel_path).read_text(encoding="utf-8")
+
+
+def _find_function(src: str, fn_name: str) -> str | None:
+    node = next((n for n in _functions(ast.parse(src)) if n.name == fn_name), None)
+    return None if node is None else ast.get_source_segment(src, node) or ""
+
+
+# 23a. Demo-mode infra guard and daily jobs
+def check_demo_mode_in_main() -> list[str]:
+    findings: list[str] = []
+    main_src = _app_source("main.py")
+    if "def demo_mode_infra_guard_middleware" not in main_src:
+        findings.append("api/app/main.py: missing demo_mode_infra_guard_middleware")
+    if "def _run_daily_jobs_for_all_tenants" in main_src:
+        idx = main_src.index("def _run_daily_jobs_for_all_tenants")
+        if "is_demo_mode()" not in main_src[idx : idx + 200]:
+            findings.append("api/app/main.py: _run_daily_jobs_for_all_tenants must short-circuit on is_demo_mode()")
+    return findings
+
+
+# 23b. AI tools blocked in demo mode
+def check_demo_blocked_tools() -> list[str]:
+    src = _app_source("ai_assistant/tool_helpers.py")
+    if "_DEMO_BLOCKED_TOOLS" not in src or "if is_demo_mode() and name in _DEMO_BLOCKED_TOOLS:" not in src:
+        return ["api/app/ai_assistant/tool_helpers.py: _check_tool_access must enforce _DEMO_BLOCKED_TOOLS"]
+    return []
+
+
+# 24. Public AI command audit-log suppression
+def check_public_ai_audit() -> list[str]:
+    if "if not public_mode:" not in _app_source("ai_assistant/routes.py"):
+        return ["api/app/ai_assistant/routes.py: _run_ai_command must guard record_audit with `if not public_mode:`"]
+    return []
+
+
+# 25. Scheduled/background jobs must check is_demo_mode() (and is_module_enabled() when module-scoped)
+_JOB_CHECKS = (
+    ("payments/late_fees.py", "run_daily_late_fees_and_delinquency", True, True),
+    ("permits/compliance.py", "run_daily_compliance_digest", True, True),
+    ("permits/fees_and_renewals.py", "run_recurring_renewals", True, True),
+    ("notices.py", "run_scheduled_publishing", True, True),
+    ("agendas/routes.py", "run_scheduled_publishing", True, True),
+    ("sla.py", "run_sla_escalation_digest", True, True),
+    ("backup/offsite_and_demo.py", "run_scheduled_offsite_backup", True, False),
+    ("backup/offsite_and_demo.py", "run_retention_policies", True, False),
+)
+
+
+def check_scheduled_jobs() -> list[str]:
+    findings: list[str] = []
+    for rel_path, fn_name, req_demo, req_mod in _JOB_CHECKS:
+        fn_seg = _find_function(_app_source(rel_path), fn_name)
+        if fn_seg is None:
             findings.append(f"api/app/{rel_path}: missing scheduled job {fn_name}()")
             continue
-        fn_seg = ast.get_source_segment(fsrc, fn_node) or ""
         if req_demo and "is_demo_mode()" not in fn_seg:
             findings.append(f"api/app/{rel_path}: {fn_name}() must check is_demo_mode()")
         if req_mod and "is_module_enabled(" not in fn_seg:
             findings.append(f"api/app/{rel_path}: {fn_name}() must check is_module_enabled()")
+    return findings
 
-    # 27. Row-locking invariants on critical payment & user mutations
-    _ROW_LOCK_CHECKS = (
-        ("payments/stripe_routes.py", "_settle_checkout_session"),
-        ("payments/late_fees.py", "_apply_late_fees_impl"),
-        ("payments/bills.py", "delete_bill"),
-        ("users.py", "update_user"),
-        ("users.py", "delete_user"),
-    )
+
+# 27. Row-locking invariants on critical payment & user mutations
+_ROW_LOCK_CHECKS = (
+    ("payments/stripe_routes.py", "_mark_permit_paid"),
+    ("payments/stripe_routes.py", "_mark_reservation_paid"),
+    ("payments/stripe_routes.py", "_mark_spot_order_paid"),
+    ("payments/stripe_routes.py", "_mark_program_registration_paid"),
+    ("payments/stripe_routes.py", "_mark_bill_paid"),
+    ("payments/late_fees.py", "_apply_late_fees_impl"),
+    ("payments/bills.py", "delete_bill"),
+    ("users.py", "update_user"),
+    ("users.py", "delete_user"),
+)
+
+
+def check_row_locks() -> list[str]:
+    findings: list[str] = []
     for rel_path, fn_name in _ROW_LOCK_CHECKS:
-        fpath = API_APP / rel_path
-        if not fpath.is_file():
-            continue
-        fsrc = fpath.read_text(encoding="utf-8")
-        ftree = ast.parse(fsrc)
-        fn_node = next(
-            (n for n in ast.walk(ftree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == fn_name),
-            None,
-        )
-        if fn_node is None:
-            continue
-        fn_seg = ast.get_source_segment(fsrc, fn_node) or ""
-        if "FOR UPDATE" not in fn_seg:
+        fn_seg = _find_function(_app_source(rel_path), fn_name)
+        if fn_seg is None:
+            findings.append(f"api/app/{rel_path}: missing {fn_name}(), which must lock rows with FOR UPDATE")
+        elif "FOR UPDATE" not in fn_seg:
             findings.append(f"api/app/{rel_path}: {fn_name}() must use row-level FOR UPDATE locking")
+    return findings
 
+
+REPO_RULES = (
+    check_app_rate_limit,
+    check_nginx_rules,
+    check_demo_mode_in_main,
+    check_demo_blocked_tools,
+    check_public_ai_audit,
+    check_scheduled_jobs,
+    check_row_locks,
+)
+
+
+def _checked_files() -> set[str]:
+    """Every file a rule names, so that moving one cannot silently switch its rule off."""
+    app_files = (
+        URLOPEN_ALLOWLIST
+        | _AUDIT_REQUIRED_FILES
+        | set(BACKUP_INFRA_ROUTES)
+        | set(BACKUP_NO_DEMO_ROUTES)
+        | {rel for rel, _ in _PUT_OBJECT_ALLOWLIST | _AUDIT_ALLOWLIST}
+        | {rel for rel, *_ in _JOB_CHECKS}
+        | {rel for rel, _ in _ROW_LOCK_CHECKS}
+        | {"main.py", "rate_limit.py", "ai_assistant/providers.py", "ai_assistant/routes.py",
+           "ai_assistant/tool_helpers.py"}
+    )
+    nginx_files = set(NGINX_CONFIGS) | set(_NGINX_INCLUDES.values())
+    nginx_files |= {source for extras in _NGINX_OPTIONAL_INCLUDES.values() for source in extras.values()}
+    return {f"api/app/{rel}" for rel in app_files} | nginx_files
+
+
+def check_missing_files() -> list[str]:
+    findings = [f"{rel}: file named by a rule is missing" for rel in sorted(_checked_files()) if not (ROOT / rel).is_file()]
+    if not WEB_SRC.is_dir():
+        findings.append("web/src: folder is missing")
+    for routes in (BACKUP_INFRA_ROUTES, BACKUP_NO_DEMO_ROUTES):
+        for rel, names in routes.items():
+            path = API_APP / rel
+            if not path.is_file():
+                continue
+            defined = {n.name for n in _functions(ast.parse(path.read_text(encoding="utf-8")))}
+            findings.extend(f"api/app/{rel}: missing guarded route {name}()" for name in sorted(names - defined))
     return findings
 
 
 def main() -> int:
-    all_findings: list[str] = []
+    # The repository rules read the named files, so they run only when all of them are there.
+    all_findings = check_missing_files()
+    if not all_findings:
+        for rule in REPO_RULES:
+            all_findings.extend(rule())
     for path in sorted(API_APP.rglob("*.py")):
         all_findings.extend(check_file(path))
-    if WEB_SRC.is_dir():
-        for ext in ("*.js", "*.jsx"):
-            for path in sorted(WEB_SRC.rglob(ext)):
-                all_findings.extend(check_frontend_file(path))
-    all_findings.extend(check_rate_limit_configs())
-    all_findings.extend(check_structural_invariants())
+    for ext in ("*.js", "*.jsx"):
+        for path in sorted(WEB_SRC.rglob(ext)):
+            all_findings.extend(check_frontend_file(path))
 
     if all_findings:
         print("Security guard check FAILED with the following findings:", file=sys.stderr)

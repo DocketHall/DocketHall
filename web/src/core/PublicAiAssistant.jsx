@@ -99,7 +99,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
   }, [open, embedded]);
 
   if (!status.loaded) {
-    return embedded ? <div className="card"><p className="muted">Loading Ask City Hall…</p></div> : null;
+    return embedded ? <div className="card"><p className="muted" role="status">Loading Ask City Hall…</p></div> : null;
   }
   if (!status.enabled || !status.configured) {
     return embedded ? (
