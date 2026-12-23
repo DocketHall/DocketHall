@@ -14,11 +14,10 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Municipal Citations module definition."""
-from ..payable import BillKind
-from ..registry import CivicModule
-from . import citations_parts as parts, citations_tools
-
-CITATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = []
+from ...payable import BillKind
+from ...registry import CivicModule
+from .. import citations_tools
+from . import bills, notifications, routes
 
 MODULE = CivicModule(
     id="citations",
@@ -26,8 +25,7 @@ MODULE = CivicModule(
     public_cards=("citations",),
     name="Municipal Citations",
     description="Parking and municipal code citations, online payment, PDF notices, and hearing/contest requests.",
-    routers=[],
-    bootstrap=lambda: None,
+    routers=[routes.router],
     permissions=[
         {"key": "citations.manage", "label": "Issue & Manage Municipal Citations"},
     ],
@@ -49,7 +47,6 @@ MODULE = CivicModule(
             ],
         },
     ],
-    backup_tables=CITATIONS_BACKUP_TABLES,
     bill_kinds=(
         BillKind(
             "citation",
@@ -60,13 +57,15 @@ MODULE = CivicModule(
             ledger_route="citations-manage",
             public_card="citations",
             account_in_reference=True,
+            bill_fine=bills.bill_fine,
         ),
     ),
-    action_items=parts.action_items,
+    action_items=notifications.action_items,
     action_item_keys=("citation-contested-",),
     alert_groups=("citations",),
     presets={
         "standard": {"online_contest": True},
     },
+    rate_limits=[("POST", "/api/payments/public/bills/contest", 20, 60)],
     assistant_tools=citations_tools.TOOLS,
 )

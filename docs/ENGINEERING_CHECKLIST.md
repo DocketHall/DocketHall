@@ -138,7 +138,7 @@ Move each feature a city can turn off into `api/app/modules/<name>/`, as `module
 - [ ] Let one module offer something another may use, and carry on without it: `offers.py` and `registry.find_offer`. Done for agendas adopting into the City Code and archiving to records, permits adding to the agenda backlog, and spots issuing permits. Still to do: complaints cite the City Code, permits read complaints, the calendar shows meetings, and records search reads the directory.
 - [ ] City Code, then Complaints, then Agendas. The site settings are in `agenda_preferences`, which must stay shared.
 - [ ] Permits, with Licensing. The largest. `payments/`, `stripe_api.py` and `sign_in/` now ask the module (`fee_lines`, `payment_page`, `email_verified`).
-- [ ] Citations. Its bills and contests are in `payments/`; decide which part is shared.
+- [x] Citations, with contests. `payments/` keeps every bill, and asks the module about its type through `CivicModule.bill_kinds`.
 
 On the web, each module's public pages are in `web/src/modules/<name>/`, and ESLint keeps other code from importing them. Two pairs still share pages: Licensing uses those of Permits, and Reservations those of Calendar. The City Code reader is one of the three HTML entry points, so the build still needs that module's folder.
 

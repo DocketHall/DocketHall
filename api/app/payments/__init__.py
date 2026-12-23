@@ -22,7 +22,6 @@ from .bill_import_routes import router as bill_imports_router
 from .bills import (
     _BILL_COLS,
     row_to_bill,
-    contest_router,
     payment_router,
     router as bills_router,
     upsert_citation_bill,
@@ -42,7 +41,7 @@ from .stripe_routes import router as stripe_router
 router = APIRouter()
 router.include_router(stripe_router, prefix="/api/payments", tags=["payments"])
 # The order here is the order the bill routes are registered in.
-for _part in (bills_router, bill_imports_router, late_fees_router, payment_router, refunds_router, contest_router):
+for _part in (bills_router, bill_imports_router, late_fees_router, payment_router, refunds_router):
     router.include_router(_part, prefix="/api/payments", tags=["payments"])
 router.include_router(pdf_router, prefix="/api/payments", tags=["payments"])
 router.include_router(reconciliation_router, prefix="/api/payments", tags=["payments"])

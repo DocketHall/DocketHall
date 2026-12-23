@@ -82,7 +82,8 @@ class ProviderAndSpendingTests(unittest.TestCase):
         from app.ai_assistant.routes import _SAFE_PAGE_ROUTE_RE, AiHistoryMsg
         from app.complaints.models import PublicWorkOrderIn
         from app.notices import NoticeResponseIn
-        from app.payments.bills import ContestCitationIn, validate_bill_amount
+        from app.modules.citations.routes import ContestCitationIn
+        from app.payments.bills import validate_bill_amount
         from app.records import FoiaRequestIn
         from app.webhooks import _validate_webhook_events
         from fastapi import HTTPException

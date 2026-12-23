@@ -19,10 +19,12 @@ import pytest
 from fastapi import HTTPException
 
 from app import registry
+from app.modules.citations.queries import search_citations
+from app.modules.utilities.queries import search_statements
 from app.payments import bill_checkout
 from app.payments.bill_kinds import bill_kinds, find_bill_kind, public_bill_types
 from app.payments.bill_queries import BILL_TYPE_MODULES
-from app.payments.bills import ALL_BILL_TYPES, bill_ledger_route, bill_types_allowed_for, lookup_hint
+from app.payments.bills import ALL_BILL_TYPES, bill_ledger_route, bill_types_allowed_for, lookup_hint, upsert_citation_bill
 from tests.support.payments import make_bill, ok, turn_off
 from tests.support.rows import row
 
@@ -56,6 +58,10 @@ def test_bills_of_a_module_that_is_not_installed_are_left_to_administrators(with
     with pytest.raises(HTTPException) as refused:
         bill_checkout._require_bill_payer(None, bill, "CIT-1")
     assert refused.value.status_code == 404
+
+
+def test_a_fine_is_not_billed_when_nothing_issues_citations(without_citations):
+    upsert_citation_bill(None, complaint_number="CMP-1", property_address="", ordinance_section="", fine_cents=5000)
 
 
 @pytest.mark.parametrize(("permission", "types"), [
@@ -94,3 +100,38 @@ def test_staff_still_handle_the_bills_of_a_module_that_is_off(admin_client, modu
     assert [b["id"] for b in ok(admin_client.get(BILLS, params={"q": bill["reference_number"]}))] == [bill["id"]]
     paid = ok(admin_client.post(f"{BILLS}/{bill['id']}/record-payment", json={"payment_amount": "100.00"}))
     assert paid["payment_status"] == "paid"
+
+
+def test_the_assistants_searches_look_in_their_own_columns(admin_client):
+    from app.db import pool
+
+    citation = make_bill(admin_client, service_address="9 Pine St", payer_email="pine@example.com", description="Parking")
+    water = make_bill(admin_client, bill_type="utility", account_number="PINE-1", description="Parking")
+    paid = make_bill(admin_client, service_address="9 Pine St")
+    ok(admin_client.post(f"{BILLS}/{paid['id']}/record-payment", json={"payment_amount": "100.00"}))
+
+    def found(search, text, status=""):
+        with pool.connection() as conn:
+            return [r["id"] for r in search(conn, text, status, 20)]
+
+    assert found(search_citations, "pine") == [paid["id"], citation["id"]]
+    assert found(search_citations, "pine", "unpaid") == [citation["id"]]
+    assert found(search_citations, "pine@example.com") == []
+    assert found(search_citations, "parking") == [citation["id"]]
+    assert found(search_statements, "pine") == [water["id"]]
+    assert found(search_statements, "parking") == []
+    assert found(search_statements, "") == [water["id"]]
+
+
+def test_the_ledger_searches_every_detail_and_filters_contests(admin_client):
+    bill = make_bill(admin_client, payer_email="pine@example.com", account_number="A-77", description="50% off sign")
+    ok(admin_client.patch(f"{BILLS}/{bill['id']}", json={"dispute_status": "upheld"}))
+    make_bill(admin_client)
+
+    def found(**params):
+        return [b["id"] for b in ok(admin_client.get(BILLS, params=params))]
+
+    for text in ("pine@example", "a-77", "off sign", bill["reference_number"]):
+        assert found(q=text) == [bill["id"]], text
+    assert found(dispute_status="resolved") == found(dispute_status="any") == [bill["id"]]
+    assert found(dispute_status="contested") == []

@@ -19,6 +19,7 @@ from __future__ import annotations
 from psycopg import sql
 
 from ...payments import _BILL_COLS
+from ...payments.bill_queries import find_bills
 from ...rows import Conn, Row, returned_row
 from ...writes import NOW, update_row
 from .common import _ACCOUNT_COLS, _SETTINGS_COLS
@@ -55,6 +56,12 @@ def newest_batches(conn: Conn) -> list[Row]:
         "GROUP BY statement_meta->>'batch_id' "
         "ORDER BY MIN(created_at) DESC LIMIT 25"
     ).fetchall()
+
+
+def search_statements(conn: Conn, text: str, payment_status: str, limit: int) -> list[Row]:
+    """The newest utility bills. ``text`` is looked for in the number, the account, the customer and the address."""
+    searched = ("reference_number", "account_number", "payer_name", "service_address")
+    return find_bills(conn, ["utility"], text=text, searched=searched, payment_status=payment_status, limit=limit)
 
 
 def statements_in_batch(conn: Conn, batch_id: str, limit: int, offset: int) -> list[Row]:
