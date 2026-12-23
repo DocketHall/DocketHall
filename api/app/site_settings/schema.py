@@ -75,7 +75,7 @@ def bootstrap() -> None:
 
 
 def _copy_from_agenda_settings(conn: Conn) -> None:
-    """An older city keeps these settings in ``agenda_preferences``. Migration 0013 then drops them there."""
+    """An older city keeps these settings in ``agenda_preferences``. Migration 0014 then drops them there."""
     shared = conn.execute(
         "SELECT ours.attname FROM pg_attribute ours JOIN pg_attribute old ON old.attname = ours.attname "
         "WHERE ours.attrelid = to_regclass('site_settings') AND old.attrelid = to_regclass('agenda_preferences') "

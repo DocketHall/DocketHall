@@ -23,6 +23,7 @@ from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
 from .. import audit, registry, user_queries
 from ..agendas.models import AgendaPreferencesIn
+from ..agendas.queries import save_agenda_settings
 from ..site_settings.models import GeneralPreferencesIn
 from ..site_settings.queries import save_preference_columns
 from ..auth import config as auth_config
@@ -65,9 +66,12 @@ def _update_branding(call: ToolCall) -> ToolResult:
     }
     if updates:
         general = {k: v for k, v in updates.items() if k in GeneralPreferencesIn.model_fields}
+        agenda = {k: v for k, v in updates.items() if k not in general}
         require_screen_limits(GeneralPreferencesIn, **general)
-        require_screen_limits(AgendaPreferencesIn, **{k: v for k, v in updates.items() if k not in general})
-        save_preference_columns(conn, updates)
+        require_screen_limits(AgendaPreferencesIn, **agenda)
+        if general:
+            save_preference_columns(conn, general)
+        save_agenda_settings(conn, agenda)
     return (
         {"ok": True, "updated": list(args.keys())},
         {"tool": name, "summary": "Updated city branding/preferences", "route": "/app/preferences-general"},

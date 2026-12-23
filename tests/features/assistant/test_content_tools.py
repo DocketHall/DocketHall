@@ -121,6 +121,12 @@ def test_branding_and_alert_reach_the_public_site(anon_client):
     assert "Boil water" not in json.dumps(anon_client.get("/api/branding").json())
 
 
+def test_branding_changes_where_meetings_are_held():
+    done("update_branding", city_title="City of Oakridge", meeting_location="Council Chambers", meeting_time="19:00")
+    assert sql("SELECT meeting_location, meeting_time FROM agenda_preferences")[0] == ("Council Chambers", "19:00")
+    assert sql("SELECT city_title FROM site_settings")[0][0] == "City of Oakridge"
+
+
 def test_a_records_request_keeps_its_fee_estimate():
     sql("INSERT INTO public_records_requests (request_number, requester_name, subject) VALUES ('PRR-1', 'Pat', 'Budget')")
     assert "Invalid" in refused("update_foia_request", request_number="PRR-1", status="lost")
