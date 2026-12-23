@@ -26,7 +26,7 @@ const AuditLogPage = React.lazy(() => import('../core/AuditLogPage.jsx'));
 const GeneralPrefsPage = React.lazy(() => import('./preferences/GeneralPrefsPage.jsx'));
 const BackupRestorePage = React.lazy(() => import('./backup/BackupRestorePage.jsx'));
 const SlaEscalationPage = React.lazy(() => import('../core/SlaEscalationPage.jsx'));
-const PdfAccessibilityPage = React.lazy(() => import('../core/PdfAccessibilityPage.jsx'));
+const PdfAccessibilityPage = React.lazy(() => import('./pdfAccessibility/PdfAccessibilityPage.jsx'));
 
 /** Pages for the system administrator alone. */
 function adminPage(basePath, subSeg, { me, permissionsCatalog, reloadModules }) {

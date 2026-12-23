@@ -17,8 +17,8 @@
 
 
 import { useCallback, useRef, useState } from 'react';
-import { api } from '../api.js';
-import { fetchAllPages } from '../fetchAllPages.js';
+import { api } from '../../core/api.js';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 /** Residents' requests for accessible versions. */
 export function useRequests({ loadAudit, showToast }) {

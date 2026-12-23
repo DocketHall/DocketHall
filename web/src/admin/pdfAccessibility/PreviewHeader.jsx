@@ -17,7 +17,7 @@
 
 
 import React from 'react';
-import BusyButton from '../BusyButton.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
 import { savedPreview } from './previewContent.js';
 
 const COMPANION_BADGES = { approved: 'active', stale: 'disabled' };

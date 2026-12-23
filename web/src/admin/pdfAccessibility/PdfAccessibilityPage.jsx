@@ -17,23 +17,23 @@
 
 
 import React, { useEffect, useState } from 'react';
-import { handleTabListKeyDown } from './a11y.js';
-import PdfExportChecklist from './PdfExportChecklist.jsx';
-import { useToast } from './toast.jsx';
-import { useUrlTab } from './useUrlTab.js';
-import { usePageTitle } from './pageTitle.js';
-import AuditTab from './pdfAccessibility/AuditTab.jsx';
-import ExemptDialog from './pdfAccessibility/ExemptDialog.jsx';
-import PreviewDialog from './pdfAccessibility/PreviewDialog.jsx';
-import RequestsTab from './pdfAccessibility/RequestsTab.jsx';
-import SettingsTab from './pdfAccessibility/SettingsTab.jsx';
-import UploadTab from './pdfAccessibility/UploadTab.jsx';
-import { useAudit } from './pdfAccessibility/useAudit.js';
-import { useAuditActions } from './pdfAccessibility/useAuditActions.js';
-import { useCompanionReview, usePreviewState } from './pdfAccessibility/useCompanionReview.js';
-import { usePolicySettings } from './pdfAccessibility/usePolicySettings.js';
-import { useRequests } from './pdfAccessibility/useRequests.js';
-import { useUploadActions, useUploadState } from './pdfAccessibility/useUpload.js';
+import { handleTabListKeyDown } from '../../core/a11y.js';
+import PdfExportChecklist from '../../core/PdfExportChecklist.jsx';
+import { useToast } from '../../core/toast.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
+import { usePageTitle } from '../../core/pageTitle.js';
+import AuditTab from './AuditTab.jsx';
+import ExemptDialog from './ExemptDialog.jsx';
+import PreviewDialog from './PreviewDialog.jsx';
+import RequestsTab from './RequestsTab.jsx';
+import SettingsTab from './SettingsTab.jsx';
+import UploadTab from './UploadTab.jsx';
+import { useAudit } from './useAudit.js';
+import { useAuditActions } from './useAuditActions.js';
+import { useCompanionReview, usePreviewState } from './useCompanionReview.js';
+import { usePolicySettings } from './usePolicySettings.js';
+import { useRequests } from './useRequests.js';
+import { useUploadActions, useUploadState } from './useUpload.js';
 
 const TABS = ['audit', 'upload', 'requests', 'settings'];
 const TAB_TITLES = { audit: 'PDF Audit', upload: 'Check an Uploaded PDF', requests: 'Accessibility Requests', settings: 'Policy & SLA' };

@@ -17,8 +17,8 @@
 
 
 import React from 'react';
-import ModalDialog from '../ModalDialog.jsx';
-import WebVersionEditor from '../WebVersionEditor.jsx';
+import ModalDialog from '../../core/ModalDialog.jsx';
+import WebVersionEditor from './WebVersionEditor.jsx';
 import PreviewHeader from './PreviewHeader.jsx';
 import PreviewPanes from './PreviewPanes.jsx';
 import SignOff from './SignOff.jsx';

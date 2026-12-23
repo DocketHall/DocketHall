@@ -17,9 +17,9 @@
 
 
 import React from 'react';
-import BusyButton from '../BusyButton.jsx';
-import FormError from '../FormError.jsx';
-import LoadingSkeleton from '../LoadingSkeleton.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { SETTINGS_TEXT_FIELDS } from './constants.js';
 
 function PolicyFields({ policy, setPolicy, slaDays, setSlaDays }) {

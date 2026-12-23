@@ -17,9 +17,9 @@
 
 
 import React from 'react';
-import BusyButton from '../BusyButton.jsx';
-import EmptyState from '../EmptyState.jsx';
-import { safeHttpUrl } from '../safeUrl.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
+import { safeHttpUrl } from '../../core/safeUrl.js';
 
 const BADGES = { fulfilled: 'active', open: 'disabled' };
 

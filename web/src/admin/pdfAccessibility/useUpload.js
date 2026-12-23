@@ -17,7 +17,7 @@
 
 
 import { useEffect, useRef, useState } from 'react';
-import { api } from '../api.js';
+import { api } from '../../core/api.js';
 
 /** The file chosen on this computer and what has come of it. Held by the page so tabs keep it. */
 export function useUploadState() {

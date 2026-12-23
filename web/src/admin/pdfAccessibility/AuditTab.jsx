@@ -17,7 +17,7 @@
 
 
 import React from 'react';
-import BusyButton from '../BusyButton.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
 import AuditFilters from './AuditFilters.jsx';
 import AuditResults from './AuditResults.jsx';
 import AuditSummary from './AuditSummary.jsx';

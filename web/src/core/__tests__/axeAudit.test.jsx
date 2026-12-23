@@ -12,7 +12,7 @@ import ModalDialog from '../ModalDialog.jsx';
 import PublicAiAssistant from '../PublicAiAssistant.jsx';
 import { ToastProvider } from '../toast.jsx';
 import UsersPage from '../../admin/users/UsersPage.jsx';
-import PdfAccessibilityPage from '../PdfAccessibilityPage.jsx';
+import PdfAccessibilityPage from '../../admin/pdfAccessibility/PdfAccessibilityPage.jsx';
 import GeneralPrefsPage from '../../admin/preferences/GeneralPrefsPage.jsx';
 import RichTextEditor from '../RichTextEditor.jsx';
 import { GlobalSearchBar } from '../../public/PublicHomeWidgets.jsx';

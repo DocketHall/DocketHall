@@ -18,11 +18,11 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { jsonResponse } from '../../test/fetch.js';
+import { jsonResponse } from '../../../test/fetch.js';
 import PdfAccessibilityPage from '../PdfAccessibilityPage.jsx';
 
 const mockToast = vi.fn();
-vi.mock('../toast.jsx', () => ({ useToast: () => mockToast }));
+vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
 
 const doc = (id) => ({ source_type: 'record', source_id: id, module: 'Records', title: `Doc ${id}`, filename: `${id}.pdf`, summary: 'Non-Compliant', score: 40, checks: [] });
 const summary = (extra) => ({ total: 1, scanned: 1, total_available: 1, average_score: 40, non_compliant: 1, has_more: false, next_offset: null, ...extra });

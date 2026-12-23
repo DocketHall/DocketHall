@@ -17,8 +17,8 @@
 
 
 import { useCallback, useState } from 'react';
-import { api } from '../api.js';
-import { confirmAction } from '../ConfirmDialog.jsx';
+import { api } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { SETTINGS_TEXT_FIELDS } from './constants.js';
 
 /** The publishing policy, contact details and turnaround time. */
