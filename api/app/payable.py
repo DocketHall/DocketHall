@@ -86,6 +86,22 @@ class BilledAccounts:
     carry_forward: Callable[[Conn, str, Decimal], None]
 
 
+@dataclass(frozen=True)
+class FeeLines:
+    """Fees a module charges without a bill, for the reconciliation report (``CivicModule.fee_lines``).
+
+    They are left out while the module is off.
+    """
+
+    # What the report calls them, beside the types of bills.
+    bill_type: str
+    # Staff need this, or ``settings.manage``.
+    permission: str
+    # (conn, first day or "", last day or "", payment status or "", totals). A dict for each fee with the columns of
+    # the report and a ``count`` of 1, or with totals one for each account code, status and amount with its count.
+    lines: Callable[[Conn, str, str, str, bool], list[dict]]
+
+
 def is_verified_owner(user: dict | None, record_email: str | None) -> bool:
     if not user or not user.get("email_verified"):
         return False

@@ -16,7 +16,7 @@
 """Agendas & Council Submissions module definition."""
 from .. import agendas
 from ..agendas.stored_pdfs import STORED_PDFS
-from ..module_parts import AlertTopic, StoredFiles
+from ..module_parts import AlertTopic, SavedCopies, StoredFiles
 from ..agendas.readable_copy import READABLE_COPY
 from ..agendas.sample import add_sample
 from ..registry import CivicModule
@@ -207,6 +207,7 @@ MODULE = CivicModule(
         StoredFiles("agendas", "uploaded_minutes_key", "Agenda #{label} uploaded minutes"),
         StoredFiles("council_submission_documents", "object_key", "Council submission: {label}", "COALESCE(NULLIF(filename, ''), id::text)"),
     ],
+    saved_copies=[SavedCopies(r"^agendas/(\d+)/pdf_cache/[a-z0-9_]+\.pdf$", "agendas", "Finalized agenda PDF cache")],
     storage_folders={"agendas": "Agendas & Minutes", "backlog": "Agendas & Minutes", "submissions": "Agendas & Minutes"},
     link_previews={"agendas": parts.preview_agenda},
     readable_copy=READABLE_COPY,

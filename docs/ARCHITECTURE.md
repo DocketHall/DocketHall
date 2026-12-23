@@ -76,7 +76,7 @@ A module can also add to these shared screens and jobs, each through a field of 
 | Events for outbound webhooks | `webhook_events` |
 | Messages that are not sent once the module is off | `own_events` |
 | Work once a day or every minute, or that waits in a queue | `daily_jobs`, `minute_jobs`, `queue_jobs`; see [Background work](#background-work) |
-| Files in storage | `stored_files`; `embedded_files` and `embedded_folders` for files named only in text; `storage_folders` |
+| Files in storage | `stored_files`; `embedded_files` and `embedded_folders` for files named only in text; `saved_copies` for files made from a table's rows and named in no column; `storage_folders` |
 | Copies for people to read in a backup | `readable_copy` |
 | Old records a city can have deleted | `retention`, with a setting in the backup policy |
 | Previews of links to its public pages, and their addresses for the assistant | `link_previews`, `public_paths` |
@@ -85,6 +85,9 @@ A module can also add to these shared screens and jobs, each through a field of 
 | A limit on requests, or an upload without an account | `rate_limits` (`*` in an address is any one part, such as an id), `public_uploads` |
 | Something the AI assistant can do | `assistant_tools` |
 | Accounts whose balance follows their bills | `billed_accounts`, called through `payments/account_balances.py` |
+| Fees charged without a bill, in the reconciliation report | `fee_lines` |
+| A page elsewhere where people pay | `payment_page`. The city's own, in the Stripe settings, comes first |
+| Something to do when a person verifies their email address | `email_verified`, in the same transaction |
 | Permits that come with a purchase | `sold_permit_types`, `sold_permits`, with `permits/sold_permits.py` |
 | Help guides | `help_docs/` in the module's folder. Only cities that have the module see them |
 | Addresses that close with a feature switch | `routes` in that entry of `features` |
@@ -95,7 +98,7 @@ Code every city needs, such as sign-in, users, payments and backups, is not a mo
 
 Some areas of that shared code are split by job; import each name from the module that owns it:
 
-- `auth/`: `config.py` (cookies, demo mode), `roles.py`, `passwords.py`, `two_factor.py`, `platform_support.py`, `sessions.py` (who is signed in and what a request requires), and `schema.py`. The sign-in, registration and password routes are in `sign_in/`, which may use features such as permits.
+- `auth/`: `config.py` (cookies, demo mode), `roles.py`, `passwords.py`, `two_factor.py`, `platform_support.py`, `sessions.py` (who is signed in and what a request requires), and `schema.py`. The sign-in, registration and password routes are in `sign_in/`.
 - `permits/`: `loading.py` (reading), `applications.py` (applying and submitting), `edits.py` (what staff change), `fees.py`, `contractors.py`, `workflow.py`, `status_changes.py` and `notices.py`. The routes are in `routes.py` and the `*_routes.py` files.
 - Webhooks: `webhooks.py` is the settings and queues events; `webhook_delivery.py` sends them.
 - Stripe: `stripe_api.py` holds the settings and sends requests; `payments/` starts a checkout and records what Stripe collected. What can be paid for is in each feature's `online_payments.py` (bills: `payments/bill_checkout.py`), or a module's own folder, listed in `CivicModule.payables` using the types in `payable.py`.

@@ -60,7 +60,7 @@ from ..auth.sessions import (
     require_authenticated,
 )
 from ..auth.two_factor import qr_svg, build_otpauth_uri, verify_totp_step
-from ..permits.loading import link_counter_applications
+from ..registry import get_all_registered_modules
 from .. import mail
 from .. import rate_limit
 from ..rows import returned_row
@@ -712,7 +712,9 @@ def confirm_email_verification(body: EmailVerificationConfirmIn, user: dict = De
         )
         session_queries.drop_verification_tokens(conn, uid)
 
-        link_counter_applications(conn, user_id=uid)
+        for module in get_all_registered_modules():
+            if module.email_verified:
+                module.email_verified(conn, uid)
 
         audit.record_audit(uname, "user.email_verified", "users", str(uid), f"Verified email address ({cur_email})", conn=conn)
     return {"ok": True, "username": uname, "email": cur_email, "email_verified": True}

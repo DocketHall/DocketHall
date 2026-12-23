@@ -27,7 +27,8 @@ from . import http_client
 from .crypto import decrypt_secret
 from .db import pool
 from .integrations import mask_key
-from .rows import Conn, returned_row
+from .registry import get_all_registered_modules
+from .rows import Conn
 
 logger = logging.getLogger(__name__)
 _MAX_STRIPE_RESP_BYTES = 2 * 1024 * 1024
@@ -42,13 +43,8 @@ def get_external_payment_url(conn: Conn) -> str:
         ext = str(row[0].get("external_payment_url") or "").strip()
         if ext:
             return ext
-    if returned_row(conn.execute("SELECT to_regclass('permit_portal_settings')"))[0]:
-        prow = conn.execute(
-            "SELECT payment_url FROM permit_portal_settings WHERE id = 1"
-        ).fetchone()
-        if prow and str(prow[0] or "").strip():
-            return str(prow[0]).strip()
-    return ""
+    pages = (mod.payment_page(conn) for mod in get_all_registered_modules() if mod.payment_page)
+    return next((page for page in pages if page), "")
 
 
 def load_stripe_row(conn: Conn) -> dict:

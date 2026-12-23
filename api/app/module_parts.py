@@ -50,6 +50,17 @@ class StoredFiles:
 
 
 @dataclass(frozen=True)
+class SavedCopies:
+    """Files made from the rows of a table and named in no column. Each is in use while its row exists."""
+
+    # A pattern for their keys, with the row's id as its group.
+    key: str
+    table: str
+    # What the storage screen calls them.
+    label: str
+
+
+@dataclass(frozen=True)
 class RetentionRule:
     """Old records that the city can have deleted after some years (backup/offsite.py)."""
 
