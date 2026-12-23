@@ -61,12 +61,12 @@ function ApplicantUpload({ permit, busy, setBusy, onUpdated, showToast }) {
 
 function StaffReview({ permit, busy, setBusy, onUpdated, showToast, asBuiltNote, setAsBuiltNote }) {
   return (
-    <div className="row" style={{ gap: '.35rem', alignItems: 'center' }}>
+    <div className="row u-gap-0p35rem u-align-items-center">
       <input aria-label="Optional review note"
         placeholder="Optional review note…"
         value={asBuiltNote}
         onChange={(e) => setAsBuiltNote(e.target.value)}
-        style={{ minWidth: 160 }}
+        className="u-min-width-160px"
       />
       <BusyButton
         type="button"
@@ -121,26 +121,22 @@ function StaffReview({ permit, busy, setBusy, onUpdated, showToast, asBuiltNote,
 export default function AsBuiltCard({ permit, isManager, busy, setBusy, onUpdated, showToast, asBuiltNote, setAsBuiltNote }) {
   return (
     <div
-      className="card"
-      style={{
-        marginBottom: '.75rem',
-        borderColor: permit.as_built_status === 'approved' ? '#86efac' : '#cbd5e1',
-        background: permit.as_built_status === 'approved' ? '#f0fdf4' : '#f8fafc',
-      }}
+      className="card u-margin-bottom-0p75rem"
+      style={{ borderColor: permit.as_built_status === 'approved' ? 'var(--c-green-300)' : 'var(--c-slate-300)', background: permit.as_built_status === 'approved' ? 'var(--c-green-50)' : 'var(--c-slate-50)' }}
     >
-      <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
+      <div className="between u-gap-0p5rem u-flex-wrap-wrap">
         <div>
           <strong>As-Built Drawing Verification:</strong>{' '}
           <span className={`badge ${permit.as_built_status === 'approved' ? 'ok' : (permit.as_built_status === 'under_review' ? 'review' : 'warn')}`}>
             {(permit.as_built_status || 'pending_submission').replace('_', ' ')}
           </span>
           {permit.as_built_approved_by && (
-            <span className="muted" style={{ marginLeft: '.5rem', fontSize: '.82rem' }}>
+            <span className="muted u-margin-left-0p5rem u-font-size-0p82rem">
               Approved by @{permit.as_built_approved_by} on {formatDate(permit.as_built_approved_at)}
             </span>
           )}
           {permit.as_built_requirements_text && (
-            <div className="muted" style={{ fontSize: '.84rem', marginTop: '.3rem' }}>
+            <div className="muted u-font-size-0p84rem u-margin-top-0p3rem">
               <strong>Requirements:</strong> {permit.as_built_requirements_text}
             </div>
           )}

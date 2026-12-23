@@ -28,13 +28,13 @@ export default function EmptyState({ icon, title, description, action, className
     <div className={`empty-state${className ? ` ${className}` : ''}`} style={style} role={role}>
       {children && <p className="empty-state-desc">{children}</p>}
       {icon && (
-        <div aria-hidden="true" style={{ marginBottom: '.5rem', display: 'flex', justifyContent: 'center' }}>
+        <div aria-hidden="true" className="u-margin-bottom-0p5rem u-display-flex u-justify-content-center">
           {icon}
         </div>
       )}
       {title && <p className="empty-state-title">{title}</p>}
       {description && <p className="empty-state-desc">{description}</p>}
-      {action && <div style={{ marginTop: '.5rem' }}>{action}</div>}
+      {action && <div className="u-margin-top-0p5rem">{action}</div>}
     </div>
   );
 }

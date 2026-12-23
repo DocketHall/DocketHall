@@ -22,29 +22,27 @@ import { redundantCodeHidden, withChapter } from './format.js';
 function ChapterCard({ chapter: ch, openChapter, openSection }) {
   return (
     <div className="code-lib-chapter-card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-        <button type="button" className="link-btn" style={{ fontSize: '1.02rem' }} onClick={() => openChapter(ch)}>
+      <div className="u-display-flex u-justify-content-space-between u-align-items-baseline u-gap-8px">
+        <button type="button" className="link-btn u-font-size-1p02rem" onClick={() => openChapter(ch)}>
           <span
-            className="badge active"
+            className="badge active u-margin-right-6px u-white-space-nowrap u-flex-shrink-0"
             aria-hidden={redundantCodeHidden(ch)}
-            style={{ marginRight: 6, whiteSpace: 'nowrap', flexShrink: 0 }}
           >
             {ch.code_prefix}
           </span>
           {ch.title}
         </button>
-        <span className="muted" style={{ fontSize: '.8rem', whiteSpace: 'nowrap' }}>
+        <span className="muted u-font-size-0p8rem u-white-space-nowrap">
           {(ch.sections || []).length} series
         </span>
       </div>
-      {ch.description && <p className="muted" style={{ fontSize: '.86rem', margin: '.35rem 0' }}>{ch.description}</p>}
+      {ch.description && <p className="muted u-font-size-0p86rem u-margin-0p35rem-0-2">{ch.description}</p>}
       <div className="code-lib-chap-quick-secs">
         {(ch.sections || []).slice(0, 6).map((sec) => (
           <button
             key={sec.id}
             type="button"
-            className="link-btn"
-            style={{ fontSize: '.84rem', fontWeight: 400 }}
+            className="link-btn u-font-size-0p84rem u-font-weight-400"
             onClick={() => openSection(withChapter(sec, ch))}
           >
             § {sec.section_number} {sec.title}
@@ -54,8 +52,7 @@ function ChapterCard({ chapter: ch, openChapter, openSection }) {
         {(ch.sections || []).length > 6 && (
           <button
             type="button"
-            className="link-btn"
-            style={{ fontSize: '.82rem' }}
+            className="link-btn u-font-size-0p82rem"
             aria-label={`View all ${(ch.sections || []).length} sections in ${ch.title}`}
             onClick={() => openChapter(ch)}
           >
@@ -84,7 +81,7 @@ export default function OverviewView({
         <ReaderHeading ref={headingRef} tabIndex={-1} style={{ margin: '0 0 .35rem' }}>
           {cityTitle ? `Code of Ordinances — ${cityTitle}` : 'Municipal Code of Ordinances'}
         </ReaderHeading>
-        <p className="muted" style={{ margin: 0 }}>
+        <p className="muted u-margin-0">
           Expand any chapter or section series with the pull-down arrows in the Table of Contents to browse individual provisions, cross-references, print copies, or the compiled City Code PDF.
         </p>
       </div>

@@ -22,15 +22,9 @@ export default function SubscribeForm({ handleSubscribe, subEmail, setSubEmail, 
   return (
     <form
       onSubmit={handleSubscribe}
-      style={{
-        background: '#f8fafc',
-        border: '1px solid #cbd5e1',
-        borderRadius: 8,
-        padding: '.75rem .9rem',
-        marginBottom: '.75rem',
-      }}
+      className="u-background-slate-50 u-border-1px-solid-slate-300 u-border-radius-8px u-padding-0p75rem-0p9rem u-margin-bottom-0p75rem"
     >
-      <div className="row" style={{ alignItems: 'center', gap: '.5rem' }}>
+      <div className="row u-align-items-center u-gap-0p5rem">
         <input aria-label="Enter your email for new blog post alerts"
           type="email"
           autoComplete="email"
@@ -38,7 +32,7 @@ export default function SubscribeForm({ handleSubscribe, subEmail, setSubEmail, 
           placeholder="Enter your email for new blog post alerts…"
           value={subEmail}
           onChange={(e) => setSubEmail(e.target.value)}
-          style={{ flex: 1, minWidth: 220 }}
+          className="u-flex-1 u-min-width-220px"
         />
         <BusyButton type="submit" className="btn sm primary" busy={subBusy}>
           {subBusy ? 'Subscribing…' : 'Subscribe'}

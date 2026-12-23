@@ -20,17 +20,17 @@ import { parcelStatus } from './mapGeometry.js';
 
 export default function MapParcelList({ mapParcels, selectedMp, onSelect }) {
   return (
-    <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, maxHeight: 380, overflowY: 'auto', padding: '.4rem', display: 'grid', gap: '.35rem', background: '#f8fafc' }}>
-      <div style={{ fontSize: '.78rem', fontWeight: 700, color: '#475569', padding: '.15rem .35rem' }}>
+    <div className="u-border-1px-solid-slate-200 u-border-radius-8px u-max-height-380px u-overflow-y-auto u-padding-0p4rem u-display-grid u-gap-0p35rem u-background-slate-50">
+      <div className="u-font-size-0p78rem u-font-weight-700 u-color-slate-600 u-padding-0p15rem-0p35rem">
         Registered Parcels ({mapParcels.length})
       </div>
       {!mapParcels.length ? (
-        <div className="muted" style={{ fontSize: '.84rem', padding: '.35rem' }}>
+        <div className="muted u-font-size-0p84rem u-padding-0p35rem">
           No registered parcels yet. Add a parcel below or search any address above.
         </div>
       ) : mapParcels.map((mp) => {
         const isSel = selectedMp && selectedMp.id === mp.id;
-        const dotColor = mp.open_code_cases > 0 ? '#dc2626' : (mp.active_permits > 0 ? '#2563eb' : '#15803d');
+        const dotColor = mp.open_code_cases > 0 ? 'var(--c-red-600)' : (mp.active_permits > 0 ? 'var(--c-blue-600)' : 'var(--c-green-700)');
         return (
           <button
             key={mp.id}
@@ -41,25 +41,25 @@ export default function MapParcelList({ mapParcels, selectedMp, onSelect }) {
               textAlign: 'left',
               padding: '.45rem .55rem',
               borderRadius: 6,
-              border: isSel ? '1px solid #2563eb' : '1px solid #e2e8f0',
-              background: isSel ? '#eff6ff' : '#fff',
+              border: isSel ? '1px solid var(--c-blue-600)' : '1px solid var(--c-slate-200)',
+              background: isSel ? 'var(--c-blue-50)' : 'var(--c-white)',
               cursor: 'pointer',
               display: 'grid',
               gap: '.15rem',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontWeight: 600, fontSize: '.86rem', color: '#0f172a' }}>
-              <span aria-hidden="true" style={{ width: 16, height: 16, borderRadius: '50%', background: dotColor, color: '#fff', fontSize: '.7rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{parcelStatus(mp).glyph}</span>
+            <div className="u-display-flex u-align-items-center u-gap-0p4rem u-font-weight-600 u-font-size-0p86rem u-color-slate-900">
+              <span aria-hidden="true" className="u-width-16px u-height-16px u-border-radius-50pct u-color-white u-font-size-0p7rem u-font-weight-700 u-display-inline-flex u-align-items-center u-justify-content-center u-flex-shrink-0" style={{ background: dotColor }}>{parcelStatus(mp).glyph}</span>
               <span className="sr-only">{parcelStatus(mp).label}: </span>
               <span>{mp.address || mp.parcel_id}</span>
             </div>
-            <div className="muted" style={{ fontSize: '.76rem' }}>
+            <div className="muted u-font-size-0p76rem">
               {mp.parcel_id}
               {mp.zoning_district ? ` · ${mp.zoning_district}` : ''}
               {mp.owner_name ? ` · ${mp.owner_name}` : ''}
             </div>
             {(mp.active_permits > 0 || mp.open_code_cases > 0) && (
-              <div style={{ fontSize: '.74rem', color: '#334155' }}>
+              <div className="u-font-size-0p74rem u-color-slate-700">
                 {mp.active_permits > 0 ? `${mp.active_permits} active permit(s)` : ''}
                 {mp.active_permits > 0 && mp.open_code_cases > 0 ? ' · ' : ''}
                 {mp.open_code_cases > 0 ? `${mp.open_code_cases} open code case(s)` : ''}

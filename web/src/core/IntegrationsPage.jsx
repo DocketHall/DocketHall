@@ -67,7 +67,7 @@ export default function IntegrationsPage({ user = null, initialTab = '' }) {
       <div {...tabPanelAttrs('integrations', tab)}>
 
       {loadErrors[tab] && (
-        <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
+        <div className="error-msg u-margin-bottom-0p75rem" role="alert">
           The saved settings could not be loaded, so they cannot be changed yet. {loadErrors[tab]}{' '}
           <button type="button" className="btn sm" onClick={() => loadConfig([tab])}>Try again</button>
         </div>

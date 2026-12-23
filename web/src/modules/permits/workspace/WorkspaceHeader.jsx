@@ -25,16 +25,15 @@ export default function WorkspaceHeader({
   permit, inspections, isManager, outstandingTags, headingRef, sendReviewOpen, setSendReviewOpen, onBack, onDeleted, showToast,
 }) {
   return (
-    <div className="between" style={{ marginBottom: '.75rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', flexWrap: 'wrap' }}>
+    <div className="between u-margin-bottom-0p75rem">
+      <div className="u-display-flex u-align-items-center u-gap-0p65rem u-flex-wrap-wrap">
         <button type="button" className="btn sm" onClick={onBack}><span aria-hidden="true">←</span> Back to Permits</button>
-        <h1 ref={headingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.5em' }}>{permit.permit_number} — {permit.permit_type_name}: {permit.permit_use_name}{permit.property_address ? ` at ${permit.property_address}` : ''}</h1>
+        <h1 ref={headingRef} tabIndex={-1} className="u-margin-0 u-font-size-1p5em">{permit.permit_number} — {permit.permit_type_name}: {permit.permit_use_name}{permit.property_address ? ` at ${permit.property_address}` : ''}</h1>
         <StatusBadge status={permit.status} />
         {outstandingTags.map((t) => (
           <span
             key={t.id}
-            className="badge"
-            style={{ background: '#dbeafe', color: '#1e40af', fontWeight: 600 }}
+            className="badge u-background-blue-100 u-color-blue-800 u-font-weight-600"
             title={t.stepName}
           >
             {t.label}

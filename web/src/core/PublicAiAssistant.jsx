@@ -104,8 +104,8 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
   if (!status.enabled || !status.configured) {
     return embedded ? (
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Ask City Hall</h2>
-        <p className="muted" style={{ marginBottom: 0 }}>
+        <h2 className="u-margin-top-0">Ask City Hall</h2>
+        <p className="muted u-margin-bottom-0">
           Ask City Hall is not currently enabled on this portal.
         </p>
       </div>
@@ -232,29 +232,16 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
   if (!open && !embedded) {
     return (
       <div
-        style={{
-          position: 'fixed',
-          right: '1.25rem',
-          bottom: '1.25rem',
-          zIndex: 950,
-        }}
+        className="u-position-fixed u-right-1p25rem u-bottom-1p25rem u-z-index-950"
       >
         <button
           ref={launcherBtnRef}
           type="button"
-          className="btn primary ai-launcher"
+          className="btn primary ai-launcher u-display-inline-flex u-align-items-center u-gap-0p45rem u-border-radius-999px u-padding-0p6rem-1p05rem u-font-weight-600"
           onClick={() => setOpen(true)}
           aria-haspopup="dialog"
           aria-expanded={open}
           data-testid="public-ai-launcher"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '.45rem',
-            borderRadius: '999px',
-            padding: '.6rem 1.05rem',
-            fontWeight: 600,
-          }}
         >
           <SparkleIcon size={16} />
           <span>Ask City Hall</span>
@@ -276,8 +263,8 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         minHeight: '420px',
         display: 'flex',
         flexDirection: 'column',
-        background: '#ffffff',
-        border: '1px solid #cbd5e1',
+        background: 'var(--c-white)',
+        border: '1px solid var(--c-slate-300)',
         borderRadius: '12px',
         boxShadow: '0 4px 16px rgba(15, 23, 42, 0.08)',
         overflow: 'hidden',
@@ -290,32 +277,24 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         zIndex: 950,
         display: 'flex',
         flexDirection: 'column',
-        background: '#ffffff',
-        border: '1px solid #cbd5e1',
+        background: 'var(--c-white)',
+        border: '1px solid var(--c-slate-300)',
         borderRadius: '12px',
         boxShadow: '0 14px 36px rgba(15, 23, 42, 0.22)',
         overflow: 'hidden',
       }}
     >
       <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '.5rem',
-          padding: '.65rem .85rem',
-          background: 'var(--cd-primary, #0f2942)',
-          color: '#ffffff',
-        }}
+        className="u-display-flex u-align-items-center u-justify-content-space-between u-gap-0p5rem u-padding-0p65rem-0p85rem u-background-primary u-color-white"
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', minWidth: 0 }}>
+        <div className="u-display-flex u-align-items-center u-gap-0p5rem u-min-width-0">
           <SparkleIcon size={17} />
-          <div style={{ minWidth: 0 }}>
-            <strong style={{ fontSize: '.92rem', display: 'block', lineHeight: 1.2 }}>Ask City Hall</strong>
-            <span style={{ fontSize: '.74rem', opacity: 0.85 }}>Public records &amp; municipal code</span>
+          <div className="u-min-width-0">
+            <strong className="u-font-size-0p92rem u-display-block u-line-height-1p2">Ask City Hall</strong>
+            <span className="u-font-size-0p74rem u-opacity-0p85">Public records &amp; municipal code</span>
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.25rem' }}>
+        <div className="u-display-flex u-align-items-center u-gap-0p25rem">
           {messages.length > 0 && (
             <button
               type="button"
@@ -326,17 +305,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
                 inputRef.current?.focus();
               }}
               title="Clear conversation"
-              style={{
-                background: 'rgba(255,255,255,0.14)',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '6px',
-                padding: '.25rem .5rem',
-                minWidth: '24px',
-                minHeight: '24px',
-                fontSize: '.75rem',
-                cursor: 'pointer',
-              }}
+              className="u-background-rgba-255-255-255-0p14 u-color-white u-border-none u-border-radius-6px u-padding-0p25rem-0p5rem u-min-width-24px u-min-height-24px u-font-size-0p75rem u-cursor-pointer"
             >
               Clear
             </button>
@@ -347,18 +316,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
               onClick={() => setOpen(false)}
               title="Close assistant"
               aria-label="Close assistant"
-              style={{
-                background: 'rgba(255,255,255,0.14)',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '6px',
-                padding: '.25rem .55rem',
-                minWidth: '24px',
-                minHeight: '24px',
-                fontSize: '.85rem',
-                lineHeight: 1,
-                cursor: 'pointer',
-              }}
+              className="u-background-rgba-255-255-255-0p14 u-color-white u-border-none u-border-radius-6px u-padding-0p25rem-0p55rem u-min-width-24px u-min-height-24px u-font-size-0p85rem u-line-height-1 u-cursor-pointer"
             >
               &times;
             </button>
@@ -367,50 +325,25 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
       </div>
 
       <div
-        style={{
-          flex: 1,
-          overflowY: 'auto',
-          background: '#f8fafc',
-          padding: '.85rem',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '.6rem',
-        }}
+        className="u-flex-1 u-overflow-y-auto u-background-slate-50 u-padding-0p85rem u-display-flex u-flex-direction-column u-gap-0p6rem"
       >
         {messages.length === 0 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '.65rem' }}>
+          <div className="u-display-flex u-flex-direction-column u-gap-0p65rem">
             <div
-              style={{
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
-                borderRadius: '10px',
-                padding: '.65rem .75rem',
-                fontSize: '.82rem',
-                color: '#475569',
-                lineHeight: 1.45,
-              }}
+              className="u-background-white u-border-1px-solid-slate-200 u-border-radius-10px u-padding-0p65rem-0p75rem u-font-size-0p82rem u-color-slate-600 u-line-height-1p45"
             >
               Ask about published municipal code, upcoming public meetings, city notices, calendar events, forms, or staff directory info.
             </div>
-            <div style={{ fontSize: '.72rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em', color: '#475569' }}>
+            <div className="u-font-size-0p72rem u-font-weight-600 u-text-transform-uppercase u-letter-spacing-0p04em u-color-slate-600">
               Try asking
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem' }}>
+            <div className="u-display-flex u-flex-direction-column u-gap-0p4rem">
               {STARTER_PROMPTS.map((q) => (
                 <button
                   key={q}
                   type="button"
                   onClick={() => sendPrompt(q)}
-                  style={{
-                    textAlign: 'left',
-                    background: '#ffffff',
-                    border: '1px solid #64748b',
-                    borderRadius: '8px',
-                    padding: '.5rem .7rem',
-                    fontSize: '.82rem',
-                    color: '#1e293b',
-                    cursor: 'pointer',
-                  }}
+                  className="u-text-align-left u-background-white u-border-1px-solid-slate-500 u-border-radius-8px u-padding-0p5rem-0p7rem u-font-size-0p82rem u-color-slate-800 u-cursor-pointer"
                 >
                   {q}
                 </button>
@@ -421,10 +354,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
           messages.map((m, idx) => (
             <div
               key={idx}
-              style={{
-                display: 'flex',
-                justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start',
-              }}
+              className="u-display-flex" style={{ justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start' }}
             >
               <div
                 style={{
@@ -434,14 +364,14 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
                   fontSize: '.83rem',
                   lineHeight: 1.45,
                   ...(m.role === 'user'
-                    ? { background: 'var(--cd-primary, #0f2942)', color: '#ffffff', whiteSpace: 'pre-wrap' }
-                    : { background: '#ffffff', border: '1px solid #e2e8f0', color: '#0f172a' }),
+                    ? { background: 'var(--cd-primary, #0f2942)', color: 'var(--c-white)', whiteSpace: 'pre-wrap' }
+                    : { background: 'var(--c-white)', border: '1px solid var(--c-slate-200)', color: 'var(--c-slate-900)' }),
                 }}
               >
                 {m.role === 'user' ? (
                   m.text
                 ) : m.streaming && !m.text ? (
-                  <div className="ai-thinking-bubble" style={{ padding: 0, background: 'transparent', border: 'none' }}>
+                  <div className="ai-thinking-bubble u-padding-0 u-background-transparent u-border-none">
                     <span className="ai-thinking-dots" aria-hidden="true">
                       <span />
                       <span />
@@ -450,7 +380,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
                     <span>{m.statusText || 'Searching public records…'}</span>
                   </div>
                 ) : (
-                  <Suspense fallback={<span style={{ whiteSpace: 'pre-wrap' }}>{m.text}</span>}>
+                  <Suspense fallback={<span className="u-white-space-pre-wrap">{m.text}</span>}>
                     <MarkdownMessage text={m.text} />
                   </Suspense>
                 )}
@@ -461,14 +391,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         {error && (
           <div
             role="alert"
-            style={{
-              background: '#fef2f2',
-              border: '1px solid #fecaca',
-              borderRadius: '8px',
-              padding: '.5rem .75rem',
-              fontSize: '.8rem',
-              color: '#b91c1c',
-            }}
+            className="u-background-red-50 u-border-1px-solid-red-200 u-border-radius-8px u-padding-0p5rem-0p75rem u-font-size-0p8rem u-color-red-700"
           >
             {error}
           </div>
@@ -481,14 +404,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
           e.preventDefault();
           sendPrompt();
         }}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '.45rem',
-          borderTop: '1px solid #e2e8f0',
-          background: '#ffffff',
-          padding: '.6rem .75rem',
-        }}
+        className="u-display-flex u-align-items-center u-gap-0p45rem u-border-top-1px-solid-slate-200 u-background-white u-padding-0p6rem-0p75rem"
       >
         <input
           ref={inputRef}
@@ -505,7 +421,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
             padding: '.45rem .65rem',
             fontSize: '.84rem',
             borderRadius: '8px',
-            border: '1px solid #64748b',
+            border: '1px solid var(--c-slate-500)',
           }}
         />
         <BusyButton
@@ -519,14 +435,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         </BusyButton>
       </form>
       <div
-        style={{
-          padding: '.35rem .75rem .5rem',
-          background: '#f8fafc',
-          borderTop: '1px solid #f1f5f9',
-          fontSize: '.74rem',
-          color: '#475569',
-          lineHeight: 1.35,
-        }}
+        className="u-padding-0p35rem-0p75rem-0p5rem u-background-slate-50 u-border-top-1px-solid-slate-100 u-font-size-0p74rem u-color-slate-600 u-line-height-1p35"
       >
         Responses are AI-generated from published city records for convenience only. Verify official rules, fees, and deadlines in the City Code or with City Hall.
       </div>

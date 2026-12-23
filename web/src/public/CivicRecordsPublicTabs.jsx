@@ -93,12 +93,12 @@ function PermitLookupCard() {
 
   return (
     <div className="card" id="permit-status">
-      <h2 style={{ marginTop: 0 }}>Check Permit Status</h2>
-      <p className="muted" style={{ marginTop: 0, fontSize: '.88rem' }}>
+      <h2 className="u-margin-top-0">Check Permit Status</h2>
+      <p className="muted u-margin-top-0 u-font-size-0p88rem">
         Look up public permit status by Permit # (e.g. <code>PRM-2026-0001</code>) or street address.
       </p>
-      <form onSubmit={searchPermits} className="row" style={{ alignItems: 'flex-end', marginBottom: '.75rem' }}>
-        <div className="field" style={{ flex: 2, minWidth: 'min(100%, 220px)' }}>
+      <form onSubmit={searchPermits} className="row u-align-items-flex-end u-margin-bottom-0p75rem">
+        <div className="field u-flex-2 u-min-width-min-100pct-220px">
           <label htmlFor="permit-lookup-q">Permit # or Property Address</label>
           <input
             id="permit-lookup-q"
@@ -115,14 +115,14 @@ function PermitLookupCard() {
         </BusyButton>
       </form>
       <div role="status">
-        {hint && <div id="permit-lookup-hint" className="error-msg" style={{ marginBottom: '.65rem' }}>{hint}</div>}
+        {hint && <div id="permit-lookup-hint" className="error-msg u-margin-bottom-0p65rem">{hint}</div>}
       </div>
       <div role="status" aria-live="polite">
       {Array.isArray(rows) && (
         rows.length === 0 ? (
           <EmptyState>No matching permits found.</EmptyState>
         ) : (
-          <div role="region" tabIndex={0} aria-label="Check Permit Status" style={{ overflowX: 'auto' }}>
+          <div role="region" tabIndex={0} aria-label="Check Permit Status" className="u-overflow-x-auto">
           <DataTable aria-label="Check Permit Status">
             <thead>
               <tr><th scope="col">Permit #</th><th scope="col">Type / Use</th><th scope="col">Property Address</th><th scope="col">Status</th></tr>
@@ -182,25 +182,25 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div className="u-display-flex u-flex-direction-column u-gap-1rem">
       {(s.general_instructions || s.required_documents_note || s.fee_schedule_url || s.payment_instructions || s.payment_url) && (
         <div className="card">
           {s.general_instructions && (
             <>
-              <h2 style={{ marginTop: 0 }}>General Instructions</h2>
-              <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', margin: '0 0 1rem', lineHeight: 1.5 }}>{s.general_instructions}</pre>
+              <h2 className="u-margin-top-0">General Instructions</h2>
+              <pre className="u-white-space-pre-wrap u-font-family-inherit u-margin-0-0-1rem u-line-height-1p5">{s.general_instructions}</pre>
             </>
           )}
           {s.required_documents_note && (
             <>
               <h3>Required Documents</h3>
-              <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', margin: '0 0 1rem', lineHeight: 1.5 }}>{s.required_documents_note}</pre>
+              <pre className="u-white-space-pre-wrap u-font-family-inherit u-margin-0-0-1rem u-line-height-1p5">{s.required_documents_note}</pre>
             </>
           )}
           {(s.fee_schedule_url || s.payment_instructions || s.payment_url) && (
             <div>
               <h3>Permit Payment &amp; Fee Schedule</h3>
-              {s.payment_instructions && <p className="muted" style={{ marginTop: 0 }}>{s.payment_instructions}</p>}
+              {s.payment_instructions && <p className="muted u-margin-top-0">{s.payment_instructions}</p>}
               <div className="actions">
                 {isExternalHttpUrl(s.payment_url) && (
                   <a className="btn sm primary" href={safeHttpUrl(s.payment_url)} target="_blank" rel="noreferrer">Online Payment<span className="sr-only"> (opens in new tab)</span></a>
@@ -217,16 +217,16 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
       <PermitLookupCard />
 
       <div className="card">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', marginBottom: '1rem' }}>
+        <div className="u-display-flex u-align-items-center u-gap-0p75rem u-margin-bottom-1rem">
           <ServiceIcon id="permits" size={20} badge />
-          <h2 style={{ margin: 0 }}>Search Permits &amp; Apply Online</h2>
+          <h2 className="u-margin-0">Search Permits &amp; Apply Online</h2>
         </div>
-        <div className="row" style={{ marginBottom: '1rem', alignItems: 'flex-end' }}>
-          <div className="field" style={{ flex: 2, minWidth: 220 }}>
+        <div className="row u-margin-bottom-1rem u-align-items-flex-end">
+          <div className="field u-flex-2 u-min-width-220px">
             <label htmlFor="pub-permit-search">Search Permit Type or Use</label>
             <input id="pub-permit-search" placeholder="e.g. Fence, Deck, Plumbing, Sign…" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 180 }}>
+          <div className="field u-flex-1 u-min-width-180px">
             <label htmlFor="pub-permit-type">Permit Category</label>
             <select id="pub-permit-type" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
               <option value="">All Categories</option>
@@ -236,7 +236,7 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
         </div>
         {catalogRes.error && <LoadError message={catalogRes.error} onRetry={catalogRes.reload} />}
         {catalogRes.data && (
-        <p className="muted" role="status" aria-live="polite" style={{ margin: '0 0 .75rem', fontSize: '.84rem' }}>
+        <p className="muted u-margin-0-0-0p75rem u-font-size-0p84rem" role="status" aria-live="polite">
           Showing {filteredUses.length} matching permit type{filteredUses.length === 1 ? '' : 's'}
         </p>
         )}
@@ -252,35 +252,26 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
               return (
                 <article
                   key={u.id}
-                  style={{
-                    border: '1px solid var(--cd-border-interactive, #64748b)',
-                    borderRadius: 16,
-                    padding: '1.15rem 1.25rem',
-                    background: '#fff',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    gap: '.75rem',
-                  }}
+                  className="u-border-1px-solid-border-interactive u-border-radius-16px u-padding-1p15rem-1p25rem u-background-white u-display-flex u-flex-direction-column u-justify-content-space-between u-gap-0p75rem"
                 >
                   <div>
                     {t?.name && (
-                      <span className="badge neutral" style={{ marginBottom: '.4rem', display: 'inline-block' }}>
+                      <span className="badge neutral u-margin-bottom-0p4rem u-display-inline-block">
                         {t.name}
                       </span>
                     )}
-                    <h3 style={{ margin: '0 0 .3rem', fontSize: '1.02rem' }}>{u.name}</h3>
+                    <h3 className="u-margin-0-0-0p3rem u-font-size-1p02rem">{u.name}</h3>
                     {u.description && (
-                      <p className="muted" style={{ margin: '0 0 .5rem', fontSize: '.88rem', lineHeight: 1.45 }}>
+                      <p className="muted u-margin-0-0-0p5rem u-font-size-0p88rem u-line-height-1p45">
                         {u.description}
                       </p>
                     )}
-                    <p style={{ margin: 0, fontSize: '.88rem' }}>
+                    <p className="u-margin-0 u-font-size-0p88rem">
                       <strong>Bring:</strong> {reqDocs.length ? reqDocs.join(', ') : 'Application form only'}
                     </p>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.5rem', flexWrap: 'wrap', paddingTop: '.55rem', borderTop: '1px solid #f1f5f9' }}>
-                    <span style={{ fontSize: '.86rem', fontWeight: 600, color: '#1e293b' }}>
+                  <div className="u-display-flex u-align-items-center u-justify-content-space-between u-gap-0p5rem u-flex-wrap-wrap u-padding-top-0p55rem u-border-top-1px-solid-slate-100">
+                    <span className="u-font-size-0p86rem u-font-weight-600 u-color-slate-800">
                       {u.fee_amount || 'Fee assessed on review'}
                     </span>
                     <button
@@ -376,19 +367,19 @@ export function RecordsPublicTab({ me = null, features = {} }) {
 
   return (
     <div className="card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: '1rem' }}>
-        <p className="muted" style={{ margin: 0 }}>Publicly published municipal contracts, resolutions, ordinances, and agreements.{' '}
+      <div className="u-display-flex u-justify-content-space-between u-align-items-center u-flex-wrap-wrap u-gap-10px u-margin-bottom-1rem">
+        <p className="muted u-margin-0">Publicly published municipal contracts, resolutions, ordinances, and agreements.{' '}
           <a href="/api/pdf/public/archive?format=html">Document archive</a>
         </p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', maxWidth: '100%', minWidth: 0, flex: '1 1 280px' }}>
-          <input aria-label="Search public records" placeholder="Search doc #, title, counterparty…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: '1 1 180px', minWidth: 0, maxWidth: '100%' }} />
-          <select aria-label="Filter by Category" value={category} onChange={(e) => setCategory(e.target.value)} style={{ width: 'auto', maxWidth: '100%' }}>
+          <input aria-label="Search public records" placeholder="Search doc #, title, counterparty…" value={q} onChange={(e) => setQ(e.target.value)} className="u-flex-1-1-180px u-min-width-0 u-max-width-100pct" />
+          <select aria-label="Filter by Category" value={category} onChange={(e) => setCategory(e.target.value)} className="u-width-auto u-max-width-100pct">
             <option value="">All Categories</option>
             {['Contract', 'Resolution', 'Ordinance', 'Agreement', 'Easement', 'Policy', 'Other'].map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
-          <select aria-label="Filter by Year" value={year} onChange={(e) => setYear(e.target.value)} style={{ width: 'auto', maxWidth: '100%' }}>
+          <select aria-label="Filter by Year" value={year} onChange={(e) => setYear(e.target.value)} className="u-width-auto u-max-width-100pct">
             <option value="">All Years</option>
             {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
@@ -401,12 +392,11 @@ export function RecordsPublicTab({ me = null, features = {} }) {
       </div>
 
       {features.foia_requests !== false && showFoia && (
-        <div style={{ marginBottom: '1rem', padding: '1rem', border: '1px solid var(--cd-border-interactive, #64748b)', borderRadius: 12, background: '#f8fafc' }}>
-          <h2 style={{ marginTop: 0, fontSize: '1.08rem' }}>Submit or Track a Public Records (FOIA / Data Practices) Request</h2>
-          <p className="muted" style={{ margin: '0 0 .65rem', fontSize: '.82rem' }}>Fields marked with * are required.</p>
+        <div className="u-margin-bottom-1rem u-padding-1rem u-border-1px-solid-border-interactive u-border-radius-12px u-background-slate-50">
+          <h2 className="u-margin-top-0 u-font-size-1p08rem">Submit or Track a Public Records (FOIA / Data Practices) Request</h2>
+          <p className="muted u-margin-0-0-0p65rem u-font-size-0p82rem">Fields marked with * are required.</p>
           <form
-            className="row"
-            style={{ gap: '.6rem', alignItems: 'flex-end', marginBottom: '.75rem' }}
+            className="row u-gap-0p6rem u-align-items-flex-end u-margin-bottom-0p75rem"
             onSubmit={async (e) => {
               e.preventDefault();
               if (foiaSubmitting) return;
@@ -430,37 +420,37 @@ export function RecordsPublicTab({ me = null, features = {} }) {
               }
             }}
           >
-            <div style={{ flex: '1 1 100%' }}>
+            <div className="u-flex-1-1-100pct">
               <FormError
                 error={foiaErr}
                 fields={{ requester_name: 'foia-req-name', requester_email: 'foia-req-email', subject: 'foia-req-subject', description: 'foia-req-details' }}
               />
             </div>
-            <div className="field" style={{ flex: '1 1 160px', minWidth: 0 }}>
+            <div className="field u-flex-1-1-160px u-min-width-0">
               <label htmlFor="foia-req-name">Your Name *</label>
               <input id="foia-req-name" required autoComplete="name" placeholder="Your Name" value={foiaForm.requester_name} onChange={(e) => { const { value } = e.target; setFoiaForm((f) => ({ ...f, requester_name: value })); }} />
             </div>
-            <div className="field" style={{ flex: '1 1 170px', minWidth: 0 }}>
+            <div className="field u-flex-1-1-170px u-min-width-0">
               <label htmlFor="foia-req-email">Email</label>
               <input id="foia-req-email" type="email" autoComplete="email" placeholder="you@example.com" value={foiaForm.requester_email} onChange={(e) => { const { value } = e.target; setFoiaForm((f) => ({ ...f, requester_email: value })); }} />
             </div>
-            <div className="field" style={{ flex: '2 1 200px', minWidth: 0 }}>
+            <div className="field u-flex-2-1-200px u-min-width-0">
               <label htmlFor="foia-req-subject">Records Subject *</label>
               <input id="foia-req-subject" required placeholder="Records Subject" value={foiaForm.subject} onChange={(e) => { const { value } = e.target; setFoiaForm((f) => ({ ...f, subject: value })); }} />
             </div>
-            <div className="field" style={{ flex: '2 1 200px', minWidth: 0 }}>
+            <div className="field u-flex-2-1-200px u-min-width-0">
               <label htmlFor="foia-req-details">Details / Date Range</label>
               <input id="foia-req-details" placeholder="Details / Date Range" value={foiaForm.description} onChange={(e) => { const { value } = e.target; setFoiaForm((f) => ({ ...f, description: value })); }} />
             </div>
             <BusyButton type="submit" className="btn sm primary" busy={foiaSubmitting}>{foiaSubmitting ? 'Submitting…' : 'Submit Request'}</BusyButton>
           </form>
           {foiaResult && (
-            <div role="status" style={{ padding: '.5rem .75rem', background: '#dcfce7', borderRadius: 6, marginBottom: '.65rem', fontSize: '.9rem' }}>
+            <div role="status" className="u-padding-0p5rem-0p75rem u-background-green-100 u-border-radius-6px u-margin-bottom-0p65rem u-font-size-0p9rem">
               Submitted <strong>{foiaResult.request_number}</strong> — Target Response Date: <strong>{formatDateOnly(foiaResult.due_date)}</strong>
             </div>
           )}
-          <div style={{ display: 'flex', gap: '.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <input aria-label="Track public records request number" placeholder="Track Request # (e.g. PRR-2026-0001)" value={foiaLookupNum} onChange={(e) => setFoiaLookupNum(e.target.value)} style={{ width: 'min(100%, 290px)' }} />
+          <div className="u-display-flex u-gap-0p5rem u-align-items-center u-flex-wrap-wrap">
+            <input aria-label="Track public records request number" placeholder="Track Request # (e.g. PRR-2026-0001)" value={foiaLookupNum} onChange={(e) => setFoiaLookupNum(e.target.value)} className="u-width-min-100pct-290px" />
             <button
               type="button"
               className="btn sm"
@@ -478,7 +468,7 @@ export function RecordsPublicTab({ me = null, features = {} }) {
             >
               Check Status
             </button>
-            <span role="status" style={{ fontSize: '.88rem' }}>
+            <span role="status" className="u-font-size-0p88rem">
               {foiaLookupRes && (
                 <>
                 {foiaLookupRes.error ? foiaLookupRes.error : (
@@ -507,40 +497,30 @@ export function RecordsPublicTab({ me = null, features = {} }) {
           {pg.pageItems.map((r) => (
             <article
               key={r.id}
-              style={{
-                border: '1px solid var(--cd-border, #e2e8f0)',
-                borderRadius: 12,
-                padding: '1rem 1.1rem',
-                background: '#fff',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: '.65rem',
-                minWidth: 0,
-              }}
+              className="u-border-1px-solid-border u-border-radius-12px u-padding-1rem-1p1rem u-background-white u-display-flex u-flex-direction-column u-justify-content-space-between u-gap-0p65rem u-min-width-0"
             >
               <div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.35rem', alignItems: 'center', marginBottom: '.4rem' }}>
+                <div className="u-display-flex u-flex-wrap-wrap u-gap-0p35rem u-align-items-center u-margin-bottom-0p4rem">
                   <span className="badge info">{r.category}</span>
-                  {r.doc_number && <span className="muted" style={{ fontSize: '.82rem', fontWeight: 600 }}>{r.doc_number}</span>}
-                  {r.effective_date && <span className="muted" style={{ fontSize: '.8rem' }}>· {formatDateOnly(r.effective_date)}</span>}
+                  {r.doc_number && <span className="muted u-font-size-0p82rem u-font-weight-600">{r.doc_number}</span>}
+                  {r.effective_date && <span className="muted u-font-size-0p8rem">· {formatDateOnly(r.effective_date)}</span>}
                 </div>
-                <h2 style={{ margin: '0 0 .3rem', fontSize: '1.02rem', overflowWrap: 'anywhere' }}>{r.title}</h2>
+                <h2 className="u-margin-0-0-0p3rem u-font-size-1p02rem u-overflow-wrap-anywhere">{r.title}</h2>
                 {r.counterparty && (
-                  <p className="muted" style={{ margin: '0 0 .3rem', fontSize: '.85rem' }}>
+                  <p className="muted u-margin-0-0-0p3rem u-font-size-0p85rem">
                     <strong>Counterparty:</strong> {r.counterparty}
                   </p>
                 )}
                 {r.notes && (
-                  <p className="muted" style={{ margin: 0, fontSize: '.84rem', lineHeight: 1.45 }}>
+                  <p className="muted u-margin-0 u-font-size-0p84rem u-line-height-1p45">
                     {r.notes}
                   </p>
                 )}
               </div>
               {(r.files || []).length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem', paddingTop: '.55rem', borderTop: '1px solid #f1f5f9' }}>
+                <div className="u-display-flex u-flex-direction-column u-gap-0p35rem u-padding-top-0p55rem u-border-top-1px-solid-slate-100">
                   {r.files.map((f) => (
-                    <div key={f.id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.5rem' }}>
+                    <div key={f.id} className="u-display-flex u-flex-wrap-wrap u-align-items-center u-gap-0p5rem">
                       {f.web_page_url && (
                         <a href={f.web_page_url} target="_blank" rel="noreferrer" style={FILE_LINK_STYLE}>
                           {f.filename} (web page)
@@ -559,7 +539,7 @@ export function RecordsPublicTab({ me = null, features = {} }) {
                         <span className="badge neutral">Archived<span className="sr-only"> document: {f.filename}</span></span>
                       )}
                       {!f.web_page_url && updatingIds.has(f.id) && (
-                        <span className="muted" style={{ fontSize: '.82rem' }}>Accessible version being updated</span>
+                        <span className="muted u-font-size-0p82rem">Accessible version being updated</span>
                       )}
                       <RequestAccessibleVersionButton
                         documentTitle={f.filename}
@@ -608,10 +588,10 @@ export function TransparencyPublicTab() {
   const maxPermDays = Math.max(1, ...permList.map((p) => Number(p.avg_turnaround_days || 0)));
 
   return (
-    <div style={{ display: 'grid', gap: '1rem' }}>
-      <div className="card" style={{ marginBottom: 0 }}>
-        <div className="between" style={{ flexWrap: 'wrap', gap: '.65rem', marginBottom: '1rem' }}>
-          <p className="muted" style={{ margin: 0 }}>
+    <div className="u-display-grid u-gap-1rem">
+      <div className="card u-margin-bottom-0">
+        <div className="between u-flex-wrap-wrap u-gap-0p65rem u-margin-bottom-1rem">
+          <p className="muted u-margin-0">
             Anonymized municipal response times, permitting turnaround, and FOIA fulfillment compliance.
           </p>
           <div className="actions">
@@ -624,43 +604,43 @@ export function TransparencyPublicTab() {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '.75rem' }}>
-          <div style={{ padding: '.8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#f8fafc' }}>
-            <div className="muted" style={{ fontSize: '.8rem' }}>311 / Code Avg Resolution</div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--cd-primary)' }}>
+        <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-min-100pct-190px-1fr u-gap-0p75rem">
+          <div className="u-padding-0p8rem u-border-1px-solid-slate-200 u-border-radius-8px u-background-slate-50">
+            <div className="muted u-font-size-0p8rem">311 / Code Avg Resolution</div>
+            <div className="u-font-size-1p5rem u-font-weight-700 u-color-primary">
               {s.complaints_avg_resolution_days != null ? `${s.complaints_avg_resolution_days} days` : '—'}
             </div>
           </div>
-          <div style={{ padding: '.8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#f8fafc' }}>
-            <div className="muted" style={{ fontSize: '.8rem' }}>Permit Avg Turnaround</div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--cd-primary)' }}>
+          <div className="u-padding-0p8rem u-border-1px-solid-slate-200 u-border-radius-8px u-background-slate-50">
+            <div className="muted u-font-size-0p8rem">Permit Avg Turnaround</div>
+            <div className="u-font-size-1p5rem u-font-weight-700 u-color-primary">
               {s.permits_avg_turnaround_days != null ? `${s.permits_avg_turnaround_days} days` : '—'}
             </div>
           </div>
-          <div style={{ padding: '.8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#f8fafc' }}>
-            <div className="muted" style={{ fontSize: '.8rem' }}>FOIA On-Time Compliance</div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--cd-primary)' }}>
+          <div className="u-padding-0p8rem u-border-1px-solid-slate-200 u-border-radius-8px u-background-slate-50">
+            <div className="muted u-font-size-0p8rem">FOIA On-Time Compliance</div>
+            <div className="u-font-size-1p5rem u-font-weight-700 u-color-primary">
               {foia.compliance_rate_pct != null ? `${foia.compliance_rate_pct}%` : '—'}
             </div>
-            <div className="muted" style={{ fontSize: '.78rem' }}>
+            <div className="muted u-font-size-0p78rem">
               {foia.on_time_count || 0} of {foia.fulfilled_count || 0} fulfilled on time
             </div>
           </div>
-          <div style={{ padding: '.8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#f8fafc' }}>
-            <div className="muted" style={{ fontSize: '.8rem' }}>FOIA Avg Fulfillment</div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--cd-primary)' }}>
+          <div className="u-padding-0p8rem u-border-1px-solid-slate-200 u-border-radius-8px u-background-slate-50">
+            <div className="muted u-font-size-0p8rem">FOIA Avg Fulfillment</div>
+            <div className="u-font-size-1p5rem u-font-weight-700 u-color-primary">
               {foia.avg_fulfillment_days != null ? `${foia.avg_fulfillment_days} days` : '—'}
             </div>
           </div>
         </div>
       </div>
 
-      <div className="card" style={{ marginBottom: 0 }}>
-        <h2 style={{ marginTop: 0 }}>311 &amp; Code Response Time by Category</h2>
+      <div className="card u-margin-bottom-0">
+        <h2 className="u-margin-top-0">311 &amp; Code Response Time by Category</h2>
         {!compList.length ? (
           <EmptyState>No resolved 311/code cases recorded yet.</EmptyState>
         ) : (
-          <div role="region" tabIndex={0} aria-label="311 & Code Response Time by Category" style={{ overflowX: 'auto' }}>
+          <div role="region" tabIndex={0} aria-label="311 & Code Response Time by Category" className="u-overflow-x-auto">
           <DataTable aria-label="311 & Code Response Time by Category">
             <thead>
               <tr><th scope="col">Category</th><th scope="col">Total Cases</th><th scope="col">Resolved</th><th scope="col">Avg Resolution Time</th></tr>
@@ -671,13 +651,13 @@ export function TransparencyPublicTab() {
                   <td><strong>{c.category}</strong></td>
                   <td>{c.total_cases}</td>
                   <td>{c.resolved_cases}</td>
-                  <td style={{ minWidth: 180 }}>
+                  <td className="u-min-width-180px">
                     {c.avg_resolution_days != null ? (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
-                        <div style={{ flex: 1, height: 8, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden' }}>
-                          <div style={{ width: `${Math.min(100, (c.avg_resolution_days / maxCompDays) * 100)}%`, height: '100%', background: 'var(--cd-primary)' }} />
+                      <div className="u-display-flex u-align-items-center u-gap-0p5rem">
+                        <div className="u-flex-1 u-height-8px u-background-slate-200 u-border-radius-4px u-overflow-hidden">
+                          <div className="u-height-100pct u-background-primary-2" style={{ width: `${Math.min(100, (c.avg_resolution_days / maxCompDays) * 100)}%` }} />
                         </div>
-                        <span style={{ fontSize: '.85rem', fontWeight: 600 }}>{c.avg_resolution_days}d</span>
+                        <span className="u-font-size-0p85rem u-font-weight-600">{c.avg_resolution_days}d</span>
                       </div>
                     ) : '—'}
                   </td>
@@ -689,12 +669,12 @@ export function TransparencyPublicTab() {
         )}
       </div>
 
-      <div className="card" style={{ marginBottom: 0 }}>
-        <h2 style={{ marginTop: 0 }}>Permit Turnaround Times by Type</h2>
+      <div className="card u-margin-bottom-0">
+        <h2 className="u-margin-top-0">Permit Turnaround Times by Type</h2>
         {!permList.length ? (
           <EmptyState>No permit applications recorded yet.</EmptyState>
         ) : (
-          <div role="region" tabIndex={0} aria-label="Permit Turnaround Times by Type" style={{ overflowX: 'auto' }}>
+          <div role="region" tabIndex={0} aria-label="Permit Turnaround Times by Type" className="u-overflow-x-auto">
           <DataTable aria-label="Permit Turnaround Times by Type">
             <thead>
               <tr><th scope="col">Permit Type</th><th scope="col">Applications</th><th scope="col">Approved / Issued</th><th scope="col">Avg Turnaround</th></tr>
@@ -705,13 +685,13 @@ export function TransparencyPublicTab() {
                   <td><strong>{p.permit_type}</strong></td>
                   <td>{p.total_applications}</td>
                   <td>{p.issued_count}</td>
-                  <td style={{ minWidth: 180 }}>
+                  <td className="u-min-width-180px">
                     {p.avg_turnaround_days != null ? (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
-                        <div style={{ flex: 1, height: 8, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden' }}>
-                          <div style={{ width: `${Math.min(100, (p.avg_turnaround_days / maxPermDays) * 100)}%`, height: '100%', background: 'var(--cd-primary)' }} />
+                      <div className="u-display-flex u-align-items-center u-gap-0p5rem">
+                        <div className="u-flex-1 u-height-8px u-background-slate-200 u-border-radius-4px u-overflow-hidden">
+                          <div className="u-height-100pct u-background-primary-2" style={{ width: `${Math.min(100, (p.avg_turnaround_days / maxPermDays) * 100)}%` }} />
                         </div>
-                        <span style={{ fontSize: '.85rem', fontWeight: 600 }}>{p.avg_turnaround_days}d</span>
+                        <span className="u-font-size-0p85rem u-font-weight-600">{p.avg_turnaround_days}d</span>
                       </div>
                     ) : '—'}
                   </td>
@@ -723,12 +703,12 @@ export function TransparencyPublicTab() {
         )}
       </div>
 
-      <div className="card" style={{ marginBottom: 0 }}>
-        <h2 style={{ marginTop: 0 }}>FOIA Fulfillment Compliance by Department</h2>
+      <div className="card u-margin-bottom-0">
+        <h2 className="u-margin-top-0">FOIA Fulfillment Compliance by Department</h2>
         {!foiaList.length ? (
           <EmptyState>No FOIA requests recorded yet.</EmptyState>
         ) : (
-          <div role="region" tabIndex={0} aria-label="FOIA Fulfillment Compliance by Department" style={{ overflowX: 'auto' }}>
+          <div role="region" tabIndex={0} aria-label="FOIA Fulfillment Compliance by Department" className="u-overflow-x-auto">
           <DataTable aria-label="FOIA Fulfillment Compliance by Department">
             <thead>
               <tr><th scope="col">Department</th><th scope="col">Total Requests</th><th scope="col">Fulfilled</th><th scope="col">On-Time Rate</th><th scope="col">Avg Days</th></tr>

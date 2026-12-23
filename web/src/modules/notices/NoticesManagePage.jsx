@@ -289,8 +289,8 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
 
   return (
     <section id="section-notices-manage">
-      <div className="between" style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>News, Notices, Bids &amp; Jobs</h1>
+      <div className="between u-margin-bottom-1rem">
+        <h1 className="u-margin-0">News, Notices, Bids &amp; Jobs</h1>
         <a href="/notices" target="_blank" rel="noreferrer" className="btn sm">View Public Notices<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
@@ -317,8 +317,8 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
       <div className="card">
         <h2 ref={editHeadingRef} tabIndex={-1}>{editingId ? 'Edit Post' : 'Create News, Notice, Bid, or Job Posting'}</h2>
         <form onSubmit={handleSubmit}>
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 2, minWidth: 220 }}>
+          <div className="row u-margin-bottom-0p75rem">
+            <div className="field u-flex-2 u-min-width-220px">
               <label htmlFor="notice-title">Title (required)</label>
               <input
                 id="notice-title"
@@ -328,7 +328,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                 onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, title: value })); }}
               />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="field u-flex-1 u-min-width-160px">
               <label htmlFor="notice-cat">Category</label>
               <select
                 id="notice-cat"
@@ -340,7 +340,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                 ))}
               </select>
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="field u-flex-1 u-min-width-160px">
               <label htmlFor="notice-dept">Department (optional)</label>
               <input
                 id="notice-dept"
@@ -351,7 +351,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
             </div>
           </div>
 
-          <div className="field" style={{ marginBottom: '.75rem' }}>
+          <div className="field u-margin-bottom-0p75rem">
             <label htmlFor="notice-summary">Short Summary (shown on list cards)</label>
             <input
               id="notice-summary"
@@ -361,7 +361,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
             />
           </div>
 
-          <div className="field" style={{ marginBottom: '.75rem' }}>
+          <div className="field u-margin-bottom-0p75rem">
             <label htmlFor="notice-body">Full Details</label>
             <textarea
               id="notice-body"
@@ -371,12 +371,12 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
               onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, body: value })); }}
             />
             {getLinkTextWarnings(form.body).map((w) => (
-              <div key={w} className="muted" role="status" style={{ color: '#92400e', fontSize: '.82rem', marginTop: '.25rem' }}>{w}</div>
+              <div key={w} className="muted u-color-amber-800 u-font-size-0p82rem u-margin-top-0p25rem" role="status">{w}</div>
             ))}
           </div>
 
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 1, minWidth: 180 }}>
+          <div className="row u-margin-bottom-0p75rem">
+            <div className="field u-flex-1 u-min-width-180px">
               <label htmlFor="notice-contact">Contact / How to Apply or Submit</label>
               <input
                 id="notice-contact"
@@ -385,7 +385,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                 onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, contact_info: value })); }}
               />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 200 }}>
+            <div className="field u-flex-1 u-min-width-200px">
               <label htmlFor="notice-url">Attachment / PDF (URL or Upload)</label>
               <input
                 id="notice-url"
@@ -398,17 +398,17 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                 type="file"
                 aria-label="Upload notice attachment"
                 accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
-                style={{ marginTop: 4, fontSize: '.8rem' }}
+                className="u-margin-top-4px u-font-size-0p8rem"
                 onChange={handleFileChosen}
               />
               {pdfWarn && (
-                <div className="muted" role="alert" style={{ color: '#92400e', fontSize: '.8rem', marginTop: 4 }}>
+                <div className="muted u-color-amber-800 u-font-size-0p8rem u-margin-top-4px" role="alert">
                   {pdfWarn}
                 </div>
               )}
             </div>
             {(hasPicture || form.attachment_alt) && (
-              <div className="field" style={{ flexBasis: '100%' }}>
+              <div className="field u-flex-basis-100pct">
                 <label htmlFor="notice-alt">Image description{needsDescription ? ' (required)' : ''}</label>
                 <input
                   id="notice-alt"
@@ -420,7 +420,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                 />
               </div>
             )}
-            <div className="field" style={{ minWidth: 150 }}>
+            <div className="field u-min-width-150px">
               <label htmlFor="notice-deadline">Deadline Date (Bids/Jobs)</label>
               <input
                 id="notice-deadline"
@@ -429,7 +429,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                 onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, deadline_at: value })); }}
               />
             </div>
-            <div className="field" style={{ minWidth: 150 }}>
+            <div className="field u-min-width-150px">
               <label htmlFor="notice-expires">Auto-Hide After Date</label>
               <input
                 id="notice-expires"
@@ -440,20 +440,20 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+          <div className="u-display-flex u-gap-1p25rem u-flex-wrap-wrap u-margin-bottom-0p85rem">
+            <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-cursor-pointer u-font-size-0p9rem">
               <input
                 type="checkbox"
-                style={{ width: 'auto', flexShrink: 0 }}
+                className="u-width-auto u-flex-shrink-0"
                 checked={form.is_published}
                 onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, is_published: checked })); }}
               />
               <span>Published on Public Portal</span>
             </label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+            <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-cursor-pointer u-font-size-0p9rem">
               <input
                 type="checkbox"
-                style={{ width: 'auto', flexShrink: 0 }}
+                className="u-width-auto u-flex-shrink-0"
                 checked={form.is_pinned}
                 onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, is_pinned: checked })); }}
               />
@@ -483,10 +483,10 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
       {tab === 'list' && (
       <>
       <div className="card">
-        <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
-          <h2 style={{ margin: 0 }}>All Posts ({items.length}{list.hasMore ? '+' : ''})</h2>
-          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-            <select aria-label="Filter notices by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
+        <div className="between u-margin-bottom-0p85rem u-flex-wrap-wrap u-gap-0p5rem">
+          <h2 className="u-margin-0">All Posts ({items.length}{list.hasMore ? '+' : ''})</h2>
+          <div className="u-display-flex u-gap-0p5rem u-flex-wrap-wrap">
+            <select aria-label="Filter notices by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="u-width-auto">
               <option value="">All Categories</option>
               {categories.map((c) => (
                 <option key={c.value} value={c.value}>{c.label}</option>
@@ -496,7 +496,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
               placeholder="Search posts…"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              style={{ minWidth: 200 }}
+              className="u-min-width-200px"
             />
           </div>
         </div>
@@ -508,7 +508,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
           <EmptyState>No posts yet. Create your first news item, public notice, bid/RFP, or job posting above.</EmptyState>
         ) : (
           <>
-          <div role="region" tabIndex={0} aria-label="All Posts" style={{ overflowX: 'auto' }}>
+          <div role="region" tabIndex={0} aria-label="All Posts" className="u-overflow-x-auto">
           <DataTable aria-label="All Posts">
             <thead>
               <tr>
@@ -516,7 +516,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                 <th scope="col">Category</th>
                 <th scope="col">Deadline / Expires</th>
                 <th scope="col">Status</th>
-                <th scope="col" style={{ width: 200 }}>Actions</th>
+                <th scope="col" className="u-width-200px">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -524,11 +524,11 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                 <tr key={n.id}>
                   <td>
                     <strong>{n.title}</strong>
-                    {n.is_pinned && <span className="badge" style={{ marginLeft: '.4rem', background: '#fef3c7', color: '#92400e' }}>Pinned</span>}
-                    {n.summary && <div className="muted" style={{ fontSize: '.82rem' }}>{n.summary}</div>}
+                    {n.is_pinned && <span className="badge u-margin-left-0p4rem u-background-amber-100 u-color-amber-800">Pinned</span>}
+                    {n.summary && <div className="muted u-font-size-0p82rem">{n.summary}</div>}
                   </td>
                   <td><span className="badge neutral">{CATEGORY_LABELS[n.category] || n.category}</span></td>
-                  <td className="muted" style={{ fontSize: '.82rem' }}>
+                  <td className="muted u-font-size-0p82rem">
                     {n.deadline_at ? `Due: ${formatDateOnly(n.deadline_at)}` : '—'}
                     {n.expires_at ? ` · Hides: ${formatDateOnly(n.expires_at)}` : ''}
                     <div>Posted {formatDate(n.publish_at)}</div>
@@ -608,8 +608,8 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
 
       {respPanel && (
         <div className="card">
-          <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
-            <h2 ref={responsesHeadingRef} tabIndex={-1} style={{ margin: 0 }}>
+          <div className="between u-margin-bottom-0p65rem u-flex-wrap-wrap u-gap-0p5rem">
+            <h2 ref={responsesHeadingRef} tabIndex={-1} className="u-margin-0">
               {respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'} — {respPanel.notice.title} ({respPanel.items.length})
             </h2>
             <div className="actions">
@@ -631,7 +631,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
           {!respPanel.items.length ? (
             <EmptyState>No responses submitted yet.</EmptyState>
           ) : (
-            <div role="region" tabIndex={0} aria-label={respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'} style={{ overflowX: 'auto' }}>
+            <div role="region" tabIndex={0} aria-label={respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'} className="u-overflow-x-auto">
             <DataTable aria-label={respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'}>
               <thead>
                 <tr><th scope="col">Name</th><th scope="col">Contact</th><th scope="col">Organization</th><th scope="col">Note</th><th scope="col">Submitted</th></tr>

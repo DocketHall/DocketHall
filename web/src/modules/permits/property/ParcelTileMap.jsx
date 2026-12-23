@@ -46,15 +46,15 @@ export default function ParcelTileMap({ centerLat, centerLon, zoom, onZoomChange
   }
 
   return (
-    <div style={{ position: 'relative', width: '100%', height, overflow: 'hidden', borderRadius: 8, border: '1px solid #cbd5e1', background: '#e2e8f0' }}>
-      <div style={{ position: 'relative', width, height, margin: '0 auto' }}>
+    <div style={{ position: 'relative', width: '100%', height, overflow: 'hidden', borderRadius: 8, border: '1px solid var(--c-slate-300)', background: 'var(--c-slate-200)' }}>
+      <div className="u-position-relative u-margin-0-auto" style={{ width, height }}>
         {tiles.map((t) => (
           <img
             key={t.key}
             src={t.src}
             alt=""
             draggable={false}
-            style={{ position: 'absolute', left: t.left, top: t.top, width: TILE_SIZE, height: TILE_SIZE, userSelect: 'none', pointerEvents: 'none' }}
+            className="u-position-absolute u-user-select-none u-pointer-events-none" style={{ left: t.left, top: t.top, width: TILE_SIZE, height: TILE_SIZE }}
           />
         ))}
         {pins.map((p) => {
@@ -78,12 +78,12 @@ export default function ParcelTileMap({ centerLat, centerLon, zoom, onZoomChange
                 height: isSel ? 28 : 24,
                 borderRadius: '50%',
                 background: p.color,
-                border: isSel ? '3px solid #0f172a' : '2px solid #fff',
+                border: isSel ? '3px solid var(--c-slate-900)' : '2px solid var(--c-white)',
                 boxShadow: '0 2px 6px rgba(15,23,42,.38)',
                 cursor: 'pointer',
                 padding: 0,
                 zIndex: isSel ? 10 : 5,
-                color: '#fff',
+                color: 'var(--c-white)',
                 fontSize: '.8rem',
                 fontWeight: 700,
                 lineHeight: 1,
@@ -95,11 +95,11 @@ export default function ParcelTileMap({ centerLat, centerLon, zoom, onZoomChange
           );
         })}
       </div>
-      <div style={{ position: 'absolute', top: 10, right: 10, display: 'grid', gap: 4, zIndex: 20 }}>
-        <button type="button" className="btn sm" style={{ background: '#fff', minWidth: 28, padding: '2px 8px' }} onClick={() => onZoomChange(Math.min(18, zoom + 1))} aria-label="Zoom in">+</button>
-        <button type="button" className="btn sm" style={{ background: '#fff', minWidth: 28, padding: '2px 8px' }} onClick={() => onZoomChange(Math.max(11, zoom - 1))} aria-label="Zoom out">&minus;</button>
+      <div className="u-position-absolute u-top-10px u-right-10px u-display-grid u-gap-4px u-z-index-20">
+        <button type="button" className="btn sm u-background-white u-min-width-28px u-padding-2px-8px" onClick={() => onZoomChange(Math.min(18, zoom + 1))} aria-label="Zoom in">+</button>
+        <button type="button" className="btn sm u-background-white u-min-width-28px u-padding-2px-8px" onClick={() => onZoomChange(Math.max(11, zoom - 1))} aria-label="Zoom out">&minus;</button>
       </div>
-      <div style={{ position: 'absolute', bottom: 4, right: 8, background: 'rgba(255,255,255,.85)', padding: '1px 6px', borderRadius: 4, fontSize: '.7rem', color: '#334155', zIndex: 20 }}>
+      <div className="u-position-absolute u-bottom-4px u-right-8px u-background-rgba-255-255-255-0p85 u-padding-1px-6px u-border-radius-4px u-font-size-0p7rem u-color-slate-700 u-z-index-20">
         &copy; OpenStreetMap contributors
       </div>
     </div>

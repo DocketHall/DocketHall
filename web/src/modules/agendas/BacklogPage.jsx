@@ -115,12 +115,12 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
 
   return (
     <ModalDialog className="modal-backdrop" ariaLabelledBy="create-todo-dialog-title" onClose={onClose}>
-      <div className="modal-card sm" style={{ maxWidth: 'min(480px, calc(100vw - 1.5rem))' }}>
+      <div className="modal-card sm u-max-width-min-480px-calc-100vw-1p5rem">
       <div className="modal-header">
         <h2 id="create-todo-dialog-title">Create Todo from Item</h2>
         <button type="button" className="btn sm" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
       </div>
-      <p className="muted" style={{ marginTop: 0 }}>
+      <p className="muted u-margin-top-0">
         Create a tracked follow-up todo linked to this agenda item.
       </p>
       <form onSubmit={handleSubmit}>
@@ -128,12 +128,12 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
           <label htmlFor="backlogpage-todo-title">Todo Title (required)</label>
           <input id="backlogpage-todo-title" required value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
-        <div className="row" style={{ marginBottom: '.65rem' }}>
-          <div className="field" style={{ flex: 1, minWidth: '140px' }}>
+        <div className="row u-margin-bottom-0p65rem">
+          <div className="field u-flex-1 u-min-width-140px">
             <label htmlFor="backlogpage-assigned-to-optional">Assigned To (optional)</label>
             <input id="backlogpage-assigned-to-optional" placeholder="e.g. City Clerk" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: '140px' }}>
+          <div className="field u-flex-1 u-min-width-140px">
             <label htmlFor="backlogpage-target-body">Target Body</label>
             <select id="backlogpage-target-body" value={targetBody} onChange={(e) => setTargetBody(e.target.value)}>
               <option value="">Any Body</option>
@@ -141,12 +141,12 @@ export function CreateTodoModal({ context, bodies = [], onClose, onCreated }) {
             </select>
           </div>
         </div>
-        <div className="row" style={{ marginBottom: '.65rem' }}>
-          <div className="field" style={{ flex: 1, minWidth: '140px' }}>
+        <div className="row u-margin-bottom-0p65rem">
+          <div className="field u-flex-1 u-min-width-140px">
             <label htmlFor="backlogpage-due-pop-up-date">Due / Pop-Up Date</label>
             <input id="backlogpage-due-pop-up-date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: '140px' }}>
+          <div className="field u-flex-1 u-min-width-140px">
             <label htmlFor="backlogpage-recurrence">Recurrence</label>
             <select id="backlogpage-recurrence" value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
               <option value="none">One-time</option>
@@ -340,16 +340,16 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
       <div className="card">
         <h2>Add Todo or Backlog Item</h2>
         <form onSubmit={handleCreate}>
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 2, minWidth: '220px' }}>
+          <div className="row u-margin-bottom-0p75rem">
+            <div className="field u-flex-2 u-min-width-220px">
               <label htmlFor="backlog-title">Title (required)</label>
               <input id="backlog-title" required placeholder="e.g. Review Water Rates Ordinance" value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: '150px' }}>
+            <div className="field u-flex-1 u-min-width-150px">
               <label htmlFor="backlog-assigned">Assigned To (optional)</label>
               <input id="backlog-assigned" placeholder="e.g. City Engineer" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: '160px' }}>
+            <div className="field u-flex-1 u-min-width-160px">
               <label htmlFor="backlog-target-body">Target Body</label>
               <select id="backlog-target-body" value={targetBody} onChange={(e) => setTargetBody(e.target.value)}>
                 <option value="">Any Body</option>
@@ -361,8 +361,8 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
               <input id="backlog-target-date" type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
             </div>
           </div>
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ minWidth: '185px' }}>
+          <div className="row u-margin-bottom-0p75rem">
+            <div className="field u-min-width-185px">
               <label htmlFor="backlog-recurrence">Recurrence</label>
               <select id="backlog-recurrence" value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
                 <option value="none">One-time</option>
@@ -381,30 +381,30 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                 </select>
               </div>
             )}
-            <div className="field" style={{ flex: 1, minWidth: '150px' }}>
+            <div className="field u-flex-1 u-min-width-150px">
               <label htmlFor="backlog-section">Suggested Section</label>
               <input id="backlog-section" list="backlog-sections-datalist" placeholder="e.g. New Business" value={section} onChange={(e) => setSection(e.target.value)} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: '150px' }}>
+            <div className="field u-flex-1 u-min-width-150px">
               <label htmlFor="backlog-presenter">Presenter</label>
               <input id="backlog-presenter" placeholder="e.g. Public Works" value={presenter} onChange={(e) => setPresenter(e.target.value)} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: '150px' }}>
+            <div className="field u-flex-1 u-min-width-150px">
               <label htmlFor="backlog-folder">Folder (optional)</label>
               <input id="backlog-folder" list="backlog-folders-datalist" placeholder="e.g. Capital Projects" value={folder} onChange={(e) => setFolder(e.target.value)} />
             </div>
           </div>
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 1, minWidth: '200px' }}>
+          <div className="row u-margin-bottom-0p75rem">
+            <div className="field u-flex-1 u-min-width-200px">
               <label htmlFor="backlog-motion">Recommended Motion</label>
               <input id="backlog-motion" placeholder="e.g. Move to approve..." value={motion} onChange={(e) => setMotion(e.target.value)} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: '180px' }}>
+            <div className="field u-flex-1 u-min-width-180px">
               <label htmlFor="backlog-fiscal">Fiscal Impact</label>
               <input id="backlog-fiscal" placeholder="e.g. $12,000 Water Fund" value={fiscal} onChange={(e) => setFiscal(e.target.value)} />
             </div>
           </div>
-          <div className="field" style={{ marginBottom: '.75rem' }}>
+          <div className="field u-margin-bottom-0p75rem">
             <label htmlFor="backlog-desc">Description / Notes</label>
             <textarea id="backlog-desc" rows={2} placeholder="Details, follow-up notes, or context..." value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
@@ -416,12 +416,12 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
 
       {tab === 'list' && (
       <div className="card">
-        <div className="row" style={{ marginBottom: '1rem', alignItems: 'flex-end' }}>
-          <div className="field" style={{ flex: 1, minWidth: '180px' }}>
+        <div className="row u-margin-bottom-1rem u-align-items-flex-end">
+          <div className="field u-flex-1 u-min-width-180px">
             <label htmlFor="backlog-search">Search</label>
             <input id="backlog-search" type="search" placeholder="Filter todos &amp; backlog…" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
-          <div className="field" style={{ minWidth: '150px' }}>
+          <div className="field u-min-width-150px">
             <label htmlFor="backlog-filter-status">Status</label>
             <select id="backlog-filter-status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="open">Open / Active</option>
@@ -431,14 +431,14 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
               <option value="all">All</option>
             </select>
           </div>
-          <div className="field" style={{ minWidth: '170px' }}>
+          <div className="field u-min-width-170px">
             <label htmlFor="backlog-filter-body">Target Body</label>
             <select id="backlog-filter-body" value={bodyFilter} onChange={(e) => setBodyFilter(e.target.value)}>
               <option value="">All Bodies</option>
               {bodies.map(b => <option key={b} value={b}>{b}</option>)}
             </select>
           </div>
-          <div className="field" style={{ minWidth: '180px' }}>
+          <div className="field u-min-width-180px">
             <label htmlFor="backlog-filter-folder">Folder</label>
             <select id="backlog-filter-folder" value={folderFilter} onChange={(e) => setFolderFilter(e.target.value)}>
               <option value="">All Folders</option>
@@ -454,7 +454,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
         ) : !filteredItems.length ? (
           <EmptyState>No matching todos or backlog items.</EmptyState>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '.75rem' }}>
+          <div className="u-display-flex u-flex-direction-column u-gap-0p75rem">
             {filteredItems.map(it => {
               const isDone = it.todo_status === 'done';
               const isDue = !isDone && ((it.target_date && it.target_date <= today) || it.recurrence === 'every_agenda');
@@ -462,8 +462,8 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
               return (
                 <div
                   key={it.id}
-                  className={`item-card${dragOverId === it.id ? ' file-drag-over' : ''}`}
-                  style={{ opacity: isDone ? 0.72 : 1, marginBottom: 0 }}
+                  className={`item-card${dragOverId === it.id ? ' file-drag-over' : ''} u-margin-bottom-0`}
+                  style={{ opacity: isDone ? 0.72 : 1 }}
                   onDragOver={(e) => {
                     if (Array.from(e.dataTransfer?.types || []).includes('Files')) {
                       e.preventDefault();
@@ -481,7 +481,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                     }
                   }}
                 >
-                  <div className="between" style={{ alignItems: 'flex-start', marginBottom: '.4rem' }}>
+                  <div className="between u-align-items-flex-start u-margin-bottom-0p4rem">
                     <div>
                       <InlineEditable
                         value={it.title}
@@ -493,13 +493,13 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                           await loadAll();
                         }}
                       />
-                      <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', marginTop: '.3rem', alignItems: 'center' }}>
+                      <div className="u-display-flex u-gap-0p4rem u-flex-wrap-wrap u-margin-top-0p3rem u-align-items-center">
                         <span className={`badge ${isDone ? 'active' : (isDue ? 'disabled' : 'draft')}`}>
                           {isDone ? 'Done' : (isDue ? 'Due' : 'Open')}
                         </span>
                         <span className="badge neutral">{recurrenceLabel(it)}</span>
                         {it.target_body && <span className="badge text">{it.target_body}</span>}
-                        <span className="badge" style={{ background: '#f1f5f9', color: '#334155', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <span className="badge u-background-slate-100 u-color-slate-700 u-display-inline-flex u-align-items-center u-gap-4px">
                           <span>Folder:</span>
                           <InlineEditable
                             value={it.folder || ''}
@@ -512,15 +512,14 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                             }}
                           />
                         </span>
-                        {it.target_date && <span className="muted" style={{ fontSize: '.84rem' }}>Due: {formatDateOnly(it.target_date)}</span>}
-                        {it.assigned_to && <span className="muted" style={{ fontSize: '.84rem' }}>Assigned: {it.assigned_to}</span>}
-                        {it.section && <span className="muted" style={{ fontSize: '.84rem' }}>Section: {it.section}</span>}
+                        {it.target_date && <span className="muted u-font-size-0p84rem">Due: {formatDateOnly(it.target_date)}</span>}
+                        {it.assigned_to && <span className="muted u-font-size-0p84rem">Assigned: {it.assigned_to}</span>}
+                        {it.section && <span className="muted u-font-size-0p84rem">Section: {it.section}</span>}
                       </div>
                     </div>
                     <div className="actions">
                       <select
-                        className="btn sm"
-                        style={{ width: 'auto' }}
+                        className="btn sm u-width-auto"
                         defaultValue=""
                         aria-label={`Assign ${it.title} to agenda`}
                         data-focus-group="backlog-assign"
@@ -665,7 +664,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
 
                   <div className="drop-zone">
                     Drag &amp; drop files here or{' '}
-                    <label style={{ color: '#1d4ed8', cursor: 'pointer', textDecoration: 'underline' }}>
+                    <label className="u-color-blue-700 u-cursor-pointer u-text-decoration-underline">
                       browse
                       <input
                         type="file"

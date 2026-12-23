@@ -131,17 +131,17 @@ export default function CitationsContestsTab() {
   }
 
   return (
-    <div ref={keepRef} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
+    <div ref={keepRef} className="u-display-grid u-grid-template-columns-minmax-0-1fr u-gap-1rem">
       <div>
-        <h1 style={{ margin: 0 }}>Contested &amp; Hearings</h1>
-        <p className="muted" style={{ margin: '.25rem 0 0' }}>
+        <h1 className="u-margin-0">Contested &amp; Hearings</h1>
+        <p className="muted u-margin-0p25rem-0-0">
           Review online resident contest requests, record hearing outcomes, adjust fines, or dismiss citations.
         </p>
       </div>
-      <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.75rem' }}>
-          <h2 style={{ margin: 0 }}>Hearing Queue</h2>
-          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+      <div className="card u-padding-1rem u-display-grid u-gap-0p75rem">
+        <div className="u-display-flex u-justify-content-space-between u-align-items-center u-flex-wrap-wrap u-gap-0p75rem">
+          <h2 className="u-margin-0">Hearing Queue</h2>
+          <div className="u-display-flex u-gap-0p5rem u-flex-wrap-wrap">
             <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter contested citations">
               <option value="contested">Pending Hearing / Contested</option>
               <option value="resolved">Resolved (Upheld / Dismissed)</option>
@@ -162,7 +162,7 @@ export default function CitationsContestsTab() {
         ) : citations.length === 0 ? (
           <EmptyState>No citations match this filter.</EmptyState>
         ) : (
-          <div role="region" aria-label="Hearing Queue" tabIndex={0} style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Hearing Queue" tabIndex={0} className="u-overflow-x-auto">
             <DataTable aria-label="Hearing Queue" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr>
@@ -181,7 +181,7 @@ export default function CitationsContestsTab() {
                     <td><code>{c.reference_number}</code></td>
                     <td>
                       <div>{c.payer_name || '—'}</div>
-                      {c.payer_email && <div className="muted" style={{ fontSize: '.82rem' }}>{c.payer_email}</div>}
+                      {c.payer_email && <div className="muted u-font-size-0p82rem">{c.payer_email}</div>}
                     </td>
                     <td>{c.description || '—'}</td>
                     <td align="right">${centsToAmount(amountToCents(c.amount_due))}</td>
@@ -190,7 +190,7 @@ export default function CitationsContestsTab() {
                         {c.dispute_status}
                       </span>
                     </td>
-                    <td style={{ maxWidth: '300px', whiteSpace: 'pre-wrap', fontSize: '.88rem' }}>
+                    <td className="u-max-width-300px u-white-space-pre-wrap u-font-size-0p88rem">
                       {c.dispute_notes || '—'}
                     </td>
                     <td align="right">
@@ -205,7 +205,7 @@ export default function CitationsContestsTab() {
           </div>
         )}
         {hasMore && !loading && !loadError && (
-          <p style={{ margin: 0 }}>
+          <p className="u-margin-0">
             Showing the newest {citations.length}.{' '}
             <button type="button" className="btn sm" onClick={() => loadCitations(citations.length)}>Load older citations</button>
           </p>
@@ -213,9 +213,9 @@ export default function CitationsContestsTab() {
       </div>
 
       {reviewing && (
-        <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem', border: '1px solid var(--border-strong, #cbd5e1)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 ref={reviewHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.17em' }}>
+        <div className="card u-padding-1rem u-display-grid u-gap-0p75rem u-border-1px-solid-var-border-strong-cbd5e1">
+          <div className="u-display-flex u-justify-content-space-between u-align-items-center">
+            <h2 ref={reviewHeadingRef} tabIndex={-1} className="u-margin-0 u-font-size-1p17em">
               Hearing Review: {reviewing.reference_number} ({reviewing.payer_name})
             </h2>
             <button type="button" className="btn sm" onClick={() => setReviewing(null)}>
@@ -234,7 +234,7 @@ export default function CitationsContestsTab() {
             />
           </label>
           {reviewing.dispute_status === 'contested' && reviewing.dispute_notes && (
-            <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
+            <p className="u-margin-0 u-white-space-pre-wrap">
               <strong>Resident&rsquo;s reason:</strong> {reviewing.dispute_notes}
             </p>
           )}
@@ -248,7 +248,7 @@ export default function CitationsContestsTab() {
               placeholder="Record hearing findings, reduced fine rationale, or dismissal reason..."
             />
           </label>
-          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+          <div className="u-display-flex u-gap-0p5rem u-flex-wrap-wrap">
             <BusyButton
               type="button"
               className="btn primary sm"

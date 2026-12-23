@@ -21,11 +21,11 @@ import ReinspectionForm from './ReinspectionForm.jsx';
 export default function CaseReinspections({ selected, reinspForm, setReinspForm, error, actions }) {
   const { savingReinsp, handleLogReinspection, handleRemoveReinspection } = actions;
   return (
-    <details open={(selected.reinspections || []).length > 0} style={{ borderTop: '1px solid #e5e7eb', paddingTop: 10 }}>
-      <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 13, marginBottom: 8 }}>
+    <details open={(selected.reinspections || []).length > 0} className="u-border-top-1px-solid-gray-200 u-padding-top-10px">
+      <summary className="u-cursor-pointer u-font-weight-700 u-font-size-13px u-margin-bottom-8px">
         Field Inspections &amp; Reinspections ({(selected.reinspections || []).length})
       </summary>
-      <div style={{ display: 'grid', gap: 8 }}>
+      <div className="u-display-grid u-gap-8px">
       <ReinspectionForm
         selected={selected}
         reinspForm={reinspForm}
@@ -35,9 +35,9 @@ export default function CaseReinspections({ selected, reinspForm, setReinspForm,
         error={error}
       />
       {(selected.reinspections || []).length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div className="u-display-flex u-flex-direction-column u-gap-4px">
           {selected.reinspections.map((ri) => (
-            <div key={ri.id} style={{ fontSize: 12, padding: '4px 8px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 4, display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+            <div key={ri.id} className="u-font-size-12px u-padding-4px-8px u-background-slate-50 u-border-1px-solid-slate-200 u-border-radius-4px u-display-flex u-justify-content-space-between u-gap-8px">
               <span>
                 <strong>{ri.outcome === 'extended' ? 'New deadline ' : ''}{formatDateOnly(ri.inspect_date, 'TBD')}</strong> · <span className="badge draft">{ri.outcome.replace('_', ' ')}</span> ({ri.inspector})
                 {ri.notes ? ` — ${ri.notes}` : ''}

@@ -132,10 +132,10 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
   }
 
   return (
-    <div className="page-narrow" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="page-narrow u-display-flex u-flex-direction-column u-gap-16px">
       <div>
-        <h1 style={{ margin: 0 }}>File a Code Complaint</h1>
-        <p className="muted" style={{ margin: '4px 0 0' }}>
+        <h1 className="u-margin-0">File a Code Complaint</h1>
+        <p className="muted u-margin-4px-0-0">
           There is <strong>no cost or fee</strong> to file a complaint. Pursuant to applicable
           public-records law, your name and contact details are kept{' '}
           <strong>confidential</strong> and are never published in the Complaint Log Book.
@@ -144,16 +144,15 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
 
       {submittedRec && (
         <div
-          className="card"
-          style={{ background: '#f0fdf4', border: '1px solid #86efac', display: 'grid', gap: 8 }}
+          className="card u-background-green-50 u-border-1px-solid-green-300 u-display-grid u-gap-8px"
         >
           <div ref={outcomeRef} tabIndex={-1}>
             <strong>Complaint Filed:</strong> {submittedRec.complaint_number}
           </div>
-          <div className="muted" style={{ fontSize: 14 }}>
+          <div className="muted u-font-size-14px">
             Your complaint has been logged for staff review.
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="u-display-flex u-gap-8px u-flex-wrap-wrap">
             {!submittedRec.is_anonymous && (
               <button
                 type="button"
@@ -192,22 +191,15 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
           onFinish={() => finish(pending.complaint)}
         />
       ) : (
-      <form className="card" onSubmit={handleSubmit} style={{ display: 'grid', gap: 14 }}>
+      <form className="card u-display-grid u-gap-14px" onSubmit={handleSubmit}>
         <div
-          style={{
-            background: '#eff6ff',
-            border: '1px solid #bfdbfe',
-            borderRadius: 8,
-            padding: 12,
-            display: 'grid',
-            gap: 8,
-          }}
+          className="u-background-blue-50 u-border-1px-solid-blue-200 u-border-radius-8px u-padding-12px u-display-grid u-gap-8px"
         >
           <strong>Complainant Privacy &amp; Contact (Confidential)</strong>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+          <label className="u-display-flex u-align-items-center u-gap-8px u-cursor-pointer">
             <input
               type="checkbox"
-              style={{ width: 'auto', flexShrink: 0 }}
+              className="u-width-auto u-flex-shrink-0"
               checked={isAnonymous}
               onChange={(e) => setIsAnonymous(e.target.checked)}
             />
@@ -215,10 +207,10 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
               File anonymously (accepted at staff discretion; no personal contact stored)
             </span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+          <label className="u-display-flex u-align-items-center u-gap-8px u-cursor-pointer">
             <input
               type="checkbox"
-              style={{ width: 'auto', flexShrink: 0 }}
+              className="u-width-auto u-flex-shrink-0"
               checked={isRealProperty}
               onChange={(e) => setIsRealProperty(e.target.checked)}
             />
@@ -229,15 +221,10 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
 
           {!isAnonymous && (
             <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))',
-                gap: 10,
-                marginTop: 4,
-              }}
+              className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-min-210px-100pct-1fr u-gap-10px u-margin-top-4px"
             >
               <label>
-                <div className="muted" style={{ fontSize: 12 }}>Your Name (Private)</div>
+                <div className="muted u-font-size-12px">Your Name (Private)</div>
                 <input
                   className="input"
                   autoComplete="name"
@@ -248,7 +235,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
                 />
               </label>
               <label>
-                <div className="muted" style={{ fontSize: 12 }}>Email (Private)</div>
+                <div className="muted u-font-size-12px">Email (Private)</div>
                 <input
                   type="email"
                   autoComplete="email"
@@ -260,7 +247,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
                 />
               </label>
               <label>
-                <div className="muted" style={{ fontSize: 12 }}>Phone (Private)</div>
+                <div className="muted u-font-size-12px">Phone (Private)</div>
                 <input
                   type="tel"
                   autoComplete="tel"
@@ -272,7 +259,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
                 />
               </label>
               <label>
-                <div className="muted" style={{ fontSize: 12 }}>Your Address (Private)</div>
+                <div className="muted u-font-size-12px">Your Address (Private)</div>
                 <input
                   className="input"
                   autoComplete="street-address"
@@ -286,16 +273,12 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
           )}
         </div>
 
-        <h2 style={{ margin: '4px 0 0' }}>Complaint Details</h2>
+        <h2 className="u-margin-4px-0-0">Complaint Details</h2>
         <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))',
-            gap: 12,
-          }}
+          className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-min-220px-100pct-1fr u-gap-12px"
         >
           <label>
-            <div className="muted" style={{ fontSize: 12 }}>Property / Location Involved</div>
+            <div className="muted u-font-size-12px">Property / Location Involved</div>
             <input
               className="input"
               data-field="subject_property_address"
@@ -305,7 +288,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
             />
           </label>
           <label>
-            <div className="muted" style={{ fontSize: 12 }}>Person(s) Involved (if known)</div>
+            <div className="muted u-font-size-12px">Person(s) Involved (if known)</div>
             <input
               className="input"
               data-field="subject_person_name"
@@ -315,7 +298,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
             />
           </label>
           <label>
-            <div className="muted" style={{ fontSize: 12 }}>Ordinance Provision (if known)</div>
+            <div className="muted u-font-size-12px">Ordinance Provision (if known)</div>
             <input
               className="input"
               list="ordinance-presets"
@@ -331,7 +314,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
             </datalist>
           </label>
           <label>
-            <div className="muted" style={{ fontSize: 12 }}>Date Observed</div>
+            <div className="muted u-font-size-12px">Date Observed</div>
             <input
               type="date"
               className="input"
@@ -342,13 +325,12 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
           </label>
         </div>
 
-        <label style={{ display: 'block', width: '100%' }}>
-          <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>Specific Conduct Complained About (required)</div>
+        <label className="u-display-block u-width-100pct">
+          <div className="muted u-font-size-12px u-margin-bottom-4px">Specific Conduct Complained About (required)</div>
           <textarea
-            className="input"
+            className="input u-width-100pct u-min-height-180px u-box-sizing-border-box u-resize-vertical"
             rows={8}
             required
-            style={{ width: '100%', minHeight: 180, boxSizing: 'border-box', resize: 'vertical' }}
             data-field="conduct_description"
                     value={conduct}
             onChange={(e) => setConduct(e.target.value)}
@@ -357,7 +339,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
         </label>
 
         <label>
-          <div className="muted" style={{ fontSize: 12 }}>Supporting Photos or Documents (optional)</div>
+          <div className="muted u-font-size-12px">Supporting Photos or Documents (optional)</div>
           <input
             key={fileInputKey}
             type="file"
@@ -366,7 +348,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
             onChange={(e) => setFiles(Array.from(e.target.files || []))}
           />
           {files.length > 0 && (
-            <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+            <div className="muted u-font-size-12px u-margin-top-4px">
               {files.length} file(s) selected
             </div>
           )}
@@ -374,7 +356,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
         <EvidencePrivacy id="complaint-evidence-notice" confidential={filesConfidential} onChange={setFilesConfidential} />
 
         <FormError error={error} />
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div className="u-display-flex u-gap-8px">
           <BusyButton type="submit" className="btn primary" busy={submitting}>
             {submitting ? 'Submitting...' : 'Submit Complaint (No Fee)'}
           </BusyButton>

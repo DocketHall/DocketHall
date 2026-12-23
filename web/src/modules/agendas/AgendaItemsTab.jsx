@@ -37,8 +37,7 @@ function TransferSelect({ otherAgendas, className, placeholder, ariaLabel, subje
 
   return (
     <select
-      className={`btn sm ${className}`}
-      style={{ width: 'auto', maxWidth: '100%' }}
+      className={`btn sm ${className} u-width-auto u-max-width-100pct`}
       aria-label={ariaLabel}
       aria-disabled={busy || undefined}
       defaultValue=""
@@ -97,8 +96,7 @@ function ImageDescription({ doc, url, onSaved }) {
 
   return (
     <form
-      className="row"
-      style={{ flexBasis: '100%', alignItems: 'flex-end', gap: '.4rem' }}
+      className="row u-flex-basis-100pct u-align-items-flex-end u-gap-0p4rem"
       onSubmit={async (e) => {
         e.preventDefault();
         setError(null);
@@ -114,10 +112,10 @@ function ImageDescription({ doc, url, onSaved }) {
       }}
     >
       <FormError error={error} fields={{ alt_text: id }} />
-      <div className="field" style={{ flex: 1, minWidth: '180px' }}>
+      <div className="field u-flex-1 u-min-width-180px">
         <label htmlFor={id}>Image description<span className="sr-only"> for {doc.title}</span></label>
         <input id={id} value={draft} maxLength={2000} onChange={(e) => setDraft(e.target.value)} />
-        {!doc.alt_text && <span className="muted" style={{ fontSize: '.8rem' }}>Needed before this agenda can be published.</span>}
+        {!doc.alt_text && <span className="muted u-font-size-0p8rem">Needed before this agenda can be published.</span>}
       </div>
       <BusyButton type="submit" className="btn sm" aria-label={`Save description: ${doc.title}`} busy={saving}>
         Save description
@@ -284,7 +282,7 @@ function ItemCard({
       }}
     >
       <div className="item-header" style={collapsed ? { marginBottom: 0 } : undefined}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '.35rem' }}>
+        <div className="u-display-flex u-align-items-flex-start u-gap-0p35rem">
           <span
             className="drag-handle"
             aria-hidden="true"
@@ -337,8 +335,7 @@ function ItemCard({
           </BusyButton>
           <button
             type="button"
-            className="btn sm"
-            style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', lineHeight: 1.1 }}
+            className="btn sm u-min-width-24px u-min-height-24px u-padding-0p2rem-0p45rem u-line-height-1p1"
             title={collapsed ? 'Expand item' : 'Collapse item'}
             aria-label={collapsed ? `Expand item "${item.title}"` : `Collapse item "${item.title}"`}
             aria-expanded={!collapsed}
@@ -361,7 +358,7 @@ function ItemCard({
                   />{' '}
                 </>
               )}
-              <span style={{ fontWeight: 700 }}>{item.position}. </span>
+              <span className="u-font-weight-700">{item.position}. </span>
               <InlineEditable
                 value={item.title}
                 required
@@ -375,7 +372,7 @@ function ItemCard({
                 <>{' '}<span className="badge draft">{item.revision_status}</span></>
               )}
               {collapsed && (
-                <span className="muted" style={{ fontSize: '.82rem', marginLeft: '.45rem' }}>
+                <span className="muted u-font-size-0p82rem u-margin-left-0p45rem">
                   ({docs.length} {docs.length === 1 ? 'doc' : 'docs'})
                 </span>
               )}
@@ -396,11 +393,11 @@ function ItemCard({
                   }))}
                 />
                 {itemMeta.length > 0 && (
-                  <div className="muted" style={{ fontSize: '.82rem', marginTop: '.25rem' }}>
+                  <div className="muted u-font-size-0p82rem u-margin-top-0p25rem">
                     {itemMeta.join(' · ')}
                   </div>
                 )}
-                <div className="muted" style={{ fontSize: '.8rem', marginTop: '.25rem', display: 'flex', alignItems: 'center', gap: '.35rem' }}>
+                <div className="muted u-font-size-0p8rem u-margin-top-0p25rem u-display-flex u-align-items-center u-gap-0p35rem">
                   <span>Video timestamp:</span>
                   <InlineEditable
                     value={item.video_timestamp || ''}
@@ -433,8 +430,7 @@ function ItemCard({
         {!collapsed && (
           <div className="actions">
             <select
-              className="btn sm"
-              style={{ width: 'auto' }}
+              className="btn sm u-width-auto"
               aria-label={`Revision status: ${item.title}`}
               title="Saves when changed"
               value={item.revision_status || ''}
@@ -571,10 +567,9 @@ function ItemCard({
                 >
                   <div>
                     <span
-                      className="drag-handle"
+                      className="drag-handle u-font-size-0p95rem u-margin-right-0p3rem"
                       aria-hidden="true"
                       title="Drag to reorder document"
-                      style={{ fontSize: '.95rem', marginRight: '.3rem' }}
                       onMouseDown={() => { const el = document.getElementById(liId); if (el) el.draggable = true; }}
                       onMouseUp={() => { const el = document.getElementById(liId); if (el) el.draggable = false; }}
                       onMouseLeave={() => {
@@ -635,8 +630,7 @@ function ItemCard({
                     </BusyButton>
                     {(agenda.items || []).length > 1 && (
                       <select
-                        className="btn sm"
-                        style={{ width: 'auto', maxWidth: 'min(165px, 100%)' }}
+                        className="btn sm u-width-auto u-max-width-min-165px-100pct"
                         aria-label={`Move document "${d.title}" to another agenda item`}
                         defaultValue=""
                         onChange={async (e) => {
@@ -701,8 +695,7 @@ function ItemCard({
           </ul>
 
           <form
-            className="row"
-            style={{ marginTop: '.5rem' }}
+            className="row u-margin-top-0p5rem"
             onSubmit={async (e) => {
               e.preventDefault();
               const f = fileInputRef.current?.files?.[0];
@@ -710,15 +703,15 @@ function ItemCard({
               await handleUploadFiles([f], docTitle.trim(), pickedImage ? docAlt.trim() : '');
             }}
           >
-            <div className="field" style={{ flex: 1, minWidth: '180px' }}>
+            <div className="field u-flex-1 u-min-width-180px">
               <input aria-label={`Document title (optional) for ${item.title}`} placeholder="Document title (optional — defaults to filename)" value={docTitle} onChange={(e) => setDocTitle(e.target.value)} />
             </div>
             <div className="field">
-              <label htmlFor={`item-file-${item.id}`} style={{ fontSize: '.82rem' }}>Attachment file (required)</label>
+              <label htmlFor={`item-file-${item.id}`} className="u-font-size-0p82rem">Attachment file (required)</label>
               <input id={`item-file-${item.id}`} ref={fileInputRef} type="file" aria-label={`Attachment file (required) for ${item.title}`} required onChange={(e) => setPickedImage(IMAGE_DOC_RE.test(e.target.files?.[0]?.name || ''))} />
             </div>
             {pickedImage && (
-              <div className="field" style={{ flexBasis: '100%' }}>
+              <div className="field u-flex-basis-100pct">
                 <label htmlFor={`item-alt-${item.id}`}>Image description</label>
                 <input id={`item-alt-${item.id}`} value={docAlt} maxLength={2000} placeholder="What the picture shows; needed before publishing" onChange={(e) => setDocAlt(e.target.value)} />
               </div>
@@ -731,34 +724,34 @@ function ItemCard({
           <div className="drop-zone">
             Drag &amp; drop PDF, Word, Excel, PowerPoint, image, or text files onto this item to attach
           </div>
-          {docErr && <div className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{docErr}</div>}
+          {docErr && <div className="error-msg u-margin-top-0p4rem" role="alert">{docErr}</div>}
 
-          <details style={{ marginTop: '.55rem' }}>
-            <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: '#486581' }}>
+          <details className="u-margin-top-0p55rem">
+            <summary className="u-cursor-pointer u-font-size-0p85rem u-color-486581">
               Or add inline text / notes as a PDF document
               <span className="sr-only">: {item.title}</span>
             </summary>
             <InlineTextDocForm agendaId={agenda.id} itemId={item.id} onUploaded={onAgendaUpdated} />
           </details>
 
-          <details style={{ marginTop: '.4rem' }}>
-            <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: '#1e3a5f', fontWeight: 600 }}>
+          <details className="u-margin-top-0p4rem">
+            <summary className="u-cursor-pointer u-font-size-0p85rem u-color-1e3a5f u-font-weight-600">
               Draft Resolution / Ordinance from Template (PDF)
               <span className="sr-only">: {item.title}</span>
             </summary>
             <InlineTemplateDocForm agenda={agenda} item={item} onGenerated={onAgendaUpdated} />
           </details>
 
-          <details style={{ marginTop: '.4rem' }}>
-            <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: '#166534', fontWeight: 600 }}>
+          <details className="u-margin-top-0p4rem">
+            <summary className="u-cursor-pointer u-font-size-0p85rem u-color-green-800 u-font-weight-600">
               Adopt Ordinance &amp; Tag in City Code
               <span className="sr-only">: {item.title}</span>
             </summary>
             <AdoptToCodeForm agenda={agenda} item={item} onCodified={onAgendaUpdated} />
           </details>
 
-          <details style={{ marginTop: '.4rem' }}>
-            <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: '#1e40af', fontWeight: 600 }}>
+          <details className="u-margin-top-0p4rem">
+            <summary className="u-cursor-pointer u-font-size-0p85rem u-color-blue-800 u-font-weight-600">
               Archive to Public Records &amp; Contracts
               <span className="sr-only">: {item.title}</span>
             </summary>
@@ -853,42 +846,42 @@ export default function AgendaItemsTab({
       </datalist>
 
       <div className="card">
-        <div className="between" style={{ marginBottom: '.6rem' }}>
-          <h2 style={{ margin: 0 }}>Add Agenda Item</h2>
+        <div className="between u-margin-bottom-0p6rem">
+          <h2 className="u-margin-0">Add Agenda Item</h2>
           <button type="button" className="btn sm" onClick={onOpenImportDialog}>
             Import from Another Agenda…
           </button>
         </div>
         <form onSubmit={handleAddItem}>
           <div className="row">
-            <div className="field" style={{ flex: 1, minWidth: '150px' }}>
+            <div className="field u-flex-1 u-min-width-150px">
               <label htmlFor="item-section">Section</label>
               <input id="item-section" list="agenda-sections-datalist" placeholder="e.g. Consent" value={section} onChange={(e) => setSection(e.target.value)} />
             </div>
-            <div className="field" style={{ flex: 2, minWidth: '200px' }}>
+            <div className="field u-flex-2 u-min-width-200px">
               <label htmlFor="item-title">Item Title (required)</label>
               <input id="item-title" required placeholder="e.g. Approval of Minutes" value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
-            <div className="field" style={{ flex: 2, minWidth: '220px' }}>
+            <div className="field u-flex-2 u-min-width-220px">
               <label htmlFor="item-desc">Summary / Notes (optional)</label>
               <input id="item-desc" placeholder="Brief summary or notes" value={desc} onChange={(e) => setDesc(e.target.value)} />
             </div>
             <BusyButton type="submit" className="btn primary" busy={adding}>Add Item</BusyButton>
           </div>
-          <div className="row" style={{ marginTop: '.55rem' }}>
-            <div className="field" style={{ flex: 1, minWidth: '160px' }}>
+          <div className="row u-margin-top-0p55rem">
+            <div className="field u-flex-1 u-min-width-160px">
               <label htmlFor="item-presenter">Presenter (optional)</label>
               <input id="item-presenter" placeholder="e.g. City Engineer" value={presenter} onChange={(e) => setPresenter(e.target.value)} />
             </div>
-            <div className="field" style={{ flex: 2, minWidth: '220px' }}>
+            <div className="field u-flex-2 u-min-width-220px">
               <label htmlFor="item-motion">Recommended Motion (optional)</label>
               <input id="item-motion" placeholder="e.g. Move to approve Resolution 2026-14" value={motion} onChange={(e) => setMotion(e.target.value)} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: '140px' }}>
+            <div className="field u-flex-1 u-min-width-140px">
               <label htmlFor="item-fiscal">Fiscal Impact (optional)</label>
               <input id="item-fiscal" placeholder="e.g. $25,000 General Fund" value={fiscal} onChange={(e) => setFiscal(e.target.value)} />
             </div>
-            <div className="field" style={{ minWidth: '150px' }}>
+            <div className="field u-min-width-150px">
               <label htmlFor="item-revision">Revision Status</label>
               <select id="item-revision" value={revision} onChange={(e) => setRevision(e.target.value)}>
                 <option value="">Ready / Normal</option>
@@ -901,8 +894,8 @@ export default function AgendaItemsTab({
         </form>
       </div>
 
-      <div className="between" style={{ marginBottom: '.6rem' }}>
-        <span className="muted" style={{ fontSize: '.85rem' }}>
+      <div className="between u-margin-bottom-0p6rem">
+        <span className="muted u-font-size-0p85rem">
           Collapse sections or items to focus while organizing. Revision status saves as soon as you choose it.
         </span>
         <div className="actions">
@@ -998,14 +991,8 @@ export default function AgendaItemsTab({
           >
             {group.section && (
               <div
-                className="between"
-                style={{
-                  margin: '1.1rem 0 .5rem',
-                  padding: '.35rem .5rem',
-                  background: secHeaderDropIdx === gIdx ? '#dbeafe' : '#eef2ff',
-                  borderLeft: '4px solid #1d4ed8',
-                  borderRadius: '4px',
-                }}
+                className="between u-margin-1p1rem-0-0p5rem u-padding-0p35rem-0p5rem u-border-left-4px-solid-blue-700 u-border-radius-4px"
+                style={{ background: secHeaderDropIdx === gIdx ? 'var(--c-blue-100)' : 'var(--c-indigo-50)' }}
                 onDragOver={(e) => {
                   if (dragItemRef.current === null) return;
                   e.preventDefault();
@@ -1031,7 +1018,7 @@ export default function AgendaItemsTab({
                   }));
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '.45rem' }}>
+                <div className="u-display-flex u-align-items-center u-gap-0p45rem">
                   <span
                     className="drag-handle"
                     aria-hidden="true"
@@ -1093,8 +1080,7 @@ export default function AgendaItemsTab({
                   </BusyButton>
                   <button
                     type="button"
-                    className="btn sm"
-                    style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', lineHeight: 1.1 }}
+                    className="btn sm u-min-width-24px u-min-height-24px u-padding-0p2rem-0p45rem u-line-height-1p1"
                     title={isSecCollapsed ? 'Expand section' : 'Collapse section'}
                     aria-label={isSecCollapsed ? `Expand section "${group.section}"` : `Collapse section "${group.section}"`}
                     aria-expanded={!isSecCollapsed}
@@ -1109,10 +1095,10 @@ export default function AgendaItemsTab({
                   >
                     <span aria-hidden="true">{isSecCollapsed ? '▸' : '▾'}</span>
                   </button>
-                  <span style={{ fontWeight: 700, fontSize: '.92rem', textTransform: 'uppercase', letterSpacing: '.04em', color: '#1e3a8a' }}>
+                  <span className="u-font-weight-700 u-font-size-0p92rem u-text-transform-uppercase u-letter-spacing-0p04em u-color-blue-900">
                     {group.section}
                   </span>
-                  <span className="muted" style={{ fontSize: '.82rem' }}>
+                  <span className="muted u-font-size-0p82rem">
                     ({group.items.length} {group.items.length === 1 ? 'item' : 'items'})
                   </span>
                 </div>

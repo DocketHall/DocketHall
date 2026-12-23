@@ -27,7 +27,7 @@ import { ComplaintStatusBadge } from '../constants.jsx';
 export default function QueueList({ queue, pg, selected, openCase }) {
   const { items, reload: loadAll } = queue;
   return (
-    <div className="card" role="region" aria-label="Complaints queue" tabIndex={0} style={{ overflowX: 'auto' }}>
+    <div className="card u-overflow-x-auto" role="region" aria-label="Complaints queue" tabIndex={0}>
       {queue.error && <LoadError message={queue.error} onRetry={loadAll} />}
       {queue.loading && !items.length ? (
         <LoadingSkeleton variant="table" label="Loading complaints…" />
@@ -35,15 +35,15 @@ export default function QueueList({ queue, pg, selected, openCase }) {
         <EmptyState>No complaints match the current filters.</EmptyState>
       ) : (
         <>
-        <div role="region" aria-label="Complaints and code enforcement cases (scrollable)" tabIndex={0} style={{ overflowX: 'auto' }}>
+        <div role="region" aria-label="Complaints and code enforcement cases (scrollable)" tabIndex={0} className="u-overflow-x-auto">
         <DataTable aria-label="Complaints and code enforcement cases" style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
-            <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
-              <th scope="col" style={{ padding: '8px 6px' }}>#</th>
-              {!selected && <th scope="col" style={{ padding: '8px 6px' }}>Received</th>}
-              <th scope="col" style={{ padding: '8px 6px' }}>Property</th>
-              {!selected && <th scope="col" style={{ padding: '8px 6px' }}>Ordinance</th>}
-              <th scope="col" style={{ padding: '8px 6px' }}>Status</th>
+            <tr className="u-text-align-left u-border-bottom-1px-solid-gray-200">
+              <th scope="col" className="u-padding-8px-6px">#</th>
+              {!selected && <th scope="col" className="u-padding-8px-6px">Received</th>}
+              <th scope="col" className="u-padding-8px-6px">Property</th>
+              {!selected && <th scope="col" className="u-padding-8px-6px">Ordinance</th>}
+              <th scope="col" className="u-padding-8px-6px">Status</th>
             </tr>
           </thead>
           <tbody>
@@ -51,21 +51,17 @@ export default function QueueList({ queue, pg, selected, openCase }) {
               <tr
                 key={c.id}
                 onClick={() => openCase(c)}
-                style={{
-                  cursor: 'pointer',
-                  borderBottom: '1px solid #f3f4f6',
-                  background: selected?.id === c.id ? '#eff6ff' : 'transparent',
-                }}
+                className="u-cursor-pointer u-border-bottom-1px-solid-gray-100" style={{ background: selected?.id === c.id ? 'var(--c-blue-50)' : 'transparent' }}
               >
-                <td style={{ padding: '8px 6px', whiteSpace: 'nowrap', fontWeight: 500 }}>
+                <td className="u-padding-8px-6px u-white-space-nowrap u-font-weight-500">
                   <button type="button" className="link-btn" data-focus-key={`complaint-${c.id}`} onClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); openCase(c); }}>
                     {c.complaint_number}
                   </button>
                 </td>
-                {!selected && <td style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>{formatLocalDate(c.created_at)}</td>}
-                <td style={{ padding: '8px 6px' }}>{c.subject_property_address || '—'}</td>
-                {!selected && <td style={{ padding: '8px 6px' }}>{c.ordinance_section || '—'}</td>}
-                <td style={{ padding: '8px 6px' }}><ComplaintStatusBadge status={c.status} /></td>
+                {!selected && <td className="u-padding-8px-6px u-white-space-nowrap">{formatLocalDate(c.created_at)}</td>}
+                <td className="u-padding-8px-6px">{c.subject_property_address || '—'}</td>
+                {!selected && <td className="u-padding-8px-6px">{c.ordinance_section || '—'}</td>}
+                <td className="u-padding-8px-6px"><ComplaintStatusBadge status={c.status} /></td>
               </tr>
             ))}
           </tbody>

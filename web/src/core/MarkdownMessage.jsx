@@ -17,7 +17,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
         <a
           key={`${keyPrefix}-p-${k++}`}
           href="/app/permits-review"
-          style={{ color: '#2563eb', textDecoration: 'underline', fontWeight: 600 }}
+          className="u-color-blue-600 u-text-decoration-underline u-font-weight-600"
           title="Open Permit Review Queue"
         >
           {raw}
@@ -28,7 +28,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
         <a
           key={`${keyPrefix}-cmp-${k++}`}
           href="/app/complaints-manage"
-          style={{ color: '#2563eb', textDecoration: 'underline', fontWeight: 600 }}
+          className="u-color-blue-600 u-text-decoration-underline u-font-weight-600"
           title="Open Complaints Management"
         >
           {raw}
@@ -45,7 +45,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
           href={`/code?sec=${encodeURIComponent(sec)}`}
           target="_blank"
           rel="noreferrer"
-          style={{ color: '#2563eb', textDecoration: 'underline', fontWeight: 600 }}
+          className="u-color-blue-600 u-text-decoration-underline u-font-weight-600"
           title={`Open City Code § ${sec}`}
         >
           {raw}
@@ -141,100 +141,82 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
   const components = useMemo(
     () => ({
       p: ({ children }) => (
-        <p style={{ margin: '0 0 0.35rem' }}>
+        <p className="u-margin-0-0-0p35rem-2">
           {linkifyChildren(children, allowStaffLinks, 'p')}
         </p>
       ),
       h1: ({ children }) => (
-        <h3 style={{ fontWeight: 700, fontSize: '1.05em', margin: '0.45rem 0 0.25rem', color: '#0f172a' }}>
+        <h3 className="u-font-weight-700 u-font-size-1p05em u-margin-0p45rem-0-0p25rem u-color-slate-900">
           {linkifyChildren(children, allowStaffLinks, 'h1')}
         </h3>
       ),
       h2: ({ children }) => (
-        <h4 style={{ fontWeight: 700, fontSize: '0.98em', margin: '0.4rem 0 0.2rem', color: '#0f172a' }}>
+        <h4 className="u-font-weight-700 u-font-size-0p98em u-margin-0p4rem-0-0p2rem u-color-slate-900">
           {linkifyChildren(children, allowStaffLinks, 'h2')}
         </h4>
       ),
       h3: ({ children }) => (
-        <h5 style={{ fontWeight: 700, fontSize: '0.93em', margin: '0.35rem 0 0.15rem', color: '#0f172a' }}>
+        <h5 className="u-font-weight-700 u-font-size-0p93em u-margin-0p35rem-0-0p15rem u-color-slate-900">
           {linkifyChildren(children, allowStaffLinks, 'h3')}
         </h5>
       ),
       h4: ({ children }) => (
-        <h6 style={{ fontWeight: 700, fontSize: '0.9em', margin: '0.3rem 0 0.15rem', color: '#0f172a' }}>
+        <h6 className="u-font-weight-700 u-font-size-0p9em u-margin-0p3rem-0-0p15rem u-color-slate-900">
           {linkifyChildren(children, allowStaffLinks, 'h4')}
         </h6>
       ),
       ul: ({ children }) => (
-        <ul style={{ margin: '0.25rem 0', paddingLeft: '1.15rem' }}>{children}</ul>
+        <ul className="u-margin-0p25rem-0 u-padding-left-1p15rem">{children}</ul>
       ),
       ol: ({ start, children }) => (
-        <ol start={start} style={{ margin: '0.25rem 0', paddingLeft: '1.25rem' }}>
+        <ol start={start} className="u-margin-0p25rem-0 u-padding-left-1p25rem">
           {children}
         </ol>
       ),
       li: ({ children }) => (
-        <li style={{ marginBottom: '0.15rem' }}>
+        <li className="u-margin-bottom-0p15rem">
           {linkifyChildren(children, allowStaffLinks, 'li')}
         </li>
       ),
       img: ({ src, alt }) => {
         const safeSrc = sameSiteImageSrc(src);
         if (!safeSrc) return <span>{alt || ''}</span>;
-        return <img src={safeSrc} alt={alt || ''} style={{ maxWidth: '100%', borderRadius: 4 }} />;
+        return <img src={safeSrc} alt={alt || ''} className="u-max-width-100pct u-border-radius-4px" />;
       },
       blockquote: ({ children }) => (
         <blockquote
-          style={{
-            margin: '0.35rem 0',
-            paddingLeft: '0.65rem',
-            borderLeft: '3px solid #cbd5e1',
-            color: '#475569',
-          }}
+          className="u-margin-0p35rem-0 u-padding-left-0p65rem u-border-left-3px-solid-slate-300 u-color-slate-600"
         >
           {children}
         </blockquote>
       ),
       hr: () => (
-        <hr style={{ border: 0, borderTop: '1px solid #cbd5e1', margin: '0.45rem 0' }} />
+        <hr className="u-border-0 u-border-top-1px-solid-slate-300 u-margin-0p45rem-0" />
       ),
       pre: ({ children }) => (
         <pre
           tabIndex={0}
-          style={{
-            background: '#f1f5f9',
-            padding: '0.5rem 0.65rem',
-            borderRadius: '6px',
-            overflowX: 'auto',
-            fontSize: '0.8em',
-            margin: '0.35rem 0',
-          }}
+          className="u-background-slate-100 u-padding-0p5rem-0p65rem u-border-radius-6px u-overflow-x-auto u-font-size-0p8em u-margin-0p35rem-0"
         >
           {children}
         </pre>
       ),
       code: ({ className, children }) => (
         <code
-          className={className}
-          style={{
-            background: '#f1f5f9',
-            padding: '0.05rem 0.28rem',
-            borderRadius: '4px',
-            fontSize: '0.8em',
-          }}
+          className={[className, 'u-background-slate-100 u-padding-0p05rem-0p28rem u-border-radius-4px u-font-size-0p8em'].filter(Boolean).join(' ')}
         >
           {children}
         </code>
       ),
       table: ({ children }) => (
-        <div role="region" aria-label="Message data table" tabIndex={0} style={{ overflowX: 'auto', margin: '0.35rem 0 0.5rem' }}>
+        <div role="region" aria-label="Message data table" tabIndex={0} className="u-overflow-x-auto u-margin-0p35rem-0-0p5rem">
           <table aria-label="Message data"
             style={{
               width: '100%',
               borderCollapse: 'collapse',
               fontSize: '0.8em',
-              border: '1px solid #cbd5e1',
-              background: '#ffffff',
+              border: '1px solid var(--c-slate-300)',
+              background: 'var(--c-white)',
             }}
           >
             {children}
@@ -249,27 +231,14 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
       ),
       th: ({ children }) => (
         <th scope="col"
-          style={{
-            textAlign: 'left',
-            padding: '0.35rem 0.45rem',
-            border: '1px solid #cbd5e1',
-            background: '#f1f5f9',
-            fontWeight: 700,
-            color: '#0f172a',
-            verticalAlign: 'bottom',
-          }}
+          className="u-text-align-left u-padding-0p35rem-0p45rem u-border-1px-solid-slate-300 u-background-slate-100 u-font-weight-700 u-color-slate-900 u-vertical-align-bottom"
         >
           {linkifyChildren(children, allowStaffLinks, 'th')}
         </th>
       ),
       td: ({ children }) => (
         <td
-          style={{
-            padding: '0.35rem 0.45rem',
-            border: '1px solid #cbd5e1',
-            verticalAlign: 'top',
-            color: '#1e293b',
-          }}
+          className="u-padding-0p35rem-0p45rem u-border-1px-solid-slate-300 u-vertical-align-top u-color-slate-800"
         >
           {linkifyChildren(children, allowStaffLinks, 'td')}
         </td>
@@ -283,7 +252,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
             href={safeHref}
             target={isExt || safeHref.startsWith('/code') ? '_blank' : undefined}
             rel={isExt || safeHref.startsWith('/code') ? 'noreferrer' : undefined}
-            style={{ color: '#2563eb', textDecoration: 'underline' }}
+            className="u-color-blue-600 u-text-decoration-underline"
           >
             {children}
           </a>
@@ -294,7 +263,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
   );
 
   return (
-    <div style={{ lineHeight: 1.45 }}>
+    <div className="u-line-height-1p45">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
         {normalized}
       </ReactMarkdown>

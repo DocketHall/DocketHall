@@ -111,7 +111,7 @@ export default function ActionMenu({ items = [], label = 'More actions' }) {
   };
 
   return (
-    <div style={{ position: 'relative', display: 'inline-block' }}>
+    <div className="u-position-relative u-display-inline-block">
       <button
         ref={btnRef}
         type="button"
@@ -134,8 +134,8 @@ export default function ActionMenu({ items = [], label = 'More actions' }) {
             position: 'fixed',
             ...pos,
             minWidth: 190,
-            background: '#fff',
-            border: '1px solid #cbd5e1',
+            background: 'var(--c-white)',
+            border: '1px solid var(--c-slate-300)',
             borderRadius: 10,
             boxShadow: '0 10px 25px rgba(15, 23, 42, .12)',
             padding: '.3rem',
@@ -157,18 +157,7 @@ export default function ActionMenu({ items = [], label = 'More actions' }) {
                 setOpen(false);
                 it.onClick?.();
               }}
-              style={{
-                textAlign: 'left',
-                width: '100%',
-                padding: '.45rem .65rem',
-                border: 'none',
-                borderRadius: 6,
-                background: 'transparent',
-                color: it.danger ? '#b91c1c' : '#1e293b',
-                fontSize: '.88rem',
-                fontWeight: 500,
-                cursor: it.disabled ? 'default' : 'pointer',
-              }}
+              className="u-text-align-left u-width-100pct u-padding-0p45rem-0p65rem u-border-none u-border-radius-6px u-background-transparent u-font-size-0p88rem u-font-weight-500" style={{ color: it.danger ? 'var(--c-red-700)' : 'var(--c-slate-800)', cursor: it.disabled ? 'default' : 'pointer' }}
             >
               {it.label}
             </button>

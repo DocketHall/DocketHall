@@ -427,10 +427,10 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
   };
 
   return (
-    <section id={`section-${sectionKey}`} style={{ minWidth: 0 }}>
-      <div style={{ marginBottom: '.85rem' }}>
-        <h1 style={{ margin: 0 }}>{pageTitle}</h1>
-        <p className="muted" style={{ margin: '.25rem 0 0' }}>
+    <section id={`section-${sectionKey}`} className="u-min-width-0">
+      <div className="u-margin-bottom-0p85rem">
+        <h1 className="u-margin-0">{pageTitle}</h1>
+        <p className="muted u-margin-0p25rem-0-0">
           {pageSubtitle}
         </p>
       </div>
@@ -458,29 +458,29 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
       <div {...(hideTabs ? {} : tabPanelAttrs('billing', tab))}>
 
       {tab === 'reconciliation' && (
-        <div className="card" style={{ display: 'grid', gap: '.85rem' }}>
-          <div className="between" style={{ flexWrap: 'wrap', gap: '.65rem' }}>
+        <div className="card u-display-grid u-gap-0p85rem">
+          <div className="between u-flex-wrap-wrap u-gap-0p65rem">
             <div>
-              <h2 style={{ margin: 0 }}>GL Account Summary &amp; Accounting Export</h2>
-              <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.86rem' }}>
+              <h2 className="u-margin-0">GL Account Summary &amp; Accounting Export</h2>
+              <p className="muted u-margin-0p2rem-0-0 u-font-size-0p86rem">
                 Reconcile billed vs. collected revenue by General Ledger code and export batch CSVs ({recTotalRows} matching records).
               </p>
             </div>
-            <div className="actions" style={{ flexWrap: 'wrap' }}>
+            <div className="actions u-flex-wrap-wrap">
               {hasTypeChoice && (
-                <select aria-label="Reconcile bill type" value={recType} onChange={e => setRecType(e.target.value)} style={{ width: 'auto' }}>
+                <select aria-label="Reconcile bill type" value={recType} onChange={e => setRecType(e.target.value)} className="u-width-auto">
                   <option value={allTypes}>All Types</option>
                   {ledger.types.map((k) => <option key={k} value={k}>{BILL_TYPE_LABELS[k]}</option>)}
                   <option value="permit">Permit Fee</option>
                   <option value="">All city billing</option>
                 </select>
               )}
-              <select aria-label="Reconcile payment status" value={recStatus} onChange={e => setRecStatus(e.target.value)} style={{ width: 'auto' }}>
+              <select aria-label="Reconcile payment status" value={recStatus} onChange={e => setRecStatus(e.target.value)} className="u-width-auto">
                 <option value="">All Statuses</option>
                 {Object.entries(BILL_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
-              <input type="date" aria-label="From date" value={recFrom} onChange={e => setRecFrom(e.target.value)} style={{ width: 'auto' }} />
-              <input type="date" aria-label="To date" value={recTo} onChange={e => setRecTo(e.target.value)} style={{ width: 'auto' }} />
+              <input type="date" aria-label="From date" value={recFrom} onChange={e => setRecFrom(e.target.value)} className="u-width-auto" />
+              <input type="date" aria-label="To date" value={recTo} onChange={e => setRecTo(e.target.value)} className="u-width-auto" />
               <a
                 className="btn sm primary"
                 href={`/api/payments/reconciliation.csv?${recParams}`}
@@ -491,7 +491,7 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
             </div>
           </div>
           {recLoading ? (
-            <p className="muted" style={{ margin: 0 }}>Calculating GL totals…</p>
+            <p className="muted u-margin-0">Calculating GL totals…</p>
           ) : recError ? (
             <div className="error-msg" role="alert">
               {recError} <button type="button" className="btn sm" onClick={loadReconciliation}>Try again</button>
@@ -499,7 +499,7 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
           ) : !recSummary.length ? (
             <EmptyState>No billing records match the selected filters.</EmptyState>
           ) : (
-            <div role="region" tabIndex={0} aria-label="GL account reconciliation summary" style={{ overflowX: 'auto' }}>
+            <div role="region" tabIndex={0} aria-label="GL account reconciliation summary" className="u-overflow-x-auto">
             <DataTable aria-label="GL account reconciliation summary">
               <thead>
                 <tr>
@@ -528,15 +528,15 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
       )}
 
       {tab === 'tools' && (
-        <div className="card" style={{ display: 'grid', gap: '1rem' }}>
+        <div className="card u-display-grid u-gap-1rem">
           {fixedBillType !== 'utility' && (
-            <form onSubmit={handleImportCsv} className="row" style={{ alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap' }}>
+            <form onSubmit={handleImportCsv} className="row u-align-items-flex-end u-gap-0p65rem u-flex-wrap-wrap">
               <FormError error={importError} fields={{ file: 'bill-csv-file' }} />
-              <div className="field" style={{ flex: 1, minWidth: 240 }}>
+              <div className="field u-flex-1 u-min-width-240px">
                 <label htmlFor="bill-csv-file">{`Import ${ledger.noun === 'citation' ? 'citations' : 'bills'} from a CSV file`}<RequiredMark /></label>
                 <input id="bill-csv-file" ref={csvRef} type="file" accept=".csv" required />
               </div>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', paddingBottom: '.45rem' }}>
+              <label className="u-display-inline-flex u-align-items-center u-gap-0p35rem u-padding-bottom-0p45rem">
                 <input type="checkbox" checked={sendImportEmails} onChange={e => setSendImportEmails(e.target.checked)} />
                 Email notices
               </label>
@@ -550,10 +550,10 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
           )}
           <ImportErrors errors={importErrors} />
 
-          <form onSubmit={handleApplyLateFees} className="row" style={fixedBillType !== 'utility' ? { alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap', borderTop: '1px solid #e2e8f0', paddingTop: '.85rem' } : { alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap' }}>
+          <form onSubmit={handleApplyLateFees} className="row" style={fixedBillType !== 'utility' ? { alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap', borderTop: '1px solid var(--c-slate-200)', paddingTop: '.85rem' } : { alignItems: 'flex-end', gap: '.65rem', flexWrap: 'wrap' }}>
             <FormError error={lateFeeError} fields={{ bill_type: 'late-fee-type', flat_fee: 'late-fee-flat' }} />
             {hasTypeChoice && (
-              <div className="field" style={{ maxWidth: 220 }}>
+              <div className="field u-max-width-220px">
                 <label htmlFor="late-fee-type">Bill Type *</label>
                 <select id="late-fee-type" required value={lateFeeType} onChange={e => setLateFeeType(e.target.value)}>
                   <option value="">Choose a type…</option>
@@ -561,11 +561,11 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
                 </select>
               </div>
             )}
-            <div className="field" style={{ maxWidth: 200 }}>
+            <div className="field u-max-width-200px">
               <label htmlFor="late-fee-flat">Overdue Late Fee ($)<RequiredMark /></label>
               <input id="late-fee-flat" required value={lateFeeFlat} onChange={e => setLateFeeFlat(e.target.value)} />
             </div>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', paddingBottom: '.45rem' }}>
+            <label className="u-display-inline-flex u-align-items-center u-gap-0p35rem u-padding-bottom-0p45rem">
               <input type="checkbox" checked={lateFeeEmails} onChange={e => setLateFeeEmails(e.target.checked)} />
               Email past-due notices
             </label>
@@ -578,60 +578,60 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
 
       {tab === 'create' && (
         <div className="card">
-          <h2 style={{ marginTop: 0 }}>{ledger.create}</h2>
+          <h2 className="u-margin-top-0">{ledger.create}</h2>
           <form onSubmit={handleCreate}>
             <FormError error={createError} fields={{ bill_type: 'bill-type', reference_number: 'bill-ref', account_number: 'bill-acct', gl_account_code: 'bill-gl', amount_due: 'bill-amt', due_date: 'bill-due', description: 'bill-desc', payer_name: 'bill-name', payer_email: 'bill-email', service_address: 'bill-addr', line_items: 'bill-lines' }} />
-            <div className="row" style={{ marginBottom: '.75rem' }}>
+            <div className="row u-margin-bottom-0p75rem">
               {hasTypeChoice && (
-              <div className="field" style={{ flex: 1, minWidth: 160 }}>
+              <div className="field u-flex-1 u-min-width-160px">
                 <label htmlFor="bill-type">Type *</label>
                 <select aria-required="true" id="bill-type" value={form.bill_type} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, bill_type: value })); }}>
                   {ledger.types.map((k) => <option key={k} value={k}>{TYPE_CHOICES[k]}</option>)}
                 </select>
               </div>
               )}
-              <div className="field" style={{ flex: 1, minWidth: 160 }}>
+              <div className="field u-flex-1 u-min-width-160px">
                 <label htmlFor="bill-ref">{fixedBillType === 'citation' ? 'Citation # (optional)' : 'Reference # (optional)'}</label>
                 <input id="bill-ref" placeholder="Auto-generated if blank" value={form.reference_number} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, reference_number: value })); }} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 160 }}>
+              <div className="field u-flex-1 u-min-width-160px">
                 <label htmlFor="bill-acct">Account # (optional)</label>
                 <input id="bill-acct" placeholder="e.g. ACCT-1042" value={form.account_number} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, account_number: value })); }} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 150 }}>
+              <div className="field u-flex-1 u-min-width-150px">
                 <label htmlFor="bill-gl">GL Account Code</label>
                 <input id="bill-gl" placeholder="e.g. 601-43200" value={form.gl_account_code} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, gl_account_code: value })); }} />
               </div>
             </div>
-            <div className="row" style={{ marginBottom: '.75rem' }}>
-              <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="row u-margin-bottom-0p75rem">
+              <div className="field u-flex-1 u-min-width-160px">
                 <label htmlFor="bill-amt">Total Amount Due *</label>
                 <input id="bill-amt" required placeholder="e.g. $65.00" value={form.amount_due} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, amount_due: value })); }} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 150 }}>
+              <div className="field u-flex-1 u-min-width-150px">
                 <label htmlFor="bill-due">Due Date</label>
                 <input id="bill-due" type="date" value={form.due_date} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, due_date: value })); }} />
               </div>
-              <div className="field" style={{ flex: 2, minWidth: 200 }}>
+              <div className="field u-flex-2 u-min-width-200px">
                 <label htmlFor="bill-desc">Description</label>
                 <input id="bill-desc" placeholder={ledger.description} value={form.description} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, description: value })); }} />
               </div>
             </div>
-            <div className="row" style={{ marginBottom: '.75rem' }}>
-              <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="row u-margin-bottom-0p75rem">
+              <div className="field u-flex-1 u-min-width-160px">
                 <label htmlFor="bill-name">Payer Name</label>
                 <input id="bill-name" value={form.payer_name} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, payer_name: value })); }} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 180 }}>
+              <div className="field u-flex-1 u-min-width-180px">
                 <label htmlFor="bill-email">Payer Email (links to My Account)</label>
                 <input id="bill-email" type="email" autoComplete="email" value={form.payer_email} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, payer_email: value })); }} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 180 }}>
+              <div className="field u-flex-1 u-min-width-180px">
                 <label htmlFor="bill-addr">Service / Property Address</label>
                 <input id="bill-addr" value={form.service_address} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, service_address: value })); }} />
               </div>
             </div>
-            <div className="field" style={{ marginBottom: '.75rem' }}>
+            <div className="field u-margin-bottom-0p75rem">
               <label htmlFor="bill-lines">Line Items (optional, one per line as <code>Label: $Amount</code>)</label>
               <textarea
                 id="bill-lines"
@@ -651,21 +651,21 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
       {tab === 'ledger' && <UnappliedPaymentsCard onResolved={loadBills} />}
       {tab === 'ledger' && (
       <div className="card">
-        <div className="row" style={{ marginBottom: '.85rem' }}>
+        <div className="row u-margin-bottom-0p85rem">
           <input
             aria-label="Search bills and citations"
             placeholder="Search reference #, account #, payer, address…"
             value={q}
             onChange={e => setQ(e.target.value)}
-            style={{ flex: 2, minWidth: 220 }}
+            className="u-flex-2 u-min-width-220px"
           />
           {hasTypeChoice && (
-            <select aria-label="Filter by bill type" value={typeFilter} onChange={e => setTypeFilter(e.target.value)} style={{ width: 'auto' }}>
+            <select aria-label="Filter by bill type" value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="u-width-auto">
               <option value={allTypes}>All Types</option>
               {ledger.types.map((k) => <option key={k} value={k}>{BILL_TYPE_LABELS[k]}</option>)}
             </select>
           )}
-          <select aria-label="Filter by payment status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} style={{ width: 'auto' }}>
+          <select aria-label="Filter by payment status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="u-width-auto">
             <option value="">All Statuses</option>
             {Object.entries(BILL_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
@@ -681,7 +681,7 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
           <p className="muted">{q.trim() || statusFilter ? 'Nothing matches these filters.' : `No ${ledger.noun === 'license or fee' ? 'license bills or fees' : `${ledger.noun}s`} yet.`}</p>
         ) : (
           <>
-          <div role="region" aria-label="Bills and ledger" tabIndex={0} style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Bills and ledger" tabIndex={0} className="u-overflow-x-auto">
             <DataTable aria-label="Bills and ledger">
               <thead>
                 <tr>
@@ -705,17 +705,17 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
                     </td>
                     <td>
                       <div>{BILL_TYPE_LABELS[b.bill_type] || b.bill_type}</div>
-                      {b.account_number && <div className="muted" style={{ fontSize: '.78rem' }}>Acct: {b.account_number}</div>}
-                      {b.gl_account_code && <div className="muted" style={{ fontSize: '.78rem' }}>GL: <code>{b.gl_account_code}</code></div>}
+                      {b.account_number && <div className="muted u-font-size-0p78rem">Acct: {b.account_number}</div>}
+                      {b.gl_account_code && <div className="muted u-font-size-0p78rem">GL: <code>{b.gl_account_code}</code></div>}
                     </td>
                     <td>
                       <div>{b.payer_name || '—'}</div>
-                      <div className="muted" style={{ fontSize: '.78rem' }}>{b.service_address || b.payer_email || ''}</div>
+                      <div className="muted u-font-size-0p78rem">{b.service_address || b.payer_email || ''}</div>
                     </td>
                     <td>{b.description || '—'}</td>
                     <td>
                       <strong>{b.amount_due}</strong>
-                      {b.amount_paid && <div className="muted" style={{ fontSize: '.78rem' }}>Paid: {b.amount_paid}</div>}
+                      {b.amount_paid && <div className="muted u-font-size-0p78rem">Paid: {b.amount_paid}</div>}
                     </td>
                     <td>{formatDateOnly(b.due_date, '—')}</td>
                     <td>
@@ -757,7 +757,7 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
             onPageSizeChange={pg.setPageSize}
           />
           {hasMore && (
-            <p style={{ margin: '.5rem 0 0' }}>
+            <p className="u-margin-0p5rem-0-0">
               Showing the newest {bills.length} bills.{' '}
               <BusyButton type="button" className="btn sm" busy={loadingMore} onClick={loadOlderBills}>
                 {loadingMore ? 'Loading…' : 'Load older bills'}
@@ -777,11 +777,11 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
         >
           <div className="modal-card sm">
             <ModalHeader id="record-payment-title" onClose={() => { if (!recordingPayment) setPaymentBill(null); }}>{paymentMode === 'refund' ? 'Record Refund' : 'Record Payment'} — {paymentBill.reference_number}</ModalHeader>
-            <p className="muted" style={{ marginTop: 0, fontSize: '.88rem' }}>
+            <p className="muted u-margin-top-0 u-font-size-0p88rem">
               Amount Due: <strong>{paymentBill.amount_due}</strong>
               {paymentBill.amount_paid ? ` · Paid: ${paymentBill.amount_paid}` : ''}
             </p>
-            <form onSubmit={submitRecordPayment} style={{ display: 'grid', gap: '.75rem' }}>
+            <form onSubmit={submitRecordPayment} className="u-display-grid u-gap-0p75rem">
               <FormError error={paymentError} fields={{ payment_amount: 'pay-modal-amount', refund_amount: 'pay-modal-amount', payment_method: 'pay-modal-method', payment_ref: 'pay-modal-ref', reason: 'pay-modal-reason' }} />
               <div className="field">
                 <label htmlFor="pay-modal-amount">{paymentMode === 'refund' ? 'Refund Amount *' : 'Payment Amount *'}</label>
@@ -804,16 +804,16 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
                 <div className="field">
                   <label htmlFor="pay-modal-reason">Refund Reason (optional)</label>
                   <input id="pay-modal-reason" value={refundReason} onChange={(e) => setRefundReason(e.target.value)} placeholder="e.g. Overpayment / Returned check" />
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '.35rem', marginTop: '.5rem' }}>
+                  <label className="u-display-flex u-align-items-center u-gap-0p35rem u-margin-top-0p5rem">
                     <input type="checkbox" checked={cancelDebt && isFullRefund} disabled={!isFullRefund} onChange={(e) => setCancelDebt(e.target.checked)} />
                     Also cancel this bill (nothing more is owed)
                   </label>
-                  <p className="muted" style={{ margin: '.25rem 0 0', fontSize: '.82rem' }}>
+                  <p className="muted u-margin-0p25rem-0-0 u-font-size-0p82rem">
                     Otherwise the refunded amount is owed again.
                   </p>
                 </div>
               )}
-              <div className="actions" style={{ justifyContent: 'flex-end', marginTop: '.25rem' }}>
+              <div className="actions u-justify-content-flex-end u-margin-top-0p25rem">
                 <BusyButton type="button" className="btn" busy={recordingPayment} onClick={() => setPaymentBill(null)}>Cancel</BusyButton>
                 <BusyButton type="submit" className="btn primary" busy={recordingPayment}>
                   {recordingPayment ? 'Saving…' : (paymentMode === 'refund' ? 'Record Refund' : 'Record Payment')}

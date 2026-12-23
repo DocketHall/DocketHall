@@ -41,8 +41,8 @@ function MenuTools(props) {
         />
       )}
       {collapsibleGroupIds.length >= 2 && !menuFilter.trim() && (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '0 .4rem .25rem' }}>
-          <span style={{ fontSize: '.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', color: '#475569' }}>
+        <div className="u-display-flex u-justify-content-space-between u-align-items-center u-margin-0-0p4rem-0p25rem">
+          <span className="u-font-size-0p68rem u-font-weight-700 u-text-transform-uppercase u-letter-spacing-0p06em u-color-slate-600">
             Modules
           </span>
           <button
@@ -55,18 +55,7 @@ function MenuTools(props) {
                 return next;
               });
             }}
-            style={{
-              width: 'auto',
-              background: 'none',
-              border: 'none',
-              padding: '4px 6px',
-              minHeight: 24,
-              margin: 0,
-              fontSize: '.74rem',
-              fontWeight: 500,
-              color: '#475569',
-              cursor: 'pointer',
-            }}
+            className="u-width-auto u-background-none u-border-none u-padding-4px-6px u-min-height-24px u-margin-0 u-font-size-0p74rem u-font-weight-500 u-color-slate-600 u-cursor-pointer"
           >
             {allGroupsOpen ? 'Collapse all' : 'Expand all'}
           </button>
@@ -89,13 +78,12 @@ export default function SideNav(props) {
       {hasStaffView && hasMemberView && <ViewTabs {...props} />}
       {effectiveNavView === 'staff' && <MenuModeSwitch {...props} />}
       {(effectiveNavView === 'member' || !hasStaffView) && (
-        <div style={{ marginBottom: '.45rem', paddingBottom: '.45rem', borderBottom: '1px solid #e2e8f0' }}>
+        <div className="u-margin-bottom-0p45rem u-padding-bottom-0p45rem u-border-bottom-1px-solid-slate-200">
           <button
             type="button"
-            className={activeSection === 'my-account' && hash.split('?')[0] !== 'my-account/contractor' ? 'active' : ''}
+            className={[activeSection === 'my-account' && hash.split('?')[0] !== 'my-account/contractor' ? 'active' : '', 'u-display-flex u-align-items-center u-gap-0p4rem'].filter(Boolean).join(' ')}
             aria-current={activeSection === 'my-account' && hash.split('?')[0] !== 'my-account/contractor' ? 'page' : undefined}
             onClick={() => navigate('#my-account')}
-            style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
           >
             <ServiceIcon id="account" size={15} />
             <span>My Account</span>

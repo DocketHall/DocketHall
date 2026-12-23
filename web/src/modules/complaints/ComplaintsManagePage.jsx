@@ -82,7 +82,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   const entryActions = useCaseEntryActions({ me, selection, drafts, loadAll, showToast });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="u-display-flex u-flex-direction-column u-gap-16px">
       <ManageHeading tab={tab} novOn={novOn} headingRef={pageHeadingRef} />
 
       {tab !== 'work_orders' && tab !== 'assets' && (

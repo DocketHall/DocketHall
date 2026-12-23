@@ -253,10 +253,10 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
 
   if (tab === 'contractor' && showContractor) {
     return (
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
+      <div className="u-display-grid u-grid-template-columns-minmax-0-1fr u-gap-1rem">
         <div>
-          <h1 style={{ margin: 0 }}>Contractor Registration</h1>
-          <p className="muted" style={{ margin: '.25rem 0 0' }}>
+          <h1 className="u-margin-0">Contractor Registration</h1>
+          <p className="muted u-margin-0p25rem-0-0">
             Register your business, upload insurance/COI and bond documents, and keep your municipal license up to date.
           </p>
         </div>
@@ -275,7 +275,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
       <div className="page-header">
         <div className="page-header-text">
           <h1>My Account</h1>
-          <div className="muted" style={{ fontSize: '.9rem', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '.4rem' }}>
+          <div className="muted u-font-size-0p9rem u-display-flex u-align-items-center u-flex-wrap-wrap u-gap-0p4rem">
             <span>
               Signed in as <strong>{displayName || user.username}</strong>
               {displayName && displayName !== user.username ? ` (${user.username})` : ''} ({ROLE_LABELS[user.role] || user.role})
@@ -287,8 +287,8 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 <span
                   className="badge"
                   style={user.email_verified
-                    ? { background: '#dcfce7', color: '#166534' }
-                    : { background: '#fef3c7', color: '#92400e' }}
+                    ? { background: 'var(--c-green-100)', color: 'var(--c-green-800)' }
+                    : { background: 'var(--c-amber-100)', color: 'var(--c-amber-800)' }}
                 >
                   {user.email_verified ? 'Verified' : 'Unverified'}
                 </span>
@@ -301,17 +301,17 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
             )}
           </div>
           {!user.email && (
-            <div style={{ marginTop: '.4rem', fontSize: '.85rem', color: '#92400e', background: '#fef3c7', padding: '.35rem .6rem', borderRadius: '6px', display: 'inline-block' }}>
+            <div className="u-margin-top-0p4rem u-font-size-0p85rem u-color-amber-800 u-background-amber-100 u-padding-0p35rem-0p6rem u-border-radius-6px u-display-inline-block">
               Add your email address to automatically link your {[rentalsOn && 'facility reservations', foiaOn && 'FOIA requests', 'form submissions'].filter(Boolean).join(', ')}, and alert subscriptions.
             </div>
           )}
           {Boolean(user.email) && !user.email_verified && (
-            <div style={{ marginTop: '.4rem', fontSize: '.85rem', color: '#92400e', background: '#fef3c7', padding: '.35rem .6rem', borderRadius: '6px', display: 'inline-block' }}>
+            <div className="u-margin-top-0p4rem u-font-size-0p85rem u-color-amber-800 u-background-amber-100 u-padding-0p35rem-0p6rem u-border-radius-6px u-display-inline-block">
               Verify <strong>{user.email}</strong> to link {['utility bills', rentalsOn && 'facility reservations', foiaOn && 'FOIA requests', 'form submissions'].filter(Boolean).join(', ')}, and Microsoft 365 SSO.
             </div>
           )}
         </div>
-        <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="u-display-flex u-gap-0p5rem u-flex-wrap-wrap u-align-items-center">
           {Boolean(user.email) && !user.email_verified && (
             <BusyButton
               type="button"
@@ -329,10 +329,10 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
       </div>
 
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Profile</h2>
-          <form onSubmit={handleSaveProfile} className="row" style={{ gap: '.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        <h2 className="u-margin-top-0">Profile</h2>
+          <form onSubmit={handleSaveProfile} className="row u-gap-0p5rem u-align-items-flex-end u-flex-wrap-wrap">
             <FormError error={profileError} fields={{ first_name: 'my-account-first-name', last_name: 'my-account-last-name', email: 'my-account-email' }} />
-            <div className="field" style={{ flex: 1, minWidth: 160, marginBottom: 0 }}>
+            <div className="field u-flex-1 u-min-width-160px u-margin-bottom-0">
               <label htmlFor="my-account-first-name">First Name</label>
               <input
                 id="my-account-first-name"
@@ -344,7 +344,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 placeholder="Jane"
               />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 160, marginBottom: 0 }}>
+            <div className="field u-flex-1 u-min-width-160px u-margin-bottom-0">
               <label htmlFor="my-account-last-name">Last Name</label>
               <input
                 id="my-account-last-name"
@@ -356,7 +356,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 placeholder="Doe"
               />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 240, marginBottom: 0 }}>
+            <div className="field u-flex-1 u-min-width-240px u-margin-bottom-0">
               <label htmlFor="my-account-email">Email address</label>
               <input
                 id="my-account-email"
@@ -374,11 +374,11 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
         </div>
 
       {unpaidItems.length > 0 && (
-        <div className="card" style={{ borderLeft: '4px solid #d97706', background: '#fffbeb' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem', marginBottom: '.5rem' }}>
-            <h2 style={{ margin: 0, color: '#92400e' }}>Action Required: Unpaid Fees ({unpaidItems.length})</h2>
+        <div className="card u-border-left-4px-solid-amber-600 u-background-amber-50">
+          <div className="u-display-flex u-justify-content-space-between u-align-items-center u-flex-wrap-wrap u-gap-0p5rem u-margin-bottom-0p5rem">
+            <h2 className="u-margin-0 u-color-amber-800">Action Required: Unpaid Fees ({unpaidItems.length})</h2>
           </div>
-          <div style={{ display: 'grid', gap: '.5rem' }}>
+          <div className="u-display-grid u-gap-0p5rem">
             {unpaidItems.map(item => (
               <div
                 key={item.key}
@@ -388,16 +388,16 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                   alignItems: 'center',
                   flexWrap: 'wrap',
                   gap: '.5rem',
-                  background: '#fff',
+                  background: 'var(--c-white)',
                   padding: '.6rem .8rem',
                   borderRadius: '6px',
-                  border: '1px solid #fde68a',
+                  border: '1px solid var(--c-amber-200)',
                 }}
               >
                 <div>
                   <strong>{item.label}</strong> &middot; <span className="muted">{item.detail}</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem', flexWrap: 'wrap' }}>
+                <div className="u-display-flex u-align-items-center u-gap-0p6rem u-flex-wrap-wrap">
                   <strong>{item.fee_amount}</strong>
                   {data?.stripe_enabled ? (
                     <BusyButton
@@ -426,7 +426,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                       Pay Online
                     <span className="sr-only"> (opens in new tab)</span></a>
                   ) : (
-                    <span className="muted" style={{ fontSize: '.82rem' }}>Pay at City Hall</span>
+                    <span className="muted u-font-size-0p82rem">Pay at City Hall</span>
                   )}
                   {item.item_type === 'permit' && (
                     <button
@@ -465,67 +465,62 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
       )}
 
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))',
-          gap: '.75rem',
-          marginBottom: '1rem',
-        }}
+        className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-128px-1fr u-gap-0p75rem u-margin-bottom-1rem"
       >
         {enabled.has('permits') && (
-          <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => onNavigate('my-permits')}>
-            <div className="muted" style={{ fontSize: '.8rem' }}>Open Permits</div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{counts.open_permits ?? 0}</div>
-            <div className="muted" style={{ fontSize: '.78rem' }}>{counts.total_permits ?? 0} total</div>
+          <button type="button" className="card u-margin-bottom-0 u-cursor-pointer u-text-align-left u-width-100pct" onClick={() => onNavigate('my-permits')}>
+            <div className="muted u-font-size-0p8rem">Open Permits</div>
+            <div className="u-font-size-1p6rem u-font-weight-700">{counts.open_permits ?? 0}</div>
+            <div className="muted u-font-size-0p78rem">{counts.total_permits ?? 0} total</div>
           </button>
         )}
         {enabled.has('permits') && (
-          <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => onNavigate('my-permits')}>
-            <div className="muted" style={{ fontSize: '.8rem' }}>Upcoming Inspections</div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{counts.upcoming_inspections ?? 0}</div>
-            <div className="muted" style={{ fontSize: '.78rem' }}>{inspections.length} total</div>
+          <button type="button" className="card u-margin-bottom-0 u-cursor-pointer u-text-align-left u-width-100pct" onClick={() => onNavigate('my-permits')}>
+            <div className="muted u-font-size-0p8rem">Upcoming Inspections</div>
+            <div className="u-font-size-1p6rem u-font-weight-700">{counts.upcoming_inspections ?? 0}</div>
+            <div className="muted u-font-size-0p78rem">{inspections.length} total</div>
           </button>
         )}
         {enabled.has('complaints') && (
-          <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => onNavigate('my-complaints')}>
-            <div className="muted" style={{ fontSize: '.8rem' }}>Open 311 Requests</div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{counts.open_complaints ?? 0}</div>
-            <div className="muted" style={{ fontSize: '.78rem' }}>{counts.total_complaints ?? 0} total</div>
+          <button type="button" className="card u-margin-bottom-0 u-cursor-pointer u-text-align-left u-width-100pct" onClick={() => onNavigate('my-complaints')}>
+            <div className="muted u-font-size-0p8rem">Open 311 Requests</div>
+            <div className="u-font-size-1p6rem u-font-weight-700">{counts.open_complaints ?? 0}</div>
+            <div className="muted u-font-size-0p78rem">{counts.total_complaints ?? 0} total</div>
           </button>
         )}
         {showRentals && (
-          <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => setTab('reservations')}>
-            <div className="muted" style={{ fontSize: '.8rem' }}>Facility Bookings</div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{counts.reservations ?? 0}</div>
-            <div className="muted" style={{ fontSize: '.78rem' }}>By account email</div>
+          <button type="button" className="card u-margin-bottom-0 u-cursor-pointer u-text-align-left u-width-100pct" onClick={() => setTab('reservations')}>
+            <div className="muted u-font-size-0p8rem">Facility Bookings</div>
+            <div className="u-font-size-1p6rem u-font-weight-700">{counts.reservations ?? 0}</div>
+            <div className="muted u-font-size-0p78rem">By account email</div>
           </button>
         )}
         {showFoia && (
-          <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => setTab('records')}>
-            <div className="muted" style={{ fontSize: '.8rem' }}>FOIA Requests</div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{counts.records_requests ?? 0}</div>
-            <div className="muted" style={{ fontSize: '.78rem' }}>By account email</div>
+          <button type="button" className="card u-margin-bottom-0 u-cursor-pointer u-text-align-left u-width-100pct" onClick={() => setTab('records')}>
+            <div className="muted u-font-size-0p8rem">FOIA Requests</div>
+            <div className="u-font-size-1p6rem u-font-weight-700">{counts.records_requests ?? 0}</div>
+            <div className="muted u-font-size-0p78rem">By account email</div>
           </button>
         )}
-        <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => setTab('bills')}>
-          <div className="muted" style={{ fontSize: '.8rem' }}>Bills &amp; Citations</div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{counts.bills ?? 0}</div>
-          <div className="muted" style={{ fontSize: '.78rem' }}>By account email</div>
+        <button type="button" className="card u-margin-bottom-0 u-cursor-pointer u-text-align-left u-width-100pct" onClick={() => setTab('bills')}>
+          <div className="muted u-font-size-0p8rem">Bills &amp; Citations</div>
+          <div className="u-font-size-1p6rem u-font-weight-700">{counts.bills ?? 0}</div>
+          <div className="muted u-font-size-0p78rem">By account email</div>
         </button>
-        <button type="button" className="card" style={{ marginBottom: 0, cursor: 'pointer', textAlign: 'left', width: '100%' }} onClick={() => setTab('forms')}>
-          <div className="muted" style={{ fontSize: '.8rem' }}>Forms &amp; Alerts</div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>
+        <button type="button" className="card u-margin-bottom-0 u-cursor-pointer u-text-align-left u-width-100pct" onClick={() => setTab('forms')}>
+          <div className="muted u-font-size-0p8rem">Forms &amp; Alerts</div>
+          <div className="u-font-size-1p6rem u-font-weight-700">
             {(counts.form_submissions ?? 0) + (counts.subscriptions ?? 0)}
           </div>
-          <div className="muted" style={{ fontSize: '.78rem' }}>
+          <div className="muted u-font-size-0p78rem">
             {counts.form_submissions ?? 0} forms &middot; {counts.subscriptions ?? 0} alerts
           </div>
         </button>
       </div>
 
-      <div className="card" style={{ padding: '.6rem .8rem' }}>
-        <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div className="tabs" style={{ marginBottom: 0 }} role="tablist" aria-label="Account settings sections" onKeyDown={handleTabListKeyDown}>
+      <div className="card u-padding-0p6rem-0p8rem">
+        <div className="u-display-flex u-gap-0p4rem u-flex-wrap-wrap u-align-items-center u-justify-content-space-between">
+          <div className="tabs u-margin-bottom-0" role="tablist" aria-label="Account settings sections" onKeyDown={handleTabListKeyDown}>
             {[
               ['all', 'All Activity'],
               ...(showRentals ? [['reservations', `Reservations (${reservations.length})`]] : []),
@@ -543,7 +538,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
               </button>
             ))}
           </div>
-          <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
+          <div className="u-display-flex u-gap-0p4rem u-flex-wrap-wrap">
             {showRentals && (
               <a className="btn sm" href="/reserve">Reserve Facility</a>
             )}
@@ -557,14 +552,14 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
       )}
 
       {tab === 'all' && (enabled.has('permits') || enabled.has('complaints')) && (
-        <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.75rem' }}>
+        <div className="card u-display-flex u-justify-content-space-between u-align-items-center u-flex-wrap-wrap u-gap-0p75rem">
           <div>
-            <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Permits, Licensing &amp; 311</h2>
-            <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.88rem' }}>
+            <h2 className="u-margin-0 u-font-size-1p05rem">Permits, Licensing &amp; 311</h2>
+            <p className="muted u-margin-0p2rem-0-0 u-font-size-0p88rem">
               Manage permit applications{contractorsOn ? ', contractor credentials,' : ''} and 311 requests from their dedicated workspace views.
             </p>
           </div>
-          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+          <div className="u-display-flex u-gap-0p5rem u-flex-wrap-wrap">
             {enabled.has('permits') && (
               <>
                 <button type="button" className="btn sm" onClick={() => onNavigate('my-permits')}>
@@ -588,8 +583,8 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
 
       {(tab === 'all' || tab === 'reservations') && showRentals && (
         <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
-            <h2 style={{ marginTop: 0 }}>My Facility Reservations ({reservations.length})</h2>
+          <div className="u-display-flex u-justify-content-space-between u-align-items-center u-flex-wrap-wrap u-gap-0p5rem">
+            <h2 className="u-margin-top-0">My Facility Reservations ({reservations.length})</h2>
             <a className="btn sm" href="/reserve">Browse Reservations &amp; Rentals →</a>
           </div>
           {reservations.length === 0 ? (
@@ -599,7 +594,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 : 'Add an email address above to see facility reservations matched to your email.'}
             </p>
           ) : (
-            <div role="region" aria-label="My Facility Reservations" tabIndex={0} style={{ overflowX: 'auto' }}>
+            <div role="region" aria-label="My Facility Reservations" tabIndex={0} className="u-overflow-x-auto">
               <DataTable aria-label="My Facility Reservations">
                 <thead>
                   <tr>
@@ -640,8 +635,8 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
 
       {(tab === 'all' || tab === 'records') && showFoia && (
         <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
-            <h2 style={{ marginTop: 0 }}>My FOIA / Public Records Requests ({recordsRequests.length})</h2>
+          <div className="u-display-flex u-justify-content-space-between u-align-items-center u-flex-wrap-wrap u-gap-0p5rem">
+            <h2 className="u-margin-top-0">My FOIA / Public Records Requests ({recordsRequests.length})</h2>
             <a className="btn sm" href="/records">Submit New Request →</a>
           </div>
           {recordsRequests.length === 0 ? (
@@ -651,7 +646,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 : 'Add an email address above to see FOIA requests matched to your email.'}
             </p>
           ) : (
-            <div role="region" aria-label="My FOIA / Public Records Requests" tabIndex={0} style={{ overflowX: 'auto' }}>
+            <div role="region" aria-label="My FOIA / Public Records Requests" tabIndex={0} className="u-overflow-x-auto">
               <DataTable aria-label="My FOIA / Public Records Requests">
                 <thead>
                   <tr>
@@ -696,8 +691,8 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
 
       {(tab === 'all' || tab === 'bills') && (
         <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
-            <h2 style={{ marginTop: 0 }}>My Utility Bills, Citations &amp; Fees ({bills.length})</h2>
+          <div className="u-display-flex u-justify-content-space-between u-align-items-center u-flex-wrap-wrap u-gap-0p5rem">
+            <h2 className="u-margin-top-0">My Utility Bills, Citations &amp; Fees ({bills.length})</h2>
             <a className="btn sm" href="/pay">Look Up by Account / Citation # →</a>
           </div>
           {bills.length === 0 ? (
@@ -707,7 +702,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 : 'Add an email address above to link utility bills and citations, or look up by account/citation # on the public portal.'}
             </p>
           ) : (
-            <div role="region" aria-label="My Utility Bills, Citations & Fees" tabIndex={0} style={{ overflowX: 'auto' }}>
+            <div role="region" aria-label="My Utility Bills, Citations & Fees" tabIndex={0} className="u-overflow-x-auto">
               <DataTable aria-label="My Utility Bills, Citations & Fees">
                 <thead>
                   <tr>
@@ -744,9 +739,9 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
 
       {(tab === 'all' || tab === 'forms') && (
         <div className="card">
-          <h2 style={{ marginTop: 0 }}>Form Submissions &amp; Alert Subscriptions</h2>
+          <h2 className="u-margin-top-0">Form Submissions &amp; Alert Subscriptions</h2>
           {enabled.has('communications') && (
-            <div style={{ marginBottom: '1rem' }}>
+            <div className="u-margin-bottom-1rem">
               <h3>Submitted Forms ({formSubmissions.length})</h3>
               {formSubmissions.length === 0 ? (
                 <p className="muted">
@@ -755,7 +750,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                     : 'Add an email address above to see form submissions matched to your email.'}
                 </p>
               ) : (
-                <div role="region" aria-label="Submitted Forms" tabIndex={0} style={{ overflowX: 'auto' }}>
+                <div role="region" aria-label="Submitted Forms" tabIndex={0} className="u-overflow-x-auto">
                   <DataTable aria-label="Submitted Forms">
                     <thead>
                       <tr>
@@ -789,7 +784,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 <a href="/notices">Subscribe to city alerts →</a>
               </p>
             ) : (
-              <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+              <div className="u-display-flex u-gap-0p5rem u-flex-wrap-wrap">
                 {subscriptions.map(sub => (
                   <span key={sub.topic} className="badge published">
                     {TOPIC_LABELS[sub.topic] || sub.topic}

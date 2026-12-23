@@ -38,8 +38,8 @@ export default function PostModal({
       <div className="modal-card lg">
         <ModalHeader id="blog-post-modal-title" onClose={() => setPostModal(null)}>{postModal.id ? 'Live Edit: Blog Post' : 'Live Edit: New Blog Post'}</ModalHeader>
         <form onSubmit={savePostModal}>
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 2, minWidth: 220 }}>
+          <div className="row u-margin-bottom-0p75rem">
+            <div className="field u-flex-2 u-min-width-220px">
               <label htmlFor="live-post-title">Post Title *</label>
               <input
                 id="live-post-title"
@@ -48,7 +48,7 @@ export default function PostModal({
                 onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, title: value })); }}
               />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="field u-flex-1 u-min-width-160px">
               <label htmlFor="live-post-cat">Category *</label>
               <select aria-required="true"
                 id="live-post-cat"
@@ -61,8 +61,8 @@ export default function PostModal({
               </select>
             </div>
           </div>
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 1, minWidth: 180 }}>
+          <div className="row u-margin-bottom-0p75rem">
+            <div className="field u-flex-1 u-min-width-180px">
               <label htmlFor="live-post-author">Author / Byline</label>
               <input
                 id="live-post-author"
@@ -70,7 +70,7 @@ export default function PostModal({
                 onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, author_name: value })); }}
               />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 180 }}>
+            <div className="field u-flex-1 u-min-width-180px">
               <label htmlFor="live-post-tags">Tags (comma-separated)</label>
               <input
                 id="live-post-tags"
@@ -79,7 +79,7 @@ export default function PostModal({
               />
             </div>
           </div>
-          <div className="field" style={{ marginBottom: '.75rem' }}>
+          <div className="field u-margin-bottom-0p75rem">
             <label htmlFor="live-post-lead">Lead-In Summary</label>
             <textarea
               id="live-post-lead"
@@ -88,7 +88,7 @@ export default function PostModal({
               onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, lead_in: value })); }}
             />
           </div>
-          <div style={{ marginBottom: '.75rem' }}>
+          <div className="u-margin-bottom-0p75rem">
             <RichTextEditor
               id="live-post-body"
               label="Full Post Content"
@@ -97,38 +97,38 @@ export default function PostModal({
               onChange={(next) => setPostModal((m) => ({ ...m, body: next }))}
             />
           </div>
-          <div style={{ display: 'flex', gap: '1.1rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+          <div className="u-display-flex u-gap-1p1rem u-flex-wrap-wrap u-margin-bottom-0p85rem">
+            <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-cursor-pointer u-font-size-0p9rem">
               <input
                 type="checkbox"
-                style={{ width: 'auto' }}
+                className="u-width-auto"
                 checked={postModal.is_published}
                 onChange={(e) => { const { checked } = e.target; setPostModal((m) => ({ ...m, is_published: checked })); }}
               />
               <span>{postModal.goLiveLabel || 'Publish Immediately'}</span>
             </label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+            <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-cursor-pointer u-font-size-0p9rem">
               <input
                 type="checkbox"
-                style={{ width: 'auto' }}
+                className="u-width-auto"
                 checked={postModal.is_featured}
                 onChange={(e) => { const { checked } = e.target; setPostModal((m) => ({ ...m, is_featured: checked })); }}
               />
               <span>Featured</span>
             </label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+            <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-cursor-pointer u-font-size-0p9rem">
               <input
                 type="checkbox"
-                style={{ width: 'auto' }}
+                className="u-width-auto"
                 checked={postModal.include_in_rss}
                 onChange={(e) => { const { checked } = e.target; setPostModal((m) => ({ ...m, include_in_rss: checked })); }}
               />
               <span>Include in RSS</span>
             </label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+            <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-cursor-pointer u-font-size-0p9rem">
               <input
                 type="checkbox"
-                style={{ width: 'auto' }}
+                className="u-width-auto"
                 disabled={!postModal.is_published}
                 checked={postModal.notify_subscribers && postModal.is_published}
                 onChange={(e) => { const { checked } = e.target; setPostModal((m) => ({ ...m, notify_subscribers: checked })); }}
@@ -136,7 +136,7 @@ export default function PostModal({
               <span>Notify Subscribers</span>
             </label>
           </div>
-          {modalErr && <div className="error-msg" role="alert" style={{ marginBottom: '.65rem' }}>{modalErr}</div>}
+          {modalErr && <div className="error-msg u-margin-bottom-0p65rem" role="alert">{modalErr}</div>}
           <div className="actions">
             <BusyButton type="submit" className="btn primary" busy={modalBusy}>
               {modalBusy ? 'Saving…' : 'Save Post'}

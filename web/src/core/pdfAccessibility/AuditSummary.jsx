@@ -24,7 +24,7 @@ const VALUE = { fontWeight: 700, fontSize: '1.1rem' };
 function Total({ label, color = undefined, children }) {
   return (
     <div style={CARD}>
-      <div className="muted" style={{ fontSize: '.78rem' }}>{label}</div>
+      <div className="muted u-font-size-0p78rem">{label}</div>
       <div style={color ? { ...VALUE, color } : VALUE}>{children}</div>
     </div>
   );
@@ -38,7 +38,7 @@ export default function AuditSummary({ auditSummary }) {
           padding: '.5rem .75rem',
           marginBottom: '.75rem',
           borderRadius: '6px',
-          background: '#f8fafc',
+          background: 'var(--c-slate-50)',
           border: '1px solid var(--border, #e2e8f0)',
           fontSize: '.85rem',
         }}
@@ -50,18 +50,13 @@ export default function AuditSummary({ auditSummary }) {
         <strong>{auditSummary.open_requests ?? 0}</strong> open requests
       </div>
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-          gap: '.65rem',
-          marginBottom: '.85rem',
-        }}
+        className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-150px-1fr u-gap-0p65rem u-margin-bottom-0p85rem"
       >
         <Total label="PDFs Scanned">{auditSummary.total}</Total>
         <Total label="Average automatic score">{auditSummary.average_score}%</Total>
         <Total label="Needs human review">{auditSummary.needs_review}</Total>
-        <Total label="Needs Attention" color="#b45309">{auditSummary.needs_attention}</Total>
-        <Total label="Non-Compliant" color={auditSummary.non_compliant ? '#991b1b' : 'inherit'}>{auditSummary.non_compliant}</Total>
+        <Total label="Needs Attention" color="var(--c-amber-700)">{auditSummary.needs_attention}</Total>
+        <Total label="Non-Compliant" color={auditSummary.non_compliant ? 'var(--c-red-800)' : 'inherit'}>{auditSummary.non_compliant}</Total>
       </div>
     </>
   );

@@ -19,12 +19,12 @@ import React from 'react';
 
 export default function PdfExportChecklist({ defaultOpen = false }) {
   return (
-    <details className="card" open={defaultOpen} style={{ marginBottom: '.85rem', padding: '.6rem .85rem' }}>
-      <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: '.9rem' }}>
+    <details className="card u-margin-bottom-0p85rem u-padding-0p6rem-0p85rem" open={defaultOpen}>
+      <summary className="u-cursor-pointer u-font-weight-600 u-font-size-0p9rem">
         Before You Export: Clerk Accessible PDF Checklist
       </summary>
-      <div style={{ marginTop: '.45rem', fontSize: '.84rem', lineHeight: 1.55 }}>
-        <ul style={{ margin: '0 0 .45rem 1.25rem' }}>
+      <div className="u-margin-top-0p45rem u-font-size-0p84rem u-line-height-1p55">
+        <ul className="u-margin-0-0-0p45rem-1p25rem">
           <li><strong>Word / Google Docs / InDesign:</strong> Use built-in Heading styles (Heading 1 → 2 → 3), real lists, and real tables with header rows (never layout tables or screenshots of tables).</li>
           <li><strong>Alt text:</strong> Add descriptive alt text to logos, seals, maps, charts, and photos.</li>
           <li><strong>Metadata:</strong> Set Document Title and Language (e.g., <code>en-US</code>) before exporting.</li>

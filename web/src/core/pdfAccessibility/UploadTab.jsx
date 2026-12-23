@@ -28,13 +28,7 @@ function UploadCheck({ uploadCheck }) {
       {uploadCheck && !uploadCheck.compliant && (
         <div
           role="status"
-          style={{
-            padding: '.65rem .8rem',
-            borderRadius: '6px',
-            background: '#fffbeb',
-            borderLeft: '4px solid #d97706',
-            fontSize: '.85rem',
-          }}
+          className="u-padding-0p65rem-0p8rem u-border-radius-6px u-background-amber-50 u-border-left-4px-solid-amber-600 u-font-size-0p85rem"
         >
           <strong>Upload-time check: {uploadCheck.summary}.</strong>{' '}
           {uploadCheck.is_tagged === false && 'This PDF is untagged. '}
@@ -44,13 +38,7 @@ function UploadCheck({ uploadCheck }) {
       {uploadCheck && uploadCheck.compliant && (
         <div
           role="status"
-          style={{
-            padding: '.55rem .8rem',
-            borderRadius: '6px',
-            background: '#f0fdf4',
-            borderLeft: '4px solid #64748b',
-            fontSize: '.85rem',
-          }}
+          className="u-padding-0p55rem-0p8rem u-border-radius-6px u-background-green-50 u-border-left-4px-solid-slate-500 u-font-size-0p85rem"
         >
           <strong>No problems found by automatic checks, needs human review.</strong>
         </div>
@@ -62,9 +50,9 @@ function UploadCheck({ uploadCheck }) {
 function UploadOptions({ uploadTitle, setUploadTitle, uploadLang, setUploadLang, uploadOcr, setUploadOcr }) {
   return (
     <>
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '.65rem' }}>
+      <div className="u-display-grid u-grid-template-columns-2fr-1fr u-gap-0p65rem">
         <div>
-          <label htmlFor="pdf-a11y-title" className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>Document Title (optional)</label>
+          <label htmlFor="pdf-a11y-title" className="muted u-font-size-0p82rem u-display-block u-margin-bottom-0p25rem">Document Title (optional)</label>
           <input
             id="pdf-a11y-title"
             type="text"
@@ -74,7 +62,7 @@ function UploadOptions({ uploadTitle, setUploadTitle, uploadLang, setUploadLang,
           />
         </div>
         <div>
-          <label htmlFor="pdfaccessibilitypage-language" className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>Language (optional)</label>
+          <label htmlFor="pdfaccessibilitypage-language" className="muted u-font-size-0p82rem u-display-block u-margin-bottom-0p25rem">Language (optional)</label>
           <input id="pdfaccessibilitypage-language"
             type="text"
             value={uploadLang}
@@ -83,7 +71,7 @@ function UploadOptions({ uploadTitle, setUploadTitle, uploadLang, setUploadLang,
           />
         </div>
       </div>
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.45rem', fontSize: '.88rem' }}>
+      <label className="u-display-inline-flex u-align-items-center u-gap-0p45rem u-font-size-0p88rem">
         <input type="checkbox" checked={uploadOcr} onChange={(e) => setUploadOcr(e.target.checked)} />
         Run OCR on scanned pages lacking selectable text
       </label>
@@ -98,22 +86,22 @@ export default function UploadTab(props) {
   } = props;
   return (
     <div className="card">
-      <h2 style={{ marginTop: 0 }}>Check &amp; Remediate Uploaded PDF</h2>
-      <p className="muted" style={{ fontSize: '.88rem' }}>
+      <h2 className="u-margin-top-0">Check &amp; Remediate Uploaded PDF</h2>
+      <p className="muted u-font-size-0p88rem">
         Upload any PDF to check it immediately, convert it to Accessible HTML, or update metadata, bookmarks, and optional OCR text layers.
       </p>
-      <form onSubmit={handleUploadHtml} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '.75rem', maxWidth: '620px' }}>
+      <form onSubmit={handleUploadHtml} className="u-display-grid u-grid-template-columns-minmax-0-1fr u-gap-0p75rem u-max-width-620px">
         <FormError error={uploadError} fields={{ file: 'pdf-a11y-file', title: 'pdf-a11y-title' }} />
         <div>
-          <label htmlFor="pdf-a11y-file" className="muted" style={{ fontSize: '.82rem', display: 'block', marginBottom: '.25rem' }}>PDF File<RequiredMark /></label>
-          <input id="pdf-a11y-file" ref={fileRef} type="file" accept="application/pdf,.pdf" required onChange={handleFileSelected} style={{ width: '100%', minWidth: 0 }} />
+          <label htmlFor="pdf-a11y-file" className="muted u-font-size-0p82rem u-display-block u-margin-bottom-0p25rem">PDF File<RequiredMark /></label>
+          <input id="pdf-a11y-file" ref={fileRef} type="file" accept="application/pdf,.pdf" required onChange={handleFileSelected} className="u-width-100pct u-min-width-0" />
         </div>
 
-        {uploadChecking && <div className="muted" style={{ fontSize: '.84rem' }}>Checking PDF accessibility…</div>}
+        {uploadChecking && <div className="muted u-font-size-0p84rem">Checking PDF accessibility…</div>}
         {uploadCheck && <UploadCheck uploadCheck={uploadCheck} />}
 
         <UploadOptions {...props} />
-          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+          <div className="u-display-flex u-gap-0p5rem u-flex-wrap-wrap">
             <BusyButton type="submit" className="btn sm primary" busy={uploadBusy}>
               Convert to Accessible HTML
             </BusyButton>

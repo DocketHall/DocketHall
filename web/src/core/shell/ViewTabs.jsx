@@ -52,15 +52,7 @@ export default function ViewTabs({ effectiveNavView, setNavView, activeSection, 
           /** @type {HTMLElement | undefined} */ (buttons[nextView === 'staff' ? 0 : 1])?.focus();
         }
       }}
-      style={{
-        display: 'grid',
-        gridTemplateColumns: '1fr 1fr',
-        gap: '.25rem',
-        padding: '.25rem',
-        background: '#f1f5f9',
-        borderRadius: '8px',
-        marginBottom: '.55rem',
-      }}
+      className="u-display-grid u-grid-template-columns-1fr-1fr u-gap-0p25rem u-padding-0p25rem u-background-slate-100 u-border-radius-8px u-margin-bottom-0p55rem"
     >
       <button
         type="button"
@@ -77,8 +69,8 @@ export default function ViewTabs({ effectiveNavView, setNavView, activeSection, 
           borderRadius: '6px',
           border: 'none',
           textAlign: 'center',
-          background: effectiveNavView === 'staff' ? '#fff' : 'transparent',
-          color: effectiveNavView === 'staff' ? '#0f172a' : '#475569',
+          background: effectiveNavView === 'staff' ? 'var(--c-white)' : 'transparent',
+          color: effectiveNavView === 'staff' ? 'var(--c-slate-900)' : 'var(--c-slate-600)',
           cursor: 'pointer',
         }}
       >
@@ -99,8 +91,8 @@ export default function ViewTabs({ effectiveNavView, setNavView, activeSection, 
           borderRadius: '6px',
           border: 'none',
           textAlign: 'center',
-          background: effectiveNavView === 'member' ? '#fff' : 'transparent',
-          color: effectiveNavView === 'member' ? '#0f172a' : '#475569',
+          background: effectiveNavView === 'member' ? 'var(--c-white)' : 'transparent',
+          color: effectiveNavView === 'member' ? 'var(--c-slate-900)' : 'var(--c-slate-600)',
           cursor: 'pointer',
         }}
       >

@@ -174,27 +174,18 @@ export default function ActionItemsPage({ me, onNavigate }) {
       <div className="card">
       {items.length > 0 && (
         <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '.65rem',
-            padding: '.75rem',
-            background: '#f8fafc',
-            border: '1px solid #e2e8f0',
-            borderRadius: '8px',
-            marginBottom: '1rem',
-          }}
+          className="u-display-flex u-flex-direction-column u-gap-0p65rem u-padding-0p75rem u-background-slate-50 u-border-1px-solid-slate-200 u-border-radius-8px u-margin-bottom-1rem"
         >
-          <div className="between" style={{ gap: '.65rem', flexWrap: 'wrap' }}>
+          <div className="between u-gap-0p65rem u-flex-wrap-wrap">
             <input
               type="search"
               aria-label="Filter action items"
               placeholder="Search action items…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              style={{ flex: '1 1 240px', maxWidth: 380 }}
+              className="u-flex-1-1-240px u-max-width-380px"
             />
-            <div className="actions" style={{ gap: '.35rem' }}>
+            <div className="actions u-gap-0p35rem">
               {[
                 { id: 'all', label: 'All Severities' },
                 { id: 'urgent', label: `Urgent (${urgentCount})` },
@@ -213,7 +204,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
           </div>
 
           {categories.length > 1 && (
-            <div className="actions" style={{ gap: '.35rem', flexWrap: 'wrap' }}>
+            <div className="actions u-gap-0p35rem u-flex-wrap-wrap">
               <button
                 type="button"
                 className={`category-chip${categoryFilter === 'all' ? ' active' : ''}`} aria-pressed={categoryFilter === 'all'}
@@ -259,51 +250,45 @@ export default function ActionItemsPage({ me, onNavigate }) {
           )}
         />
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '.65rem' }}>
+        <div className="u-display-flex u-flex-direction-column u-gap-0p65rem">
           {visibleItems.map((it) => (
             <div
               key={it.key}
-              style={{
-                border: '1px solid #e2e8f0',
-                borderLeft: it.severity === 'urgent' ? '4px solid #dc2626' : '4px solid #2563eb',
-                borderRadius: '8px',
-                padding: '.85rem 1rem',
-                background: '#fff',
-              }}
+              className="u-border-radius-8px u-padding-0p85rem-1rem u-background-white" style={{ border: '1px solid var(--c-slate-200)', borderLeft: it.severity === 'urgent' ? '4px solid var(--c-red-600)' : '4px solid var(--c-blue-600)' }}
             >
-              <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap', marginBottom: '.35rem' }}>
-                <div className="actions" style={{ gap: '.4rem', flexWrap: 'wrap' }}>
+              <div className="between u-gap-0p5rem u-flex-wrap-wrap u-margin-bottom-0p35rem">
+                <div className="actions u-gap-0p4rem u-flex-wrap-wrap">
                   <span
                     className="badge"
                     style={
                       it.severity === 'urgent'
-                        ? { background: '#fee2e2', color: '#991b1b' }
-                        : { background: '#eff6ff', color: '#1d4ed8' }
+                        ? { background: 'var(--c-red-100)', color: 'var(--c-red-800)' }
+                        : { background: 'var(--c-blue-50)', color: 'var(--c-blue-700)' }
                     }
                   >
                     {it.badge}
                   </span>
                   {it.category && (
-                    <span className="badge" style={{ background: '#f1f5f9', color: '#475569' }}>
+                    <span className="badge u-background-slate-100 u-color-slate-600">
                       {CATEGORY_LABELS[it.category] || it.category}
                     </span>
                   )}
                 </div>
                 {it.created_at && (
-                  <span className="muted" style={{ fontSize: '.8rem' }} title={it.created_at}>
+                  <span className="muted u-font-size-0p8rem" title={it.created_at}>
                     {formatRelativeTime(it.created_at)}
                   </span>
                 )}
               </div>
 
-              <div style={{ fontWeight: 600, fontSize: '1rem', color: '#0f172a' }}>{readableDates(it.title)}</div>
+              <div className="u-font-weight-600 u-font-size-1rem u-color-slate-900">{readableDates(it.title)}</div>
               {it.detail && (
-                <div className="muted" style={{ fontSize: '.9rem', margin: '.25rem 0 .65rem' }}>
+                <div className="muted u-font-size-0p9rem u-margin-0p25rem-0-0p65rem">
                   {readableDates(it.detail)}
                 </div>
               )}
 
-              <div className="actions" style={{ gap: '.5rem', marginTop: '.5rem' }}>
+              <div className="actions u-gap-0p5rem u-margin-top-0p5rem">
                 <button
                   type="button"
                   className="btn sm primary"

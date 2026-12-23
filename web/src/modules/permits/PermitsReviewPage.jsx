@@ -171,8 +171,8 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
 
   return (
     <section ref={keepRef} id="section-permits-review">
-      <div className="between" style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>Permit Review Queue</h1>
+      <div className="between u-margin-bottom-1rem">
+        <h1 className="u-margin-0">Permit Review Queue</h1>
         <div className="actions">
           {inspectionsEnabled && (
             <button type="button" className="btn sm" aria-expanded={showInspQueue} onClick={() => setShowInspQueue(v => !v)}>
@@ -194,7 +194,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           {!inspQueue.length ? (
             <EmptyState>No scheduled inspections in the queue.</EmptyState>
           ) : (
-            <div role="region" tabIndex={0} aria-label="Daily Inspection Queue (Scheduled)" style={{ overflowX: 'auto' }}>
+            <div role="region" tabIndex={0} aria-label="Daily Inspection Queue (Scheduled)" className="u-overflow-x-auto">
             <DataTable aria-label="Daily Inspection Queue (Scheduled)">
               <thead>
                 <tr>
@@ -214,11 +214,11 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                     <tr key={iq.id}>
                       <td>
                         <strong>{formatDateOnly(iq.scheduled_date, 'TBD')}</strong>
-                        {iq.requested_window && <div className="muted" style={{ fontSize: '.78rem' }}>{iq.requested_window}</div>}
+                        {iq.requested_window && <div className="muted u-font-size-0p78rem">{iq.requested_window}</div>}
                       </td>
                       <td>
                         <strong>{iq.permit_number}</strong>
-                        <div className="muted" style={{ fontSize: '.82rem' }}>{iq.property_address || '—'}</div>
+                        <div className="muted u-font-size-0p82rem">{iq.property_address || '—'}</div>
                       </td>
                       <td>{iq.inspection_type}</td>
                       <td>{iq.inspector || 'Unassigned'}</td>
@@ -242,8 +242,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
         <div className="card">
           <h2>Parcel / Property Directory</h2>
           <form
-            className="row"
-            style={{ marginBottom: '.85rem', alignItems: 'flex-end' }}
+            className="row u-margin-bottom-0p85rem u-align-items-flex-end"
             onSubmit={async (e) => {
               e.preventDefault();
               if (busy) return;
@@ -266,47 +265,47 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
             }}
           >
             <FormError error={parcelError} fields={{ parcel_id: 'permitsreviewpage-parcel-id', address: 'permitsreviewpage-address', owner_name: 'permitsreviewpage-owner-name', building_name: 'permitsreviewpage-building', suite_name: 'permitsreviewpage-suite-unit', zoning_district: 'permitsreviewpage-zoning', latitude: 'permitsreviewpage-lat', longitude: 'permitsreviewpage-lon' }} />
-            <div className="field" style={{ minWidth: '140px' }}>
+            <div className="field u-min-width-140px">
               <label htmlFor="permitsreviewpage-parcel-id">Parcel ID (required)</label>
               <input id="permitsreviewpage-parcel-id" required placeholder="e.g. 12-030-21" value={newParcel.parcel_id} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, parcel_id: value })); }} />
             </div>
-            <div className="field" style={{ flex: 2, minWidth: '180px' }}>
+            <div className="field u-flex-2 u-min-width-180px">
               <label htmlFor="permitsreviewpage-address">Address</label>
               <input id="permitsreviewpage-address" placeholder="101 Main St" value={newParcel.address} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, address: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: '130px' }}>
+            <div className="field u-flex-1 u-min-width-130px">
               <label htmlFor="permitsreviewpage-owner-name">Owner Name</label>
               <input id="permitsreviewpage-owner-name" value={newParcel.owner_name} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, owner_name: value })); }} />
             </div>
-            <div className="field" style={{ minWidth: '110px' }}>
+            <div className="field u-min-width-110px">
               <label htmlFor="permitsreviewpage-building">Building</label>
               <input id="permitsreviewpage-building" value={newParcel.building_name} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, building_name: value })); }} />
             </div>
-            <div className="field" style={{ minWidth: '90px' }}>
+            <div className="field u-min-width-90px">
               <label htmlFor="permitsreviewpage-suite-unit">Suite/Unit</label>
               <input id="permitsreviewpage-suite-unit" value={newParcel.suite_name} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, suite_name: value })); }} />
             </div>
-            <div className="field" style={{ minWidth: '120px' }}>
+            <div className="field u-min-width-120px">
               <label htmlFor="permitsreviewpage-zoning">Zoning</label>
               <input id="permitsreviewpage-zoning" placeholder="e.g. R-1" value={newParcel.zoning_district} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, zoning_district: value })); }} />
             </div>
-            <div className="field" style={{ width: '95px' }}>
+            <div className="field u-width-95px">
               <label htmlFor="permitsreviewpage-lat">Lat</label>
               <input id="permitsreviewpage-lat" type="number" step="any" placeholder="45.0" value={newParcel.latitude} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, latitude: value })); }} />
             </div>
-            <div className="field" style={{ width: '95px' }}>
+            <div className="field u-width-95px">
               <label htmlFor="permitsreviewpage-lon">Lon</label>
               <input id="permitsreviewpage-lon" type="number" step="any" placeholder="-92.9" value={newParcel.longitude} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, longitude: value })); }} />
             </div>
             <BusyButton type="submit" className="btn sm primary" busy={busy}>Save Parcel</BusyButton>
           </form>
-          <div className="field" style={{ maxWidth: '320px', marginBottom: '.6rem' }}>
+          <div className="field u-max-width-320px u-margin-bottom-0p6rem">
             <input aria-label="Search parcels" type="search" placeholder="Search parcels..." value={parcelQuery} onChange={(e) => setParcelQuery(e.target.value)} />
           </div>
           {!parcels.length ? (
             <EmptyState>No saved parcels yet.</EmptyState>
           ) : (
-            <div role="region" tabIndex={0} aria-label="Parcel Directory" style={{ overflowX: 'auto' }}>
+            <div role="region" tabIndex={0} aria-label="Parcel Directory" className="u-overflow-x-auto">
             <DataTable aria-label="Parcel Directory">
               <thead>
                 <tr><th scope="col">Parcel ID</th><th scope="col">Address</th><th scope="col">Owner</th><th scope="col">Building / Unit</th><th scope="col">Actions</th></tr>
@@ -348,8 +347,8 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
       )}
 
       <div className="card">
-        <div className="row" style={{ alignItems: 'flex-end' }}>
-          <div className="field" style={{ flex: 1, minWidth: '200px' }}>
+        <div className="row u-align-items-flex-end">
+          <div className="field u-flex-1 u-min-width-200px">
             <label htmlFor="perm-rev-search">Search Permits</label>
             <input id="perm-rev-search" type="search" placeholder="Number, parcel, address, applicant, permit type..." value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
@@ -374,7 +373,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           </div>
           <a className="btn" href={exportUrl} download="permits_export.csv">Export CSV</a>
         </div>
-        <div className="muted" style={{ fontSize: '.85rem', marginTop: '.6rem' }}>
+        <div className="muted u-font-size-0p85rem u-margin-top-0p6rem">
           Showing <strong>{filtered.length}</strong> permit(s) · Assessed Fees: <strong>{feeTotals.total}</strong> (Paid: {feeTotals.paid} · Unpaid: {feeTotals.unpaid})
         </div>
       </div>
@@ -393,7 +392,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
           </EmptyState>
         ) : (
           <>
-          <div role="region" tabIndex={0} aria-label="Permit Applications" style={{ overflowX: 'auto' }}>
+          <div role="region" tabIndex={0} aria-label="Permit Applications" className="u-overflow-x-auto">
           <DataTable aria-label="Permit Applications">
             <thead>
               <tr>
@@ -418,24 +417,24 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                     <div>
                       <strong>{p.permit_type_name}</strong>
                       {p.permit_kind === 'annual_license' && (
-                        <> <span className="badge neutral" style={{ fontSize: '.72rem' }}>Annual License</span></>
+                        <> <span className="badge neutral u-font-size-0p72rem">Annual License</span></>
                       )}
                     </div>
-                    <div className="muted" style={{ fontSize: '.82rem' }}>{p.permit_use_name}</div>
+                    <div className="muted u-font-size-0p82rem">{p.permit_use_name}</div>
                   </td>
                   <td>{p.applicant_name}</td>
                   <td>
                     <div>{p.property_address}</div>
-                    {p.parcel_id && <div className="muted" style={{ fontSize: '.82rem' }}>Parcel: {p.parcel_id}</div>}
+                    {p.parcel_id && <div className="muted u-font-size-0p82rem">Parcel: {p.parcel_id}</div>}
                   </td>
                   <td>
                     <StatusBadge status={p.status} />
                     {(p.missing_documents || []).length > 0 && ['submitted', 'under_review', 'needs_info'].includes(p.status) && (
-                      <div style={{ marginTop: 4 }}><span className="badge draft">Missing: {p.missing_documents.join(', ')}</span></div>
+                      <div className="u-margin-top-4px"><span className="badge draft">Missing: {p.missing_documents.join(', ')}</span></div>
                     )}
                     {outstandingReviewTags(p).map((t) => (
-                      <div key={t.id} style={{ marginTop: 4 }}>
-                        <span className="badge" style={{ background: '#dbeafe', color: '#1e40af', fontWeight: 600 }} title={t.stepName}>
+                      <div key={t.id} className="u-margin-top-4px">
+                        <span className="badge u-background-blue-100 u-color-blue-800 u-font-weight-600" title={t.stepName}>
                           {t.label}
                         </span>
                       </div>
@@ -443,7 +442,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                     {(() => {
                       const exp = permitExpiryInfo(p.expires_at);
                       return exp && exp.cls !== 'muted'
-                        ? <div style={{ marginTop: 4 }}><span className={exp.cls}>{exp.label}</span></div>
+                        ? <div className="u-margin-top-4px"><span className={exp.cls}>{exp.label}</span></div>
                         : null;
                     })()}
                   </td>

@@ -23,19 +23,12 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
   return (
     <form
       onSubmit={onSubmit}
-      style={{
-        background: '#fef2f2',
-        border: '1px solid #fecaca',
-        borderRadius: 8,
-        padding: 10,
-        display: 'grid',
-        gap: 8,
-      }}
+      className="u-background-red-50 u-border-1px-solid-red-200 u-border-radius-8px u-padding-10px u-display-grid u-gap-8px"
     >
       <strong>Issue Notice of Violation</strong>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 8 }}>
+      <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-min-180px-100pct-1fr u-gap-8px">
         <label>
-          <div className="muted" style={{ fontSize: 12 }}>Issuing Official (required)</div>
+          <div className="muted u-font-size-12px">Issuing Official (required)</div>
           <input
             className="input"
             required
@@ -45,7 +38,7 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
           />
         </label>
         <label>
-          <div className="muted" style={{ fontSize: 12 }}>Date of Violation (required)</div>
+          <div className="muted u-font-size-12px">Date of Violation (required)</div>
           <input
             type="date"
             className="input"
@@ -57,7 +50,7 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
           />
         </label>
         <label>
-          <div className="muted" style={{ fontSize: 12 }}>Time of Violation (if known)</div>
+          <div className="muted u-font-size-12px">Time of Violation (if known)</div>
           <input
             type="time"
             className="input"
@@ -66,7 +59,7 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
           />
         </label>
         <label>
-          <div className="muted" style={{ fontSize: 12 }}>Compliance Deadline (≤ 60 days) (required)</div>
+          <div className="muted u-font-size-12px">Compliance Deadline (≤ 60 days) (required)</div>
           <input
             type="date"
             className="input"
@@ -78,7 +71,7 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
         </label>
       </div>
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>Required Compliance Action (required)</div>
+        <div className="muted u-font-size-12px">Required Compliance Action (required)</div>
         <textarea
           className="input"
           rows={2}

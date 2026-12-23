@@ -63,9 +63,9 @@ const POLICY_LABELS = {
 const STATUS_BADGE = {
   published: { cls: 'active', label: 'Published' },
   draft: { cls: 'draft', label: 'Draft' },
-  scheduled: { cls: '', style: { background: '#eff6ff', color: '#1d4ed8' }, label: 'Scheduled' },
+  scheduled: { cls: '', style: { background: 'var(--c-blue-50)', color: 'var(--c-blue-700)' }, label: 'Scheduled' },
   expired: { cls: 'disabled', label: 'Expired' },
-  pending: { cls: '', style: { background: '#fef3c7', color: '#92400e' }, label: 'Pending' },
+  pending: { cls: '', style: { background: 'var(--c-amber-100)', color: 'var(--c-amber-800)' }, label: 'Pending' },
   approved: { cls: 'active', label: 'Approved' },
   rejected: { cls: 'disabled', label: 'Rejected' },
 };
@@ -533,8 +533,8 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
 
   return (
     <section ref={keepRef} id="section-blog-manage">
-      <div className="between" style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>Blog &amp; Articles</h1>
+      <div className="between u-margin-bottom-1rem">
+        <h1 className="u-margin-0">Blog &amp; Articles</h1>
         <div className="actions">
           <a href="/api/blog/rss.xml" target="_blank" rel="noreferrer" className="btn sm">RSS Feed XML<span className="sr-only"> (opens in new tab)</span></a>
           <a href="/blog" target="_blank" rel="noreferrer" className="btn sm">View Public Blog<span className="sr-only"> (opens in new tab)</span></a>
@@ -558,13 +558,12 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
         </button>
         <button role="tab" aria-selected={tab === 'comments'} tabIndex={tab === 'comments' ? 0 : -1}
           type="button"
-          className={`btn sm${tab === 'comments' ? ' active' : ''}`}
+          className={`btn sm${tab === 'comments' ? ' active' : ''} u-display-inline-flex u-align-items-center u-gap-0p4rem`}
           onClick={() => setTab('comments')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem' }}
         >
           <span>Comment Moderation</span>
           {pendingCount > 0 && (
-            <span className="badge" style={{ background: '#fef3c7', color: '#92400e' }}>{pendingCount}</span>
+            <span className="badge u-background-amber-100 u-color-amber-800">{pendingCount}</span>
           )}
         </button>
         <button role="tab" aria-selected={tab === 'settings'} tabIndex={tab === 'settings' ? 0 : -1}
@@ -582,14 +581,14 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
             <div className="card">
               <h2 ref={postHeadingRef} tabIndex={-1}>{editPostId ? 'Edit Blog Post' : 'Create Blog Post'}</h2>
               {categories.length === 0 ? (
-                <p className="muted" style={{ margin: 0 }}>
+                <p className="muted u-margin-0">
                   Create a blog category first under the <strong>Categories &amp; Custom Headers</strong> tab before adding posts.
                 </p>
               ) : (
                 <form onSubmit={handleSavePost}>
                   <FormError error={postError} fields={{ title: 'blog-post-title', category_id: 'blog-post-cat', author_name: 'blog-post-author', lead_in: 'blog-post-lead', body: 'blog-post-body', tags_text: 'blog-post-tags', publish_at: 'blog-post-start', expires_at: 'blog-post-stop', comment_policy_override: 'blog-post-comments' }} />
-                  <div className="row" style={{ marginBottom: '.75rem' }}>
-                    <div className="field" style={{ flex: 2, minWidth: 230 }}>
+                  <div className="row u-margin-bottom-0p75rem">
+                    <div className="field u-flex-2 u-min-width-230px">
                       <label htmlFor="blog-post-title">Post Title (required)</label>
                       <input
                         id="blog-post-title"
@@ -599,7 +598,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                         onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, title: value })); }}
                       />
                     </div>
-                    <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                    <div className="field u-flex-1 u-min-width-180px">
                       <label htmlFor="blog-post-cat">Blog Category *</label>
                       <select aria-required="true"
                         id="blog-post-cat"
@@ -611,7 +610,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                         ))}
                       </select>
                     </div>
-                    <div className="field" style={{ flex: 1, minWidth: 160 }}>
+                    <div className="field u-flex-1 u-min-width-160px">
                       <label htmlFor="blog-post-author">Author / Department Byline</label>
                       <input
                         id="blog-post-author"
@@ -622,7 +621,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                     </div>
                   </div>
 
-                  <div className="field" style={{ marginBottom: '.75rem' }}>
+                  <div className="field u-margin-bottom-0p75rem">
                     <label htmlFor="blog-post-lead">Lead-In Summary (displayed on Blog overview &amp; RSS preview)</label>
                     <textarea
                       id="blog-post-lead"
@@ -633,7 +632,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                     />
                   </div>
 
-                  <div style={{ marginBottom: '.75rem' }}>
+                  <div className="u-margin-bottom-0p75rem">
                     <RichTextEditor
                       id="blog-post-body"
                       label="Full Post Content (Rich Custom Formatting)"
@@ -645,8 +644,8 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                     />
                   </div>
 
-                  <div className="row" style={{ marginBottom: '.75rem' }}>
-                    <div className="field" style={{ flex: 2, minWidth: 220 }}>
+                  <div className="row u-margin-bottom-0p75rem">
+                    <div className="field u-flex-2 u-min-width-220px">
                       <label htmlFor="blog-post-tags">Tags (comma-separated keywords)</label>
                       <input
                         id="blog-post-tags"
@@ -655,14 +654,14 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                         onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, tags_text: value })); }}
                       />
                       {parsedTagsPreview.length > 0 && (
-                        <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap', marginTop: '.25rem' }}>
+                        <div className="u-display-flex u-gap-0p3rem u-flex-wrap-wrap u-margin-top-0p25rem">
                           {parsedTagsPreview.map((t, idx) => (
                             <span key={`${t}-${idx}`} className="badge neutral">{t}</span>
                           ))}
                         </div>
                       )}
                     </div>
-                    <div className="field" style={{ minWidth: 190 }}>
+                    <div className="field u-min-width-190px">
                       <label htmlFor="blog-post-start">Start Display Date / Time</label>
                       <input
                         id="blog-post-start"
@@ -671,7 +670,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                         onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, publish_at: value })); }}
                       />
                     </div>
-                    <div className="field" style={{ minWidth: 160 }}>
+                    <div className="field u-min-width-160px">
                       <label htmlFor="blog-post-stop">Stop Display Date (optional)</label>
                       <input
                         id="blog-post-stop"
@@ -682,8 +681,8 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                     </div>
                   </div>
 
-                  <div className="row" style={{ marginBottom: '.75rem', alignItems: 'flex-start' }}>
-                    <div className="field" style={{ flex: 1, minWidth: 230 }}>
+                  <div className="row u-margin-bottom-0p75rem u-align-items-flex-start">
+                    <div className="field u-flex-1 u-min-width-230px">
                       <label htmlFor="blog-post-img">Featured Cover Image (PNG, JPEG, GIF, WEBP)</label>
                       <input
                         key={postImageInputKey}
@@ -693,11 +692,11 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                         onChange={(e) => setPostImageFile(e.target.files?.[0] || null)}
                       />
                       {editingPostObj?.has_image && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginTop: '.35rem' }}>
+                        <div className="u-display-flex u-align-items-center u-gap-0p5rem u-margin-top-0p35rem">
                           <img
                             src={`${editingPostObj.image_url}?v=${editingPostObj.updated_at || ''}`}
                             alt={editingPostObj.image_alt || ''}
-                            style={{ height: 48, width: 72, objectFit: 'cover', borderRadius: 4, border: '1px solid #cbd5e1' }}
+                            style={{ height: 48, width: 72, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--c-slate-300)' }}
                           />
                           <button
                             type="button"
@@ -716,18 +715,18 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                         </div>
                       )}
                       {(postImageFile || editingPostObj?.has_image) && (
-                        <fieldset style={{ border: 'none', padding: 0, margin: '.5rem 0 0' }}>
-                          <legend style={{ fontSize: '.85rem', fontWeight: 600 }}>Cover image for screen reader users (required)</legend>
+                        <fieldset className="u-border-none u-padding-0 u-margin-0p5rem-0-0">
+                          <legend className="u-font-size-0p85rem u-font-weight-600">Cover image for screen reader users (required)</legend>
                           <label className="checkbox-row">
-                            <input type="radio" name="blog-img-mode" required style={{ width: 'auto' }} checked={postForm.image_mode === 'describe'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'describe' }))} />
+                            <input type="radio" name="blog-img-mode" required className="u-width-auto" checked={postForm.image_mode === 'describe'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'describe' }))} />
                             <span>Describe this image</span>
                           </label>
                           <label className="checkbox-row">
-                            <input type="radio" name="blog-img-mode" required style={{ width: 'auto' }} checked={postForm.image_mode === 'decorative'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'decorative' }))} />
+                            <input type="radio" name="blog-img-mode" required className="u-width-auto" checked={postForm.image_mode === 'decorative'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'decorative' }))} />
                             <span>Decorative (adds no information)</span>
                           </label>
                           {postForm.image_mode === 'describe' && (
-                            <div className="field" style={{ marginTop: '.25rem' }}>
+                            <div className="field u-margin-top-0p25rem">
                               <label htmlFor="blog-post-img-alt">Image description (required)</label>
                               <input
                                 id="blog-post-img-alt"
@@ -744,7 +743,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                       )}
                     </div>
 
-                    <div className="field" style={{ flex: 1, minWidth: 200 }}>
+                    <div className="field u-flex-1 u-min-width-200px">
                       <label htmlFor="blog-post-comments">Comment Setting Override</label>
                       <select
                         id="blog-post-comments"
@@ -761,29 +760,29 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
-                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+                  <div className="u-display-flex u-gap-1p25rem u-flex-wrap-wrap u-margin-bottom-0p85rem">
+                    <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-cursor-pointer u-font-size-0p9rem">
                       <input
                         type="checkbox"
-                        style={{ width: 'auto', flexShrink: 0 }}
+                        className="u-width-auto u-flex-shrink-0"
                         checked={postForm.is_published}
                         onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, is_published: checked })); }}
                       />
                       <span>Published on Public Portal</span>
                     </label>
-                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+                    <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-cursor-pointer u-font-size-0p9rem">
                       <input
                         type="checkbox"
-                        style={{ width: 'auto', flexShrink: 0 }}
+                        className="u-width-auto u-flex-shrink-0"
                         checked={postForm.is_featured}
                         onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, is_featured: checked })); }}
                       />
                       <span>Pin / Feature Post</span>
                     </label>
-                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+                    <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-cursor-pointer u-font-size-0p9rem">
                       <input
                         type="checkbox"
-                        style={{ width: 'auto', flexShrink: 0 }}
+                        className="u-width-auto u-flex-shrink-0"
                         disabled={selectedCategory?.rss_policy === 'include' || selectedCategory?.rss_policy === 'exclude'}
                         checked={
                           selectedCategory?.rss_policy === 'include'
@@ -799,10 +798,10 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                       </span>
                     </label>
                     {selectedCategory?.allow_subscriptions !== false && (
-                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+                      <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-cursor-pointer u-font-size-0p9rem">
                         <input
                           type="checkbox"
-                          style={{ width: 'auto', flexShrink: 0 }}
+                          className="u-width-auto u-flex-shrink-0"
                           disabled={!postForm.is_published}
                           checked={postForm.notify_subscribers && postForm.is_published}
                           onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, notify_subscribers: checked })); }}
@@ -828,16 +827,16 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
           </CreatePanel>
 
           <div className="card">
-            <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
-              <h2 style={{ margin: 0 }}>All Blog Posts ({posts.length})</h2>
-              <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
-                <select aria-label="Filter posts by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} style={{ width: 'auto' }}>
+            <div className="between u-margin-bottom-0p85rem u-flex-wrap-wrap u-gap-0p5rem">
+              <h2 className="u-margin-0">All Blog Posts ({posts.length})</h2>
+              <div className="u-display-flex u-gap-0p5rem u-flex-wrap-wrap">
+                <select aria-label="Filter posts by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="u-width-auto">
                   <option value="">All Categories</option>
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>
-                <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 'auto' }}>
+                <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="u-width-auto">
                   <option value="">All Statuses</option>
                   <option value="published">Published</option>
                   <option value="draft">Draft</option>
@@ -848,7 +847,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                   placeholder="Search posts or tags…"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  style={{ minWidth: 200 }}
+                  className="u-min-width-200px"
                 />
               </div>
             </div>
@@ -862,7 +861,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
               <EmptyState>No matching blog posts yet.</EmptyState>
             ) : (
               <>
-              <div role="region" tabIndex={0} aria-label="All Blog Posts" style={{ overflowX: 'auto' }}>
+              <div role="region" tabIndex={0} aria-label="All Blog Posts" className="u-overflow-x-auto">
               <DataTable aria-label="All Blog Posts">
                 <thead>
                   <tr>
@@ -871,7 +870,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                     <th scope="col">Display Window</th>
                     <th scope="col">Comments</th>
                     <th scope="col">Status</th>
-                    <th scope="col" style={{ width: 210 }}>Actions</th>
+                    <th scope="col" className="u-width-210px">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -880,26 +879,26 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                     return (
                       <tr key={p.id}>
                         <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem' }}>
+                          <div className="u-display-flex u-align-items-center u-gap-0p6rem">
                             {p.has_image && (
                               <img
                                 src={`${p.image_url}?v=${p.updated_at || ''}`}
                                 alt=""
-                                style={{ width: 46, height: 36, objectFit: 'cover', borderRadius: 4, flexShrink: 0 }}
+                                className="u-width-46px u-height-36px u-object-fit-cover u-border-radius-4px u-flex-shrink-0"
                               />
                             )}
                             <div>
                               <strong>{p.title}</strong>
                               {p.is_featured && (
-                                <span className="badge neutral" style={{ marginLeft: '.35rem' }}>
+                                <span className="badge neutral u-margin-left-0p35rem">
                                   Featured
                                 </span>
                               )}
-                              {p.lead_in && <div className="muted" style={{ fontSize: '.81rem' }}>{p.lead_in}</div>}
+                              {p.lead_in && <div className="muted u-font-size-0p81rem">{p.lead_in}</div>}
                               {Array.isArray(p.tags) && p.tags.length > 0 && (
-                                <div style={{ display: 'flex', gap: '.25rem', flexWrap: 'wrap', marginTop: '.2rem' }}>
+                                <div className="u-display-flex u-gap-0p25rem u-flex-wrap-wrap u-margin-top-0p2rem">
                                   {p.tags.map((t) => (
-                                    <span key={t} className="badge neutral" style={{ fontSize: '.72rem' }}>{t}</span>
+                                    <span key={t} className="badge neutral u-font-size-0p72rem">{t}</span>
                                   ))}
                                 </div>
                               )}
@@ -907,12 +906,12 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                           </div>
                         </td>
                         <td><span className="badge neutral">{p.category_name}</span></td>
-                        <td className="muted" style={{ fontSize: '.82rem' }}>
+                        <td className="muted u-font-size-0p82rem">
                           <div>Start: {formatDate(p.publish_at)}</div>
                           {p.expires_at && <div>Stop: {formatDate(p.expires_at)}</div>}
                           <div>RSS: {p.in_rss ? 'Yes' : 'No'}</div>
                         </td>
-                        <td className="muted" style={{ fontSize: '.82rem' }}>
+                        <td className="muted u-font-size-0p82rem">
                           <div>{POLICY_LABELS[p.effective_comment_policy] || p.effective_comment_policy}</div>
                           <div>
                             {p.approved_comment_count} approved

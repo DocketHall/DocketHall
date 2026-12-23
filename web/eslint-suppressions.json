@@ -523,16 +523,10 @@
   "src/public/LiveVotingBoardModal.jsx": {
     "complexity": {
       "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
     }
   },
   "src/public/PagesAndFormsPublicTabs.jsx": {
     "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
       "count": 1
     }
   },

@@ -214,44 +214,44 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
         <form onSubmit={handleSave}>
           {tab === 'cover' && (
           <>
-          <p className="muted" style={{ marginTop: 0 }}>
+          <p className="muted u-margin-top-0">
             These settings apply to all agendas when generating a PDF packet.
           </p>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '.55rem', marginBottom: '.75rem', cursor: 'pointer' }}>
-            <input type="checkbox" style={{ width: 'auto' }} checked={coverSheets} onChange={(e) => setCoverSheets(e.target.checked)} />
+          <label className="u-display-flex u-align-items-center u-gap-0p55rem u-margin-bottom-0p75rem u-cursor-pointer">
+            <input type="checkbox" className="u-width-auto" checked={coverSheets} onChange={(e) => setCoverSheets(e.target.checked)} />
             <span>Include a cover sheet before each agenda item (with the item title and TOC page number pointing to the cover sheet)</span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '.55rem', marginBottom: '1.25rem', cursor: 'pointer' }}>
-            <input type="checkbox" style={{ width: 'auto' }} checked={pageNumbers} onChange={(e) => setPageNumbers(e.target.checked)} />
+          <label className="u-display-flex u-align-items-center u-gap-0p55rem u-margin-bottom-1p25rem u-cursor-pointer">
+            <input type="checkbox" className="u-width-auto" checked={pageNumbers} onChange={(e) => setPageNumbers(e.target.checked)} />
             <span>Add agenda page numbers to each page (e.g. Page 1 of 18)</span>
           </label>
 
-          <h2 style={{ margin: '1rem 0 .75rem', fontSize: '1rem' }}>Cover Sheet Details</h2>
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 1, minWidth: '200px' }}>
+          <h2 className="u-margin-1rem-0-0p75rem u-font-size-1rem">Cover Sheet Details</h2>
+          <div className="row u-margin-bottom-0p75rem">
+            <div className="field u-flex-1 u-min-width-200px">
               <label htmlFor="pref-city-name">City Name</label>
               <input id="pref-city-name" placeholder="e.g. City of Northfield" value={cityName} onChange={(e) => setCityName(e.target.value)} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: '220px' }}>
+            <div className="field u-flex-1 u-min-width-220px">
               <label htmlFor="pref-meeting-location">Meeting Location</label>
               <input id="pref-meeting-location" placeholder="e.g. City Hall Council Chambers" value={meetingLocation} onChange={(e) => setMeetingLocation(e.target.value)} />
             </div>
-            <div className="field" style={{ minWidth: '150px' }}>
+            <div className="field u-min-width-150px">
               <label htmlFor="pref-meeting-time">Meeting Time</label>
               <input id="pref-meeting-time" type="time" aria-describedby={unreadableTime ? 'pref-meeting-time-hint' : undefined} value={meetingTime} onChange={(e) => setMeetingTime(e.target.value)} />
-              {unreadableTime && <span id="pref-meeting-time-hint" className="muted" style={{ fontSize: '.8rem' }}>Currently &ldquo;{storedTime}&rdquo;; kept unless you pick a time.</span>}
+              {unreadableTime && <span id="pref-meeting-time-hint" className="muted u-font-size-0p8rem">Currently &ldquo;{storedTime}&rdquo;; kept unless you pick a time.</span>}
             </div>
           </div>
-          <div className="field" style={{ marginBottom: '.75rem' }}>
+          <div className="field u-margin-bottom-0p75rem">
             <label htmlFor="pref-other-notes">Other Notes / Standing Information</label>
             <textarea id="pref-other-notes" rows={2} placeholder="e.g. Televised live on Channel 12; public comment limited to 3 minutes" value={otherNotes} onChange={(e) => setOtherNotes(e.target.value)} />
           </div>
-          <div className="field" style={{ marginBottom: '1.1rem' }}>
+          <div className="field u-margin-bottom-1p1rem">
             <label htmlFor="pref-footer-disclosures">Page Footer / Accessibility &amp; Legal Disclosures</label>
             <textarea id="pref-footer-disclosures" rows={3} placeholder="e.g. Auxiliary aids and services are available upon request 48 hours prior to the meeting." value={footerDisclosures} onChange={(e) => setFooterDisclosures(e.target.value)} />
           </div>
 
-          <div className="field" style={{ maxWidth: 320, marginBottom: '1rem' }}>
+          <div className="field u-max-width-320px u-margin-bottom-1rem">
             <label htmlFor="pref-notice-hours">Open-Meeting Posting Notice Window (hours, 0 disables)</label>
             <input
               id="pref-notice-hours"
@@ -267,19 +267,19 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
 
           {tab === 'structure' && (
           <>
-          <h2 style={{ margin: '0 0 .4rem', fontSize: '1rem' }}>Governing Bodies</h2>
-          <p className="muted" style={{ margin: '0 0 .6rem' }}>
+          <h2 className="u-margin-0-0-0p4rem u-font-size-1rem">Governing Bodies</h2>
+          <p className="muted u-margin-0-0-0p6rem">
             Bodies available when creating or editing an agenda (e.g. City Council, Parks Committee).
           </p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.45rem', marginBottom: '.65rem' }}>
+          <div className="u-display-flex u-flex-wrap-wrap u-gap-0p45rem u-margin-bottom-0p65rem">
             {bodies.map((b, idx) => (
-              <span key={b} className="badge neutral" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', padding: '.25rem .55rem', fontSize: '.85rem' }}>
+              <span key={b} className="badge neutral u-display-inline-flex u-align-items-center u-gap-0p35rem u-padding-0p25rem-0p55rem u-font-size-0p85rem">
                 {b}
                 {bodies.length > 1 && (
                   <button
                     type="button"
                     aria-label={`Remove ${b}`}
-                    style={{ border: 0, background: 'transparent', cursor: 'pointer', fontWeight: 700, minWidth: 24, minHeight: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, lineHeight: 1 }}
+                    className="u-border-0 u-background-transparent u-cursor-pointer u-font-weight-700 u-min-width-24px u-min-height-24px u-display-inline-flex u-align-items-center u-justify-content-center u-padding-0 u-line-height-1"
                     data-focus-group="pref-body"
                     onClick={(e) => { const restore = holdFocus(e.currentTarget); setBodies(prev => prev.filter((_, i) => i !== idx)); restore(); }}
                   >
@@ -289,8 +289,8 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
               </span>
             ))}
           </div>
-          <div className="row" style={{ marginBottom: '1.1rem' }}>
-            <div className="field" style={{ minWidth: '220px' }}>
+          <div className="row u-margin-bottom-1p1rem">
+            <div className="field u-min-width-220px">
               <input aria-label="Add governing body (e.g. Finance Committee)"
                 placeholder="Add governing body (e.g. Finance Committee)"
                 value={newBody}
@@ -318,18 +318,18 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
             </button>
           </div>
 
-          <h2 style={{ margin: '1rem 0 .4rem', fontSize: '1rem' }}>Agenda Sections</h2>
-          <p className="muted" style={{ margin: '0 0 .6rem' }}>
+          <h2 className="u-margin-1rem-0-0p4rem u-font-size-1rem">Agenda Sections</h2>
+          <p className="muted u-margin-0-0-0p6rem">
             Suggested section headings when adding or editing agenda items (e.g. Consent, Old Business, New Business).
           </p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.45rem', marginBottom: '.65rem' }}>
+          <div className="u-display-flex u-flex-wrap-wrap u-gap-0p45rem u-margin-bottom-0p65rem">
             {sections.map((s, idx) => (
-              <span key={s} className="badge neutral" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', padding: '.25rem .55rem', fontSize: '.85rem' }}>
+              <span key={s} className="badge neutral u-display-inline-flex u-align-items-center u-gap-0p35rem u-padding-0p25rem-0p55rem u-font-size-0p85rem">
                 {s}
                 <button
                   type="button"
                   aria-label={`Remove ${s}`}
-                  style={{ border: 0, background: 'transparent', cursor: 'pointer', fontWeight: 700, minWidth: 24, minHeight: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, lineHeight: 1 }}
+                  className="u-border-0 u-background-transparent u-cursor-pointer u-font-weight-700 u-min-width-24px u-min-height-24px u-display-inline-flex u-align-items-center u-justify-content-center u-padding-0 u-line-height-1"
                   data-focus-group="pref-section"
                     onClick={(e) => { const restore = holdFocus(e.currentTarget); setSections(prev => prev.filter((_, i) => i !== idx)); restore(); }}
                 >
@@ -338,8 +338,8 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
               </span>
             ))}
           </div>
-          <div className="row" style={{ marginBottom: '1.1rem' }}>
-            <div className="field" style={{ minWidth: '220px' }}>
+          <div className="row u-margin-bottom-1p1rem">
+            <div className="field u-min-width-220px">
               <input aria-label="Add section (e.g. Executive Session)"
                 placeholder="Add section (e.g. Executive Session)"
                 value={newSection}
@@ -367,20 +367,20 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
             </button>
           </div>
 
-          <h2 style={{ margin: '1rem 0 .4rem', fontSize: '1rem' }}>Agenda Categories</h2>
-          <p className="muted" style={{ margin: '0 0 .6rem' }}>
+          <h2 className="u-margin-1rem-0-0p4rem u-font-size-1rem">Agenda Categories</h2>
+          <p className="muted u-margin-0-0-0p6rem">
             Categories shown in Manage Agendas. Moving an agenda into a category marked &ldquo;Final&rdquo; finalizes and publishes it: its items can no longer be changed, and only an administrator can move it out again.
           </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem', marginBottom: '.65rem' }}>
+          <div className="u-display-flex u-flex-direction-column u-gap-0p4rem u-margin-bottom-0p65rem">
             {categories.map((cat, idx) => (
-              <div key={cat.name} className="between" style={{ padding: '.45rem .65rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
+              <div key={cat.name} className="between u-padding-0p45rem-0p65rem u-background-slate-50 u-border-1px-solid-slate-200 u-border-radius-6px">
+                <div className="u-display-flex u-align-items-center u-gap-0p75rem u-flex-wrap-wrap">
                   <strong>{cat.name}</strong>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.85rem', cursor: 'pointer' }}>
+                  <label className="u-display-inline-flex u-align-items-center u-gap-0p35rem u-font-size-0p85rem u-cursor-pointer">
                     <input
                       type="checkbox"
                       aria-label={`Final: ${cat.name}`}
-                      style={{ width: 'auto' }}
+                      className="u-width-auto"
                       checked={!!cat.warn_on_leave}
                       onChange={(e) => { const { checked } = e.target; setCategories(prev => prev.map((c, i) => (i === idx ? { ...c, warn_on_leave: checked } : c))); }}
                     />
@@ -401,8 +401,8 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
               </div>
             ))}
           </div>
-          <div className="row" style={{ marginBottom: '1.1rem', alignItems: 'center' }}>
-            <div className="field" style={{ minWidth: '220px' }}>
+          <div className="row u-margin-bottom-1p1rem u-align-items-center">
+            <div className="field u-min-width-220px">
               <input aria-label="Add category (e.g. Archived Agendas)"
                 placeholder="Add category (e.g. Archived Agendas)"
                 value={newCatName}
@@ -420,8 +420,8 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
                 }}
               />
             </div>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontSize: '.88rem', cursor: 'pointer' }}>
-              <input type="checkbox" aria-label="Final: new category" style={{ width: 'auto' }} checked={newCatWarn} onChange={(e) => setNewCatWarn(e.target.checked)} />
+            <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-font-size-0p88rem u-cursor-pointer">
+              <input type="checkbox" aria-label="Final: new category" className="u-width-auto" checked={newCatWarn} onChange={(e) => setNewCatWarn(e.target.checked)} />
               <span>Final</span>
             </label>
             <button
@@ -456,7 +456,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
       <>
       <div className="card">
         <h2>Meeting Templates</h2>
-        <p className="muted" style={{ marginTop: 0 }}>
+        <p className="muted u-margin-top-0">
           Reusable templates available when creating a new agenda. You can also save any agenda as a template from its detail page.
         </p>
         {tplLoading && !templates.length ? (
@@ -466,7 +466,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
         ) : !templates.length ? (
           <div className="muted">No saved meeting templates.</div>
         ) : (
-          <div role="region" tabIndex={0} aria-label="Meeting Templates" style={{ overflowX: 'auto' }}>
+          <div role="region" tabIndex={0} aria-label="Meeting Templates" className="u-overflow-x-auto">
           <DataTable aria-label="Meeting Templates">
             <thead>
               <tr><th scope="col">Template Name</th><th scope="col">Body</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Actions</th></tr>
@@ -548,18 +548,18 @@ function DocumentTemplatesCard() {
   }, []);
 
   return (
-    <div className="card" style={{ marginTop: '1rem' }}>
+    <div className="card u-margin-top-1rem">
       <h2>Document Templates (Resolutions &amp; Ordinances)</h2>
-      <p className="muted" style={{ marginTop: 0 }}>
+      <p className="muted u-margin-top-0">
         Customize boilerplate templates for Resolutions, Ordinances, Proclamations, and Staff Memos.
         Supported placeholders: <code>{'{{city_name}}'}</code>, <code>{'{{doc_number}}'}</code>, <code>{'{{title}}'}</code>, <code>{'{{meeting_date}}'}</code>, <code>{'{{effective_date}}'}</code>.
       </p>
       {loading && !docTemplates.length ? (
         <div role="status" aria-live="polite" className="muted">Loading…</div>
       ) : (
-        <div className="stack" style={{ gap: '.75rem', marginBottom: '1rem' }}>
+        <div className="stack u-gap-0p75rem u-margin-bottom-1rem">
           {docTemplates.map((t) => (
-            <div key={t.id} style={{ border: '1px solid #cbd5e1', borderRadius: 6, padding: '.75rem', background: '#f8fafc' }}>
+            <div key={t.id} className="u-border-1px-solid-slate-300 u-border-radius-6px u-padding-0p75rem u-background-slate-50">
               {editing?.id === t.id ? (
                 <form
                   onSubmit={async (e) => {
@@ -585,13 +585,13 @@ function DocumentTemplatesCard() {
                     }
                   }}
                 >
-                  <h3 ref={editHeadingRef} tabIndex={-1} style={{ marginTop: 0, fontSize: '1rem' }}>Edit {t.name}</h3>
-                  <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
-                    <div className="field" style={{ flex: 2 }}>
+                  <h3 ref={editHeadingRef} tabIndex={-1} className="u-margin-top-0 u-font-size-1rem">Edit {t.name}</h3>
+                  <div className="row u-gap-0p5rem u-margin-bottom-0p5rem">
+                    <div className="field u-flex-2">
                       <label htmlFor="agendaprefspage-name">Name (required)</label>
                       <input id="agendaprefspage-name" required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
                     </div>
-                    <div className="field" style={{ flex: 1 }}>
+                    <div className="field u-flex-1">
                       <label htmlFor="agendaprefspage-kind">Kind</label>
                       <select id="agendaprefspage-kind" value={editing.doc_kind} onChange={(e) => setEditing({ ...editing, doc_kind: e.target.value })}>
                         <option value="resolution">resolution</option>
@@ -601,7 +601,7 @@ function DocumentTemplatesCard() {
                       </select>
                     </div>
                   </div>
-                  <div className="field" style={{ marginBottom: '.5rem' }}>
+                  <div className="field u-margin-bottom-0p5rem">
                     <label htmlFor="agendaprefspage-template-body">Template Body (required)</label>
                     <textarea id="agendaprefspage-template-body" rows={6} required value={editing.body_template} onChange={(e) => setEditing({ ...editing, body_template: e.target.value })} />
                   </div>
@@ -612,10 +612,10 @@ function DocumentTemplatesCard() {
                   <FormError error={err} fields={{ name: 'agendaprefspage-name', doc_kind: 'agendaprefspage-kind', body_template: 'agendaprefspage-template-body' }} />
                 </form>
               ) : (
-                <div className="between" style={{ alignItems: 'flex-start', gap: '1rem' }}>
+                <div className="between u-align-items-flex-start u-gap-1rem">
                   <div>
                     <strong>{t.name}</strong> <span className="badge">{t.doc_kind}</span>
-                    {t.description && <div className="muted" style={{ fontSize: '.85rem', marginTop: '.2rem' }}>{t.description}</div>}
+                    {t.description && <div className="muted u-font-size-0p85rem u-margin-top-0p2rem">{t.description}</div>}
                   </div>
                   <div className="actions">
                     <button type="button" className="btn sm" aria-label={`Edit ${t.name}`} data-focus-key={`doctpl-edit-${t.id}`} onClick={() => setEditing({ ...t })}>Edit</button>
@@ -646,9 +646,9 @@ function DocumentTemplatesCard() {
       )}
 
       <details>
-        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>+ Create New Document Template</summary>
+        <summary className="u-cursor-pointer u-font-weight-600">+ Create New Document Template</summary>
         <form
-          style={{ marginTop: '.6rem' }}
+          className="u-margin-top-0p6rem"
           onSubmit={async (e) => {
             e.preventDefault();
             setCreateErr(null);
@@ -667,12 +667,12 @@ function DocumentTemplatesCard() {
             }
           }}
         >
-          <div className="row" style={{ gap: '.5rem', marginBottom: '.5rem' }}>
-            <div className="field" style={{ flex: 2 }}>
+          <div className="row u-gap-0p5rem u-margin-bottom-0p5rem">
+            <div className="field u-flex-2">
               <label htmlFor="agendaprefspage-template-name">Template Name (required)</label>
               <input id="agendaprefspage-template-name" required placeholder="e.g. Budget Amendment Resolution" value={newName} onChange={(e) => setNewName(e.target.value)} />
             </div>
-            <div className="field" style={{ flex: 1 }}>
+            <div className="field u-flex-1">
               <label htmlFor="agendaprefspage-kind-2">Kind</label>
               <select id="agendaprefspage-kind-2" value={newKind} onChange={(e) => setNewKind(e.target.value)}>
                 <option value="resolution">resolution</option>
@@ -682,7 +682,7 @@ function DocumentTemplatesCard() {
               </select>
             </div>
           </div>
-          <div className="field" style={{ marginBottom: '.5rem' }}>
+          <div className="field u-margin-bottom-0p5rem">
             <label htmlFor="agendaprefspage-template-body-2">Template Body (required)</label>
             <textarea id="agendaprefspage-template-body-2" rows={5} required placeholder="WHEREAS, ..." value={newBody} onChange={(e) => setNewBody(e.target.value)} />
           </div>
@@ -691,8 +691,8 @@ function DocumentTemplatesCard() {
         </form>
       </details>
       {loadErr && <LoadError message={loadErr} onRetry={load} />}
-      {msg && <div role="status" className="ok-msg" style={{ marginTop: '.5rem' }}>{msg}</div>}
-      {err && !editing && <div role="alert" className="error-msg" style={{ marginTop: '.5rem' }}>{typeof err === 'string' ? err : err.message}</div>}
+      {msg && <div role="status" className="ok-msg u-margin-top-0p5rem">{msg}</div>}
+      {err && !editing && <div role="alert" className="error-msg u-margin-top-0p5rem">{typeof err === 'string' ? err : err.message}</div>}
     </div>
   );
 }

@@ -77,7 +77,7 @@ export default function AccountMenu({
 
   if (!me) {
     return (
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem' }}>
+      <div className="u-display-inline-flex u-align-items-center u-gap-0p4rem">
         {onSignIn ? (
           <button type="button" className="btn sm pill" onClick={onSignIn}>Sign In</button>
         ) : (
@@ -127,12 +127,12 @@ export default function AccountMenu({
 
       {open && (
         <div id={panelId} role="dialog" aria-label="Account menu" className="account-menu-popover">
-          <div style={{ padding: '.35rem .5rem .65rem', borderBottom: '1px solid #e2e8f0', marginBottom: '.45rem' }}>
-            <div style={{ fontWeight: 700, fontSize: '.92rem', color: '#0f172a' }}>{displayName}</div>
-            {roleLabel && <div className="muted" style={{ fontSize: '.78rem' }}>{roleLabel}</div>}
+          <div className="u-padding-0p35rem-0p5rem-0p65rem u-border-bottom-1px-solid-slate-200 u-margin-bottom-0p45rem">
+            <div className="u-font-weight-700 u-font-size-0p92rem u-color-slate-900">{displayName}</div>
+            {roleLabel && <div className="muted u-font-size-0p78rem">{roleLabel}</div>}
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '.15rem' }}>
+          <div className="u-display-flex u-flex-direction-column u-gap-0p15rem">
             <a className="account-menu-item" href="/app/my-account" onClick={go('my-account')}>
               <ServiceIcon id="account" size={16} />
               <span>My Account</span>

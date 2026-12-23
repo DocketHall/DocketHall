@@ -19,15 +19,15 @@
 import React from 'react';
 import { summaryBadge } from './badges.jsx';
 
-const EDGE = { fail: '#dc2626', warn: '#d97706' };
-const TINT = { fail: '#fef2f2', warn: '#fffbeb' };
+const EDGE = { fail: 'var(--c-red-600)', warn: 'var(--c-amber-600)' };
+const TINT = { fail: 'var(--c-red-50)', warn: 'var(--c-amber-50)' };
 
 export default function UploadResult({ uploadResult, downloadRemediated }) {
   const untagged = uploadResult.remediation_scope === 'metadata_ocr_only' && !uploadResult.is_tagged;
   return (
-    <div style={{ marginTop: '1.1rem', paddingTop: '1rem', borderTop: '1px solid var(--border, #e2e8f0)' }}>
-      <div className="between" style={{ flexWrap: 'wrap', gap: '.6rem', marginBottom: '.75rem' }}>
-        <div style={{ display: 'flex', gap: '.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
+    <div className="u-margin-top-1p1rem u-padding-top-1rem u-border-top-1px-solid-var-border-e2e8f0">
+      <div className="between u-flex-wrap-wrap u-gap-0p6rem u-margin-bottom-0p75rem">
+        <div className="u-display-flex u-gap-0p6rem u-align-items-center u-flex-wrap-wrap">
           <strong>Before:</strong> {summaryBadge(uploadResult.before?.summary)}
           <span>→</span>
           <strong>After:</strong> {summaryBadge(uploadResult.after?.summary)}
@@ -42,37 +42,24 @@ export default function UploadResult({ uploadResult, downloadRemediated }) {
       {untagged && (
         <div
           role="status"
-          style={{
-            marginBottom: '.75rem',
-            padding: '.55rem .75rem',
-            borderRadius: '6px',
-            background: '#fffbeb',
-            borderLeft: '4px solid #d97706',
-            fontSize: '.84rem',
-          }}
+          className="u-margin-bottom-0p75rem u-padding-0p55rem-0p75rem u-border-radius-6px u-background-amber-50 u-border-left-4px-solid-amber-600 u-font-size-0p84rem"
         >
           <strong>Document is still untagged.</strong> Metadata and OCR updates alone do not add PDF structure tags (<code>/MarkInfo</code> / <code>/StructTreeRoot</code>). Screen readers will not get headings, lists, or table structure — use <strong>Convert to Accessible HTML</strong> for a WCAG-friendly companion (human review required).
         </div>
       )}
       {uploadResult.actions_taken?.length > 0 && (
-        <div style={{ marginBottom: '.75rem', fontSize: '.86rem' }}>
+        <div className="u-margin-bottom-0p75rem u-font-size-0p86rem">
           <strong>Actions applied:</strong>
-          <ul style={{ margin: '.25rem 0 0 1.2rem' }}>
+          <ul className="u-margin-0p25rem-0-0-1p2rem">
             {uploadResult.actions_taken.map((a, i) => <li key={i}>{a}</li>)}
           </ul>
         </div>
       )}
-      <div style={{ display: 'grid', gap: '.4rem' }}>
+      <div className="u-display-grid u-gap-0p4rem">
         {(uploadResult.after?.checks || []).map((c) => (
           <div
             key={c.id}
-            style={{
-              padding: '.45rem .65rem',
-              borderRadius: '6px',
-              borderLeft: `4px solid ${EDGE[c.status] || '#16a34a'}`,
-              background: TINT[c.status] || '#f8fafc',
-              fontSize: '.84rem',
-            }}
+            className="u-padding-0p45rem-0p65rem u-border-radius-6px u-font-size-0p84rem" style={{ borderLeft: `4px solid ${EDGE[c.status] || 'var(--c-green-600)'}`, background: TINT[c.status] || 'var(--c-slate-50)' }}
           >
             <strong>{c.label}:</strong> {c.detail}
           </div>

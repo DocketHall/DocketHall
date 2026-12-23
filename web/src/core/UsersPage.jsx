@@ -57,9 +57,9 @@ function AccessSummary({ role, extra, typePermissions, catalog }) {
   const can = catalog.filter(p => held.has(p.key));
   if (!typePermissions[role] || can.length === 0) return null;
   return (
-    <div style={{ fontSize: '.86rem', margin: '.5rem 0' }} aria-live="polite">
+    <div className="u-font-size-0p86rem u-margin-0p5rem-0" aria-live="polite">
       <strong>This person will be able to:</strong>
-      <ul style={{ margin: '.25rem 0 0', paddingLeft: '1.2rem' }}>
+      <ul className="u-margin-0p25rem-0-0 u-padding-left-1p2rem">
         {can.map(p => <li key={p.key}>{p.label}</li>)}
       </ul>
     </div>
@@ -376,9 +376,9 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
         {position && position !== CUSTOM && (
           <AccessSummary role={role} extra={newPerms} typePermissions={typePermissions} catalog={permissionsCatalog} />
         )}
-        <details open={customOpen} onToggle={(e) => setCustomOpen(e.currentTarget.open)} style={{ marginTop: '.75rem' }}>
+        <details open={customOpen} onToggle={(e) => setCustomOpen(e.currentTarget.open)} className="u-margin-top-0p75rem">
           <summary>Customize</summary>
-          <div className="field" style={{ marginTop: '.6rem' }}>
+          <div className="field u-margin-top-0p6rem">
             <label htmlFor="new-role">User Type</label>
             <select id="new-role" value={role} onChange={(e) => { setPosition(CUSTOM); setRole(e.target.value); }}>
               <option value="council_member">Council Member</option>
@@ -389,22 +389,22 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
             </select>
           </div>
         {groupedPerms.length > 0 && (
-          <div style={{ marginTop: '.95rem' }}>
-            <div style={{ fontSize: '.86rem', fontWeight: 600, color: '#334e68', marginBottom: '.45rem' }}>
+          <div className="u-margin-top-0p95rem">
+            <div className="u-font-size-0p86rem u-font-weight-600 u-color-334e68 u-margin-bottom-0p45rem">
               Additional Module Permissions (optional{newPerms.length > 0 ? ` — ${newPerms.length} selected` : ''})
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '.75rem' }}>
+            <div className="u-display-grid u-grid-template-columns-repeat-auto-fill-minmax-min-100pct-260px-1fr u-gap-0p75rem">
               {groupedPerms.map(grp => (
-                <div key={grp.id} style={{ border: '1px solid #e2e8f0', borderRadius: '6px', padding: '.6rem .75rem', background: '#f8fafc' }}>
-                  <div style={{ fontSize: '.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: '#475569', marginBottom: '.4rem' }}>
+                <div key={grp.id} className="u-border-1px-solid-slate-200 u-border-radius-6px u-padding-0p6rem-0p75rem u-background-slate-50">
+                  <div className="u-font-size-0p78rem u-font-weight-700 u-text-transform-uppercase u-letter-spacing-0p04em u-color-slate-600 u-margin-bottom-0p4rem">
                     {grp.title}
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
+                  <div className="u-display-flex u-flex-direction-column u-gap-0p35rem">
                     {grp.items.map(p => (
-                      <label key={p.key} style={{ display: 'flex', alignItems: 'flex-start', gap: '.45rem', fontSize: '.84rem', cursor: 'pointer', lineHeight: 1.35 }}>
+                      <label key={p.key} className="u-display-flex u-align-items-flex-start u-gap-0p45rem u-font-size-0p84rem u-cursor-pointer u-line-height-1p35">
                         <input
                           type="checkbox"
-                          style={{ width: 'auto', margin: '0.18rem 0 0', flexShrink: 0 }}
+                          className="u-width-auto u-margin-0p18rem-0-0 u-flex-shrink-0"
                           checked={newPerms.includes(p.key)}
                           onChange={() => toggleNewPerm(p.key)}
                         />
@@ -418,7 +418,7 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
           </div>
         )}
         </details>
-        <button type="submit" form="add-user-form" className="btn primary" style={{ marginTop: '.95rem' }}>Create User</button>
+        <button type="submit" form="add-user-form" className="btn primary u-margin-top-0p95rem">Create User</button>
       </div>
       )}
 
@@ -432,19 +432,19 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
 
       {tab === 'directory' && (
       <div className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.75rem', marginBottom: '.85rem' }}>
-          <h2 style={{ margin: 0 }}>Users ({filteredUsers.length} of {users.length})</h2>
+        <div className="u-display-flex u-justify-content-space-between u-align-items-center u-flex-wrap-wrap u-gap-0p75rem u-margin-bottom-0p85rem">
+          <h2 className="u-margin-0">Users ({filteredUsers.length} of {users.length})</h2>
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', maxWidth: '100%', minWidth: 0, flex: '1 1 260px' }}>
             <input
               placeholder="Search name, email, or username…"
               aria-label="Search users"
-              style={{ flex: '1 1 180px', minWidth: 0, maxWidth: '100%' }}
+              className="u-flex-1-1-180px u-min-width-0 u-max-width-100pct"
               value={userSearch}
               onChange={(e) => setUserSearch(e.target.value)}
             />
             <select
               aria-label="Filter by user type"
-              style={{ maxWidth: '100%' }}
+              className="u-max-width-100pct"
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
             >
@@ -459,7 +459,7 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
             </select>
           </div>
         </div>
-        <div role="region" aria-label="Users directory" tabIndex={0} style={{ overflowX: 'auto', maxWidth: '100%' }}>
+        <div role="region" aria-label="Users directory" tabIndex={0} className="u-overflow-x-auto u-max-width-100pct">
         <table className="responsive-cards" aria-label="Users directory">
           <thead>
             <tr>
@@ -495,7 +495,7 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
                           <>
                             <div>{fullName}</div>
                             {legacyUsername && (
-                              <div className="muted" style={{ fontSize: '.78rem' }}>{legacyUsername}</div>
+                              <div className="muted u-font-size-0p78rem">{legacyUsername}</div>
                             )}
                           </>
                         );
@@ -535,8 +535,8 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
                           marginLeft: '.35rem',
                           fontSize: '.72rem',
                           ...(u.email_verified
-                            ? { background: '#dcfce7', color: '#166534' }
-                            : { background: '#fef3c7', color: '#92400e' }),
+                            ? { background: 'var(--c-green-100)', color: 'var(--c-green-800)' }
+                            : { background: 'var(--c-amber-100)', color: 'var(--c-amber-800)' }),
                         }}
                       >
                         {u.email_verified ? 'Verified' : 'Unverified'}
@@ -550,7 +550,7 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
                       <select
                         value={u.role}
                         aria-label={`User type for ${u.username}`}
-                        style={{ padding: '.25rem .45rem', fontSize: '.85rem' }}
+                        className="u-padding-0p25rem-0p45rem u-font-size-0p85rem"
                         onChange={(e) => changeRole(u, e.target.value)}
                       >
                         <option value="council_member">Council Member</option>
@@ -563,11 +563,11 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
                   </td>
                   <td data-label="Module Grants">
                     {u.role === 'admin' ? (
-                      <span className="muted" style={{ whiteSpace: 'nowrap' }}>All permissions (*)</span>
+                      <span className="muted u-white-space-nowrap">All permissions (*)</span>
                     ) : (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '.45rem', flexWrap: 'wrap' }}>
+                      <div className="u-display-flex u-align-items-center u-gap-0p45rem u-flex-wrap-wrap">
                         {explicit.length === 0 ? (
-                          <span className="muted" style={{ fontSize: '.82rem', whiteSpace: 'nowrap' }}>Role preset only</span>
+                          <span className="muted u-font-size-0p82rem u-white-space-nowrap">Role preset only</span>
                         ) : (
                           <>
                             {explicit.slice(0, 2).map(key => {
@@ -575,9 +575,8 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
                               return (
                                 <span
                                   key={key}
-                                  className="badge"
+                                  className="badge u-background-blue-50 u-color-blue-700 u-font-weight-500 u-max-width-210px u-overflow-hidden u-text-overflow-ellipsis u-white-space-nowrap"
                                   title={p ? `${p.label} (${key})` : key}
-                                  style={{ background: '#eff6ff', color: '#1d4ed8', fontWeight: 500, maxWidth: '210px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                                 >
                                   {p ? p.label : key}
                                 </span>
@@ -585,9 +584,8 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
                             })}
                             {explicit.length > 2 && (
                               <span
-                                className="badge"
+                                className="badge u-background-slate-100 u-color-slate-600 u-white-space-nowrap"
                                 title={explicit.slice(2).map(k => permByKey.get(k)?.label || k).join('\n')}
-                                style={{ background: '#f1f5f9', color: '#475569', whiteSpace: 'nowrap' }}
                               >
                                 +{explicit.length - 2} more
                               </span>
@@ -596,8 +594,7 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
                         )}
                         <button
                           type="button"
-                          className="btn sm"
-                          style={{ whiteSpace: 'nowrap' }}
+                          className="btn sm u-white-space-nowrap"
                           aria-label={`Edit Grants for ${u.username}`}
                           onClick={() => openGrantsModal(u)}
                         >
@@ -610,8 +607,8 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
                     <span className={`badge ${u.is_active ? 'active' : 'disabled'}`}>
                       {u.is_active ? 'Active' : 'Disabled'}
                     </span>
-                    {u.totp_enabled && <span className="badge" title="Two-factor sign-in is on" style={{ marginLeft: '.35rem' }}>2FA</span>}
-                    <div className="muted" style={{ fontSize: '.8rem', marginTop: '.2rem' }}>{u.last_login_at ? `Last login ${formatDate(u.last_login_at)}` : 'Never signed in'}</div>
+                    {u.totp_enabled && <span className="badge u-margin-left-0p35rem" title="Two-factor sign-in is on">2FA</span>}
+                    <div className="muted u-font-size-0p8rem u-margin-top-0p2rem">{u.last_login_at ? `Last login ${formatDate(u.last_login_at)}` : 'Never signed in'}</div>
                   </td>
                   <td data-label="Actions">
                     <ActionMenu
@@ -709,20 +706,20 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
           className="modal-backdrop"
         >
           <div className="modal-card lg">
-            <div className="between" style={{ marginBottom: '.4rem' }}>
-              <h2 id="grants-modal-title" style={{ margin: 0 }}>
+            <div className="between u-margin-bottom-0p4rem">
+              <h2 id="grants-modal-title" className="u-margin-0">
                 Module Grants — {grantsUser.username}
               </h2>
-              <span className="badge" style={{ background: '#f1f5f9', color: '#334e68' }}>
+              <span className="badge u-background-slate-100 u-color-334e68">
                 {ROLE_LABELS[grantsUser.role] || grantsUser.role}
               </span>
             </div>
-            <p className="muted" style={{ fontSize: '.86rem', marginTop: 0, marginBottom: '.85rem' }}>
+            <p className="muted u-font-size-0p86rem u-margin-top-0 u-margin-bottom-0p85rem">
               Select any additional module permissions to grant beyond this user&apos;s default role preset.
             </p>
             <FormError error={grantsError} />
             {positions.length > 0 && (
-              <div className="field" style={{ marginBottom: '.75rem' }}>
+              <div className="field u-margin-bottom-0p75rem">
                 <label htmlFor="grants-position">Position</label>
                 <select id="grants-position" value={grantsPosition} onChange={(e) => chooseGrantsPosition(e.target.value)}>
                   <option value={CUSTOM}>Custom</option>
@@ -731,23 +728,23 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
               </div>
             )}
             {grantsRole !== grantsUser.role && (
-              <p role="status" style={{ fontSize: '.86rem' }}>
+              <p role="status" className="u-font-size-0p86rem">
                 Saving changes the user type from {ROLE_LABELS[grantsUser.role] || grantsUser.role} to {ROLE_LABELS[grantsRole] || grantsRole}.
               </p>
             )}
             <AccessSummary role={grantsRole} extra={grantsDraft} typePermissions={typePermissions} catalog={permissionsCatalog} />
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))', gap: '.75rem' }}>
+            <div className="u-display-grid u-grid-template-columns-repeat-auto-fill-minmax-min-100pct-290px-1fr u-gap-0p75rem">
               {groupedPerms.map(grp => (
-                <div key={grp.id} style={{ border: '1px solid #e2e8f0', borderRadius: '6px', padding: '.65rem .8rem', background: '#f8fafc' }}>
-                  <div style={{ fontSize: '.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: '#475569', marginBottom: '.45rem' }}>
+                <div key={grp.id} className="u-border-1px-solid-slate-200 u-border-radius-6px u-padding-0p65rem-0p8rem u-background-slate-50">
+                  <div className="u-font-size-0p78rem u-font-weight-700 u-text-transform-uppercase u-letter-spacing-0p04em u-color-slate-600 u-margin-bottom-0p45rem">
                     {grp.title}
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem' }}>
+                  <div className="u-display-flex u-flex-direction-column u-gap-0p4rem">
                     {grp.items.map(p => (
-                      <label key={p.key} style={{ display: 'flex', alignItems: 'flex-start', gap: '.45rem', fontSize: '.86rem', cursor: 'pointer', lineHeight: 1.35 }}>
+                      <label key={p.key} className="u-display-flex u-align-items-flex-start u-gap-0p45rem u-font-size-0p86rem u-cursor-pointer u-line-height-1p35">
                         <input
                           type="checkbox"
-                          style={{ width: 'auto', margin: '0.18rem 0 0', flexShrink: 0 }}
+                          className="u-width-auto u-margin-0p18rem-0-0 u-flex-shrink-0"
                           checked={grantsDraft.includes(p.key)}
                           onChange={() => toggleDraftPerm(p.key)}
                         />
@@ -758,7 +755,7 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
                 </div>
               ))}
             </div>
-            <div className="between" style={{ marginTop: '1rem', paddingTop: '.75rem', borderTop: '1px solid #e2e8f0' }}>
+            <div className="between u-margin-top-1rem u-padding-top-0p75rem u-border-top-1px-solid-slate-200">
               <BusyButton
                 type="button"
                 className="btn sm"
@@ -825,7 +822,7 @@ function TwoFactorCard({ enabled, loaded, onChanged }) {
   };
 
   return (
-    <div className="card" style={{ maxWidth: 620 }}>
+    <div className="card u-max-width-620px">
       <h2>Two-Factor Sign-In for Your Account</h2>
       <p className="muted">
         Adds a 6-digit code from an authenticator app to your password. Status:{' '}
@@ -850,10 +847,10 @@ function TwoFactorCard({ enabled, loaded, onChanged }) {
               alt="QR code for your authenticator app. The same key is shown as text below."
               width={180}
               height={180}
-              style={{ background: '#fff', padding: 8 }}
+              className="u-background-white u-padding-8px"
             />
           )}
-          <p>Key: <code style={{ wordBreak: 'break-all' }}>{setup.secret}</code></p>
+          <p>Key: <code className="u-word-break-break-all">{setup.secret}</code></p>
           <p className="muted">
             Keep a copy of this key somewhere safe. If you lose your phone, you need it to set up the app again.
           </p>

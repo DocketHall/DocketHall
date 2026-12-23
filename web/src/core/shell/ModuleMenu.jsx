@@ -26,13 +26,12 @@ function SubmenuItem({ it, mod, hash, activeSection, navigate, backlogDueCount, 
   return (
     <button
       type="button"
-      className={isItemActive ? 'active' : ''}
+      className={[isItemActive ? 'active' : '', 'u-display-flex u-align-items-center u-gap-0p4rem'].filter(Boolean).join(' ')}
       aria-current={isItemActive ? 'page' : undefined}
       onClick={() => navigate(`#${it.section}`)}
-      style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
     >
       {<ServiceIcon id={it.icon || it.section} size={13} />}
-      <span style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{it.label}</span>
+      <span className="u-white-space-normal u-overflow-wrap-anywhere">{it.label}</span>
       {it.badge === 'backlog' && backlogDueCount > 0 && isFeatureOn(features, 'agendas', 'backlog') && (
         <> <span className="badge draft">{backlogDueCount}</span></>
       )}
@@ -74,7 +73,7 @@ export default function ModuleMenu(props) {
         title={it.label}
       >
         <ServiceIcon id={it.icon || mod.id} size={15} />
-        <span style={{ overflowWrap: 'anywhere' }}>
+        <span className="u-overflow-wrap-anywhere">
           {effectiveNavView === 'member' ? it.label : mod.name}
         </span>
       </button>

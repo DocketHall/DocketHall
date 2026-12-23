@@ -34,9 +34,9 @@ export default function EmailVerificationBanners({ verification, me, setAuthModa
             justifyContent: 'space-between',
             alignItems: 'center',
             gap: '.75rem',
-            background: '#eff6ff',
-            color: '#1e3a8a',
-            border: '1px solid #93c5fd',
+            background: 'var(--c-blue-50)',
+            color: 'var(--c-blue-900)',
+            border: '1px solid var(--c-blue-300)',
           }}
         >
           <span>
@@ -44,7 +44,7 @@ export default function EmailVerificationBanners({ verification, me, setAuthModa
               ? <>Confirm {me.email ? <strong>{me.email}</strong> : 'your email address'} for the account <strong>{me.username}</strong>? Only confirm if this is your account.</>
               : 'To confirm your email address, sign in to the account you created. If you did not create one, you can ignore the email.'}
           </span>
-          <span style={{ display: 'flex', gap: '.5rem' }}>
+          <span className="u-display-flex u-gap-0p5rem">
             {me ? (
               <button type="button" className="btn sm primary" disabled={verifyBusy} onClick={confirmEmail}>
                 {verifyBusy ? 'Confirming…' : 'Confirm email address'}
@@ -80,9 +80,9 @@ export default function EmailVerificationBanners({ verification, me, setAuthModa
             justifyContent: 'space-between',
             alignItems: 'center',
             gap: '.75rem',
-            background: verifyBanner.ok ? '#dcfce7' : '#fee2e2',
-            color: verifyBanner.ok ? '#166534' : '#991b1b',
-            border: `1px solid ${verifyBanner.ok ? '#86efac' : '#fca5a5'}`,
+            background: verifyBanner.ok ? 'var(--c-green-100)' : 'var(--c-red-100)',
+            color: verifyBanner.ok ? 'var(--c-green-800)' : 'var(--c-red-800)',
+            border: `1px solid ${verifyBanner.ok ? 'var(--c-green-300)' : 'var(--c-red-300)'}`,
           }}
         >
           <span>{verifyBanner.text}</span>

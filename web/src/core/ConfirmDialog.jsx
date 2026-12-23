@@ -61,13 +61,13 @@ function ConfirmDialog({
       <div className="modal-card sm">
         <div className="modal-header"><h2 id={titleId}>{title}</h2></div>
         {message && (
-          <p id={descId} style={{ margin: '0 0 1rem', lineHeight: 1.5 }}>
+          <p id={descId} className="u-margin-0-0-1rem u-line-height-1p5">
             {message}
           </p>
         )}
         <form onSubmit={handleSubmit}>
           {isPrompt && (
-            <div className="field" style={{ marginBottom: '1rem' }}>
+            <div className="field u-margin-bottom-1rem">
               <label htmlFor={inputId}>{promptLabel}</label>
               <input
                 id={inputId}

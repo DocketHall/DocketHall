@@ -100,9 +100,9 @@ function AgendaCommentsPanel({ agendaId }) {
   }
 
   return (
-    <div className="card" style={{ marginTop: '1rem' }}>
-      <div className="between" style={{ marginBottom: '.65rem' }}>
-        <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Online Public Comments ({comments.length})</h2>
+    <div className="card u-margin-top-1rem">
+      <div className="between u-margin-bottom-0p65rem">
+        <h2 className="u-margin-0 u-font-size-1p05rem">Online Public Comments ({comments.length})</h2>
         <button type="button" className="btn sm" onClick={loadComments}>Refresh</button>
       </div>
       {loading && !comments.length ? (
@@ -112,17 +112,17 @@ function AgendaCommentsPanel({ agendaId }) {
       ) : !comments.length ? (
         <EmptyState>No online public comments have been submitted for this meeting.</EmptyState>
       ) : (
-        <div style={{ display: 'grid', gap: '.5rem' }}>
+        <div className="u-display-grid u-gap-0p5rem">
           {comments.map((c) => (
-            <div key={c.id} style={{ padding: '.65rem .75rem', border: '1px solid #e2e8f0', borderRadius: 6 }}>
-              <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap', marginBottom: '.25rem' }}>
+            <div key={c.id} className="u-padding-0p65rem-0p75rem u-border-1px-solid-slate-200 u-border-radius-6px">
+              <div className="between u-gap-0p5rem u-flex-wrap-wrap u-margin-bottom-0p25rem">
                 <div>
                   <strong>{c.author_name || c.author_email || 'Resident'}</strong>
                   {c.author_username && c.author_username !== c.author_name && (
-                    <span className="muted" style={{ marginLeft: '.5rem', fontSize: '.84rem' }}>Account: {c.author_username}</span>
+                    <span className="muted u-margin-left-0p5rem u-font-size-0p84rem">Account: {c.author_username}</span>
                   )}
-                  {c.item_title && <span className="muted" style={{ marginLeft: '.5rem', fontSize: '.84rem' }}>Re: {c.item_title}</span>}
-                  <span className={`badge ${c.status === 'hidden' ? 'draft' : 'final'}`} style={{ marginLeft: '.5rem' }}>
+                  {c.item_title && <span className="muted u-margin-left-0p5rem u-font-size-0p84rem">Re: {c.item_title}</span>}
+                  <span className={`badge ${c.status === 'hidden' ? 'draft' : 'final'} u-margin-left-0p5rem`}>
                     {c.status}
                   </span>
                 </div>
@@ -135,7 +135,7 @@ function AgendaCommentsPanel({ agendaId }) {
                   <button type="button" className="btn sm" aria-label={`Delete comment by ${c.author_name || c.id}`} data-focus-group="comment-delete" onClick={() => removeComment(c)}>Delete</button>
                 </div>
               </div>
-              <div style={{ whiteSpace: 'pre-wrap', fontSize: '.92rem' }}>{c.body}</div>
+              <div className="u-white-space-pre-wrap u-font-size-0p92rem">{c.body}</div>
             </div>
           ))}
         </div>
@@ -273,7 +273,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
       <section id="section-agendas">
         {loadErr ? (
           <>
-            <button type="button" className="btn sm" style={{ marginBottom: '.75rem' }} onClick={() => onNavigate('#agendas')}><span aria-hidden="true">←</span> Back to Agendas</button>
+            <button type="button" className="btn sm u-margin-bottom-0p75rem" onClick={() => onNavigate('#agendas')}><span aria-hidden="true">←</span> Back to Agendas</button>
             <LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} />
           </>
         ) : <div className="muted">Loading agenda…</div>}
@@ -341,10 +341,10 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
 
   return (
     <section id="section-agendas">
-      <div className="between" style={{ marginBottom: '.75rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
+      <div className="between u-margin-bottom-0p75rem">
+        <div className="u-display-flex u-align-items-center u-gap-0p75rem u-flex-wrap-wrap">
           <button type="button" className="btn sm" onClick={() => onNavigate('#agendas')}><span aria-hidden="true">←</span> Back to Agendas</button>
-          <h1 ref={headingRef} tabIndex={-1} style={{ margin: 0 }}>
+          <h1 ref={headingRef} tabIndex={-1} className="u-margin-0">
             <InlineEditable
               value={agenda.title}
               required
@@ -362,10 +362,9 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
           )}
         </div>
         <div className="actions">
-          <span id="agenda-category-hint" className="muted" style={{ fontSize: '.8rem' }}>Category saves when changed</span>
+          <span id="agenda-category-hint" className="muted u-font-size-0p8rem">Category saves when changed</span>
           <select
-            className="btn"
-            style={{ width: 'auto', maxWidth: '100%' }}
+            className="btn u-width-auto u-max-width-100pct"
             aria-describedby="agenda-category-hint"
             aria-label="Agenda Category"
             title="Saves when changed"
@@ -390,7 +389,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
           )}
           <div
             ref={moreMenuRef}
-            style={{ position: 'relative' }}
+            className="u-position-relative"
             onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setMoreOpen(false); }}
           >
             <button
@@ -408,34 +407,21 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                 id="agenda-more-actions-menu"
                 role="region"
                 aria-label="More agenda actions"
-                style={{
-                  position: 'absolute',
-                  right: 0,
-                  top: 'calc(100% + 4px)',
-                  minWidth: '230px',
-                  background: '#fff',
-                  border: '1px solid #cbd5e1',
-                  borderRadius: '8px',
-                  boxShadow: '0 10px 25px rgba(15, 23, 42, 0.14)',
-                  padding: '.35rem',
-                  zIndex: 40,
-                  display: 'grid',
-                  gap: '.2rem',
-                }}
+                className="u-position-absolute u-right-0 u-top-calc-100pct-4px u-min-width-230px u-background-white u-border-1px-solid-slate-300 u-border-radius-8px u-box-shadow-0-10px-25px-rgba-15-23-42-0p14 u-padding-0p35rem u-z-index-40 u-display-grid u-gap-0p2rem"
               >
-                <div style={{ fontSize: '.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: '#475569', padding: '.25rem .45rem .1rem' }}>
+                <div className="u-font-size-0p7rem u-font-weight-700 u-text-transform-uppercase u-letter-spacing-0p05em u-color-slate-600 u-padding-0p25rem-0p45rem-0p1rem">
                   PDFs &amp; Accessibility
                 </div>
-                <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer" onClick={closeMore}>View Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
-                <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer" onClick={closeMore}>Download Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
+                <a className="btn sm u-justify-content-flex-start u-text-align-left" href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer" onClick={closeMore}>View Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
+                <a className="btn sm u-justify-content-flex-start u-text-align-left" href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer" onClick={closeMore}>Download Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
                 {activeTab !== 'minutes' && (
-                  <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/minutes.pdf`} target="_blank" rel="noreferrer" onClick={closeMore}>View Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
+                  <a className="btn sm u-justify-content-flex-start u-text-align-left" href={`/api/agendas/${agenda.id}/minutes.pdf`} target="_blank" rel="noreferrer" onClick={closeMore}>View Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
                 )}
-                <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/minutes.pdf?download=1`} target="_blank" rel="noreferrer" onClick={closeMore}>Download Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
+                <a className="btn sm u-justify-content-flex-start u-text-align-left" href={`/api/agendas/${agenda.id}/minutes.pdf?download=1`} target="_blank" rel="noreferrer" onClick={closeMore}>Download Minutes PDF<span className="sr-only"> (opens in new tab)</span></a>
                 <PdfComplianceButton url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Packet Accessibility" className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} />
                 <PdfComplianceButton url={`/api/agendas/${agenda.id}/packet.pdf/compliance?summary=1`} title="Summary PDF" label="Check Summary Accessibility" className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} />
                 <PdfComplianceButton url={`/api/agendas/${agenda.id}/minutes.pdf/compliance`} title="Minutes PDF" label="Check Minutes Accessibility" className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} />
-                <label className="btn sm" style={{ cursor: 'pointer', margin: 0, justifyContent: 'flex-start', textAlign: 'left' }}>
+                <label className="btn sm u-cursor-pointer u-margin-0 u-justify-content-flex-start u-text-align-left">
                   {agenda.has_uploaded_packet ? 'Replace Uploaded Agenda PDF' : 'Upload Existing Agenda PDF'}
                   <input
                     type="file"
@@ -452,8 +438,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                 {agenda.has_uploaded_packet && (
                   <button
                     type="button"
-                    className="btn sm danger"
-                    style={{ justifyContent: 'flex-start', textAlign: 'left' }}
+                    className="btn sm danger u-justify-content-flex-start u-text-align-left"
                     onClick={async () => {
                       closeMore();
                       if (!(await confirmAction('Remove the uploaded agenda PDF and revert to assembled packet generation?'))) return;
@@ -465,7 +450,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                     Revert to Assembled Agenda ({agenda.uploaded_packet_name || 'PDF'})
                   </button>
                 )}
-                <label className="btn sm" style={{ cursor: 'pointer', margin: 0, justifyContent: 'flex-start', textAlign: 'left' }}>
+                <label className="btn sm u-cursor-pointer u-margin-0 u-justify-content-flex-start u-text-align-left">
                   {agenda.has_uploaded_minutes ? 'Replace Uploaded Minutes PDF' : 'Upload Existing Minutes PDF'}
                   <input
                     type="file"
@@ -482,8 +467,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                 {agenda.has_uploaded_minutes && (
                   <button
                     type="button"
-                    className="btn sm danger"
-                    style={{ justifyContent: 'flex-start', textAlign: 'left' }}
+                    className="btn sm danger u-justify-content-flex-start u-text-align-left"
                     onClick={async () => {
                       closeMore();
                       if (!(await confirmAction('Remove the uploaded minutes PDF and revert to generated minutes?'))) return;
@@ -495,14 +479,13 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                     Revert to Generated Minutes ({agenda.uploaded_minutes_name || 'PDF'})
                   </button>
                 )}
-                <div style={{ borderTop: '1px solid #e2e8f0', margin: '.2rem 0' }} />
-                <div style={{ fontSize: '.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: '#475569', padding: '.15rem .45rem .1rem' }}>
+                <div className="u-border-top-1px-solid-slate-200 u-margin-0p2rem-0" />
+                <div className="u-font-size-0p7rem u-font-weight-700 u-text-transform-uppercase u-letter-spacing-0p05em u-color-slate-600 u-padding-0p15rem-0p45rem-0p1rem">
                   Reuse &amp; Templates
                 </div>
                 <button
                   type="button"
-                  className="btn sm"
-                  style={{ justifyContent: 'flex-start', textAlign: 'left' }}
+                  className="btn sm u-justify-content-flex-start u-text-align-left"
                   onClick={() => runOnce(async () => {
                     closeMore();
                     const cloned = await api(`/api/agendas/${agenda.id}/clone`, { method: 'POST' });
@@ -513,8 +496,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                 </button>
                 <button
                   type="button"
-                  className="btn sm"
-                  style={{ justifyContent: 'flex-start', textAlign: 'left' }}
+                  className="btn sm u-justify-content-flex-start u-text-align-left"
                   onClick={async () => {
                     closeMore();
                     const name = await askConfirm({
@@ -551,7 +533,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
           }
         }
         return (
-          <div className="muted" style={{ fontSize: '.85rem', marginBottom: '.65rem', display: 'flex', flexWrap: 'wrap', gap: '.45rem', alignItems: 'center' }}>
+          <div className="muted u-font-size-0p85rem u-margin-bottom-0p65rem u-display-flex u-flex-wrap-wrap u-gap-0p45rem u-align-items-center">
             {showFinalized && <span>Posted / Finalized: {formatDate(agenda.finalized_at)}</span>}
             {noticeAudit && (
               <span className={`badge ${noticeAudit.meets ? 'active' : 'draft'}`}>
@@ -562,9 +544,9 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
             )}
             {agenda.amended_at && <span>· Amended: {formatDate(agenda.amended_at)}</span>}
             {logs.length > 0 && (
-              <details style={{ display: 'inline-block', marginLeft: showFinalized ? '.4rem' : 0 }}>
-                <summary style={{ cursor: 'pointer', color: '#1d4ed8' }}>Status Log ({logs.length})</summary>
-                <ul style={{ margin: '.35rem 0 0', paddingLeft: '1.1rem' }}>
+              <details className="u-display-inline-block" style={{ marginLeft: showFinalized ? '.4rem' : 0 }}>
+                <summary className="u-cursor-pointer u-color-blue-700">Status Log ({logs.length})</summary>
+                <ul className="u-margin-0p35rem-0-0 u-padding-left-1p1rem">
                   {logs.map((ev, i) => (
                     <li key={i}>
                       {ev.created_at ? formatDate(ev.created_at) : ''} — {ev.action}
@@ -580,8 +562,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
       })()}
 
       <form
-        className="row"
-        style={{ marginBottom: '1rem', alignItems: 'flex-end' }}
+        className="row u-margin-bottom-1rem u-align-items-flex-end"
         onSubmit={async (e) => {
           e.preventDefault();
           if (busy) return;
@@ -623,9 +604,9 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
         <div className="field">
           <label htmlFor="detail-time-input">Meeting Time</label>
           <input id="detail-time-input" type="time" aria-describedby={unreadableTime ? 'detail-time-hint' : undefined} value={details.meeting_time} onChange={(e) => setDetails({ meeting_time: e.target.value })} />
-          {unreadableTime && <span id="detail-time-hint" className="muted" style={{ fontSize: '.8rem' }}>Currently &ldquo;{unreadableTime}&rdquo;; kept unless you pick a time.</span>}
+          {unreadableTime && <span id="detail-time-hint" className="muted u-font-size-0p8rem">Currently &ldquo;{unreadableTime}&rdquo;; kept unless you pick a time.</span>}
         </div>
-        <div className="field" style={{ minWidth: 120 }}>
+        <div className="field u-min-width-120px">
           <label htmlFor="detail-media-type">Media Type</label>
           <select id="detail-media-type" value={details.media_type} onChange={(e) => setDetails({ media_type: e.target.value })}>
             <option value="">None</option>
@@ -633,7 +614,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
             <option value="audio">Audio</option>
           </select>
         </div>
-        <div className="field" style={{ flex: 2, minWidth: 'min(315px, 100%)' }}>
+        <div className="field u-flex-2 u-min-width-min-315px-100pct">
           <label htmlFor="detail-media-url">Meeting Media URL (optional)</label>
           <input
             id="detail-media-url"
@@ -644,11 +625,11 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
             value={details.media_url}
             onChange={(e) => setDetails({ media_url: e.target.value, media_captions_confirmed: false })}
           />
-          <span id="detail-media-captions-hint" className="muted" style={{ fontSize: '.8rem' }}>A published video needs captions you have reviewed; audio needs a transcript. Unchecked automatic captions are not enough.</span>
+          <span id="detail-media-captions-hint" className="muted u-font-size-0p8rem">A published video needs captions you have reviewed; audio needs a transcript. Unchecked automatic captions are not enough.</span>
         </div>
         {details.media_url.trim() !== '' && (
-          <fieldset style={{ flexBasis: '100%', border: '1px solid #cbd5e1', borderRadius: 6, padding: '.6rem' }}>
-            <legend style={{ fontWeight: 600, fontSize: '.9rem' }}>Captions and transcript</legend>
+          <fieldset className="u-flex-basis-100pct u-border-1px-solid-slate-300 u-border-radius-6px u-padding-0p6rem">
+            <legend className="u-font-weight-600 u-font-size-0p9rem">Captions and transcript</legend>
             <div className="field">
               <label htmlFor="detail-media-transcript">Transcript {details.media_type === 'audio' ? '(required to publish)' : '(optional)'}</label>
               <textarea
@@ -677,11 +658,11 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                     changeCaptions({ method: 'POST', body: fd }, 'Caption file uploaded').finally(() => { input.value = ''; });
                   }}
                 />
-                <span id="detail-captions-file-hint" className="muted" style={{ fontSize: '.8rem' }}>
+                <span id="detail-captions-file-hint" className="muted u-font-size-0p8rem">
                   Save the media URL first. Captions from YouTube or Vimeo are reviewed on that site; upload a file for a direct video link.
                 </span>
                 {agenda.media_captions_name && (
-                  <div style={{ marginTop: '.3rem' }}>
+                  <div className="u-margin-top-0p3rem">
                     Current file: {agenda.media_captions_name}{' '}
                     <button type="button" className="btn sm" onClick={async () => {
                       if (!(await confirmAction({ message: `Remove the caption file "${agenda.media_captions_name}"? Viewers will no longer have these captions.`, confirmLabel: 'Remove Caption File', danger: true }))) return;
@@ -695,7 +676,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
               <input
                 type="checkbox"
                 data-field="media_captions_confirmed"
-                style={{ width: 'auto' }}
+                className="u-width-auto"
                 checked={details.media_captions_confirmed}
                 onChange={(e) => setDetails({ media_captions_confirmed: e.target.checked })}
               />
@@ -704,19 +685,19 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
           </fieldset>
         )}
         <BusyButton type="submit" className="btn sm primary" busy={busy}>Save Details</BusyButton>
-        {saveMsg.text && !saveMsg.isError && <span role="status" className="ok-msg" style={{ margin: 0 }}>{saveMsg.text}</span>}
+        {saveMsg.text && !saveMsg.isError && <span role="status" className="ok-msg u-margin-0">{saveMsg.text}</span>}
         <FormError error={saveMsg.isError ? (saveMsg.error || saveMsg.text) : null} fields={{ body: 'detail-body-select', meeting_date: 'detail-date-input', meeting_time: 'detail-time-input', media_type: 'detail-media-type', media_url: 'detail-media-url' }} />
       </form>
 
       {backlogMatches.length > 0 && !popupDismissed && !isAgendaFinalized(agenda, configuredCategories) && (
-        <div className="card" style={{ background: '#fffbeb', borderColor: '#fcd34d', marginBottom: '1rem' }}>
-          <div className="between" style={{ marginBottom: '.5rem' }}>
-            <strong style={{ color: '#92400e' }}>
+        <div className="card u-background-amber-50 u-border-color-amber-300 u-margin-bottom-1rem">
+          <div className="between u-margin-bottom-0p5rem">
+            <strong className="u-color-amber-800">
               {backlogMatches.length} scheduled / backlog item(s) ready for this agenda
             </strong>
             <button type="button" className="btn sm" aria-label="Dismiss backlog suggestions" onClick={(e) => { const restore = holdFocus(e.currentTarget); setPopupDismissed(true); restore(); }}>Dismiss</button>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '.45rem' }}>
+          <div className="u-display-flex u-flex-direction-column u-gap-0p45rem">
             {backlogMatches.map(it => {
               const isRec = it.recurrence && it.recurrence !== 'none';
               const docCnt = (it.documents || []).length;
@@ -727,7 +708,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
               if (it.section) parts.push(it.section);
               if (docCnt) parts.push(`${docCnt} doc(s)`);
               return (
-                <div key={it.id} className="between" style={{ background: '#fff', border: '1px solid #fde68a', borderRadius: '6px', padding: '.45rem .65rem', gap: '.6rem' }}>
+                <div key={it.id} className="between u-background-white u-border-1px-solid-amber-200 u-border-radius-6px u-padding-0p45rem-0p65rem u-gap-0p6rem">
                   <div>
                     <strong>{it.title}</strong>
                     {parts.length > 0 && <span className="muted"> — {parts.join(' · ')}</span>}
@@ -810,15 +791,15 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
       )}
       {activeTab === 'contents' && (
         <>
-          <div className="card" style={{ marginBottom: '1rem' }}>
-            <div className="between" style={{ gap: '.75rem', flexWrap: 'wrap' }}>
+          <div className="card u-margin-bottom-1rem">
+            <div className="between u-gap-0p75rem u-flex-wrap-wrap">
               <div>
-                <h2 style={{ margin: '0 0 .2rem' }}>Packet &amp; Publishing</h2>
-                <p className="muted" style={{ margin: 0, fontSize: '.88rem' }}>
+                <h2 className="u-margin-0-0-0p2rem">Packet &amp; Publishing</h2>
+                <p className="muted u-margin-0 u-font-size-0p88rem">
                   Review the packet order, verify PDF accessibility, and switch the agenda category to <strong>Finalized</strong> when ready to publish.
                 </p>
               </div>
-              <div className="actions" style={{ flexWrap: 'wrap' }}>
+              <div className="actions u-flex-wrap-wrap">
                 <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer">Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
                 <a className="btn sm primary" href={`/api/agendas/${agenda.id}/packet.pdf`} target="_blank" rel="noreferrer">Full Packet PDF<span className="sr-only"> (opens in new tab)</span></a>
                 <a className="btn sm" href={`/api/agendas/${agenda.id}/packet.pdf?download=1`} target="_blank" rel="noreferrer">Download Packet<span className="sr-only"> (opens in new tab)</span></a>
@@ -831,8 +812,8 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
       )}
       {isMeetingStage && (
         <>
-          <div className="card" style={{ padding: '.65rem 1rem', marginBottom: '1rem' }}>
-            <div className="between" style={{ gap: '.75rem', flexWrap: 'wrap' }}>
+          <div className="card u-padding-0p65rem-1rem u-margin-bottom-1rem">
+            <div className="between u-gap-0p75rem u-flex-wrap-wrap">
               <div className="actions" role="group" aria-label="Meeting and minutes mode">
                 <button
                   type="button"
@@ -851,7 +832,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                   Full Minutes &amp; PDF
                 </button>
               </div>
-              <span className="muted" style={{ fontSize: '.84rem' }}>
+              <span className="muted u-font-size-0p84rem">
                 Motions, seconds, and roll-call votes captured in Live Console save directly to the meeting minutes.
               </span>
             </div>

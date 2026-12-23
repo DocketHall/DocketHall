@@ -32,8 +32,8 @@ function Mode({ mode, label, uiMode, setUiMode }) {
         fontWeight: uiMode === mode ? 700 : 500,
         borderRadius: '5px',
         border: 'none',
-        background: uiMode === mode ? '#0f172a' : 'transparent',
-        color: uiMode === mode ? '#fff' : '#475569',
+        background: uiMode === mode ? 'var(--c-slate-900)' : 'transparent',
+        color: uiMode === mode ? 'var(--c-white)' : 'var(--c-slate-600)',
         cursor: 'pointer',
       }}
     >
@@ -45,20 +45,9 @@ function Mode({ mode, label, uiMode, setUiMode }) {
 export default function MenuModeSwitch({ uiMode, setUiMode }) {
   return (
     <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '.4rem',
-        marginBottom: '.55rem',
-        padding: '.25rem .4rem',
-        background: '#f8fafc',
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
-        fontSize: '.76rem',
-      }}
+      className="u-display-flex u-align-items-center u-justify-content-space-between u-gap-0p4rem u-margin-bottom-0p55rem u-padding-0p25rem-0p4rem u-background-slate-50 u-border-1px-solid-slate-200 u-border-radius-8px u-font-size-0p76rem"
     >
-      <div role="group" aria-label="Admin menu mode" style={{ display: 'inline-flex', gap: '.2rem' }}>
+      <div role="group" aria-label="Admin menu mode" className="u-display-inline-flex u-gap-0p2rem">
         <Mode mode="simple" label="Simple" uiMode={uiMode} setUiMode={setUiMode} />
         <Mode mode="full" label="Full" uiMode={uiMode} setUiMode={setUiMode} />
       </div>

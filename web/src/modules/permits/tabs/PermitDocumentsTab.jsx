@@ -92,8 +92,8 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
       ) : (
         <EmptyState>No documents uploaded yet.</EmptyState>
       )}
-      <div className="row" style={{ alignItems: 'center', marginTop: '.5rem' }}>
-        <select aria-label="Document category" value={docCat} onChange={(e) => setDocCat(e.target.value)} style={{ width: 'auto' }}>
+      <div className="row u-align-items-center u-margin-top-0p5rem">
+        <select aria-label="Document category" value={docCat} onChange={(e) => setDocCat(e.target.value)} className="u-width-auto">
           <option value="Certificate of Insurance">Certificate of Insurance</option>
           <option value="Design Plans">Design Plans</option>
           <option value="Land Survey / Photos">Land Survey / Photos</option>
@@ -101,7 +101,7 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
           <option value="Inspection Report">Inspection Report</option>
           <option value="Other">Other</option>
         </select>
-        <select value={docRound} onChange={(e) => setDocRound(Number(e.target.value) || 1)} style={{ width: 'auto' }} aria-label="Revision Round">
+        <select value={docRound} onChange={(e) => setDocRound(Number(e.target.value) || 1)} className="u-width-auto" aria-label="Revision Round">
           <option value={1}>Round 1 (v1)</option>
           <option value={2}>Round 2 (v2)</option>
           <option value={3}>Round 3 (v3)</option>
@@ -141,7 +141,7 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
       </div>
       {uploadError && <div className="error-msg" role="alert">{uploadError}</div>}
       {permit.status === 'needs_info' && (
-        <div className="muted" style={{ fontSize: '.82rem', marginTop: '.4rem' }}>
+        <div className="muted u-font-size-0p82rem u-margin-top-0p4rem">
           Revisions requested — uploads default to Round {docRound} (v{docRound}).{!isManager && ' When you are done, choose Send Back to City at the top of this page.'}
         </div>
       )}

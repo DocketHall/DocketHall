@@ -39,7 +39,7 @@ export default function EmailPasswordField({ email }) {
         onChange={(e) => setAppPassword(e.target.value)}
       />
       {smtpNeedsPassword && (
-        <p id="em-pass-note" role="status" style={{ margin: '.25rem 0 0', fontSize: '.85rem' }}>
+        <p id="em-pass-note" role="status" className="u-margin-0p25rem-0-0 u-font-size-0p85rem">
           You changed the SMTP server, port, or username. Enter the SMTP password again so the saved one is not sent to a different server.
         </p>
       )}

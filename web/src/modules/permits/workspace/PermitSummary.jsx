@@ -34,16 +34,16 @@ export default function PermitSummary({ permit, inspectionsEnabled }) {
   const inspections = permit.inspections || [];
   const balance = Number(permit.fee_summary?.balance_due_cents || 0);
   return (
-    <aside className="card permit-summary-card" aria-label="Permit Summary" style={{ background: '#f8fafc', marginBottom: 0 }}>
-      <h2 style={{ margin: '0 0 .75rem', fontSize: '1.02rem' }}>Permit Summary</h2>
-      <dl style={{ margin: 0, display: 'grid', gap: '.6rem', fontSize: '.9rem' }}>
+    <aside className="card permit-summary-card u-background-slate-50 u-margin-bottom-0" aria-label="Permit Summary">
+      <h2 className="u-margin-0-0-0p75rem u-font-size-1p02rem">Permit Summary</h2>
+      <dl className="u-margin-0 u-display-grid u-gap-0p6rem u-font-size-0p9rem">
         <Fact term="Status"><StatusBadge status={permit.status} /></Fact>
         <Fact term="Applicant" strong>{permit.applicant_name || '—'}</Fact>
         <Fact term="Permit #" strong>{permit.permit_number || `#${permit.id}`}</Fact>
         {permit.parcel_id && <Fact term="Parcel">{permit.parcel_id}</Fact>}
         <div>
           <dt className="muted" style={TERM}>Fee Balance</dt>
-          <dd style={{ margin: '.15rem 0 0', fontWeight: 700, color: balance > 0 ? '#b91c1c' : '#065f46' }}>
+          <dd className="u-margin-0p15rem-0-0 u-font-weight-700" style={{ color: balance > 0 ? 'var(--c-red-700)' : 'var(--c-emerald-800)' }}>
             ${(balance / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </dd>
         </div>

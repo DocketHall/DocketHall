@@ -22,13 +22,13 @@ import { summaryBadge, triageBadge } from './badges.jsx';
 
 function DocumentCell({ it }) {
   return (
-    <td data-label="Document" style={{ maxWidth: '240px' }}>
-      <div style={{ fontWeight: 600 }}>{it.title}</div>
-      <div className="muted" style={{ fontSize: '.76rem', fontFamily: 'monospace', wordBreak: 'break-all' }}>
+    <td data-label="Document" className="u-max-width-240px">
+      <div className="u-font-weight-600">{it.title}</div>
+      <div className="muted u-font-size-0p76rem u-font-family-monospace u-word-break-break-all">
         {it.filename}
       </div>
       {it.companion_status && (
-        <div style={{ marginTop: '.2rem' }}>
+        <div className="u-margin-top-0p2rem">
           <span className={`badge ${it.companion_status === 'approved' ? 'active' : (it.companion_status === 'stale' ? 'disabled' : 'draft')}`}>
             Companion: {it.companion_status}
           </span>
@@ -40,22 +40,22 @@ function DocumentCell({ it }) {
 
 function TriageCell({ it, rowKey, triageBusyKey, handleTriageSelect }) {
   return (
-    <td data-label="Triage" style={{ whiteSpace: 'nowrap', fontSize: '.82rem' }}>
-      <div style={{ display: 'grid', gap: '.25rem' }}>
+    <td data-label="Triage" className="u-white-space-nowrap u-font-size-0p82rem">
+      <div className="u-display-grid u-gap-0p25rem">
         {triageBadge(it.triage_status || 'active')}
         <select
           aria-label={`Triage status for ${it.title} (saves when changed)`}
           value={it.triage_status || 'active'}
           aria-busy={triageBusyKey === rowKey}
           onChange={(e) => handleTriageSelect(it, e.target.value)}
-          style={{ fontSize: '.76rem', padding: '.15rem .25rem', width: 'auto' }}
+          className="u-font-size-0p76rem u-padding-0p15rem-0p25rem u-width-auto"
         >
           <option value="active">Active</option>
           <option value="archive_candidate">Archive cand.</option>
           <option value="archived_exempt">Exempt (archive)</option>
         </select>
         {it.exempt_reason && (
-          <span className="muted" style={{ fontSize: '.72rem', maxWidth: 140, whiteSpace: 'normal' }}>
+          <span className="muted u-font-size-0p72rem u-max-width-140px u-white-space-normal">
             {it.exempt_reason}
           </span>
         )}
@@ -68,18 +68,18 @@ function FindingsCells({ it }) {
   const issues = (it.checks || []).filter((c) => c.status !== 'pass');
   return (
     <>
-      <td data-label="Automatic checks" style={{ whiteSpace: 'nowrap' }}>
+      <td data-label="Automatic checks" className="u-white-space-nowrap">
         {summaryBadge(it.summary)}
         {it.human_review && (
-          <div className="muted" style={{ fontSize: '.76rem' }}>Reviewed by {it.human_review.reviewed_by}</div>
+          <div className="muted u-font-size-0p76rem">Reviewed by {it.human_review.reviewed_by}</div>
         )}
       </td>
-      <td data-label="Findings" style={{ fontSize: '.8rem', maxWidth: '240px' }}>
+      <td data-label="Findings" className="u-font-size-0p8rem u-max-width-240px">
         {issues.length === 0 ? (
           <span className="muted">No problems found by automatic checks</span>
         ) : (
           issues.map((c) => (
-            <div key={c.id} style={{ color: c.status === 'fail' ? '#991b1b' : '#92400e' }}>
+            <div key={c.id} style={{ color: c.status === 'fail' ? 'var(--c-red-800)' : 'var(--c-amber-800)' }}>
               • {c.label}
             </div>
           ))
@@ -94,7 +94,7 @@ function PdfFixButtons({ it, rowKey, remediatingKey, openStoredHtml, remediateSt
   const fixName = `${fixLabel}: ${it.title}`;
   if (remediatingKey === rowKey) fixLabel = 'Updating…';
   if (it.is_pdf === false) {
-    return <span style={{ fontSize: '.8rem', whiteSpace: 'normal' }}>Fix in the original program and upload again, or publish a web page.</span>;
+    return <span className="u-font-size-0p8rem u-white-space-normal">Fix in the original program and upload again, or publish a web page.</span>;
   }
   return (
     <>
@@ -123,8 +123,8 @@ function PdfFixButtons({ it, rowKey, remediatingKey, openStoredHtml, remediateSt
 function ActionsCell(props) {
   const { it, rowKey, reviewBusyKey, markReviewed } = props;
   return (
-    <td data-label="Actions" style={{ whiteSpace: 'nowrap' }}>
-      <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
+    <td data-label="Actions" className="u-white-space-nowrap">
+      <div className="u-display-flex u-gap-0p4rem u-flex-wrap-wrap">
         <PdfFixButtons {...props} />
         <BusyButton
           className="btn sm"
@@ -149,7 +149,7 @@ export default function AuditRow(props) {
   return (
     <tr>
       <DocumentCell {...props} />
-      <td data-label="Module" style={{ whiteSpace: 'nowrap', fontSize: '.85rem' }}>{props.it.module}</td>
+      <td data-label="Module" className="u-white-space-nowrap u-font-size-0p85rem">{props.it.module}</td>
       <TriageCell {...props} rowKey={rowKey} />
       <FindingsCells {...props} />
       <ActionsCell {...props} rowKey={rowKey} />

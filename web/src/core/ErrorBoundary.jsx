@@ -34,8 +34,8 @@ export default class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div role="alert" style={{ maxWidth: 520, margin: '64px auto', padding: 24, fontFamily: 'system-ui, sans-serif' }}>
-          <h1 style={{ marginTop: 0, fontSize: '1.25rem' }}>Something went wrong</h1>
+        <div role="alert" className="u-max-width-520px u-margin-64px-auto u-padding-24px u-font-family-system-ui-sans-serif">
+          <h1 className="u-margin-top-0 u-font-size-1p25rem">Something went wrong</h1>
           <p>{this.state.message}</p>
           <button
             type="button"

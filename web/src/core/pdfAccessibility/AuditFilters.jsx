@@ -20,21 +20,21 @@ import React from 'react';
 
 export default function AuditFilters({ moduleFilter, setModuleFilter, statusFilter, setStatusFilter, triageFilter, setTriageFilter }) {
   return (
-    <div style={{ display: 'flex', gap: '.6rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
-      <select value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} aria-label="Filter by module" style={{ width: 'auto' }}>
+    <div className="u-display-flex u-gap-0p6rem u-flex-wrap-wrap u-margin-bottom-0p85rem">
+      <select value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} aria-label="Filter by module" className="u-width-auto">
         <option value="all">All modules</option>
         <option value="Agendas">Agendas</option>
         <option value="City Notices">City Notices</option>
         <option value="City Code">City Code</option>
         <option value="Records">Records</option>
       </select>
-      <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by compliance status" style={{ width: 'auto' }}>
+      <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by compliance status" className="u-width-auto">
         <option value="all">All statuses</option>
         <option value="non_compliant">Non-Compliant only</option>
         <option value="needs_attention">Needs Attention only</option>
         <option value="needs_review">Needs human review only</option>
       </select>
-      <select value={triageFilter} onChange={(e) => setTriageFilter(e.target.value)} aria-label="Filter by triage status" style={{ width: 'auto' }}>
+      <select value={triageFilter} onChange={(e) => setTriageFilter(e.target.value)} aria-label="Filter by triage status" className="u-width-auto">
         <option value="all">All triage buckets</option>
         <option value="active">Active only</option>
         <option value="archive_candidate">Archive candidates</option>

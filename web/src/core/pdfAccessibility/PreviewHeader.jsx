@@ -26,7 +26,7 @@ function Heading({ htmlPreview, companion, previewTarget, title }) {
   return (
     <div>
       {title}
-      <div className="muted" style={{ fontSize: '.8rem', display: 'flex', gap: '.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
+      <div className="muted u-font-size-0p8rem u-display-flex u-gap-0p45rem u-align-items-center u-flex-wrap-wrap">
         <span>{htmlPreview.page_count} page(s){htmlPreview.used_ocr ? ' · OCR text extracted' : ''}</span>
         {companion && (
           <span className={`badge ${COMPANION_BADGES[companion.status] || 'draft'}`}>
@@ -87,9 +87,9 @@ function StoredActions({ htmlPreview, setHtmlPreview, companion, companionBusy, 
 export default function PreviewHeader(props) {
   const { uploadBlobUrl, previewTarget, splitView, setSplitView, sourceUrl, showSource, setHtmlPreview } = props;
   return (
-    <div className="between" style={{ marginBottom: '.65rem', gap: '.5rem', flexWrap: 'wrap' }}>
+    <div className="between u-margin-bottom-0p65rem u-gap-0p5rem u-flex-wrap-wrap">
       <Heading {...props} />
-      <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap' }}>
+      <div className="u-display-flex u-gap-0p4rem u-flex-wrap-wrap">
         {uploadBlobUrl && !previewTarget && (
           <button type="button" className="btn sm" onClick={() => setSplitView((v) => !v)}>
             {splitView ? 'Single View' : 'Side-by-Side PDF'}

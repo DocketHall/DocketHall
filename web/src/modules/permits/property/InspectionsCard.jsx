@@ -22,12 +22,12 @@ import { formatDateOnly } from '../../../core/api.js';
 
 export default function InspectionsCard({ profile }) {
   return (
-    <div className="card" style={{ overflow: 'visible' }}>
-      <h2 style={{ marginTop: 0 }}>Field Inspections ({profile.inspections.length})</h2>
+    <div className="card u-overflow-visible">
+      <h2 className="u-margin-top-0">Field Inspections ({profile.inspections.length})</h2>
       {!profile.inspections.length ? (
         <EmptyState>No permit inspections recorded for this property.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="Field Inspections" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="Field Inspections" className="u-overflow-x-auto">
         <DataTable aria-label="Field Inspections">
           <thead>
             <tr><th scope="col">Permit #</th><th scope="col">Inspection Type</th><th scope="col">Date</th><th scope="col">Inspector</th><th scope="col">Result</th><th scope="col">Notes</th></tr>

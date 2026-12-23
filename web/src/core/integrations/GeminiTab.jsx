@@ -26,16 +26,7 @@ function GeminiSummary({ geminiCfg }) {
   if (!geminiCfg?.configured) return null;
   return (
     <div
-      style={{
-        background: '#f8fafc',
-        border: '1px solid #e2e8f0',
-        borderRadius: 6,
-        padding: '.75rem',
-        marginBottom: '1rem',
-        fontSize: '.88rem',
-        display: 'grid',
-        gap: '.25rem',
-      }}
+      className="u-background-slate-50 u-border-1px-solid-slate-200 u-border-radius-6px u-padding-0p75rem u-margin-bottom-1rem u-font-size-0p88rem u-display-grid u-gap-0p25rem"
     >
       <div><strong>Active Model:</strong> <code>{geminiCfg.model}</code></div>
       <div><strong>Key Source:</strong> {geminiCfg.source === 'env' ? 'Environment Variable' : 'Stored in DocketHall Integrations'}</div>
@@ -53,10 +44,10 @@ export default function GeminiTab({ gemini }) {
   const { geminiCfg, geminiBusy, geminiMsg, geminiError, saveGemini, removeGeminiKeys } = gemini;
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.75rem' }}>
+      <div className="between u-margin-bottom-0p75rem">
         <div>
-          <h2 style={{ margin: 0 }}>AI Assistant (Gemini &amp; Meta Muse)</h2>
-          <p className="muted" style={{ margin: '4px 0 0' }}>
+          <h2 className="u-margin-0">AI Assistant (Gemini &amp; Meta Muse)</h2>
+          <p className="muted u-margin-4px-0-0">
             Configure the AI model and API keys (Google Gemini or Meta Muse Spark) used by the AI Assistant and Permit Review checks.
           </p>
         </div>
@@ -71,7 +62,7 @@ export default function GeminiTab({ gemini }) {
 
       <form
         onSubmit={saveGemini}
-        style={{ display: 'grid', gap: '.9rem', maxWidth: 560 }}
+        className="u-display-grid u-gap-0p9rem u-max-width-560px"
       >
         <FormError error={geminiError} fields={{ model: 'gemini-model', daily_spend_limit_usd: 'gemini-daily-cap', api_key: 'gemini-api-key', meta_api_key: 'meta-api-key' }} />
         <GeminiModelFields gemini={gemini} />
@@ -97,7 +88,7 @@ export default function GeminiTab({ gemini }) {
         </div>
 
         {geminiMsg.text && (
-          <p role="status" className="ok-msg" style={{ margin: 0 }}>
+          <p role="status" className="ok-msg u-margin-0">
             {geminiMsg.text}
           </p>
         )}

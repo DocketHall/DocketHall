@@ -119,7 +119,7 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
       <PermitTabList permit={permit} tab={tab} setTab={setTab} isManager={isManager} inspectionsEnabled={inspectionsEnabled} />
 
       <div className="permit-apply-layout">
-      <div style={{ minWidth: 0 }}>
+      <div className="u-min-width-0">
       <PermitTabPanel
         tab={tab}
         permit={permit}

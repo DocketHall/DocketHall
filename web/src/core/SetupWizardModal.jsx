@@ -114,7 +114,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
       <div className="modal-card md">
         <ModalHeader id="setup-wizard-title" onClose={onClose}>Setup Wizard</ModalHeader>
 
-        <div className="actions" style={{ flexWrap: 'wrap', marginBottom: '1rem' }}>
+        <div className="actions u-flex-wrap-wrap u-margin-bottom-1rem">
           {STEPS.map((s, idx) => (
             <button
               key={s.key}
@@ -129,7 +129,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
         </div>
 
         {step === 0 && (
-          <div style={{ display: 'grid', gap: '.75rem' }}>
+          <div className="u-display-grid u-gap-0p75rem">
             <div className="field">
               <label htmlFor="wiz-city-title">Municipality / Organization Name</label>
               <input
@@ -172,8 +172,8 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
         )}
 
         {step === 1 && (
-          <div style={{ display: 'grid', gap: '.75rem' }}>
-            <p className="muted" style={{ margin: 0 }}>
+          <div className="u-display-grid u-gap-0p75rem">
+            <p className="muted u-margin-0">
               Enable only the modules your municipality uses (Agendas, Permits, Code Enforcement, Records, Calendar, Utilities, Forms, Codification).
             </p>
             <div className="actions">
@@ -186,8 +186,8 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
         )}
 
         {step === 2 && (
-          <div style={{ display: 'grid', gap: '.75rem' }}>
-            <p className="muted" style={{ margin: 0 }}>
+          <div className="u-display-grid u-gap-0p75rem">
+            <p className="muted u-margin-0">
               SMTP Email Status:{' '}
               <span className={`badge ${emailStatus === 'configured' ? 'active' : 'draft'}`}>
                 {EMAIL_STATUS_LABELS[emailStatus]}
@@ -203,8 +203,8 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
         )}
 
         {step === 3 && (
-          <div style={{ display: 'grid', gap: '.75rem' }}>
-            <p className="muted" style={{ margin: 0 }}>
+          <div className="u-display-grid u-gap-0p75rem">
+            <p className="muted u-margin-0">
               Publish standard Accessibility Statement (WCAG 2.1 AA), Privacy Policy, and Portal Terms of Use pages in one click.
             </p>
             <div className="actions">
@@ -217,11 +217,11 @@ export default function SetupWizardModal({ open, onClose, onNavigate }) {
         )}
 
         {step === 4 && (
-          <div style={{ display: 'grid', gap: '.75rem' }}>
-            <p className="muted" style={{ margin: 0 }}>
+          <div className="u-display-grid u-gap-0p75rem">
+            <p className="muted u-margin-0">
               Invite staff &amp; council members, or import existing parcels, contractors, and historical permits via CSV.
             </p>
-            <div className="actions" style={{ flexWrap: 'wrap' }}>
+            <div className="actions u-flex-wrap-wrap">
               <button type="button" className="btn" onClick={() => { onClose?.(); onNavigate?.('#users'); }}>
                 Manage Users
               </button>

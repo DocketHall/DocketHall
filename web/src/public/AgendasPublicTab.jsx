@@ -76,11 +76,11 @@ function MediaTranscript({ media }) {
   }, [media.id, media.media_transcript]);
 
   return (
-    <details style={{ marginTop: '.6rem' }}>
-      <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Read transcript</summary>
+    <details className="u-margin-top-0p6rem">
+      <summary className="u-cursor-pointer u-font-weight-600">Read transcript</summary>
       {error
         ? <p role="alert" className="muted">{error}</p>
-        : <div style={{ whiteSpace: 'pre-wrap', maxHeight: 360, overflow: 'auto', marginTop: '.4rem' }} tabIndex={0} role="region" aria-label={`Transcript of ${media.title}`}>{text || 'Loading transcript…'}</div>}
+        : <div className="u-white-space-pre-wrap u-max-height-360px u-overflow-auto u-margin-top-0p4rem" tabIndex={0} role="region" aria-label={`Transcript of ${media.title}`}>{text || 'Loading transcript…'}</div>}
     </details>
   );
 }
@@ -247,22 +247,22 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
     <div className="card">
       {!selectedAgendaId && (
         <>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: '1rem' }}>
-            <p ref={listHeadingRef} tabIndex={-1} className="muted" style={{ margin: 0 }}>
+          <div className="u-display-flex u-justify-content-space-between u-align-items-center u-flex-wrap-wrap u-gap-10px u-margin-bottom-1rem">
+            <p ref={listHeadingRef} tabIndex={-1} className="muted u-margin-0">
               Finalized meeting agendas, packets, and approved minutes.
             </p>
-            <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center', minWidth: 0, maxWidth: '100%' }}>
-              <select aria-label="Filter by Board" value={bodyFilter} onChange={(e) => setBodyFilter(e.target.value)} style={{ width: 'auto', minWidth: 0, maxWidth: '100%' }}>
+            <div className="u-display-flex u-gap-0p5rem u-flex-wrap-wrap u-align-items-center u-min-width-0 u-max-width-100pct">
+              <select aria-label="Filter by Board" value={bodyFilter} onChange={(e) => setBodyFilter(e.target.value)} className="u-width-auto u-min-width-0 u-max-width-100pct">
                 <option value="">All Boards</option>
                 {bodyOptions.map((b) => <option key={b} value={b}>{b}</option>)}
               </select>
-              <select aria-label="Filter by Year" value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} style={{ width: 'auto' }}>
+              <select aria-label="Filter by Year" value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} className="u-width-auto">
                 <option value="">All Years</option>
                 {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
               </select>
               <input
                 aria-label="Search meetings"
-                style={{ maxWidth: 240 }}
+                className="u-max-width-240px"
                 placeholder="Search meetings…"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
@@ -273,14 +273,14 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
             <LoadingSkeleton variant="table" label="Loading agendas…" />
           ) : loadErr ? (
             <div role="alert">
-              <p style={{ color: '#b91c1c', margin: '0 0 .5rem' }}>{loadErr}</p>
+              <p className="u-color-red-700 u-margin-0-0-0p5rem">{loadErr}</p>
               <button type="button" className="btn sm" onClick={loadAgendas}>Try Again</button>
             </div>
           ) : !filtered.length ? (
             <EmptyState role="status">No finalized agendas are currently published.</EmptyState>
           ) : (
             <>
-            <div role="region" tabIndex={0} aria-label="Published meeting agendas and minutes" style={{ overflowX: 'auto' }}>
+            <div role="region" tabIndex={0} aria-label="Published meeting agendas and minutes" className="u-overflow-x-auto">
             <DataTable>
               <caption className="sr-only">Published meeting agendas and minutes</caption>
               <thead>
@@ -296,7 +296,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                   )}
                 </td>
                 <td>{a.body || '—'}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{formatDateOnly(a.meeting_date, '—')}</td>
+                <td className="u-white-space-nowrap">{formatDateOnly(a.meeting_date, '—')}</td>
                 <td>{a.meeting_time ? formatTime12h(a.meeting_time) : '—'}</td>
                 <td>{a.item_count}</td>
                 <td>
@@ -314,7 +314,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                       <a className="btn sm" href={`/api/pdf/public/companions/agenda_minutes/${a.id}`} target="_blank" rel="noreferrer">Accessible HTML (Minutes)<span className="sr-only"> for {a.title} (opens in new tab)</span></a>
                     )}
                     {(updatingKeys.has(`agenda_packet:${a.id}`) || updatingKeys.has(`agenda_minutes:${a.id}`)) && (
-                      <span className="muted" style={{ fontSize: '.82rem' }}>Accessible version being updated</span>
+                      <span className="muted u-font-size-0p82rem">Accessible version being updated</span>
                     )}
                     {a.media_url && (
                       <button
@@ -373,9 +373,9 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
       )}
 
       {activeMedia && (
-        <div style={{ marginTop: '1rem', padding: '.85rem', border: '1px solid #cbd5e1', borderRadius: 8, background: '#f8fafc' }}>
-          <div className="between" style={{ marginBottom: '.6rem', flexWrap: 'wrap', gap: '.5rem' }}>
-            <h2 ref={mediaHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1rem' }}>{activeMedia.title} — Meeting Recording</h2>
+        <div className="u-margin-top-1rem u-padding-0p85rem u-border-1px-solid-slate-300 u-border-radius-8px u-background-slate-50">
+          <div className="between u-margin-bottom-0p6rem u-flex-wrap-wrap u-gap-0p5rem">
+            <h2 ref={mediaHeadingRef} tabIndex={-1} className="u-margin-0 u-font-size-1rem">{activeMedia.title} — Meeting Recording</h2>
             <div className="actions">
               <a className="btn sm" href={safeHttpUrl(activeMedia.media_url) || '#'} target="_blank" rel="noreferrer">Open in New Tab<span className="sr-only"> (opens in new tab)</span></a>
               <button type="button" className="btn sm" onClick={() => setActiveMedia(null)}>Close</button>
@@ -384,9 +384,9 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
           {activeMedia.media_type === 'audio' ? (() => {
             const safeAudioUrl = safeHttpUrl(activeMedia.media_url);
             return safeAudioUrl ? (
-              <audio controls style={{ width: '100%' }} src={safeAudioUrl} />
+              <audio controls className="u-width-100pct" src={safeAudioUrl} />
             ) : (
-              <p className="muted" style={{ margin: 0 }}>
+              <p className="muted u-margin-0">
                 Unsupported audio recording URL.
               </p>
             );
@@ -396,7 +396,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
             if (!embed && videoFile && VIDEO_FILE_RE.test(videoFile)) {
               const src = mediaStartSec ? `${videoFile}#t=${mediaStartSec}` : videoFile;
               return (
-                <video key={src} controls preload="metadata" style={{ width: '100%', borderRadius: 6 }} src={src}>
+                <video key={src} controls preload="metadata" className="u-width-100pct u-border-radius-6px" src={src}>
                   {activeMedia.has_captions && (
                     <track default kind="captions" srcLang="en" label="English captions" src={`/api/agendas/public/${activeMedia.id}/captions.vtt`} />
                   )}
@@ -404,12 +404,12 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
               );
             }
             return embed ? (
-              <div style={{ position: 'relative', paddingBottom: '56.25%', height: 0, overflow: 'hidden', borderRadius: 6 }}>
+              <div className="u-position-relative u-padding-bottom-56p25pct u-height-0 u-overflow-hidden u-border-radius-6px">
                 <iframe
                   key={embed}
                   title={activeMedia.title}
                   src={embed}
-                  style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: 0 }}
+                  className="u-position-absolute u-top-0 u-left-0 u-width-100pct u-height-100pct u-border-0"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   referrerPolicy="strict-origin-when-cross-origin"
                   sandbox="allow-scripts allow-same-origin allow-presentation"
@@ -417,13 +417,13 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                 />
               </div>
             ) : (
-              <p className="muted" style={{ margin: 0 }}>
+              <p className="muted u-margin-0">
                 External recording link: <a href={safeHttpUrl(activeMedia.media_url) || '#'} target="_blank" rel="noreferrer">{activeMedia.media_url}<span className="sr-only"> (opens in new tab)</span></a>
               </p>
             );
           })()}
           {activeMedia.has_captions && (
-            <p style={{ margin: '.5rem 0 0' }}>
+            <p className="u-margin-0p5rem-0-0">
               <a href={`/api/agendas/public/${activeMedia.id}/captions.vtt`} download={`meeting-${activeMedia.id}-captions.vtt`}>Download caption file</a>
             </p>
           )}
@@ -433,8 +433,8 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
 
       {selectedAgendaId && (
         <div>
-          <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '.75rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', flexWrap: 'wrap' }}>
+          <div className="between u-margin-bottom-0p85rem u-flex-wrap-wrap u-gap-0p5rem u-border-bottom-1px-solid-slate-200 u-padding-bottom-0p75rem">
+            <div className="u-display-flex u-align-items-center u-gap-0p65rem u-flex-wrap-wrap">
               <button
                 type="button"
                 className="btn sm"
@@ -446,9 +446,9 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                 <span aria-hidden="true">←</span> Back to All Agendas
               </button>
               <div>
-                <h2 ref={detailHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.15rem' }}>{agendaDetail ? agendaDetail.title : 'Agenda Details'}</h2>
+                <h2 ref={detailHeadingRef} tabIndex={-1} className="u-margin-0 u-font-size-1p15rem">{agendaDetail ? agendaDetail.title : 'Agenda Details'}</h2>
                 {agendaDetail && (
-                  <p className="muted" style={{ margin: '.15rem 0 0', fontSize: '.85rem' }}>
+                  <p className="muted u-margin-0p15rem-0-0 u-font-size-0p85rem">
                     {agendaDetail.body || 'Meeting'}{agendaDetail.meeting_date ? ` · ${formatDateOnly(agendaDetail.meeting_date)}` : ''}
                   </p>
                 )}
@@ -472,24 +472,24 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
             <LoadingSkeleton variant="table" label="Loading agenda items…" />
           ) : !agendaDetail ? (
             <div role="alert">
-              <p style={{ color: '#b91c1c', margin: '0 0 .5rem' }}>{detailErr || 'Unable to load agenda.'}</p>
+              <p className="u-color-red-700 u-margin-0-0-0p5rem">{detailErr || 'Unable to load agenda.'}</p>
               <button type="button" className="btn sm" onClick={() => openAgendaDetail(selectedAgendaId)}>Try Again</button>
             </div>
           ) : (
-            <div style={{ display: 'grid', gap: '1rem' }}>
+            <div className="u-display-grid u-gap-1rem">
               <div>
-                <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Agenda Items</h3>
+                <h3 className="u-margin-0-0-0p5rem u-font-size-1rem">Agenda Items</h3>
                 {!(agendaDetail.items || []).length ? (
                   <EmptyState>No agenda items listed.</EmptyState>
                 ) : (
-                  <ul style={{ margin: 0, paddingLeft: '1.25rem', display: 'grid', gap: '.45rem' }}>
+                  <ul className="u-margin-0 u-padding-left-1p25rem u-display-grid u-gap-0p45rem">
                     {(agendaDetail.items || []).map((it) => (
                       <li key={it.id}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
+                        <div className="u-display-flex u-justify-content-space-between u-align-items-center u-gap-0p5rem u-flex-wrap-wrap">
                           <div>
-                            {it.section && <span className="badge" style={{ marginRight: '.4rem' }}>{it.section}</span>}
+                            {it.section && <span className="badge u-margin-right-0p4rem">{it.section}</span>}
                             <strong>{it.title}</strong>
-                            {it.description && <div className="muted" style={{ fontSize: '.86rem' }}>{it.description}</div>}
+                            {it.description && <div className="muted u-font-size-0p86rem">{it.description}</div>}
                           </div>
                           {it.video_timestamp && agendaDetail.media_url && (
                             <button
@@ -509,32 +509,32 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                 )}
               </div>
 
-              <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '.85rem' }}>
-                <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>
+              <div className="u-border-top-1px-solid-slate-200 u-padding-top-0p85rem">
+                <h3 className="u-margin-0-0-0p5rem u-font-size-1rem">
                   Online Public Comments ({(agendaDetail.public_comments || []).length})
                 </h3>
                 {!(agendaDetail.public_comments || []).length ? (
-                  <p className="muted" style={{ margin: '0 0 .75rem' }}>No public comments submitted yet.</p>
+                  <p className="muted u-margin-0-0-0p75rem">No public comments submitted yet.</p>
                 ) : (
-                  <div style={{ display: 'grid', gap: '.5rem', marginBottom: '.85rem' }}>
+                  <div className="u-display-grid u-gap-0p5rem u-margin-bottom-0p85rem">
                     {(agendaDetail.public_comments || []).map((c) => (
-                      <div key={c.id} style={{ padding: '.6rem .75rem', border: '1px solid #e2e8f0', borderRadius: 6, background: '#f8fafc' }}>
-                        <div className="between" style={{ fontSize: '.82rem', marginBottom: '.25rem', gap: '.5rem', flexWrap: 'wrap' }}>
+                      <div key={c.id} className="u-padding-0p6rem-0p75rem u-border-1px-solid-slate-200 u-border-radius-6px u-background-slate-50">
+                        <div className="between u-font-size-0p82rem u-margin-bottom-0p25rem u-gap-0p5rem u-flex-wrap-wrap">
                           <strong>{c.author_name || 'Resident'}</strong>
                           <span className="muted">
                             {c.item_title ? `Re: ${c.item_title} · ` : ''}
                             {formatDate(c.created_at)}
                           </span>
                         </div>
-                        <div style={{ whiteSpace: 'pre-wrap', fontSize: '.92rem' }}>{c.body}</div>
+                        <div className="u-white-space-pre-wrap u-font-size-0p92rem">{c.body}</div>
                       </div>
                     ))}
                   </div>
                 )}
 
                 {!me ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
-                    <span className="muted" style={{ fontSize: '.9rem' }}>Sign in as a verified resident to submit an online public comment.</span>
+                  <div className="u-display-flex u-align-items-center u-gap-0p75rem u-flex-wrap-wrap">
+                    <span className="muted u-font-size-0p9rem">Sign in as a verified resident to submit an online public comment.</span>
                     <button
                       type="button"
                       className="btn sm primary"
@@ -544,14 +544,14 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                     </button>
                   </div>
                 ) : (
-                  <form onSubmit={submitPublicComment} style={{ display: 'grid', gap: '.5rem' }}>
-                    <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                      <label htmlFor="public-comment-item" className="muted" style={{ fontSize: '.86rem' }}>Agenda Item:</label>
+                  <form onSubmit={submitPublicComment} className="u-display-grid u-gap-0p5rem">
+                    <div className="u-display-flex u-gap-0p5rem u-flex-wrap-wrap u-align-items-center">
+                      <label htmlFor="public-comment-item" className="muted u-font-size-0p86rem">Agenda Item:</label>
                       <select
                         id="public-comment-item"
                         value={commentItemId}
                         onChange={(e) => setCommentItemId(e.target.value)}
-                        style={{ width: 'auto', maxWidth: '100%' }}
+                        className="u-width-auto u-max-width-100pct"
                       >
                         <option value="">General Meeting Comment</option>
                         {(agendaDetail.items || []).map((it) => (
@@ -560,7 +560,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                       </select>
                     </div>
                     <div>
-                      <label htmlFor="public-comment-name" style={{ fontSize: '.86rem' }}>Name shown publicly</label>
+                      <label htmlFor="public-comment-name" className="u-font-size-0p86rem">Name shown publicly</label>
                       <input
                         id="public-comment-name"
                         type="text"
@@ -571,7 +571,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                         aria-describedby="public-comment-name-help"
                         required
                       />
-                      <div id="public-comment-name-help" className="muted" style={{ fontSize: '.82rem' }}>
+                      <div id="public-comment-name-help" className="muted u-font-size-0p82rem">
                         Everyone can see this name beside your comment. Your email address is never shown. City staff can see which account posted it.
                       </div>
                     </div>
@@ -584,7 +584,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                       required
                     />
                     <FormError error={commentErr} />
-                    {commentMsg && <div style={{ color: '#15803d', fontSize: '.86rem' }}>{commentMsg}</div>}
+                    {commentMsg && <div className="u-color-green-700 u-font-size-0p86rem">{commentMsg}</div>}
                     <div>
                       <BusyButton type="submit" className="btn sm primary" busy={commentSubmitting} disabled={!commentName.trim()}>
                         {commentSubmitting ? 'Submitting…' : 'Submit Public Comment'}

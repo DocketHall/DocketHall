@@ -92,7 +92,7 @@ export default function SpotMapsPanel({ maps, permitTypes, onChange }) {
           <button type="submit" className="btn primary" disabled={busy}>Add map</button>
         </form>
         {current && (
-          <div className="row" style={{ marginTop: '.75rem' }}>
+          <div className="row u-margin-top-0p75rem">
             <div className="field">
               <label htmlFor="spot-map-pick">Editing</label>
               <select id="spot-map-pick" value={current.id} onChange={(e) => setMapId(e.target.value)}>

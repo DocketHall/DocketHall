@@ -192,26 +192,26 @@ export default function AssetsManageTab() {
   }
 
   return (
-    <div style={{ display: 'grid', gap: '1rem' }}>
+    <div className="u-display-grid u-gap-1rem">
       {summary && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
-          <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
-            <div className="muted" style={{ fontSize: 12 }}>Total Assets</div>
-            <div style={{ fontSize: '1.3rem', fontWeight: 700 }}>{summary.total}</div>
+        <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-150px-1fr u-gap-10px">
+          <div className="card u-margin-0 u-padding-0p75rem-1rem">
+            <div className="muted u-font-size-12px">Total Assets</div>
+            <div className="u-font-size-1p3rem u-font-weight-700">{summary.total}</div>
           </div>
-          <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
-            <div className="muted" style={{ fontSize: 12 }}>Operational</div>
-            <div style={{ fontSize: '1.3rem', fontWeight: 700, color: '#166534' }}>{summary.operational}</div>
+          <div className="card u-margin-0 u-padding-0p75rem-1rem">
+            <div className="muted u-font-size-12px">Operational</div>
+            <div className="u-font-size-1p3rem u-font-weight-700 u-color-green-800">{summary.operational}</div>
           </div>
-          <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
-            <div className="muted" style={{ fontSize: 12 }}>Needs Attention</div>
-            <div style={{ fontSize: '1.3rem', fontWeight: 700, color: summary.needs_attention ? '#b45309' : 'inherit' }}>
+          <div className="card u-margin-0 u-padding-0p75rem-1rem">
+            <div className="muted u-font-size-12px">Needs Attention</div>
+            <div className="u-font-size-1p3rem u-font-weight-700" style={{ color: summary.needs_attention ? 'var(--c-amber-700)' : 'inherit' }}>
               {summary.needs_attention}
             </div>
           </div>
-          <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
-            <div className="muted" style={{ fontSize: 12 }}>PM Due / Overdue</div>
-            <div style={{ fontSize: '1.3rem', fontWeight: 700, color: summary.pm_due ? '#991b1b' : 'inherit' }}>
+          <div className="card u-margin-0 u-padding-0p75rem-1rem">
+            <div className="muted u-font-size-12px">PM Due / Overdue</div>
+            <div className="u-font-size-1p3rem u-font-weight-700" style={{ color: summary.pm_due ? 'var(--c-red-800)' : 'inherit' }}>
               {summary.pm_due}
             </div>
           </div>
@@ -233,29 +233,29 @@ export default function AssetsManageTab() {
 
       <CreatePanel label="+ Add Asset" editing={Boolean(editingId)} savedCount={assets.length}>
         <div className="card">
-          <h2 ref={formHeadingRef} tabIndex={-1} style={{ marginTop: 0 }}>{editingId ? 'Edit Municipal Asset' : 'Add Municipal Asset'}</h2>
-          <form onSubmit={saveAsset} style={{ display: 'grid', gap: '.65rem' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: '.6rem' }}>
+          <h2 ref={formHeadingRef} tabIndex={-1} className="u-margin-top-0">{editingId ? 'Edit Municipal Asset' : 'Add Municipal Asset'}</h2>
+          <form onSubmit={saveAsset} className="u-display-grid u-gap-0p65rem">
+            <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-min-240px-100pct-1fr u-gap-0p6rem">
               <div>
-                <label htmlFor="assetsmanagetab-asset-tag-auto-if-blank" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Asset Tag (auto if blank)</label>
+                <label htmlFor="assetsmanagetab-asset-tag-auto-if-blank" className="muted u-font-size-0p78rem u-display-block">Asset Tag (auto if blank)</label>
                 <input id="assetsmanagetab-asset-tag-auto-if-blank" className="input" value={form.asset_tag} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, asset_tag: value })); }} placeholder="e.g. HYD-014" />
               </div>
               <div>
-                <label htmlFor="assetsmanagetab-asset-name" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Asset Name (required)</label>
+                <label htmlFor="assetsmanagetab-asset-name" className="muted u-font-size-0p78rem u-display-block">Asset Name (required)</label>
                 <input id="assetsmanagetab-asset-name" className="input" required value={form.name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, name: value })); }} placeholder="e.g. Oak & Main Fire Hydrant" />
               </div>
               <div>
-                <label htmlFor="assetsmanagetab-category" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Category</label>
+                <label htmlFor="assetsmanagetab-category" className="muted u-font-size-0p78rem u-display-block">Category</label>
                 <select id="assetsmanagetab-category" className="input" value={form.category} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, category: value })); }}>
                   {ASSET_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
               <div>
-                <label htmlFor="assetsmanagetab-location" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Location</label>
+                <label htmlFor="assetsmanagetab-location" className="muted u-font-size-0p78rem u-display-block">Location</label>
                 <input id="assetsmanagetab-location" className="input" value={form.location} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, location: value })); }} placeholder="Address or intersection" />
               </div>
               <div>
-                <label htmlFor="assetsmanagetab-status" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Status</label>
+                <label htmlFor="assetsmanagetab-status" className="muted u-font-size-0p78rem u-display-block">Status</label>
                 <select id="assetsmanagetab-status" className="input" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
                   <option value="operational">Operational</option>
                   <option value="needs_maintenance">Needs Maintenance</option>
@@ -264,7 +264,7 @@ export default function AssetsManageTab() {
                 </select>
               </div>
               <div>
-                <label htmlFor="assetsmanagetab-condition" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Condition</label>
+                <label htmlFor="assetsmanagetab-condition" className="muted u-font-size-0p78rem u-display-block">Condition</label>
                 <select id="assetsmanagetab-condition" className="input" value={form.condition} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, condition: value })); }}>
                   <option value="excellent">Excellent</option>
                   <option value="good">Good</option>
@@ -274,28 +274,28 @@ export default function AssetsManageTab() {
                 </select>
               </div>
               <div>
-                <label htmlFor="assetsmanagetab-pm-interval-days-0-none" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>PM Interval (Days, 0 = none)</label>
+                <label htmlFor="assetsmanagetab-pm-interval-days-0-none" className="muted u-font-size-0p78rem u-display-block">PM Interval (Days, 0 = none)</label>
                 <input id="assetsmanagetab-pm-interval-days-0-none" className="input" type="number" min={0} max={3650} value={form.maintenance_interval_days} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, maintenance_interval_days: value })); }} />
               </div>
               <div>
-                <label htmlFor="assetsmanagetab-last-maintained" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Last Maintained</label>
+                <label htmlFor="assetsmanagetab-last-maintained" className="muted u-font-size-0p78rem u-display-block">Last Maintained</label>
                 <input id="assetsmanagetab-last-maintained" className="input" type="date" value={form.last_maintained_at} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, last_maintained_at: value })); }} />
               </div>
               <div>
-                <label htmlFor="assetsmanagetab-installed-date" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Installed Date</label>
+                <label htmlFor="assetsmanagetab-installed-date" className="muted u-font-size-0p78rem u-display-block">Installed Date</label>
                 <input id="assetsmanagetab-installed-date" className="input" type="date" value={form.installed_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, installed_date: value })); }} />
               </div>
               <div>
-                <label htmlFor="assetsmanagetab-manufacturer" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Manufacturer</label>
+                <label htmlFor="assetsmanagetab-manufacturer" className="muted u-font-size-0p78rem u-display-block">Manufacturer</label>
                 <input id="assetsmanagetab-manufacturer" className="input" value={form.manufacturer} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, manufacturer: value })); }} />
               </div>
               <div>
-                <label htmlFor="assetsmanagetab-model-serial" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Model / Serial #</label>
+                <label htmlFor="assetsmanagetab-model-serial" className="muted u-font-size-0p78rem u-display-block">Model / Serial #</label>
                 <input id="assetsmanagetab-model-serial" className="input" value={form.model_serial} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, model_serial: value })); }} />
               </div>
             </div>
             <div>
-              <label htmlFor="assetsmanagetab-notes" className="muted" style={{ fontSize: '.78rem', display: 'block' }}>Notes</label>
+              <label htmlFor="assetsmanagetab-notes" className="muted u-font-size-0p78rem u-display-block">Notes</label>
               <input id="assetsmanagetab-notes" className="input" value={form.notes} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, notes: value })); }} placeholder="Maintenance specifications or warranty notes" />
             </div>
           <FormError error={saveErr} fields={{ asset_tag: 'assetsmanagetab-asset-tag-auto-if-blank', name: 'assetsmanagetab-asset-name', category: 'assetsmanagetab-category', location: 'assetsmanagetab-location', status: 'assetsmanagetab-status', condition: 'assetsmanagetab-condition', maintenance_interval_days: 'assetsmanagetab-pm-interval-days-0-none', last_maintained_at: 'assetsmanagetab-last-maintained', installed_date: 'assetsmanagetab-installed-date', manufacturer: 'assetsmanagetab-manufacturer', model_serial: 'assetsmanagetab-model-serial', notes: 'assetsmanagetab-notes' }} />
@@ -314,14 +314,14 @@ export default function AssetsManageTab() {
       </CreatePanel>
 
       <div className="card">
-        <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem', marginBottom: '.75rem' }}>
-          <h2 style={{ margin: 0 }}>Asset Inventory ({assets.length})</h2>
-          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-            <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} aria-label="Filter assets by category" style={{ width: 'auto' }}>
+        <div className="between u-flex-wrap-wrap u-gap-0p5rem u-margin-bottom-0p75rem">
+          <h2 className="u-margin-0">Asset Inventory ({assets.length})</h2>
+          <div className="u-display-flex u-gap-0p5rem u-flex-wrap-wrap u-align-items-center">
+            <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} aria-label="Filter assets by category" className="u-width-auto">
               <option value="">All Categories</option>
               {ASSET_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.85rem' }}>
+            <label className="u-display-inline-flex u-align-items-center u-gap-0p35rem u-font-size-0p85rem">
               <input type="checkbox" checked={dueOnly} onChange={(e) => setDueOnly(e.target.checked)} />
               PM Due Only
             </label>
@@ -334,7 +334,7 @@ export default function AssetsManageTab() {
         ) : assets.length === 0 ? !loadError && (
           <div className="empty-state">No municipal assets match the current filter.</div>
         ) : (
-          <div role="region" aria-label="Asset Inventory" tabIndex={0} style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Asset Inventory" tabIndex={0} className="u-overflow-x-auto">
             <DataTable aria-label="Asset Inventory" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
@@ -350,23 +350,23 @@ export default function AssetsManageTab() {
                 {assets.map((a) => (
                   <tr key={a.id}>
                     <td>
-                      <strong style={{ fontFamily: 'monospace' }}>{a.asset_tag}</strong>
+                      <strong className="u-font-family-monospace">{a.asset_tag}</strong>
                       <div>{a.name}</div>
                     </td>
-                    <td style={{ fontSize: '.84rem' }}>
+                    <td className="u-font-size-0p84rem">
                       <div>{a.category}</div>
                       {a.location && <div className="muted">{a.location}</div>}
                     </td>
-                    <td style={{ fontSize: '.82rem', whiteSpace: 'nowrap' }}>
+                    <td className="u-font-size-0p82rem u-white-space-nowrap">
                       <StatusBadge status={a.status} />{' '}
                       <span className="badge">{a.condition}</span>
                     </td>
-                    <td style={{ fontSize: '.82rem' }}>
+                    <td className="u-font-size-0p82rem">
                       {a.maintenance_interval_days > 0 ? (
                         <div>
                           Every {a.maintenance_interval_days}d
                           {a.next_maintenance_due && (
-                            <div style={{ color: a.is_pm_due ? '#991b1b' : 'inherit', fontWeight: a.is_pm_due ? 700 : 400 }}>
+                            <div style={{ color: a.is_pm_due ? 'var(--c-red-800)' : 'inherit', fontWeight: a.is_pm_due ? 700 : 400 }}>
                               Due: {a.next_maintenance_due}{a.is_pm_due ? ' (OVERDUE)' : ''}
                             </div>
                           )}
@@ -376,12 +376,12 @@ export default function AssetsManageTab() {
                       )}
                     </td>
                     {workOrdersOn && (
-                      <td style={{ fontSize: '.84rem', whiteSpace: 'nowrap' }}>
+                      <td className="u-font-size-0p84rem u-white-space-nowrap">
                         <strong>{a.open_work_orders}</strong> open / {a.total_work_orders} total
                       </td>
                     )}
-                    <td style={{ whiteSpace: 'nowrap' }}>
-                      <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
+                    <td className="u-white-space-nowrap">
+                      <div className="u-display-flex u-gap-0p35rem u-flex-wrap-wrap">
                         {workOrdersOn && (
                           <button type="button" className="btn sm primary" aria-label={`+ Work Order: ${a.asset_tag}`} data-focus-key={`asset-wo-${a.id}`} onClick={() => createWoForAsset(a)}>
                             + Work Order

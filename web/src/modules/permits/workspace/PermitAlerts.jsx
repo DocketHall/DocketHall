@@ -23,7 +23,7 @@ export default function PermitAlerts({ permit, tab, setTab }) {
   return (
     <>
       {(permit.missing_documents || []).length > 0 && ['draft', 'submitted', 'under_review', 'needs_info', 'approved'].includes(permit.status) && (
-        <div className="between" style={{ background: '#fffbeb', border: '1px solid #f59e0b', color: '#92400e', borderRadius: 8, padding: '.65rem .85rem', marginBottom: '.75rem', fontSize: '.88rem', flexWrap: 'wrap', gap: '.5rem' }}>
+        <div className="between u-background-amber-50 u-border-1px-solid-amber-500 u-color-amber-800 u-border-radius-8px u-padding-0p65rem-0p85rem u-margin-bottom-0p75rem u-font-size-0p88rem u-flex-wrap-wrap u-gap-0p5rem">
           <span><strong>Missing documents:</strong> {permit.missing_documents.join(', ')}</span>
           {tab !== 'documents' && <button type="button" className="btn sm" onClick={() => setTab('documents')}>Go to Documents</button>}
         </div>
@@ -32,15 +32,7 @@ export default function PermitAlerts({ permit, tab, setTab }) {
       {(permit.unmet_prerequisites || []).length > 0 && (
         <div
           role="alert"
-          style={{
-            background: '#fffbeb',
-            border: '1px solid #f59e0b',
-            color: '#92400e',
-            borderRadius: 8,
-            padding: '.65rem .85rem',
-            marginBottom: '.75rem',
-            fontSize: '.88rem',
-          }}
+          className="u-background-amber-50 u-border-1px-solid-amber-500 u-color-amber-800 u-border-radius-8px u-padding-0p65rem-0p85rem u-margin-bottom-0p75rem u-font-size-0p88rem"
         >
           <strong>Prerequisite Permit Pending:</strong>{' '}
           {permit.unmet_prerequisites.map((p) => `${p.permit_number} (${p.permit_type_name} — ${p.status})`).join(', ')}.

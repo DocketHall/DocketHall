@@ -133,13 +133,13 @@ export default function WebhooksTab() {
   }
 
   return (
-    <div style={{ display: 'grid', gap: '1rem' }}>
+    <div className="u-display-grid u-gap-1rem">
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Outbound Webhooks &amp; Integration Hub</h2>
-        <p className="muted" style={{ fontSize: '.88rem' }}>
+        <h2 className="u-margin-top-0">Outbound Webhooks &amp; Integration Hub</h2>
+        <p className="muted u-font-size-0p88rem">
           Send signed JSON event payloads (<code>X-DocketHall-Signature: sha256=…</code>) to Zapier, n8n, GIS, accounting, or custom endpoints whenever municipal events occur.
         </p>
-        <p className="muted" style={{ fontSize: '.88rem' }}>
+        <p className="muted u-font-size-0p88rem">
           Receivers should check <code>X-DocketHall-Signature-V2: t=…,v1=…</code>. It is the HMAC-SHA256 of <code>timestamp.body</code> with your signing secret. Refuse a request whose <code>t</code> is more than five minutes old. The older <code>X-DocketHall-Signature</code> header has no time in it, so it cannot show that a request is being repeated. It is still sent for receivers already set up to use it.
         </p>
 
@@ -150,42 +150,42 @@ export default function WebhooksTab() {
               marginBottom: '.85rem',
               padding: '.65rem .85rem',
               borderRadius: '8px',
-              border: '1px solid #16a34a',
-              background: '#f0fdf4',
-              color: '#166534',
+              border: '1px solid var(--c-green-600)',
+              background: 'var(--c-green-50)',
+              color: 'var(--c-green-800)',
               fontSize: '.88rem',
             }}
           >
             <strong>Signing Secret (copy now):</strong>{' '}
-            <code style={{ userSelect: 'all' }}>{createdSecret}</code>
+            <code className="u-user-select-all">{createdSecret}</code>
           </div>
         )}
 
-        <form onSubmit={createWebhook} style={{ display: 'grid', gap: '.65rem', maxWidth: 680 }}>
+        <form onSubmit={createWebhook} className="u-display-grid u-gap-0p65rem u-max-width-680px">
           <FormError error={createError} fields={{ name: 'webhook-name', target_url: 'webhook-url', secret: 'webhook-secret' }} />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.6rem' }}>
+          <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-220px-1fr u-gap-0p6rem">
             <div>
-              <label htmlFor="webhook-name" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Endpoint Name *</label>
+              <label htmlFor="webhook-name" className="muted u-font-size-0p8rem u-display-block">Endpoint Name *</label>
               <input id="webhook-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Accounting / Zapier Sync" />
             </div>
             <div>
-              <label htmlFor="webhook-url" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Target URL *</label>
+              <label htmlFor="webhook-url" className="muted u-font-size-0p8rem u-display-block">Target URL *</label>
               <input id="webhook-url" required type="url" value={targetUrl} onChange={(e) => setTargetUrl(e.target.value)} placeholder="https://hooks.example.com/dockethall" />
             </div>
           </div>
           <div>
-            <label htmlFor="webhook-secret" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Signing Secret (optional, auto-generated if blank)</label>
+            <label htmlFor="webhook-secret" className="muted u-font-size-0p8rem u-display-block">Signing Secret (optional, auto-generated if blank)</label>
             <input id="webhook-secret" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="whsec_…" />
           </div>
           <div>
-            <div className="muted" style={{ fontSize: '.8rem', marginBottom: '.35rem' }}>Subscribed Events</div>
-            <div style={{ display: 'flex', gap: '.65rem', flexWrap: 'wrap' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', fontSize: '.84rem', fontWeight: 600 }}>
+            <div className="muted u-font-size-0p8rem u-margin-bottom-0p35rem">Subscribed Events</div>
+            <div className="u-display-flex u-gap-0p65rem u-flex-wrap-wrap">
+              <label className="u-display-inline-flex u-align-items-center u-gap-0p3rem u-font-size-0p84rem u-font-weight-600">
                 <input type="checkbox" checked={selectedEvents.includes('*')} onChange={() => toggleEvent('*')} />
                 All Events (*)
               </label>
               {eventsCatalog.map((ev) => (
-                <label key={ev.key} style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', fontSize: '.82rem' }}>
+                <label key={ev.key} className="u-display-inline-flex u-align-items-center u-gap-0p3rem u-font-size-0p82rem">
                   <input
                     type="checkbox"
                     checked={selectedEvents.includes('*') || selectedEvents.includes(ev.key)}
@@ -206,8 +206,8 @@ export default function WebhooksTab() {
       </div>
 
       <div className="card">
-        <div className="between" style={{ marginBottom: '.65rem' }}>
-          <h2 style={{ margin: 0 }}>Configured Endpoints ({webhooks.length})</h2>
+        <div className="between u-margin-bottom-0p65rem">
+          <h2 className="u-margin-0">Configured Endpoints ({webhooks.length})</h2>
           <BusyButton type="button" className="btn sm" onClick={loadWebhooks} busy={loading}>Refresh</BusyButton>
         </div>
         {loadError ? (
@@ -217,7 +217,7 @@ export default function WebhooksTab() {
         ) : !webhooks.length ? (
           <div className="empty-state">No outbound webhooks configured yet.</div>
         ) : (
-          <div role="region" aria-label="Configured Endpoints" tabIndex={0} style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Configured Endpoints" tabIndex={0} className="u-overflow-x-auto">
             <DataTable aria-label="Configured Endpoints" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
@@ -233,12 +233,12 @@ export default function WebhooksTab() {
                   <tr key={h.id}>
                     <td>
                       <strong>{h.name}</strong>
-                      <div className="muted" style={{ fontFamily: 'monospace', fontSize: '.78rem', wordBreak: 'break-all' }}>
+                      <div className="muted u-font-family-monospace u-font-size-0p78rem u-word-break-break-all">
                         {h.target_url}
                       </div>
                     </td>
-                    <td style={{ fontSize: '.8rem' }}>{(h.events || []).join(', ')}</td>
-                    <td style={{ fontFamily: 'monospace', fontSize: '.78rem' }}>{h.secret_preview || '—'}</td>
+                    <td className="u-font-size-0p8rem">{(h.events || []).join(', ')}</td>
+                    <td className="u-font-family-monospace u-font-size-0p78rem">{h.secret_preview || '—'}</td>
                     <td>
                       <button
                         type="button"
@@ -250,8 +250,8 @@ export default function WebhooksTab() {
                         {h.enabled ? 'Enabled' : 'Disabled'}
                       </button>
                     </td>
-                    <td style={{ whiteSpace: 'nowrap' }}>
-                      <div style={{ display: 'flex', gap: '.35rem' }}>
+                    <td className="u-white-space-nowrap">
+                      <div className="u-display-flex u-gap-0p35rem">
                         <BusyButton
                           type="button"
                           className="btn sm"
@@ -273,11 +273,11 @@ export default function WebhooksTab() {
       </div>
 
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Recent Deliveries ({deliveries.length})</h2>
+        <h2 className="u-margin-top-0">Recent Deliveries ({deliveries.length})</h2>
         {!deliveries.length ? (
           <div className="empty-state">No webhook deliveries recorded yet.</div>
         ) : (
-          <div role="region" aria-label="Recent Deliveries" tabIndex={0} style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Recent Deliveries" tabIndex={0} className="u-overflow-x-auto">
             <DataTable aria-label="Recent Deliveries" className="table" style={{ width: '100%' }}>
               <thead>
                 <tr>
@@ -290,10 +290,10 @@ export default function WebhooksTab() {
               <tbody>
                 {deliveries.map((d) => (
                   <tr key={d.id}>
-                    <td style={{ whiteSpace: 'nowrap', fontSize: '.8rem' }}>{formatDate(d.delivered_at)}</td>
-                    <td style={{ fontSize: '.84rem' }}>{d.webhook_name}</td>
-                    <td style={{ fontFamily: 'monospace', fontSize: '.8rem' }}>{d.event_type}</td>
-                    <td style={{ fontSize: '.82rem' }}>
+                    <td className="u-white-space-nowrap u-font-size-0p8rem">{formatDate(d.delivered_at)}</td>
+                    <td className="u-font-size-0p84rem">{d.webhook_name}</td>
+                    <td className="u-font-family-monospace u-font-size-0p8rem">{d.event_type}</td>
+                    <td className="u-font-size-0p82rem">
                       <span className={`badge ${d.success ? 'active' : 'disabled'}`}>
                         {d.success ? `OK (${d.status_code})` : (d.error_message || `HTTP ${d.status_code || '?'}`)}
                       </span>

@@ -276,7 +276,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
   };
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
+    <div className="u-display-grid u-grid-template-columns-minmax-0-1fr u-gap-1rem">
       {settingsError && (section === 'rates' || section === 'delinquency') && (
         <div className="error-msg" role="alert">
           {settingsError} <button type="button" className="btn sm" onClick={loadSettings}>Try again</button>
@@ -297,12 +297,12 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
       )}
 
       {section === 'rates' && (
-        <form onSubmit={handleSaveSettings} className="page-narrow" style={{ display: 'grid', gap: '1rem' }}>
+        <form onSubmit={handleSaveSettings} className="page-narrow u-display-grid u-gap-1rem">
           <FormError error={settingsSaveError} />
-          <h1 style={{ margin: 0 }}>Rates &amp; City Rules</h1>
-          <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
-            <h2 style={{ margin: 0 }}>Utility Header & Emergency Contacts</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.75rem' }}>
+          <h1 className="u-margin-0">Rates &amp; City Rules</h1>
+          <div className="card u-padding-1rem u-display-grid u-gap-0p75rem">
+            <h2 className="u-margin-0">Utility Header & Emergency Contacts</h2>
+            <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-220px-1fr u-gap-0p75rem">
               <label className="field"><span>Utility / City Name</span><input name="utility_name" value={settings.utility_name} onChange={(e) => setSettings({ ...settings, utility_name: e.target.value })} placeholder="e.g. City of Example" /></label>
               <label className="field"><span>Address Line 1</span><input name="utility_address_line1" value={settings.utility_address_line1} onChange={(e) => setSettings({ ...settings, utility_address_line1: e.target.value })} placeholder="100 MAIN STREET" /></label>
               <label className="field"><span>Address Line 2</span><input name="utility_address_line2" value={settings.utility_address_line2} onChange={(e) => setSettings({ ...settings, utility_address_line2: e.target.value })} placeholder="e.g. Example, ST 00000" /></label>
@@ -312,9 +312,9 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
             </div>
           </div>
 
-          <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
-            <h2 style={{ margin: 0 }}>Water & Sewer Rates</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.75rem' }}>
+          <div className="card u-padding-1rem u-display-grid u-gap-0p75rem">
+            <h2 className="u-margin-0">Water & Sewer Rates</h2>
+            <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-180px-1fr u-gap-0p75rem">
               <label className="field"><span>Water Rate ($ per divisor)</span><input name="water_rate_per_unit" type="number" step="0.0001" value={settings.water_rate_per_unit} onChange={(e) => setSettings({ ...settings, water_rate_per_unit: e.target.value })} /></label>
               <label className="field"><span>Water Unit Divisor</span><input name="water_unit_divisor" type="number" step="1" value={settings.water_unit_divisor} onChange={(e) => setSettings({ ...settings, water_unit_divisor: e.target.value })} /></label>
               <label className="field"><span>Water Minimum Charge ($)</span><input name="water_min_charge" type="number" step="0.01" value={settings.water_min_charge} onChange={(e) => setSettings({ ...settings, water_min_charge: e.target.value })} /></label>
@@ -325,7 +325,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
             </div>
 
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.4rem' }}>
+              <div className="u-display-flex u-justify-content-space-between u-align-items-center u-margin-bottom-0p4rem">
                 <strong>Fixed Charges & Surcharges</strong>
                 <button
                   type="button"
@@ -336,9 +336,9 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                 </button>
               </div>
               {(settings.fixed_charges || []).map((fc, idx) => (
-                <div key={idx} style={{ display: 'flex', gap: '.5rem', marginBottom: '.4rem' }}>
+                <div key={idx} className="u-display-flex u-gap-0p5rem u-margin-bottom-0p4rem">
                   <input aria-label="Charge Description (e.g. STATE SURCHARGE)"
-                    style={{ flex: 2 }}
+                    className="u-flex-2"
                     placeholder="Charge Description (e.g. STATE SURCHARGE)"
                     value={fc.label}
                     onChange={(e) => {
@@ -348,7 +348,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                     }}
                   />
                   <input aria-label="Amount"
-                    style={{ flex: 1 }}
+                    className="u-flex-1"
                     type="number"
                     step="0.01"
                     placeholder="Amount"
@@ -372,12 +372,12 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
             </div>
           </div>
 
-          <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
-            <h2 style={{ margin: 0 }}>Late Fee &amp; Property Tax Certification Rules (City-Specific)</h2>
-            <p className="muted" style={{ margin: 0, fontSize: '.9rem' }}>
+          <div className="card u-padding-1rem u-display-grid u-gap-0p75rem">
+            <h2 className="u-margin-0">Late Fee &amp; Property Tax Certification Rules (City-Specific)</h2>
+            <p className="muted u-margin-0 u-font-size-0p9rem">
               Configure how delinquent utility balances accrue late penalties and qualify for annual county property tax certification.
             </p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.75rem' }}>
+            <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-180px-1fr u-gap-0p75rem">
               <label>
                 Late Fee Calculation Mode
                 <select
@@ -454,9 +454,9 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
             </div>
           </div>
 
-          <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
-            <h2 style={{ margin: 0 }}>Remittance Stub & Statement Notice</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '.75rem' }}>
+          <div className="card u-padding-1rem u-display-grid u-gap-0p75rem">
+            <h2 className="u-margin-0">Remittance Stub & Statement Notice</h2>
+            <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-220px-1fr u-gap-0p75rem">
               <label className="field"><span>Checks Payable To</span><input name="payable_to" value={settings.payable_to} onChange={(e) => setSettings({ ...settings, payable_to: e.target.value })} placeholder="e.g. City of Example" /></label>
               <label className="field"><span>Remit To Name</span><input name="remit_to_name" value={settings.remit_to_name} onChange={(e) => setSettings({ ...settings, remit_to_name: e.target.value })} placeholder="e.g. City of Example Utility Billing" /></label>
               <label className="field"><span>Remit Address Line 1</span><input name="remit_to_address_line1" value={settings.remit_to_address_line1} onChange={(e) => setSettings({ ...settings, remit_to_address_line1: e.target.value })} placeholder="P.O. BOX 100" /></label>
@@ -477,15 +477,15 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
       )}
 
       {section === 'batch' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1.25rem' }}>
-          <h1 style={{ margin: 0 }}>Meter Reader &amp; Billing</h1>
+        <div className="u-display-grid u-grid-template-columns-minmax-0-1fr u-gap-1p25rem">
+          <h1 className="u-margin-0">Meter Reader &amp; Billing</h1>
           {csvImportOn && (
-            <form onSubmit={handleCsvUpload} className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
+            <form onSubmit={handleCsvUpload} className="card u-padding-1rem u-display-grid u-gap-0p75rem">
               <FormError error={uploadError} />
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
+              <div className="u-display-flex u-justify-content-space-between u-align-items-center u-flex-wrap-wrap u-gap-0p5rem">
                 <div>
-                  <h2 style={{ margin: 0 }}>Upload CSV to Generate Utility Bills</h2>
-                  <p style={{ margin: '.25rem 0 0', fontSize: '.85rem', color: '#475569' }}>
+                  <h2 className="u-margin-0">Upload CSV to Generate Utility Bills</h2>
+                  <p className="u-margin-0p25rem-0-0 u-font-size-0p85rem u-color-slate-600">
                     Upload a CSV of customer meter readings. Charges are calculated from your saved Water & Sewer Rates, saved as payable bills, and compiled into a combined multi-page PDF.
                   </p>
                 </div>
@@ -493,18 +493,18 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                   Download CSV Template
                 </a>
               </div>
-              <div style={{ display: 'flex', gap: '.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+              <div className="u-display-flex u-gap-0p75rem u-align-items-center u-flex-wrap-wrap">
                 <input aria-label="Upload meter readings CSV file" ref={csvInputRef} type="file" accept=".csv,text/csv" />
                 <BusyButton type="submit" className="btn primary" busy={uploadingCsv}>
                   {uploadingCsv ? 'Generating Statements…' : 'Upload CSV & Generate Bills PDF'}
                 </BusyButton>
               </div>
               {batchResult && (
-                <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', padding: '.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
+                <div className="u-background-green-50 u-border-1px-solid-green-200 u-border-radius-8px u-padding-0p75rem u-display-flex u-justify-content-space-between u-align-items-center u-flex-wrap-wrap u-gap-0p5rem">
                   <div>
                     <strong>Batch {batchResult.batch_id}:</strong> {batchResult.created_count} utility bills generated.
                   </div>
-                  <div className="actions" style={{ gap: '.4rem' }}>
+                  <div className="actions u-gap-0p4rem">
                     <a className="btn sm primary" href={safeHttpUrl(batchResult.pdf_url) || '#'} target="_blank" rel="noreferrer">
                       Download Combined Statements PDF ({batchResult.created_count} pages)
                     <span className="sr-only"> (opens in new tab)</span></a>
@@ -523,7 +523,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
             </form>
           )}
 
-          {mailProgress && <p role="status" style={{ margin: 0 }}>{mailProgress}</p>}
+          {mailProgress && <p role="status" className="u-margin-0">{mailProgress}</p>}
           {listsError && (
             <div className="error-msg" role="alert">
               {listsError} <button type="button" className="btn sm" onClick={loadBatchesAndBills}>Try again</button>
@@ -531,9 +531,9 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
           )}
 
           {batches.length > 0 && (
-            <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.5rem' }}>
-              <h2 style={{ margin: 0 }}>Recent Statement Batches</h2>
-              <div role="region" aria-label="Recent Statement Batches" tabIndex={0} style={{ overflowX: 'auto' }}>
+            <div className="card u-padding-1rem u-display-grid u-gap-0p5rem">
+              <h2 className="u-margin-0">Recent Statement Batches</h2>
+              <div role="region" aria-label="Recent Statement Batches" tabIndex={0} className="u-overflow-x-auto">
                 <DataTable aria-label="Recent Statement Batches" className="data-table">
                   <thead>
                     <tr>
@@ -551,7 +551,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                         <td>{formatDateOnly(b.billing_date, '—')}</td>
                         <td>{b.bill_count}</td>
                         <td>{b.paid_count} / {b.bill_count}</td>
-                        <td style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
+                        <td className="u-display-flex u-gap-0p35rem u-flex-wrap-wrap">
                           <a className="btn sm" aria-label={`Download All Statements PDF for batch ${b.batch_id} (opens in new tab)`} href={safeHttpUrl(b.pdf_url) || '#'} target="_blank" rel="noreferrer">
                             Download All Statements PDF
                           <span className="sr-only"> (opens in new tab)</span></a>
@@ -573,17 +573,17 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
             </div>
           )}
 
-          <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem' }}>
-            <h2 style={{ margin: 0 }}>Utility Bills ({bills.length}{bills.length === BILLS_LIMIT ? '+' : ''})</h2>
+          <div className="card u-padding-1rem u-display-grid u-gap-0p75rem">
+            <h2 className="u-margin-0">Utility Bills ({bills.length}{bills.length === BILLS_LIMIT ? '+' : ''})</h2>
             {bills.length === BILLS_LIMIT && (
-              <p style={{ margin: 0 }}>Showing the newest {BILLS_LIMIT} bills. Older ones are in the Statements &amp; Ledger view.</p>
+              <p className="u-margin-0">Showing the newest {BILLS_LIMIT} bills. Older ones are in the Statements &amp; Ledger view.</p>
             )}
             {!listsLoaded ? (
               !listsError && <LoadingSkeleton variant="table" label="Loading bills…" />
             ) : bills.length === 0 ? (
-              <p style={{ margin: 0, color: '#475569' }}>No utility bills generated yet.{csvImportOn ? ' Upload a CSV above to get started.' : ''}</p>
+              <p className="u-margin-0 u-color-slate-600">No utility bills generated yet.{csvImportOn ? ' Upload a CSV above to get started.' : ''}</p>
             ) : (
-              <div role="region" aria-label="Utility Bills" tabIndex={0} style={{ overflowX: 'auto' }}>
+              <div role="region" aria-label="Utility Bills" tabIndex={0} className="u-overflow-x-auto">
                 <DataTable aria-label="Utility Bills" className="data-table">
                   <thead>
                     <tr>
@@ -608,7 +608,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                         <td>{formatDateOnly(b.due_date, '—')}</td>
                         <td>
                           <strong>{b.amount_due}</strong>
-                          {b.amount_paid && <div className="muted" style={{ fontSize: '.78rem' }}>Paid: {b.amount_paid}</div>}
+                          {b.amount_paid && <div className="muted u-font-size-0p78rem">Paid: {b.amount_paid}</div>}
                         </td>
                         <td>{BILL_STATUS_LABELS[b.payment_status] || b.payment_status}</td>
                         <td>
@@ -618,7 +618,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                             </span>
                           ) : '—'}
                         </td>
-                        <td style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
+                        <td className="u-display-flex u-gap-0p35rem u-flex-wrap-wrap">
                           <a
                             className="btn sm"
                             aria-label={`PDF receipt for bill ${b.reference_number} (opens in new tab)`}
@@ -663,10 +663,10 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
           </div>
 
           {paymentBill && (
-            <form onSubmit={handleRecordPayment} className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem', border: '2px solid var(--cd-primary, #0f2942)' }}>
+            <form onSubmit={handleRecordPayment} className="card u-padding-1rem u-display-grid u-gap-0p75rem u-border-2px-solid-primary">
               <FormError error={recordError} />
-              <h2 style={{ margin: 0 }}>Record Payment — {paymentBill.reference_number} ({paymentBill.account_number})</h2>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.65rem' }}>
+              <h2 className="u-margin-0">Record Payment — {paymentBill.reference_number} ({paymentBill.account_number})</h2>
+              <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-180px-1fr u-gap-0p65rem">
                 <label className="field"><span>Amount ($)<RequiredMark /></span><input name="payment_amount" required value={payAmount} onChange={(e) => setPayAmount(e.target.value)} /></label>
                 <label className="field">
                   <span>Method</span>
@@ -679,7 +679,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                 </label>
                 <label className="field"><span>Check / Reference #</span><input name="payment_ref" value={payRef} onChange={(e) => setPayRef(e.target.value)} /></label>
               </div>
-              <div style={{ display: 'flex', gap: '.5rem' }}>
+              <div className="u-display-flex u-gap-0p5rem">
                 <BusyButton type="submit" className="btn primary" busy={recordingPayment}>
                   {recordingPayment ? 'Saving…' : 'Confirm Payment'}
                 </BusyButton>

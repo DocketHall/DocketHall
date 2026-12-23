@@ -79,26 +79,24 @@ export default function ComplaintLogPage({ initialId = null }) {
   });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="u-display-flex u-flex-direction-column u-gap-16px">
       <div>
-        <h1 style={{ margin: 0 }}>Complaint Log Book</h1>
-        <p className="muted" style={{ margin: '4px 0 0' }}>
+        <h1 className="u-margin-0">Complaint Log Book</h1>
+        <p className="muted u-margin-4px-0-0">
           Official log of written, anonymous, and investigated oral complaints and their final resolutions.
           Complainant names and confidential data are excluded per applicable public-records law.
         </p>
       </div>
 
-      <div className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+      <div className="card u-display-flex u-flex-wrap-wrap u-gap-10px">
         <input aria-label="Search complaint #, property, ordinance, conduct, resolution"
-          className="input"
-          style={{ flex: '1 1 240px' }}
+          className="input u-flex-1-1-240px"
           placeholder="Search complaint #, property, ordinance, conduct, resolution..."
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
         <select aria-label="Status Filter"
-          className="input"
-          style={{ width: 'auto' }}
+          className="input u-width-auto"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
         >
@@ -110,7 +108,7 @@ export default function ComplaintLogPage({ initialId = null }) {
       </div>
 
       <div className={`split-detail-layout${selected ? '' : ' single'}`}>
-        <div className="card" role="region" aria-label="Complaint log" tabIndex={0} style={{ overflowX: 'auto' }}>
+        <div className="card u-overflow-x-auto" role="region" aria-label="Complaint log" tabIndex={0}>
           {log.error && <LoadError message={log.error} onRetry={log.reload} />}
           {log.loading && !items.length ? (
             <LoadingSkeleton variant="table" label="Loading complaint log…" />
@@ -118,17 +116,17 @@ export default function ComplaintLogPage({ initialId = null }) {
             <EmptyState>No complaints in the log book match the current filters.</EmptyState>
           ) : (
             <>
-            <div role="region" aria-label="Complaint Log Book (scrollable)" tabIndex={0} style={{ overflowX: 'auto' }}>
+            <div role="region" aria-label="Complaint Log Book (scrollable)" tabIndex={0} className="u-overflow-x-auto">
             <DataTable aria-label="Complaint Log Book" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
-                <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
-                  <th scope="col" style={{ padding: '8px 6px' }}>Complaint #</th>
-                  <th scope="col" style={{ padding: '8px 6px' }}>Received</th>
-                  <th scope="col" style={{ padding: '8px 6px' }}>Channel</th>
-                  <th scope="col" style={{ padding: '8px 6px' }}>Property / Subject</th>
-                  <th scope="col" style={{ padding: '8px 6px' }}>Ordinance</th>
-                  <th scope="col" style={{ padding: '8px 6px' }}>Status</th>
-                  <th scope="col" style={{ padding: '8px 6px' }}>Resolution</th>
+                <tr className="u-text-align-left u-border-bottom-1px-solid-gray-200">
+                  <th scope="col" className="u-padding-8px-6px">Complaint #</th>
+                  <th scope="col" className="u-padding-8px-6px">Received</th>
+                  <th scope="col" className="u-padding-8px-6px">Channel</th>
+                  <th scope="col" className="u-padding-8px-6px">Property / Subject</th>
+                  <th scope="col" className="u-padding-8px-6px">Ordinance</th>
+                  <th scope="col" className="u-padding-8px-6px">Status</th>
+                  <th scope="col" className="u-padding-8px-6px">Resolution</th>
                 </tr>
               </thead>
               <tbody>
@@ -136,31 +134,27 @@ export default function ComplaintLogPage({ initialId = null }) {
                   <tr
                     key={c.id}
                     onClick={() => selectCase(c)}
-                    style={{
-                      cursor: 'pointer',
-                      borderBottom: '1px solid #f3f4f6',
-                      background: selected?.id === c.id ? '#eff6ff' : 'transparent',
-                    }}
+                    className="u-cursor-pointer u-border-bottom-1px-solid-gray-100" style={{ background: selected?.id === c.id ? 'var(--c-blue-50)' : 'transparent' }}
                   >
-                    <td style={{ padding: '8px 6px', whiteSpace: 'nowrap', fontWeight: 500 }}>
+                    <td className="u-padding-8px-6px u-white-space-nowrap u-font-weight-500">
                       <button type="button" className="link-btn" data-focus-key={`log-${c.id}`} onClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); selectCase(c); }}>
                         {c.complaint_number}
                       </button>
                     </td>
-                    <td style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>
+                    <td className="u-padding-8px-6px u-white-space-nowrap">
                       {formatDate(c.created_at)}
                     </td>
-                    <td style={{ padding: '8px 6px', textTransform: 'capitalize' }}>
+                    <td className="u-padding-8px-6px u-text-transform-capitalize">
                       {c.intake_channel}
                     </td>
-                    <td style={{ padding: '8px 6px' }}>
+                    <td className="u-padding-8px-6px">
                       {c.subject_property_address || c.subject_person_name || '—'}
                     </td>
-                    <td style={{ padding: '8px 6px' }}>{c.ordinance_section || '—'}</td>
-                    <td style={{ padding: '8px 6px' }}>
+                    <td className="u-padding-8px-6px">{c.ordinance_section || '—'}</td>
+                    <td className="u-padding-8px-6px">
                       <ComplaintStatusBadge status={c.status} />
                     </td>
-                    <td style={{ padding: '8px 6px', maxWidth: 240 }}>
+                    <td className="u-padding-8px-6px u-max-width-240px">
                       {c.final_resolution ? (
                         <span>{c.final_resolution.slice(0, 80)}{c.final_resolution.length > 80 ? '…' : ''}</span>
                       ) : (
@@ -186,16 +180,16 @@ export default function ComplaintLogPage({ initialId = null }) {
         </div>
 
         {selected && (
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 ref={detailHeadingRef} tabIndex={-1} style={{ margin: 0 }}>{selected.complaint_number}</h2>
+          <div className="card u-display-flex u-flex-direction-column u-gap-12px">
+            <div className="u-display-flex u-justify-content-space-between u-align-items-center">
+              <h2 ref={detailHeadingRef} tabIndex={-1} className="u-margin-0">{selected.complaint_number}</h2>
               <button type="button" className="btn sm" onClick={() => selectCase(null)}>
                 Close
               </button>
             </div>
             <div><ComplaintStatusBadge status={selected.status} /></div>
 
-            <div style={{ display: 'grid', gap: 6, fontSize: 14 }}>
+            <div className="u-display-grid u-gap-6px u-font-size-14px">
               <div><strong>Property / Location:</strong> {selected.subject_property_address || '—'}</div>
               <div><strong>Person(s) Involved:</strong> {selected.subject_person_name || '—'}</div>
               <div><strong>Ordinance:</strong> {selected.ordinance_section || '—'}</div>
@@ -204,60 +198,48 @@ export default function ComplaintLogPage({ initialId = null }) {
             </div>
 
             <div>
-              <div className="muted" style={{ fontSize: 12 }}>Conduct Complained About</div>
-              <div style={{ whiteSpace: 'pre-wrap' }}>{selected.conduct_description}</div>
+              <div className="muted u-font-size-12px">Conduct Complained About</div>
+              <div className="u-white-space-pre-wrap">{selected.conduct_description}</div>
             </div>
 
             {selected.investigation_report && (
-              <div style={{ borderTop: '1px solid #e5e7eb', paddingTop: 10 }}>
-                <div className="muted" style={{ fontSize: 12 }}>
+              <div className="u-border-top-1px-solid-gray-200 u-padding-top-10px">
+                <div className="muted u-font-size-12px">
                   Written Investigation Report
                 </div>
-                <div style={{ whiteSpace: 'pre-wrap' }}>{selected.investigation_report}</div>
+                <div className="u-white-space-pre-wrap">{selected.investigation_report}</div>
               </div>
             )}
 
             {novOn && selected.nov_issued_at && (
               <div
-                style={{
-                  background: '#fef2f2',
-                  border: '1px solid #fecaca',
-                  borderRadius: 6,
-                  padding: 10,
-                  fontSize: 13,
-                }}
+                className="u-background-red-50 u-border-1px-solid-red-200 u-border-radius-6px u-padding-10px u-font-size-13px"
               >
                 <strong>Notice of Violation</strong>
                 <div>Issued: {formatDate(selected.nov_issued_at)} by {selected.nov_issuing_official}</div>
                 {selected.nov_violation_datetime && <div>Date of Violation: {[formatDateOnly(selected.nov_violation_datetime), formatTime12h(selected.nov_violation_datetime.split('T')[1])].filter(Boolean).join(' at ')}</div>}
                 <div>Compliance Deadline: {formatDateOnly(selected.nov_compliance_deadline)}</div>
                 {selected.nov_required_action && (
-                  <div style={{ marginTop: 4 }}>{selected.nov_required_action}</div>
+                  <div className="u-margin-top-4px">{selected.nov_required_action}</div>
                 )}
               </div>
             )}
 
             {selected.final_resolution && (
               <div
-                style={{
-                  background: '#f0fdf4',
-                  border: '1px solid #bbf7d0',
-                  borderRadius: 6,
-                  padding: 10,
-                  fontSize: 13,
-                }}
+                className="u-background-green-50 u-border-1px-solid-green-200 u-border-radius-6px u-padding-10px u-font-size-13px"
               >
                 <strong>Final Resolution</strong>
-                <div style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>{selected.final_resolution}</div>
+                <div className="u-white-space-pre-wrap u-margin-top-4px">{selected.final_resolution}</div>
               </div>
             )}
 
             {(selected.documents || []).length > 0 && (
-              <div style={{ borderTop: '1px solid #e5e7eb', paddingTop: 10 }}>
-                <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>
+              <div className="u-border-top-1px-solid-gray-200 u-padding-top-10px">
+                <div className="muted u-font-size-12px u-margin-bottom-6px">
                   Public Documents
                 </div>
-                <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 4 }}>
+                <ul className="u-list-style-none u-padding-0 u-margin-0 u-display-grid u-gap-4px">
                   {selected.documents.map((d) => (
                     <li key={d.id}>
                       <a
@@ -267,7 +249,7 @@ export default function ComplaintLogPage({ initialId = null }) {
                       >
                         {d.filename}
                       <span className="sr-only"> (opens in new tab)</span></a>{' '}
-                      <span className="muted" style={{ fontSize: 12 }}>
+                      <span className="muted u-font-size-12px">
                         ({d.doc_category}, {formatSize(d.size_bytes)})
                       </span>
                     </li>

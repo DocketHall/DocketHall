@@ -240,7 +240,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
       {tab !== 'updates' && (
         <div className="card">
           {loadError && (
-            <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
+            <div className="error-msg u-margin-bottom-0p75rem" role="alert">
               The current settings could not be loaded, so nothing can be saved yet. {loadError}{' '}
               <button type="button" className="btn sm" onClick={loadBranding}>Try again</button>
             </div>
@@ -249,15 +249,15 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
             {tab === 'identity' && (
               <>
                 <h2 className="sr-only">City Identity</h2>
-                <p className="muted" style={{ marginTop: 0 }}>
+                <p className="muted u-margin-top-0">
                   Site-wide city branding, logo, and public portal footer links.
                 </p>
                 <div className="settings-section-row">
                   <div className="settings-section-meta">
-                    <h2 style={{ margin: '0 0 .25rem', fontSize: '.96rem', fontWeight: 600, color: '#0f172a' }}>City Title</h2>
+                    <h2 className="u-margin-0-0-0p25rem u-font-size-0p96rem u-font-weight-600 u-color-slate-900">City Title</h2>
                     <p>Appears before DocketHall in page headers and browser titles.</p>
                   </div>
-                  <div className="field" style={{ marginBottom: 0 }}>
+                  <div className="field u-margin-bottom-0">
                     <label htmlFor="pref-city-title">City Title (appears before DocketHall at the top of each page)</label>
                     <input
                       id="pref-city-title"
@@ -269,10 +269,10 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                 </div>
                 <div className="settings-section-row">
                   <div className="settings-section-meta">
-                    <h2 style={{ margin: '0 0 .25rem', fontSize: '.96rem', fontWeight: 600, color: '#0f172a' }}>Time Zone</h2>
+                    <h2 className="u-margin-0-0-0p25rem u-font-size-0p96rem u-font-weight-600 u-color-slate-900">Time Zone</h2>
                     <p>Decides what counts as &quot;today&quot; for deadlines, due dates, and public postings.</p>
                   </div>
-                  <div className="field" style={{ marginBottom: 0 }}>
+                  <div className="field u-margin-bottom-0">
                     <label htmlFor="pref-city-timezone">City Time Zone</label>
                     <TimezoneSelect
                       id="pref-city-timezone"
@@ -284,23 +284,23 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                 </div>
                 <div className="settings-section-row">
                   <div className="settings-section-meta">
-                    <h2 style={{ margin: '0 0 .25rem', fontSize: '.96rem', fontWeight: 600, color: '#0f172a' }}>City Logo</h2>
+                    <h2 className="u-margin-0-0-0p25rem u-font-size-0p96rem u-font-weight-600 u-color-slate-900">City Logo</h2>
                     <p>Prints on the public portal header, Agenda packets, and Permit PDFs.</p>
                   </div>
-                  <div className="field" style={{ marginBottom: 0 }}>
+                  <div className="field u-margin-bottom-0">
                     <label htmlFor="pref-logo-file">City Logo (prints on first page &amp; page header)</label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
+                  <div className="u-display-flex u-align-items-center u-gap-0p75rem u-flex-wrap-wrap">
                     {hasLogo && !logoLoadErr && (
                       <img
                         id="pref-logo-preview"
                         alt="City Logo"
                         src={`/api/branding/logo?t=${logoVer}`}
                         onError={() => setLogoLoadErr(true)}
-                        style={{ maxHeight: '72px', maxWidth: '220px', border: '1px solid #cbd2d9', borderRadius: '4px', padding: '4px', background: '#fff' }}
+                        className="u-max-height-72px u-max-width-220px u-border-1px-solid-cbd2d9 u-border-radius-4px u-padding-4px u-background-white"
                       />
                     )}
                     {hasLogo && logoLoadErr && (
-                      <span className="muted" role="status" style={{ fontSize: '.84rem' }}>
+                      <span className="muted u-font-size-0p84rem" role="status">
                         Logo image unavailable — upload a replacement or remove.
                       </span>
                     )}
@@ -308,7 +308,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                       id="pref-logo-file"
                       type="file"
                       accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
-                      style={{ width: 'auto' }}
+                      className="u-width-auto"
                       onChange={async (e) => {
                         const f = e.target.files?.[0];
                         await uploadLogoFile(f);
@@ -323,8 +323,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                   </div>
                   <div
                     id="pref-logo-drop"
-                    className={`drop-zone${dragOver ? ' drag-over' : ''}`}
-                    style={{ marginTop: '.5rem' }}
+                    className={`drop-zone${dragOver ? ' drag-over' : ''} u-margin-top-0p5rem`}
                     onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
                     onDragLeave={() => setDragOver(false)}
                     onDrop={async (e) => {
@@ -338,20 +337,20 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                   </div>
                 </div>
                 </div>
-                <div className="field" style={{ marginBottom: '1.1rem' }}>
+                <div className="field u-margin-bottom-1p1rem">
                   <label htmlFor="pref-hero-file">Public Portal Hero Banner Image (full-bleed welcome banner)</label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
+                  <div className="u-display-flex u-align-items-center u-gap-0p75rem u-flex-wrap-wrap">
                     {hasHero && !heroLoadErr && (
                       <img
                         id="pref-hero-preview"
                         alt="Public Portal Hero Banner"
                         src={`/api/branding/hero?t=${heroVer}`}
                         onError={() => setHeroLoadErr(true)}
-                        style={{ maxHeight: '90px', maxWidth: '280px', objectFit: 'cover', border: '1px solid #cbd2d9', borderRadius: '6px' }}
+                        className="u-max-height-90px u-max-width-280px u-object-fit-cover u-border-1px-solid-cbd2d9 u-border-radius-6px"
                       />
                     )}
                     {hasHero && heroLoadErr && (
-                      <span className="muted" role="status" style={{ fontSize: '.84rem' }}>
+                      <span className="muted u-font-size-0p84rem" role="status">
                         Hero banner image unavailable — upload a replacement or remove.
                       </span>
                     )}
@@ -359,7 +358,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                       id="pref-hero-file"
                       type="file"
                       accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
-                      style={{ width: 'auto' }}
+                      className="u-width-auto"
                       onChange={async (e) => {
                         const f = e.target.files?.[0];
                         await uploadHeroFile(f);
@@ -372,16 +371,16 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                       </button>
                     )}
                   </div>
-                  <div className="muted" style={{ fontSize: '.78rem', marginTop: '.25rem' }}>
+                  <div className="muted u-font-size-0p78rem u-margin-top-0p25rem">
                     Recommended: wide landscape image (1600×500px or larger, WebP/JPEG/PNG, up to 10 MB).
                   </div>
                 </div>
 
-                <h2 style={{ margin: '1.25rem 0 .4rem', fontSize: '1.05rem' }}>Public Portal Footer</h2>
-                <p className="muted" style={{ margin: '0 0 .75rem', fontSize: '.88rem' }}>
+                <h2 className="u-margin-1p25rem-0-0p4rem u-font-size-1p05rem">Public Portal Footer</h2>
+                <p className="muted u-margin-0-0-0p75rem u-font-size-0p88rem">
                   Shown at the bottom of the Public Portal, Permits Portal, and City Code pages.
                 </p>
-                <div className="field" style={{ marginBottom: '.75rem' }}>
+                <div className="field u-margin-bottom-0p75rem">
                   <label htmlFor="pref-footer-text">Footer Contact / Office Hours Text</label>
                   <textarea
                     id="pref-footer-text"
@@ -391,7 +390,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                     onChange={(e) => setField('footer_text', e.target.value)}
                   />
                 </div>
-                <div className="field" style={{ marginBottom: '.75rem' }}>
+                <div className="field u-margin-bottom-0p75rem">
                   <label htmlFor="pref-footer-numbers">Important Numbers (one per line: name | phone number)</label>
                   <textarea
                     id="pref-footer-numbers"
@@ -401,10 +400,10 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                     value={form.footer_important_numbers}
                     onChange={(e) => setField('footer_important_numbers', e.target.value)}
                   />
-                  <div className="muted" style={{ fontSize: '.78rem', marginTop: '.25rem' }}>911 is always listed first.</div>
+                  <div className="muted u-font-size-0p78rem u-margin-top-0p25rem">911 is always listed first.</div>
                 </div>
-                <div className="row" style={{ marginBottom: '1.1rem' }}>
-                  <div className="field" style={{ flex: 2, minWidth: 220 }}>
+                <div className="row u-margin-bottom-1p1rem">
+                  <div className="field u-flex-2 u-min-width-220px">
                     <label htmlFor="pref-city-website-url">Main City Website URL (optional)</label>
                     <input
                       id="pref-city-website-url"
@@ -414,7 +413,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                       onChange={(e) => setField('city_website_url', e.target.value)}
                     />
                   </div>
-                  <div className="field" style={{ flex: 1, minWidth: 160 }}>
+                  <div className="field u-flex-1 u-min-width-160px">
                     <label htmlFor="pref-city-website-label">Website Link Label (optional)</label>
                     <input
                       id="pref-city-website-label"
@@ -424,8 +423,8 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                     />
                   </div>
                 </div>
-                <div className="row" style={{ marginBottom: '1.1rem' }}>
-                  <div className="field" style={{ flex: 2, minWidth: 220 }}>
+                <div className="row u-margin-bottom-1p1rem">
+                  <div className="field u-flex-2 u-min-width-220px">
                     <label htmlFor="pref-directory-url">Contact / Directory URL (shown in Public Portal header, optional)</label>
                     <input
                       id="pref-directory-url"
@@ -435,7 +434,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                       onChange={(e) => setField('directory_url', e.target.value)}
                     />
                   </div>
-                  <div className="field" style={{ flex: 1, minWidth: 160 }}>
+                  <div className="field u-flex-1 u-min-width-160px">
                     <label htmlFor="pref-directory-label">Contact / Directory Label (optional)</label>
                     <input
                       id="pref-directory-label"
@@ -450,11 +449,11 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
 
             {tab === 'homepage' && (
               <>
-                <h2 style={{ margin: '0 0 .4rem', fontSize: '1.05rem' }}>Public Portal Welcome &amp; Custom Page Text</h2>
-                <p className="muted" style={{ margin: '0 0 .75rem', fontSize: '.88rem' }}>
+                <h2 className="u-margin-0-0-0p4rem u-font-size-1p05rem">Public Portal Welcome &amp; Custom Page Text</h2>
+                <p className="muted u-margin-0-0-0p75rem u-font-size-0p88rem">
                   Customize the welcome heading and rich intro text displayed on the Public Portal overview page. Manage main-page blog feed display under <strong>Blog &amp; Articles → Settings</strong>.
                 </p>
-                <div className="field" style={{ marginBottom: '.75rem' }}>
+                <div className="field u-margin-bottom-0p75rem">
                   <label htmlFor="pref-home-heading">Portal Welcome Heading (blank uses default)</label>
                   <input
                     id="pref-home-heading"
@@ -463,7 +462,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                     onChange={(e) => setField('home_heading', e.target.value)}
                   />
                 </div>
-                <div style={{ marginBottom: '1.25rem' }}>
+                <div className="u-margin-bottom-1p25rem">
                   <RichTextEditor
                     id="pref-home-intro"
                     label="Custom Portal Page Text (blank uses default intro)"
@@ -474,21 +473,21 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                   />
                 </div>
 
-                <h2 style={{ margin: '1.25rem 0 .4rem', fontSize: '1.05rem' }}>Urgent Public Alert Banner</h2>
-                <p className="muted" style={{ margin: '0 0 .75rem', fontSize: '.88rem' }}>
+                <h2 className="u-margin-1p25rem-0-0p4rem u-font-size-1p05rem">Urgent Public Alert Banner</h2>
+                <p className="muted u-margin-0-0-0p75rem u-font-size-0p88rem">
                   Display an urgent notice across the top of the Public Portal (e.g. snow emergency, water shutoff, or City Hall closure).
                 </p>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: '.75rem', cursor: 'pointer' }}>
+                <label className="u-display-flex u-align-items-center u-gap-0p5rem u-margin-bottom-0p75rem u-cursor-pointer">
                   <input
                     type="checkbox"
-                    style={{ width: 'auto' }}
+                    className="u-width-auto"
                     checked={form.alert_enabled}
                     onChange={(e) => setField('alert_enabled', e.target.checked)}
                   />
                   <span>Show urgent alert banner on Public Portal</span>
                 </label>
-                <div className="row" style={{ marginBottom: '.75rem' }}>
-                  <div className="field" style={{ minWidth: 160 }}>
+                <div className="row u-margin-bottom-0p75rem">
+                  <div className="field u-min-width-160px">
                     <label htmlFor="pref-alert-level">Severity</label>
                     <select id="pref-alert-level" value={form.alert_level} onChange={(e) => setField('alert_level', e.target.value)}>
                       <option value="danger">Emergency (Red)</option>
@@ -496,7 +495,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                       <option value="info">Information (Blue)</option>
                     </select>
                   </div>
-                  <div className="field" style={{ flex: 1, minWidth: 200 }}>
+                  <div className="field u-flex-1 u-min-width-200px">
                     <label htmlFor="pref-alert-title">Short Title (optional)</label>
                     <input
                       id="pref-alert-title"
@@ -506,7 +505,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                     />
                   </div>
                 </div>
-                <div className="field" style={{ marginBottom: '.75rem' }}>
+                <div className="field u-margin-bottom-0p75rem">
                   <label htmlFor="pref-alert-message">Alert Message</label>
                   <textarea
                     id="pref-alert-message"
@@ -516,8 +515,8 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                     onChange={(e) => setField('alert_message', e.target.value)}
                   />
                 </div>
-                <div className="row" style={{ marginBottom: '1.1rem' }}>
-                  <div className="field" style={{ flex: 2, minWidth: 220 }}>
+                <div className="row u-margin-bottom-1p1rem">
+                  <div className="field u-flex-2 u-min-width-220px">
                     <label htmlFor="pref-alert-link-url">Alert Link URL (optional)</label>
                     <input
                       id="pref-alert-link-url"
@@ -527,7 +526,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                       onChange={(e) => setField('alert_link_url', e.target.value)}
                     />
                   </div>
-                  <div className="field" style={{ flex: 1, minWidth: 160 }}>
+                  <div className="field u-flex-1 u-min-width-160px">
                     <label htmlFor="pref-alert-link-label">Link Label (optional)</label>
                     <input
                       id="pref-alert-link-label"
@@ -542,12 +541,12 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
 
             {tab === 'theme' && (
               <>
-                <h2 style={{ margin: '0 0 .4rem', fontSize: '1.05rem' }}>Color Theme</h2>
-                <p className="muted" style={{ margin: '0 0 .75rem', fontSize: '.88rem' }}>
+                <h2 className="u-margin-0-0-0p4rem u-font-size-1p05rem">Color Theme</h2>
+                <p className="muted u-margin-0-0-0p75rem u-font-size-0p88rem">
                   Customize site-wide colors for both the Public Portal and the Staff Workspace.
                 </p>
-                <div className="actions" style={{ marginBottom: '.85rem' }}>
-                  <span className="muted" style={{ fontSize: '.85rem' }}>Presets:</span>
+                <div className="actions u-margin-bottom-0p85rem">
+                  <span className="muted u-font-size-0p85rem">Presets:</span>
                   {THEME_PRESETS.map((preset) => (
                     <button
                       key={preset.id}
@@ -564,12 +563,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                   ))}
                 </div>
                 <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                    gap: '.75rem',
-                    marginBottom: '1.25rem',
-                  }}
+                  className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-220px-1fr u-gap-0p75rem u-margin-bottom-1p25rem"
                 >
                   {COLOR_FIELDS.map(({ key, label }) => {
                     const val = form[key] || DEFAULT_THEME[key];
@@ -579,7 +573,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                     return (
                       <div key={key} className="field">
                         <label htmlFor={`pref-${key}`}>{label}</label>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '.45rem' }}>
+                        <div className="u-display-flex u-align-items-center u-gap-0p45rem">
                           <input
                             type="color"
                             aria-label={label}
@@ -589,7 +583,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                               setForm((prev) => ({ ...prev, ...next }));
                               applyTheme(next);
                             }}
-                            style={{ width: 42, height: 34, padding: 2, cursor: 'pointer', flexShrink: 0 }}
+                            className="u-width-42px u-height-34px u-padding-2px u-cursor-pointer u-flex-shrink-0"
                           />
                           <input
                             id={`pref-${key}`}
@@ -613,30 +607,21 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                   if (!contrastWarnings.length) return null;
                   return (
                     <div
-                      className="banner show"
+                      className="banner show u-background-amber-50 u-border-color-amber-500 u-color-amber-800 u-flex-direction-column u-align-items-flex-start u-gap-0p35rem u-margin-bottom-1rem"
                       role="alert"
-                      style={{
-                        background: '#fffbeb',
-                        borderColor: '#f59e0b',
-                        color: '#92400e',
-                        flexDirection: 'column',
-                        alignItems: 'flex-start',
-                        gap: '.35rem',
-                        marginBottom: '1rem',
-                      }}
                     >
                       <strong>WCAG 2.1 AA Contrast Warning:</strong>
-                      <ul style={{ margin: '0 0 0 1.2rem', padding: 0, fontSize: '.86rem' }}>
+                      <ul className="u-margin-0-0-0-1p2rem u-padding-0 u-font-size-0p86rem">
                         {contrastWarnings.map((w) => <li key={w}>{w}</li>)}
                       </ul>
-                      <span style={{ fontSize: '.84rem' }}>Accent colors that are too light are darkened automatically on the site so buttons and links stay readable.</span>
+                      <span className="u-font-size-0p84rem">Accent colors that are too light are darkened automatically on the site so buttons and links stay readable.</span>
                     </div>
                   );
                 })()}
               </>
             )}
 
-            <hr style={{ border: 0, borderTop: '1px solid #e2e8f0', margin: '1rem 0' }} />
+            <hr className="u-border-0 u-border-top-1px-solid-slate-200 u-margin-1rem-0" />
             {(() => {
               const serviceCards = [
                 ['agendas', 'Meeting Agendas & Minutes'],
@@ -657,9 +642,9 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
               ];
               return (
                 <>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem', marginBottom: '.35rem' }}>
-                    <h2 style={{ margin: 0, fontSize: '.95rem' }}>Public Home Page Service Cards</h2>
-                    <div style={{ display: 'flex', gap: '.4rem' }}>
+                  <div className="u-display-flex u-justify-content-space-between u-align-items-center u-flex-wrap-wrap u-gap-0p5rem u-margin-bottom-0p35rem">
+                    <h2 className="u-margin-0 u-font-size-0p95rem">Public Home Page Service Cards</h2>
+                    <div className="u-display-flex u-gap-0p4rem">
                       <button
                         type="button"
                         className="btn sm"
@@ -676,17 +661,17 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                       </button>
                     </div>
                   </div>
-                  <p className="muted" style={{ marginTop: 0, fontSize: '.85rem' }}>
+                  <p className="muted u-margin-top-0 u-font-size-0p85rem">
                     Choose which service cards and tabs are visible on the public home page. Unchecking a card hides it from residents while keeping staff tools active.
                   </p>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '.45rem .85rem', marginBottom: '1rem' }}>
+                  <div className="u-display-grid u-grid-template-columns-repeat-auto-fill-minmax-220px-1fr u-gap-0p45rem-0p85rem u-margin-bottom-1rem">
                     {serviceCards.map(([id, label]) => {
                       const isVisible = !form.home_hidden_cards.includes(id);
                       return (
-                        <label key={id} style={{ display: 'inline-flex', alignItems: 'center', gap: '.45rem', cursor: 'pointer', fontSize: '.88rem' }}>
+                        <label key={id} className="u-display-inline-flex u-align-items-center u-gap-0p45rem u-cursor-pointer u-font-size-0p88rem">
                           <input
                             type="checkbox"
-                            style={{ width: 'auto', flexShrink: 0 }}
+                            className="u-width-auto u-flex-shrink-0"
                             checked={isVisible}
                             onChange={(e) => {
                               const checked = e.target.checked;
@@ -769,10 +754,10 @@ function SystemUpdatesCard() {
 
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="between u-margin-bottom-0p65rem u-flex-wrap-wrap u-gap-0p5rem">
         <div>
-          <h2 style={{ margin: 0 }}>System Version &amp; Updates</h2>
-          <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.86rem' }}>
+          <h2 className="u-margin-0">System Version &amp; Updates</h2>
+          <p className="muted u-margin-0p2rem-0-0 u-font-size-0p86rem">
             Check GitHub for newer DocketHall releases without affecting your database or uploaded files.
           </p>
         </div>
@@ -793,16 +778,16 @@ function SystemUpdatesCard() {
         </div>
       </div>
 
-      {err && <div className="error-msg" role="alert" style={{ marginBottom: '.65rem' }}>{err}</div>}
+      {err && <div className="error-msg u-margin-bottom-0p65rem" role="alert">{err}</div>}
 
       {info && (
-        <div style={{ fontSize: '.9rem', display: 'grid', gap: '.45rem' }}>
-          <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="u-font-size-0p9rem u-display-grid u-gap-0p45rem">
+          <div className="u-display-flex u-gap-1p25rem u-flex-wrap-wrap u-align-items-center">
             <div><strong>Running Commit:</strong> <code>{info.current_commit}</code></div>
             <div><strong>Latest on GitHub:</strong> <code>{info.latest_commit}</code></div>
             <div>
               {info.update_available ? (
-                <span className="badge" style={{ background: '#fef3c7', color: '#92400e' }}>Update Available</span>
+                <span className="badge u-background-amber-100 u-color-amber-800">Update Available</span>
               ) : info.current_commit !== 'unknown' && info.latest_commit !== 'unknown' ? (
                 <span className="badge active">Up to Date</span>
               ) : null}
@@ -810,11 +795,11 @@ function SystemUpdatesCard() {
           </div>
 
           {info.github_error && (
-            <div className="muted" style={{ fontSize: '.82rem' }}>GitHub check note: {info.github_error}</div>
+            <div className="muted u-font-size-0p82rem">GitHub check note: {info.github_error}</div>
           )}
 
           {info.upgrade_status && info.upgrade_status.state && info.upgrade_status.state !== 'idle' && (
-            <div style={{ padding: '.55rem .75rem', borderRadius: 6, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '.84rem' }}>
+            <div style={{ padding: '.55rem .75rem', borderRadius: 6, background: 'var(--c-slate-50)', border: '1px solid var(--c-slate-200)', fontSize: '.84rem' }}>
               <strong>Upgrade Status:</strong> {info.upgrade_status.state}
               {info.upgrade_status.message ? ` — ${info.upgrade_status.message}` : ''}
             </div>
@@ -822,19 +807,19 @@ function SystemUpdatesCard() {
 
           {info.upgrade_log && (
             <details>
-              <summary style={{ cursor: 'pointer', fontSize: '.82rem', color: '#2563eb' }}>View Upgrade Log</summary>
-              <pre tabIndex={0} aria-label="Upgrade log" style={{ marginTop: '.4rem', padding: '.6rem', background: '#0f172a', color: '#e2e8f0', borderRadius: 6, fontSize: '.76rem', overflowX: 'auto', maxHeight: 240 }}>
+              <summary className="u-cursor-pointer u-font-size-0p82rem u-color-blue-600">View Upgrade Log</summary>
+              <pre tabIndex={0} aria-label="Upgrade log" className="u-margin-top-0p4rem u-padding-0p6rem u-background-slate-900 u-color-slate-200 u-border-radius-6px u-font-size-0p76rem u-overflow-x-auto u-max-height-240px">
                 {info.upgrade_log}
               </pre>
             </details>
           )}
 
           {Array.isArray(info.recent_commits) && info.recent_commits.length > 0 && (
-            <details style={{ marginTop: '.25rem' }}>
-              <summary style={{ cursor: 'pointer', fontSize: '.84rem', color: '#2563eb' }}>
+            <details className="u-margin-top-0p25rem">
+              <summary className="u-cursor-pointer u-font-size-0p84rem u-color-blue-600">
                 Recent GitHub Commits ({info.repo})
               </summary>
-              <ul style={{ margin: '.4rem 0 0 1.1rem', padding: 0, fontSize: '.82rem', lineHeight: 1.55 }}>
+              <ul className="u-margin-0p4rem-0-0-1p1rem u-padding-0 u-font-size-0p82rem u-line-height-1p55">
                 {info.recent_commits.map((c) => (
                   <li key={c.full_sha}>
                     <code>{c.sha}</code> — {c.message}
@@ -845,7 +830,7 @@ function SystemUpdatesCard() {
           )}
 
           {!info.upgrade_supported && (
-            <div className="muted" style={{ fontSize: '.8rem', marginTop: '.25rem' }}>
+            <div className="muted u-font-size-0p8rem u-margin-top-0p25rem">
               In-app 1-click upgrade activates automatically on VPS deployments installed via <code>scripts/install-vps.sh</code>.
             </div>
           )}

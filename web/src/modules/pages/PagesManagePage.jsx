@@ -149,8 +149,8 @@ export default function PagesManagePage({ initialTab = '' }) {
 
   return (
     <section ref={keepRef} id="section-pages-manage">
-      <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
-        <h1 style={{ margin: 0 }}>City Pages &amp; Quick Links</h1>
+      <div className="between u-margin-bottom-1rem u-flex-wrap-wrap u-gap-0p5rem">
+        <h1 className="u-margin-0">City Pages &amp; Quick Links</h1>
         <div className="actions">
           <BusyButton
             type="button"
@@ -203,25 +203,25 @@ export default function PagesManagePage({ initialTab = '' }) {
               <h2 ref={pageHeadingRef} tabIndex={-1}>{editPageId ? 'Edit Info Page' : 'Create City Info Page'}</h2>
               <form onSubmit={savePage}>
                 <FormError error={pageError} fields={{ title: 'pg-title', category: 'pg-cat', sort_order: 'pg-sort', summary: 'pg-sum', body: 'pg-body' }} />
-                <div className="row" style={{ marginBottom: '.75rem' }}>
-                  <div className="field" style={{ flex: 2, minWidth: 220 }}>
+                <div className="row u-margin-bottom-0p75rem">
+                  <div className="field u-flex-2 u-min-width-220px">
                     <label htmlFor="pg-title">Page Title (required)</label>
                     <input id="pg-title" required placeholder="e.g. Trash & Recycling, Water Billing" value={pageForm.title} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, title: value })); }} />
                   </div>
-                  <div className="field" style={{ flex: 1, minWidth: 160 }}>
+                  <div className="field u-flex-1 u-min-width-160px">
                     <label htmlFor="pg-cat">Category</label>
                     <input id="pg-cat" placeholder="e.g. City Services, Utilities" value={pageForm.category} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, category: value })); }} />
                   </div>
-                  <div className="field" style={{ width: 90 }}>
+                  <div className="field u-width-90px">
                     <label htmlFor="pg-sort">Order</label>
                     <input id="pg-sort" type="number" value={pageForm.sort_order} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, sort_order: value })); }} />
                   </div>
                 </div>
-                <div className="field" style={{ marginBottom: '.75rem' }}>
+                <div className="field u-margin-bottom-0p75rem">
                   <label htmlFor="pg-sum">Short Summary</label>
                   <input id="pg-sum" value={pageForm.summary} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, summary: value })); }} />
                 </div>
-                <div style={{ marginBottom: '.75rem' }}>
+                <div className="u-margin-bottom-0p75rem">
                   <RichTextEditor
                     id="pg-body"
                     label="Page Content (Rich Custom Formatting)"
@@ -231,8 +231,8 @@ export default function PagesManagePage({ initialTab = '' }) {
                     helpText="Supports headings, bold/italic, bullet/numbered lists, callout quotes, links, and dividers."
                   />
                 </div>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem', marginBottom: '.85rem' }}>
-                  <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={pageForm.is_public} onChange={(e) => { const { checked } = e.target; setPageForm((f) => ({ ...f, is_public: checked })); }} />
+                <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-cursor-pointer u-font-size-0p9rem u-margin-bottom-0p85rem">
+                  <input type="checkbox" className="u-width-auto u-flex-shrink-0" checked={pageForm.is_public} onChange={(e) => { const { checked } = e.target; setPageForm((f) => ({ ...f, is_public: checked })); }} />
                   <span>Published on Public Portal</span>
                 </label>
                 <div className="actions">
@@ -251,17 +251,17 @@ export default function PagesManagePage({ initialTab = '' }) {
 
           <div className="card">
             <h2>Published &amp; Draft Pages ({pages.length})</h2>
-            <div role="region" tabIndex={0} aria-label="Published & Draft Pages" style={{ overflowX: 'auto' }}>
+            <div role="region" tabIndex={0} aria-label="Published & Draft Pages" className="u-overflow-x-auto">
             <DataTable aria-label="Published & Draft Pages">
               <thead>
-                <tr><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
+                <tr><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Visibility</th><th scope="col" className="u-width-150px">Actions</th></tr>
               </thead>
               <tbody>
                 {pages.map((p) => (
                   <tr key={p.id}>
                     <td>
                       <strong>{p.title}</strong>
-                      {p.summary && <div className="muted" style={{ fontSize: '.82rem' }}>{p.summary}</div>}
+                      {p.summary && <div className="muted u-font-size-0p82rem">{p.summary}</div>}
                     </td>
                     <td><span className="badge neutral">{p.category}</span></td>
                     <td><span className={`badge ${p.is_public ? 'active' : 'disabled'}`}>{p.is_public ? 'Public' : 'Hidden'}</span></td>
@@ -298,29 +298,29 @@ export default function PagesManagePage({ initialTab = '' }) {
               <h2 ref={linkHeadingRef} tabIndex={-1}>{editLinkId ? 'Edit Quick Link' : 'Add Quick Link'}</h2>
               <form onSubmit={saveLink}>
                 <FormError error={linkError} fields={{ label: 'ql-lbl', url: 'ql-url', sort_order: 'ql-sort', description: 'ql-desc' }} />
-                <div className="row" style={{ marginBottom: '.75rem' }}>
-                  <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                <div className="row u-margin-bottom-0p75rem">
+                  <div className="field u-flex-1 u-min-width-180px">
                     <label htmlFor="ql-lbl">Button Label (required)</label>
                     <input id="ql-lbl" required placeholder="e.g. Pay Water Bill, Report Streetlight Outage" value={linkForm.label} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, label: value })); }} />
                     {getLinkTextWarnings(linkForm.label, { isStandaloneLabel: true }).map((w) => (
-                      <div key={w} className="muted" role="status" style={{ color: '#92400e', fontSize: '.82rem', marginTop: '.25rem' }}>{w}</div>
+                      <div key={w} className="muted u-color-amber-800 u-font-size-0p82rem u-margin-top-0p25rem" role="status">{w}</div>
                     ))}
                   </div>
-                  <div className="field" style={{ flex: 2, minWidth: 220 }}>
+                  <div className="field u-flex-2 u-min-width-220px">
                     <label htmlFor="ql-url">Target URL or Portal Path (required)</label>
                     <input id="ql-url" required placeholder="e.g. /permits or https://..." value={linkForm.url} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, url: value })); }} />
                   </div>
-                  <div className="field" style={{ width: 90 }}>
+                  <div className="field u-width-90px">
                     <label htmlFor="ql-sort">Order</label>
                     <input id="ql-sort" type="number" value={linkForm.sort_order} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, sort_order: value })); }} />
                   </div>
                 </div>
-                <div className="field" style={{ marginBottom: '.75rem' }}>
+                <div className="field u-margin-bottom-0p75rem">
                   <label htmlFor="ql-desc">Short Description (optional)</label>
                   <input id="ql-desc" value={linkForm.description} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, description: value })); }} />
                 </div>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem', marginBottom: '.85rem' }}>
-                  <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={linkForm.is_public} onChange={(e) => { const { checked } = e.target; setLinkForm((f) => ({ ...f, is_public: checked })); }} />
+                <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-cursor-pointer u-font-size-0p9rem u-margin-bottom-0p85rem">
+                  <input type="checkbox" className="u-width-auto u-flex-shrink-0" checked={linkForm.is_public} onChange={(e) => { const { checked } = e.target; setLinkForm((f) => ({ ...f, is_public: checked })); }} />
                   <span>Visible on Public Portal</span>
                 </label>
                 <div className="actions">
@@ -339,19 +339,19 @@ export default function PagesManagePage({ initialTab = '' }) {
 
           <div className="card">
             <h2>Quick Links ({links.length})</h2>
-            <div role="region" tabIndex={0} aria-label="Quick Links" style={{ overflowX: 'auto' }}>
+            <div role="region" tabIndex={0} aria-label="Quick Links" className="u-overflow-x-auto">
             <DataTable aria-label="Quick Links">
               <thead>
-                <tr><th scope="col">Label</th><th scope="col">URL</th><th scope="col">Visibility</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
+                <tr><th scope="col">Label</th><th scope="col">URL</th><th scope="col">Visibility</th><th scope="col" className="u-width-150px">Actions</th></tr>
               </thead>
               <tbody>
                 {links.map((l) => (
                   <tr key={l.id}>
                     <td>
                       <strong>{l.label}</strong>
-                      {l.description && <div className="muted" style={{ fontSize: '.82rem' }}>{l.description}</div>}
+                      {l.description && <div className="muted u-font-size-0p82rem">{l.description}</div>}
                     </td>
-                    <td className="muted" style={{ fontSize: '.84rem' }}>{l.url}</td>
+                    <td className="muted u-font-size-0p84rem">{l.url}</td>
                     <td><span className={`badge ${l.is_public ? 'active' : 'disabled'}`}>{l.is_public ? 'Public' : 'Hidden'}</span></td>
                     <td>
                       <div className="actions">

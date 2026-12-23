@@ -25,7 +25,7 @@ function PerformedByToggle({ form, defaultName }) {
     setPerformedBy, setOwnerName, setContractorId, setContractorName, setContractorLicense, setContractorCheck,
   } = form;
   return (
-    <div className="actions" role="group" aria-label="Work performed by" style={{ marginBottom: '.65rem' }}>
+    <div className="actions u-margin-bottom-0p65rem" role="group" aria-label="Work performed by">
       <button aria-pressed={performedBy === 'contractor'}
         type="button"
         className={`btn sm${performedBy === 'contractor' ? ' primary' : ''}`}
@@ -61,7 +61,7 @@ export default function ContractorSection({ form, isReq, defaultName, seqRef, co
       )}
 
       {performedBy === 'contractor' && (
-        <div style={{ marginBottom: '.75rem' }}>
+        <div className="u-margin-bottom-0p75rem">
           {registeredContractors.length > 0 && !manualContractor
             ? <RegisteredContractorPicker {...fields} />
             : <ManualContractorFields {...fields} />}

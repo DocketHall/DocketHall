@@ -121,7 +121,7 @@ export default function RequestAccessibleVersionButton({
   const cityEmail = String(contact?.contact_email || '').trim();
   const who = [contact?.contact_name, contact?.contact_title].filter(Boolean).join(', ');
   const askDirectly = (cityPhone || cityEmail) && (
-    <p style={{ margin: 0, fontSize: '.9rem' }}>
+    <p className="u-margin-0 u-font-size-0p9rem">
       You can also ask {who || 'City Hall'} directly:{' '}
       {cityPhone && <>phone <a href={`tel:${cityPhone.replace(/[^+\d]/g, '')}`}>{cityPhone}</a></>}
       {cityPhone && cityEmail && ' or '}
@@ -137,7 +137,7 @@ export default function RequestAccessibleVersionButton({
       </button>
       {open && (
         <ModalDialog className="modal-backdrop" ariaLabelledBy={titleId} onClose={closeModal}>
-          <div className="modal-card sm" style={{ maxWidth: 'min(480px, calc(100vw - 1.5rem))' }}>
+          <div className="modal-card sm u-max-width-min-480px-calc-100vw-1p5rem">
             <div className="modal-header">
               <h2 id={titleId}>Request an Accessible Version</h2>
               <button type="button" className="btn sm" aria-label="Close dialog" onClick={closeModal}><span aria-hidden="true">✕</span></button>
@@ -151,12 +151,12 @@ export default function RequestAccessibleVersionButton({
                 </div>
               </div>
             ) : (
-              <form onSubmit={submit} style={{ display: 'grid', gap: '.65rem' }}>
-                <div className="muted" style={{ fontSize: '.85rem' }}>
+              <form onSubmit={submit} className="u-display-grid u-gap-0p65rem">
+                <div className="muted u-font-size-0p85rem">
                   Document: <strong>{documentTitle}</strong>
                 </div>
                 {askDirectly}
-                <p className="muted" style={{ margin: 0, fontSize: '.85rem' }}>Give an email address or phone number so that we can reply.</p>
+                <p className="muted u-margin-0 u-font-size-0p85rem">Give an email address or phone number so that we can reply.</p>
                 <FormError
                   error={error}
                   fields={{ requester_name: nameId, requester_email: emailId, requester_phone: phoneId, notes: notesId }}

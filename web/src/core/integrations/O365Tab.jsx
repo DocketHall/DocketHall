@@ -24,10 +24,10 @@ export default function O365Tab({ o365, reload }) {
   const { o365Cfg, o365Enabled, setO365Enabled, o365Busy, o365Msg, o365Error, removeO365, saveO365 } = o365;
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.75rem' }}>
+      <div className="between u-margin-bottom-0p75rem">
         <div>
-          <h2 style={{ margin: 0 }}>Microsoft 365 / Entra ID SSO (Optional)</h2>
-          <p className="muted" style={{ margin: '4px 0 0' }}>
+          <h2 className="u-margin-0">Microsoft 365 / Entra ID SSO (Optional)</h2>
+          <p className="muted u-margin-4px-0-0">
             Allow staff and council members to sign in with their municipal Microsoft 365 account via OpenID Connect.
           </p>
         </div>
@@ -36,17 +36,17 @@ export default function O365Tab({ o365, reload }) {
         </span>
       </div>
       {o365Cfg?.redirect_uri && (
-        <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem', marginBottom: '.9rem', fontSize: '.85rem' }}>
+        <div className="u-background-slate-50 u-border-1px-solid-slate-200 u-border-radius-6px u-padding-0p65rem u-margin-bottom-0p9rem u-font-size-0p85rem">
           <strong>Azure Redirect URI:</strong> <code>{o365Cfg.redirect_uri}</code>
         </div>
       )}
       <form
         onSubmit={saveO365}
-        style={{ display: 'grid', gap: '.75rem', maxWidth: 560 }}
+        className="u-display-grid u-gap-0p75rem u-max-width-560px"
       >
         <FormError error={o365Error} fields={{ tenant_id: 'o365-tid', client_id: 'o365-cid', client_secret: 'o365-sec', allowed_domains: 'o365-dom', default_role: 'o365-role' }} />
-        <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', cursor: 'pointer' }}>
-          <input type="checkbox" style={{ width: 'auto' }} checked={o365Enabled} onChange={(e) => setO365Enabled(e.target.checked)} />
+        <label className="u-display-flex u-align-items-center u-gap-0p5rem u-cursor-pointer">
+          <input type="checkbox" className="u-width-auto" checked={o365Enabled} onChange={(e) => setO365Enabled(e.target.checked)} />
           <span>Enable &ldquo;Sign in with Microsoft&rdquo; on login screen</span>
         </label>
         <O365Fields o365={o365} />
@@ -62,7 +62,7 @@ export default function O365Tab({ o365, reload }) {
               Remove
             </BusyButton>
           )}
-          {o365Msg.text && <span role="status" className="ok-msg" style={{ margin: 0 }}>{o365Msg.text}</span>}
+          {o365Msg.text && <span role="status" className="ok-msg u-margin-0">{o365Msg.text}</span>}
         </div>
       </form>
     </div>

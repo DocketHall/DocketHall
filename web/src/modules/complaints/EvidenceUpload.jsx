@@ -24,12 +24,12 @@ const EVIDENCE_NOTICE = 'City staff review attachments before anyone else can se
 /** Explains who can see attachments and lets the filer ask for confidential handling. */
 export function EvidencePrivacy({ id, confidential, onChange }) {
   return (
-    <div style={{ display: 'grid', gap: 4, marginTop: 4 }}>
-      <div id={id} className="muted" style={{ fontSize: 12 }}>{EVIDENCE_NOTICE}</div>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
+    <div className="u-display-grid u-gap-4px u-margin-top-4px">
+      <div id={id} className="muted u-font-size-12px">{EVIDENCE_NOTICE}</div>
+      <label className="u-display-flex u-align-items-center u-gap-8px u-cursor-pointer u-font-size-13px">
         <input
           type="checkbox"
-          style={{ width: 'auto', flexShrink: 0 }}
+          className="u-width-auto u-flex-shrink-0"
           checked={confidential}
           onChange={(e) => onChange(e.target.checked)}
         />
@@ -64,16 +64,16 @@ export async function uploadEvidence(complaint, files, confidential) {
 /** Shown instead of the form once the complaint exists, so retrying cannot file it twice. */
 export function AttachmentRetry({ complaint, failed, busy, onRetry, onReplace, onFinish, headingRef }) {
   return (
-    <div className="card" style={{ display: 'grid', gap: 12 }}>
-      <h2 ref={headingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.1rem' }}>Complaint {complaint.complaint_number} is filed</h2>
+    <div className="card u-display-grid u-gap-12px">
+      <h2 ref={headingRef} tabIndex={-1} className="u-margin-0 u-font-size-1p1rem">Complaint {complaint.complaint_number} is filed</h2>
       <div className="error-msg" role="alert">
         City staff have your complaint, but these attachments were not added:
-        <ul style={{ margin: '.35rem 0 0', paddingLeft: '1.2rem' }}>
+        <ul className="u-margin-0p35rem-0-0 u-padding-left-1p2rem">
           {failed.map((f, i) => <li key={`${f.file.name}-${i}`}>{f.file.name}: {f.message}</li>)}
         </ul>
       </div>
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>Choose different files (optional)</div>
+        <div className="muted u-font-size-12px">Choose different files (optional)</div>
         <input type="file" multiple aria-disabled={busy || undefined} onClick={(e) => { if (busy) e.preventDefault(); }} onChange={(e) => onReplace(Array.from(e.target.files || []))} />
       </label>
       <div className="actions">

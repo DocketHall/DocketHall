@@ -367,8 +367,8 @@ export default function GettingStartedCard({ section, onNavigate, userRole = '',
       </div>
       {open && (
       <div id={bodyId} className="quick-start-body">
-      <p className="muted" style={{ margin: '0 0 .5rem', fontSize: '.85rem' }}>{guide.subtitle}</p>
-      <ol style={{ margin: 0, paddingLeft: '1.25rem', display: 'grid', gap: '.35rem', fontSize: '.9rem' }}>
+      <p className="muted u-margin-0-0-0p5rem u-font-size-0p85rem">{guide.subtitle}</p>
+      <ol className="u-margin-0 u-padding-left-1p25rem u-display-grid u-gap-0p35rem u-font-size-0p9rem">
         {guide.steps.map((s, idx) => (
           <li key={idx}>
             <strong>{s.bold}</strong> {s.text}
@@ -387,7 +387,7 @@ export default function GettingStartedCard({ section, onNavigate, userRole = '',
           </li>
         ))}
       </ol>
-      <p style={{ margin: '.5rem 0 0' }}>
+      <p className="u-margin-0p5rem-0-0">
         <a href={`/app/help?screen=${encodeURIComponent(section)}`} target="_blank" rel="noreferrer">
           Read the full guides for this screen<span className="sr-only"> (opens in new tab)</span>
         </a>

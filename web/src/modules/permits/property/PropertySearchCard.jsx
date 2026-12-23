@@ -24,16 +24,15 @@ export default function PropertySearchCard({
   parcelId, setParcelId, address, setAddress, allParcels, loading, parcelsError, loadParcels, loadProfile, openParcel, onAdd,
 }) {
   return (
-    <div className="card" style={{ overflow: 'visible' }}>
+    <div className="card u-overflow-visible">
       <form
-        className="row"
-        style={{ alignItems: 'flex-end' }}
+        className="row u-align-items-flex-end"
         onSubmit={(e) => {
           e.preventDefault();
           loadProfile(parcelId, address);
         }}
       >
-        <div className="field" style={{ flex: 1, minWidth: 160 }}>
+        <div className="field u-flex-1 u-min-width-160px">
           <label htmlFor="prop-pid">Parcel ID</label>
           <ParcelAutocompleteInput
             id="prop-pid"
@@ -45,7 +44,7 @@ export default function PropertySearchCard({
             onSelect={(pr) => openParcel(pr.parcel_id || '', pr.address || '')}
           />
         </div>
-        <div className="field" style={{ flex: 2, minWidth: 220 }}>
+        <div className="field u-flex-2 u-min-width-220px">
           <label htmlFor="prop-addr">Street Address</label>
           <ParcelAutocompleteInput
             id="prop-addr"
@@ -70,7 +69,7 @@ export default function PropertySearchCard({
       </form>
 
       {parcelsError && (
-        <div className="error-msg" role="alert" style={{ marginTop: '.75rem' }}>
+        <div className="error-msg u-margin-top-0p75rem" role="alert">
           {parcelsError} <button type="button" className="btn sm" onClick={loadParcels}>Try Again</button>
         </div>
       )}

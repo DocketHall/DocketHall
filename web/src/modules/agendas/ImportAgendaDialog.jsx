@@ -111,7 +111,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
         <h2 id="import-agenda-dialog-title">Import Items from Another Agenda</h2>
         <button type="button" className="btn sm" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
       </div>
-      <p className="muted" style={{ marginTop: 0 }}>
+      <p className="muted u-margin-top-0">
         Move or copy individual items or whole sections from another agenda into this one.
       </p>
       <div className="field">
@@ -130,16 +130,16 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
         </select>
       </div>
 
-      <div style={{ maxHeight: '340px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '.65rem', marginBottom: '.5rem' }}>
+      <div className="u-max-height-340px u-overflow-y-auto u-display-flex u-flex-direction-column u-gap-0p65rem u-margin-bottom-0p5rem">
         {listErr && <LoadError message={listErr} onRetry={loadList} />}
         {!listErr && !others.length && <p className="muted">Create another agenda first to import items from it.</p>}
         {loading && <LoadingSkeleton variant="table" label="Loading…" />}
         {err && <p role="alert" className="error-msg">{err}</p>}
         {source && !(source.items || []).length && <p className="muted">This agenda has no items.</p>}
         {sections.map(({ secName, secItems }) => (
-          <div key={secName || '__none__'} style={{ border: '1px solid #d9e2ec', borderRadius: '8px', padding: '.65rem .8rem', background: '#f8fafc' }}>
+          <div key={secName || '__none__'} className="u-border-1px-solid-d9e2ec u-border-radius-8px u-padding-0p65rem-0p8rem u-background-slate-50">
             {secName && (
-              <div className="between" style={{ marginBottom: '.45rem' }}>
+              <div className="between u-margin-bottom-0p45rem">
                 <strong>Section: {secName} ({secItems.length})</strong>
                 <div className="actions">
                   {[false, true].map(copy => (
@@ -159,7 +159,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
               </div>
             )}
             {secItems.map(it => (
-              <div key={it.id} className="between" style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '.4rem .6rem', marginTop: '.35rem', gap: '.5rem' }}>
+              <div key={it.id} className="between u-background-white u-border-1px-solid-slate-200 u-border-radius-6px u-padding-0p4rem-0p6rem u-margin-top-0p35rem u-gap-0p5rem">
                 <span>{it.position}. {it.title}</span>
                 <div className="actions">
                   {[false, true].map(copy => (

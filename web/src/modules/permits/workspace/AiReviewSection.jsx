@@ -61,19 +61,13 @@ function Report({ rev }) {
   return (
     <div
       key={rev.id}
-      style={{
-        background: '#f8fafc',
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
-        padding: '.75rem .9rem',
-        fontSize: '.88rem',
-      }}
+      className="u-background-slate-50 u-border-1px-solid-slate-200 u-border-radius-8px u-padding-0p75rem-0p9rem u-font-size-0p88rem"
     >
-      <div className="between" style={{ marginBottom: '.4rem', flexWrap: 'wrap', gap: '.4rem' }}>
-        <span className="badge" style={{ background: '#f5f3ff', color: '#6d28d9' }}>
+      <div className="between u-margin-bottom-0p4rem u-flex-wrap-wrap u-gap-0p4rem">
+        <span className="badge u-background-violet-50 u-color-violet-700">
           {rev.check_type === 'completeness' ? 'Completeness Check' : 'City Code Check'}
         </span>
-        <span className="muted" style={{ fontSize: '.78rem' }}>
+        <span className="muted u-font-size-0p78rem">
           {formatDate(rev.created_at)} · by {rev.created_by || 'staff'}{rev.model ? ` · ${rev.model}` : ''}
         </span>
       </div>
@@ -86,11 +80,11 @@ function Report({ rev }) {
 
 export default function AiReviewSection({ aiState, aiBusy, aiError, runAiEvaluation }) {
   return (
-    <div style={{ marginTop: '1.25rem', borderTop: '1px solid #e2e8f0', paddingTop: '1rem' }}>
-      <div className="between" style={{ marginBottom: '.5rem', flexWrap: 'wrap', gap: '.5rem' }}>
+    <div className="u-margin-top-1p25rem u-border-top-1px-solid-slate-200 u-padding-top-1rem">
+      <div className="between u-margin-bottom-0p5rem u-flex-wrap-wrap u-gap-0p5rem">
         <div>
-          <h2 style={{ margin: 0, fontSize: '1rem' }}>AI Permit Review (On-Demand)</h2>
-          <div className="muted" style={{ fontSize: '.8rem', marginTop: '.15rem' }}>
+          <h2 className="u-margin-0 u-font-size-1rem">AI Permit Review (On-Demand)</h2>
+          <div className="muted u-font-size-0p8rem u-margin-top-0p15rem">
             Advisory only — AI may make mistakes or omit details. Always verify findings against the City Code.
           </div>
         </div>
@@ -106,25 +100,17 @@ export default function AiReviewSection({ aiState, aiBusy, aiError, runAiEvaluat
       {aiError && (
         <div
           role="alert"
-          style={{
-            background: '#fef2f2',
-            border: '1px solid #fecaca',
-            color: '#991b1b',
-            borderRadius: '6px',
-            padding: '.5rem .75rem',
-            fontSize: '.85rem',
-            marginBottom: '.6rem',
-          }}
+          className="u-background-red-50 u-border-1px-solid-red-200 u-color-red-800 u-border-radius-6px u-padding-0p5rem-0p75rem u-font-size-0p85rem u-margin-bottom-0p6rem"
         >
           {aiError}
         </div>
       )}
       {aiState.reviews.length === 0 ? (
-        <div className="muted" style={{ fontSize: '.85rem' }}>
+        <div className="muted u-font-size-0p85rem">
           No AI evaluations saved on this permit yet. Click a button above to run one.
         </div>
       ) : (
-        <div style={{ display: 'grid', gap: '.65rem', marginTop: '.6rem' }}>
+        <div className="u-display-grid u-gap-0p65rem u-margin-top-0p6rem">
           {aiState.reviews.map((rev) => <Report key={rev.id} rev={rev} />)}
         </div>
       )}

@@ -92,7 +92,7 @@ export default function ReauthDialogHost() {
       style={{ zIndex: 1200 }}
     >
       <div className="modal-card sm">
-        <h2 id="reauth-title" style={{ marginTop: 0 }}>Confirm your password</h2>
+        <h2 id="reauth-title" className="u-margin-top-0">Confirm your password</h2>
         <p className="muted">For security, please confirm your password to continue with this change.</p>
         <form onSubmit={submit}>
           <div className="field">
@@ -122,13 +122,13 @@ export default function ReauthDialogHost() {
             </div>
           )}
           {error && <div className="error-msg" role="alert">{error}</div>}
-          <div className="actions" style={{ justifyContent: 'flex-end', marginTop: '.75rem' }}>
+          <div className="actions u-justify-content-flex-end u-margin-top-0p75rem">
             <button type="button" className="btn" onClick={() => finish(false)}>Cancel</button>
             <BusyButton type="submit" className="btn primary" busy={busy}>{busy ? 'Confirming…' : 'Confirm'}</BusyButton>
           </div>
         </form>
         {ssoEnabled && (
-          <p className="muted" style={{ marginBottom: 0 }}>
+          <p className="muted u-margin-bottom-0">
             Sign in with Microsoft?{' '}
             <a href={`/api/auth/o365/reauth?next=${encodeURIComponent(next)}`}>Confirm with Microsoft 365</a>
             {' '}(this reloads the page, so save other work first).

@@ -52,8 +52,8 @@ export default function FeedFilters({
       </div>
 
       {tags.length > 0 && (
-        <div role="group" aria-label="Filter posts by tag" style={{ display: 'flex', alignItems: 'center', gap: '.35rem', flexWrap: 'wrap', paddingTop: '.25rem' }}>
-          <span className="muted" style={{ fontSize: '.8rem' }}>Tags:</span>
+        <div role="group" aria-label="Filter posts by tag" className="u-display-flex u-align-items-center u-gap-0p35rem u-flex-wrap-wrap u-padding-top-0p25rem">
+          <span className="muted u-font-size-0p8rem">Tags:</span>
           {selectedTag && (
             <button
               type="button"
@@ -68,8 +68,7 @@ export default function FeedFilters({
               key={t}
               type="button"
               aria-pressed={selectedTag.toLowerCase() === t.toLowerCase()}
-              className={`category-chip${selectedTag.toLowerCase() === t.toLowerCase() ? ' active' : ''}`}
-              style={{ fontSize: '.78rem', padding: '.2rem .5rem' }}
+              className={`category-chip${selectedTag.toLowerCase() === t.toLowerCase() ? ' active' : ''} u-font-size-0p78rem u-padding-0p2rem-0p5rem`}
               onClick={() => {
                 setSelectedTag((prev) => (prev.toLowerCase() === t.toLowerCase() ? '' : t));
                 selectPostSlug('');

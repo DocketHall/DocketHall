@@ -27,42 +27,42 @@ const COMMENT_POLICY_LABELS = {
 
 export default function PostComments({ detail, commentForm }) {
   return (
-    <div style={{ marginTop: '1.5rem', paddingTop: '1rem', borderTop: '1px solid #e2e8f0' }}>
-      <div className="between" style={{ marginBottom: '.65rem' }}>
-        <h2 style={{ margin: 0, fontSize: '1.1rem' }}>
+    <div className="u-margin-top-1p5rem u-padding-top-1rem u-border-top-1px-solid-slate-200">
+      <div className="between u-margin-bottom-0p65rem">
+        <h2 className="u-margin-0 u-font-size-1p1rem">
           Resident Comments ({detail.comments?.length || 0})
         </h2>
-        <span className="muted" style={{ fontSize: '.82rem' }}>
+        <span className="muted u-font-size-0p82rem">
           {COMMENT_POLICY_LABELS[detail.post.effective_comment_policy] || 'Comments'}
         </span>
       </div>
 
       {detail.post.effective_comment_policy === 'disabled' ? (
-        <p className="muted" style={{ margin: 0 }}>Comments are disabled for this post.</p>
+        <p className="muted u-margin-0">Comments are disabled for this post.</p>
       ) : (
         <>
           {detail.comments?.length > 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '.65rem', marginBottom: '1.1rem' }}>
+            <div className="u-display-flex u-flex-direction-column u-gap-0p65rem u-margin-bottom-1p1rem">
               {detail.comments.map((cm) => (
                 <div
                   key={cm.id}
                   style={{
                     padding: '.75rem .9rem',
                     borderRadius: 8,
-                    background: '#f8fafc',
-                    border: '1px solid #e2e8f0',
+                    background: 'var(--c-slate-50)',
+                    border: '1px solid var(--c-slate-200)',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.5rem', marginBottom: '.25rem' }}>
-                    <strong style={{ fontSize: '.92rem' }}>{cm.author_name}</strong>
-                    <span className="muted" style={{ fontSize: '.8rem' }}>{formatDate(cm.created_at)}</span>
+                  <div className="u-display-flex u-justify-content-space-between u-gap-0p5rem u-margin-bottom-0p25rem">
+                    <strong className="u-font-size-0p92rem">{cm.author_name}</strong>
+                    <span className="muted u-font-size-0p8rem">{formatDate(cm.created_at)}</span>
                   </div>
-                  <div style={{ whiteSpace: 'pre-wrap', fontSize: '.92rem', lineHeight: 1.5 }}>{cm.body}</div>
+                  <div className="u-white-space-pre-wrap u-font-size-0p92rem u-line-height-1p5">{cm.body}</div>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="muted" style={{ margin: '0 0 1rem' }}>No approved comments yet. Be the first to share a comment below.</p>
+            <p className="muted u-margin-0-0-1rem">No approved comments yet. Be the first to share a comment below.</p>
           )}
 
           <CommentForm policy={detail.post.effective_comment_policy} {...commentForm} />

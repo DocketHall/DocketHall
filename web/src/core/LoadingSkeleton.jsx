@@ -25,29 +25,25 @@ export default function LoadingSkeleton({ variant = 'cards', label = 'Loading…
     <div role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">{label}</span>
       {variant === 'table' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '.5rem' }} aria-hidden="true">
+        <div className="u-display-flex u-flex-direction-column u-gap-0p5rem" aria-hidden="true">
           {Array.from({ length: count }).map((_, i) => (
-            <div key={i} className="skeleton" style={{ height: 38, width: '100%' }} />
+            <div key={i} className="skeleton u-height-38px u-width-100pct" />
           ))}
         </div>
       ) : variant === 'detail' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '.75rem' }} aria-hidden="true">
-          <div className="skeleton" style={{ height: 28, width: '55%' }} />
-          <div className="skeleton" style={{ height: 18, width: '85%' }} />
-          <div className="skeleton" style={{ height: 18, width: '72%' }} />
-          <div className="skeleton" style={{ height: 120, width: '100%' }} />
+        <div className="u-display-flex u-flex-direction-column u-gap-0p75rem" aria-hidden="true">
+          <div className="skeleton u-height-28px u-width-55pct" />
+          <div className="skeleton u-height-18px u-width-85pct" />
+          <div className="skeleton u-height-18px u-width-72pct" />
+          <div className="skeleton u-height-120px u-width-100pct" />
         </div>
       ) : (
         <div
           aria-hidden="true"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))',
-            gap: '.85rem',
-          }}
+          className="u-display-grid u-grid-template-columns-repeat-auto-fill-minmax-min-100pct-240px-1fr u-gap-0p85rem"
         >
           {Array.from({ length: count }).map((_, i) => (
-            <div key={i} className="skeleton" style={{ height: 132, width: '100%', borderRadius: 16 }} />
+            <div key={i} className="skeleton u-height-132px u-width-100pct u-border-radius-16px" />
           ))}
         </div>
       )}

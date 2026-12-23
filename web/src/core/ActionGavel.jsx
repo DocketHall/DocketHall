@@ -219,11 +219,11 @@ export default function ActionGavel({ me, onNavigate }) {
           role="dialog"
           aria-label="Pending action items"
         >
-          <div className="between" style={{ padding: '.6rem .75rem', borderBottom: '1px solid #e2e8f0', gap: '.5rem' }}>
-            <strong style={{ fontSize: '.92rem', color: '#0f172a' }}>
+          <div className="between u-padding-0p6rem-0p75rem u-border-bottom-1px-solid-slate-200 u-gap-0p5rem">
+            <strong className="u-font-size-0p92rem u-color-slate-900">
               Action Items ({count})
             </strong>
-            <div className="actions" style={{ gap: '.3rem' }}>
+            <div className="actions u-gap-0p3rem">
               <button
                 type="button"
                 className="btn sm"
@@ -256,8 +256,7 @@ export default function ActionGavel({ me, onNavigate }) {
 
           {categories.length > 1 && (
             <div
-              className="actions"
-              style={{ padding: '.45rem .75rem', borderBottom: '1px solid #f1f5f9', gap: '.3rem', flexWrap: 'wrap' }}
+              className="actions u-padding-0p45rem-0p75rem u-border-bottom-1px-solid-slate-100 u-gap-0p3rem u-flex-wrap-wrap"
             >
               <button type="button" className={`category-chip${filter === 'all' ? ' active' : ''}`} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
                 All ({items.length})
@@ -277,45 +276,43 @@ export default function ActionGavel({ me, onNavigate }) {
 
           <div className="gavel-list">
             {visibleItems.length === 0 ? (
-              <div className="muted" style={{ padding: '1rem .85rem', textAlign: 'center', fontSize: '.88rem' }}>
+              <div className="muted u-padding-1rem-0p85rem u-text-align-center u-font-size-0p88rem">
                 All caught up! No pending action items.
               </div>
             ) : (
               visibleItems.map((it) => (
                 <div
                   key={it.key}
-                  className="gavel-item"
-                  style={{ position: 'relative' }}
+                  className="gavel-item u-position-relative"
                 >
-                  <div className="between" style={{ gap: '.4rem', marginBottom: '.2rem' }}>
+                  <div className="between u-gap-0p4rem u-margin-bottom-0p2rem">
                     <span
                       className="badge"
                       style={
                         it.severity === 'urgent'
-                          ? { background: '#fee2e2', color: '#991b1b' }
-                          : { background: '#eff6ff', color: '#1d4ed8' }
+                          ? { background: 'var(--c-red-100)', color: 'var(--c-red-800)' }
+                          : { background: 'var(--c-blue-50)', color: 'var(--c-blue-700)' }
                       }
                     >
                       {it.badge}
                     </span>
                     {it.created_at && (
-                      <span className="muted" style={{ fontSize: '.74rem' }}>
+                      <span className="muted u-font-size-0p74rem">
                         {formatRelativeTime(it.created_at)}
                       </span>
                     )}
                   </div>
-                  <div style={{ fontWeight: 600, fontSize: '.86rem', color: '#0f172a' }}>
+                  <div className="u-font-weight-600 u-font-size-0p86rem u-color-slate-900">
                     <button
                       type="button"
-                      className="link-btn stretched-card-trigger"
+                      className="link-btn stretched-card-trigger u-color-inherit u-font-weight-inherit u-font-size-inherit u-text-decoration-none"
                       onClick={() => handleOpenRoute(it.route)}
-                      style={{ color: 'inherit', fontWeight: 'inherit', fontSize: 'inherit', textDecoration: 'none' }}
                     >
                       {readableDates(it.title)}
                     </button>
                   </div>
-                  <div className="muted" style={{ fontSize: '.8rem', margin: '.15rem 0 .45rem' }}>{readableDates(it.detail)}</div>
-                  <div className="actions" style={{ gap: '.35rem', position: 'relative', zIndex: 1 }}>
+                  <div className="muted u-font-size-0p8rem u-margin-0p15rem-0-0p45rem">{readableDates(it.detail)}</div>
+                  <div className="actions u-gap-0p35rem u-position-relative u-z-index-1">
                     <button
                       type="button"
                       className="btn sm primary"

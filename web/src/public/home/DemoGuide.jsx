@@ -22,29 +22,17 @@ export default function DemoGuide({ me, openAuth }) {
     <div
       role="region"
       aria-label="Interactive Demo Guide"
-      style={{
-        background: 'linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%)',
-        border: '2px solid #2563eb',
-        borderRadius: '12px',
-        padding: '1rem 1.25rem',
-        marginBottom: '1.1rem',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '1rem',
-        flexWrap: 'wrap',
-        boxShadow: '0 4px 14px rgba(37, 99, 235, 0.10)',
-      }}
+      className="u-background-linear-gradient-135deg-blue-50-0pct-slate-50-100pct u-border-2px-solid-blue-600 u-border-radius-12px u-padding-1rem-1p25rem u-margin-bottom-1p1rem u-display-flex u-align-items-center u-justify-content-space-between u-gap-1rem u-flex-wrap-wrap u-box-shadow-0-4px-14px-rgba-37-99-235-0p10"
     >
-      <div style={{ flex: '1 1 320px' }}>
-        <div style={{ fontWeight: 800, fontSize: '1.02rem', color: '#0f2942', marginBottom: '.25rem' }}>
+      <div className="u-flex-1-1-320px">
+        <div className="u-font-weight-800 u-font-size-1p02rem u-color-0f2942 u-margin-bottom-0p25rem">
           Explore the Full Staff &amp; Resident Experience
         </div>
-        <div style={{ fontSize: '.92rem', color: '#334155', lineHeight: 1.5 }}>
+        <div className="u-font-size-0p92rem u-color-slate-700 u-line-height-1p5">
           Want to see behind the scenes? Click <strong>Sign In</strong> in the top-right corner to try DocketHall with one click as a <strong>City Clerk</strong>, <strong>Field Inspector</strong>, <strong>Resident</strong>, or <strong>Administrator</strong>—no credentials required.
         </div>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexShrink: 0 }}>
+      <div className="u-display-flex u-align-items-center u-gap-0p75rem u-flex-shrink-0">
         {me ? (
           <a className="btn primary" href="/app">Go to Workspace <span aria-hidden="true">&rarr;</span></a>
         ) : (

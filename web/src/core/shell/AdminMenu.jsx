@@ -60,15 +60,14 @@ function AdminGroup({ grp, idx, menuFilter, uiMode, activeSection, openSubmenus,
   return (
     <div
       id={idx === 0 ? 'menu-admin' : `menu-${grp.id}`}
-      style={idx === 0 ? { borderTop: '1px solid #e2e8f0', paddingTop: '.55rem', marginTop: '.4rem' } : { marginTop: '.2rem' }}
+      style={idx === 0 ? { borderTop: '1px solid var(--c-slate-200)', paddingTop: '.55rem', marginTop: '.4rem' } : { marginTop: '.2rem' }}
     >
       <button
         type="button"
-        className="nav-parent"
+        className="nav-parent u-font-weight-700 u-font-size-0p76rem u-text-transform-uppercase u-letter-spacing-0p05em u-color-slate-600"
         aria-expanded={grpOpen}
         aria-controls={grpOpen ? `submenu-${grp.id}` : undefined}
         onClick={() => setOpenSubmenus(prev => ({ ...prev, [grp.id]: !grpOpen }))}
-        style={{ fontWeight: 700, fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.05em', color: '#475569' }}
       >
         <span>{grp.label}</span>
         <span className="nav-arrow" aria-hidden="true">{grpOpen ? '▾' : '▸'}</span>
@@ -79,13 +78,12 @@ function AdminGroup({ grp, idx, menuFilter, uiMode, activeSection, openSubmenus,
             <button
               key={it.section}
               type="button"
-              className={activeSection === it.section ? 'active' : ''}
+              className={[activeSection === it.section ? 'active' : '', 'u-display-flex u-align-items-center u-gap-0p4rem'].filter(Boolean).join(' ')}
               aria-current={activeSection === it.section ? 'page' : undefined}
               onClick={() => navigate(`#${it.section}`)}
-              style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}
             >
               <ServiceIcon id={it.icon || it.section} size={13} />
-              <span style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{it.label}</span>
+              <span className="u-white-space-normal u-overflow-wrap-anywhere">{it.label}</span>
             </button>
           ))}
         </div>

@@ -24,9 +24,9 @@ import { safeHttpUrl } from './safeUrl.js';
 import { publicRequest } from './publicRequest.js';
 
 const ALERT_THEMES = {
-  danger: { bg: '#fef2f2', border: '#ef4444', color: '#991b1b' },
-  warning: { bg: '#fffbeb', border: '#f59e0b', color: '#92400e' },
-  info: { bg: '#eff6ff', border: '#3b82f6', color: '#1e40af' },
+  danger: { bg: 'var(--c-red-50)', border: 'var(--c-red-500)', color: 'var(--c-red-800)' },
+  warning: { bg: 'var(--c-amber-50)', border: 'var(--c-amber-500)', color: 'var(--c-amber-800)' },
+  info: { bg: 'var(--c-blue-50)', border: 'var(--c-blue-500)', color: 'var(--c-blue-800)' },
 };
 
 export function UrgentAlertBanner({ branding }) {
@@ -37,24 +37,10 @@ export function UrgentAlertBanner({ branding }) {
   return (
     <div
       role="alert"
-      style={{
-        background: theme.bg,
-        borderBottom: `2px solid ${theme.border}`,
-        color: theme.color,
-        padding: '.65rem 1.25rem',
-        fontSize: '.92rem',
-      }}
+      className="u-padding-0p65rem-1p25rem u-font-size-0p92rem" style={{ background: theme.bg, borderBottom: `2px solid ${theme.border}`, color: theme.color }}
     >
       <div
-        style={{
-          maxWidth: 1180,
-          margin: '0 auto',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '.75rem',
-          flexWrap: 'wrap',
-        }}
+        className="u-max-width-1180px u-margin-0-auto u-display-flex u-align-items-center u-justify-content-space-between u-gap-0p75rem u-flex-wrap-wrap"
       >
         <div>
           {branding.alert_title?.trim() && (
@@ -67,7 +53,7 @@ export function UrgentAlertBanner({ branding }) {
             href={safeAlertUrl}
             target="_blank"
             rel="noreferrer"
-            style={{ color: theme.color, fontWeight: 700, textDecoration: 'underline', whiteSpace: 'nowrap' }}
+            className="u-font-weight-700 u-text-decoration-underline u-white-space-nowrap" style={{ color: theme.color }}
           >
             {branding.alert_link_label?.trim() || 'More Details'} <span aria-hidden="true">&rarr;</span>
             <span className="sr-only"> (opens in new tab)</span>
@@ -88,22 +74,22 @@ export function PoweredByDocketHall() {
         display: 'inline-flex',
         alignItems: 'center',
         gap: '.4rem',
-        color: '#475569',
+        color: 'var(--c-slate-600)',
         fontSize: '.82rem',
         fontWeight: 500,
         textDecoration: 'none',
         padding: '.25rem .6rem',
         borderRadius: '999px',
-        border: '1px solid #e2e8f0',
-        background: '#f8fafc',
+        border: '1px solid var(--c-slate-200)',
+        background: 'var(--c-slate-50)',
         whiteSpace: 'nowrap',
       }}
     >
       <DocketHallLogo size={16} />
       <span>
-        Powered by <strong style={{ color: '#0f172a', fontWeight: 700 }}>DocketHall</strong>
+        Powered by <strong className="u-color-slate-900 u-font-weight-700">DocketHall</strong>
       </span>
-      <span aria-hidden="true" style={{ color: 'var(--cd-primary, #1d4ed8)', fontWeight: 700 }}>&rarr;</span>
+      <span aria-hidden="true" className="u-color-primary-2 u-font-weight-700">&rarr;</span>
       <span className="sr-only"> (opens in new tab)</span>
     </a>
   );
@@ -215,7 +201,7 @@ export function PublicFooter({ branding, onSelectTab, isTabAllowed, features = {
         </div>
       </div>
       <div className="doormat-legal">
-        <div style={{ whiteSpace: 'pre-wrap' }}>
+        <div className="u-white-space-pre-wrap">
           <div>&copy; {new Date().getFullYear()} {cityTitle || 'DocketHall Public Portal'}</div>
           {footerText && <div>{footerText}</div>}
         </div>
@@ -249,7 +235,7 @@ export function DocketHallLogo({ size = 24 }) {
       width={size}
       height={size}
       aria-hidden="true"
-      style={{ display: 'inline-block', verticalAlign: 'middle', flexShrink: 0 }}
+      className="u-display-inline-block u-vertical-align-middle u-flex-shrink-0"
     />
   );
 }
@@ -275,10 +261,10 @@ export function PublicHeader({
 }) {
   return (
     <header className="global-header">
-      <div className="brand" style={{ display: 'flex', alignItems: 'center', gap: '.55rem' }}>
+      <div className="brand u-display-flex u-align-items-center u-gap-0p55rem">
         <a
           href={brandHref}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '.55rem', textDecoration: 'none', color: 'inherit' }}
+          className="u-display-inline-flex u-align-items-center u-gap-0p55rem u-text-decoration-none u-color-inherit"
           title="Go to main page"
           onClick={onBrandClick}
         >
@@ -286,7 +272,7 @@ export function PublicHeader({
             <img
               alt={branding?.city_title ? '' : 'City Portal Home'}
               src="/api/branding/logo"
-              style={{ height: `${logoHeight}px`, width: 'auto', borderRadius: '4px', objectFit: 'contain' }}
+              className="u-width-auto u-border-radius-4px u-object-fit-contain" style={{ height: `${logoHeight}px` }}
               onError={(e) => { e.currentTarget.hidden = true; }}
             />
           )}
@@ -304,7 +290,7 @@ export function PublicHeader({
         )}
       </div>
       {categoryNav}
-      <div className="user-bar" style={{ gap: '.4rem' }}>
+      <div className="user-bar u-gap-0p4rem">
         <DirectoryHeaderLink branding={branding} />
         {onSearchToggle && (
           <button
@@ -395,7 +381,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
   return (
     <div ref={panelRef} className="header-search-overlay" role="dialog" aria-modal="true" aria-label="Search city services">
       <div className="header-search-inner">
-        <form role="search" onSubmit={runSearch} style={{ display: 'flex', gap: '.5rem', alignItems: 'center' }}>
+        <form role="search" onSubmit={runSearch} className="u-display-flex u-gap-0p5rem u-align-items-center">
           <label htmlFor="header-omnibox-input" className="sr-only">Search permits, agendas, code, bills, and records</label>
           <input
             ref={inputRef}
@@ -406,7 +392,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
             onChange={(e) => { setQ(e.target.value); if (hint) setHint(''); }}
             aria-invalid={Boolean(hint) || undefined}
             aria-describedby={hint ? 'header-omnibox-hint' : undefined}
-            style={{ flex: 1, minWidth: 0 }}
+            className="u-flex-1 u-min-width-0"
           />
           <BusyButton type="submit" className="btn sm primary" busy={busy}>{busy ? 'Searching…' : 'Search'}</BusyButton>
           <button type="button" className="btn sm" aria-label="Close search" onClick={onClose}>Close</button>
@@ -417,18 +403,17 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }) {
             ? (results.length === 0 ? `No results found for “${q.trim()}”.` : `${Math.min(results.length, 8)} result${results.length === 1 ? '' : 's'} shown`)
             : ''}
         </div>
-        {hint && <p id="header-omnibox-hint" role="alert" style={{ margin: '.65rem 0 0' }}>{hint}</p>}
-        {searchError && <p role="alert" style={{ margin: '.65rem 0 0' }}>{searchError}</p>}
+        {hint && <p id="header-omnibox-hint" role="alert" className="u-margin-0p65rem-0-0">{hint}</p>}
+        {searchError && <p role="alert" className="u-margin-0p65rem-0-0">{searchError}</p>}
         {Array.isArray(results) && (
-          <div style={{ marginTop: '.65rem', maxHeight: 280, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
+          <div className="u-margin-top-0p65rem u-max-height-280px u-overflow-y-auto u-display-flex u-flex-direction-column u-gap-0p35rem">
             {results.length === 0 ? (
-              <p className="muted" style={{ margin: 0, fontSize: '.88rem' }}>No results found for “{q.trim()}”.</p>
+              <p className="muted u-margin-0 u-font-size-0p88rem">No results found for “{q.trim()}”.</p>
             ) : results.slice(0, 8).map((item, idx) => (
               <button
                 key={`${item.module_id}-${item.id || idx}`}
                 type="button"
-                className="account-menu-item"
-                style={{ justifyContent: 'space-between', border: '1px solid #e2e8f0' }}
+                className="account-menu-item u-justify-content-space-between u-border-1px-solid-slate-200"
                 onClick={() => {
                   onClose?.();
                   if (onSelectResult) onSelectResult(item);
@@ -451,23 +436,16 @@ export function DemoBanner({ demoMode }) {
   return (
     <div
       role="status"
-      style={{
-        background: '#0f2942',
-        color: '#f8fafc',
-        borderBottom: '2px solid #f59e0b',
-        padding: '.45rem 1.25rem',
-        fontSize: '.85rem',
-        textAlign: 'center',
-      }}
+      className="u-background-0f2942 u-color-slate-50 u-border-bottom-2px-solid-amber-500 u-padding-0p45rem-1p25rem u-font-size-0p85rem u-text-align-center"
     >
       <strong>Public Demo</strong> — resets every 2 hours. Do not enter real personal information.{' '}
-      <span style={{ opacity: 0.9 }}>·</span>{' '}
+      <span className="u-opacity-0p9">·</span>{' '}
       Want this for your city?{' '}
       <a
         href="https://www.dockethall.com/"
         target="_blank"
         rel="noreferrer"
-        style={{ color: '#fcd34d', fontWeight: 600, textDecoration: 'underline' }}
+        className="u-color-amber-300 u-font-weight-600 u-text-decoration-underline"
       >
         Managed hosting &amp; pricing at www.dockethall.com <span aria-hidden="true">&rarr;</span>
         <span className="sr-only"> (opens in new tab)</span>

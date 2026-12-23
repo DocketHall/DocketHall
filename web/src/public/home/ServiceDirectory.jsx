@@ -22,35 +22,26 @@ import { SERVICE_CATEGORIES, SERVICE_CATEGORY_MAP } from './tabs.js';
 function ServiceTile({ t, selectTab }) {
   return (
     <div
-      className="card service-tile"
-      style={{
-        cursor: 'pointer',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        gap: '.75rem',
-        marginBottom: 0,
-      }}
+      className="card service-tile u-cursor-pointer u-display-flex u-flex-direction-column u-justify-content-space-between u-gap-0p75rem u-margin-bottom-0"
     >
       <div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', marginBottom: '.45rem' }}>
+        <div className="u-display-flex u-align-items-center u-gap-0p65rem u-margin-bottom-0p45rem">
           <ServiceIcon id={t.id} size={20} badge />
-          <h3 style={{ margin: 0, fontSize: '1.1rem' }}>
+          <h3 className="u-margin-0 u-font-size-1p1rem">
             <button
               type="button"
-              className="link-btn stretched-card-trigger"
+              className="link-btn stretched-card-trigger u-color-inherit u-font-weight-inherit u-font-size-inherit u-text-decoration-none"
               onClick={() => selectTab(t.id)}
-              style={{ color: 'inherit', fontWeight: 'inherit', fontSize: 'inherit', textDecoration: 'none' }}
             >
               {t.label}
             </button>
           </h3>
         </div>
-        <p className="muted" style={{ margin: 0, fontSize: '.92rem', lineHeight: 1.45 }}>
+        <p className="muted u-margin-0 u-font-size-0p92rem u-line-height-1p45">
           {t.description}
         </p>
       </div>
-      <div style={{ fontSize: '.9rem', fontWeight: 600, color: 'var(--cd-primary)' }} aria-hidden="true">
+      <div className="u-font-size-0p9rem u-font-weight-600 u-color-primary" aria-hidden="true">
         {t.actionLabel}
       </div>
     </div>
@@ -60,9 +51,9 @@ function ServiceTile({ t, selectTab }) {
 export default function ServiceDirectory({ visibleTabs, serviceCategory, setServiceCategory, selectTab }) {
   return (
     <>
-      <div className="between section-band" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
-        <h2 style={{ margin: 0, fontSize: '1.15rem' }}>City Services</h2>
-        <div className="category-chip-bar" role="group" aria-label="Filter city services by category" style={{ marginBottom: 0 }}>
+      <div className="between section-band u-gap-0p5rem u-flex-wrap-wrap">
+        <h2 className="u-margin-0 u-font-size-1p15rem">City Services</h2>
+        <div className="category-chip-bar u-margin-bottom-0" role="group" aria-label="Filter city services by category">
           {SERVICE_CATEGORIES.map((cat) => (
             <button
               key={cat.id}
@@ -77,11 +68,7 @@ export default function ServiceDirectory({ visibleTabs, serviceCategory, setServ
         </div>
       </div>
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))',
-          gap: '1rem',
-        }}
+        className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-min-100pct-290px-1fr u-gap-1rem"
       >
         {(serviceCategory !== 'all'
           ? visibleTabs.filter((t) => SERVICE_CATEGORY_MAP[t.id] === serviceCategory)

@@ -114,9 +114,8 @@ export default function TableOfContents({
         {fullChapters.length > 0 && (
           <button
             type="button"
-            className="link-btn"
+            className="link-btn u-font-size-0p76rem u-font-weight-500"
             aria-expanded={allExpanded}
-            style={{ fontSize: '.76rem', fontWeight: 500 }}
             onClick={toggleAllChapters}
           >
             {allExpanded ? 'Collapse all' : 'Expand all'}
@@ -134,9 +133,9 @@ export default function TableOfContents({
       </button>
 
       {loading ? (
-        <p className="muted" style={{ fontSize: '.85rem', padding: '.5rem' }}>Loading code…</p>
+        <p className="muted u-font-size-0p85rem u-padding-0p5rem">Loading code…</p>
       ) : !tocChapters.length ? (
-        <p className="muted" style={{ fontSize: '.85rem', padding: '.5rem' }}>
+        <p className="muted u-font-size-0p85rem u-padding-0p5rem">
           {loadFailed ? 'The contents could not be loaded.' : 'No matching sections.'}
         </p>
       ) : (
