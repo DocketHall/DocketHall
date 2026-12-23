@@ -55,6 +55,6 @@ def test_a_late_notice_keeps_what_else_is_known_about_the_bill(admin_client, dai
 
 def test_a_bill_paid_as_it_is_deleted_is_kept(admin_client):
     bill = make_bill(admin_client)["id"]
-    paid = "UPDATE municipal_bills SET payment_status = 'paid', amount_paid = '$100.00' WHERE id = %s", (bill,)
+    paid = "UPDATE municipal_bills SET payment_status = 'paid', amount_paid_cents = 10000 WHERE id = %s", (bill,)
     assert while_changing(*paid, lambda: admin_client.delete(f"/api/payments/bills/{bill}").status_code) == [409]
     assert sql("SELECT payment_status FROM municipal_bills WHERE id = %s", bill)[0] == "paid"

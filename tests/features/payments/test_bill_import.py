@@ -57,7 +57,7 @@ def test_a_settled_bill_is_left_alone(admin_client, status):
     sql("UPDATE municipal_bills SET payment_status = %s WHERE id = %s", status, made["id"])
     data = ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,citation,,Someone Else,,1.00,\n"))
     assert (data["updated"], data["skipped"]) == (0, 1)
-    assert (bill("IMP-1")["amount_due"], bill("IMP-1")["payer_name"]) == ("$100.00", "Pat Payer")
+    assert (bill("IMP-1")["amount_due_cents"], bill("IMP-1")["payer_name"]) == (10000, "Pat Payer")
 
 
 def test_a_bill_paid_during_the_import_is_left_alone(admin_client):
@@ -72,7 +72,7 @@ def test_the_amount_of_a_partly_paid_bill_is_kept(admin_client):
     made = make_bill(admin_client, reference_number="IMP-1")
     ok(admin_client.post(f"/api/payments/bills/{made['id']}/record-payment", json={"payment_amount": "40"}))
     ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,citation,,New Name,,1.00,\n"))
-    assert (bill("IMP-1")["amount_due"], bill("IMP-1")["payer_name"]) == ("$100.00", "New Name")
+    assert (bill("IMP-1")["amount_due_cents"], bill("IMP-1")["payer_name"]) == (10000, "New Name")
 
 
 def test_account_balances_follow_the_imported_bills(admin_client):

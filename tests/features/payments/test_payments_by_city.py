@@ -22,7 +22,7 @@ from app.payments import schema as payments_schema
 from tests.support.payments import deliver, event, ok, sql
 from tests.support.platform import another_city, browser
 
-ADD_BILL = "INSERT INTO {}.municipal_bills (id, bill_type, reference_number, payer_name, amount_due) VALUES (900, 'utility', 'UTIL-900', 'Pat', '$10.00')"
+ADD_BILL = "INSERT INTO {}.municipal_bills (id, bill_type, reference_number, payer_name, amount_due_cents) VALUES (900, 'utility', 'UTIL-900', 'Pat', 1000)"
 
 
 @pytest.fixture()

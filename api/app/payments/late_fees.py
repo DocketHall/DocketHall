@@ -29,7 +29,7 @@ from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..civic_time import city_today
 from ..db import pool
-from ..money import parse_fee_cents
+from ..money import format_cents, parse_fee_cents, read_cents
 from ..registry import is_feature_enabled, is_module_enabled
 from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
 from .bills import BillType, _BILL_COLS, bill_types_allowed_for, pay_link, require_bill_type_permission, require_billing_staff, validate_bill_amount
@@ -92,8 +92,8 @@ def apply_late_fees_impl(  # noqa: C901, PLR0912, PLR0915
             sql.SQL("SELECT {} {} FOR UPDATE SKIP LOCKED").format(sql.SQL(_BILL_COLS), overdue), overdue_params
         ).fetchall()
         for r in rows:
-            cur_cents = parse_fee_cents(r["amount_due"])
-            paid_cents = parse_fee_cents(r["amount_paid"])
+            cur_cents = r["amount_due_cents"] or 0
+            paid_cents = r["amount_paid_cents"] or 0
             remaining_cents = max(0, cur_cents - paid_cents)
             if remaining_cents <= 0:
                 continue
@@ -109,11 +109,11 @@ def apply_late_fees_impl(  # noqa: C901, PLR0912, PLR0915
             new_total_cents = cur_cents + fee_cents
             items = list(r["line_items"]) if isinstance(r["line_items"], list) else [{"label": r["description"] or "Principal Balance", "amount": f"${cur_cents / 100:.2f}"}]
             items.append({"label": "Past-Due Late Fee", "amount": f"${fee_cents / 100:.2f}"})
-            new_amt = f"${new_total_cents / 100:.2f}"
+            new_amt = format_cents(new_total_cents)
             updated = conn.execute(
-                "UPDATE municipal_bills SET amount_due = %s, line_items = %s::jsonb, late_fee_applied = TRUE, updated_at = now() "
+                "UPDATE municipal_bills SET amount_due_cents = %s, line_items = %s::jsonb, late_fee_applied = TRUE, updated_at = now() "
                 "WHERE id = %s AND late_fee_applied = FALSE AND payment_status IN ('unpaid', 'partial') RETURNING id",
-                (new_amt, json.dumps(items), r["id"]),
+                (new_total_cents, json.dumps(items), r["id"]),
             ).fetchone()
             if not updated:
                 continue
@@ -182,7 +182,7 @@ class BillingAutomationIn(BaseModel):
 def get_billing_automation_settings(_: dict = Depends(require_billing_staff)):
     with pool.connection() as conn:
         row = conn.execute(
-            "SELECT auto_late_fees_enabled, grace_days, flat_fee, percent_fee, delinquency_notice_days, send_emails "
+            "SELECT auto_late_fees_enabled, grace_days, flat_fee_cents, percent_fee, delinquency_notice_days, send_emails "
             "FROM billing_automation_settings WHERE id = 1"
         ).fetchone()
     if not row:
@@ -190,7 +190,7 @@ def get_billing_automation_settings(_: dict = Depends(require_billing_staff)):
     return {
         "auto_late_fees_enabled": bool(row["auto_late_fees_enabled"]),
         "grace_days": row["grace_days"],
-        "flat_fee": row["flat_fee"],
+        "flat_fee": format_cents(row["flat_fee_cents"]),
         "percent_fee": float(row["percent_fee"] or 0.0),
         "delinquency_notice_days": row["delinquency_notice_days"],
         "send_emails": bool(row["send_emails"]),
@@ -204,12 +204,12 @@ def update_billing_automation_settings(body: BillingAutomationIn, user: dict = D
     with pool.connection() as conn:
         conn.execute(
             "INSERT INTO billing_automation_settings "
-            "(id, auto_late_fees_enabled, grace_days, flat_fee, percent_fee, delinquency_notice_days, send_emails, updated_at) "
+            "(id, auto_late_fees_enabled, grace_days, flat_fee_cents, percent_fee, delinquency_notice_days, send_emails, updated_at) "
             "VALUES (1, %s, %s, %s, %s, %s, %s, now()) "
             "ON CONFLICT (id) DO UPDATE SET "
             "auto_late_fees_enabled = EXCLUDED.auto_late_fees_enabled, "
             "grace_days = EXCLUDED.grace_days, "
-            "flat_fee = EXCLUDED.flat_fee, "
+            "flat_fee_cents = EXCLUDED.flat_fee_cents, "
             "percent_fee = EXCLUDED.percent_fee, "
             "delinquency_notice_days = EXCLUDED.delinquency_notice_days, "
             "send_emails = EXCLUDED.send_emails, "
@@ -217,14 +217,14 @@ def update_billing_automation_settings(body: BillingAutomationIn, user: dict = D
             (
                 body.auto_late_fees_enabled,
                 body.grace_days,
-                clean_flat,
+                read_cents(clean_flat),
                 body.percent_fee,
                 body.delinquency_notice_days,
                 body.send_emails,
             ),
         )
     record_audit(user["username"], "billing.automation_updated", "billing_automation", "1", "Updated billing automation settings")
-    return {**body.model_dump(), "flat_fee": clean_flat}
+    return {**body.model_dump(), "flat_fee": format_cents(read_cents(clean_flat))}
 
 
 # An unpaid bill is reminded about at most this often, not on every daily run.
@@ -250,13 +250,12 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
     pending_delinq_emails: list[tuple[str, str, str, str, str]] = []
     with pool.connection() as conn, conn.transaction():
         cfg = conn.execute(
-            "SELECT auto_late_fees_enabled, grace_days, flat_fee, percent_fee, delinquency_notice_days, send_emails "
+            "SELECT auto_late_fees_enabled, grace_days, flat_fee_cents, percent_fee, delinquency_notice_days, send_emails "
             "FROM billing_automation_settings WHERE id = 1"
         ).fetchone()
         if not cfg or not cfg["auto_late_fees_enabled"]:
             return {"enabled": False, "late_fees_applied": 0, "delinquency_notices": 0}
-        clean_flat = validate_bill_amount(str(cfg["flat_fee"] or ""), field_name="flat_fee", allow_zero=True)
-        flat_cents = parse_fee_cents(clean_flat)
+        flat_cents = cfg["flat_fee_cents"] or 0
         pct = float(cfg["percent_fee"] or 0.0)
         grace_days = int(cfg["grace_days"] or 0)
         delinq_days = int(cfg["delinquency_notice_days"] or 15)
@@ -302,7 +301,7 @@ def run_daily_late_fees_and_delinquency(request: Request | None = None) -> dict:
                         (json.dumps(meta), r["id"], repeat_cutoff),
                     ).fetchone()
                     if claimed:
-                        pending_delinq_emails.append((r["payer_email"], r["reference_number"], r["payer_name"], r["due_date"], r["amount_due"]))
+                        pending_delinq_emails.append((r["payer_email"], r["reference_number"], r["payer_name"], r["due_date"], format_cents(r["amount_due_cents"])))
         for recipient, subj, body_txt in deferred_late_fee_emails:
             mail.send_direct_email([recipient], subj, body_txt, link_path="/#pay", request=request, conn=conn)
         delinq_sent = 0

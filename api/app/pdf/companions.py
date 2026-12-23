@@ -56,6 +56,7 @@ from . import check as pdf_check, remediate as pdf_remediate
 from .check import OFFICE_EXTENSIONS, check_office_compliance
 from ..agendas.helpers import is_council_finalized
 from ..registry import is_public_card_enabled
+from .. import migrations
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
@@ -198,7 +199,7 @@ CREATE TABLE IF NOT EXISTS pdf_human_reviews (
 def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PDF_COMPANIONS_SCHEMA,))
-        conn.execute(COMPANIONS_SCHEMA)
+        migrations.run_baseline(conn, COMPANIONS_SCHEMA)
         conn.execute(
             "INSERT INTO pdf_accessibility_settings (id, publish_policy, remediation_sla_days) "
             "VALUES (1, 'strict', 5) ON CONFLICT (id) DO NOTHING"

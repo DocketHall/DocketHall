@@ -50,6 +50,7 @@ from .programs import PROGRAM_SCHEMA, router as _programs_router
 from .spots import SPOT_SCHEMA
 from ..locks import AdvisoryLock
 from ..paging import cut_page
+from .. import migrations
 
 router = APIRouter(prefix="/api/calendar", tags=["calendar"])
 # Facilities, programs and their bookings belong to the Reservations module.
@@ -125,9 +126,7 @@ CREATE INDEX IF NOT EXISTS calendar_events_date_idx ON calendar_events(event_dat
 def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.CALENDAR_SCHEMA,))
-        conn.execute(SCHEMA)
-        conn.execute(PROGRAM_SCHEMA)
-        conn.execute(SPOT_SCHEMA)
+        migrations.run_baseline(conn, SCHEMA, PROGRAM_SCHEMA, SPOT_SCHEMA)
 
 
 def _row_to_facility(r) -> dict:

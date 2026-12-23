@@ -20,6 +20,7 @@ import re
 
 import pytest
 
+from app.migrations import BASELINE_VERSION
 from tests.support.payments import ok, sql
 
 LATER = "2099-01-01T00:00:00Z"
@@ -76,6 +77,7 @@ def test_an_older_database_gets_the_schedule_column(publish):
     from app import notices
 
     sql("ALTER TABLE city_notices DROP COLUMN scheduled_publish_at")
+    sql("DELETE FROM schema_migrations WHERE version = %s", BASELINE_VERSION)
     notices.bootstrap()
     assert publish() == 0
 

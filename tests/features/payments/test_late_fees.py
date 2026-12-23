@@ -261,9 +261,9 @@ class LateFeesTests(unittest.TestCase):
                     res.fetchall.return_value = [row(**{
                         **columns, "id": 1, "reference_number": "UTIL-1", "bill_type": "utility",
                         "account_number": "1001", "payer_name": "Jane", "payer_email": "j@example.com",
-                        "amount_due": "$100.00", "due_date": "2020-01-01", "line_items": [], "amount_paid": "",
+                        "amount_due_cents": 10000, "due_date": "2020-01-01", "line_items": [], "amount_paid_cents": None,
                     })]
-                elif "UPDATE municipal_bills SET amount_due" in qs:
+                elif "UPDATE municipal_bills SET amount_due_cents" in qs:
                     res.fetchone.return_value = None  # raced with another worker
                 return res
 

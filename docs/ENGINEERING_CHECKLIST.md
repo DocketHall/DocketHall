@@ -151,12 +151,12 @@ Do this before the large refactors, so that finished work stays finished.
 
 ### Data and database
 
-- [ ] Use real migrations for every new schema change. `migrations.py` works but holds two entries, while startup re-runs hundreds of statements for every city.
-- [ ] Then freeze the startup schema as the baseline, and test an upgrade from the last release as well as a new install.
+- [x] Use real migrations for every new schema change. Startup SQL runs only until a city records the baseline.
+- [x] Then freeze the startup schema as the baseline, and test an upgrade from the last release as well as a new install. Tested by `tests/platform/test_schema_upgrades.py`.
 - [ ] Read rows by name. About 3,500 places use a position such as `r[17]`, 663 of them at 10 or higher, so adding a column can silently shift values. Use `dict_row` or `class_row` in new code, then convert payments and permits.
-- [ ] Store money as whole cents. Many amounts are text (`amount_due TEXT`), some are `NUMERIC`, and some are integer cents. New columns use cents; convert bills first, then permits and rentals.
+- [ ] Store money as whole cents. Many amounts are text (`amount_due TEXT`), some are `NUMERIC`, and some are integer cents. New columns use cents; convert bills first, then permits and rentals. Bills and late-fee settings are done. Still text: fee texts on permits, reservations, programs and facilities (these can hold words and more than one amount), citation fines, estimated costs, bond amounts and records fee estimates. Utility balances, minimum charges and fees are still `NUMERIC`.
 - [x] Store `percent_fee` as an exact number instead of `DOUBLE PRECISION` (`payments/schema.py:106`).
-- [ ] Compare the 78 foreign keys and 82 indexes with the slowest real queries, and add what is missing. **[Check]** Added 2026-12-22 from reading the code: `permits.renewed_from_id`, `spot_orders.period_id` and `council_submissions.submitted_by`. Still to do: measure against real queries.
+- [ ] Compare the foreign keys and indexes with the slowest real queries, and add what is missing. Migration 0008 added the indexes that the queries in the code call for. Still to do: measure on a city with real data.
 
 ### API
 

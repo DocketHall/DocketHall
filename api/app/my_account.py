@@ -26,7 +26,7 @@ from .blog_utils import validate_optional_email
 from .civic_time import city_today
 from .crypto import decrypt_secret
 from .db import pool
-from .money import parse_fee_cents
+from .money import format_cents, parse_fee_cents
 from .payments.schema import get_external_payment_url
 from .registry import is_feature_enabled, get_enabled_module_ids
 from .mail import get_app_base_url
@@ -323,7 +323,7 @@ def _account_bills(conn, email: str, enabled: set[str]) -> list[dict]:
     ] + ["misc"]
     b_rows = conn.execute(
         "SELECT id, reference_number, bill_type, account_number, service_address, "
-        "description, amount_due, due_date, payment_status, created_at, amount_paid "
+        "description, amount_due_cents, due_date, payment_status, created_at, amount_paid_cents "
         "FROM municipal_bills WHERE LOWER(payer_email) = LOWER(%s) AND bill_type = ANY(%s) "
         "ORDER BY (payment_status IN ('unpaid', 'partial')) DESC, id DESC LIMIT 50",
         (email, allowed_bill_types),
@@ -336,12 +336,12 @@ def _account_bills(conn, email: str, enabled: set[str]) -> list[dict]:
             "account_number": r["account_number"] or "",
             "service_address": r["service_address"] or "",
             "description": r["description"] or "",
-            "amount_due": r["amount_due"] or "",
+            "amount_due": format_cents(r["amount_due_cents"]),
             "due_date": r["due_date"] or "",
             "payment_status": r["payment_status"] or "unpaid",
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,
-            "amount_paid": r["amount_paid"] or "",
-            "balance_due": _balance_due(r["amount_due"], r["amount_paid"]) if r["payment_status"] in ("unpaid", "partial") else "",
+            "amount_paid": format_cents(r["amount_paid_cents"]),
+            "balance_due": _balance_due(r["amount_due_cents"], r["amount_paid_cents"]) if r["payment_status"] in ("unpaid", "partial") else "",
         }
         for r in b_rows
     ]
@@ -445,5 +445,5 @@ def get_my_account_summary(user: dict = Depends(require_authenticated)):
     }
 
 
-def _balance_due(amount_due: str, amount_paid: str) -> str:
-    return f"${max(0, parse_fee_cents(amount_due) - parse_fee_cents(amount_paid)) / 100:.2f}"
+def _balance_due(due_cents: int | None, paid_cents: int | None) -> str:
+    return format_cents(max(0, (due_cents or 0) - (paid_cents or 0)))

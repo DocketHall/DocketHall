@@ -29,6 +29,7 @@ from ..storage import get_storage_client
 from .. import storage, tenancy
 from ..locks import AdvisoryLock
 from ..tenancy import get_current_tenant_schema, tenant_context
+from .. import migrations
 
 logger = logging.getLogger(__name__)
 
@@ -449,7 +450,7 @@ async def read_upload_limited(file: UploadFile, max_bytes: int, limit_label: str
 def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AGENDAS_SCHEMA,))
-        conn.execute(SCHEMA)
+        migrations.run_baseline(conn, SCHEMA)
         conn.execute(
             "INSERT INTO agenda_preferences (id, include_item_cover_sheets) "
             "VALUES (1, TRUE) ON CONFLICT (id) DO NOTHING"

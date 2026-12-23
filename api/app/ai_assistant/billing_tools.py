@@ -27,6 +27,7 @@ from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
 from .. import registry
 from ..auth import roles as auth_roles
+from ..money import format_cents, read_cents
 from ..payments.bill_queries import insert_numbered_bill
 from ..payments.bills import BillIn, apply_bill_payment, bill_ledger_route, validate_optional_iso_date
 from .tool_helpers import require_screen_limits
@@ -59,7 +60,7 @@ def _create_utility_bill(call: ToolCall) -> ToolResult:
         "payer_name": pname,
         "service_address": addr,
         "description": desc,
-        "amount_due": amt,
+        "amount_due_cents": read_cents(amt),
         "due_date": due,
         "created_by": username,
     }, lambda bill_id: f"UTL-{year}-{bill_id:04d}-{secrets.token_hex(4).upper()}")
@@ -98,7 +99,7 @@ def _create_citation(call: ToolCall) -> ToolResult:
         "payer_name": pname,
         "service_address": addr,
         "description": desc,
-        "amount_due": amt,
+        "amount_due_cents": read_cents(amt),
         "due_date": due,
         "created_by": username,
     }, lambda bill_id: f"CIT-{year}-{bill_id:04d}-{secrets.token_hex(4).upper()}")
@@ -115,7 +116,7 @@ def _list_utility_bills(call: ToolCall) -> ToolResult:
     st_f = str(args.get("payment_status") or "").strip().lower()
     like = f"%{q}%"
     rows = conn.execute(
-        "SELECT reference_number, account_number, payer_name, service_address, amount_due, due_date, payment_status "
+        "SELECT reference_number, account_number, payer_name, service_address, amount_due_cents, due_date, payment_status "
         "FROM municipal_bills WHERE bill_type = 'utility' "
         "AND (%s = '' OR reference_number ILIKE %s OR account_number ILIKE %s OR payer_name ILIKE %s OR service_address ILIKE %s) "
         "AND (%s = '' OR LOWER(payment_status) = %s) ORDER BY id DESC LIMIT 20",
@@ -125,7 +126,7 @@ def _list_utility_bills(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "utility_bills": [
-                {"reference_number": r["reference_number"], "account_number": r["account_number"], "payer_name": wrap_untrusted(r["payer_name"]), "service_address": wrap_untrusted(r["service_address"]), "amount_due": r["amount_due"], "due_date": r["due_date"], "payment_status": r["payment_status"]}
+                {"reference_number": r["reference_number"], "account_number": r["account_number"], "payer_name": wrap_untrusted(r["payer_name"]), "service_address": wrap_untrusted(r["service_address"]), "amount_due": format_cents(r["amount_due_cents"]), "due_date": r["due_date"], "payment_status": r["payment_status"]}
                 for r in rows
             ],
         },
@@ -139,7 +140,7 @@ def _list_citations(call: ToolCall) -> ToolResult:
     st_f = str(args.get("payment_status") or "").strip().lower()
     like = f"%{q}%"
     rows = conn.execute(
-        "SELECT reference_number, payer_name, service_address, description, amount_due, due_date, payment_status "
+        "SELECT reference_number, payer_name, service_address, description, amount_due_cents, due_date, payment_status "
         "FROM municipal_bills WHERE bill_type = 'citation' "
         "AND (%s = '' OR reference_number ILIKE %s OR payer_name ILIKE %s OR service_address ILIKE %s OR description ILIKE %s) "
         "AND (%s = '' OR LOWER(payment_status) = %s) ORDER BY id DESC LIMIT 20",
@@ -149,7 +150,7 @@ def _list_citations(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "citations": [
-                {"reference_number": r["reference_number"], "payer_name": wrap_untrusted(r["payer_name"]), "service_address": wrap_untrusted(r["service_address"]), "description": wrap_untrusted((r["description"] or "")[:200]), "amount_due": r["amount_due"], "due_date": r["due_date"], "payment_status": r["payment_status"]}
+                {"reference_number": r["reference_number"], "payer_name": wrap_untrusted(r["payer_name"]), "service_address": wrap_untrusted(r["service_address"]), "description": wrap_untrusted((r["description"] or "")[:200]), "amount_due": format_cents(r["amount_due_cents"]), "due_date": r["due_date"], "payment_status": r["payment_status"]}
                 for r in rows
             ],
         },
@@ -214,7 +215,7 @@ def _record_bill_payment(call: ToolCall) -> ToolResult:
         return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
     route = f"/app/{bill_ledger_route(row["bill_type"])}"
     return (
-        {"ok": True, "bill_id": row["id"], "reference_number": row["reference_number"], "payment_status": row["payment_status"], "amount_paid": row["amount_paid"]},
+        {"ok": True, "bill_id": row["id"], "reference_number": row["reference_number"], "payment_status": row["payment_status"], "amount_paid": format_cents(row["amount_paid_cents"])},
         {"tool": name, "summary": f"Recorded ${amt} payment on {row['reference_number']} ({row['payer_name']})", "route": route},
     )
 

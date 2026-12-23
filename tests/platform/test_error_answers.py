@@ -52,8 +52,8 @@ def test_the_print_service(admin_client, monkeypatch):
         raise RuntimeError(SECRET)
 
     sql("INSERT INTO core_integrations (provider, enabled, api_key) VALUES ('print_mail', TRUE, 'key')")
-    sql("INSERT INTO municipal_bills (bill_type, reference_number, payer_name, amount_due, statement_meta) VALUES "
-        "('utility', 'UTIL-1', 'Pat', '$10.00', "
+    sql("INSERT INTO municipal_bills (bill_type, reference_number, payer_name, amount_due_cents, statement_meta) VALUES "
+        "('utility', 'UTIL-1', 'Pat', 1000, "
         "'{\"batch_id\": \"B1\", \"mailing_address_line1\": \"1 Elm St\", \"mailing_city\": \"Oakridge\", \"mailing_state\": \"MN\", \"mailing_zip\": \"55000\"}')")
     monkeypatch.setattr(utility_mailing, "_send_letter_to_print_mail_api", fail)
     res = admin_client.post("/api/utilities/batches/B1/mail")

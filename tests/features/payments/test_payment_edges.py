@@ -72,10 +72,10 @@ def test_a_held_payment_can_be_handled_once(admin_client, anon_client, monkeypat
     url, wish = f"/api/payments/unapplied/{payment['id']}/resolve", {"action": "apply_to_bill", "reference_number": target["reference_number"]}
     ok(admin_client.post(url, json=wish))
     assert admin_client.post(url, json=wish).status_code == 409
-    assert sql("SELECT amount_paid FROM municipal_bills WHERE id = %s", target["id"]) == ("$100.00",)
+    assert sql("SELECT amount_paid_cents FROM municipal_bills WHERE id = %s", target["id"]) == (10000,)
 
 
-@pytest.mark.parametrize("change", ["payment_status = 'waived'", "payment_status = 'partial'", "amount_paid = '$1.00'", "payment_status = 'refunded'"])
+@pytest.mark.parametrize("change", ["payment_status = 'waived'", "payment_status = 'partial'", "amount_paid_cents = 100", "payment_status = 'refunded'"])
 def test_a_bill_with_any_history_cannot_be_deleted(admin_client, change):
     bill = make_bill(admin_client)
     sql(f"UPDATE municipal_bills SET {change} WHERE id = %s", bill["id"])

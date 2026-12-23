@@ -56,5 +56,5 @@ def test_text_on_bills_is_marked(admin_client, tool, kind, fields):
 def test_a_bill_cannot_be_changed_to_more_than_a_million_dollars(admin_client, amount, accepted):
     bill = make_bill(admin_client)
     assert run("update_bill", reference_number=bill["reference_number"], amount_due=amount)["ok"] is accepted
-    kept = sql("SELECT amount_due FROM municipal_bills WHERE id = %s", bill["id"])[0]
-    assert kept == ("$1000000.00" if accepted else "$100.00")
+    kept = sql("SELECT amount_due_cents FROM municipal_bills WHERE id = %s", bill["id"])[0]
+    assert kept == (100_000_000 if accepted else 10_000)

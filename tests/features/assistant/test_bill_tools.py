@@ -33,7 +33,7 @@ def bill():
 
 
 def saved(ref):
-    return sql("SELECT amount_due, amount_paid, payment_status, due_date FROM municipal_bills WHERE reference_number = %s", ref)[0]
+    return sql("SELECT amount_due_cents, amount_paid_cents, payment_status, due_date FROM municipal_bills WHERE reference_number = %s", ref)[0]
 
 
 @pytest.mark.parametrize("amount", ["0", "-5", "nan", "inf", "1000000.01", "ten", ""])
@@ -42,13 +42,13 @@ def test_amounts_must_be_real_and_reasonable(bill, amount):
         assert "amount_due must be" in refused(tool, payer_name="Pat", amount_due=amount)
     assert "amount_paid" in refused("record_bill_payment", reference_number=bill, amount_paid=amount)
     assert sql("SELECT count(*) FROM municipal_bills") == [(1,)]
-    assert saved(bill)[:3] == ("50.00", "", "unpaid")
+    assert saved(bill)[:3] == (5000, None, "unpaid")
 
 
 @pytest.mark.parametrize("amount", ["0", "-5", "nan", "inf", "ten"])
 def test_a_bill_cannot_be_changed_to_an_impossible_amount(bill, amount):
     assert "amount_due" in refused("update_bill", reference_number=bill, amount_due=amount)
-    assert saved(bill)[0] == "50.00"
+    assert saved(bill)[0] == 5000
 
 
 @pytest.mark.parametrize("tool,prefix", BILLS)
@@ -56,7 +56,7 @@ def test_a_new_bill_is_saved_with_a_clean_amount_and_a_number_nobody_can_guess(t
     refs = [done(tool, payer_name="Pat", amount_due="$1,234.5", due_date="2027-05-01")["reference_number"] for _ in range(2)]
     assert all(re.fullmatch(rf"{prefix}-\d{{4}}-\d{{4,}}-[0-9A-F]{{8}}", r) for r in refs), refs
     assert refs[0][-8:] != refs[1][-8:]
-    assert saved(refs[0]) == ("1234.50", "", "unpaid", "2027-05-01")
+    assert saved(refs[0]) == (123450, None, "unpaid", "2027-05-01")
 
 
 @pytest.mark.parametrize("due", ["05/01/2027", "2027-02-30", "soon"])
@@ -87,7 +87,7 @@ def test_payments_go_through_the_ledger_until_the_bill_is_settled(bill):
 def test_a_bill_needs_the_permission_and_module_of_its_kind(admin_client, tool, args, make, own, other, module):
     ref = done(make, payer_name="Pat", amount_due="50")["reference_number"]
     refused(tool, staff(other), reference_number=ref, **args)
-    assert saved(ref)[:3] == ("50.00", "", "unpaid")
+    assert saved(ref)[:3] == (5000, None, "unpaid")
     admin_client.patch(f"/api/modules/admin/{module}", json={"enabled": False})
     assert f"'{module}' module" in refused(tool, reference_number=ref, **args)
     admin_client.patch(f"/api/modules/admin/{module}", json={"enabled": True})
@@ -99,7 +99,7 @@ def test_a_bill_being_paid_cannot_be_changed_at_the_same_moment(bill):
         "UPDATE municipal_bills SET payment_status = 'paid' WHERE reference_number = %s", (bill,),
         lambda: refused("update_bill", reference_number=bill, amount_due="1"),
     )
-    assert "paid" in error and saved(bill)[0] == "50.00"
+    assert "paid" in error and saved(bill)[0] == 5000
 
 
 def test_unknown_bills_are_reported(bill):

@@ -207,12 +207,12 @@ def _load_payable_item(conn, item_type: str, item_id: int) -> tuple[str, str, st
         return row["permit_number"], row["payment_status"], f"Permit {row['permit_number']}", "#my-permits", _compute_permit_balance_cents(conn, item_id, row["fee_amount"])
     if item_type == "bill":
         row = conn.execute(
-            "SELECT reference_number, payment_status, amount_due, amount_paid, description FROM municipal_bills WHERE id = %s",
+            "SELECT reference_number, payment_status, amount_due_cents, amount_paid_cents, description FROM municipal_bills WHERE id = %s",
             (item_id,),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Bill not found")
-        rem = max(0, parse_fee_cents(row["amount_due"]) - parse_fee_cents(row["amount_paid"]))
+        rem = max(0, (row["amount_due_cents"] or 0) - (row["amount_paid_cents"] or 0))
         return row["reference_number"], row["payment_status"], row["description"] or row["reference_number"], "#pay", rem
     if item_type == "program_registration":
         row = conn.execute(
@@ -429,15 +429,15 @@ def _mark_bill_paid(conn, item_id: int, session_id: str, paid_amount_cents: int 
     """Credit a bill, fully or partly, and bring a utility account up to date."""
     lock_utility_accounts(conn, bill_id=item_id)
     prev = conn.execute(
-        "SELECT amount_due, amount_paid FROM municipal_bills "
+        "SELECT amount_due_cents, amount_paid_cents FROM municipal_bills "
         "WHERE id = %s AND payment_status NOT IN ('paid', 'waived', 'refunded', 'rolled_over', 'certified_to_tax') "
         "FOR UPDATE",
         (item_id,),
     ).fetchone()
     if not prev:
         return False
-    due_cents = parse_fee_cents(prev["amount_due"])
-    prev_paid_cents = parse_fee_cents(prev["amount_paid"])
+    due_cents = prev["amount_due_cents"] or 0
+    prev_paid_cents = prev["amount_paid_cents"] or 0
     pay_cents = max(0, due_cents - prev_paid_cents)
     if paid_amount_cents is not None and paid_amount_cents <= 0:
         raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
@@ -446,12 +446,12 @@ def _mark_bill_paid(conn, item_id: int, session_id: str, paid_amount_cents: int 
     next_status = "paid" if (due_cents <= 0 or new_paid_cents >= due_cents) else "partial"
     _claim_stripe_session(conn, session_id, "bill", item_id)
     row = conn.execute(
-        "UPDATE municipal_bills SET payment_status = %s, amount_paid = %s, "
+        "UPDATE municipal_bills SET payment_status = %s, amount_paid_cents = %s, "
         "paid_at = CASE WHEN %s = 'paid' THEN COALESCE(paid_at, now()) ELSE paid_at END, "
         "payment_method = 'stripe', payment_ref = %s, updated_at = now() "
         "WHERE id = %s AND payment_status NOT IN ('paid', 'waived', 'refunded', 'rolled_over', 'certified_to_tax') "
         "RETURNING reference_number, bill_type, account_number",
-        (next_status, f"${new_paid_cents / 100:.2f}", next_status, session_id, item_id),
+        (next_status, new_paid_cents, next_status, session_id, item_id),
     ).fetchone()
     if row:
         if recorded_cents > 0:
@@ -731,7 +731,7 @@ def _refuse_unpayable_bill(payment_status: str) -> None:
 def _bill_charge(conn, body: CheckoutIn, user: dict | None, base: str) -> _Charge:
     """The unpaid part of a bill or citation."""
     row = conn.execute(
-        "SELECT id, reference_number, bill_type, account_number, description, amount_due, payment_status, amount_paid, payer_email "
+        "SELECT id, reference_number, bill_type, account_number, description, amount_due_cents, payment_status, amount_paid_cents, payer_email "
         "FROM municipal_bills WHERE id = %s",
         (body.item_id,),
     ).fetchone()
@@ -742,7 +742,7 @@ def _bill_charge(conn, body: CheckoutIn, user: dict | None, base: str) -> _Charg
         raise HTTPException(status_code=404, detail=f'Module "{bill_mod}" is disabled')
     _require_bill_payer(user, row, body.reference_number)
     _refuse_unpayable_bill(row["payment_status"])
-    cents = max(0, parse_fee_cents(row["amount_due"]) - parse_fee_cents(row["amount_paid"]))
+    cents = max(0, (row["amount_due_cents"] or 0) - (row["amount_paid_cents"] or 0))
     if cents <= 0:
         raise HTTPException(status_code=400, detail="No payable dollar amount is set on this bill")
     desc = f"{row['bill_type'].title()} {row['reference_number']}" + (f" — {row['description']}" if row["description"] else "")

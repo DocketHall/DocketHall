@@ -49,6 +49,7 @@ from .pdf.companions import enforce_document_upload_policy, mark_companion_stale
 from . import storage
 from .pdf import companions as pdf_companions
 from .paging import cut_page
+from . import migrations
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +100,7 @@ CREATE INDEX IF NOT EXISTS city_notice_responses_idx ON city_notice_responses(no
 def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.NOTICES_SCHEMA,))
-        conn.execute(SCHEMA)
+        migrations.run_baseline(conn, SCHEMA)
 
 
 router = APIRouter(prefix="/api/notices", tags=["notices"])

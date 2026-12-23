@@ -31,6 +31,7 @@ from .auth.config import is_demo_mode, require_not_demo_mode
 from .db import pool
 from .module_queries import save_module
 from .locks import AdvisoryLock
+from . import migrations
 
 logger = logging.getLogger(__name__)
 
@@ -112,7 +113,7 @@ def bootstrap() -> None:
     defaults = _default_enabled_set()
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.REGISTRY_SCHEMA,))
-        conn.execute(SCHEMA)
+        migrations.run_baseline(conn, SCHEMA)
         new_city = conn.execute("SELECT 1 FROM core_modules LIMIT 1").fetchone() is None
         for mid, mod in _REGISTERED.items():
             if mid == "reservations" and not new_city:

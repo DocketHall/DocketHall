@@ -64,6 +64,8 @@ _ALTER_ADD_COL_RE = re.compile(
     re.IGNORECASE,
 )
 
+_ALTER_DROP_COL_RE = re.compile(r"ALTER\s+TABLE\s+([a-z_][a-z0-9_]*)\s+DROP\s+COLUMN\s+([a-z_][a-z0-9_]*)", re.IGNORECASE)
+
 _SQL_KEYWORDS = {"PRIMARY", "UNIQUE", "CHECK", "FOREIGN", "CONSTRAINT"}
 
 def _extract_backup_var(path: str, var_name: str) -> list[tuple[str, list[str], set[str], bool]]:
@@ -102,6 +104,9 @@ def _extract_schema_columns() -> dict[str, set[str]]:
             tname = m.group(1).lower()
             col = m.group(2).lower()
             tables.setdefault(tname, set()).add(col)
+    with open(os.path.join(API_APP, "migrations.py"), encoding="utf-8") as f:
+        for m in _ALTER_DROP_COL_RE.finditer(f.read()):
+            tables[m.group(1).lower()].discard(m.group(2).lower())
     return tables
 
 class _FakeResult:

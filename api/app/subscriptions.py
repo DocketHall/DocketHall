@@ -41,6 +41,7 @@ from .mail_server import get_smtp_config
 from .public_limits import enforce_visitor_limit
 from .registry import get_enabled_module_ids, is_module_enabled
 from .paging import cut_page
+from . import migrations
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 logger = logging.getLogger(__name__)
@@ -128,7 +129,7 @@ def _one_click_headers(base: str, token: str) -> dict[str, str]:
 
 def bootstrap() -> None:
     with pool.connection() as conn:
-        conn.execute(SCHEMA)
+        migrations.run_baseline(conn, SCHEMA)
 
 
 def _queue_subscriber_email(

@@ -39,7 +39,7 @@ def pay(client, *args, **kwargs):
 
 
 def bill_state(bill):
-    return sql("SELECT payment_status, amount_paid FROM municipal_bills WHERE id = %s", bill["id"])
+    return sql("SELECT payment_status, amount_paid_cents FROM municipal_bills WHERE id = %s", bill["id"])
 
 
 def test_untrusted_deliveries_get_one_answer_and_change_nothing(admin_client, anon_client, monkeypatch):
@@ -87,9 +87,9 @@ def test_only_a_settled_checkout_counts_as_payment(admin_client, anon_client):
 def test_part_and_full_payments_are_added_up_in_the_ledger(admin_client, anon_client):
     bill = make_bill(admin_client)
     first = pay(anon_client, "bill", bill["id"], 4000)
-    assert bill_state(bill) == ("partial", "$40.00")
+    assert bill_state(bill) == ("partial", 4000)
     second = pay(anon_client, "bill", bill["id"], 6000)
-    assert bill_state(bill) == ("paid", "$100.00")
+    assert bill_state(bill) == ("paid", 10000)
     rows = ok(admin_client.get(f"/api/payments/bills/{bill['id']}/transactions"))
     assert sorted((r["kind"], r["amount_cents"], r["payment_method"], r["payment_ref"]) for r in rows) == sorted(
         [("payment", 4000, "stripe", first), ("payment", 6000, "stripe", second)]
@@ -107,13 +107,13 @@ def test_two_payments_at_the_same_moment_both_count(admin_client, anon_client):
             jobs = [threads.submit(deliver, anon_client, event("bill", bill["id"], c)) for c in (3000, 2000)]
             wait_until(lambda: blocked_sessions() == 2, "both deliveries should wait for the bill")
         assert [j.result().status_code for j in jobs] == [200, 200]
-    assert bill_state(bill) == ("partial", "$50.00")
+    assert bill_state(bill) == ("partial", 5000)
 
 
 def test_a_replayed_session_cannot_pay_a_reopened_bill(admin_client, anon_client):
     bill = make_bill(admin_client)
     session = pay(anon_client, "bill", bill["id"], 10000)
-    sql("UPDATE municipal_bills SET payment_status = 'unpaid', amount_paid = '' WHERE id = %s", bill["id"])
+    sql("UPDATE municipal_bills SET payment_status = 'unpaid', amount_paid_cents = NULL WHERE id = %s", bill["id"])
     pay(anon_client, "bill", bill["id"], 10000, session_id=session)
     assert bill_state(bill)[0] == "unpaid"
 

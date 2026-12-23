@@ -144,7 +144,7 @@ def test_two_renewal_runs_bill_and_email_once(admin_client, applicant_client, mo
     permit_id, year = make_expiring_license(admin_client, applicant_client)
     bill = f"REN-LIC-{permit_id}-{year}"
     mail = catch_mail(monkeypatch)
-    res, = during("INSERT INTO municipal_bills (reference_number, bill_type, amount_due) VALUES (%s, 'license', '$100.00')", (bill,),
+    res, = during("INSERT INTO municipal_bills (reference_number, bill_type, amount_due_cents) VALUES (%s, 'license', 10000)", (bill,),
                   lambda: admin_client.post("/api/permits/renewals/generate", json={}))
     run = ok(res)
     assert bill in [item["bill_reference"] for item in run["items"]]

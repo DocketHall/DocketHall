@@ -31,7 +31,7 @@ from .bills import (
     require_bill_type_permission,
     require_billing_staff,
 )
-from ..money import parse_fee_cents
+from ..money import format_cents, parse_fee_cents
 from .models import ReconciliationOut
 
 router = APIRouter()
@@ -47,7 +47,7 @@ def _parse_iso_date_param(raw: str, name: str) -> str:
         raise HTTPException(status_code=400, detail=f"Invalid {name}: expected YYYY-MM-DD") from None
 
 
-_RECONCILIATION_TOTAL_COLS = ("bill_type", "gl_account_code", "payment_status", "amount_due", "amount_paid")
+_RECONCILIATION_TOTAL_COLS = ("bill_type", "gl_account_code", "payment_status", "amount_due_cents", "amount_paid_cents")
 
 
 _RECONCILIATION_BILL_COLS = (
@@ -107,6 +107,8 @@ def _query_reconciliation_rows(  # noqa: C901, PLR0912, PLR0915
             rows = conn.execute(query, tuple(params)).fetchall()
         for r in rows:
             item = {**{c: r[c] for c in cols}, "count": r["count"]}
+            item["amount_due"] = format_cents(item.pop("amount_due_cents"))
+            item["amount_paid"] = format_cents(item.pop("amount_paid_cents"))
             if item.get("paid_at"):
                 item["paid_at"] = item["paid_at"].isoformat()
             items.append(item)

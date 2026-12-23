@@ -38,6 +38,7 @@ from .mail import load_notification_routing
 from .webhooks import router as _webhooks_router
 from .webhooks import WEBHOOK_SCHEMA
 from .auth import config as auth_config
+from . import migrations
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 logger = logging.getLogger(__name__)
@@ -63,8 +64,7 @@ ALTER TABLE core_integrations ADD COLUMN IF NOT EXISTS config JSONB NOT NULL DEF
 def bootstrap() -> None:
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.INTEGRATIONS_SCHEMA,))
-        conn.execute(SCHEMA)
-        conn.execute(WEBHOOK_SCHEMA)
+        migrations.run_baseline(conn, SCHEMA, WEBHOOK_SCHEMA)
 
         smtp_email = env_settings.smtp_sender_email.strip()
         smtp_pass = read_env_or_file("SMTP_PASSWORD")

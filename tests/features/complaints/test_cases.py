@@ -135,15 +135,15 @@ def test_resaving_the_same_fine_keeps_the_late_fee_on_the_bill(admin_client, ano
     def amount():
         with pool.connection() as conn:
             return conn.execute(
-                "SELECT amount_due FROM municipal_bills WHERE account_number = %s", (c["complaint_number"],)
+                "SELECT amount_due_cents FROM municipal_bills WHERE account_number = %s", (c["complaint_number"],)
             ).fetchone()[0]
 
     with pool.connection() as conn:
-        conn.execute("UPDATE municipal_bills SET amount_due = '60.00' WHERE account_number = %s", (c["complaint_number"],))
+        conn.execute("UPDATE municipal_bills SET amount_due_cents = 6000 WHERE account_number = %s", (c["complaint_number"],))
     assert admin_client.patch(url, json={"internal_notes": "called owner", "citation_amount": "$50"}).status_code == 200
-    assert amount() == "60.00"
+    assert amount() == 6000
     assert admin_client.patch(url, json={"citation_amount": "75.00"}).status_code == 200
-    assert amount().lstrip("$") == "75.00"
+    assert amount() == 7500
 
 
 def test_complainant_is_emailed_only_when_the_status_changes(admin_client, anon_client, sent_emails):

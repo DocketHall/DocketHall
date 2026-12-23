@@ -164,14 +164,14 @@ def test_h1_stripe_mid_checkout_balance_increase_and_async_ach_webhook(admin_cli
 
     with pool.connection() as conn:
         brow = conn.execute(
-            "SELECT payment_status, amount_paid FROM municipal_bills WHERE id = %s",
+            "SELECT payment_status, amount_paid_cents FROM municipal_bills WHERE id = %s",
             (bill_id,),
         ).fetchone()
         tx_rows = conn.execute(
             "SELECT amount_cents, payment_ref FROM bill_transactions WHERE bill_id = %s AND kind = 'payment'",
             (bill_id,),
         ).fetchall()
-    assert brow == ("partial", "$100.00")
+    assert brow == ("partial", 10000)
     assert tx_rows == [(10000, session_id)]
 
 
@@ -572,7 +572,7 @@ class StripeTests(unittest.TestCase):
         from app.payments import stripe_routes as sr
 
         class _BillConn:
-            def __init__(self, due: str, paid: str):
+            def __init__(self, due: int, paid: int):
                 self.due = due
                 self.paid = paid
                 self.bill_updates: list[tuple] = []
@@ -581,8 +581,8 @@ class StripeTests(unittest.TestCase):
             def execute(self, q, params=()):
                 s = str(q)
                 res = MagicMock()
-                if "SELECT amount_due, amount_paid FROM municipal_bills" in s:
-                    res.fetchone.return_value = row(amount_due=self.due, amount_paid=self.paid)
+                if "SELECT amount_due_cents, amount_paid_cents FROM municipal_bills" in s:
+                    res.fetchone.return_value = row(amount_due_cents=self.due, amount_paid_cents=self.paid)
                 elif "INSERT INTO stripe_processed_sessions" in s:
                     res.fetchone.return_value = (params[0],)
                 elif "UPDATE municipal_bills SET payment_status" in s:
@@ -593,15 +593,15 @@ class StripeTests(unittest.TestCase):
                 return res
 
         # 1. Mid-checkout late fee increased due from $100.00 to $115.00; Stripe collected $100.00 (10000c)
-        c_inc = _BillConn("$115.00", "$0.00")
+        c_inc = _BillConn(11500, 0)
         self.assertTrue(sr._mark_item_paid(c_inc, "bill", 42, "cs_test_inc", paid_amount_cents=10000))
         self.assertEqual(c_inc.bill_updates[0][0], "partial")
-        self.assertEqual(c_inc.bill_updates[0][1], "$100.00")
+        self.assertEqual(c_inc.bill_updates[0][1], 10000)
         self.assertEqual(c_inc.tx_inserts[0], (42, 10000, "cs_test_inc"))
 
         # 2. Mid-checkout reduction lowered due to $80.00; Stripe collected $100.00 (10000c) -> exact 10000c recorded
-        c_over = _BillConn("$80.00", "$0.00")
+        c_over = _BillConn(8000, 0)
         self.assertTrue(sr._mark_item_paid(c_over, "bill", 43, "cs_test_over", paid_amount_cents=10000))
         self.assertEqual(c_over.bill_updates[0][0], "paid")
-        self.assertEqual(c_over.bill_updates[0][1], "$100.00")
+        self.assertEqual(c_over.bill_updates[0][1], 10000)
         self.assertEqual(c_over.tx_inserts[0], (43, 10000, "cs_test_over"))

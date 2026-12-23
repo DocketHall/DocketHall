@@ -71,7 +71,7 @@ def test_an_import_cannot_take_over_another_departments_bill(admin_client):
     bill = make_bill(admin_client, bill_type="utility", reference_number="UTIL-9")
     res = upload(clerk("citations.manage"), f"{BILLS}/import-csv", "reference_number,bill_type,amount_due\nUTIL-9,citation,1.00\n")
     assert res.status_code == 403
-    assert sql("SELECT bill_type, amount_due FROM municipal_bills WHERE id = %s", bill["id"]) == ("utility", "$100.00")
+    assert sql("SELECT bill_type, amount_due_cents FROM municipal_bills WHERE id = %s", bill["id"]) == ("utility", 10000)
 
 
 @pytest.mark.parametrize(("permission", "types"), [
@@ -93,7 +93,7 @@ def test_late_fees_can_be_charged_only_by_the_department(admin_client):
     citations = clerk("citations.manage")
     assert citations.post(f"{BILLS}/apply-late-fees", json={"bill_type": "utility"}).status_code == 403
     assert ok(citations.post(f"{BILLS}/apply-late-fees", json={"bill_type": "citation"}))["applied"] == 0
-    assert sql("SELECT amount_due FROM municipal_bills WHERE id = %s", bill["id"])[0] == "$100.00"
+    assert sql("SELECT amount_due_cents FROM municipal_bills WHERE id = %s", bill["id"])[0] == 10000
 
 
 def test_automatic_late_fees_are_set_by_the_city_administrator(admin_client):

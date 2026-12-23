@@ -32,7 +32,7 @@ def _status(call) -> int:
 def _bill(bill_type, number="CIT-1", email="pat@example.com"):
     return row(
         id=1, reference_number=number, bill_type=bill_type, account_number="", description="",
-        amount_due="$10.00", payment_status="unpaid", amount_paid="", payer_email=email,
+        amount_due_cents=1000, payment_status="unpaid", amount_paid_cents=None, payer_email=email,
     )
 
 

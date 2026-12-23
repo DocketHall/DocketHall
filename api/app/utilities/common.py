@@ -22,6 +22,7 @@ from fastapi import Depends
 from ..auth.sessions import require_permission
 from ..db import pool
 from ..locks import AdvisoryLock
+from .. import migrations
 
 
 SCHEMA = """
@@ -150,7 +151,7 @@ _ACCOUNT_COLS = (
 def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.UTILITIES_SCHEMA,))
-        conn.execute(SCHEMA)
+        migrations.run_baseline(conn, SCHEMA)
 
 
 def to_decimal(val) -> Decimal:

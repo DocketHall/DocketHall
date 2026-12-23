@@ -38,6 +38,7 @@ from ..payments.schema import normalize_date
 from ..utility_balances import lock_utility_accounts
 from .common import _BAD_EMAIL, _SETTINGS_COLS, require_utilities_staff, row_to_settings
 from .rates import late_fee_label, calculate_utility_charges
+from ..money import read_cents
 
 
 router = APIRouter()
@@ -277,7 +278,7 @@ def _save_imported_bill(conn, row: dict, checked: _ImportRow, settings: dict, ba
         sql.SQL(
             "INSERT INTO municipal_bills "
             "(reference_number, bill_type, account_number, payer_name, payer_email, service_address, "
-            "description, amount_due, due_date, line_items, gl_account_code, statement_meta, created_by) "
+            "description, amount_due_cents, due_date, line_items, gl_account_code, statement_meta, created_by) "
             "VALUES (%s, 'utility', %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s::jsonb, %s) "
             "RETURNING {}"
         ).format(sql.SQL(_BILL_COLS)),
@@ -288,7 +289,7 @@ def _save_imported_bill(conn, row: dict, checked: _ImportRow, settings: dict, ba
             customer_email,
             service_addr,
             desc,
-            calc["total_due_display"],
+            read_cents(calc["total_due_display"]),
             due_date,
             json.dumps(calc["line_items"]),
             settings["gl_account_code"],

@@ -28,6 +28,7 @@ from .db import pool
 from . import directory_queries
 from .registry import is_feature_enabled, require_public_card_enabled
 from .locks import AdvisoryLock
+from . import migrations
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS city_directory_entries (
@@ -160,7 +161,7 @@ _SEED_RESOURCES = [
 def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.DIRECTORY_SCHEMA,))
-        conn.execute(SCHEMA)
+        migrations.run_baseline(conn, SCHEMA)
         if is_demo_mode() and conn.execute("SELECT COUNT(*) FROM city_community_resources").fetchone()[0] == 0:
             for item in _SEED_RESOURCES:
                 conn.execute(

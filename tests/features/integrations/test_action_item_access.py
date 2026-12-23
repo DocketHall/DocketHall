@@ -42,8 +42,8 @@ WORK = {
         ("notice-resp-", "WITH n AS (INSERT INTO city_notices (title) VALUES ('Bids') RETURNING id) "
          "INSERT INTO city_notice_responses (notice_id, applicant_name) SELECT id, 'Alex' FROM n"),
     ],
-    "citations": [("citation-contested-", "INSERT INTO municipal_bills (reference_number, bill_type, amount_due, payment_status, dispute_status) "
-                   "VALUES (%(ref)s, 'citation', '$25.00', 'unpaid', 'contested')")],
+    "citations": [("citation-contested-", "INSERT INTO municipal_bills (reference_number, bill_type, amount_due_cents, payment_status, dispute_status) "
+                   "VALUES (%(ref)s, 'citation', 2500, 'unpaid', 'contested')")],
 }
 
 
