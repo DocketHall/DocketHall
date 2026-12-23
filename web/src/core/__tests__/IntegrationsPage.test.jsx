@@ -467,6 +467,8 @@ describe('subscribers and bulletins', () => {
     press('Load more subscribers');
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Try later', 'error'));
     routes[more] = { topics, counts: {}, subscribers: [subscriber(30), subscriber(31, { is_active: false }), subscriber(32)], total: 32 };
+    // The error is shown just before the button changes back from "Loading…".
+    await screen.findByRole('button', { name: 'Load more subscribers' });
     press('Load more subscribers');
     expect(await screen.findByText('r31@home.example')).toBeInTheDocument();
     expect(screen.getAllByText('r30@home.example')).toHaveLength(1);
