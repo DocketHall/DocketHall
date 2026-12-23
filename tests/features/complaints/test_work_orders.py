@@ -89,3 +89,15 @@ def test_orders_can_be_listed_by_status_and_looked_up_by_number(admin_client, an
     assert (shown["status"], shown["location"]) == ("in_progress", "Oak Ave")
     assert [anon_client.get(f"{URL}/public-lookup", params={"work_order_number": n}).status_code for n in ("", "WO-0")] == [400, 404]
     assert admin_client.patch(f"{URL}/999999", json={"status": "open"}).status_code == 404
+
+
+def test_orders_are_found_by_what_they_say(admin_client):
+    from app.complaints.work_orders import find_orders
+    from app.db import pool
+
+    first, second = make_order(admin_client, location="Oak Ave"), make_order(admin_client, description="Oak branch down")
+    ok(admin_client.patch(f"{URL}/{first['id']}", json={"status": "assigned"}))
+    with pool.connection() as conn:
+        assert [o["id"] for o in find_orders(conn, "", 15, text=" oak ")] == [second["id"], first["id"]]
+        assert [o["id"] for o in find_orders(conn, "ASSIGNED", 15, text="oak")] == [first["id"]]
+        assert find_orders(conn, "", 15, text="elm") == []
