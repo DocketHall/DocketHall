@@ -484,7 +484,7 @@ class RemediationTests(unittest.TestCase):
                         raise RuntimeError("db error")
                     raise UndefinedTable("missing table")
                 if "FROM agendas" in sql:
-                    return _FakeResult([(1, "agendas/pkt.pdf", "Meeting", "packet.pdf")])
+                    return _FakeResult([row(id=1, object_key="agendas/pkt.pdf", label="Meeting", filename="packet.pdf")])
                 return _FakeResult([])
 
         targets = pdf_remediate._collect_audit_targets(_FakeConn(fail_unexpected=False))
