@@ -14,11 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Photo Gallery module definition."""
-from .. import gallery
-from ..module_parts import StoredFiles
-from ..registry import CivicModule
+from ...module_parts import StoredFiles
+from ...registry import CivicModule
+from . import routes
 
-GALLERY_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
+BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
     (
         "photo_albums",
         [
@@ -49,8 +49,8 @@ MODULE = CivicModule(
     public_paths={"gallery": "/gallery"},
     name="Photo Gallery",
     description="Organize municipal photos into albums with alt text, captions, display schedules, likes, and slideshow viewing, and insert photos into blog posts and pages.",
-    routers=[gallery.router],
-    bootstrap=gallery.bootstrap,
+    routers=[routes.router],
+    bootstrap=routes.bootstrap,
     permissions=[
         {"key": "gallery.manage", "label": "Manage Photo Albums & Gallery Pictures"},
     ],
@@ -66,7 +66,12 @@ MODULE = CivicModule(
             ],
         },
     ],
-    backup_tables=GALLERY_BACKUP_TABLES,
+    backup_tables=BACKUP_TABLES,
+    rate_limits=[
+        ("GET", "/api/gallery/public/albums", 60, 60),
+        ("GET", "/api/gallery/public/photos/*/image", 60, 60),
+        ("POST", "/api/gallery/public/photos/*/like", 60, 60),
+    ],
     stored_files=[
         StoredFiles("photo_items", "object_key", "Photo gallery: {label}", "COALESCE(NULLIF(filename, ''), NULLIF(title, ''), id::text)"),
     ],

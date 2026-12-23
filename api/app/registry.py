@@ -164,7 +164,7 @@ class CivicModule:
     content_tables: dict[str, str] = field(default_factory=dict)
     # Adds examples, given who asked, if there is nothing yet. Returns how many of each.
     add_samples: Callable[[Conn, str], dict[str, int]] | None = None
-    # (method, address prefix, requests, seconds) for each visitor.
+    # (method, address prefix, requests, seconds) for each visitor. In the address, "*" is any one part, such as an id.
     rate_limits: list[tuple[str, str, int, int]] = field(default_factory=list)
     # (address pattern, bytes) for uploads that need no account, allowing for the form around the file.
     public_uploads: list[tuple[str, int]] = field(default_factory=list)

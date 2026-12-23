@@ -124,6 +124,26 @@ Do this before the large refactors, so that finished work stays finished.
 - [x] Have AI tools call the same services as the screens. No `*_tools.py` file runs its own `INSERT`, `UPDATE` or `DELETE`; each calls the query or service function the screen calls, and refuses what the screen's request model refuses. Where the two still follow different rules (numbering, defaults, notifications), both were kept.
 - [x] Remove the lookups that appear to exist only so tests can replace functions: `_pkg_fn` (`ai_assistant/routes.py:108`) and the Stripe wrappers (`payments/stripe_routes.py:46`). Pass the client in, or patch it where it is used.
 
+### One folder for each module
+
+Move each feature a city can turn off into `api/app/modules/<name>/`, as `modules/spots/` and `modules/gallery/` are. The goal is that deleting the folder leaves an app that still starts. `test_module_folders_stand_alone` then keeps it so. Do them in this order, one pull request each:
+
+- [x] Photo Gallery. Nothing imported it.
+- [ ] Utilities. Nothing imports it, but it uses `payments/`, which stays shared. `utility_balances.py` reads its accounts.
+- [ ] Give each module its own assistant tools. `ai_assistant/*_tools.py` imports every feature below, so none of them can move first. Move each file's work into the module, and leave the shared helpers.
+- [ ] Give each module its own jobs. `background.py` imports agendas, blog, notices and permits; use `daily_jobs` and `minute_jobs`.
+- [ ] Public Records. `sla.py` reads its requests.
+- [ ] Website & Communications: blog, notices, directory, forms and pages. `sla.py` takes its email address checks from `forms.py`; move those to a service. Records search reads the directory.
+- [ ] Calendar, with Reservations & Rentals. Both use `city_calendar/`, so split that first. `reserve_links.py` reads its tables.
+- [ ] Let one module offer something another may use, and carry on without it. The remaining modules need this: agendas adopt into the City Code, complaints cite it, permits add to the agenda backlog, and spots and calendar rentals issue permits.
+- [ ] City Code, then Complaints, then Agendas. The site settings are in `agenda_preferences`, which must stay shared.
+- [ ] Permits, with Licensing. The largest. `payments/`, `stripe_api.py`, `sla.py` and `sign_in/` read its tables or call it.
+- [ ] Citations. Its bills and contests are in `payments/`; decide which part is shared.
+
+On the web, `modules/records/shared/` is used by most features and belongs in `core/`. The older public pages in `web/src/public/` belong in their modules.
+
+A module that is off still has its tables, so that every city's database has the same shape, and the server still loads its code, because another city on the same server may use it.
+
 ### Functions to split
 
 - [x] `execute_search_records_tool` (741 lines, 19 tools in one chain): one function per tool and a lookup table. Do the same for `execute_ops_permits_tool` (458), `execute_agendas_cms_tool` (401), `execute_admin_ext_tool` (328) and `execute_civic_ext_tool` (294).
