@@ -54,11 +54,11 @@ A module is a feature a city can turn off. Each is a `CivicModule` (`registry.py
 
 A module with `city_only=True` is made for particular cities. No other city has it or sees it on its Modules screen; `python -m app.city_modules give <module> --city <slug>` hands it out ([how](SELF_HOSTING.md#modules-made-for-one-city)). A city has it when `core_modules` has a row for it, so the choice is in the city's backups. Its tables exist in every city, empty where it is not used, so that every city's database has the same shape.
 
-In the web app, `web/src/core/registry.js` finds `web/src/modules/<name>/index.jsx` the same way and loads it when the server lists that module. The file has the module's routes and the permission each needs. `core/` does not import a feature; ESLint enforces it.
+In the web app, `web/src/core/registry.js` finds `web/src/modules/<name>/index.jsx` the same way and loads it when the server lists that module. The file has the module's routes and the permission each needs. Nothing outside a module's folder imports from it, so the web app still builds when the folder is deleted; shared code finds what modules supply with `import.meta.glob`. ESLint enforces it (`web/eslint-rules/moduleFolders.js`). The two exceptions are in `web/eslint.config.js`: Licensing uses pages of Permits, and Reservations uses pages of Calendar. The build also needs `modules/codification/`, which has the City Code reader that `web/code.html` starts. Code that several modules use belongs in `core/`, or in `public/` if only residents' pages use it.
 
 Two more files in that folder load without being asked for by name:
 
-- `site.jsx` has what every page may show: icons, links in the footer and menus, and the public pages of the older modules. See `web/src/core/siteParts.js`. A module made for one city uses `public_page` for its page instead, because these pages are offered in every city's settings.
+- `site.jsx` has what every page may show: icons, links in the footer and menus, and the public pages of the older modules, loaded when they are opened. See `web/src/core/siteParts.js`. A module made for one city uses `public_page` for its page instead, because these pages are offered in every city's settings.
 - `account.jsx` has what the module adds to My Account. See `web/src/core/myAccount/accountParts.js`.
 
 A module can also add to these shared screens and jobs, each through a field of `CivicModule` (types in `module_parts.py`):
@@ -161,7 +161,8 @@ To send a message, add it to the outbox on the same connection as the change tha
 | A route for an existing feature | That feature's package or file in `api/app/`; its router is already registered |
 | A new optional feature | `api/app/modules/<name>/` and `web/src/modules/<name>/`; see [Modules](#modules) |
 | A staff screen | `web/src/modules/<name>/`, listed in its `index.jsx` |
-| A public page | `web/src/public/`, reached from `home.jsx` |
+| A public page of a module | `web/src/modules/<name>/`, listed in its `site.jsx` or named `PublicPage.jsx` |
+| A public page every city has, or that several modules share, such as paying a bill | `web/src/public/`, reached from `home.jsx` |
 | A shared component or helper | `web/src/core/`, which should not import features |
 | A schema change | The module's own `migrations`, or `api/app/migrations.py` |
 | A change to a screen | Also its guide in `api/app/help_docs/` |

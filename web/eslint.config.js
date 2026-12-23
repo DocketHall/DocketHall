@@ -2,6 +2,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 import reactPlugin from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
+import moduleFolders from './eslint-rules/moduleFolders.js';
 
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'scripts/**'] },
@@ -73,11 +74,12 @@ export default [
     },
   },
   {
-    // core/ does not depend on features; the module registry is the only link to them.
-    files: ['src/core/**/*.{js,jsx}'],
-    ignores: ['src/core/registry.js', 'src/**/__tests__/**'],
+    // Nothing outside a module's folder imports from it. Each exception is two modules that share their pages.
+    files: ['src/**/*.{js,jsx}'],
+    ignores: ['src/**/__tests__/**'],
+    plugins: { local: { rules: { 'module-folders': moduleFolders } } },
     rules: {
-      'no-restricted-imports': ['error', { patterns: [{ group: ['**/modules/**'], message: 'Link to features through core/registry.js.' }] }],
+      'local/module-folders': ['error', { allowed: { licensing: ['permits'], reservations: ['calendar'] } }],
     },
   },
   {
