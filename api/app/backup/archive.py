@@ -31,7 +31,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
-from psycopg import sql
+from psycopg import IntegrityError, sql
 from psycopg.types.json import Jsonb
 from starlette.background import BackgroundTask
 
@@ -49,6 +49,7 @@ from .. import external_search, storage
 from ..webhooks import validate_target_url
 from .s3_endpoint import resolve_s3_endpoint_target
 from ..migrations import TEXT_MONEY_COLUMNS, stored_cents
+from ..constraints import clear_missing_references
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -1212,6 +1213,8 @@ def _restore_database(
                 sql.SQL(", ").join(sql.Identifier(t) for t in truncate_targets)
             )
         )
+        # Some references name a table that is filled later, so they are checked at commit.
+        conn.execute("SET CONSTRAINTS ALL DEFERRED")
         for tname, cols, jsonb_cols, has_serial in export_tables:
             rows = table_rows.get(tname)
             if not rows:
@@ -1248,7 +1251,14 @@ def _restore_archive_sync(tmp_path: str, user: dict) -> dict:
             _require_active_admin(table_rows.get("users", []))
         # Commit Postgres restore before uploading files so table locks and pool connections
         # are not held across object-storage network I/O.
-        _restore_database(manifest, table_rows, export_tables, has_users)
+        clear_missing_references(table_rows, has_users)
+        try:
+            _restore_database(manifest, table_rows, export_tables, has_users)
+        except IntegrityError as exc:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Nothing was restored: the archive holds data the database does not allow ({exc.diag.message_primary})",
+            ) from None
         restored_files = _restore_stored_files(zf, file_keys_to_restore)
 
     return {

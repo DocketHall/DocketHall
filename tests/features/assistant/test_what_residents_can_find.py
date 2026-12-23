@@ -133,6 +133,7 @@ def test_only_public_open_forms_events_and_contacts_are_found():
 
 
 def test_staff_without_case_access_see_only_complaints_they_filed():
+    sql("INSERT INTO users (id, username, password_hash) VALUES (77, 'pat', ''), (78, 'sam', '')")
     sql("INSERT INTO complaints (complaint_number, complainant_user_id, complainant_name, conduct_description, is_anonymous) VALUES "
         "('CMP-2027-0001', 77, 'Pat', 'Zebra shown', FALSE), ('CMP-2027-0002', 78, 'Sam', 'Zebra hidden', FALSE), "
         "('CMP-2027-0003', 78, 'Lee', 'Zebra live', TRUE)")
