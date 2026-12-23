@@ -45,6 +45,7 @@ from ..reserve_links import facility_path
 from ..mail import get_app_base_url, send_direct_email, send_notification_email
 from ..mail_server import get_smtp_config
 from .events import delete_event, insert_event, update_event
+from . import rentals
 from .programs import PROGRAM_SCHEMA, router as _programs_router
 from .spots import SPOT_SCHEMA
 from ..locks import AdvisoryLock
@@ -734,44 +735,27 @@ def create_public_reservation(body: PublicReservationIn, request: Request):  # n
         fee_str = compute_reservation_fee(rental_mode, start_min, end_min, fac["daily_fee"], fac["hourly_fee"], fac["deposit_amount"])
         year = city_today(conn).year
         temp_num = f"RES-{year}-{uuid.uuid4().hex[:8].upper()}"
-        row = conn.execute(
-            sql.SQL(
-                "INSERT INTO facility_reservations "
-                "(reservation_number, facility_id, facility_name, event_date, "
-                " rental_mode, start_time, end_time, event_title, "
-                " requester_name, requester_email, requester_phone, notes, fee_amount, status, "
-                " contact_verified, confirm_token_hash, confirm_expires_at) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                "RETURNING {}"
-            ).format(sql.SQL(_RES_COLS)),
-            (
-                temp_num,
-                fac["id"],
-                fac["name"],
-                ev_date,
-                rental_mode,
-                start_time,
-                end_time,
-                body.event_title.strip(),
-                name,
-                body.requester_email.strip(),
-                body.requester_phone.strip(),
-                body.notes.strip(),
-                fee_str,
-                "unconfirmed" if confirm_by_email else "pending",
-                known,
-                _hash_confirm_token(token) if confirm_by_email else "",
-                datetime.now(UTC) + timedelta(hours=_CONFIRM_LINK_HOURS) if confirm_by_email else None,
-            ),
-        ).fetchone()
-        res_id = row["id"]
-        final_num = f"RES-{year}-{res_id:04d}-{secrets.token_hex(4).upper()}"
-        row = conn.execute(
-            sql.SQL("UPDATE facility_reservations SET reservation_number = %s WHERE id = %s RETURNING {}").format(
-                sql.SQL(_RES_COLS)
-            ),
-            (final_num, res_id),
-        ).fetchone()
+        res_id = rentals.insert_reservation(conn, {
+            "reservation_number": temp_num,
+            "facility_id": fac["id"],
+            "facility_name": fac["name"],
+            "event_date": ev_date,
+            "rental_mode": rental_mode,
+            "start_time": start_time,
+            "end_time": end_time,
+            "event_title": body.event_title.strip(),
+            "requester_name": name,
+            "requester_email": body.requester_email.strip(),
+            "requester_phone": body.requester_phone.strip(),
+            "notes": body.notes.strip(),
+            "fee_amount": fee_str,
+            "status": "unconfirmed" if confirm_by_email else "pending",
+            "contact_verified": known,
+            "confirm_token_hash": _hash_confirm_token(token) if confirm_by_email else "",
+            "confirm_expires_at": datetime.now(UTC) + timedelta(hours=_CONFIRM_LINK_HOURS) if confirm_by_email else None,
+        })["id"]
+        row = rentals.number_reservation(conn, res_id, year, _RES_COLS)
+        final_num = row["reservation_number"]
         res = _row_to_reservation(row)
         if confirm_by_email:
             queued = send_direct_email(
@@ -933,24 +917,17 @@ def create_facility(body: FacilityIn, user: dict = Depends(require_permission("c
     with pool.connection() as conn:
         try:
             with conn.transaction():
-                row = conn.execute(
-                    sql.SQL(
-                        "INSERT INTO reservable_facilities (name, description, daily_fee, hourly_fee, deposit_amount, capacity, rules, is_active, sort_order) "
-                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                        "RETURNING {}"
-                    ).format(sql.SQL(_FAC_COLS)),
-                    (
-                        name,
-                        body.description.strip(),
-                        body.daily_fee.strip() or "$0.00",
-                        body.hourly_fee.strip(),
-                        body.deposit_amount.strip(),
-                        body.capacity.strip(),
-                        body.rules.strip(),
-                        body.is_active,
-                        body.sort_order,
-                    ),
-                ).fetchone()
+                row = rentals.insert_facility(conn, {
+                    "name": name,
+                    "description": body.description.strip(),
+                    "daily_fee": body.daily_fee.strip() or "$0.00",
+                    "hourly_fee": body.hourly_fee.strip(),
+                    "deposit_amount": body.deposit_amount.strip(),
+                    "capacity": body.capacity.strip(),
+                    "rules": body.rules.strip(),
+                    "is_active": body.is_active,
+                    "sort_order": body.sort_order,
+                }, _FAC_COLS)
         except UniqueViolation:
             raise HTTPException(status_code=409, detail=f"Facility '{name}' already exists") from None
     record_audit(user["username"], "calendar.facility_create", "facility", str(row["id"]), f"Created facility {name}")

@@ -23,10 +23,10 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from PIL import Image as PILImage
-from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from ..audit import record_audit
+from .preference_queries import save_preference_columns
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..env import is_managed_hosting
 from ..auth.sessions import require_permission
@@ -177,23 +177,12 @@ def _general_preference_updates(body: GeneralPreferencesIn) -> dict:
     return out
 
 
-def _save_preference_columns(conn, updates: dict) -> None:
-    """Write only the named columns. Keys come from the request models, never from raw input."""
-    conn.execute("INSERT INTO agenda_preferences (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
-    if updates:
-        assignments = sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(col)) for col in updates)
-        conn.execute(
-            sql.SQL("UPDATE agenda_preferences SET {}, updated_at = now() WHERE id = 1").format(assignments),
-            tuple(updates.values()),
-        )
-
-
 def update_general_preferences(body: GeneralPreferencesIn, user: dict):
     """Change only the settings that were sent, so one form never resets another's (such as an active alert)."""
     require_not_demo_mode("Updating site branding and general preferences")
     updates = _general_preference_updates(body)
     with pool.connection() as conn:
-        _save_preference_columns(conn, updates)
+        save_preference_columns(conn, updates)
         actor = user.get("username", "") if isinstance(user, dict) else ""
         if actor:
             record_audit(
@@ -613,7 +602,7 @@ def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff
                         status_code=400,
                         detail=f'Cannot remove category "{cat_name}" while {count} agenda(s) are assigned to it',
                     )
-        _save_preference_columns(conn, updates)
+        save_preference_columns(conn, updates)
         actor = user.get("username", "") if isinstance(user, dict) else ""
         if actor:
             record_audit(

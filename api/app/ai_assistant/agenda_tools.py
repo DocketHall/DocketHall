@@ -24,12 +24,17 @@ from ..agendas.helpers import require_minutes_editable, require_agenda_not_final
 from ..auth.roles import has_permission
 from .tool_helpers import (
     extract_search_terms,
+    require_screen_limits,
+    require_text,
 )
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
 from .. import agendas as _agendas, audit, db
 from ..auth import config as auth_config, roles as auth_roles
-from ..agendas import helpers, schema
+from ..agendas import helpers, queries, schema
+from ..agendas.council_submissions import CouncilSubmissionIn, CouncilSubmissionPatch
+from ..agendas.models import AgendaIn, BacklogItemIn, BacklogItemPatch, ItemIn, ItemPatch
+from ..agendas.services import add_backlog_item, remove_item, require_configured_body
 from ..auth.sessions import db_user_id
 
 
@@ -81,17 +86,19 @@ def _create_agenda(call: ToolCall) -> ToolResult:
     body = str(args.get("body") or "City Council").strip() or "City Council"
     mdate = date.fromisoformat(str(args["meeting_date"]).strip())
     mtime = str(args.get("meeting_time") or "6:30 PM").strip()
+    require_configured_body(helpers.load_preferences(conn), body)
+    require_screen_limits(AgendaIn, title=title, body=body, meeting_date=mdate, meeting_time=mtime)
     cat_row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()
     default_status = "In Progress"
     if cat_row and isinstance(cat_row["categories"], list) and cat_row["categories"]:
         first_cat = cat_row["categories"][0]
         if isinstance(first_cat, dict) and first_cat.get("name"):
             default_status = first_cat["name"]
-    row = conn.execute(
-        "INSERT INTO agendas (title, body, meeting_date, meeting_time, status) "
-        "VALUES (%s, %s, %s, %s, %s) RETURNING id, title, body, meeting_date, meeting_time, status",
-        (title, body, mdate, mtime, default_status),
-    ).fetchone()
+    row = queries.insert_agenda(
+        conn,
+        {"title": title, "body": body, "meeting_date": mdate, "meeting_time": mtime, "status": default_status},
+        "id, title, body, meeting_date, meeting_time, status",
+    )
     ag_id = row["id"]
     route = f"/app/agendas/{ag_id}"
     return (
@@ -125,6 +132,8 @@ def _add_agenda_item(call: ToolCall) -> ToolResult:
     title = str(args.get("title") or "").strip()
     section_name = str(args.get("section_name") or "New Business").strip()
     desc = str(args.get("description") or "").strip()
+    require_text(title, "Item title is required")
+    require_screen_limits(ItemIn, title=title, section=section_name, description=desc)
     sec_match = conn.execute(
         "SELECT section, MAX(position) FROM agenda_items "
         "WHERE agenda_id = %s AND LOWER(trim(section)) = LOWER(trim(%s)) "
@@ -134,21 +143,16 @@ def _add_agenda_item(call: ToolCall) -> ToolResult:
     if sec_match:
         section_name = sec_match["section"]
         insert_pos = int(sec_match[1]) + 1
-        conn.execute(
-            "UPDATE agenda_items SET position = position + 1 WHERE agenda_id = %s AND position >= %s",
-            (ag_id, insert_pos),
-        )
+        queries.shift_items_down(conn, ag_id, insert_pos)
     else:
         max_pos = conn.execute("SELECT COALESCE(MAX(position), 0) FROM agenda_items WHERE agenda_id = %s", (ag_id,)).fetchone()[0]
         insert_pos = int(max_pos) + 1
-    row = conn.execute(
-        "INSERT INTO agenda_items (agenda_id, position, title, section, description) "
-        "VALUES (%s, %s, %s, %s, %s) RETURNING id",
-        (ag_id, insert_pos, title, section_name, desc),
-    ).fetchone()
+    item_id = queries.insert_item(
+        conn, {"agenda_id": ag_id, "position": insert_pos, "title": title, "section": section_name, "description": desc}
+    )
     helpers.touch_agenda(conn, ag_id)
     return (
-        {"ok": True, "item_id": row["id"], "agenda_id": ag_id, "title": title, "section_name": section_name},
+        {"ok": True, "item_id": item_id, "agenda_id": ag_id, "title": title, "section_name": section_name},
         {"tool": name, "summary": f"Added item '{title}' to {ag_exists['title']}", "route": f"/app/agendas/{ag_id}"},
     )
 
@@ -190,21 +194,11 @@ def _update_agenda_item(call: ToolCall) -> ToolResult:
         "recommended_motion": "recommended_motion",
         "fiscal_impact": "fiscal_impact",
     }
-    sets: list[sql.Composable] = []
-    params = []
-    for arg_k, db_col in col_map.items():
-        if args.get(arg_k) is not None:
-            sets.append(sql.SQL("{} = %s").format(sql.Identifier(db_col)))
-            params.append(str(args[arg_k]).strip())
-    if not sets:
+    changes = {db_col: str(args[arg_k]).strip() for arg_k, db_col in col_map.items() if args.get(arg_k) is not None}
+    if not changes:
         return {"ok": False, "error": "No fields provided to update"}, None
-    params.extend([item_id, ag_id])
-    conn.execute(
-        sql.SQL("UPDATE agenda_items SET {} WHERE id = %s AND agenda_id = %s").format(
-            sql.SQL(", ").join(sets)
-        ),
-        tuple(params),
-    )
+    require_screen_limits(ItemPatch, **changes)
+    queries.update_item(conn, item_id, changes, agenda_id=ag_id)
     helpers.touch_agenda(conn, ag_id)
     new_title = str(args.get("title") or it_row["title"]).strip()
     return (
@@ -219,16 +213,14 @@ def _create_todo(call: ToolCall) -> ToolResult:
     due_raw = str(args.get("due_date") or "").strip()
     due_val = date.fromisoformat(due_raw) if due_raw else None
     notes = str(args.get("notes") or "").strip()
-    next_pos = conn.execute(
-        "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id IS NULL"
-    ).fetchone()[0]
-    row = conn.execute(
-        "INSERT INTO agenda_items (agenda_id, position, title, description, target_date, todo_status, assigned_to, recurrence) "
-        "VALUES (NULL, %s, %s, %s, %s, 'open', %s, 'none') RETURNING id",
-        (next_pos, title, notes, due_val, username),
-    ).fetchone()
+    require_text(title, "Item title is required")
+    require_screen_limits(BacklogItemIn, title=title, description=notes, assigned_to=username)
+    todo_id = add_backlog_item(conn, {
+        "title": title, "description": notes, "target_date": due_val,
+        "todo_status": "open", "assigned_to": username, "recurrence": "none",
+    })
     return (
-        {"ok": True, "todo_id": row["id"], "title": title, "due_date": due_val.isoformat() if due_val else None},
+        {"ok": True, "todo_id": todo_id, "title": title, "due_date": due_val.isoformat() if due_val else None},
         {"tool": name, "summary": f"Added backlog todo: {title}", "route": "/app/backlog"},
     )
 
@@ -449,21 +441,11 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
         err = check_agenda_mutable(conn, ag_id, user)
         if err:
             return {"ok": False, "error": err}, None
-        keys = [
-            r["object_key"]
-            for r in conn.execute(
-                "SELECT object_key FROM agenda_documents WHERE agenda_item_id = %s AND object_key <> '' FOR UPDATE",
-                (item_id,),
-            ).fetchall()
-        ]
-        row = conn.execute(
-            "DELETE FROM agenda_items WHERE id = %s AND agenda_id = %s RETURNING title",
-            (item_id, ag_id),
-        ).fetchone()
-        if not row:
+        removed = remove_item(conn, ag_id, item_id)
+        if not removed:
             return {"ok": False, "error": f"Item #{item_id} not found on agenda #{ag_id}"}, None
-        helpers.renumber_items(conn, ag_id)
-        helpers.touch_agenda(conn, ag_id)
+        deleted_title, keys = removed
+        keys = [k for k in keys if k]
         if keys:
             still_referenced = {
                 r["object_key"]
@@ -478,14 +460,14 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
             "agenda.item_deleted",
             "agenda_items",
             str(item_id),
-            f"Deleted item '{row['title']}' from agenda #{ag_id} via AI assistant",
+            f"Deleted item '{deleted_title}' from agenda #{ag_id} via AI assistant",
             conn=conn,
         )
     if keys:
         schema.remove_storage_objects(keys)
     return (
         {"ok": True, "agenda_id": ag_id, "deleted_item_id": item_id},
-        {"tool": "delete_agenda_item", "summary": f"Deleted item '{row['title']}' from agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
+        {"tool": "delete_agenda_item", "summary": f"Deleted item '{deleted_title}' from agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
     )
 
 
@@ -511,23 +493,17 @@ def _merge_agenda_items(call: ToolCall) -> ToolResult:
     if not keep_row or not rem_row:
         return {"ok": False, "error": f"Both items (#{keep_id}, #{rem_id}) must exist on agenda #{ag_id}"}, None
     new_title = str(args["title"]).strip()
-    sets: list[sql.Composable] = [sql.SQL("title = %s")]
-    params: list = [new_title]
-    for k, col in [("description", "description"), ("recommended_motion", "recommended_motion"), ("fiscal_impact", "fiscal_impact")]:
-        if args.get(k) is not None:
-            sets.append(sql.SQL("{} = %s").format(sql.Identifier(col)))
-            params.append(str(args[k]).strip())
-    params.extend([keep_id, ag_id])
-    conn.execute(
-        sql.SQL("UPDATE agenda_items SET {} WHERE id = %s AND agenda_id = %s").format(sql.SQL(", ").join(sets)),
-        tuple(params),
+    changes = {"title": new_title}
+    changes.update(
+        (k, str(args[k]).strip())
+        for k in ("description", "recommended_motion", "fiscal_impact")
+        if args.get(k) is not None
     )
-    next_doc_pos = conn.execute("SELECT COALESCE(MAX(position), 0) FROM agenda_documents WHERE agenda_item_id = %s", (keep_id,)).fetchone()[0]
-    conn.execute(
-        "UPDATE agenda_documents SET agenda_item_id = %s, position = position + %s WHERE agenda_item_id = %s",
-        (keep_id, next_doc_pos, rem_id),
-    )
-    conn.execute("DELETE FROM agenda_items WHERE id = %s AND agenda_id = %s", (rem_id, ag_id))
+    require_text(new_title, "Item title is required")
+    require_screen_limits(ItemPatch, **changes)
+    queries.update_item(conn, keep_id, changes, agenda_id=ag_id)
+    queries.move_item_documents(conn, rem_id, keep_id)
+    queries.delete_item(conn, rem_id, ag_id)
     helpers.renumber_items(conn, ag_id)
     helpers.touch_agenda(conn, ag_id)
     return (
@@ -539,30 +515,24 @@ def _merge_agenda_items(call: ToolCall) -> ToolResult:
 def _update_todo(call: ToolCall) -> ToolResult:
     conn, name, args = call.conn, call.name, call.args
     tid = int(args["todo_id"])
-    sets, params = [], []
+    changes: dict = {}
     if args.get("todo_status") is not None:
         tstat = str(args["todo_status"]).strip().lower()
         valid_todo_statuses = ("open", "in_progress", "done")
         if tstat not in valid_todo_statuses:
             return {"ok": False, "error": f"Invalid todo_status '{tstat}'. Must be one of: {', '.join(valid_todo_statuses)}"}, None
-        sets.append(sql.SQL("todo_status = %s"))
-        params.append(tstat)
+        changes["todo_status"] = tstat
     for k, col in [("title", "title"), ("assigned_to", "assigned_to"), ("notes", "description")]:
         if args.get(k) is not None:
-            sets.append(sql.SQL("{} = %s").format(sql.Identifier(col)))
-            params.append(str(args[k]).strip())
+            changes[col] = str(args[k]).strip()
     if args.get("due_date"):
-        sets.append(sql.SQL("target_date = %s"))
-        params.append(date.fromisoformat(str(args["due_date"]).strip()))
-    if not sets:
+        changes["target_date"] = date.fromisoformat(str(args["due_date"]).strip())
+    if not changes:
         return {"ok": False, "error": "No fields provided to update"}, None
-    params.append(tid)
-    row = conn.execute(
-        sql.SQL("UPDATE agenda_items SET {} WHERE id = %s AND agenda_id IS NULL RETURNING id, title, todo_status").format(
-            sql.SQL(", ").join(sets)
-        ),
-        tuple(params),
-    ).fetchone()
+    if "title" in changes:
+        require_text(changes["title"], "Item title cannot be empty")
+    require_screen_limits(BacklogItemPatch, **changes)
+    row = queries.update_item(conn, tid, changes, agenda_id=None, returning="id, title, todo_status")
     if not row:
         return {"ok": False, "error": f"Backlog todo #{tid} not found"}, None
     return (
@@ -621,13 +591,14 @@ def _propose_agenda_item(call: ToolCall) -> ToolResult:
             "ok": False,
             "error": f"You already have a pending proposal titled '{title}' (submission_id={existing['id']}). Use update_council_submission to change it.",
         }, None
-    actor_uid = db_user_id(user)
-    row = conn.execute(
-        "INSERT INTO council_submissions "
-        "(submitted_by, submitted_username, title, description, section, recommended_motion, fiscal_impact, target_date, target_note, status) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending') RETURNING id",
-        (actor_uid, username, title, desc, sec, motion, fiscal, tdate, tnote),
-    ).fetchone()
+    values = {
+        "title": title, "description": desc, "section": sec, "recommended_motion": motion,
+        "fiscal_impact": fiscal, "target_date": tdate, "target_note": tnote,
+    }
+    require_screen_limits(CouncilSubmissionIn, **values)
+    row = queries.insert_submission(
+        conn, {"submitted_by": db_user_id(user), "submitted_username": username, **values, "status": "pending"}
+    )
     return (
         {"ok": True, "submission_id": row["id"], "title": title, "status": "pending"},
         {"tool": name, "summary": f"Submitted agenda proposal '{title}'", "route": "/app/council"},
@@ -647,26 +618,20 @@ def _update_council_submission(call: ToolCall) -> ToolResult:
         return {"ok": False, "error": "You may only edit your own submissions"}, None
     if sub["status"] != "pending":
         return {"ok": False, "error": "Only pending submissions can be edited"}, None
-    sets: list[sql.Composable] = []
-    vals: list = []
+    changes: dict = {}
     for col in ("title", "description", "section", "recommended_motion", "fiscal_impact", "target_note"):
         if args.get(col) is not None:
             val = str(args[col]).strip()
             if col == "title" and not val:
                 return {"ok": False, "error": "Proposal title cannot be empty"}, None
-            sets.append(sql.SQL("{} = %s").format(sql.Identifier(col)))
-            vals.append(val)
+            changes[col] = val
     if args.get("target_date") is not None:
         raw_td = str(args["target_date"]).strip()
-        sets.append(sql.SQL("target_date = %s"))
-        vals.append(date.fromisoformat(raw_td) if raw_td else None)
-    if not sets:
+        changes["target_date"] = date.fromisoformat(raw_td) if raw_td else None
+    if not changes:
         return {"ok": False, "error": "No fields provided to update"}, None
-    vals.append(sid)
-    conn.execute(
-        sql.SQL("UPDATE council_submissions SET {} WHERE id = %s").format(sql.SQL(", ").join(sets)),
-        tuple(vals),
-    )
+    require_screen_limits(CouncilSubmissionPatch, **changes)
+    queries.update_submission(conn, sid, changes)
     new_title = str(args.get("title") or sub["title"]).strip()
     return (
         {"ok": True, "submission_id": sid, "title": new_title, "status": "pending"},

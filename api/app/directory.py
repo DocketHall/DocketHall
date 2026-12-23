@@ -25,6 +25,7 @@ from .auth.config import is_demo_mode, require_not_demo_mode
 from .auth.sessions import require_permission
 from .blog_utils import validate_email_field
 from .db import pool
+from . import directory_queries
 from .registry import is_feature_enabled, require_public_card_enabled
 from .locks import AdvisoryLock
 
@@ -554,32 +555,6 @@ def list_contacts(_: dict = Depends(require_permission("directory.manage"))):
     return [_row_to_contact(r) for r in rows]
 
 
-def _insert(conn, table: str, values: dict, returning: str):
-    """Columns left out of ``values`` take the table's default."""
-    query = sql.SQL("INSERT INTO {} ({}) VALUES ({}) RETURNING {}").format(
-        sql.Identifier(table),
-        sql.SQL(", ").join(map(sql.Identifier, values)),
-        sql.SQL(", ").join(sql.Placeholder() * len(values)),
-        sql.SQL(returning),
-    )
-    return conn.execute(query, tuple(values.values())).fetchone()
-
-
-def insert_contact(conn, values: dict):
-    """Add a directory entry for the screen or the assistant, which check permission and input first."""
-    return _insert(
-        conn, "city_directory_entries", values,
-        "id, name, title_role, department, email, phone, office_hours, notes, is_elected, sort_order, is_public, created_at",
-    )
-
-
-def insert_faq(conn, values: dict):
-    """Add a FAQ for the screen or the assistant, which check permission and input first."""
-    return _insert(
-        conn, "city_faqs", values, "id, question, answer, category, sort_order, is_public, created_at, updated_at"
-    )
-
-
 @router.post("/contacts", status_code=201)
 def create_contact(body: ContactIn, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Creating directory contacts")
@@ -587,7 +562,7 @@ def create_contact(body: ContactIn, user: dict = Depends(require_permission("dir
     if not name:
         raise HTTPException(status_code=400, detail="Name is required")
     with pool.connection() as conn:
-        row = insert_contact(conn, {
+        row = directory_queries.insert_contact(conn, {
             "name": name,
             "title_role": body.title_role.strip(),
             "department": body.department.strip(),
@@ -607,34 +582,22 @@ def create_contact(body: ContactIn, user: dict = Depends(require_permission("dir
 def update_contact(contact_id: int, body: ContactPatch, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Updating directory contacts")
     with pool.connection() as conn:
-        row = conn.execute(
-            "UPDATE city_directory_entries SET "
-            "name = COALESCE(%s, name), "
-            "title_role = COALESCE(%s, title_role), "
-            "department = COALESCE(%s, department), "
-            "email = COALESCE(%s, email), "
-            "phone = COALESCE(%s, phone), "
-            "office_hours = COALESCE(%s, office_hours), "
-            "notes = COALESCE(%s, notes), "
-            "is_elected = COALESCE(%s, is_elected), "
-            "sort_order = COALESCE(%s, sort_order), "
-            "is_public = COALESCE(%s, is_public) "
-            "WHERE id = %s "
-            "RETURNING id, name, title_role, department, email, phone, office_hours, notes, is_elected, sort_order, is_public, created_at",
-            (
-                _required_text(body.name, "Name is required"),
-                body.title_role.strip() if body.title_role is not None else None,
-                body.department.strip() if body.department is not None else None,
-                body.email.strip() if body.email is not None else None,
-                body.phone.strip() if body.phone is not None else None,
-                body.office_hours.strip() if body.office_hours is not None else None,
-                body.notes.strip() if body.notes is not None else None,
-                body.is_elected,
-                body.sort_order,
-                body.is_public,
-                contact_id,
-            ),
-        ).fetchone()
+        sent = {
+            "name": _required_text(body.name, "Name is required"),
+            "title_role": body.title_role.strip() if body.title_role is not None else None,
+            "department": body.department.strip() if body.department is not None else None,
+            "email": body.email.strip() if body.email is not None else None,
+            "phone": body.phone.strip() if body.phone is not None else None,
+            "office_hours": body.office_hours.strip() if body.office_hours is not None else None,
+            "notes": body.notes.strip() if body.notes is not None else None,
+            "is_elected": body.is_elected,
+            "sort_order": body.sort_order,
+            "is_public": body.is_public,
+        }
+        row = directory_queries.update_contact(
+            conn, contact_id, {name: value for name, value in sent.items() if value is not None},
+            "id, name, title_role, department, email, phone, office_hours, notes, is_elected, sort_order, is_public, created_at",
+        )
         if not row:
             raise HTTPException(status_code=404, detail="Directory contact not found")
     record_audit(user["username"], "directory.contact_update", "directory_contact", contact_id, f"Updated contact #{contact_id}")
@@ -669,7 +632,7 @@ def create_faq(body: FaqIn, user: dict = Depends(require_permission("directory.m
     if not q_text:
         raise HTTPException(status_code=400, detail="Question is required")
     with pool.connection() as conn:
-        row = insert_faq(conn, {
+        row = directory_queries.insert_faq(conn, {
             "question": q_text,
             "answer": body.answer.strip(),
             "category": body.category.strip() or "General",
@@ -684,25 +647,17 @@ def create_faq(body: FaqIn, user: dict = Depends(require_permission("directory.m
 def update_faq(faq_id: int, body: FaqPatch, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Updating FAQs")
     with pool.connection() as conn:
-        row = conn.execute(
-            "UPDATE city_faqs SET "
-            "question = COALESCE(%s, question), "
-            "answer = COALESCE(%s, answer), "
-            "category = COALESCE(%s, category), "
-            "sort_order = COALESCE(%s, sort_order), "
-            "is_public = COALESCE(%s, is_public), "
-            "updated_at = now() "
-            "WHERE id = %s "
-            "RETURNING id, question, answer, category, sort_order, is_public, created_at, updated_at",
-            (
-                _required_text(body.question, "Question is required"),
-                body.answer.strip() if body.answer is not None else None,
-                body.category.strip() if body.category is not None else None,
-                body.sort_order,
-                body.is_public,
-                faq_id,
-            ),
-        ).fetchone()
+        sent = {
+            "question": _required_text(body.question, "Question is required"),
+            "answer": body.answer.strip() if body.answer is not None else None,
+            "category": body.category.strip() if body.category is not None else None,
+            "sort_order": body.sort_order,
+            "is_public": body.is_public,
+        }
+        row = directory_queries.update_faq(
+            conn, faq_id, {name: value for name, value in sent.items() if value is not None},
+            "id, question, answer, category, sort_order, is_public, created_at, updated_at",
+        )
         if not row:
             raise HTTPException(status_code=404, detail="FAQ not found")
     record_audit(user["username"], "directory.faq_update", "directory_faq", faq_id, f"Updated FAQ #{faq_id}")

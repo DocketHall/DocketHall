@@ -36,6 +36,7 @@ from .auth.platform_support import is_reserved_platform_username
 from .auth.config import require_not_demo_mode
 from .blog_utils import checked_email
 from .db import pool
+from . import user_queries
 from .positions import positions_for
 from .registry import all_permissions_catalog, get_all_registered_modules
 from .mail import get_app_base_url
@@ -219,7 +220,7 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
 
 
 @router.patch("/{user_id}")
-def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_admin_recent_reauth)):  # noqa: C901, PLR0912
+def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_admin_recent_reauth)):  # noqa: C901, PLR0912, PLR0915
     require_not_demo_mode("Updating user accounts")
     if body.is_active is None and body.role is None and body.email is None and body.first_name is None and body.last_name is None and body.title is None and body.permissions is None:
         raise HTTPException(status_code=400, detail="No fields to update")
@@ -269,36 +270,29 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
                 perms_param = Jsonb([])
             else:
                 perms_param = None
-            row = conn.execute(
-                "UPDATE users SET "
-                "is_active = COALESCE(%s, is_active), "
-                "role = COALESCE(%s, role), "
-                "email = COALESCE(%s, email), "
-                "email_verified = CASE WHEN %s THEN FALSE ELSE email_verified END, "
-                "title = COALESCE(%s, title), "
-                "permissions = COALESCE(%s, permissions), "
-                "first_name = COALESCE(%s, first_name), "
-                "last_name = COALESCE(%s, last_name) "
-                "WHERE id = %s "
-                "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title, "
-                "COALESCE(email_verified, FALSE) AS email_verified, COALESCE(first_name, '') AS first_name, COALESCE(last_name, '') AS last_name",
-                (
-                    body.is_active,
-                    body.role,
-                    new_email,
-                    email_changed,
-                    body.title.strip() if body.title is not None else None,
-                    perms_param,
-                    body.first_name.strip() if body.first_name is not None else None,
-                    body.last_name.strip() if body.last_name is not None else None,
-                    user_id,
-                ),
-            ).fetchone()
+            sent = {
+                "is_active": body.is_active,
+                "role": body.role,
+                "email": new_email,
+                "title": body.title.strip() if body.title is not None else None,
+                "permissions": perms_param,
+                "first_name": body.first_name.strip() if body.first_name is not None else None,
+                "last_name": body.last_name.strip() if body.last_name is not None else None,
+            }
+            changes = {name: value for name, value in sent.items() if value is not None}
+            if email_changed:
+                changes["email_verified"] = False
+            row = user_queries.update_user(
+                conn, user_id, changes,
+                "id, username, role, is_active, created_at, last_login_at, permissions, email, title, "
+                "COALESCE(email_verified, FALSE) AS email_verified, COALESCE(first_name, '') AS first_name, "
+                "COALESCE(last_name, '') AS last_name",
+            )
             if email_changed or body.is_active is False:
                 conn.execute("DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL", (user_id,))
-                conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (user_id,))
+                user_queries.drop_reset_tokens(conn, user_id)
             if body.is_active is False:
-                conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+                user_queries.end_sessions(conn, user_id)
     except UniqueViolation as exc:
         constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
         if "email" in constraint.lower() or "email" in str(exc).lower():
@@ -333,8 +327,8 @@ def reset_password(user_id: int, request: Request, admin: dict = Depends(require
             "UPDATE users SET password_hash = %s, is_default_password = FALSE WHERE id = %s",
             (hash_password(password), user_id),
         )
-        conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
-        conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (user_id,))
+        user_queries.end_sessions(conn, user_id)
+        user_queries.drop_reset_tokens(conn, user_id)
     record_audit(admin["username"], "user.password_reset", "users", target["id"], f"Reset password for '{target['username']}'")
     return {"id": target["id"], "username": target["username"], "generated_password": password}
 

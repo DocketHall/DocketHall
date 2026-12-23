@@ -38,6 +38,7 @@ from ..auth.config import require_not_demo_mode
 from ..blog_utils import validate_email_field
 from ..db import pool
 from ..money import parse_fee_cents
+from .bill_queries import insert_bill, insert_numbered_bill
 from ..rate_limit import LoginAttemptTracker, get_client_ip, is_rate_limiting_enabled
 from ..registry import is_public_card_enabled, require_public_card_enabled
 from ..utility_balances import carry_charge_forward, lock_utility_accounts, sync_utility_account_balance
@@ -496,70 +497,37 @@ def list_bills(
 def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
     require_bill_type_permission(user, body.bill_type)
     clean_amount_due = validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False)
-    clean_due = _validate_optional_iso_date(body.due_date, "due_date")
+    clean_due = validate_optional_iso_date(body.due_date, "due_date")
     line_items_json = json.dumps([li.model_dump() for li in (body.line_items or [])])
     prefix_map = {"utility": "UTIL", "citation": "CIT", "license": "LIC", "misc": "FEE"}
     prefix = prefix_map.get(body.bill_type, "BILL")
     ref = body.reference_number.strip().upper()
+    values = {
+        "reference_number": ref,
+        "bill_type": body.bill_type,
+        "account_number": body.account_number.strip(),
+        "payer_name": body.payer_name.strip(),
+        "payer_email": body.payer_email.strip(),
+        "service_address": body.service_address.strip(),
+        "description": body.description.strip(),
+        "amount_due": clean_amount_due,
+        "due_date": clean_due,
+        "notes": body.notes.strip(),
+        "created_by": user["username"],
+        "gl_account_code": body.gl_account_code.strip(),
+        "line_items": line_items_json,
+    }
     try:
         with pool.connection() as conn, conn.transaction():
             if not ref:
                 with conn.transaction():
-                    tmp_ref = f"{prefix}-TMP-{uuid.uuid4().hex[:8].upper()}"
-                    inserted = conn.execute(
-                        "INSERT INTO municipal_bills "
-                        "(reference_number, bill_type, account_number, payer_name, payer_email, "
-                        "service_address, description, amount_due, due_date, notes, created_by, gl_account_code, line_items) "
-                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) "
-                        "RETURNING id",
-                        (
-                            tmp_ref,
-                            body.bill_type,
-                            body.account_number.strip(),
-                            body.payer_name.strip(),
-                            body.payer_email.strip(),
-                            body.service_address.strip(),
-                            body.description.strip(),
-                            clean_amount_due,
-                            clean_due,
-                            body.notes.strip(),
-                            user["username"],
-                            body.gl_account_code.strip(),
-                            line_items_json,
-                        ),
-                    ).fetchone()
-                    ref = f"{prefix}-{inserted[0]:05d}-{secrets.token_hex(4).upper()}"
-                    row = conn.execute(
-                        sql.SQL("UPDATE municipal_bills SET reference_number = %s WHERE id = %s RETURNING {}").format(
-                            sql.SQL(_BILL_COLS)
-                        ),
-                        (ref, inserted[0]),
-                    ).fetchone()
+                    values["reference_number"] = f"{prefix}-TMP-{uuid.uuid4().hex[:8].upper()}"
+                    row = insert_numbered_bill(
+                        conn, values, lambda bill_id: f"{prefix}-{bill_id:05d}-{secrets.token_hex(4).upper()}", _BILL_COLS
+                    )
+                    ref = row["reference_number"]
             else:
-                row = conn.execute(
-                    sql.SQL(
-                        "INSERT INTO municipal_bills "
-                        "(reference_number, bill_type, account_number, payer_name, payer_email, "
-                        "service_address, description, amount_due, due_date, notes, created_by, gl_account_code, line_items) "
-                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) "
-                        "RETURNING {}"
-                    ).format(sql.SQL(_BILL_COLS)),
-                    (
-                        ref,
-                        body.bill_type,
-                        body.account_number.strip(),
-                        body.payer_name.strip(),
-                        body.payer_email.strip(),
-                        body.service_address.strip(),
-                        body.description.strip(),
-                        clean_amount_due,
-                        clean_due,
-                        body.notes.strip(),
-                        user["username"],
-                        body.gl_account_code.strip(),
-                        line_items_json,
-                    ),
-                ).fetchone()
+                row = insert_bill(conn, values, _BILL_COLS)
             if body.bill_type == "utility" and body.account_number.strip():
                 carry_charge_forward(conn, body.account_number.strip(), Decimal(parse_fee_cents(clean_amount_due)) / 100)
     except UniqueViolation:
@@ -568,7 +536,7 @@ def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
     return row_to_bill(row, include_private=True)
 
 
-def _validate_optional_iso_date(raw: str | None, field_name: str = "due_date") -> str:
+def validate_optional_iso_date(raw: str | None, field_name: str = "due_date") -> str:
     cleaned = (raw or "").strip()
     if not cleaned:
         return ""
@@ -604,7 +572,7 @@ def update_bill(  # noqa: C901, PLR0912, PLR0915
     clean_due_amt = validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False) if body.amount_due is not None else None
     clean_paid_amt = validate_bill_amount(body.amount_paid, field_name="amount_paid", allow_zero=True) if body.amount_paid is not None else None
     if body.due_date is not None:
-        _validate_optional_iso_date(body.due_date, "due_date")
+        validate_optional_iso_date(body.due_date, "due_date")
     normalized_dispute: str | None = None
     if body.dispute_status is not None:
         dstat = body.dispute_status.strip().lower()

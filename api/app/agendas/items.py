@@ -28,6 +28,8 @@ from ..audit import record_audit
 from ..db import pool
 from ..rows import Row
 from ..tenancy import tenant_object_key
+from . import queries
+from .services import remove_item
 from .helpers import (
     clear_item_minutes,
     load_agenda,
@@ -68,22 +70,17 @@ def add_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_staff_user))
         require_agenda_not_finalized(conn, agenda_id)
         require_minutes_editable(conn, agenda_id, user)
         next_pos = next_item_position(conn, agenda_id, body.section.strip())
-        conn.execute(
-            "INSERT INTO agenda_items "
-            "(agenda_id, position, title, description, section, presenter, recommended_motion, fiscal_impact, revision_status) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (
-                agenda_id,
-                next_pos,
-                title,
-                body.description.strip(),
-                body.section.strip(),
-                body.presenter.strip(),
-                body.recommended_motion.strip(),
-                body.fiscal_impact.strip(),
-                body.revision_status,
-            ),
-        )
+        queries.insert_item(conn, {
+            "agenda_id": agenda_id,
+            "position": next_pos,
+            "title": title,
+            "description": body.description.strip(),
+            "section": body.section.strip(),
+            "presenter": body.presenter.strip(),
+            "recommended_motion": body.recommended_motion.strip(),
+            "fiscal_impact": body.fiscal_impact.strip(),
+            "revision_status": body.revision_status,
+        })
         touch_agenda(conn, agenda_id)
         return load_agenda(conn, agenda_id)
 
@@ -182,43 +179,19 @@ def update_item(  # noqa: C901
                     and str(entry.get("vote") or "").strip().lower() in {"aye", "nay", "abstain", "absent"}
                 ]
                 roll_call_json = json.dumps(cleaned_rc)
-            conn.execute(
-                "UPDATE agenda_items SET "
-                "title = COALESCE(%s, title), "
-                "description = COALESCE(%s, description), "
-                "section = COALESCE(%s, section), "
-                "presenter = COALESCE(%s, presenter), "
-                "recommended_motion = COALESCE(%s, recommended_motion), "
-                "fiscal_impact = COALESCE(%s, fiscal_impact), "
-                "revision_status = COALESCE(%s, revision_status), "
-                "minutes_action = COALESCE(%s, minutes_action), "
-                "minutes_motion_by = COALESCE(%s, minutes_motion_by), "
-                "minutes_second_by = COALESCE(%s, minutes_second_by), "
-                "minutes_vote = COALESCE(%s, minutes_vote), "
-                "minutes_notes = COALESCE(%s, minutes_notes), "
-                "video_timestamp = COALESCE(%s, video_timestamp), "
-                "minutes_roll_call = COALESCE(%s::jsonb, minutes_roll_call), "
-                "ordinance_number = COALESCE(%s, ordinance_number) "
-                "WHERE id = %s",
-                (
-                    body.title.strip() if body.title is not None else None,
-                    body.description.strip() if body.description is not None else None,
-                    body.section.strip() if body.section is not None else None,
-                    body.presenter.strip() if body.presenter is not None else None,
-                    body.recommended_motion.strip() if body.recommended_motion is not None else None,
-                    body.fiscal_impact.strip() if body.fiscal_impact is not None else None,
-                    body.revision_status,
-                    body.minutes_action.strip() if body.minutes_action is not None else None,
-                    body.minutes_motion_by.strip() if body.minutes_motion_by is not None else None,
-                    body.minutes_second_by.strip() if body.minutes_second_by is not None else None,
-                    body.minutes_vote.strip() if body.minutes_vote is not None else None,
-                    body.minutes_notes.strip() if body.minutes_notes is not None else None,
-                    body.video_timestamp.strip() if body.video_timestamp is not None else None,
-                    roll_call_json,
-                    body.ordinance_number.strip() if body.ordinance_number is not None else None,
-                    item_id,
-                ),
-            )
+            sent = {
+                name: value.strip() if value is not None else None
+                for name, value in (
+                    (name, getattr(body, name))
+                    for name in (
+                        "title", "description", "section", "presenter", "recommended_motion", "fiscal_impact",
+                        "minutes_action", "minutes_motion_by", "minutes_second_by", "minutes_vote", "minutes_notes",
+                        "video_timestamp", "ordinance_number",
+                    )
+                )
+            }
+            sent.update(revision_status=body.revision_status, minutes_roll_call=roll_call_json)
+            queries.update_item(conn, item_id, {name: value for name, value in sent.items() if value is not None})
 
         if body.position is not None:
             ordered_ids = [
@@ -330,15 +303,16 @@ def insert_copied_item(
     conn, src: Row, new_docs: list[dict], target_agenda_id: int, position: int
 ) -> int:
     """Insert a copied agenda item and its pre-copied document rows inside a DB transaction."""
-    new_item_id = conn.execute(
-        "INSERT INTO agenda_items "
-        "(agenda_id, position, title, description, section, presenter, recommended_motion, fiscal_impact, revision_status) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-        (
-            target_agenda_id, position, src["title"], src["description"], src["section"], src["presenter"],
-            src["recommended_motion"], src["fiscal_impact"], src["revision_status"],
-        ),
-    ).fetchone()["id"]
+    new_item_id = queries.insert_item(conn, {
+        "agenda_id": target_agenda_id,
+        "position": position,
+        **{
+            name: src[name]
+            for name in (
+                "title", "description", "section", "presenter", "recommended_motion", "fiscal_impact", "revision_status",
+            )
+        },
+    })
     for d in new_docs:
         conn.execute(
             "INSERT INTO agenda_documents "
@@ -358,27 +332,16 @@ def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_staff_use
     with pool.connection() as conn, conn.transaction():
         require_agenda_not_finalized(conn, agenda_id)
         require_minutes_editable(conn, agenda_id, user)
-        keys = [
-            r["object_key"]
-            for r in conn.execute(
-                "SELECT object_key FROM agenda_documents WHERE agenda_item_id = %s FOR UPDATE",
-                (item_id,),
-            ).fetchall()
-        ]
-        row = conn.execute(
-            "DELETE FROM agenda_items WHERE id = %s AND agenda_id = %s RETURNING id, title",
-            (item_id, agenda_id),
-        ).fetchone()
-        if not row:
+        removed = remove_item(conn, agenda_id, item_id)
+        if not removed:
             raise HTTPException(status_code=404, detail="Agenda item not found")
-        renumber_items(conn, agenda_id)
-        touch_agenda(conn, agenda_id)
+        title, keys = removed
         record_audit(
             user["username"],
             "agenda.item_deleted",
             "agenda_items",
             item_id,
-            f"Deleted item '{row['title']}' from agenda #{agenda_id}",
+            f"Deleted item '{title}' from agenda #{agenda_id}",
             conn=conn,
         )
         agenda = load_agenda(conn, agenda_id)

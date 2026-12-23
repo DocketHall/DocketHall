@@ -262,7 +262,7 @@ class ToolRulesTests(unittest.TestCase):
                 self.inserts = 0
 
             def execute(self, q, params=()):
-                s = str(q)
+                s = q if isinstance(q, str) else q.as_string(None)
                 if "FROM reservable_facilities" in s:
                     return _FakeResult(row=row(id=7, name="Pavilion A", daily_fee="$50.00", hourly_fee="$20.00", deposit_amount=""))
                 if "FROM facility_reservations" in s and "SELECT" in s:
@@ -270,7 +270,7 @@ class ToolRulesTests(unittest.TestCase):
                         id=1, reservation_number="RES-2026-0001-ABCD1234", rental_mode="full_day",
                         start_time="", end_time="",
                     )])
-                if "INSERT INTO facility_reservations" in s:
+                if 'INSERT INTO "facility_reservations"' in s:
                     self.inserts += 1
                     return _FakeResult(row=row(id=99))
                 return _FakeResult()
@@ -291,13 +291,15 @@ class ToolRulesTests(unittest.TestCase):
         # 2. Clean case: reservation number includes random 8-hex suffix
         class _CleanConn:
             def execute(self, q, params=()):
-                s = str(q)
+                s = q if isinstance(q, str) else q.as_string(None)
                 if "FROM reservable_facilities" in s:
                     return _FakeResult(row=row(id=7, name="Pavilion A", daily_fee="$50.00", hourly_fee="$20.00", deposit_amount=""))
                 if "FROM facility_reservations" in s and "SELECT" in s:
                     return _FakeResult(rows=[])
-                if "INSERT INTO facility_reservations" in s:
+                if 'INSERT INTO "facility_reservations"' in s:
                     return _FakeResult(row=row(id=12))
+                if 'UPDATE "facility_reservations"' in s:
+                    return _FakeResult(row=row(reservation_number=params[0]))
                 return _FakeResult()
 
         res_ok, _ = run_table_tool(
@@ -591,7 +593,7 @@ class ToolRulesTests(unittest.TestCase):
         self.assertTrue(res_draft["ok"])
         self.assertFalse(res_draft["is_public"])
         insert_sql, insert_params = conn_draft.executed[2]
-        self.assertIn("INSERT INTO repository_documents", insert_sql)
+        self.assertIn("repository_documents", insert_sql)
         self.assertFalse(insert_params[4])
 
         # Draft agenda rejects explicit is_public=True

@@ -25,6 +25,7 @@ from .audit import record_audit
 from .auth.config import is_demo_mode, require_not_demo_mode
 from .auth.sessions import require_permission
 from .db import pool
+from . import page_queries
 from .registry import require_public_card_enabled
 from .slugs import slugify
 from .locks import AdvisoryLock
@@ -230,6 +231,9 @@ def get_public_pages(q: str = Query("", max_length=200)):
     }
 
 
+_PAGE_COLS = "id, slug, title, summary, body, category, sort_order, is_public, updated_by, created_at, updated_at"
+
+
 @router.get("")
 def list_pages(_: dict = Depends(require_permission("pages.manage"))):
     with pool.connection() as conn:
@@ -260,12 +264,16 @@ def create_page(body: PageIn, user: dict = Depends(require_permission("pages.man
                     n += 1
             try:
                 with conn.transaction():
-                    row = conn.execute(
-                        "INSERT INTO city_pages (slug, title, summary, body, category, sort_order, is_public, updated_by) "
-                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
-                        "RETURNING id, slug, title, summary, body, category, sort_order, is_public, updated_by, created_at, updated_at",
-                        (slug, title, body.summary.strip(), body.body.strip(), body.category.strip() or "City Services", body.sort_order, body.is_public, user["username"]),
-                    ).fetchone()
+                    row = page_queries.insert_page(conn, {
+                        "slug": slug,
+                        "title": title,
+                        "summary": body.summary.strip(),
+                        "body": body.body.strip(),
+                        "category": body.category.strip() or "City Services",
+                        "sort_order": body.sort_order,
+                        "is_public": body.is_public,
+                        "updated_by": user["username"],
+                    }, _PAGE_COLS)
                 break
             except UniqueViolation:
                 dated = f"{base_slug}-{int(city_today(conn).strftime('%m%d'))}"
@@ -285,28 +293,16 @@ def update_page(page_id: int, body: PagePatch, user: dict = Depends(require_perm
         if not clean_title:
             raise HTTPException(status_code=400, detail="Page title cannot be empty")
     with pool.connection() as conn:
-        row = conn.execute(
-            "UPDATE city_pages SET "
-            "title = COALESCE(%s, title), "
-            "summary = COALESCE(%s, summary), "
-            "body = COALESCE(%s, body), "
-            "category = COALESCE(%s, category), "
-            "sort_order = COALESCE(%s, sort_order), "
-            "is_public = COALESCE(%s, is_public), "
-            "updated_by = %s, updated_at = now() "
-            "WHERE id = %s "
-            "RETURNING id, slug, title, summary, body, category, sort_order, is_public, updated_by, created_at, updated_at",
-            (
-                clean_title,
-                body.summary.strip() if body.summary is not None else None,
-                body.body.strip() if body.body is not None else None,
-                body.category.strip() if body.category is not None else None,
-                body.sort_order,
-                body.is_public,
-                user["username"],
-                page_id,
-            ),
-        ).fetchone()
+        sent = {
+            "title": clean_title,
+            "summary": body.summary.strip() if body.summary is not None else None,
+            "body": body.body.strip() if body.body is not None else None,
+            "category": body.category.strip() if body.category is not None else None,
+            "sort_order": body.sort_order,
+            "is_public": body.is_public,
+        }
+        changes = {name: value for name, value in sent.items() if value is not None}
+        row = page_queries.update_page(conn, page_id, changes, user["username"], _PAGE_COLS)
         if not row:
             raise HTTPException(status_code=404, detail="Page not found")
     record_audit(user["username"], "pages.update", "city_pages", str(page_id), f"Updated page #{page_id}")

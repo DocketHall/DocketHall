@@ -38,6 +38,7 @@ from .auth.config import is_demo_mode, require_not_demo_mode
 from .civic_time import city_today
 from .csv_utils import safe_csv_writer
 from .db import pool
+from . import form_queries
 from .field_errors import field_error
 from .registry import require_public_card_enabled
 from .slugs import slugify
@@ -705,19 +706,20 @@ def create_form(body: FormIn, user: dict = Depends(require_permission("forms.man
                     n += 1
             try:
                 with conn.transaction():
-                    row = conn.execute(
-                        sql.SQL(
-                            "INSERT INTO city_forms "
-                            "(slug, title, form_kind, description, fields, allow_anonymous, show_poll_results, closes_at, is_public, sort_order, created_by, forward_emails) "
-                            "VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s, %s, %s) "
-                            "RETURNING {}"
-                        ).format(sql.SQL(_FORM_COLS)),
-                        (
-                            slug, title, body.form_kind, body.description.strip(), json.dumps(fields),
-                            body.allow_anonymous, body.show_poll_results, closes, body.is_public, body.sort_order, user["username"],
-                            body.forward_emails.strip(),
-                        ),
-                    ).fetchone()
+                    row = form_queries.insert_form(conn, {
+                        "slug": slug,
+                        "title": title,
+                        "form_kind": body.form_kind,
+                        "description": body.description.strip(),
+                        "fields": json.dumps(fields),
+                        "allow_anonymous": body.allow_anonymous,
+                        "show_poll_results": body.show_poll_results,
+                        "closes_at": closes,
+                        "is_public": body.is_public,
+                        "sort_order": body.sort_order,
+                        "created_by": user["username"],
+                        "forward_emails": body.forward_emails.strip(),
+                    }, _FORM_COLS)
                 break
             except UniqueViolation:
                 dated = f"{base_slug}-{int(city_today(conn).strftime('%m%d'))}"
@@ -737,37 +739,22 @@ def update_form(form_id: int, body: FormPatch, user: dict = Depends(require_perm
     closes = parse_optional_date(body.closes_at)
     clear_closes = "closes_at" in body.model_fields_set and closes is None
     with pool.connection() as conn:
-        row = conn.execute(
-            sql.SQL(
-                "UPDATE city_forms SET "
-                "title = COALESCE(%s, title), "
-                "form_kind = COALESCE(%s, form_kind), "
-                "description = COALESCE(%s, description), "
-                "fields = COALESCE(%s::jsonb, fields), "
-                "allow_anonymous = COALESCE(%s, allow_anonymous), "
-                "show_poll_results = COALESCE(%s, show_poll_results), "
-                "closes_at = CASE WHEN %s THEN NULL ELSE COALESCE(%s, closes_at) END, "
-                "is_public = COALESCE(%s, is_public), "
-                "sort_order = COALESCE(%s, sort_order), "
-                "forward_emails = COALESCE(%s, forward_emails), "
-                "updated_at = now() "
-                "WHERE id = %s RETURNING {}"
-            ).format(sql.SQL(_FORM_COLS)),
-            (
-                body.title.strip() if body.title is not None else None,
-                body.form_kind,
-                body.description.strip() if body.description is not None else None,
-                json.dumps(fields) if fields is not None else None,
-                body.allow_anonymous,
-                body.show_poll_results,
-                clear_closes,
-                closes,
-                body.is_public,
-                body.sort_order,
-                body.forward_emails.strip() if body.forward_emails is not None else None,
-                form_id,
-            ),
-        ).fetchone()
+        sent = {
+            "title": body.title.strip() if body.title is not None else None,
+            "form_kind": body.form_kind,
+            "description": body.description.strip() if body.description is not None else None,
+            "fields": json.dumps(fields) if fields is not None else None,
+            "allow_anonymous": body.allow_anonymous,
+            "show_poll_results": body.show_poll_results,
+            "closes_at": closes,
+            "is_public": body.is_public,
+            "sort_order": body.sort_order,
+            "forward_emails": body.forward_emails.strip() if body.forward_emails is not None else None,
+        }
+        changes = {name: value for name, value in sent.items() if value is not None}
+        if clear_closes:
+            changes["closes_at"] = None
+        row = form_queries.update_form(conn, {"id": form_id}, changes, _FORM_COLS)
         if not row:
             raise HTTPException(status_code=404, detail="Form not found")
     record_audit(user["username"], "form.update", "city_forms", form_id, f"Updated form #{form_id}")
