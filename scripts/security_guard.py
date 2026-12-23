@@ -946,7 +946,7 @@ _JOB_CHECKS = (
     ("payments/late_fees.py", "run_daily_late_fees_and_delinquency", True, True),
     ("permits/compliance.py", "run_daily_compliance_digest", True, True),
     ("permits/renewals.py", "run_recurring_renewals", True, True),
-    ("notices.py", "run_scheduled_publishing", True, True),
+    ("notices/publishing.py", "run_scheduled_publishing", True, True),
     ("agendas/publishing.py", "run_scheduled_publishing", True, True),
     ("sla.py", "run_sla_escalation_digest", True, True),
     ("backup/offsite.py", "run_scheduled_offsite_backup", True, False),
