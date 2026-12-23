@@ -16,8 +16,8 @@
  */
 
 import React from 'react';
-import { formatSize, formatDateOnly } from '../../core/api.js';
-import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
+import { formatSize, formatDateOnly } from '../../../core/api.js';
+import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 
 /** @type {import('react').CSSProperties} */
 const FILE_LINK_STYLE = { display: 'inline-block', padding: '2px 0', fontSize: '.88rem', overflowWrap: 'anywhere', wordBreak: 'break-word' };

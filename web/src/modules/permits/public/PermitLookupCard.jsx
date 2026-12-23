@@ -16,12 +16,12 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import BusyButton from '../../core/BusyButton.jsx';
-import EmptyState from '../../core/EmptyState.jsx';
-import DataTable from '../../core/DataTable.jsx';
-import StatusBadge from '../../core/StatusBadge.jsx';
-import { publicRequest } from '../../core/publicRequest.js';
-import { onHashChange } from '../../core/router.js';
+import BusyButton from '../../../core/BusyButton.jsx';
+import EmptyState from '../../../core/EmptyState.jsx';
+import DataTable from '../../../core/DataTable.jsx';
+import StatusBadge from '../../../core/StatusBadge.jsx';
+import { publicRequest } from '../../../core/publicRequest.js';
+import { onHashChange } from '../../../core/router.js';
 
 export default function PermitLookupCard() {
   const [q, setQ] = useState('');

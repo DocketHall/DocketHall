@@ -16,10 +16,10 @@
  */
 
 import React from 'react';
-import { formatDateOnly } from '../../core/api.js';
-import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
-import { formatStatusLabel } from '../../core/StatusBadge.jsx';
+import { formatDateOnly } from '../../../core/api.js';
+import BusyButton from '../../../core/BusyButton.jsx';
+import FormError from '../../../core/FormError.jsx';
+import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 
 function FoiaRequestForm({ foia }) {
   const { foiaForm, setFoiaForm, foiaErr, foiaSubmitting, submitFoia } = foia;

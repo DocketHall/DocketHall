@@ -15,7 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export { default as PermitsPublicTab } from './civicRecords/PermitsPublicTab.jsx';
-export { default as CodePublicTab } from './civicRecords/CodePublicTab.jsx';
-export { default as RecordsPublicTab } from './civicRecords/RecordsPublicTab.jsx';
-export { default as TransparencyPublicTab } from './civicRecords/TransparencyPublicTab.jsx';
+import React from 'react';
+import CodeLibraryViewer from './CodeLibraryViewer.jsx';
+
+export default function CodePublicTab({ branding = {}, initialSection = '' }) {
+  return <CodeLibraryViewer branding={branding} standalone={false} initialSection={initialSection} />;
+}

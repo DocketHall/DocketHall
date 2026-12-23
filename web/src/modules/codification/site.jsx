@@ -17,7 +17,7 @@
 
 import React, { lazy } from 'react';
 
-const CodePublicTab = lazy(() => import('../../public/CivicRecordsPublicTabs.jsx').then((m) => ({ default: m.CodePublicTab })));
+const CodePublicTab = lazy(() => import('./CodePublicTab.jsx'));
 
 /** What the shared pages show of this module. See core/siteParts.js. */
 export default {
