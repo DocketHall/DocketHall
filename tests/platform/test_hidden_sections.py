@@ -46,6 +46,7 @@ ALWAYS_OPEN = """
     GET /api/complaints/settings
     POST /api/complaints/{complaint_id}/documents
     POST /api/demo-login
+    POST /api/docs/feedback
     GET /api/docs/public
     GET /api/gallery/public/photos/{photo_id}/image
     GET /api/health

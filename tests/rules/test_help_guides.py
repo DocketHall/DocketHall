@@ -55,7 +55,7 @@ def _ui_text() -> str:
 
 def test_every_guide_file_is_named_for_its_slug_and_has_valid_front_matter():
     files = sorted(docs.BUILTIN_DIR.glob("*.md"))
-    assert sorted(GUIDES) == [path.stem for path in files]
+    assert sorted(GUIDES) == sorted(path.stem for path in files)
     for guide in GUIDES.values():
         assert docs._SLUG_RE.match(guide.slug), guide.slug
         assert guide.title and guide.category and guide.body, guide.slug

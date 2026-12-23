@@ -430,7 +430,7 @@ export default function HelpDocsPage({ me }) {
                 </nav>
               )}
               <HelpMarkdown body={selectedDoc.body} onOpenGuide={openGuide} />
-              <HelpFeedback slug={selectedDoc.slug} />
+              <HelpFeedback key={selectedDoc.slug} slug={selectedDoc.slug} />
             </article>
           ) : (
             <p className="muted" style={{ margin: 0 }}>Select a guide on the left to read.</p>

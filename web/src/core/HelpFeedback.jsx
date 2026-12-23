@@ -15,12 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { sendHelpFeedback } from './helpFeedback.js';
 
+// Give it `key={slug}`, so that each guide asks afresh.
 export default function HelpFeedback({ slug }) {
   const [answered, setAnswered] = useState(false);
-  useEffect(() => setAnswered(false), [slug]);
   const answer = (kind) => { setAnswered(true); sendHelpFeedback(kind, slug); };
   return (
     <div className="help-feedback help-no-print">

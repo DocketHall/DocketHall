@@ -379,6 +379,7 @@ def test_backup_covers_all_persistent_tables_and_columns(admin_client):
     excluded_ephemeral = {
         "core_outbox",  # waiting mail: restoring it would send old messages again
         "sessions",
+        "core_help_feedback",  # anonymous counts, not city records
         "password_reset_tokens",
         "platform_tenants",
         "revoked_platform_tokens",
