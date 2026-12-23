@@ -1,0 +1,327 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Applying for a permit: what is refused, what is saved, what it costs and who is told."""
+
+import json
+
+import pytest
+
+from tests.support.outbox import mail_settings
+from tests.support.payments import make_permit, ok, sql, uid
+from tests.support.permits import make_contractor, sign_up
+
+URL = "/api/permits"
+
+
+def choice(admin, *, use=None, **kind):
+    """A new permit type and use. Returns the fields that choose them."""
+    tag = uid()
+    kind = ok(admin.post(f"{URL}/admin/types", json={"name": f"Type {tag}", **kind}), 201)
+    use = ok(admin.post(f"{URL}/admin/uses", json={"permit_type_id": kind["id"], "name": f"Use {tag}", **(use or {})}), 201)
+    return {"permit_type_id": kind["id"], "permit_use_id": use["id"]}
+
+
+def application(chosen, **over):
+    return {**chosen, "applicant_name": "Alex Applicant", "property_address": "1 Main St", "accepted_terms": True, **over}
+
+
+def permits():
+    return sql("SELECT count(*) FROM permits")[0]
+
+
+def refused(client, body, status, detail):
+    """The application is refused with these words, and nothing is saved."""
+    before = permits()
+    res = client.post(URL, json=body)
+    assert (res.status_code, res.json()["detail"]) == (status, detail)
+    assert permits() == before
+
+
+def rows(query, *params):
+    """Every row of the query, each as a list."""
+    from app.db import pool
+
+    with pool.connection() as conn:
+        return [list(r) for r in conn.execute(query, params).fetchall()]
+
+
+@pytest.fixture()
+def mail(api_client):
+    """Outgoing mail is set up and staff are told of new applications. Returns a function that reads what waits to be sent."""
+    from app.crypto import decrypt_secret
+
+    mail_settings()
+    sql("INSERT INTO core_integrations (provider, enabled, config) VALUES ('email_routing', TRUE, %s::jsonb) "
+        "ON CONFLICT (provider) DO UPDATE SET config = EXCLUDED.config",
+        json.dumps({"permits_submitted": {"extra_emails": "desk@example.com"}}))
+
+    def waiting():
+        """{address: (subject, body)}"""
+        found = rows("SELECT recipient, subject, payload FROM core_outbox WHERE kind = 'email' ORDER BY id")
+        return {to: (subject, json.loads(decrypt_secret(payload))["body"]) for to, subject, payload in found}
+
+    return waiting
+
+
+# ------------------------------------------------------------------ what is refused
+
+
+def test_visitors_must_sign_in(admin_client, anon_client):
+    assert anon_client.post(URL, json=application(choice(admin_client))).status_code == 401
+    assert permits() == 0
+
+
+@pytest.mark.parametrize(("over", "detail"), [
+    ({"accepted_terms": False}, "You must accept the application terms"),
+    ({"applicant_name": "  "}, "Applicant name is required"),
+    ({"accepted_terms": False, "applicant_name": "", "permit_type_id": 999999}, "You must accept the application terms"),
+    ({"permit_type_id": 999999}, "Selected permit type not found"),
+    ({"permit_use_id": 999999}, "Selected permit use not found"),
+    ({"contractor_id": 999999}, "Selected contractor registration not found"),
+    ({"prerequisite_permit_id": 999999}, "Linked permit not found"),
+    ({"related_permit_id": 999999}, "Linked permit not found"),
+])
+def test_an_application_with_a_wrong_or_missing_part_is_refused(admin_client, applicant_client, over, detail):
+    refused(applicant_client, {**application(choice(admin_client)), **over}, 400, detail)
+
+
+@pytest.mark.parametrize(("table", "column", "what"), [("permit_types", "permit_type_id", "type"), ("permit_uses", "permit_use_id", "use")])
+def test_a_retired_type_or_use_is_refused(admin_client, applicant_client, table, column, what):
+    chosen = choice(admin_client)
+    sql(f"UPDATE {table} SET is_active = FALSE WHERE id = %s", chosen[column])
+    for draft in (False, True):
+        refused(applicant_client, application(chosen, save_as_draft=draft), 400, f"Selected permit {what} not found")
+
+
+def test_a_use_of_another_type_is_refused(admin_client, applicant_client):
+    mixed = {**choice(admin_client), "permit_use_id": choice(admin_client)["permit_use_id"]}
+    refused(applicant_client, application(mixed), 400, "Selected permit use not found")
+
+
+@pytest.mark.parametrize("draft", [False, True])
+def test_a_permit_that_comes_with_a_purchase_is_refused(admin_client, applicant_client, monkeypatch, draft):
+    chosen = choice(admin_client)
+    monkeypatch.setattr("app.permits.sold_permits.permit_types_sold_by_modules", lambda conn: {chosen["permit_type_id"]})
+    refused(applicant_client, application(chosen, save_as_draft=draft), 409,
+            "This permit comes with a reservation. Reserve under Reservations & Rentals to get it.")
+
+
+def test_the_fields_a_type_requires_are_checked(admin_client, applicant_client):
+    chosen = choice(admin_client, name="Fence", required_fields=["parcel_id", "owner_name"])
+    refused(applicant_client, application(chosen), 400, "Parcel Number is required for Fence")
+    refused(applicant_client, application(chosen, parcel_id="P-1", owner_name=" "), 400, "Owner Name is required for Fence")
+    ok(applicant_client.post(URL, json=application(chosen, parcel_id="P-1", owner_name="Pat", property_address="")), 201)
+
+
+@pytest.mark.parametrize(("kind", "bad", "good", "problem"), [
+    ("text", [None, "", "  "], "Oak", "is required"),
+    ("yes_no_explain", [None, "yes", {"answer": "yes"}, {"answer": "maybe", "explanation": "x"}],
+     {"answer": "No", "explanation": "None needed"}, "requires a Yes/No selection and explanation"),
+    ("impervious_table", [None, {}, {"Garage": {"existing": " "}}, {"Garage": "200"}],
+     {"Garage": {"proposed": "200"}}, "requires at least one entry"),
+])
+def test_the_questions_a_type_requires_are_checked(admin_client, applicant_client, kind, bad, good, problem):
+    chosen = choice(admin_client, name="Fence", custom_fields=[
+        {"key": "q", "label": "Question", "type": kind, "required": True}, {"key": "extra", "label": "Extra", "type": kind}])
+    for answer in bad:
+        refused(applicant_client, application(chosen, custom_data={"q": answer}), 400, f"'Question' {problem} for Fence")
+    assert ok(applicant_client.post(URL, json=application(chosen, custom_data={"q": good})), 201)["custom_data"] == {"q": good}
+
+
+def test_applicants_cannot_name_another_persons_permit(admin_client, applicant_client, api_app):
+    theirs = make_permit(admin_client, sign_up(api_app))["id"]
+    chosen = choice(admin_client)
+    for field in ("prerequisite_permit_id", "related_permit_id"):
+        for draft in (False, True):
+            refused(applicant_client, application(chosen, save_as_draft=draft, **{field: theirs}), 403,
+                    "Cannot link to another applicant's permit")
+        ok(admin_client.post(URL, json=application(chosen, **{field: theirs})), 201)
+
+
+def test_finished_permits_do_not_count_towards_the_limit_but_drafts_do(admin_client, applicant_client, monkeypatch):
+    monkeypatch.setattr("app.permits.applications._MAX_ACTIVE_PERMITS_PER_USER", 2)
+    chosen = choice(admin_client)
+    old, _ = (ok(applicant_client.post(URL, json=application(chosen, save_as_draft=draft)), 201) for draft in (False, True))
+    for status in ("closed", "withdrawn", "expired", "denied"):
+        refused(applicant_client, application(chosen, save_as_draft=status == "denied"), 429, "Maximum number of active permits reached (2)")
+        sql("UPDATE permits SET status = %s WHERE id = %s", status, old["id"])
+        old = ok(applicant_client.post(URL, json=application(chosen)), 201)
+
+
+def test_the_limit_on_drafts_is_named_first(admin_client, applicant_client, monkeypatch):
+    for name in ("_MAX_DRAFTS_PER_USER", "_MAX_ACTIVE_PERMITS_PER_USER"):
+        monkeypatch.setattr(f"app.permits.applications.{name}", 0)
+    chosen = {"permit_type_id": 999999, "permit_use_id": 999999}
+    refused(applicant_client, application(chosen, save_as_draft=True), 429, "Maximum number of draft permits reached (0)")
+    refused(applicant_client, application(chosen), 429, "Maximum number of active permits reached (0)")
+
+
+# ------------------------------------------------------------------ what is saved
+
+
+def test_an_application_is_saved_as_typed_without_spaces_around_it(admin_client, applicant_client):
+    typed = {
+        "applicant_name": "Alex", "applicant_email": "alex@example.com", "applicant_phone": "555-0100", "property_address": "1 Main St",
+        "building_name": "Annex", "suite_name": "2", "parcel_id": "P-1", "owner_name": "Pat", "contractor_name": "Acme",
+        "contractor_license": "L-1", "project_description": "A deck", "estimated_value": "5000", "project_name": "Yard",
+    }
+    chosen = choice(admin_client, kind="annual_license")
+    made = ok(applicant_client.post(URL, json=application(chosen, **{k: f"  {v} " for k, v in typed.items()}, custom_data={" ": 1, "a": [2]})), 201)
+    assert {k: made[k] for k in typed} == typed
+    year, number = made["permit_number"].removeprefix("PRM-").split("-")
+    assert len(year) == 4 and int(number) == made["id"]
+    assert (made["status"], made["permit_kind"], made["custom_data"]) == ("submitted", "annual_license", {"a": [2]})
+    me = applicant_client.get("/api/me").json()["username"]
+    assert sql("SELECT applicant_username, accepted_terms, applicant_email_set_by FROM permits WHERE id = %s", made["id"]) == (me, True, "")
+    assert rows("SELECT action, actor_username, note FROM permit_activity_log WHERE permit_id = %s", made["id"]) == [
+        ["Submitted", me, f"{made['permit_type_name']} — {made['permit_use_name']}"]]
+
+
+@pytest.mark.parametrize(("typed", "set_by"), [("pat@example.com", "admin"), ("", "")])
+def test_an_address_staff_enter_is_marked_as_theirs(admin_client, typed, set_by):
+    made = ok(admin_client.post(URL, json=application(choice(admin_client), applicant_email=typed)), 201)
+    assert sql("SELECT applicant_email_set_by FROM permits WHERE id = %s", made["id"]) == (set_by,)
+
+
+def test_a_draft_may_be_incomplete_and_starts_nothing(admin_client, applicant_client, mail):
+    chosen = choice(admin_client, required_fields=["parcel_id"], pricing_mode="fixed_instant", base_fee_cents=5000,
+                    custom_fields=[{"key": "q", "label": "Q", "required": True}])
+    made = ok(applicant_client.post(URL, json={**chosen, "save_as_draft": True, "custom_data": {"other": "kept"}}), 201)
+    assert (made["status"], made["custom_data"]) == ("draft", {"other": "kept"})
+    assert rows("SELECT action FROM permit_activity_log WHERE permit_id = %s", made["id"]) == [["Draft Saved"]]
+    for table in ("permit_workflow_steps", "permit_fee_entries"):
+        assert sql(f"SELECT count(*) FROM {table}") == (0,)
+    assert mail() == {}
+
+
+def test_a_registered_contractor_supplies_the_name_and_license(admin_client, applicant_client):
+    contractor = make_contractor(admin_client, license_number="LIC-7", business_name="Acme")
+    chosen = choice(admin_client)
+    for named in ({"contractor_id": contractor["id"], "contractor_name": "Other"}, {"contractor_license": "lic-7"}):
+        made = ok(applicant_client.post(URL, json=application(chosen, **named)), 201)
+        assert (made["contractor_id"], made["contractor_name"], made["contractor_license"]) == (contractor["id"], "Acme", "LIC-7")
+
+
+@pytest.mark.parametrize("expires", ["2020-01-01", "2099-01-01"])
+def test_an_expired_contractor_is_noted_for_reviewers(admin_client, applicant_client, expires):
+    contractor = make_contractor(admin_client, license_expires_at=expires)
+    made = ok(applicant_client.post(URL, json=application(choice(admin_client), contractor_id=contractor["id"])), 201)
+    noted = rows("SELECT note FROM permit_activity_log WHERE permit_id = %s AND action = 'Contractor Compliance Warning'", made["id"])
+    assert noted == ([["License expired on 2020-01-01"]] if expires == "2020-01-01" else [])
+
+
+def test_linked_permits_are_joined_and_give_the_project_its_name(admin_client, applicant_client):
+    first, second = (make_permit(admin_client, applicant_client, project_name=name)["id"] for name in ("Yard", "Garage"))
+    chosen = choice(admin_client)
+
+    def links(**over):
+        made = ok(applicant_client.post(URL, json=application(chosen, **over)), 201)
+        return made["project_name"], rows(
+            "SELECT source_permit_id, link_type FROM permit_links WHERE target_permit_id = %s ORDER BY id", made["id"])
+
+    both = {"prerequisite_permit_id": first, "related_permit_id": second}
+    assert links(**both) == ("Yard", [[first, "enables"], [second, "related"]])
+    assert links(**both, project_name="Deck") == ("Deck", [[first, "enables"], [second, "related"]])
+    assert links(prerequisite_permit_id=first, related_permit_id=first) == ("Yard", [[first, "enables"]])
+    assert links(related_permit_id=second) == ("Garage", [[second, "related"]])
+    assert links() == ("", [])
+
+
+# ------------------------------------------------------------------ what it costs
+
+
+@pytest.mark.parametrize(("kind", "use", "entries", "fee"), [
+    ({"pricing_mode": "fixed_instant", "base_fee_cents": 5000, "state_surcharge_cents": 125}, {},
+     [["base_permit", 5000], ["state_surcharge", 125]], "$51.25"),
+    ({"pricing_mode": "base_plus_review", "base_fee_cents": 5000}, {"fee_amount": "$9.00"}, [["base_permit", 5000]], "$50.00"),
+    ({"pricing_mode": "fixed_instant", "base_fee_cents": 5000}, {"upfront_fee_cents": 700}, [["base_permit", 700]], "$7.00"),
+    ({"pricing_mode": "quote_required", "base_fee_cents": 5000}, {"upfront_fee_cents": 700}, [["base_permit", 700]], "$7.00"),
+    ({"pricing_mode": "fixed_instant", "base_fee_cents": 5000, "state_surcharge_cents": 125}, {"upfront_fee_cents": 0}, [], "$0.00"),
+    ({"pricing_mode": "quote_required", "base_fee_cents": 5000}, {"fee_amount": "$80.00"}, [], "$80.00"),
+    ({"pricing_mode": "fixed_instant"}, {"fee_amount": "$150 + $100/hr"}, [], ""),
+])
+def test_what_an_application_costs(admin_client, applicant_client, kind, use, entries, fee):
+    made = ok(applicant_client.post(URL, json=application(choice(admin_client, use=use, **kind))), 201)
+    assert rows("SELECT category, amount_cents FROM permit_fee_entries WHERE permit_id = %s AND status = 'unpaid' ORDER BY id", made["id"]) == entries
+    assert (made["fee_amount"], made["payment_status"]) == (fee, "unpaid")
+
+
+def test_escrow_is_asked_for_when_applying(admin_client, applicant_client):
+    made = ok(applicant_client.post(URL, json=application(choice(admin_client, use={"escrow_cents": 90000}))), 201)
+    assert sql("SELECT escrow_required_cents FROM permits WHERE id = %s", made["id"]) == (90000,)
+    assert made["fee_summary"]["escrow_due_cents"] == 90000
+
+
+# ------------------------------------------------------------------ who is told
+
+
+def test_the_applicant_staff_and_first_reviewer_are_told(admin_client, api_app, mail):
+    reviewer = sign_up(api_app, "admin_staff", title="Planner").user
+    applicant = sign_up(api_app)
+    chosen = choice(admin_client, use={"upfront_fee_cents": 700, "escrow_cents": 90000, "requires_plans": True},
+                    workflow_template=[{"step_name": "Check", "department": "", "assigned_to": reviewer["username"]}])
+    sql("DELETE FROM core_outbox")  # the mail about the new accounts
+    made = ok(applicant.post(URL, json=application(chosen, applicant_email="typed@example.com")), 201)
+    sent = mail()
+    number, what = made["permit_number"], f"{made['permit_type_name']} — {made['permit_use_name']}"
+    assert list(sent) == [reviewer["email"], "desk@example.com", applicant.user["email"]]
+    subject, body = sent[reviewer["email"]]
+    assert subject == f"[DocketHall] Permit {number} — Review Requested"
+    assert f"New permit {number} (1 Main St) was assigned to you (Planner) for review." in body
+    subject, body = sent["desk@example.com"]
+    assert subject == f"[DocketHall] New Permit Application {number}"
+    assert f"Permit {number} ({what}) was submitted by {applicant.user['username']} for 1 Main St." in body
+    subject, body = sent[applicant.user["email"]]
+    assert subject == f"[DocketHall] Permit Application Received: {number}"
+    assert f"Your permit application {number} ({what}) for 1 Main St has been received and is now in 'submitted' status." in body
+    for part in ("Fee Amount: $7.00", "escrow deposit of $900.00", "Still needed: Design Plans."):
+        assert part in body
+    assert "create a DocketHall account" not in body
+
+
+def test_an_unproven_address_gets_no_mail(admin_client, applicant_client, mail):
+    ok(applicant_client.post(URL, json=application(choice(admin_client), applicant_email="victim@example.com")), 201)
+    assert list(mail()) == ["desk@example.com"]
+
+
+def test_a_person_at_the_counter_is_told_how_to_follow_the_permit(admin_client, mail):
+    ok(admin_client.post(URL, json=application(choice(admin_client), applicant_email="pat@example.com")), 201)
+    _, body = mail()["pat@example.com"]
+    assert "create a DocketHall account with this email address and verify it." in body
+    assert "Fee Amount" not in body and "Still needed" not in body
+
+
+@pytest.mark.parametrize("cards", [False, True])
+def test_the_payment_page_is_named_unless_cards_are_taken_here(admin_client, mail, cards):
+    settings = ok(admin_client.get(f"{URL}/admin/catalog"))["settings"]
+    ok(admin_client.put(f"{URL}/admin/settings", json={**settings, "payment_url": "https://pay.example.com/city"}))
+    if cards:
+        sql("INSERT INTO core_integrations (provider, enabled) VALUES ('stripe', TRUE) ON CONFLICT (provider) DO UPDATE SET enabled = TRUE")
+    ok(admin_client.post(URL, json=application(choice(admin_client, use={"fee_amount": "$80.00"}), applicant_email="pat@example.com")), 201)
+    _, body = mail()["pat@example.com"]
+    assert "Fee Amount: $80.00" in body
+    assert ("Pay online: https://pay.example.com/city" in body) is not cards
+
+
+def test_nothing_is_saved_if_the_mail_cannot_be(admin_client, applicant_client, mail, monkeypatch):
+    def cannot_save(*_, **__):
+        raise RuntimeError("cannot save the message")
+
+    monkeypatch.setattr("app.webhooks.dispatch_webhook_event", cannot_save)  # after the mail to staff
+    chosen = choice(admin_client)
+    with pytest.raises(RuntimeError):
+        applicant_client.post(URL, json=application(chosen))
+    assert permits() == 0 and mail() == {}
