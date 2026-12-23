@@ -97,7 +97,7 @@ def _validate_optional_http_url(url: str, field_label: str) -> str:
 
 
 def _general_preferences(conn: Conn) -> dict:
-    row = conn.execute("SELECT city_timezone FROM agenda_preferences WHERE id = 1").fetchone()
+    row = conn.execute("SELECT city_timezone FROM site_settings WHERE id = 1").fetchone()
     return {
         **load_site_settings(conn),
         "city_timezone": (row["city_timezone"] if row else "") or "",
@@ -197,19 +197,19 @@ def update_home_text(
     count_val = int(home_blog_count) if home_blog_count is not None else None
     with pool.connection() as conn:
         conn.execute(
-            "INSERT INTO agenda_preferences "
+            "INSERT INTO site_settings "
             "(id, home_heading, home_intro_body, home_blog_enabled, home_blog_count, "
             " home_blog_style, home_blog_position, home_blog_heading, updated_at) "
             "VALUES (1, COALESCE(%s, ''), COALESCE(%s, ''), COALESCE(%s, TRUE), COALESCE(%s, 3), "
             "        COALESCE(%s, 'cards'), COALESCE(%s, 'below_services'), COALESCE(%s, ''), now()) "
             "ON CONFLICT (id) DO UPDATE SET "
-            "home_heading = COALESCE(%s, agenda_preferences.home_heading), "
-            "home_intro_body = COALESCE(%s, agenda_preferences.home_intro_body), "
-            "home_blog_enabled = COALESCE(%s, agenda_preferences.home_blog_enabled), "
-            "home_blog_count = COALESCE(%s, agenda_preferences.home_blog_count), "
-            "home_blog_style = COALESCE(%s, agenda_preferences.home_blog_style), "
-            "home_blog_position = COALESCE(%s, agenda_preferences.home_blog_position), "
-            "home_blog_heading = COALESCE(%s, agenda_preferences.home_blog_heading), "
+            "home_heading = COALESCE(%s, site_settings.home_heading), "
+            "home_intro_body = COALESCE(%s, site_settings.home_intro_body), "
+            "home_blog_enabled = COALESCE(%s, site_settings.home_blog_enabled), "
+            "home_blog_count = COALESCE(%s, site_settings.home_blog_count), "
+            "home_blog_style = COALESCE(%s, site_settings.home_blog_style), "
+            "home_blog_position = COALESCE(%s, site_settings.home_blog_position), "
+            "home_blog_heading = COALESCE(%s, site_settings.home_blog_heading), "
             "updated_at = now()",
             (
                 clean_heading,

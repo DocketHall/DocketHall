@@ -39,7 +39,7 @@ def is_valid_timezone(name: str) -> bool:
 
 def city_timezone(conn: Conn | Cursor | None = None) -> ZoneInfo:
     """Time zone from General Preferences, then CITY_TIMEZONE, then DEFAULT_TIMEZONE."""
-    query = "SELECT city_timezone FROM agenda_preferences WHERE id = 1"
+    query = "SELECT city_timezone FROM site_settings WHERE id = 1"
     if conn is not None:
         row = conn.execute(query).fetchone()
     else:
@@ -77,7 +77,7 @@ def city_date_text(value: str | None, zone: ZoneInfo) -> str:
 # The city's time zone and date as SQL expressions, for queries that compare many rows. They hold no
 # user input: the environment value is a checked IANA name, and the saved one is read inside the query.
 CITY_TIMEZONE_SQL = (
-    "COALESCE((SELECT NULLIF(city_timezone, '') FROM agenda_preferences WHERE id = 1), "
+    "COALESCE((SELECT NULLIF(city_timezone, '') FROM site_settings WHERE id = 1), "
     f"'{_default_timezone()}')"
 )
 CITY_TODAY_SQL = f"(now() AT TIME ZONE {CITY_TIMEZONE_SQL})::date"

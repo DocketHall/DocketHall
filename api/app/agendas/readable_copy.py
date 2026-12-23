@@ -95,7 +95,7 @@ def _render_agenda_md(agenda: dict, items: list[dict], docs_by_item: dict[int, l
 
 
 def _write(tables: dict[str, list[dict]]) -> dict[str, str | bytes]:
-    """A page for each agenda, spreadsheets of to-dos and council submissions, and the templates."""
+    """A page for each agenda, spreadsheets of to-dos and council submissions, the settings and the templates."""
     files: dict[str, str | bytes] = {}
     items_by_agenda: dict[int, list[dict]] = {}
     backlog_items: list[dict] = []
@@ -160,6 +160,7 @@ def _write(tables: dict[str, list[dict]]) -> dict[str, str | bytes]:
             for s in tables["council_submissions"]
         ],
     )
+    files["agenda_preferences.json"] = json.dumps(tables["agenda_preferences"], indent=2)
     files["templates.json"] = json.dumps(tables["agenda_templates"], indent=2)
     return files
 
@@ -167,6 +168,7 @@ def _write(tables: dict[str, list[dict]]) -> dict[str, str | bytes]:
 READABLE_COPY = ReadableCopy(
     tables=(
         "agendas", "agenda_items", "agenda_documents", "agenda_status_log", "council_submissions", "agenda_templates",
+        "agenda_preferences",
     ),
     write=_write,
 )

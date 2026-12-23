@@ -40,8 +40,8 @@ def test_a_deadline_is_still_today_at_11pm_in_the_city(admin_client, applicant_c
         def today(cls):
             return late_evening.date()  # a UTC server is already on the 22nd
 
-    sql("INSERT INTO agenda_preferences (id) VALUES (1) ON CONFLICT (id) DO NOTHING RETURNING id")
-    sql("UPDATE agenda_preferences SET city_timezone = 'America/Chicago' WHERE id = 1 RETURNING id")
+    sql("INSERT INTO site_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING RETURNING id")
+    sql("UPDATE site_settings SET city_timezone = 'America/Chicago' WHERE id = 1 RETURNING id")
     permit = make_permit(admin_client, applicant_client)
     complete = (deadline - dt.timedelta(days=60)).isoformat()  # the 60-day decision clock ends on the deadline
     sql("UPDATE permits SET planning_data = %s::jsonb WHERE id = %s RETURNING id",

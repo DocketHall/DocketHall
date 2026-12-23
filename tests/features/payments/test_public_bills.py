@@ -41,7 +41,7 @@ def test_only_utility_bills_and_citations_are_public(admin_client, anon_client, 
 @pytest.mark.parametrize(("hidden", "bill_type"), [("utilities", "utility"), ("citations", "citation")])
 def test_bills_of_a_hidden_service_are_not_public(admin_client, anon_client, hidden, bill_type):
     bill = make_bill(admin_client, bill_type=bill_type)
-    sql("UPDATE agenda_preferences SET home_hidden_cards = to_jsonb(ARRAY[%s]) WHERE id = 1", hidden)
+    sql("UPDATE site_settings SET home_hidden_cards = to_jsonb(ARRAY[%s]) WHERE id = 1", hidden)
     assert lookup(anon_client, bill) == []
     assert receipt(anon_client, bill).status_code == 404
 

@@ -38,11 +38,11 @@ router = APIRouter()
 # The city's own pictures, and what the accessibility tools keep. Each module lists its own files.
 _KEY_REF_SPECS: list[tuple[str, str]] = [
     (
-        "SELECT city_logo_key AS key, 'city logo' AS label FROM agenda_preferences WHERE city_logo_key <> ''",
+        "SELECT city_logo_key AS key, 'city logo' AS label FROM site_settings WHERE city_logo_key <> ''",
         "Site branding: {label}",
     ),
     (
-        "SELECT hero_image_key AS key, 'hero image' AS label FROM agenda_preferences WHERE hero_image_key <> ''",
+        "SELECT hero_image_key AS key, 'hero image' AS label FROM site_settings WHERE hero_image_key <> ''",
         "Site branding: {label}",
     ),
     (

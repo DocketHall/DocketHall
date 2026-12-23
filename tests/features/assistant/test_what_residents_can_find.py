@@ -70,7 +70,7 @@ def test_the_portal_search_follows_publishing_and_hidden_sections(dated_content,
     dated = key in ("notices", "blog_posts")
     assert names(PUBLIC) == ({"live"} if dated else {"shown"})
     assert names(ADMIN) > names(PUBLIC)
-    sql("UPDATE agenda_preferences SET home_hidden_cards = %s::jsonb WHERE id = 1", f'["{card}"]')
+    sql("UPDATE site_settings SET home_hidden_cards = %s::jsonb WHERE id = 1", f'["{card}"]')
     assert names(PUBLIC) == set()
 
 

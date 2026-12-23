@@ -282,6 +282,49 @@ CREATE TABLE IF NOT EXISTS permit_ai_reviews (
 CREATE INDEX IF NOT EXISTS permit_ai_reviews_permit_idx ON permit_ai_reviews (permit_id, id DESC);
 """,
     ),
+    Migration(
+        version="0014",
+        name="site_settings_leave_agenda_preferences",
+        # site_settings/schema.py has copied them by now.
+        up="""
+DO $$ BEGIN IF to_regclass('agenda_preferences') IS NOT NULL THEN
+    ALTER TABLE agenda_preferences DROP COLUMN city_title;
+    ALTER TABLE agenda_preferences DROP COLUMN city_name;
+    ALTER TABLE agenda_preferences DROP COLUMN city_timezone;
+    ALTER TABLE agenda_preferences DROP COLUMN city_logo_key;
+    ALTER TABLE agenda_preferences DROP COLUMN hero_image_key;
+    ALTER TABLE agenda_preferences DROP COLUMN backup_reminder_days;
+    ALTER TABLE agenda_preferences DROP COLUMN last_backup_at;
+    ALTER TABLE agenda_preferences DROP COLUMN alert_enabled;
+    ALTER TABLE agenda_preferences DROP COLUMN alert_level;
+    ALTER TABLE agenda_preferences DROP COLUMN alert_title;
+    ALTER TABLE agenda_preferences DROP COLUMN alert_message;
+    ALTER TABLE agenda_preferences DROP COLUMN alert_link_url;
+    ALTER TABLE agenda_preferences DROP COLUMN alert_link_label;
+    ALTER TABLE agenda_preferences DROP COLUMN footer_text;
+    ALTER TABLE agenda_preferences DROP COLUMN footer_important_numbers;
+    ALTER TABLE agenda_preferences DROP COLUMN city_website_url;
+    ALTER TABLE agenda_preferences DROP COLUMN city_website_label;
+    ALTER TABLE agenda_preferences DROP COLUMN directory_url;
+    ALTER TABLE agenda_preferences DROP COLUMN directory_label;
+    ALTER TABLE agenda_preferences DROP COLUMN theme_primary;
+    ALTER TABLE agenda_preferences DROP COLUMN theme_secondary;
+    ALTER TABLE agenda_preferences DROP COLUMN theme_tint;
+    ALTER TABLE agenda_preferences DROP COLUMN theme_bg;
+    ALTER TABLE agenda_preferences DROP COLUMN theme_surface;
+    ALTER TABLE agenda_preferences DROP COLUMN theme_header_bg;
+    ALTER TABLE agenda_preferences DROP COLUMN theme_footer_bg;
+    ALTER TABLE agenda_preferences DROP COLUMN home_heading;
+    ALTER TABLE agenda_preferences DROP COLUMN home_intro_body;
+    ALTER TABLE agenda_preferences DROP COLUMN home_blog_enabled;
+    ALTER TABLE agenda_preferences DROP COLUMN home_blog_count;
+    ALTER TABLE agenda_preferences DROP COLUMN home_blog_style;
+    ALTER TABLE agenda_preferences DROP COLUMN home_blog_position;
+    ALTER TABLE agenda_preferences DROP COLUMN home_blog_heading;
+    ALTER TABLE agenda_preferences DROP COLUMN home_hidden_cards;
+END IF; END $$;
+""",
+    ),
 )
 
 

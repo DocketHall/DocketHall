@@ -40,6 +40,7 @@ from .db import advisory_lock, open_pool
 from .env import settings as env_settings
 from .locks import AdvisoryLock
 from .modules import register_builtin_modules
+from .site_settings import schema as site_settings_schema
 from .site_settings.queries import set_first_city_title
 from .pdf_accessibility import companions as pdf_companions
 
@@ -49,6 +50,7 @@ register_builtin_modules()
 
 def bootstrap_tenant_schema(slug: str, schema: str) -> None:
     with tenancy.tenant_context(slug, schema):
+        site_settings_schema.bootstrap()
         auth_schema.bootstrap()
         audit.bootstrap()
         job_runs.bootstrap()

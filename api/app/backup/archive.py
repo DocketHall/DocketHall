@@ -117,7 +117,7 @@ def _strip_secret_config_keys(obj):
 # Core table definitions in foreign-key dependency order.
 # (table_name, columns, jsonb_columns, has_serial_id)
 # Added after archives already existed, so a restore accepts an archive without them.
-_OPTIONAL_CORE_TABLES = {"core_job_runs", "core_help_guides"}
+_OPTIONAL_CORE_TABLES = {"core_job_runs", "core_help_guides", "site_settings"}
 
 # agenda_packet_queue is left out: a packet that is missing is made when somebody opens it.
 # core_outbox is deliberately left out: its rows are waiting messages (bodies may hold one-time links)
@@ -128,6 +128,20 @@ _CORE_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         ["id", "username", "email", "first_name", "last_name", "title", "password_hash", "role", "permissions", "is_active", "is_default_password", "created_at", "last_login_at", "sso_subject", "email_verified", "totp_secret", "totp_enabled", "totp_last_step"],
         {"permissions"},
         True,
+    ),
+    (
+        "site_settings",
+        [
+            "id", "city_title", "city_name", "city_timezone", "city_logo_key", "hero_image_key",
+            "backup_reminder_days", "last_backup_at", "alert_enabled", "alert_level", "alert_title",
+            "alert_message", "alert_link_url", "alert_link_label", "footer_text", "footer_important_numbers",
+            "city_website_url", "city_website_label", "directory_url", "directory_label", "theme_primary",
+            "theme_secondary", "theme_tint", "theme_bg", "theme_surface", "theme_header_bg", "theme_footer_bg",
+            "home_heading", "home_intro_body", "home_blog_enabled", "home_blog_count", "home_blog_style",
+            "home_blog_position", "home_blog_heading", "home_hidden_cards", "updated_at",
+        ],
+        {"home_hidden_cards"},
+        False,
     ),
     (
         "core_modules",
@@ -411,7 +425,7 @@ _SLUG_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 # Columns that hold the key of a stored file, in tables no module owns.
 _OBJECT_KEY_COLUMNS: dict[str, tuple[str, ...]] = {
-    "agenda_preferences": ("city_logo_key", "hero_image_key"),
+    "site_settings": ("city_logo_key", "hero_image_key"),
     "accessible_html_companions": ("source_object_key",),
     "pdf_original_versions": ("object_key",),
 }
@@ -481,7 +495,7 @@ def _write_table_json(
 
 def _write_tables(zf: zipfile.ZipFile, include_users: bool) -> dict:
     """Write every table as JSON, and gather what the rest of the export needs from them."""
-    readable = {"agenda_preferences", *(t for copy in _readable_copies() for t in copy.tables)}
+    readable = {"site_settings", *(t for copy in _readable_copies() for t in copy.tables)}
     out: dict = {
         "row_counts": {},
         "table_checksums": {},
@@ -612,7 +626,7 @@ def build_backup_zip(include_users: bool, exported_by: str) -> str:
             for copy in _readable_copies():
                 for name, content in copy.write({t: tables["readable"][t] for t in copy.tables}).items():
                     zf.writestr(f"human/{name}", content)
-            zf.writestr("human/preferences.json", json.dumps(tables["readable"]["agenda_preferences"], indent=2))
+            zf.writestr("human/preferences.json", json.dumps(tables["readable"]["site_settings"], indent=2))
             # 3. Binary files from object storage (documents + logo)
             file_checksums, warnings = _write_stored_files(zf, tables["object_keys"])
             # 4. Manifest & README
@@ -872,6 +886,15 @@ def _convert_text_money(tname: str, rows: list[dict]) -> None:
                 ) from None
 
 
+def _separate_site_settings(table_rows: dict[str, list[dict]]) -> None:
+    """Archives made before the site settings had their own table hold them with the agenda settings."""
+    if "site_settings" not in table_rows:
+        columns = next(cols for table, cols, _, _ in _CORE_TABLES if table == "site_settings")
+        table_rows["site_settings"] = [
+            {c: row[c] for c in columns if c in row} for row in table_rows.get("agenda_preferences", [])
+        ]
+
+
 def _read_archived_tables(
     zf: zipfile.ZipFile, manifest: dict, names: set[str], export_tables: list, has_users: bool, actual_decompressed: int
 ) -> dict[str, list[dict]]:
@@ -902,6 +925,7 @@ def _read_archived_tables(
             raise HTTPException(status_code=400, detail=f"Invalid table payload structure in {path}")
         _convert_text_money(tname, parsed_rows)
         table_rows[tname] = parsed_rows
+    _separate_site_settings(table_rows)
     return table_rows
 
 

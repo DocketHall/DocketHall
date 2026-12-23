@@ -37,7 +37,7 @@ from .schema import (
     _ZIP_EXTS,
 )
 from ..rows import Conn, returned_row
-from ..site_settings.queries import load_site_settings
+from ..site_settings.queries import load_city_name, load_site_settings
 
 
 def _is_agenda_staff(user: dict) -> bool:
@@ -480,13 +480,13 @@ def validate_media(media_url: str | None, media_type: str | None) -> tuple[str |
 
 def load_preferences(conn: Conn) -> dict:
     """The agenda settings together with the site settings that agendas print, such as the logo."""
-    return {**load_site_settings(conn), **_load_agenda_settings(conn)}
+    return {**load_site_settings(conn), "city_name": load_city_name(conn), **_load_agenda_settings(conn)}
 
 
 def _load_agenda_settings(conn: Conn) -> dict:
     row = conn.execute(
         "SELECT include_item_cover_sheets, include_page_numbers, "
-        "       city_name, meeting_location, meeting_time, other_notes, "
+        "       meeting_location, meeting_time, other_notes, "
         "       footer_disclosures, bodies, sections, categories, posting_notice_hours "
         "FROM agenda_preferences WHERE id = 1"
     ).fetchone()
@@ -494,7 +494,6 @@ def _load_agenda_settings(conn: Conn) -> dict:
         return {
             "include_item_cover_sheets": True,
             "include_page_numbers": True,
-            "city_name": "",
             "meeting_location": "",
             "meeting_time": "",
             "other_notes": "",
@@ -515,7 +514,6 @@ def _load_agenda_settings(conn: Conn) -> dict:
     return {
         "include_item_cover_sheets": bool(row["include_item_cover_sheets"]),
         "include_page_numbers": bool(row["include_page_numbers"]),
-        "city_name": row["city_name"],
         "meeting_location": row["meeting_location"],
         "meeting_time": row["meeting_time"],
         "other_notes": row["other_notes"],

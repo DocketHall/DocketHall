@@ -146,8 +146,8 @@ def test_post_stays_up_through_its_last_day_in_the_city(admin_client, anon_clien
 
     cat = admin_client.post("/api/blog/categories", json={"name": f"City day {uuid.uuid4().hex[:6]}"}).json()
     with pool.connection() as conn:
-        conn.execute("INSERT INTO agenda_preferences (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
-        conn.execute("UPDATE agenda_preferences SET city_timezone = 'Pacific/Pago_Pago' WHERE id = 1")
+        conn.execute("INSERT INTO site_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+        conn.execute("UPDATE site_settings SET city_timezone = 'Pacific/Pago_Pago' WHERE id = 1")
         today = conn.execute("SELECT (now() AT TIME ZONE 'Pacific/Pago_Pago')::date").fetchone()[0]
     try:
         for last_day, status in ((today, 200), (today - dt.timedelta(days=1), 404)):
@@ -163,7 +163,7 @@ def test_post_stays_up_through_its_last_day_in_the_city(admin_client, anon_clien
             assert (post["id"] in listed) is (status == 200)
     finally:
         with pool.connection() as conn:
-            conn.execute("UPDATE agenda_preferences SET city_timezone = '' WHERE id = 1")
+            conn.execute("UPDATE site_settings SET city_timezone = '' WHERE id = 1")
 
 
 class BlogTests(unittest.TestCase):

@@ -145,7 +145,7 @@ def test_residents_get_only_the_public_read_tools():
 
 @pytest.mark.parametrize("tool,card", [(t, c) for t, c in PUBLIC_TOOLS.items() if c])
 def test_residents_cannot_reach_a_section_hidden_on_the_portal(tool, card):
-    sql("UPDATE agenda_preferences SET home_hidden_cards = %s::jsonb WHERE id = 1", f'["{card}"]')
+    sql("UPDATE site_settings SET home_hidden_cards = %s::jsonb WHERE id = 1", f'["{card}"]')
     assert f"'{card}' section is currently hidden" in refused(tool, PUBLIC)
     assert ai_assistant.check_tool_access(tool, ADMIN) is None
 

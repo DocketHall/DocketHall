@@ -19,7 +19,7 @@ from __future__ import annotations
 from psycopg.types.json import Jsonb
 
 from ..offers import AgendaBacklog, BacklogItem
-from ..writes import NOW, insert_row, update_row
+from ..writes import NOW, insert_row, update_row, upsert_row
 from ..rows import Conn, Row, returned_row
 from .helpers import AGENDA_IS_FINALIZED
 
@@ -28,6 +28,12 @@ _ANY_AGENDA = object()
 
 def _item_where(item_id: int, agenda_id) -> dict:
     return {"id": item_id} if agenda_id is _ANY_AGENDA else {"id": item_id, "agenda_id": agenda_id}
+
+
+def save_agenda_settings(conn: Conn, changes: dict) -> None:
+    """Write only the named columns. Keys come from the request models, never from raw input."""
+    if changes:
+        upsert_row(conn, "agenda_preferences", "id", {"id": 1, **changes, "updated_at": NOW})
 
 
 def insert_agenda(conn: Conn, values: dict, returning: str = "id") -> Row:
