@@ -75,7 +75,7 @@ A module can also add to these shared screens and jobs, each through a field of 
 | A choice of who is emailed about an event | `alert_groups`; name the events `<group>_<event>` |
 | Events for outbound webhooks | `webhook_events` |
 | Messages that are not sent once the module is off | `own_events` |
-| Work once a day or every minute | `daily_jobs`, `minute_jobs` |
+| Work once a day or every minute, or that waits in a queue | `daily_jobs`, `minute_jobs`, `queue_jobs`; see [Background work](#background-work) |
 | Files in storage | `stored_files`; `embedded_files` and `embedded_folders` for files named only in text; `storage_folders` |
 | Copies for people to read in a backup | `readable_copy` |
 | Old records a city can have deleted | `retention`, with a setting in the backup policy |
@@ -142,15 +142,17 @@ The API process does it, unless a worker is running (`python -m app.worker`, the
 
 | Work | How often | Where |
 | --- | --- | --- |
-| Publish scheduled notices, agendas and blog posts | Every minute | `background.py` |
-| Daily jobs: digests, late fees, renewals, off-site backup, retention | Checked every 10 minutes; each runs at most once a day per city | `background.py`, `job_runs.py` |
-| Make the PDFs of published agendas, one at a time, with retries | Checked every 10 seconds | `agendas/packet_queue.py` |
+| Modules' `minute_jobs`: publish scheduled notices, agendas and blog posts | Every minute | `background.py` |
+| Daily jobs, in this order: overdue digest, late fees, modules' `daily_jobs` (compliance digest, renewals), off-site backup, retention | Checked every 10 minutes; each runs at most once a day per city | `background.py`, `job_runs.py` |
+| Modules' `queue_jobs`: make the PDFs of published agendas, one at a time, with retries | Checked every 10 seconds | `background.py`, `agendas/packet_queue.py` |
 | Send saved email, text and webhook messages | Continuously | `outbox.py` |
 | Log basic numbers | Every five minutes | `metrics.py` |
 
-The first two take a database lock, so only one process runs them at a time. A worker records a heartbeat in `core_job_runs`, and the API leaves its work alone while that is fresh; if the worker stops, the API takes the work back after about 90 seconds (scheduled jobs at their next check).
+`background.py` runs the shared jobs itself and asks each module for the rest, so it names none. A module's jobs run only in cities that have it on. A daily run is recorded in `core_job_runs` as `<module>.<job>`, or under its name in `daily_job_labels`, also while the module is off, so switching a module on can take up to a day to start its daily jobs.
 
-PDFs that a request asks for (accessibility checks and fixes, rendering on first download) are still made on the API's side; a long one is typeset in a process of its own. Scheduled publishing, daily jobs and the packet queue are off under test, and `DAILY_DIGEST_ENABLED` turns all three on or off. With them off, a packet is made when somebody first opens it. Daily jobs are skipped in demo mode. `OUTBOX_DISPATCH_ENABLED` controls sending.
+The first two take a database lock, so only one process runs them at a time. Queue jobs do not, so each piece of work must be claimed before it is started. A worker records a heartbeat in `core_job_runs`, and the API leaves its work alone while that is fresh; if the worker stops, the API takes the work back after about 90 seconds (scheduled jobs at their next check).
+
+PDFs that a request asks for (accessibility checks and fixes, rendering on first download) are still made on the API's side; a long one is typeset in a process of its own. Daily, minute and queue jobs are off under test, and `DAILY_DIGEST_ENABLED` turns all three on or off. With them off, a packet is made when somebody first opens it. Daily and minute jobs are skipped in demo mode; queue jobs are not. `OUTBOX_DISPATCH_ENABLED` controls sending.
 
 To send a message, add it to the outbox on the same connection as the change that causes it, so both are saved or neither is.
 
