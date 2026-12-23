@@ -58,6 +58,14 @@ def test_storage_dir():
         yield Path(tmpdir)
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _modules(test_storage_dir):
+    """The app's modules, also for tests that never start it: shared code asks them what they supply."""
+    from app.modules import register_builtin_modules
+
+    register_builtin_modules()
+
+
 @pytest.fixture(scope="session")
 def api_app(test_storage_dir):
     """Return FastAPI app instance when Postgres integration testing is enabled."""
