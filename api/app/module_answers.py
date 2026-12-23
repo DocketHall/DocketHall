@@ -26,16 +26,16 @@ logger = logging.getLogger(__name__)
 
 
 def answer_of[T, D](
-    conn: Conn | None, module_id: str, part: str, read: Callable[[], T], otherwise: D, failed: list[str] | None = None
+    conn: Conn | None, module_id: str, part: str, supply: Callable[[], T], otherwise: D, failed: list[str] | None = None
 ) -> T | D:
-    """What ``read`` returns, or ``otherwise`` if it fails. The fault is logged and sent as an error alert.
+    """What ``supply`` returns, or ``otherwise`` if it fails. The fault is logged and sent as an error alert.
 
     A failed query is undone, so the modules after this one can still use ``conn``. The module's id is added
     to ``failed``, for pages that say what is missing.
     """
     try:
         with conn.transaction() if conn else nullcontext():
-            return read()
+            return supply()
     except Exception as exc:
         if conn and conn.closed:
             raise  # The database is gone, not the module.
