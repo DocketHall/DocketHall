@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import math
 import secrets
-from datetime import date
 from decimal import Decimal
 from fastapi import HTTPException
 
@@ -28,7 +27,9 @@ from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
 from .. import registry
 from ..auth import roles as auth_roles
-from ..payments.bills import apply_bill_payment, bill_ledger_route
+from ..payments.bill_queries import insert_numbered_bill
+from ..payments.bills import BillIn, apply_bill_payment, bill_ledger_route, validate_optional_iso_date
+from .tool_helpers import require_screen_limits
 
 
 def _create_utility_bill(call: ToolCall) -> ToolResult:
@@ -44,23 +45,25 @@ def _create_utility_bill(call: ToolCall) -> ToolResult:
     if not math.isfinite(amt_val) or amt_val <= 0.0 or amt_val > 1_000_000.0:
         return {"ok": False, "error": "amount_due must be a finite value between $0.01 and $1,000,000"}, None
     amt = f"{amt_val:.2f}"
-    due = str(args.get("due_date") or "").strip()
-    if due:
-        try:
-            date.fromisoformat(due)
-        except ValueError:
-            return {"ok": False, "error": "due_date must be a valid YYYY-MM-DD date"}, None
+    try:
+        due = validate_optional_iso_date(str(args.get("due_date") or ""))
+    except HTTPException as exc:
+        return {"ok": False, "error": str(exc.detail)}, None
     desc = str(args.get("description") or "Quarterly Utility Bill").strip()
+    require_screen_limits(BillIn, account_number=acct, payer_name=pname, service_address=addr, description=desc)
     year = city_today(conn).year
-    temp_ref = f"UTL-{year}-{secrets.token_hex(6).upper()}"
-    row = conn.execute(
-        "INSERT INTO municipal_bills (reference_number, bill_type, account_number, payer_name, service_address, description, amount_due, due_date, created_by) "
-        "VALUES (%s, 'utility', %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-        (temp_ref, acct, pname, addr, desc, amt, due, username),
-    ).fetchone()
-    bid = row["id"]
-    ref = f"UTL-{year}-{bid:04d}-{secrets.token_hex(4).upper()}"
-    conn.execute("UPDATE municipal_bills SET reference_number = %s WHERE id = %s", (ref, bid))
+    row = insert_numbered_bill(conn, {
+        "reference_number": f"UTL-{year}-{secrets.token_hex(6).upper()}",
+        "bill_type": "utility",
+        "account_number": acct,
+        "payer_name": pname,
+        "service_address": addr,
+        "description": desc,
+        "amount_due": amt,
+        "due_date": due,
+        "created_by": username,
+    }, lambda bill_id: f"UTL-{year}-{bill_id:04d}-{secrets.token_hex(4).upper()}")
+    bid, ref = row["id"], row["reference_number"]
     if acct:
         # As for a bill entered by staff: the next statement must carry this charge forward.
         carry_charge_forward(conn, acct, Decimal(amt))
@@ -83,22 +86,23 @@ def _create_citation(call: ToolCall) -> ToolResult:
     if not math.isfinite(amt_val) or amt_val <= 0.0 or amt_val > 1_000_000.0:
         return {"ok": False, "error": "amount_due must be a finite value between $0.01 and $1,000,000"}, None
     amt = f"{amt_val:.2f}"
-    due = str(args.get("due_date") or "").strip()
-    if due:
-        try:
-            date.fromisoformat(due)
-        except ValueError:
-            return {"ok": False, "error": "due_date must be a valid YYYY-MM-DD date"}, None
+    try:
+        due = validate_optional_iso_date(str(args.get("due_date") or ""))
+    except HTTPException as exc:
+        return {"ok": False, "error": str(exc.detail)}, None
+    require_screen_limits(BillIn, payer_name=pname, service_address=addr, description=desc)
     year = city_today(conn).year
-    temp_ref = f"CIT-{year}-{secrets.token_hex(6).upper()}"
-    row = conn.execute(
-        "INSERT INTO municipal_bills (reference_number, bill_type, payer_name, service_address, description, amount_due, due_date, created_by) "
-        "VALUES (%s, 'citation', %s, %s, %s, %s, %s, %s) RETURNING id",
-        (temp_ref, pname, addr, desc, amt, due, username),
-    ).fetchone()
-    cid = row["id"]
-    ref = f"CIT-{year}-{cid:04d}-{secrets.token_hex(4).upper()}"
-    conn.execute("UPDATE municipal_bills SET reference_number = %s WHERE id = %s", (ref, cid))
+    row = insert_numbered_bill(conn, {
+        "reference_number": f"CIT-{year}-{secrets.token_hex(6).upper()}",
+        "bill_type": "citation",
+        "payer_name": pname,
+        "service_address": addr,
+        "description": desc,
+        "amount_due": amt,
+        "due_date": due,
+        "created_by": username,
+    }, lambda bill_id: f"CIT-{year}-{bill_id:04d}-{secrets.token_hex(4).upper()}")
+    cid, ref = row["id"], row["reference_number"]
     return (
         {"ok": True, "citation_id": cid, "reference_number": ref, "payer_name": pname, "amount_due": amt},
         {"tool": name, "summary": f"Issued citation {ref} (${amt}) to {pname}", "route": "/app/citations-manage"},

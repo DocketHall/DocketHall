@@ -22,7 +22,10 @@ from psycopg import sql
 
 from ..auth.roles import has_permission
 from ..civic_time import city_today
+from ..record_queries import insert_record, number_record
+from ..records import RecordCreateIn
 from .tool_helpers import (
+    require_screen_limits,
     extract_document_text,
     extract_search_terms,
     read_storage_object_limited,
@@ -177,7 +180,7 @@ def _archive_item_to_records(call: ToolCall) -> ToolResult:
     if not auth_roles.has_permission(user, "records.manage"):
         return {"ok": False, "error": "Insufficient permissions: records.manage required"}, None
     ag_id, item_id = int(args["agenda_id"]), int(args["item_id"])
-    cat = str(args.get("category") or "Resolution").strip()
+    cat = str(args.get("category") or "").strip() or "Resolution"
     is_public = bool(args["is_public"]) if args.get("is_public") is not None else False
     it = conn.execute(
         "SELECT i.title, i.description, a.finalized_at, a.status "
@@ -190,16 +193,20 @@ def _archive_item_to_records(call: ToolCall) -> ToolResult:
     is_finalized = bool(it["finalized_at"] is not None or str(it["status"] or "").lower().startswith("finalized"))
     if is_public and not is_finalized:
         return {"ok": False, "error": "Cannot publish an unfinalized draft agenda item publicly; finalize the agenda first or set is_public=false."}, None
+    notes = it["description"] or ""
+    require_screen_limits(RecordCreateIn, title=it["title"], category=cat, notes=notes)
     year = city_today(conn).year
-    tmp_doc_num = f"REC-{year}-TMP-{secrets.token_hex(4).upper()}"
-    row = conn.execute(
-        "INSERT INTO repository_documents (doc_number, category, title, notes, is_public, created_by) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
-        (tmp_doc_num, cat, it["title"], it["description"] or "", is_public, username),
-    ).fetchone()
-    dnum = f"REC-{year}-{row['id']:04d}"
-    conn.execute("UPDATE repository_documents SET doc_number = %s WHERE id = %s", (dnum, row["id"]))
+    doc_id = insert_record(conn, {
+        "doc_number": f"REC-{year}-TMP-{secrets.token_hex(4).upper()}",
+        "category": cat,
+        "title": it["title"],
+        "notes": notes,
+        "is_public": is_public,
+        "created_by": username,
+    })
+    dnum = number_record(conn, doc_id, year)
     return (
-        {"ok": True, "doc_id": row["id"], "doc_number": dnum, "title": it["title"], "is_public": is_public},
+        {"ok": True, "doc_id": doc_id, "doc_number": dnum, "title": it["title"], "is_public": is_public},
         {"tool": name, "summary": f"Archived '{it['title']}' to Records ({dnum})", "route": "/app/records-repo"},
     )
 

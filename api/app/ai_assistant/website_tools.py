@@ -19,12 +19,18 @@ from __future__ import annotations
 import json
 from psycopg import sql
 
-from ..directory import insert_contact, insert_faq
+from .. import directory_queries, form_queries, page_queries
+from ..agendas.models import GeneralPreferencesIn
+from ..agendas.preference_queries import save_preference_columns
+from ..directory import ContactIn, ContactPatch, FaqIn, FaqPatch
+from ..pages import PageIn, PagePatch
 from ..auth.roles import has_permission
 from ..civic_time import CITY_TODAY_SQL
 from .tool_helpers import (
     extract_search_terms,
     find_cms_record,
+    require_screen_limits,
+    require_text,
 )
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
@@ -34,7 +40,7 @@ from ..blog_utils import validate_optional_email
 from ..registry import is_public_card_enabled
 from ..slugs import slugify
 from ..dates import parse_optional_date
-from ..forms import clean_fields, normalize_forward_emails
+from ..forms import FormPatch, clean_fields, normalize_forward_emails
 
 
 def _list_notices(call: ToolCall) -> ToolResult:
@@ -140,10 +146,8 @@ def _update_urgent_alert(call: ToolCall) -> ToolResult:
         return {"ok": False, "error": "Updating urgent alerts is disabled in demo mode"}, None
     enabled = bool(args.get("enabled", False))
     msg = str(args.get("message") or "").strip()
-    conn.execute(
-        "UPDATE agenda_preferences SET alert_enabled = %s, alert_message = %s, updated_at = now() WHERE id = 1",
-        (enabled, msg if enabled else ""),
-    )
+    require_screen_limits(GeneralPreferencesIn, alert_enabled=enabled, alert_message=msg)
+    save_preference_columns(conn, {"alert_enabled": enabled, "alert_message": msg if enabled else ""})
     return (
         {"ok": True, "urgent_alert_enabled": enabled, "message": msg},
         {"tool": name, "summary": f"{'Enabled' if enabled else 'Cleared'} urgent alert banner", "route": "/app/preferences-general"},
@@ -244,7 +248,7 @@ def _create_directory_entry(call: ToolCall) -> ToolResult:
         return ({"ok": False, "error": "Please enter a valid email address"}, None)
     phone = str(args.get("phone") or "").strip()
     elected = bool(args.get("is_elected", False))
-    row = insert_contact(conn, {
+    values = {
         "name": entry_name,
         "title_role": role,
         "department": dept,
@@ -252,7 +256,10 @@ def _create_directory_entry(call: ToolCall) -> ToolResult:
         "phone": phone,
         "is_elected": elected,
         "is_public": bool(args.get("is_public")),
-    })
+    }
+    require_text(entry_name, "Name is required")
+    require_screen_limits(ContactIn, **values)
+    row = directory_queries.insert_contact(conn, values)
     return (
         {"ok": True, "entry_id": row["id"], "name": entry_name},
         {"tool": name, "summary": f"Added directory contact: {entry_name}", "route": "/app/directory-manage"},
@@ -263,8 +270,11 @@ def _create_faq(call: ToolCall) -> ToolResult:
     conn, name, args = call.conn, call.name, call.args
     q = str(args.get("question") or "").strip()
     a = str(args.get("answer") or "").strip()
-    cat = str(args.get("category") or "General").strip()
-    row = insert_faq(conn, {"question": q, "answer": a, "category": cat, "is_public": bool(args.get("is_public"))})
+    cat = str(args.get("category") or "").strip() or "General"
+    values = {"question": q, "answer": a, "category": cat, "is_public": bool(args.get("is_public"))}
+    require_text(q, "Question is required")
+    require_screen_limits(FaqIn, **values)
+    row = directory_queries.insert_faq(conn, values)
     return (
         {"ok": True, "faq_id": row["id"], "question": q},
         {"tool": name, "summary": f"Added FAQ: {q[:60]}", "route": "/app/directory-manage"},
@@ -277,6 +287,7 @@ def _create_page(call: ToolCall) -> ToolResult:
     summary = str(args.get("summary") or "").strip()
     body_txt = str(args.get("body") or "").strip()
     is_pub = bool(args.get("is_public"))
+    require_text(title, "Page title is required")
     slug = slugify(title, "page", 80)
     existing = conn.execute(
         "SELECT id, is_public, slug FROM city_pages WHERE slug = %s OR LOWER(trim(title)) = LOWER(%s) ORDER BY id DESC LIMIT 1",
@@ -287,11 +298,9 @@ def _create_page(call: ToolCall) -> ToolResult:
             {"ok": False, "error": f"A page titled '{title}' already exists (page_id={existing['id']}, slug={existing['slug']}). Use update_page to modify or publish/unpublish it."},
             None,
         )
-    row = conn.execute(
-        "INSERT INTO city_pages (slug, title, summary, body, is_public, updated_by) "
-        "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id, slug",
-        (slug, title, summary, body_txt, is_pub, username),
-    ).fetchone()
+    values = {"title": title, "summary": summary, "body": body_txt, "is_public": is_pub}
+    require_screen_limits(PageIn, **values)
+    row = page_queries.insert_page(conn, {"slug": slug, **values, "updated_by": username})
     return (
         {"ok": True, "page_id": row["id"], "slug": row["slug"], "title": title, "is_public": is_pub},
         {"tool": name, "summary": f"Created page: {title}", "route": "/app/pages-manage"},
@@ -341,27 +350,18 @@ def _update_page(call: ToolCall) -> ToolResult:
     if not target:
         return ({"ok": False, "error": "Page not found. Use list_pages to find the page ID or exact title."}, None)
     pg_id = target["id"]
-    sets: list[sql.Composable] = [sql.SQL("updated_by = %s"), sql.SQL("updated_at = now()")]
-    params_p: list = [username]
+    changes: dict = {}
     if args.get("title"):
-        sets.append(sql.SQL("title = %s"))
-        params_p.append(str(args["title"]).strip())
-    if "summary" in args and args["summary"] is not None:
-        sets.append(sql.SQL("summary = %s"))
-        params_p.append(str(args["summary"]).strip())
+        changes["title"] = str(args["title"]).strip()
+        require_text(changes["title"], "Page title cannot be empty")
+    if args.get("summary") is not None:
+        changes["summary"] = str(args["summary"]).strip()
     if args.get("body"):
-        sets.append(sql.SQL("body = %s"))
-        params_p.append(str(args["body"]).strip())
-    if "is_public" in args and args["is_public"] is not None:
-        sets.append(sql.SQL("is_public = %s"))
-        params_p.append(bool(args["is_public"]))
-    params_p.append(pg_id)
-    row = conn.execute(
-        sql.SQL("UPDATE city_pages SET {} WHERE id = %s RETURNING id, slug, title, is_public").format(
-            sql.SQL(", ").join(sets)
-        ),
-        tuple(params_p),
-    ).fetchone()
+        changes["body"] = str(args["body"]).strip()
+    if args.get("is_public") is not None:
+        changes["is_public"] = bool(args["is_public"])
+    require_screen_limits(PagePatch, **changes)
+    row = page_queries.update_page(conn, pg_id, changes, username, "id, slug, title, is_public")
     return (
         {"ok": True, "page_id": row["id"], "slug": row["slug"], "title": row["title"], "is_public": row["is_public"]},
         {"tool": name, "summary": f"Updated page '{row['title']}' ({'published' if row['is_public'] else 'draft'})", "route": "/app/pages-manage"},
@@ -433,36 +433,26 @@ def _update_directory_entry(call: ToolCall) -> ToolResult:
     nmatch = str(args.get("name_match") or "").strip()
     where = sql.SQL("id = %s") if eid is not None else sql.SQL("LOWER(trim(name)) = LOWER(%s)")
     key_val = int(eid) if eid is not None else nmatch
-    sets: list[sql.Composable] = []
-    params: list = []
+    changes: dict = {}
     if args.get("email") is not None:
         try:
-            clean_email = validate_optional_email(str(args["email"]))
+            changes["email"] = validate_optional_email(str(args["email"]))
         except ValueError as exc:
             return {"ok": False, "error": str(exc)}, None
-        sets.append(sql.SQL("email = %s"))
-        params.append(clean_email)
     for k in ("title_role", "department", "phone", "office_hours"):
         if args.get(k) is not None:
-            sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
-            params.append(str(args[k]).strip())
+            changes[k] = str(args[k]).strip()
     if args.get("is_public") is not None:
-        sets.append(sql.SQL("is_public = %s"))
-        params.append(bool(args["is_public"]))
-    if not sets:
+        changes["is_public"] = bool(args["is_public"])
+    if not changes:
         return {"ok": False, "error": "No fields provided"}, None
+    require_screen_limits(ContactPatch, **changes)
     matches = conn.execute(
         sql.SQL("SELECT id FROM city_directory_entries WHERE {} LIMIT 2").format(where), (key_val,)
     ).fetchall()
     if len(matches) > 1:
         return {"ok": False, "error": f"Several directory contacts are named '{nmatch}'; specify entry_id"}, None
-    params.append(key_val)
-    row = conn.execute(
-        sql.SQL("UPDATE city_directory_entries SET {} WHERE {} RETURNING id, name").format(
-            sql.SQL(", ").join(sets), where
-        ),
-        tuple(params),
-    ).fetchone()
+    row = directory_queries.update_contact(conn, matches[0]["id"], changes, "id, name") if matches else None
     if not row:
         return {"ok": False, "error": "Directory contact not found"}, None
     audit.record_audit(username, "directory.updated", "city_directory_entries", row["id"], f"Updated directory contact '{row['name']}' via AI assistant", conn=conn)
@@ -502,22 +492,13 @@ def _list_faqs(call: ToolCall) -> ToolResult:
 def _update_faq(call: ToolCall) -> ToolResult:
     conn, name, args, username = call.conn, call.name, call.args, call.username
     fid = int(args["faq_id"])
-    sets: list[sql.Composable] = [sql.SQL("updated_at = now()")]
-    params = []
-    for k in ("question", "answer", "category"):
-        if args.get(k) is not None:
-            sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
-            params.append(str(args[k]).strip())
+    changes: dict = {k: str(args[k]).strip() for k in ("question", "answer", "category") if args.get(k) is not None}
     if args.get("is_public") is not None:
-        sets.append(sql.SQL("is_public = %s"))
-        params.append(bool(args["is_public"]))
-    params.append(fid)
-    row = conn.execute(
-        sql.SQL("UPDATE city_faqs SET {} WHERE id = %s RETURNING id, question").format(
-            sql.SQL(", ").join(sets)
-        ),
-        tuple(params),
-    ).fetchone()
+        changes["is_public"] = bool(args["is_public"])
+    if "question" in changes:
+        require_text(changes["question"], "Question is required")
+    require_screen_limits(FaqPatch, **changes)
+    row = directory_queries.update_faq(conn, fid, changes, "id, question")
     if not row:
         return {"ok": False, "error": f"FAQ #{fid} not found"}, None
     audit.record_audit(username, "faq.updated", "city_faqs", row["id"], f"Updated FAQ #{row['id']} via AI assistant", conn=conn)
@@ -541,34 +522,28 @@ def _list_form_submissions(call: ToolCall) -> ToolResult:
     )
 
 
-def _form_changes(args: dict) -> tuple[list, list] | str:
-    """The SET clauses and values for ``update_form``, or why they were refused."""
-    sets = [sql.SQL("updated_at = now()")]
-    params = []
-    for k in ("title", "description"):
-        if args.get(k) is not None:
-            sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
-            params.append(str(args[k]).strip())
+def _form_changes(args: dict) -> dict | str:
+    """The columns ``update_form`` writes, or why they were refused."""
+    changes: dict = {k: str(args[k]).strip() for k in ("title", "description") if args.get(k) is not None}
+    if "title" in changes:
+        require_text(changes["title"], "Form title cannot be empty")
     if args.get("forward_emails") is not None:
         try:
-            clean_fwd = normalize_forward_emails(str(args["forward_emails"]))
+            changes["forward_emails"] = normalize_forward_emails(str(args["forward_emails"]))
         except ValueError as exc:
             return str(exc)
-        sets.append(sql.SQL("forward_emails = %s"))
-        params.append(clean_fwd)
     if args.get("fields") is not None:
-        cleaned = clean_fields(list(args["fields"]))
-        sets.append(sql.SQL("fields = %s::jsonb"))
-        params.append(json.dumps(cleaned))
+        changes["fields"] = clean_fields(list(args["fields"]))
     for k in ("allow_anonymous", "is_public"):
         if args.get(k) is not None:
-            sets.append(sql.SQL("{} = %s").format(sql.Identifier(k)))
-            params.append(bool(args[k]))
+            changes[k] = bool(args[k])
+    require_screen_limits(FormPatch, **changes)
+    if "fields" in changes:
+        changes["fields"] = json.dumps(changes["fields"])
     if args.get("closes_at") is not None:
         raw_c = str(args["closes_at"]).strip()
-        sets.append(sql.SQL("closes_at = %s"))
-        params.append(parse_optional_date(raw_c) if raw_c else None)
-    return sets, params
+        changes["closes_at"] = parse_optional_date(raw_c) if raw_c else None
+    return changes
 
 
 def _update_form(call: ToolCall) -> ToolResult:
@@ -580,19 +555,8 @@ def _update_form(call: ToolCall) -> ToolResult:
     changes = _form_changes(args)
     if isinstance(changes, str):
         return {"ok": False, "error": changes}, None
-    sets, params = changes
-    if fid is not None:
-        where = sql.SQL("id = %s")
-        params.append(int(fid))
-    else:
-        where = sql.SQL("slug = %s")
-        params.append(fslug)
-    row = conn.execute(
-        sql.SQL("UPDATE city_forms SET {} WHERE {} RETURNING id, slug, title").format(
-            sql.SQL(", ").join(sets), where
-        ),
-        tuple(params),
-    ).fetchone()
+    where = {"id": int(fid)} if fid is not None else {"slug": fslug}
+    row = form_queries.update_form(conn, where, changes, "id, slug, title")
     if not row:
         return {"ok": False, "error": "Form not found"}, None
     audit.record_audit(username, "form.updated", "city_forms", row["id"], f"Updated form '{row['title']}' via AI assistant", conn=conn)

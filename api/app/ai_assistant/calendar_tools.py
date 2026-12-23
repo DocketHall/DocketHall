@@ -24,6 +24,7 @@ from ..auth.roles import has_permission
 from ..civic_time import city_today
 from .tool_helpers import (
     find_active_facility,
+    require_screen_limits,
 )
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
@@ -31,8 +32,15 @@ from .. import audit
 from ..auth import config as auth_config
 from ..blog_utils import validate_optional_email
 from ..money import require_fee, require_plain_amount
+from ..city_calendar import rentals
 from ..city_calendar.events import delete_event, insert_event, update_event
-from ..city_calendar.routes import compute_reservation_fee, find_reservation_conflict, parse_hhmm_minutes
+from ..city_calendar.routes import (
+    FacilityIn,
+    PublicReservationIn,
+    compute_reservation_fee,
+    find_reservation_conflict,
+    parse_hhmm_minutes,
+)
 
 
 def _create_calendar_event(call: ToolCall) -> ToolResult:
@@ -174,11 +182,9 @@ def _create_facility(call: ToolCall) -> ToolResult:
             "ok": False,
             "error": f"A facility named '{existing['name']}' already exists. Change it, or make it active again, in Calendar Settings.",
         }, None
-    row = conn.execute(
-        "INSERT INTO reservable_facilities (name, description, daily_fee, hourly_fee, capacity, is_active) "
-        "VALUES (%s, %s, %s, %s, %s, TRUE) RETURNING id",
-        (fac_name, desc, dfee, hfee, cap),
-    ).fetchone()
+    values = {"name": fac_name, "description": desc, "daily_fee": dfee, "hourly_fee": hfee, "capacity": cap}
+    require_screen_limits(FacilityIn, **values)
+    row = rentals.insert_facility(conn, {**values, "is_active": True})
     return (
         {"ok": True, "facility_id": row["id"], "name": fac_name},
         {"tool": name, "summary": f"Created reservable facility '{fac_name}'", "route": "/app/preferences-calendar"},
@@ -233,17 +239,24 @@ def _create_facility_reservation(call: ToolCall) -> ToolResult:
     deposit = fac["deposit_amount"] or ""
     fee_amt = compute_reservation_fee(rental_mode, st_min, en_min, fac["daily_fee"] or "", fac["hourly_fee"] or "", deposit)
     year = city_today(conn).year
-    temp_num = f"RES-{year}-{secrets.token_hex(6).upper()}"
-    row = conn.execute(
-        "INSERT INTO facility_reservations "
-        "(reservation_number, facility_id, facility_name, event_date, event_title, requester_name, "
-        "requester_email, requester_phone, notes, fee_amount, rental_mode, start_time, end_time, status) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending') RETURNING id",
-        (temp_num, fac["id"], fac["name"], ev_date, ev_title, req_name, req_email, req_phone, notes, fee_amt, rental_mode, st_time, en_time),
-    ).fetchone()
-    rid = row["id"]
-    rnum = f"RES-{year}-{rid:04d}-{secrets.token_hex(4).upper()}"
-    conn.execute("UPDATE facility_reservations SET reservation_number = %s WHERE id = %s", (rnum, rid))
+    entered = {
+        "event_title": ev_title, "requester_name": req_name, "requester_email": req_email,
+        "requester_phone": req_phone, "notes": notes,
+    }
+    require_screen_limits(PublicReservationIn, facility_id=fac["id"], event_date=ev_date.isoformat(), **entered)
+    rid = rentals.insert_reservation(conn, {
+        "reservation_number": f"RES-{year}-{secrets.token_hex(6).upper()}",
+        "facility_id": fac["id"],
+        "facility_name": fac["name"],
+        "event_date": ev_date,
+        **entered,
+        "fee_amount": fee_amt,
+        "rental_mode": rental_mode,
+        "start_time": st_time,
+        "end_time": en_time,
+        "status": "pending",
+    })["id"]
+    rnum = rentals.number_reservation(conn, rid, year)["reservation_number"]
     return (
         {"ok": True, "reservation_id": rid, "reservation_number": rnum, "facility_name": fac["name"], "event_date": ev_date.isoformat(), "status": "pending"},
         {"tool": name, "summary": f"Created reservation request {rnum} for {fac['name']} on {ev_date.isoformat()}", "route": "/app/calendar-manage"},

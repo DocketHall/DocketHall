@@ -240,11 +240,11 @@ class UsersTests(unittest.TestCase):
                 return self
 
             def execute(self, q, params=()):
-                s = str(q)
+                s = q if isinstance(q, str) else q.as_string(None)
                 executed.append((s, params))
                 if s.startswith("SELECT id, role, email FROM users"):
                     return _FakeResult(row=db_row(id=2, role="admin_staff", email="staff@example.com"))
-                if s.startswith("UPDATE users SET"):
+                if s.startswith('UPDATE "users" SET'):
                     return _FakeResult(row=db_row(
                         id=2, username="staff1", role="read_only", is_active=True, created_at=None, last_login_at=None,
                         permissions=[], email="staff@example.com", title="", email_verified=False, first_name="", last_name="",
@@ -267,10 +267,9 @@ class UsersTests(unittest.TestCase):
 
         self.assertEqual(res["role"], "read_only")
         self.assertEqual(res["permissions"], [])
-        update_calls = [(q, p) for q, p in executed if q.startswith("UPDATE users SET")]
+        update_calls = [(q, p) for q, p in executed if q.startswith('UPDATE "users" SET')]
         self.assertEqual(len(update_calls), 1)
-        perms_arg = update_calls[0][1][5]
-        self.assertIsInstance(perms_arg, Jsonb)
+        [perms_arg] = [value for value in update_calls[0][1] if isinstance(value, Jsonb)]
         self.assertEqual(perms_arg.obj, [])
 
     def test_delete_user_rejects_admin_and_update_user_rejects_last_admin_disable(self):
@@ -334,7 +333,7 @@ class UsersTests(unittest.TestCase):
 
             def execute(self, q, params=None):
                 self._calls += 1
-                s = str(q)
+                s = q if isinstance(q, str) else q.as_string(None)
                 res = MagicMock()
                 if "SELECT id, role, email FROM users WHERE id = %s FOR UPDATE" in s:
                     res.fetchone.return_value = row(id=2, role="applicant", email="old@example.com")
@@ -342,7 +341,7 @@ class UsersTests(unittest.TestCase):
                 if "SELECT 1 FROM users WHERE LOWER(email)" in s:
                     res.fetchone.return_value = None
                     return res
-                if "INSERT INTO users" in s or "UPDATE users SET" in s:
+                if "INSERT INTO users" in s or 'UPDATE "users" SET' in s or "UPDATE users SET" in s:
                     raise self._exc
                 res.fetchone.return_value = None
                 return res

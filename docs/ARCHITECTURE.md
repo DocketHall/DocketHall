@@ -59,9 +59,9 @@ Three areas of that shared code are split by job; import each name from the modu
 
 ## Layers
 
-There is no separate service or query layer yet. Most route files check the request, apply the rules and run SQL in the same function. In new and refactored code, keep routes (request and permission), rules and SQL apart; see Phase 4 of the [engineering checklist](ENGINEERING_CHECKLIST.md).
+Only some features have a separate service or query layer (files named `queries.py`, `*_queries.py` or `services.py`, and `city_calendar/events.py` and `rentals.py`; `writes.py` builds their one-row statements). Most route files check the request, apply the rules and run SQL in the same function. In new and refactored code, keep routes (request and permission), rules and SQL apart; see Phase 4 of the [engineering checklist](ENGINEERING_CHECKLIST.md).
 
-The AI assistant (`ai_assistant/`, one `*_tools.py` file for each subject) can change data. Many of its actions call the same functions as the screens (`ai_assistant/rest_actions.py`), and some still run their own SQL. New ones should call the screen's function.
+The AI assistant (`ai_assistant/`, one `*_tools.py` file for each subject) can change data. Many of its actions call the screens' routes (`ai_assistant/rest_actions.py`); the rest call the query and service functions the screens call, and run no `INSERT`, `UPDATE` or `DELETE` of their own. New ones should do the same.
 
 ## Database changes
 

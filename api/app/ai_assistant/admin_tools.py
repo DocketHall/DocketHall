@@ -21,8 +21,12 @@ from psycopg import sql
 from ..rows import Row
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
-from .. import audit, registry
+from .. import audit, registry, user_queries
+from ..agendas.models import AgendaPreferencesIn, GeneralPreferencesIn
+from ..agendas.preference_queries import save_preference_columns
 from ..auth import config as auth_config
+from ..module_queries import save_module
+from .tool_helpers import require_screen_limits
 
 
 def _toggle_module(call: ToolCall) -> ToolResult:
@@ -34,11 +38,7 @@ def _toggle_module(call: ToolCall) -> ToolResult:
     if mid not in valid_modules:
         return {"ok": False, "error": f"Unknown module '{mid}'"}, None
     en = bool(args.get("enabled", True))
-    conn.execute(
-        "INSERT INTO core_modules (module_id, enabled, updated_at) VALUES (%s, %s, now()) "
-        "ON CONFLICT (module_id) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = now()",
-        (mid, en),
-    )
+    save_module(conn, mid, en, {})
     audit.record_audit(
         username,
         "module.enabled" if en else "module.disabled",
@@ -57,19 +57,16 @@ def _update_branding(call: ToolCall) -> ToolResult:
     conn, name, args = call.conn, call.name, call.args
     if auth_config.is_demo_mode():
         return {"ok": False, "error": "Updating city branding is disabled in demo mode"}, None
-    updates: list[sql.Composable] = []
-    params = []
-    for col in ("city_title", "meeting_time", "meeting_location", "footer_text"):
-        if args.get(col) is not None and str(args[col]).strip():
-            updates.append(sql.SQL("{} = %s").format(sql.Identifier(col)))
-            params.append(str(args[col]).strip())
+    updates = {
+        col: str(args[col]).strip()
+        for col in ("city_title", "meeting_time", "meeting_location", "footer_text")
+        if args.get(col) is not None and str(args[col]).strip()
+    }
     if updates:
-        conn.execute(
-            sql.SQL("UPDATE agenda_preferences SET {}, updated_at = now() WHERE id = 1").format(
-                sql.SQL(", ").join(updates)
-            ),
-            tuple(params),
-        )
+        general = {k: v for k, v in updates.items() if k in GeneralPreferencesIn.model_fields}
+        require_screen_limits(GeneralPreferencesIn, **general)
+        require_screen_limits(AgendaPreferencesIn, **{k: v for k, v in updates.items() if k not in general})
+        save_preference_columns(conn, updates)
     return (
         {"ok": True, "updated": list(args.keys())},
         {"tool": name, "summary": "Updated city branding/preferences", "route": "/app/preferences-general"},
@@ -109,18 +106,15 @@ def _role_change_refusal(conn, user: dict, target: Row, new_role: str | None, ne
     return None
 
 
-def _role_updates(new_role: str | None, cur_role: str, new_active: bool | None) -> tuple[list, list]:
-    sets = []
-    params = []
+def _role_updates(new_role: str | None, cur_role: str, new_active: bool | None) -> dict:
+    changes: dict = {}
     if new_role is not None:
-        sets.append(sql.SQL("role = %s"))
-        params.append(new_role)
+        changes["role"] = new_role
         if new_role != cur_role:
-            sets.append(sql.SQL("permissions = '[]'::jsonb"))
+            changes["permissions"] = sql.SQL("'[]'::jsonb")
     if new_active is not None:
-        sets.append(sql.SQL("is_active = %s"))
-        params.append(new_active)
-    return sets, params
+        changes["is_active"] = new_active
+    return changes
 
 
 def _update_user_role(call: ToolCall) -> ToolResult:
@@ -140,21 +134,15 @@ def _update_user_role(call: ToolCall) -> ToolResult:
     refusal = _role_change_refusal(conn, user, target, new_role, new_active)
     if refusal:
         return {"ok": False, "error": refusal}, None
-    sets, params = _role_updates(new_role, cur_role, new_active)
-    if not sets:
+    changes = _role_updates(new_role, cur_role, new_active)
+    if not changes:
         return {"ok": False, "error": "No fields provided"}, None
-    params.append(target_id)
-    row = conn.execute(
-        sql.SQL("UPDATE users SET {} WHERE id = %s RETURNING id, username, role, is_active").format(
-            sql.SQL(", ").join(sets)
-        ),
-        tuple(params),
-    ).fetchone()
+    row = user_queries.update_user(conn, target_id, changes, "id, username, role, is_active")
     if not row:
         return {"ok": False, "error": f"User '{uname}' not found"}, None
     if new_active is False:
-        conn.execute("DELETE FROM sessions WHERE user_id = %s", (target_id,))
-        conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (target_id,))
+        user_queries.end_sessions(conn, target_id)
+        user_queries.drop_reset_tokens(conn, target_id)
     audit.record_audit(
         username,
         "user.update",

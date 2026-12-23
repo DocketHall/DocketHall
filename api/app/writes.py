@@ -1,0 +1,77 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Build one-row INSERT and UPDATE statements from the columns to be written.
+
+The feature query modules use these, so that a screen and the assistant can write different
+columns of the same table through one function. Columns left out of an insert take the table's
+default. A value that is SQL, such as `NOW`, is written into the statement as it is.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from psycopg import sql
+
+NOW = sql.SQL("now()")
+
+
+def _placed(value: Any) -> tuple[sql.Composable, list]:
+    if isinstance(value, sql.Composable):
+        return value, []
+    return sql.Placeholder(), [value]
+
+
+def _columns(returning: str) -> sql.Composable:
+    return sql.SQL(returning)  # type: ignore[arg-type]  # fixed column lists from the query modules
+
+
+def insert_row(conn, table: str, values: dict, returning: str = "id"):
+    placed = [_placed(value) for value in values.values()]
+    query = sql.SQL("INSERT INTO {} ({}) VALUES ({}) RETURNING {}").format(
+        sql.Identifier(table),
+        sql.SQL(", ").join(map(sql.Identifier, values)),
+        sql.SQL(", ").join(part for part, _ in placed),
+        _columns(returning),
+    )
+    return conn.execute(query, tuple(p for _, params in placed for p in params)).fetchone()
+
+
+def update_row(conn, table: str, changes: dict, where: dict, returning: str = "id"):
+    """Change the rows matching `where` (None means IS NULL) and return the first, or None.
+
+    With nothing to change, the row is only read.
+    """
+    params: list = []
+    sets = []
+    for column, value in changes.items():
+        part, values = _placed(value)
+        sets.append(sql.SQL("{} = {}").format(sql.Identifier(column), part))
+        params.extend(values)
+    conditions = []
+    for column, value in where.items():
+        if value is None:
+            conditions.append(sql.SQL("{} IS NULL").format(sql.Identifier(column)))
+        else:
+            conditions.append(sql.SQL("{} = %s").format(sql.Identifier(column)))
+            params.append(value)
+    matching = sql.SQL(" AND ").join(conditions)
+    if sets:
+        query = sql.SQL("UPDATE {} SET {} WHERE {} RETURNING {}").format(
+            sql.Identifier(table), sql.SQL(", ").join(sets), matching, _columns(returning)
+        )
+    else:
+        query = sql.SQL("SELECT {} FROM {} WHERE {}").format(_columns(returning), sql.Identifier(table), matching)
+    return conn.execute(query, tuple(params)).fetchone()

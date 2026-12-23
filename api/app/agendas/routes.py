@@ -26,6 +26,8 @@ from ..db import pool
 from ..mail import send_notification_email
 from ..registry import is_module_enabled, require_public_card_enabled
 from ..subscriptions import notify_topic_subscribers
+from .queries import insert_agenda
+from .services import require_configured_body
 from .helpers import (
     _COUNCIL_FINALIZED_WHERE,
     load_agenda,
@@ -111,21 +113,17 @@ def create_agenda(body: AgendaIn, user: dict = Depends(get_staff_user)):
         raise HTTPException(status_code=400, detail="Governing body is required")
     with pool.connection() as conn:
         prefs = load_preferences(conn)
-        if governing_body not in prefs["bodies"]:
-            raise HTTPException(
-                status_code=400, detail="Body must be one of the configured agenda bodies"
-            )
+        require_configured_body(prefs, governing_body)
         mtime = (
             body.meeting_time.strip()
             if body.meeting_time is not None
             else prefs["meeting_time"]
         )
         default_status = prefs["categories"][0]["name"] if prefs.get("categories") else "In-Progress Agendas"
-        row = conn.execute(
-            "INSERT INTO agendas (title, body, meeting_date, meeting_time, status, created_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
-            (title, governing_body, body.meeting_date, mtime, default_status, user["id"]),
-        ).fetchone()
+        row = insert_agenda(conn, {
+            "title": title, "body": governing_body, "meeting_date": body.meeting_date,
+            "meeting_time": mtime, "status": default_status, "created_by": user["id"],
+        })
         agenda_id = row["id"]
 
         note = ""

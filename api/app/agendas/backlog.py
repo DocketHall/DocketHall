@@ -34,6 +34,9 @@ from ..db import pool
 from ..rows import Row
 from ..storage import safe_inline_media_type, staged_object
 from ..tenancy import tenant_object_key
+from ..writes import NOW
+from .queries import update_item
+from .services import add_backlog_item
 from .items import copy_sources_in_storage, fetch_copy_sources, insert_copied_item
 from .helpers import (
     advance_due_date,
@@ -209,36 +212,40 @@ def create_backlog_item(body: BacklogItemIn, _: dict = Depends(get_staff_user)):
             query = sql.SQL("SELECT 1 FROM {} WHERE id = %s FOR KEY SHARE").format(sql.Identifier(table))
             if source_id is not None and not conn.execute(query, (source_id,)).fetchone():
                 raise HTTPException(status_code=404, detail=f"The {name} this item comes from was not found")
-        next_pos = conn.execute(
-            "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id IS NULL"
-        ).fetchone()[0]
-        conn.execute(
-            "INSERT INTO agenda_items "
-            "(agenda_id, position, title, description, section, presenter, recommended_motion, "
-            " fiscal_impact, revision_status, target_body, target_date, todo_status, assigned_to, "
-            " recurrence, recurrence_month, source_agenda_id, source_item_id, folder) "
-            "VALUES (NULL, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (
-                next_pos,
-                title,
-                body.description.strip(),
-                body.section.strip(),
-                body.presenter.strip(),
-                body.recommended_motion.strip(),
-                body.fiscal_impact.strip(),
-                body.revision_status,
-                body.target_body.strip(),
-                body.target_date,
-                body.todo_status,
-                body.assigned_to.strip(),
-                body.recurrence,
-                rec_month,
-                body.source_agenda_id,
-                body.source_item_id,
-                body.folder.strip(),
-            ),
-        )
+        add_backlog_item(conn, {
+            "title": title,
+            "description": body.description.strip(),
+            "section": body.section.strip(),
+            "presenter": body.presenter.strip(),
+            "recommended_motion": body.recommended_motion.strip(),
+            "fiscal_impact": body.fiscal_impact.strip(),
+            "revision_status": body.revision_status,
+            "target_body": body.target_body.strip(),
+            "target_date": body.target_date,
+            "todo_status": body.todo_status,
+            "assigned_to": body.assigned_to.strip(),
+            "recurrence": body.recurrence,
+            "recurrence_month": rec_month,
+            "source_agenda_id": body.source_agenda_id,
+            "source_item_id": body.source_item_id,
+            "folder": body.folder.strip(),
+        })
         return _load_backlog(conn)
+
+
+def _sent_backlog_text(body: BacklogItemPatch) -> dict:
+    """The text columns a backlog change writes as they were sent."""
+    changes = {
+        name: getattr(body, name).strip()
+        for name in (
+            "title", "description", "section", "presenter", "recommended_motion", "fiscal_impact",
+            "target_body", "assigned_to", "folder",
+        )
+        if getattr(body, name) is not None
+    }
+    if body.revision_status is not None:
+        changes["revision_status"] = body.revision_status
+    return changes
 
 
 @router.patch("/backlog/{item_id}")
@@ -281,44 +288,13 @@ def update_backlog_item(item_id: int, body: BacklogItemPatch, _: dict = Depends(
         elif body.todo_status is not None and body.todo_status != "done" and cur_status == "done":
             completed_at_clear = True
 
-        conn.execute(
-            "UPDATE agenda_items SET "
-            "title = COALESCE(%s, title), "
-            "description = COALESCE(%s, description), "
-            "section = COALESCE(%s, section), "
-            "presenter = COALESCE(%s, presenter), "
-            "recommended_motion = COALESCE(%s, recommended_motion), "
-            "fiscal_impact = COALESCE(%s, fiscal_impact), "
-            "revision_status = COALESCE(%s, revision_status), "
-            "target_body = COALESCE(%s, target_body), "
-            "target_date = %s, "
-            "assigned_to = COALESCE(%s, assigned_to), "
-            "recurrence = %s, "
-            "recurrence_month = %s, "
-            "todo_status = %s, "
-            "folder = COALESCE(%s, folder), "
-            "completed_at = CASE WHEN %s THEN now() WHEN %s THEN NULL ELSE completed_at END "
-            "WHERE id = %s AND agenda_id IS NULL",
-            (
-                body.title.strip() if body.title is not None else None,
-                body.description.strip() if body.description is not None else None,
-                body.section.strip() if body.section is not None else None,
-                body.presenter.strip() if body.presenter is not None else None,
-                body.recommended_motion.strip() if body.recommended_motion is not None else None,
-                body.fiscal_impact.strip() if body.fiscal_impact is not None else None,
-                body.revision_status,
-                body.target_body.strip() if body.target_body is not None else None,
-                next_due,
-                body.assigned_to.strip() if body.assigned_to is not None else None,
-                next_rec,
-                next_month,
-                next_status,
-                body.folder.strip() if body.folder is not None else None,
-                completed_at_set,
-                completed_at_clear,
-                item_id,
-            ),
-        )
+        changes = _sent_backlog_text(body)
+        changes.update(target_date=next_due, recurrence=next_rec, recurrence_month=next_month, todo_status=next_status)
+        if completed_at_set:
+            changes["completed_at"] = NOW
+        elif completed_at_clear:
+            changes["completed_at"] = None
+        update_item(conn, item_id, changes, agenda_id=None)
         return _load_backlog(conn)
 
 

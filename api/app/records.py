@@ -39,6 +39,7 @@ from .auth.config import require_not_demo_mode
 from .auth.sessions import require_permission
 from .civic_time import CITY_TIMEZONE_SQL, city_today
 from .db import pool
+from .record_queries import insert_record, number_record
 from .registry import require_public_card_enabled
 from .storage import (
     ALLOWED_RECORDS_DOCUMENT_EXTS,
@@ -765,32 +766,23 @@ def create_record(
     exp_date = _validate_optional_iso_date(body.expiration_date, "expiration_date")
 
     with pool.connection() as conn, conn.transaction():
-        row = conn.execute(
-            "INSERT INTO repository_documents "
-            "(doc_number, category, title, counterparty, effective_date, expiration_date, "
-            " renewal_notice_days, status, tags, notes, is_public, auto_unpublish_on_expire, created_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-            (
-                body.doc_number.strip(),
-                body.category.strip() or "Resolution",
-                body.title.strip(),
-                body.counterparty.strip(),
-                eff_date,
-                exp_date,
-                min(3650, max(0, int(body.renewal_notice_days))),
-                body.status,
-                body.tags.strip(),
-                body.notes.strip(),
-                body.is_public,
-                body.auto_unpublish_on_expire,
-                user["username"],
-            ),
-        ).fetchone()
-        doc_id = row["id"]
+        doc_id = insert_record(conn, {
+            "doc_number": body.doc_number.strip(),
+            "category": body.category.strip() or "Resolution",
+            "title": body.title.strip(),
+            "counterparty": body.counterparty.strip(),
+            "effective_date": eff_date,
+            "expiration_date": exp_date,
+            "renewal_notice_days": min(3650, max(0, int(body.renewal_notice_days))),
+            "status": body.status,
+            "tags": body.tags.strip(),
+            "notes": body.notes.strip(),
+            "is_public": body.is_public,
+            "auto_unpublish_on_expire": body.auto_unpublish_on_expire,
+            "created_by": user["username"],
+        })
         if not body.doc_number.strip():
-            year = city_today(conn).year
-            auto_num = f"REC-{year}-{doc_id:04d}"
-            conn.execute("UPDATE repository_documents SET doc_number = %s WHERE id = %s", (auto_num, doc_id))
+            number_record(conn, doc_id, city_today(conn).year)
         rec = _get_record_or_404(conn, doc_id)
         record_audit(user["username"], "records.created", "repository_documents", doc_id, f"Created record {rec['doc_number']}: {rec['title']}", conn=conn)
         if rec["is_public"]:

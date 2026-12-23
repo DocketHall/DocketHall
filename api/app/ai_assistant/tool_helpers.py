@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from defusedxml import ElementTree as ET
 from fastapi import HTTPException, Request
+from pydantic import BaseModel, ValidationError
 from psycopg import sql
 
 from ..auth.roles import has_permission
@@ -49,6 +50,22 @@ def check_public_ai_rate_limit(request: Request, limit: int = 20, window_sec: in
             detail="Too many requests. Please wait a few minutes and try again.",
             headers={"Retry-After": str(retry_after)},
         )
+
+
+def require_screen_limits(model: type[BaseModel], **values) -> None:
+    """Refuse values the screen's request model would refuse, such as text that is too long."""
+    try:
+        model(**values)
+    except ValidationError as exc:
+        error = exc.errors()[0]
+        field = ".".join(str(part) for part in error["loc"])
+        raise HTTPException(status_code=400, detail=f"{field}: {error['msg']}") from None
+
+
+def require_text(value: str, detail: str) -> None:
+    """The screens' refusal of a blank title, name or question."""
+    if not value:
+        raise HTTPException(status_code=400, detail=detail)
 
 
 _SECONDARY_TOOL_ACCESS: dict[str, tuple[str, tuple[str, ...]]] = {

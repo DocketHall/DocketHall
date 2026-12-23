@@ -22,12 +22,14 @@ from psycopg import sql
 
 from ..rows import Row
 from ..registry import is_feature_enabled
-from .tool_helpers import extract_document_text, extract_search_terms, read_storage_object_limited
+from .tool_helpers import extract_document_text, extract_search_terms, read_storage_object_limited, require_screen_limits
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
 from .. import agendas, db, registry, storage
 from ..auth import roles as auth_roles
 from ..agendas import helpers
+from ..agendas import queries as agenda_queries
+from ..agendas.models import ItemIn
 from .agenda_tools import check_agenda_mutable
 
 logger = logging.getLogger(__name__)
@@ -293,13 +295,12 @@ def _push_permit_to_agenda(call: ToolCall) -> ToolResult:
     next_pos = conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s", (ag_id,)).fetchone()[0]
     title = f"{pnum}: {p['permit_type_name']} — {p['property_address']}"
     desc = f"Applicant: {p['applicant_name'] or 'N/A'}\nProperty: {p['property_address'] or 'N/A'}"
-    it = conn.execute(
-        "INSERT INTO agenda_items (agenda_id, position, section, title, description) VALUES (%s, %s, %s, %s, %s) RETURNING id",
-        (ag_id, next_pos, sec, title, desc),
-    ).fetchone()
+    values = {"section": sec, "title": title, "description": desc}
+    require_screen_limits(ItemIn, **values)
+    item_id = agenda_queries.insert_item(conn, {"agenda_id": ag_id, "position": next_pos, **values})
     helpers.touch_agenda(conn, ag_id)
     return (
-        {"ok": True, "item_id": it["id"], "agenda_id": ag_id, "permit_number": pnum},
+        {"ok": True, "item_id": item_id, "agenda_id": ag_id, "permit_number": pnum},
         {"tool": name, "summary": f"Pushed {pnum} onto agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
     )
 

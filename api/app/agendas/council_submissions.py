@@ -33,6 +33,7 @@ from ..db import pool
 from ..mail import send_direct_email, send_notification_email
 from ..storage import staged_object
 from ..tenancy import tenant_object_key
+from .queries import insert_submission, update_submission
 from .helpers import (
     final_category_names,
     load_preferences,
@@ -245,25 +246,19 @@ def create_council_submission(
             raise HTTPException(status_code=429, detail="Pending council submission limit reached")
         if body.target_agenda_id is not None:
             _require_target_agenda_available(conn, body.target_agenda_id)
-        row = conn.execute(
-            "INSERT INTO council_submissions "
-            "(submitted_by, submitted_username, title, description, section, "
-            " recommended_motion, fiscal_impact, target_agenda_id, target_date, target_note, status) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending') "
-            "RETURNING id, created_at",
-            (
-                user["id"],
-                user["username"],
-                title,
-                body.description.strip(),
-                body.section.strip(),
-                body.recommended_motion.strip(),
-                body.fiscal_impact.strip(),
-                body.target_agenda_id,
-                body.target_date,
-                body.target_note.strip(),
-            ),
-        ).fetchone()
+        row = insert_submission(conn, {
+            "submitted_by": user["id"],
+            "submitted_username": user["username"],
+            "title": title,
+            "description": body.description.strip(),
+            "section": body.section.strip(),
+            "recommended_motion": body.recommended_motion.strip(),
+            "fiscal_impact": body.fiscal_impact.strip(),
+            "target_agenda_id": body.target_agenda_id,
+            "target_date": body.target_date,
+            "target_note": body.target_note.strip(),
+            "status": "pending",
+        }, "id, created_at")
         proposer_email = (user.get("email") or "").strip()
         if not proposer_email and user.get("id"):
             erow = conn.execute("SELECT email FROM users WHERE id = %s", (user["id"],)).fetchone()
@@ -756,13 +751,7 @@ def update_council_submission(
                 values[name] = new if name in ("target_agenda_id", "target_date") else (new or "").strip()
         if values["target_agenda_id"] is not None and values["target_agenda_id"] != sub["target_agenda_id"]:
             _require_target_agenda_available(conn, values["target_agenda_id"])
-        conn.execute(
-            "UPDATE council_submissions "
-            "SET title = %s, description = %s, section = %s, recommended_motion = %s, "
-            "    fiscal_impact = %s, target_agenda_id = %s, target_date = %s, target_note = %s "
-            "WHERE id = %s",
-            (*(values[name] for name in fields), sub_id),
-        )
+        update_submission(conn, sub_id, {name: values[name] for name in fields})
     return {
         "id": sub_id,
         **values,

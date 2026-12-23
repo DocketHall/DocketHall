@@ -29,6 +29,7 @@ from .auth.sessions import current_user, require_admin
 from .auth.roles import has_permission
 from .auth.config import is_demo_mode, require_not_demo_mode
 from .db import pool
+from .module_queries import save_module
 from .locks import AdvisoryLock
 
 logger = logging.getLogger(__name__)
@@ -441,15 +442,7 @@ def toggle_module_admin(
                 if k in valid_keys:
                     applied[k] = bool(v)
 
-        # Merge in the database: two toggles saved at the same moment must both survive.
-        new_enabled = conn.execute(
-            "INSERT INTO core_modules (module_id, enabled, features, updated_at) "
-            "VALUES (%s, COALESCE(%s, TRUE), %s, now()) "
-            "ON CONFLICT (module_id) DO UPDATE SET enabled = COALESCE(%s, core_modules.enabled), "
-            "features = COALESCE(core_modules.features, '{}'::jsonb) || EXCLUDED.features, updated_at = now() "
-            "RETURNING enabled",
-            (module_id, body.enabled, Jsonb(applied), body.enabled),
-        ).fetchone()[0]
+        new_enabled = save_module(conn, module_id, body.enabled, applied)
     if body.enabled is not None:
         record_audit(
             admin["username"],
