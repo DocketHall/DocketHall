@@ -30,7 +30,7 @@ SMTP = ("smtp.example.com", 587, "city@example.com", "app-password", "")
 def outbox(monkeypatch):
     """Turn outgoing mail on and collect what would be sent."""
     from app import mail, mail_server, subscriptions
-    from app.city_calendar import routes as calendar_routes
+    from app.city_calendar import reservation_mail, reservation_requests
 
     sent = []
 
@@ -39,7 +39,7 @@ def outbox(monkeypatch):
 
     monkeypatch.setattr(subscriptions, "get_smtp_config", lambda conn: SMTP)
     monkeypatch.setattr(mail_server, "get_smtp_config", lambda conn: SMTP)
-    monkeypatch.setattr(calendar_routes, "get_smtp_config", lambda conn: SMTP)
+    monkeypatch.setattr(reservation_requests, "get_smtp_config", lambda conn: SMTP)
     monkeypatch.setattr(mail_server, "send_smtp_mail", _capture)
     deliver_after_requests(monkeypatch)
 
@@ -47,7 +47,7 @@ def outbox(monkeypatch):
         sent.append({"to": to, "subject": subject, "body": body, "headers": {}})
         return len(to)
 
-    monkeypatch.setattr(calendar_routes, "send_direct_email", _direct)
+    monkeypatch.setattr(reservation_mail, "send_direct_email", _direct)
     monkeypatch.setattr(mail, "send_direct_email", _direct)
     return sent
 

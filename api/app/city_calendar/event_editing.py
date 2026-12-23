@@ -1,0 +1,104 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""What staff do to calendar events. Each change is recorded in the same transaction."""
+from __future__ import annotations
+
+from fastapi import HTTPException
+
+from ..audit import record_audit
+from ..dates import parse_date
+from ..db import pool
+from ..rows import Row
+from . import events
+from .event_models import CalendarEventIn, CalendarEventPatch
+
+EVENT_CATEGORIES = ("Community Event", "Holiday / Closure", "Public Works", "Public Hearing", "Other")
+_TEXTS = {"title", "start_time", "end_time", "location", "category", "description"}
+_BAD_DATE = "Event date must be YYYY-MM-DD"
+
+
+def _event_dict(r: Row) -> dict:
+    return {
+        "id": r["id"],
+        "title": r["title"],
+        "event_date": r["event_date"].isoformat() if r["event_date"] else None,
+        "start_time": r["start_time"],
+        "end_time": r["end_time"],
+        "location": r["location"],
+        "category": r["category"],
+        "description": r["description"],
+        "is_public": bool(r["is_public"]),
+        "created_by": r["created_by"],
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+    }
+
+
+def _known_category(typed: str) -> str:
+    return typed if typed in EVENT_CATEGORIES else "Community Event"
+
+
+def list_events(limit: int, offset: int) -> list[dict]:
+    with pool.connection() as conn:
+        return [_event_dict(r) for r in events.all_events(conn, limit, offset)]
+
+
+def create_event(body: CalendarEventIn, username: str) -> dict:
+    values = {name: text.strip() for name, text in body.model_dump(include=_TEXTS).items()}
+    if not values["title"]:
+        raise HTTPException(status_code=400, detail="Event title is required")
+    values |= {
+        "event_date": parse_date(body.event_date, _BAD_DATE),
+        "category": _known_category(values["category"]),
+        "is_public": body.is_public,
+        "created_by": username,
+    }
+    with pool.connection() as conn:
+        row = events.insert_event(conn, values)
+        record_audit(username, "calendar.event_created", "calendar_events", row["id"], f"Created event '{row['title']}'", conn=conn)
+    return _event_dict(row)
+
+
+def _read_changes(body: CalendarEventPatch) -> dict:
+    changes: dict = {name: text.strip() for name, text in body.model_dump(include=_TEXTS, exclude_none=True).items()}
+    if changes.get("title") == "":
+        raise HTTPException(status_code=400, detail="Event title cannot be empty")
+    if body.event_date is not None:
+        changes["event_date"] = parse_date(body.event_date, _BAD_DATE)
+    if "category" in changes:
+        changes["category"] = _known_category(changes["category"])
+    if body.is_public is not None:
+        changes["is_public"] = body.is_public
+    if not changes:
+        raise HTTPException(status_code=400, detail="No fields to update")
+    return changes
+
+
+def update_event(event_id: int, body: CalendarEventPatch, username: str) -> dict:
+    changes = _read_changes(body)
+    with pool.connection() as conn:
+        row = events.update_event(conn, event_id, changes)
+        if not row:
+            raise HTTPException(status_code=404, detail="Event not found")
+        record_audit(username, "calendar.event_updated", "calendar_events", event_id, f"Updated event '{row['title']}'", conn=conn)
+    return _event_dict(row)
+
+
+def delete_event(event_id: int, username: str) -> None:
+    with pool.connection() as conn:
+        title = events.delete_event(conn, event_id)
+        if title is None:
+            raise HTTPException(status_code=404, detail="Event not found")
+        record_audit(username, "calendar.event_deleted", "calendar_events", event_id, f"Deleted event '{title}'", conn=conn)

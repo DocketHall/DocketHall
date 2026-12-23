@@ -19,14 +19,139 @@ Callers check permission and input, and write their own audit entry.
 """
 from __future__ import annotations
 
+from datetime import date
 import secrets
 
-from ..writes import insert_row, update_row
-from ..rows import Conn, Row, require_row
+from psycopg import sql
+
+from ..rows import Conn, Cursor, Row, require_row, returned_row
+from ..writes import NOW, insert_row, update_row
+
+FACILITY_COLS = "id, name, description, daily_fee, hourly_fee, deposit_amount, capacity, rules, is_active, sort_order"
+RESERVATION_COLS = (
+    "id, reservation_number, facility_id, facility_name, event_date, "
+    "rental_mode, start_time, end_time, event_title, "
+    "requester_name, requester_email, requester_phone, notes, fee_amount, "
+    "payment_status, status, staff_notes, reviewed_by, created_at, updated_at, contact_verified"
+)
+_FACILITIES = f"SELECT {FACILITY_COLS} FROM reservable_facilities "
+_RESERVATIONS = f"SELECT {RESERVATION_COLS} FROM facility_reservations "
+# The request an emailed link was sent for, while the link still works.
+_LINK_WORKS = "confirm_token_hash = %s AND status = 'unconfirmed' AND confirm_expires_at > now()"
+
+
+# ------------------------------------------------------------------ facilities
+
+
+def active_facilities(conn: Conn) -> list[Row]:
+    return conn.execute(_FACILITIES + "WHERE is_active = TRUE ORDER BY sort_order ASC, name ASC").fetchall()
+
+
+def all_facilities(conn: Conn) -> list[Row]:
+    return conn.execute(_FACILITIES + "ORDER BY sort_order ASC, name ASC").fetchall()
+
+
+def lock_facility(conn: Conn, facility_id: int) -> Row | None:
+    return conn.execute(_FACILITIES + "WHERE id = %s FOR UPDATE", (facility_id,)).fetchone()
 
 
 def insert_facility(conn: Conn, values: dict, returning: str = "id") -> Row:
     return insert_row(conn, "reservable_facilities", values, returning)
+
+
+def update_facility(conn: Conn, facility_id: int, changes: dict) -> Row | None:
+    return update_row(conn, "reservable_facilities", changes, {"id": facility_id}, FACILITY_COLS)
+
+
+def delete_facility(conn: Conn, facility_id: int) -> None:
+    conn.execute("DELETE FROM reservable_facilities WHERE id = %s", (facility_id,))
+
+
+def has_paid_reservation(conn: Conn, facility_id: int) -> bool:
+    return conn.execute(
+        "SELECT 1 FROM facility_reservations WHERE facility_id = %s AND LOWER(payment_status) = 'paid' LIMIT 1", (facility_id,)
+    ).fetchone() is not None
+
+
+# ------------------------------------------------------------------ reading reservations
+
+
+def approved_reservations(conn: Conn, start: date, end: date | None = None) -> list[Row]:
+    """From ``start`` until the day before ``end``, or with no end."""
+    return conn.execute(
+        "SELECT id, facility_id, facility_name, event_date, rental_mode, start_time, end_time FROM facility_reservations "
+        "WHERE status = 'approved' AND event_date >= %s AND (%s::date IS NULL OR event_date < %s) "
+        "ORDER BY event_date ASC, start_time ASC, id ASC",
+        (start, end, end),
+    ).fetchall()
+
+
+def reservations_on(conn: Conn, facility_id: int, day: date, statuses: list[str], exclude_id: int | None = None) -> list[Row]:
+    """Those that hold a place that day: approved ones, and requests from someone we know."""
+    query = (
+        "SELECT id, reservation_number, rental_mode, start_time, end_time FROM facility_reservations "
+        "WHERE facility_id = %s AND event_date = %s AND status = ANY(%s) "
+        "AND (status = 'approved' OR contact_verified)"
+    )
+    params: list = [facility_id, day, statuses]
+    if exclude_id is not None:
+        query += " AND id <> %s"
+        params.append(exclude_id)
+    return conn.execute(query, tuple(params)).fetchall()
+
+
+def reservation_by_number(conn: Conn, number: str) -> Row | None:
+    """``number`` in capitals."""
+    return conn.execute(_RESERVATIONS + "WHERE UPPER(reservation_number) = %s", (number,)).fetchone()
+
+
+def list_reservations(conn: Conn, status: str, limit: int, offset: int) -> list[Row]:
+    """Those with this status, or all when it is empty. Ones still waiting for their emailed link are only listed by status."""
+    if status:
+        where = "WHERE status = %s AND (status <> 'unconfirmed' OR confirm_expires_at > now()) "
+        params: tuple = (status, limit, offset)
+    else:
+        where = "WHERE status <> 'unconfirmed' "
+        params = (limit, offset)
+    return conn.execute(
+        _RESERVATIONS + where + "ORDER BY event_date ASC, id DESC LIMIT %s OFFSET %s", params
+    ).fetchall()
+
+
+def newest_requests(cur: Cursor) -> list[Row]:
+    """Requests waiting for approval, newest first."""
+    return cur.execute(
+        "SELECT id, reservation_number, facility_name, event_date, requester_name, event_title, created_at "
+        "FROM facility_reservations WHERE status = 'pending' ORDER BY id DESC LIMIT 20"
+    ).fetchall()
+
+
+def count_pending_for_facility(conn: Conn, facility_id: int) -> int:
+    return returned_row(conn.execute(
+        "SELECT COUNT(*) FROM facility_reservations WHERE facility_id = %s AND status = 'pending' AND contact_verified",
+        (facility_id,),
+    ))[0]
+
+
+def count_pending_from(conn: Conn, email: str, phone: str) -> int:
+    """By email address, or by phone number when there is none."""
+    who = "contact_verified AND LOWER(requester_email) = LOWER(%s)" if email else "requester_phone = %s"
+    return returned_row(conn.execute(
+        sql.SQL("SELECT COUNT(*) FROM facility_reservations WHERE status = 'pending' AND {}").format(sql.SQL(who)),
+        (email or phone,),
+    ))[0]
+
+
+# ------------------------------------------------------------------ changing reservations
+
+
+def facility_of_reservation(conn: Conn, reservation_id: int) -> int | None:
+    row = conn.execute("SELECT facility_id FROM facility_reservations WHERE id = %s", (reservation_id,)).fetchone()
+    return row["facility_id"] if row else None
+
+
+def lock_reservation(conn: Conn, reservation_id: int) -> Row | None:
+    return conn.execute(_RESERVATIONS + "WHERE id = %s FOR UPDATE", (reservation_id,)).fetchone()
 
 
 def insert_reservation(conn: Conn, values: dict, returning: str = "id") -> Row:
@@ -37,3 +162,49 @@ def insert_reservation(conn: Conn, values: dict, returning: str = "id") -> Row:
 def number_reservation(conn: Conn, reservation_id: int, year: int, returning: str = "reservation_number") -> Row:
     number = f"RES-{year}-{reservation_id:04d}-{secrets.token_hex(4).upper()}"
     return require_row(update_row(conn, "facility_reservations", {"reservation_number": number}, {"id": reservation_id}, returning))
+
+
+def update_reservation(conn: Conn, reservation_id: int, changes: dict) -> Row | None:
+    return update_row(conn, "facility_reservations", changes, {"id": reservation_id}, RESERVATION_COLS)
+
+
+def delete_reservation(conn: Conn, reservation_id: int) -> None:
+    conn.execute("DELETE FROM facility_reservations WHERE id = %s", (reservation_id,))
+
+
+# ------------------------------------------------------------------ requests waiting for their emailed link
+
+
+def delete_expired_requests(conn: Conn) -> None:
+    conn.execute("DELETE FROM facility_reservations WHERE status = 'unconfirmed' AND confirm_expires_at < now()")
+
+
+def stop_waiting_for_link(conn: Conn, reservation_id: int) -> Row | None:
+    """Hand the request to staff without a confirmed address."""
+    return update_row(
+        conn, "facility_reservations", {"status": "pending", "confirm_token_hash": "", "confirm_expires_at": None},
+        {"id": reservation_id, "status": "unconfirmed"}, RESERVATION_COLS,
+    )
+
+
+def unconfirmed_request(conn: Conn, token_hash: str) -> Row | None:
+    return conn.execute(_RESERVATIONS + "WHERE " + _LINK_WORKS, (token_hash,)).fetchone()
+
+
+def lock_facility_of_request(conn: Conn, token_hash: str) -> Row | None:
+    return conn.execute(
+        _FACILITIES + "WHERE id = (SELECT facility_id FROM facility_reservations WHERE " + _LINK_WORKS + ") FOR UPDATE",
+        (token_hash,),
+    ).fetchone()
+
+
+def lock_unconfirmed_request(conn: Conn, token_hash: str) -> Row | None:
+    return conn.execute(_RESERVATIONS + "WHERE " + _LINK_WORKS + " FOR UPDATE", (token_hash,)).fetchone()
+
+
+def confirm_request(conn: Conn, reservation_id: int) -> Row | None:
+    return update_row(
+        conn, "facility_reservations",
+        {"status": "pending", "contact_verified": True, "confirm_token_hash": "", "confirm_expires_at": None, "updated_at": NOW},
+        {"id": reservation_id}, RESERVATION_COLS,
+    )

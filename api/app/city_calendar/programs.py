@@ -31,7 +31,7 @@ from ..auth.sessions import require_permission
 from ..paging import cut_page
 from ..registry import require_public_card_enabled
 from . import program_catalog, program_registration, program_roster
-from .answers import ProgramRegistrationOut, PublicProgramOut, RegistrationLookupOut
+from .rental_answers import ProgramRegistrationOut, PublicProgramOut, RegistrationLookupOut
 from .program_models import ProgramIn, ProgramPatch, PublicProgramRegisterIn, RegistrationPatch
 
 router = APIRouter()

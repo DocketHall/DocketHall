@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Reservations & Rentals module definition: facilities and programs."""
-from ..city_calendar import routes as calendar_routes
+from ..city_calendar import rental_routes, rental_schema
 from ..city_calendar.online_payments import CALENDAR_PAYMENTS
 from ..registry import CivicModule
 from . import reservations_parts as parts, reservations_tools
@@ -71,7 +71,8 @@ MODULE = CivicModule(
     public_paths={"reservations": "/reserve"},
     name="Reservations & Rentals",
     description="Residents reserve what the city rents: halls, pavilions and recreation programs.",
-    routers=[calendar_routes.rentals_router],
+    routers=[rental_routes.router],
+    bootstrap=rental_schema.bootstrap,
     permissions=[],
     features=[
         {"key": "reservations", "label": "Municipal Facility Reservations", "description": "Allow residents to book pavilions/halls online with optional fee collection.", "default": True, "routes": [r"^/api/calendar/(reservations|facilities)(/|$)"]},

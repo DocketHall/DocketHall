@@ -1,0 +1,95 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The public calendar: one month of meetings, events and bookings."""
+from __future__ import annotations
+
+from datetime import date
+
+from fastapi import HTTPException
+
+from ..civic_time import city_today
+from ..db import pool
+from ..rows import Row
+from . import events
+from .bookings import public_bookings
+from .event_times import parse_clock
+from .meetings import published_meetings
+
+
+def _month_of(day: date) -> tuple[date, date]:
+    """The first day of the month, and of the next one."""
+    after = date(day.year + 1, 1, 1) if day.month == 12 else date(day.year, day.month + 1, 1)
+    return date(day.year, day.month, 1), after
+
+
+def _read_month(typed: str) -> tuple[date, date]:
+    if not typed:
+        return _month_of(city_today())
+    try:
+        parts = typed.strip().split("-")
+        return _month_of(date(int(parts[0]), int(parts[1]), 1))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="month must be YYYY-MM") from exc
+
+
+def _meeting_item(r: Row) -> dict:
+    return {
+        "uid": f"agenda-{r['id']}",
+        "kind": "meeting",
+        "title": f"{r['body']}: {r['title']}" if r["body"] else r["title"],
+        "event_date": r["meeting_date"].isoformat(),
+        "start_time": r["meeting_time"] or "",
+        "location": "",
+        "category": "Public Meeting",
+        "description": "Finalized meeting agenda published on Public Portal.",
+    }
+
+
+def _event_item(r: Row) -> dict:
+    return {
+        "uid": f"event-{r['id']}",
+        "kind": "event",
+        "title": r["title"],
+        "event_date": r["event_date"].isoformat(),
+        "start_time": r["start_time"] or "",
+        "end_time": r["end_time"] or "",
+        "location": r["location"] or "",
+        "category": r["category"] or "Community Event",
+        "description": r["description"] or "",
+    }
+
+
+def _when(item: dict) -> tuple:
+    return item["event_date"], parse_clock(item["start_time"]) or (-1, 0), item["start_time"]
+
+
+def public_month(typed: str) -> dict:
+    start, end = _read_month(typed)
+    with pool.connection() as conn:
+        event_rows = events.public_events(conn, start, end)
+        bookings = public_bookings(conn, start, end)
+        meeting_rows = published_meetings(conn, start, end)
+    items = [
+        *(_meeting_item(r) for r in meeting_rows),
+        *(_event_item(r) for r in event_rows),
+        *bookings.items,
+    ]
+    return {
+        "month": start.strftime("%Y-%m"),
+        "facilities": bookings.facilities,
+        "items": sorted(items, key=_when),
+        "booked_slots": bookings.booked_slots,
+    }

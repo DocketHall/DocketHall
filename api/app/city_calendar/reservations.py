@@ -1,0 +1,172 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Facility reservations once they are made: looking one up, and what staff do with them."""
+from __future__ import annotations
+
+from fastapi import HTTPException, Request
+
+from ..audit import record_audit
+from ..auth.config import require_not_demo_mode
+from ..db import pool
+from ..money import require_fee
+from ..rows import Conn, Cursor, Row, require_row
+from ..writes import NOW
+from . import rentals
+from .rental_models import ReservationPatch
+from .reservation_mail import tell_new_status
+from .reservation_rules import find_reservation_conflict
+
+
+def reservation_dict(r: Row) -> dict:
+    return {
+        "id": r["id"],
+        "reservation_number": r["reservation_number"],
+        "facility_id": r["facility_id"],
+        "facility_name": r["facility_name"],
+        "event_date": r["event_date"].isoformat() if r["event_date"] else None,
+        "rental_mode": r["rental_mode"] or "full_day",
+        "start_time": r["start_time"] or "",
+        "end_time": r["end_time"] or "",
+        "event_title": r["event_title"],
+        "requester_name": r["requester_name"],
+        "requester_email": r["requester_email"],
+        "requester_phone": r["requester_phone"],
+        "notes": r["notes"],
+        "fee_amount": r["fee_amount"],
+        "payment_status": r["payment_status"],
+        "status": r["status"],
+        "staff_notes": r["staff_notes"],
+        "reviewed_by": r["reviewed_by"],
+        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
+        "contact_verified": bool(r["contact_verified"]),
+    }
+
+
+def look_up(typed: str) -> dict:
+    """A reservation by its number, without names, contacts or notes."""
+    number = typed.strip().upper()
+    if not number:
+        raise HTTPException(status_code=400, detail="Reservation number is required")
+    with pool.connection() as conn:
+        row = rentals.reservation_by_number(conn, number)
+    if not row:
+        raise HTTPException(status_code=404, detail="Reservation not found")
+    return {
+        "id": row["id"],
+        "reservation_number": row["reservation_number"],
+        "facility_name": row["facility_name"],
+        "event_date": row["event_date"].isoformat() if row["event_date"] else "",
+        "rental_mode": row["rental_mode"] or "full_day",
+        "start_time": row["start_time"] or "",
+        "end_time": row["end_time"] or "",
+        "event_title": row["event_title"] or "",
+        "fee_amount": row["fee_amount"] or "",
+        "payment_status": row["payment_status"] or "unpaid",
+        "status": row["status"] or "pending",
+    }
+
+
+def list_reservations(status: str, limit: int, offset: int) -> list[dict]:
+    with pool.connection() as conn:
+        return [reservation_dict(r) for r in rentals.list_reservations(conn, "" if status == "all" else status, limit, offset)]
+
+
+def _lock(conn: Conn, reservation_id: int, *, with_facility: bool) -> Row:
+    """Lock the reservation, after its facility when that is needed too."""
+    if with_facility:
+        facility_id = rentals.facility_of_reservation(conn, reservation_id)
+        if facility_id is None:
+            raise HTTPException(status_code=404, detail="Reservation not found")
+        rentals.lock_facility(conn, facility_id)
+    row = rentals.lock_reservation(conn, reservation_id)
+    if not row:
+        raise HTTPException(status_code=404, detail="Reservation not found")
+    return row
+
+
+def _require_no_conflict(conn: Conn, row: Row) -> None:
+    conflict = find_reservation_conflict(
+        conn, row["facility_id"], row["event_date"], row["rental_mode"], row["start_time"], row["end_time"], exclude_id=row["id"]
+    )
+    if conflict:
+        raise HTTPException(status_code=409, detail=f"Cannot approve: {row['facility_name']} {conflict[1]}")
+
+
+def _read_changes(body: ReservationPatch, username: str) -> dict:
+    changes = {
+        name: value.strip() if name in ("fee_amount", "staff_notes") else value
+        for name, value in body.model_dump(exclude_none=True).items()
+    }
+    if body.status:
+        # A decision by staff ends the emailed link.
+        changes["confirm_token_hash"] = ""
+    if body.status == "approved":
+        changes["contact_verified"] = True
+    return {**changes, "reviewed_by": username, "updated_at": NOW}
+
+
+def edit_reservation(res_id: int, body: ReservationPatch, user: dict, *, request: Request | None = None) -> dict:
+    """Change a facility reservation, and tell the requester of a new status."""
+    require_not_demo_mode("Updating reservations")
+    approving = body.status == "approved"
+    with pool.connection() as conn, conn.transaction():
+        before = _lock(conn, res_id, with_facility=approving)
+        if approving:
+            _require_no_conflict(conn, before)
+        if body.fee_amount is not None and body.fee_amount.strip() != before["fee_amount"]:
+            require_fee(body.fee_amount, "fee_amount")
+        updated = reservation_dict(
+            require_row(rentals.update_reservation(conn, res_id, _read_changes(body, user["username"])))
+        )
+        if body.status and body.status != before["status"] and updated["requester_email"]:
+            tell_new_status(updated, request, conn=conn)
+    record_audit(
+        user["username"],
+        "calendar.reservation_update",
+        "reservation",
+        str(res_id),
+        f"Updated reservation {updated['reservation_number']} (status={updated['status']}, payment={updated['payment_status']})",
+    )
+    return updated
+
+
+def delete_reservation(reservation_id: int) -> str:
+    """Delete a reservation that is not paid. Returns its number."""
+    with pool.connection() as conn, conn.transaction():
+        row = _lock(conn, reservation_id, with_facility=False)
+        if (row["payment_status"] or "").lower() == "paid":
+            raise HTTPException(status_code=409, detail="Cannot delete a paid reservation")
+        rentals.delete_reservation(conn, reservation_id)
+    return row["reservation_number"]
+
+
+def reservation_request_items(cur: Cursor) -> list[dict]:
+    """Facility reservations waiting for approval, for the notification bell."""
+    items: list[dict] = []
+    for r in rentals.newest_requests(cur):
+        date_str = r["event_date"].isoformat() if r["event_date"] else ""
+        items.append({
+            "key": f"reservation-{r['id']}",
+            "category": "calendar",
+            "badge": "Reservation",
+            "severity": "action",
+            "title": f"{r['reservation_number']} · {r['facility_name'] or 'Facility'} ({date_str})",
+            "detail": f"Requested by {r['requester_name']}" + (f" for {r['event_title']}" if r["event_title"] else ""),
+            "route": "#calendar-manage/reservations",
+            "created_at": r["created_at"].isoformat() if r["created_at"] else "",
+        })
+    return items

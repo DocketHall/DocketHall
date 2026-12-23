@@ -127,7 +127,7 @@ def test_calendar_download_has_the_event_times(admin_client, anon_client, start,
         "/api/calendar/events",
         json={"title": "Band Night", "event_date": "2030-01-15", "start_time": start, "end_time": end, "is_public": True},
     ).json()
-    with patch("app.city_calendar.routes.city_timezone", return_value=ZoneInfo("America/Chicago")):
+    with patch("app.city_calendar.event_files.city_timezone", return_value=ZoneInfo("America/Chicago")):
         res = anon_client.get("/api/calendar/public/ics", params={"kind": "event", "item_id": ev["id"]})
     assert res.status_code == 200, res.text
     lines = res.text.replace("\r\n", "\n").split("\n")
@@ -157,7 +157,7 @@ class CalendarAndWaitlistTests(unittest.TestCase):
     def test_public_calendar_and_ics_omit_agendas_when_disabled(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.city_calendar import routes as calendar_routes
+        from app.city_calendar import event_files, event_routes, meetings, public_month
         from fastapi import HTTPException
 
         executed_sql: list[str] = []
@@ -180,10 +180,10 @@ class CalendarAndWaitlistTests(unittest.TestCase):
         fake_pool.connection.return_value = _FakeConn()
 
         with (
-            patch.object(calendar_routes, "pool", fake_pool),
-            patch.object(calendar_routes, "is_public_card_enabled", return_value=False),
+            patch.object(public_month, "pool", fake_pool),
+            patch.object(meetings, "is_public_card_enabled", return_value=False),
         ):
-            data = calendar_routes.get_public_calendar(month="2026-12")
+            data = event_routes.get_public_calendar(month="2026-12")
         self.assertEqual(data["items"], [])
         self.assertFalse(any("FROM agendas" in q for q in executed_sql))
 
@@ -191,9 +191,9 @@ class CalendarAndWaitlistTests(unittest.TestCase):
             raise AssertionError("DB must not be queried for disabled agendas in ICS export")
 
         with (
-            patch.object(calendar_routes.pool, "connection", side_effect=_boom),
-            patch.object(calendar_routes, "is_public_card_enabled", return_value=False),
+            patch.object(event_files.pool, "connection", side_effect=_boom),
+            patch.object(meetings, "is_public_card_enabled", return_value=False),
         ):
             with self.assertRaises(HTTPException) as ctx:
-                calendar_routes.download_event_ics(kind="meeting", item_id=1)
+                event_routes.download_event_ics(kind="meeting", item_id=1)
             self.assertEqual(ctx.exception.status_code, 404)
