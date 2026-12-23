@@ -18,11 +18,28 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
+from psycopg import sql
+
 from ..writes import insert_row, insert_row_if_new, update_row
 from ..rows import Conn, Row, require_row
 
-# The other bills, "misc", need no module.
+# For the assistant. Payments asks ``bill_kinds.find_bill_kind``, and a test keeps the two the same.
 BILL_TYPE_MODULES = {"utility": "utilities", "citation": "citations", "license": "licensing"}
+
+BILL_COLS = (
+    "id, reference_number, bill_type, account_number, payer_name, payer_email, "
+    "service_address, description, amount_due_cents, due_date, payment_status, paid_at, "
+    "payment_method, payment_ref, notes, created_by, created_at, updated_at, "
+    "line_items, amount_paid_cents, late_fee_applied, dispute_status, dispute_notes, gl_account_code, statement_meta, "
+    "mail_provider, mail_job_id, mail_status, mailed_at"
+)
+# Where the ledger looks for what staff type.
+SEARCHED_COLUMNS = ("reference_number", "account_number", "payer_name", "payer_email", "service_address", "description")
+_DISPUTES = {
+    "contested": "dispute_status = 'contested'",
+    "resolved": "dispute_status IN ('upheld', 'dismissed', 'waived')",
+    "any": "dispute_status <> ''",
+}
 
 
 def insert_bill(conn: Conn, values: dict, returning: str = "id") -> Row:
@@ -63,7 +80,39 @@ def upsert_open_bill(conn: Conn, values: dict) -> Row | None:
     ).fetchone()
 
 
+def find_bills(
+    conn: Conn,
+    bill_types: Iterable[str],
+    *,
+    text: str = "",
+    searched: Iterable[str] = SEARCHED_COLUMNS,
+    payment_status: str = "",
+    dispute: str = "",
+    limit: int,
+    offset: int = 0,
+) -> list[Row]:
+    """Bills of these types as staff see them, newest first. The caller checks that the person may see each type."""
+    clauses: list[sql.Composable] = [sql.SQL("bill_type = ANY(%s)")]
+    params: list = [sorted(bill_types)]
+    if payment_status:
+        clauses.append(sql.SQL("payment_status = %s"))
+        params.append(payment_status)
+    if dispute:
+        clauses.append(sql.SQL(_DISPUTES[dispute]))
+    if text:
+        matches = [sql.SQL("{} ILIKE %s").format(sql.Identifier(column)) for column in searched]
+        clauses.append(sql.SQL("({})").format(sql.SQL(" OR ").join(matches)))
+        params.extend([f"%{text}%"] * len(matches))
+    return conn.execute(
+        sql.SQL("SELECT {} FROM municipal_bills WHERE {} ORDER BY id DESC LIMIT %s OFFSET %s").format(
+            sql.SQL(BILL_COLS), sql.SQL(" AND ").join(clauses)
+        ),
+        (*params, limit, offset),
+    ).fetchall()
+
+
 def bill_by_reference(conn: Conn, reference_number: str) -> Row | None:
+    """The bill with exactly this number, in the same capitals."""
     return conn.execute(
         "SELECT id, bill_type, payment_status, account_number FROM municipal_bills WHERE reference_number = %s",
         (reference_number,),

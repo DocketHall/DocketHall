@@ -51,7 +51,7 @@ from .module_parts import (
 )
 from .notification_items import Bell
 from .offers import Offer
-from .payable import BilledAccounts, FeeLines, PayableKind
+from .payable import BilledAccounts, BillKind, FeeLines, PayableKind
 from .rows import Conn
 from .site_settings.queries import hidden_home_cards, hide_card_with
 
@@ -132,6 +132,8 @@ class CivicModule:
     # What staff still have to correct in what the module tells residents about accessibility.
     accessibility_warnings: Callable[[Conn], list[str]] | None = None
     payables: list[PayableKind] = field(default_factory=list)
+    # The types of bill it issues. Payments keeps the bills themselves.
+    bill_kinds: tuple[BillKind, ...] = ()
     # The accounts that one type of bill belongs to, when it keeps their balances.
     billed_accounts: BilledAccounts | None = None
     # Fees it charges without a bill, for the reconciliation report.
@@ -357,6 +359,11 @@ def find_stored_pdf_kind(source_type: str) -> tuple[str, StoredPdfKind] | None:
 def find_payable_kind(item_type: str) -> PayableKind | None:
     """The rules for paying for a kind of item, whether or not its module is on: money may arrive after it is off."""
     return next((kind for mod in _REGISTERED.values() for kind in mod.payables if kind.item_type == item_type), None)
+
+
+def module_bill_kinds() -> list[BillKind]:
+    """The types of bill that modules issue, whether or not each module is on."""
+    return [kind for mod in _REGISTERED.values() for kind in mod.bill_kinds]
 
 
 def find_billed_accounts(bill_type: str) -> BilledAccounts | None:

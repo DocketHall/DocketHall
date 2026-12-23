@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Utility Billing module definition."""
-from ...payable import BilledAccounts
+from ...payable import BilledAccounts, BillKind
 from ...payments.sample import add_sample
 from ...registry import CivicModule
 from . import balances, routes, tools
@@ -94,6 +94,20 @@ MODULE = CivicModule(
     ],
     backup_tables=BACKUP_TABLES,
     add_samples=add_sample,
+    bill_kinds=(
+        BillKind(
+            "utility",
+            module="utilities",
+            label="Utility",
+            number_prefix="UTIL",
+            permission="utilities.manage",
+            ledger_route="utilities-manage/ledger",
+            public_card="utilities",
+            amount_is_proof=True,
+            late_fee_feature="late_fees",
+            import_feature="csv_import",
+        ),
+    ),
     billed_accounts=BilledAccounts(
         bill_type="utility",
         lock=balances.lock_utility_accounts,

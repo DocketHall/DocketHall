@@ -24,7 +24,7 @@ from ..payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_o
 from ..registry import is_module_enabled, is_public_card_enabled
 from ..rows import Conn, Row
 from .account_balances import follow_bill, lock_utility_accounts
-from .bill_queries import BILL_TYPE_MODULES
+from .bill_kinds import find_bill_kind
 from .bills import bill_types_allowed_for, load_verified_public_bill
 
 
@@ -94,22 +94,17 @@ def _check_bill_payer(conn: Conn, item_id: int, reference_number: str, verify: s
 
 def _require_bill_payer(user: dict | None, row: Row, reference_number: str) -> None:
     """Staff for this type of bill and the verified owner may pay; anyone else needs a public bill type and its number."""
-    if not _is_staff_or_owner(user, row):
-        if (
-            (row["bill_type"] == "utility" and not is_public_card_enabled("utilities"))
-            or (row["bill_type"] == "citation" and not is_public_card_enabled("citations"))
-            or row["bill_type"] not in ("utility", "citation")
-        ):
-            raise HTTPException(
-                status_code=401 if (row["bill_type"] not in ("utility", "citation") and not user) else (403 if row["bill_type"] not in ("utility", "citation") else 404),
-                detail="Authentication required to pay this bill"
-                if row["bill_type"] not in ("utility", "citation")
-                else "Public payment for this bill type is disabled",
-            )
-        provided_ref = reference_number.strip().upper()
-        expected_ref = str(row["reference_number"] or "").strip().upper()
-        if not provided_ref or not expected_ref or not hmac.compare_digest(provided_ref, expected_ref):
-            raise HTTPException(status_code=404, detail="Bill or citation not found")
+    if _is_staff_or_owner(user, row):
+        return
+    kind = find_bill_kind(row["bill_type"])
+    if kind and not kind.public_card:
+        raise HTTPException(status_code=403 if user else 401, detail="Authentication required to pay this bill")
+    if not kind or not is_public_card_enabled(kind.public_card):
+        raise HTTPException(status_code=404, detail="Public payment for this bill type is disabled")
+    provided_ref = reference_number.strip().upper()
+    expected_ref = str(row["reference_number"] or "").strip().upper()
+    if not provided_ref or not expected_ref or not hmac.compare_digest(provided_ref, expected_ref):
+        raise HTTPException(status_code=404, detail="Bill or citation not found")
 
 
 def _refuse_unpayable_bill(payment_status: str) -> None:
@@ -134,9 +129,11 @@ def _bill_charge(conn: Conn, item_id: int, reference_number: str, user: dict | N
     ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Bill or citation not found")
-    bill_mod = BILL_TYPE_MODULES.get(row["bill_type"])
-    if bill_mod and not is_module_enabled(bill_mod):
-        raise HTTPException(status_code=404, detail=f'Module "{bill_mod}" is disabled')
+    kind = find_bill_kind(row["bill_type"])
+    if not kind:
+        raise HTTPException(status_code=404, detail="Online payment for this bill type is disabled")
+    if kind.module and not is_module_enabled(kind.module):
+        raise HTTPException(status_code=404, detail=f'Module "{kind.module}" is disabled')
     _require_bill_payer(user, row, reference_number)
     _refuse_unpayable_bill(row["payment_status"])
     cents = max(0, (row["amount_due_cents"] or 0) - (row["amount_paid_cents"] or 0))

@@ -21,7 +21,7 @@ from psycopg import sql
 from fastapi.responses import Response
 
 from ..db import pool
-from ..registry import is_public_card_enabled
+from .bill_kinds import public_bill_types
 from .bills import (
     _BILL_COLS,
     require_bill_type_permission,
@@ -218,11 +218,7 @@ def download_staff_bill_pdf(bill_id: int, user: dict = Depends(require_billing_s
 def download_public_bill_pdf(reference_number: str, request: Request, verify: str = Query("", max_length=64)):
     with pool.connection() as conn:
         bill = row_to_bill(load_verified_public_bill(conn, reference_number, verify, request), include_private=False)
-    if (
-        bill["bill_type"] not in ("utility", "citation")
-        or (bill["bill_type"] == "utility" and not is_public_card_enabled("utilities"))
-        or (bill["bill_type"] == "citation" and not is_public_card_enabled("citations"))
-    ):
+    if bill["bill_type"] not in public_bill_types():
         raise HTTPException(status_code=404, detail="Bill not found")
     pdf = render_bill_pdf(bill)
     safe_ref = re.sub(r"[^A-Za-z0-9._-]+", "_", str(bill.get("reference_number") or "receipt")).strip("_") or "receipt"
