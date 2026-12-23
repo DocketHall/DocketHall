@@ -108,9 +108,9 @@ def test_admin_cms_reads_and_rbac(anon_client, applicant_client, admin_client):
 
 @pytest.mark.usefixtures("sample_city")
 def test_directory_locations_crud_and_public(admin_client, anon_client):
-    pub_before = anon_client.get("/api/directory/locations/public")
+    pub_before = anon_client.get("/api/directory/public")
     assert pub_before.status_code == 200
-    assert len(pub_before.json()) >= 1
+    assert len(pub_before.json()["locations"]) >= 1
 
     created = admin_client.post(
         "/api/directory/locations",

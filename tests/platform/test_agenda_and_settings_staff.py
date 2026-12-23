@@ -26,7 +26,7 @@ BRANDING = [
     ("PUT", "/api/branding", {"json": {"city_title": "Changed"}}),
     ("PUT", "/api/branding", {"json": {"city_title": "Changed"}}),
     *((method, f"{base}/{kind}", {"files": {"file": ("a.png", picture(), "image/png")}} if method == "POST" else {})
-      for base, kind in (("/api/branding", "logo"), ("/api/branding", "hero"), ("/api/agendas/preferences", "logo")) for method in ("POST", "DELETE")),
+      for base, kind in (("/api/branding", "logo"), ("/api/branding", "hero")) for method in ("POST", "DELETE")),
 ]
 
 

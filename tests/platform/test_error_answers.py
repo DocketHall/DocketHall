@@ -36,12 +36,11 @@ def failing_provider(monkeypatch, api_client):
     monkeypatch.setattr(ai_assistant, "_stream_gemini_or_meta", fail, raising=False)
 
 
-@pytest.mark.parametrize("path", ["command", "command/stream"])
-def test_the_assistant(failing_provider, admin_client, path):
+def test_the_assistant(failing_provider, admin_client):
     from fastapi.testclient import TestClient
 
     client = TestClient(admin_client.app, headers=dict(admin_client.headers), cookies=admin_client.cookies, raise_server_exceptions=False)
-    res = client.post(f"/api/ai/{path}", json={"prompt": "Hello"})
+    res = client.post("/api/ai/command/stream", json={"prompt": "Hello"})
     assert "fail" in res.text.lower() or res.status_code >= 500
     assert "sk-12345" not in res.text
 

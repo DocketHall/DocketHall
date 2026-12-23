@@ -92,6 +92,11 @@ def while_uncommitted(query, params, action, meanwhile=lambda: None):
         return job.result(timeout=15)
 
 
+def streamed(call):
+    """Stand in for the streaming provider call with a fake of the plain one."""
+    return lambda key, model, payload: iter([{"type": "response", "data": call(key, model, payload)}])
+
+
 def fake_provider(monkeypatch, *answers):
     """Answer provider requests in order, repeating the last one. Returns the payloads that were sent.
 
