@@ -44,7 +44,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
             <div role="region" tabIndex={0} aria-label="Public Works & 311 Work Orders" style={{ overflowX: 'auto' }}>
             <DataTable aria-label="Public Works & 311 Work Orders" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
-                <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
+                <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--cd-gray-200)' }}>
                   <th scope="col" style={{ padding: 6 }}>WO #</th>
                   <th scope="col" style={{ padding: 6 }}>Category &amp; Asset</th>
                   <th scope="col" style={{ padding: 6 }}>Location &amp; Description</th>
@@ -54,7 +54,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, showToast
               </thead>
               <tbody>
                 {woList.map((wo) => (
-                  <tr key={wo.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
+                  <tr key={wo.id} style={{ borderBottom: '1px solid var(--cd-gray-100)' }}>
                     <td style={{ padding: 6 }}><strong>{wo.work_order_number}</strong><div className="muted" style={{ fontSize: 11 }}>{wo.priority}</div></td>
                     <td style={{ padding: 6 }}>{wo.category}{wo.asset_id && <div className="muted" style={{ fontSize: 11 }}>Asset: {wo.asset_id}</div>}</td>
                     <td style={{ padding: 6 }}><strong>{wo.location || '—'}</strong><div className="muted" style={{ fontSize: 11 }}>{wo.description}</div></td>
@@ -140,7 +140,7 @@ export function ReinspectionQueueTab({ list, onOpen }) {
             <div role="region" tabIndex={0} aria-label="Reinspection & NOV Compliance Queue" style={{ overflowX: 'auto' }}>
             <DataTable aria-label="Reinspection & NOV Compliance Queue" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
-                <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
+                <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--cd-gray-200)' }}>
                   <th scope="col" style={{ padding: '6px' }}>Case #</th>
                   <th scope="col" style={{ padding: '6px' }}>Property</th>
                   <th scope="col" style={{ padding: '6px' }}>Stage</th>
@@ -151,7 +151,7 @@ export function ReinspectionQueueTab({ list, onOpen }) {
               </thead>
               <tbody>
                 {reinspQueue.map((rq) => (
-                  <tr key={rq.id} style={{ borderBottom: '1px solid #f3f4f6', background: rq.is_overdue ? '#fef2f2' : 'transparent' }}>
+                  <tr key={rq.id} style={{ borderBottom: '1px solid var(--cd-gray-100)', background: rq.is_overdue ? 'var(--cd-red-50)' : 'transparent' }}>
                     <td style={{ padding: '6px' }}>
                       <strong>{rq.complaint_number}</strong>
                       {rq.is_overdue && <span className="badge disabled" style={{ marginLeft: 6 }}>Overdue</span>}

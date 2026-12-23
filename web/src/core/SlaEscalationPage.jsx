@@ -135,15 +135,15 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
           <div className="muted" style={{ fontSize: '.8rem' }}>Total Flagged Items</div>
           <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{summary.total}</div>
         </div>
-        <div className="card" style={{ margin: 0, borderColor: summary.overdue > 0 ? '#fca5a5' : undefined }}>
+        <div className="card" style={{ margin: 0, borderColor: summary.overdue > 0 ? 'var(--cd-red-300)' : undefined }}>
           <div className="muted" style={{ fontSize: '.8rem' }}>Overdue</div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 700, color: summary.overdue > 0 ? '#dc2626' : undefined }}>
+          <div style={{ fontSize: '1.6rem', fontWeight: 700, color: summary.overdue > 0 ? 'var(--cd-red-600)' : undefined }}>
             {summary.overdue}
           </div>
         </div>
-        <div className="card" style={{ margin: 0, borderColor: summary.warning > 0 ? '#fcd34d' : undefined }}>
+        <div className="card" style={{ margin: 0, borderColor: summary.warning > 0 ? 'var(--cd-amber-300)' : undefined }}>
           <div className="muted" style={{ fontSize: '.8rem' }}>Approaching Deadline</div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 700, color: summary.warning > 0 ? '#b45309' : undefined }}>
+          <div style={{ fontSize: '1.6rem', fontWeight: 700, color: summary.warning > 0 ? 'var(--cd-amber-700)' : undefined }}>
             {summary.warning}
           </div>
         </div>
@@ -158,7 +158,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
         >
           <span>Active Alerts</span>
           {summary.total > 0 && (
-            <span className="badge" style={{ background: summary.overdue > 0 ? '#fee2e2' : '#fef3c7', color: summary.overdue > 0 ? '#991b1b' : '#92400e' }}>
+            <span className="badge" style={{ background: summary.overdue > 0 ? 'var(--cd-red-100)' : 'var(--cd-amber-100)', color: summary.overdue > 0 ? 'var(--cd-red-800)' : 'var(--cd-amber-800)' }}>
               {summary.total}
             </span>
           )}
@@ -177,7 +177,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }) {
         ) : (
           <div style={{ display: 'grid', gap: '.85rem' }}>
             {rules.map((r) => (
-              <section key={r.rule_key} aria-label={r.label} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.85rem', background: '#f8fafc' }}>
+              <section key={r.rule_key} aria-label={r.label} style={{ border: '1px solid var(--cd-slate-200)', borderRadius: 8, padding: '.85rem', background: 'var(--cd-slate-50)' }}>
                 <div className="between" style={{ marginBottom: '.6rem', flexWrap: 'wrap', gap: '.5rem' }}>
                   <div>
                     <strong>{r.label}</strong>

@@ -24,8 +24,8 @@ export default function NovForm({ novForm, setNovForm, onSubmit, busy, error }) 
     <form
       onSubmit={onSubmit}
       style={{
-        background: '#fef2f2',
-        border: '1px solid #fecaca',
+        background: 'var(--cd-red-50)',
+        border: '1px solid var(--cd-red-200)',
         borderRadius: 8,
         padding: 10,
         display: 'grid',

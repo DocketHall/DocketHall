@@ -737,7 +737,7 @@ function ItemCard({
           {docErr && <div className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{docErr}</div>}
 
           <details style={{ marginTop: '.55rem' }}>
-            <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: '#486581' }}>
+            <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: 'var(--cd-steel-light)' }}>
               Or add inline text / notes as a PDF document
               <span className="sr-only">: {item.title}</span>
             </summary>
@@ -745,7 +745,7 @@ function ItemCard({
           </details>
 
           <details style={{ marginTop: '.4rem' }}>
-            <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: '#1e3a5f', fontWeight: 600 }}>
+            <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: 'var(--cd-navy-light)', fontWeight: 600 }}>
               Draft Resolution / Ordinance from Template (PDF)
               <span className="sr-only">: {item.title}</span>
             </summary>
@@ -753,7 +753,7 @@ function ItemCard({
           </details>
 
           <details style={{ marginTop: '.4rem' }}>
-            <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: '#166534', fontWeight: 600 }}>
+            <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: 'var(--cd-green-800)', fontWeight: 600 }}>
               Adopt Ordinance &amp; Tag in City Code
               <span className="sr-only">: {item.title}</span>
             </summary>
@@ -761,7 +761,7 @@ function ItemCard({
           </details>
 
           <details style={{ marginTop: '.4rem' }}>
-            <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: '#1e40af', fontWeight: 600 }}>
+            <summary style={{ cursor: 'pointer', fontSize: '.85rem', color: 'var(--cd-blue-800)', fontWeight: 600 }}>
               Archive to Public Records &amp; Contracts
               <span className="sr-only">: {item.title}</span>
             </summary>
@@ -1005,8 +1005,8 @@ export default function AgendaItemsTab({
                 style={{
                   margin: '1.1rem 0 .5rem',
                   padding: '.35rem .5rem',
-                  background: secHeaderDropIdx === gIdx ? '#dbeafe' : '#eef2ff',
-                  borderLeft: '4px solid #1d4ed8',
+                  background: secHeaderDropIdx === gIdx ? 'var(--cd-blue-100)' : 'var(--cd-indigo-50)',
+                  borderLeft: '4px solid var(--cd-blue-700)',
                   borderRadius: '4px',
                 }}
                 onDragOver={(e) => {
@@ -1112,7 +1112,7 @@ export default function AgendaItemsTab({
                   >
                     <span aria-hidden="true">{isSecCollapsed ? '▸' : '▾'}</span>
                   </button>
-                  <span style={{ fontWeight: 700, fontSize: '.92rem', textTransform: 'uppercase', letterSpacing: '.04em', color: '#1e3a8a' }}>
+                  <span style={{ fontWeight: 700, fontSize: '.92rem', textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--cd-blue-900)' }}>
                     {group.section}
                   </span>
                   <span className="muted" style={{ fontSize: '.82rem' }}>

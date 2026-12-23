@@ -276,7 +276,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
             <LoadingSkeleton variant="table" label="Loading agendas…" />
           ) : loadErr ? (
             <div role="alert">
-              <p style={{ color: '#b91c1c', margin: '0 0 .5rem' }}>{loadErr}</p>
+              <p style={{ color: 'var(--cd-red-700)', margin: '0 0 .5rem' }}>{loadErr}</p>
               <button type="button" className="btn sm" onClick={loadAgendas}>Try Again</button>
             </div>
           ) : !filtered.length ? (
@@ -376,7 +376,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
       )}
 
       {activeMedia && (
-        <div style={{ marginTop: '1rem', padding: '.85rem', border: '1px solid #cbd5e1', borderRadius: 8, background: '#f8fafc' }}>
+        <div style={{ marginTop: '1rem', padding: '.85rem', border: '1px solid var(--cd-slate-300)', borderRadius: 8, background: 'var(--cd-slate-50)' }}>
           <div className="between" style={{ marginBottom: '.6rem', flexWrap: 'wrap', gap: '.5rem' }}>
             <h2 ref={mediaHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1rem' }}>{activeMedia.title} — Meeting Recording</h2>
             <div className="actions">
@@ -436,7 +436,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
 
       {selectedAgendaId && (
         <div>
-          <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '.75rem' }}>
+          <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem', borderBottom: '1px solid var(--cd-slate-200)', paddingBottom: '.75rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', flexWrap: 'wrap' }}>
               <button
                 type="button"
@@ -475,7 +475,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
             <LoadingSkeleton variant="table" label="Loading agenda items…" />
           ) : !agendaDetail ? (
             <div role="alert">
-              <p style={{ color: '#b91c1c', margin: '0 0 .5rem' }}>{detailErr || 'Unable to load agenda.'}</p>
+              <p style={{ color: 'var(--cd-red-700)', margin: '0 0 .5rem' }}>{detailErr || 'Unable to load agenda.'}</p>
               <button type="button" className="btn sm" onClick={() => openAgendaDetail(selectedAgendaId)}>Try Again</button>
             </div>
           ) : (
@@ -512,7 +512,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                 )}
               </div>
 
-              <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '.85rem' }}>
+              <div style={{ borderTop: '1px solid var(--cd-slate-200)', paddingTop: '.85rem' }}>
                 <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>
                   Online Public Comments ({(agendaDetail.public_comments || []).length})
                 </h3>
@@ -521,7 +521,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                 ) : (
                   <div style={{ display: 'grid', gap: '.5rem', marginBottom: '.85rem' }}>
                     {(agendaDetail.public_comments || []).map((c) => (
-                      <div key={c.id} style={{ padding: '.6rem .75rem', border: '1px solid #e2e8f0', borderRadius: 6, background: '#f8fafc' }}>
+                      <div key={c.id} style={{ padding: '.6rem .75rem', border: '1px solid var(--cd-slate-200)', borderRadius: 6, background: 'var(--cd-slate-50)' }}>
                         <div className="between" style={{ fontSize: '.82rem', marginBottom: '.25rem', gap: '.5rem', flexWrap: 'wrap' }}>
                           <strong>{c.author_name || 'Resident'}</strong>
                           <span className="muted">
@@ -590,7 +590,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
                       />
                     </label>
                     <FormError error={commentErr} />
-                    {commentMsg && <div style={{ color: '#15803d', fontSize: '.86rem' }}>{commentMsg}</div>}
+                    {commentMsg && <div style={{ color: 'var(--cd-green-700)', fontSize: '.86rem' }}>{commentMsg}</div>}
                     <div>
                       <BusyButton type="submit" className="btn sm primary" busy={commentSubmitting} disabled={!commentName.trim()}>
                         {commentSubmitting ? 'Submitting…' : 'Submit Public Comment'}

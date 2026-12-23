@@ -40,7 +40,7 @@ export default function PostArticle({ detail, headingRef, onTag, commentForm }) 
       <h2 ref={headingRef} tabIndex={-1} style={{ margin: '0 0 .6rem', fontSize: '1.45rem' }}>{detail.post.title}</h2>
 
       {detail.post.lead_in && (
-        <p style={{ fontSize: '1.03rem', color: '#475569', lineHeight: 1.5, margin: '0 0 .85rem' }}>
+        <p style={{ fontSize: '1.03rem', color: 'var(--cd-slate-600)', lineHeight: 1.5, margin: '0 0 .85rem' }}>
           {detail.post.lead_in}
         </p>
       )}
@@ -56,7 +56,7 @@ export default function PostArticle({ detail, headingRef, onTag, commentForm }) 
       <RichTextContent text={detail.post.body} />
 
       {Array.isArray(detail.post.tags) && detail.post.tags.length > 0 && (
-        <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap', marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
+        <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap', marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid var(--cd-slate-200)' }}>
           <span className="muted" style={{ fontSize: '.82rem' }}>Tags:</span>
           {detail.post.tags.map((t) => (
             <button

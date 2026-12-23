@@ -256,9 +256,9 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
             marginBottom: '.85rem',
             padding: '.75rem 1rem',
             borderRadius: '8px',
-            border: '1px solid #dc2626',
-            background: '#fef2f2',
-            color: '#991b1b',
+            border: '1px solid var(--cd-red-600)',
+            background: 'var(--cd-red-50)',
+            color: 'var(--cd-red-800)',
             fontSize: '.9rem',
           }}
         >
@@ -322,7 +322,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
             ) : (
               <div style={{ display: 'grid', gap: '.5rem' }}>
                 {(readiness.checks || []).map((chk) => (
-                  <div key={chk.id} className="between" style={{ padding: '.55rem .75rem', border: '1px solid #e2e8f0', borderRadius: 6, gap: '.5rem' }}>
+                  <div key={chk.id} className="between" style={{ padding: '.55rem .75rem', border: '1px solid var(--cd-slate-200)', borderRadius: 6, gap: '.5rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '.55rem' }}>
                       <span className={`badge ${chk.done ? 'active' : 'draft'}`}>{chk.done ? 'Done' : 'Pending'}</span>
                       <strong>{chk.label}</strong>

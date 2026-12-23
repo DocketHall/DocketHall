@@ -121,7 +121,7 @@ export default function ComplaintLogPage({ initialId = null }) {
             <div role="region" aria-label="Complaint Log Book (scrollable)" tabIndex={0} style={{ overflowX: 'auto' }}>
             <DataTable aria-label="Complaint Log Book" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
-                <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
+                <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--cd-gray-200)' }}>
                   <th scope="col" style={{ padding: '8px 6px' }}>Complaint #</th>
                   <th scope="col" style={{ padding: '8px 6px' }}>Received</th>
                   <th scope="col" style={{ padding: '8px 6px' }}>Channel</th>
@@ -138,8 +138,8 @@ export default function ComplaintLogPage({ initialId = null }) {
                     onClick={() => selectCase(c)}
                     style={{
                       cursor: 'pointer',
-                      borderBottom: '1px solid #f3f4f6',
-                      background: selected?.id === c.id ? '#eff6ff' : 'transparent',
+                      borderBottom: '1px solid var(--cd-gray-100)',
+                      background: selected?.id === c.id ? 'var(--cd-blue-50)' : 'transparent',
                     }}
                   >
                     <td style={{ padding: '8px 6px', whiteSpace: 'nowrap', fontWeight: 500 }}>
@@ -209,7 +209,7 @@ export default function ComplaintLogPage({ initialId = null }) {
             </div>
 
             {selected.investigation_report && (
-              <div style={{ borderTop: '1px solid #e5e7eb', paddingTop: 10 }}>
+              <div style={{ borderTop: '1px solid var(--cd-gray-200)', paddingTop: 10 }}>
                 <div className="muted" style={{ fontSize: 12 }}>
                   Written Investigation Report
                 </div>
@@ -220,8 +220,8 @@ export default function ComplaintLogPage({ initialId = null }) {
             {novOn && selected.nov_issued_at && (
               <div
                 style={{
-                  background: '#fef2f2',
-                  border: '1px solid #fecaca',
+                  background: 'var(--cd-red-50)',
+                  border: '1px solid var(--cd-red-200)',
                   borderRadius: 6,
                   padding: 10,
                   fontSize: 13,
@@ -240,8 +240,8 @@ export default function ComplaintLogPage({ initialId = null }) {
             {selected.final_resolution && (
               <div
                 style={{
-                  background: '#f0fdf4',
-                  border: '1px solid #bbf7d0',
+                  background: 'var(--cd-green-50)',
+                  border: '1px solid var(--cd-green-200)',
                   borderRadius: 6,
                   padding: 10,
                   fontSize: 13,
@@ -253,7 +253,7 @@ export default function ComplaintLogPage({ initialId = null }) {
             )}
 
             {(selected.documents || []).length > 0 && (
-              <div style={{ borderTop: '1px solid #e5e7eb', paddingTop: 10 }}>
+              <div style={{ borderTop: '1px solid var(--cd-gray-200)', paddingTop: 10 }}>
                 <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>
                   Public Documents
                 </div>

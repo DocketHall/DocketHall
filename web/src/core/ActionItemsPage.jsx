@@ -179,8 +179,8 @@ export default function ActionItemsPage({ me, onNavigate }) {
             flexDirection: 'column',
             gap: '.65rem',
             padding: '.75rem',
-            background: '#f8fafc',
-            border: '1px solid #e2e8f0',
+            background: 'var(--cd-slate-50)',
+            border: '1px solid var(--cd-slate-200)',
             borderRadius: '8px',
             marginBottom: '1rem',
           }}
@@ -264,11 +264,11 @@ export default function ActionItemsPage({ me, onNavigate }) {
             <div
               key={it.key}
               style={{
-                border: '1px solid #e2e8f0',
-                borderLeft: it.severity === 'urgent' ? '4px solid #dc2626' : '4px solid #2563eb',
+                border: '1px solid var(--cd-slate-200)',
+                borderLeft: it.severity === 'urgent' ? '4px solid var(--cd-red-600)' : '4px solid var(--cd-blue-600)',
                 borderRadius: '8px',
                 padding: '.85rem 1rem',
-                background: '#fff',
+                background: 'var(--cd-white)',
               }}
             >
               <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap', marginBottom: '.35rem' }}>
@@ -277,14 +277,14 @@ export default function ActionItemsPage({ me, onNavigate }) {
                     className="badge"
                     style={
                       it.severity === 'urgent'
-                        ? { background: '#fee2e2', color: '#991b1b' }
-                        : { background: '#eff6ff', color: '#1d4ed8' }
+                        ? { background: 'var(--cd-red-100)', color: 'var(--cd-red-800)' }
+                        : { background: 'var(--cd-blue-50)', color: 'var(--cd-blue-700)' }
                     }
                   >
                     {it.badge}
                   </span>
                   {it.category && (
-                    <span className="badge" style={{ background: '#f1f5f9', color: '#475569' }}>
+                    <span className="badge" style={{ background: 'var(--cd-slate-100)', color: 'var(--cd-slate-600)' }}>
                       {CATEGORY_LABELS[it.category] || it.category}
                     </span>
                   )}
@@ -296,7 +296,7 @@ export default function ActionItemsPage({ me, onNavigate }) {
                 )}
               </div>
 
-              <div style={{ fontWeight: 600, fontSize: '1rem', color: '#0f172a' }}>{readableDates(it.title)}</div>
+              <div style={{ fontWeight: 600, fontSize: '1rem', color: 'var(--cd-slate-900)' }}>{readableDates(it.title)}</div>
               {it.detail && (
                 <div className="muted" style={{ fontSize: '.9rem', margin: '.25rem 0 .65rem' }}>
                   {readableDates(it.detail)}

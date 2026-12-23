@@ -141,10 +141,10 @@ export default function ParcelAutocompleteInput({
             marginTop: 4,
             maxHeight: 260,
             overflowY: 'auto',
-            background: 'var(--cd-surface, #fff)',
-            border: '1px solid #cbd5e1',
+            background: 'var(--cd-surface)',
+            border: '1px solid var(--cd-slate-300)',
             borderRadius: 8,
-            boxShadow: '0 8px 24px rgba(15, 23, 42, .12)',
+            boxShadow: '0 8px 24px var(--cd-shade-soft)',
           }}
         >
           {matches.map((pr, idx) => (
@@ -166,8 +166,8 @@ export default function ParcelAutocompleteInput({
                 alignItems: 'center',
                 gap: '.6rem',
                 padding: '.5rem .75rem',
-                borderBottom: idx < matches.length - 1 ? '1px solid #f1f5f9' : 'none',
-                background: idx === activeIdx ? 'var(--cd-tint, #eff6ff)' : 'transparent',
+                borderBottom: idx < matches.length - 1 ? '1px solid var(--cd-slate-100)' : 'none',
+                background: idx === activeIdx ? 'var(--cd-tint)' : 'transparent',
                 textAlign: 'left',
                 cursor: 'pointer',
                 color: 'inherit',

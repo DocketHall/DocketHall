@@ -30,7 +30,7 @@ function GavelIcon({ active }) {
       height="15"
       viewBox="0 0 24 24"
       fill="none"
-      stroke={active ? '#dc2626' : 'currentColor'}
+      stroke={active ? 'var(--cd-red-600)' : 'currentColor'}
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -219,8 +219,8 @@ export default function ActionGavel({ me, onNavigate }) {
           role="dialog"
           aria-label="Pending action items"
         >
-          <div className="between" style={{ padding: '.6rem .75rem', borderBottom: '1px solid #e2e8f0', gap: '.5rem' }}>
-            <strong style={{ fontSize: '.92rem', color: '#0f172a' }}>
+          <div className="between" style={{ padding: '.6rem .75rem', borderBottom: '1px solid var(--cd-slate-200)', gap: '.5rem' }}>
+            <strong style={{ fontSize: '.92rem', color: 'var(--cd-slate-900)' }}>
               Action Items ({count})
             </strong>
             <div className="actions" style={{ gap: '.3rem' }}>
@@ -257,7 +257,7 @@ export default function ActionGavel({ me, onNavigate }) {
           {categories.length > 1 && (
             <div
               className="actions"
-              style={{ padding: '.45rem .75rem', borderBottom: '1px solid #f1f5f9', gap: '.3rem', flexWrap: 'wrap' }}
+              style={{ padding: '.45rem .75rem', borderBottom: '1px solid var(--cd-slate-100)', gap: '.3rem', flexWrap: 'wrap' }}
             >
               <button type="button" className={`category-chip${filter === 'all' ? ' active' : ''}`} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
                 All ({items.length})
@@ -292,8 +292,8 @@ export default function ActionGavel({ me, onNavigate }) {
                       className="badge"
                       style={
                         it.severity === 'urgent'
-                          ? { background: '#fee2e2', color: '#991b1b' }
-                          : { background: '#eff6ff', color: '#1d4ed8' }
+                          ? { background: 'var(--cd-red-100)', color: 'var(--cd-red-800)' }
+                          : { background: 'var(--cd-blue-50)', color: 'var(--cd-blue-700)' }
                       }
                     >
                       {it.badge}
@@ -304,7 +304,7 @@ export default function ActionGavel({ me, onNavigate }) {
                       </span>
                     )}
                   </div>
-                  <div style={{ fontWeight: 600, fontSize: '.86rem', color: '#0f172a' }}>
+                  <div style={{ fontWeight: 600, fontSize: '.86rem', color: 'var(--cd-slate-900)' }}>
                     <button
                       type="button"
                       className="link-btn stretched-card-trigger"

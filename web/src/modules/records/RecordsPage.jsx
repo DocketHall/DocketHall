@@ -107,7 +107,7 @@ function ExpiryBadge({ flag }) {
     return (
       <span
         className="badge"
-        style={{ background: '#fee2e2', color: '#991b1b', marginLeft: 6 }}
+        style={{ background: 'var(--cd-red-100)', color: 'var(--cd-red-800)', marginLeft: 6 }}
       >
         Expired
       </span>
@@ -117,7 +117,7 @@ function ExpiryBadge({ flag }) {
     return (
       <span
         className="badge"
-        style={{ background: '#fef3c7', color: '#92400e', marginLeft: 6 }}
+        style={{ background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)', marginLeft: 6 }}
       >
         Expiring Soon
       </span>
@@ -538,8 +538,8 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
         <div
           className="card"
           style={{
-            background: '#fffbeb',
-            border: '1px solid #fcd34d',
+            background: 'var(--cd-amber-50)',
+            border: '1px solid var(--cd-amber-300)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
@@ -619,7 +619,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
             <div role="region" aria-label="Public records and contracts (scrollable)" tabIndex={0} style={{ overflowX: 'auto' }}>
             <DataTable aria-label="Public records and contracts" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
-                <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
+                <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--cd-gray-200)' }}>
                   <th scope="col" style={{ padding: '8px 6px' }}>Doc #</th>
                   <th scope="col" style={{ padding: '8px 6px' }}>Title</th>
                   {!selected && <th scope="col" style={{ padding: '8px 6px' }}>Category</th>}
@@ -638,8 +638,8 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                       onClick={() => openDetail(rec)}
                       style={{
                         cursor: 'pointer',
-                        borderBottom: '1px solid #f3f4f6',
-                        background: isSel ? '#eff6ff' : 'transparent',
+                        borderBottom: '1px solid var(--cd-gray-100)',
+                        background: isSel ? 'var(--cd-blue-50)' : 'transparent',
                       }}
                     >
                       <td style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>
@@ -857,7 +857,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               )}
             </form>
 
-            <div style={{ borderTop: '1px solid #e5e7eb', paddingTop: 12 }}>
+            <div style={{ borderTop: '1px solid var(--cd-gray-200)', paddingTop: 12 }}>
               <h3 style={{ margin: '0 0 8px' }}>Attached Files</h3>
               {canManage && (
                 <div
@@ -872,12 +872,12 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                     uploadFiles(e.dataTransfer.files);
                   }}
                   style={{
-                    border: `2px dashed ${dragOver ? '#2563eb' : '#cbd5e1'}`,
+                    border: `2px dashed ${dragOver ? 'var(--cd-blue-600)' : 'var(--cd-slate-300)'}`,
                     borderRadius: 8,
                     padding: 12,
                     textAlign: 'center',
                     marginBottom: 10,
-                    background: dragOver ? '#eff6ff' : '#f8fafc',
+                    background: dragOver ? 'var(--cd-blue-50)' : 'var(--cd-slate-50)',
                   }}
                 >
                   <div style={{ fontSize: 13, marginBottom: 6 }}>
@@ -909,7 +909,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                         justifyContent: 'space-between',
                         alignItems: 'center',
                         padding: '6px 8px',
-                        border: '1px solid #e5e7eb',
+                        border: '1px solid var(--cd-gray-200)',
                         borderRadius: 6,
                         gap: 8,
                       }}

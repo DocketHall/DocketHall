@@ -96,7 +96,7 @@ export default function SectionHeader({
   companionIds,
 }) {
   return (
-    <div className="between" style={{ alignItems: 'flex-start', borderBottom: '2px solid #cbd5e1', paddingBottom: '.75rem', marginBottom: '.85rem', gap: 10, flexWrap: 'wrap' }}>
+    <div className="between" style={{ alignItems: 'flex-start', borderBottom: '2px solid var(--cd-slate-300)', paddingBottom: '.75rem', marginBottom: '.85rem', gap: 10, flexWrap: 'wrap' }}>
       <div>
         <div className="muted" style={{ fontSize: '.84rem' }}>
           {activeSection.chapter_prefix} — {activeSection.chapter_title}

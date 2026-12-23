@@ -95,13 +95,13 @@ export default function PdfComplianceButton({
             </p>
             <div role="region" aria-label="Check results" tabIndex={0} style={{ display: 'grid', gap: '.5rem', maxHeight: '55vh', overflowY: 'auto' }}>
               {(result.checks || []).map((c) => {
-                const borderLeft = c.status === 'fail' ? '4px solid #dc2626' : (c.status === 'warn' ? '4px solid #d97706' : '4px solid #16a34a');
-                const bg = c.status === 'fail' ? '#fef2f2' : (c.status === 'warn' ? '#fffbeb' : '#f8fafc');
+                const borderLeft = c.status === 'fail' ? '4px solid var(--cd-red-600)' : (c.status === 'warn' ? '4px solid var(--cd-amber-600)' : '4px solid var(--cd-green-600)');
+                const bg = c.status === 'fail' ? 'var(--cd-red-50)' : (c.status === 'warn' ? 'var(--cd-amber-50)' : 'var(--cd-slate-50)');
                 return (
                   <div
                     key={c.id}
                     style={{
-                      border: '1px solid #d9e2ec',
+                      border: '1px solid var(--cd-steel-line)',
                       borderLeft,
                       borderRadius: 6,
                       padding: '.55rem .7rem',
@@ -112,7 +112,7 @@ export default function PdfComplianceButton({
                       <strong style={{ fontSize: '.88rem' }}>{c.label}</strong>
                       {statusBadge(c.status)}
                     </div>
-                    <div style={{ fontSize: '.83rem', color: '#334155', lineHeight: 1.4 }}>{c.detail}</div>
+                    <div style={{ fontSize: '.83rem', color: 'var(--cd-slate-700)', lineHeight: 1.4 }}>{c.detail}</div>
                   </div>
                 );
               })}

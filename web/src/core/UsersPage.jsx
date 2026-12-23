@@ -391,13 +391,13 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
           </div>
         {groupedPerms.length > 0 && (
           <div style={{ marginTop: '.95rem' }}>
-            <div style={{ fontSize: '.86rem', fontWeight: 600, color: '#334e68', marginBottom: '.45rem' }}>
+            <div style={{ fontSize: '.86rem', fontWeight: 600, color: 'var(--cd-steel)', marginBottom: '.45rem' }}>
               Additional Module Permissions (optional{newPerms.length > 0 ? ` — ${newPerms.length} selected` : ''})
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '.75rem' }}>
               {groupedPerms.map(grp => (
-                <div key={grp.id} style={{ border: '1px solid #e2e8f0', borderRadius: '6px', padding: '.6rem .75rem', background: '#f8fafc' }}>
-                  <div style={{ fontSize: '.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: '#475569', marginBottom: '.4rem' }}>
+                <div key={grp.id} style={{ border: '1px solid var(--cd-slate-200)', borderRadius: '6px', padding: '.6rem .75rem', background: 'var(--cd-slate-50)' }}>
+                  <div style={{ fontSize: '.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--cd-slate-600)', marginBottom: '.4rem' }}>
                     {grp.title}
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
@@ -536,8 +536,8 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
                           marginLeft: '.35rem',
                           fontSize: '.72rem',
                           ...(u.email_verified
-                            ? { background: '#dcfce7', color: '#166534' }
-                            : { background: '#fef3c7', color: '#92400e' }),
+                            ? { background: 'var(--cd-green-100)', color: 'var(--cd-green-800)' }
+                            : { background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }),
                         }}
                       >
                         {u.email_verified ? 'Verified' : 'Unverified'}
@@ -578,7 +578,7 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
                                   key={key}
                                   className="badge"
                                   title={p ? `${p.label} (${key})` : key}
-                                  style={{ background: '#eff6ff', color: '#1d4ed8', fontWeight: 500, maxWidth: '210px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                                  style={{ background: 'var(--cd-blue-50)', color: 'var(--cd-blue-700)', fontWeight: 500, maxWidth: '210px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                                 >
                                   {p ? p.label : key}
                                 </span>
@@ -588,7 +588,7 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
                               <span
                                 className="badge"
                                 title={explicit.slice(2).map(k => permByKey.get(k)?.label || k).join('\n')}
-                                style={{ background: '#f1f5f9', color: '#475569', whiteSpace: 'nowrap' }}
+                                style={{ background: 'var(--cd-slate-100)', color: 'var(--cd-slate-600)', whiteSpace: 'nowrap' }}
                               >
                                 +{explicit.length - 2} more
                               </span>
@@ -714,7 +714,7 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
               <h2 id="grants-modal-title" style={{ margin: 0 }}>
                 Module Grants — {grantsUser.username}
               </h2>
-              <span className="badge" style={{ background: '#f1f5f9', color: '#334e68' }}>
+              <span className="badge" style={{ background: 'var(--cd-slate-100)', color: 'var(--cd-steel)' }}>
                 {ROLE_LABELS[grantsUser.role] || grantsUser.role}
               </span>
             </div>
@@ -739,8 +739,8 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
             <AccessSummary role={grantsRole} extra={grantsDraft} typePermissions={typePermissions} catalog={permissionsCatalog} />
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))', gap: '.75rem' }}>
               {groupedPerms.map(grp => (
-                <div key={grp.id} style={{ border: '1px solid #e2e8f0', borderRadius: '6px', padding: '.65rem .8rem', background: '#f8fafc' }}>
-                  <div style={{ fontSize: '.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: '#475569', marginBottom: '.45rem' }}>
+                <div key={grp.id} style={{ border: '1px solid var(--cd-slate-200)', borderRadius: '6px', padding: '.65rem .8rem', background: 'var(--cd-slate-50)' }}>
+                  <div style={{ fontSize: '.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--cd-slate-600)', marginBottom: '.45rem' }}>
                     {grp.title}
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem' }}>
@@ -759,7 +759,7 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
                 </div>
               ))}
             </div>
-            <div className="between" style={{ marginTop: '1rem', paddingTop: '.75rem', borderTop: '1px solid #e2e8f0' }}>
+            <div className="between" style={{ marginTop: '1rem', paddingTop: '.75rem', borderTop: '1px solid var(--cd-slate-200)' }}>
               <BusyButton
                 type="button"
                 className="btn sm"
@@ -851,7 +851,7 @@ function TwoFactorCard({ enabled, loaded, onChanged }) {
               alt="QR code for your authenticator app. The same key is shown as text below."
               width={180}
               height={180}
-              style={{ background: '#fff', padding: 8 }}
+              style={{ background: 'var(--cd-white)', padding: 8 }}
             />
           )}
           <p>Key: <code style={{ wordBreak: 'break-all' }}>{setup.secret}</code></p>

@@ -21,7 +21,7 @@ export default function SearchStatus({ q, viewMode, searchMatchCount, searchFail
   return (
     <>
       {q.trim() && viewMode !== 'search' && (
-        <div style={{ marginBottom: '.75rem', padding: '.45rem .7rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <div style={{ marginBottom: '.75rem', padding: '.45rem .7rem', background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-200)', borderRadius: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <span className="muted" style={{ fontSize: '.85rem' }}>
             Showing section while filtering for <strong>“{q.trim()}”</strong> ({searchMatchCount} matches)
           </span>

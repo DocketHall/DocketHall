@@ -58,7 +58,7 @@ function RequestActions({ r, updateRequestStatus }) {
 
 function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }) {
   return (
-    <div style={{ padding: '.7rem .85rem', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' }}>
+    <div style={{ padding: '.7rem .85rem', border: '1px solid var(--cd-slate-200)', borderRadius: '8px' }}>
       <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
         <strong>{r.document_title}</strong>
         <span className={`badge ${BADGES[r.status] || 'draft'}`}>

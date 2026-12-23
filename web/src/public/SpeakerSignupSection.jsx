@@ -92,10 +92,10 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
   }
 
   return (
-    <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
+    <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid var(--cd-slate-200)' }}>
       <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Public Speaker Sign-Up ({speakers.length})</h3>
       {loadErr && (
-        <p role="alert" style={{ color: '#b91c1c', fontSize: '.85rem', margin: '0 0 .5rem' }}>
+        <p role="alert" style={{ color: 'var(--cd-red-700)', fontSize: '.85rem', margin: '0 0 .5rem' }}>
           The speaker list could not be loaded.{' '}
           <button type="button" className="btn sm" onClick={loadSpeakers}>Try Again</button>
         </p>
@@ -108,8 +108,8 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
               style={{
                 padding: '.4rem .6rem',
                 borderRadius: '6px',
-                border: '1px solid #e2e8f0',
-                background: s.status === 'speaking' ? '#eff6ff' : '#fff',
+                border: '1px solid var(--cd-slate-200)',
+                background: s.status === 'speaking' ? 'var(--cd-blue-50)' : 'var(--cd-white)',
                 fontSize: '.84rem',
                 display: 'flex',
                 justifyContent: 'space-between',
@@ -195,7 +195,7 @@ export default function SpeakerSignupSection({ agendaId, items = [] }) {
           </label>
         </div>
         <FormError error={err} />
-        {msg && <div role="status" style={{ color: '#15803d', fontSize: '.85rem' }}>{msg}</div>}
+        {msg && <div role="status" style={{ color: 'var(--cd-green-700)', fontSize: '.85rem' }}>{msg}</div>}
         <div>
           <BusyButton type="submit" className="btn sm primary" busy={submitting}>
             {submitting ? 'Submitting…' : 'Sign Up to Speak'}

@@ -159,7 +159,7 @@ export default function UtilityAccountsTab() {
       />
       <div className="card" style={{ padding: '1rem' }}>
         {showNew && (
-          <form onSubmit={handleCreate} style={{ padding: '.85rem', borderRadius: '8px', background: '#f8fafc', border: '1px solid var(--cd-border)', marginBottom: '1rem' }}>
+          <form onSubmit={handleCreate} style={{ padding: '.85rem', borderRadius: '8px', background: 'var(--cd-slate-50)', border: '1px solid var(--cd-border)', marginBottom: '1rem' }}>
             <FormError error={createError} />
             <div className="row" style={{ marginBottom: '.55rem' }}>
               <label className="field" style={{ flex: 1 }}><span>Account # *</span><input name="account_number" required value={form.account_number} onChange={(e) => setForm({ ...form, account_number: e.target.value })} placeholder="e.g. 1042-01" /></label>
@@ -269,7 +269,7 @@ export default function UtilityAccountsTab() {
       </div>
 
       {transferSource && (
-        <form onSubmit={handleTransfer} className="card" style={{ padding: '1rem', borderLeft: '4px solid #2563eb' }}>
+        <form onSubmit={handleTransfer} className="card" style={{ padding: '1rem', borderLeft: '4px solid var(--cd-blue-600)' }}>
           <FormError error={transferError} />
           <h2 style={{ marginTop: 0 }}>
             Transfer Service: {transferSource.service_address || transferSource.account_number} (Meter {transferSource.meter_id || '—'})

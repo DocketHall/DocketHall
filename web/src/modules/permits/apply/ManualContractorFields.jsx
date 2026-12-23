@@ -74,7 +74,7 @@ export default function ManualContractorFields({ form, isReq, seqRef, contractor
         </div>
       </div>
       {contractorCheck?.matched && !contractorCheck.compliant && (
-        <div role="status" style={{ fontSize: '.8rem', color: '#92400e', marginTop: 3, fontWeight: 600 }}>
+        <div role="status" style={{ fontSize: '.8rem', color: 'var(--cd-amber-800)', marginTop: 3, fontWeight: 600 }}>
           Compliance Warning (must be resolved before permit issuance): {contractorCheck.issues.join('; ')}
         </div>
       )}

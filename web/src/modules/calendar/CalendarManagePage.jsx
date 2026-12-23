@@ -31,6 +31,7 @@ import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { changedFields, formPayload } from '../../core/formFields.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import { useEditAddress } from '../../core/useEditAddress.js';
 import ProgramsManageTab from './ProgramsManageTab.jsx';
 import SpotsManageTab from './SpotsManageTab.jsx';
 import { announce } from '../../core/announce.js';
@@ -163,6 +164,13 @@ export default function CalendarManagePage({ initialTab = '' }) {
     setEvErr(null);
   }
 
+  function openEvent(ev) {
+    openedEventRef.current = ev;
+    setEditingEvId(ev.id);
+    setEvForm({ ...EMPTY_EVENT, ...formPayload(EMPTY_EVENT, ev) });
+  }
+  useEditAddress('event', { rows: events, editingId: editingEvId, open: openEvent, close: closeEvent });
+
   function changeStatusFilter(next) {
     setStatusFilter(next);
     reservationsPg.setPage(1);
@@ -253,7 +261,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                       <div><strong>{r.facility_name}</strong></div>
                       {r.event_title && <div className="muted" style={{ fontSize: '.82rem' }}>{r.event_title}</div>}
                       {r.notes && <div className="muted" style={{ fontSize: '.78rem' }}>Note: {r.notes}</div>}
-                      {r.staff_notes && <div style={{ fontSize: '.78rem', color: '#0369a1' }}>Staff: {r.staff_notes}</div>}
+                      {r.staff_notes && <div style={{ fontSize: '.78rem', color: 'var(--cd-sky-700)' }}>Staff: {r.staff_notes}</div>}
                     </td>
                     <td>
                       <div>{formatDateOnly(r.event_date)}</div>
@@ -477,11 +485,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                           className="btn sm"
                           aria-label={`Edit event ${ev.title}`}
                           data-focus-key={`event-edit-${ev.id}`}
-                          onClick={() => {
-                            openedEventRef.current = ev;
-                            setEditingEvId(ev.id);
-                            setEvForm({ ...EMPTY_EVENT, ...formPayload(EMPTY_EVENT, ev) });
-                          }}
+                          onClick={() => openEvent(ev)}
                         >
                           Edit
                         </button>

@@ -402,12 +402,12 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
             )}
           </div>
 
-          <div style={{ padding: '.75rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, marginBottom: '.85rem' }}>
+          <div style={{ padding: '.75rem', background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-200)', borderRadius: 6, marginBottom: '.85rem' }}>
             <strong style={{ fontSize: '.9rem' }}>Form Questions ({(formDraft.fields || []).length})</strong>
             {(formDraft.fields || []).length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '.3rem', margin: '.5rem 0 .7rem' }}>
                 {formDraft.fields.map((f, idx) => (
-                  <div key={`${f.key}-${idx}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 4, padding: '4px 8px', fontSize: '.84rem' }}>
+                  <div key={`${f.key}-${idx}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--cd-white)', border: '1px solid var(--cd-slate-200)', borderRadius: 4, padding: '4px 8px', fontSize: '.84rem' }}>
                     <div>
                       {f.section && <span className="muted">[{f.section}] </span>}
                       <strong id={`frm-question-${idx}`}>{f.label}</strong>{' '}

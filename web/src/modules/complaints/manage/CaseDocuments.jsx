@@ -23,9 +23,9 @@ function DocStatusBadges({ doc }) {
   );
   return (
     <>
-      {doc.pending_review && badge('Awaiting review', '#fef3c7', '#92400e')}
-      {doc.is_confidential && badge('Confidential', '#fee2e2', '#991b1b')}
-      {!doc.pending_review && !doc.is_confidential && badge('Public', '#dcfce7', '#166534')}
+      {doc.pending_review && badge('Awaiting review', 'var(--cd-amber-100)', 'var(--cd-amber-800)')}
+      {doc.is_confidential && badge('Confidential', 'var(--cd-red-100)', 'var(--cd-red-800)')}
+      {!doc.pending_review && !doc.is_confidential && badge('Public', 'var(--cd-green-100)', 'var(--cd-green-800)')}
     </>
   );
 }
@@ -33,7 +33,7 @@ function DocStatusBadges({ doc }) {
 export default function CaseDocuments({ selected, docCategory, setDocCategory, docConfidential, setDocConfidential, actions }) {
   const { uploading, handleUploadDoc, handleDocVisibility, handleDeleteDoc } = actions;
   return (
-    <details open={(selected.documents || []).length > 0} style={{ borderTop: '1px solid #e5e7eb', paddingTop: 10 }}>
+    <details open={(selected.documents || []).length > 0} style={{ borderTop: '1px solid var(--cd-gray-200)', paddingTop: 10 }}>
       <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 13, marginBottom: 8 }}>
         Attachments ({(selected.documents || []).length})
       </summary>

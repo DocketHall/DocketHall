@@ -203,12 +203,12 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
           </div>
         ) : (
           <>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.65rem', marginBottom: '.65rem', fontSize: '.78rem', color: '#334155' }} aria-label="Calendar legend">
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', fontWeight: 600 }}>Mtg: Meeting</span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.65rem', marginBottom: '.65rem', fontSize: '.78rem', color: 'var(--cd-slate-700)' }} aria-label="Calendar legend">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: 'var(--cd-blue-50)', color: 'var(--cd-blue-700)', border: '1px solid var(--cd-blue-200)', fontWeight: 600 }}>Mtg: Meeting</span>
             {features.reservations !== false && (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca', fontWeight: 600 }}>Booked: Reservation</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: 'var(--cd-red-50)', color: 'var(--cd-red-800)', border: '1px solid var(--cd-red-200)', fontWeight: 600 }}>Booked: Reservation</span>
             )}
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', fontWeight: 600 }}>Event: City Event</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: 'var(--cd-emerald-50)', color: 'var(--cd-emerald-800)', border: '1px solid var(--cd-emerald-200)', fontWeight: 600 }}>Event: City Event</span>
           </div>
           <div role="region" aria-label="Calendar month" tabIndex={0}>
           <table className="cal-grid">
@@ -284,7 +284,7 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
         )}
 
         {(data.items || []).filter((it) => it.kind === 'meeting' || it.kind === 'event').length > 0 && (
-          <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
+          <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid var(--cd-slate-200)' }}>
             <h2 style={{ fontSize: '1rem', margin: '0 0 .45rem' }}>
               Meetings &amp; City Events This Month
             </h2>
@@ -294,7 +294,7 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
                 .map((it) => {
                   const rawId = String(it.uid || '').split('-')[1];
                   return (
-                    <div key={it.uid} className="between" style={{ fontSize: '.86rem', padding: '.3rem .5rem', background: '#f8fafc', borderRadius: 6, gap: '.5rem' }}>
+                    <div key={it.uid} className="between" style={{ fontSize: '.86rem', padding: '.3rem .5rem', background: 'var(--cd-slate-50)', borderRadius: 6, gap: '.5rem' }}>
                       <div>
                         <strong>{formatDateOnly(it.event_date)}</strong>
                         {it.start_time ? ` · ${formatTime12h(it.start_time)}` : ''} — {it.title}
@@ -417,7 +417,7 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
               </div>
             )}
             {selectedFac && (selectedFac.description || selectedFac.rules || selectedFac.capacity || selectedFac.hourly_fee || selectedFac.deposit_amount) && (
-              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.6rem .75rem', fontSize: '.86rem' }}>
+              <div style={{ background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-200)', borderRadius: 6, padding: '.6rem .75rem', fontSize: '.86rem' }}>
                 <div>
                   <strong>{selectedFac.name}</strong> — {selectedFac.daily_fee}/24hrs
                   {selectedFac.hourly_fee ? ` or ${selectedFac.hourly_fee}/hr` : ''}
@@ -481,7 +481,7 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
           </>
           )}
 
-          <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0', maxWidth: 680 }}>
+          <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid var(--cd-slate-200)', maxWidth: 680 }}>
             <h3 style={{ fontSize: '.92rem', margin: '0 0 .4rem' }}>Check Existing Reservation Status</h3>
             <form
               className="row"
@@ -520,7 +520,7 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
             </form>
             {resLookupErr && <div id="res-lookup-err" className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{resLookupErr}</div>}
             {resLookupRes && (
-              <div role="status" aria-live="polite" style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid #cbd5e1', borderRadius: 6, background: '#f8fafc', fontSize: '.88rem' }}>
+              <div role="status" aria-live="polite" style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid var(--cd-slate-300)', borderRadius: 6, background: 'var(--cd-slate-50)', fontSize: '.88rem' }}>
                 <strong>{resLookupRes.reservation_number}</strong> — {resLookupRes.facility_name} on {formatDateOnly(resLookupRes.event_date)}{' '}
                 <StatusBadge status={resLookupRes.status} />{' '}
                 <span className="badge">{resLookupRes.payment_status} ({resLookupRes.fee_amount || '$0'})</span>

@@ -204,10 +204,10 @@ export default function PermitsReportsPage({ onNavigate }) {
 
   return (
     <section ref={keepRef} id="section-permits-reports">
-      <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="between page-heading report-heading">
         <div>
-          <h1 style={{ margin: 0 }}>Reports &amp; Revenue</h1>
-          <p className="muted" style={{ margin: '.2rem 0 0' }}>
+          <h1>Reports &amp; Revenue</h1>
+          <p className="muted">
             Real-time metrics across Permitting, Fee &amp; Escrow Revenue, Inspections, Contractor Licensing, Recurring Compliance, and Code Enforcement.
           </p>
         </div>
@@ -233,68 +233,62 @@ export default function PermitsReportsPage({ onNavigate }) {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '.75rem', marginBottom: '1rem' }}>
-        <div className="card" style={{ margin: 0 }}>
-          <div className="muted" style={{ fontSize: '.8rem' }}>Total Permits</div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{p.total}</div>
-          <div className="muted" style={{ fontSize: '.78rem' }}>{p.open} open · {p.issued} issued/closed</div>
+      <div className="figure-grid">
+        <div className="card">
+          <div className="muted figure-label">Total Permits</div>
+          <div className="figure-value">{p.total}</div>
+          <div className="muted figure-detail">{p.open} open · {p.issued} issued/closed</div>
         </div>
-        <div className="card" style={{ margin: 0 }}>
-          <div className="muted" style={{ fontSize: '.8rem' }}>Avg. Review Turnaround</div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 700 }}>{p.avg_turnaround_days != null ? `${p.avg_turnaround_days}d` : '—'}</div>
-          <div className="muted" style={{ fontSize: '.78rem' }}>Est. Value: ${Number(p.total_estimated_value || 0).toLocaleString()}</div>
+        <div className="card">
+          <div className="muted figure-label">Avg. Review Turnaround</div>
+          <div className="figure-value">{p.avg_turnaround_days != null ? `${p.avg_turnaround_days}d` : '—'}</div>
+          <div className="muted figure-detail">Est. Value: ${Number(p.total_estimated_value || 0).toLocaleString()}</div>
         </div>
-        <div className="card" style={{ margin: 0 }}>
-          <div className="muted" style={{ fontSize: '.8rem' }}>Fees Collected</div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 700, color: '#15803d' }}>{fmtMoney(rv.payments_cents)}</div>
-          <div className="muted" style={{ fontSize: '.78rem' }}>Assessed: {fmtMoney(rv.fees_assessed_cents)}</div>
+        <div className="card">
+          <div className="muted figure-label">Fees Collected</div>
+          <div className="figure-value in-good-standing">{fmtMoney(rv.payments_cents)}</div>
+          <div className="muted figure-detail">Assessed: {fmtMoney(rv.fees_assessed_cents)}</div>
         </div>
-        <div className="card" style={{ margin: 0 }}>
-          <div className="muted" style={{ fontSize: '.8rem' }}>Outstanding Balance</div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 700, color: rv.balance_due_cents > 0 ? '#b45309' : undefined }}>
+        <div className="card">
+          <div className="muted figure-label">Outstanding Balance</div>
+          <div className={`figure-value${rv.balance_due_cents > 0 ? ' needs-attention' : ''}`}>
             {fmtMoney(rv.balance_due_cents)}
           </div>
-          <div className="muted" style={{ fontSize: '.78rem' }}>Escrow Held: {fmtMoney(rv.escrow_held_cents)}</div>
+          <div className="muted figure-detail">Escrow Held: {fmtMoney(rv.escrow_held_cents)}</div>
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '1rem', marginBottom: '1rem' }}>
-        <div className="card" style={{ margin: 0 }}>
-          <h2 style={{ marginTop: 0 }}>Monthly Permit Volume</h2>
+      <div className="chart-grid">
+        <div className="card">
+          <h2>Monthly Permit Volume</h2>
           {!(p.by_month || []).length ? (
             <EmptyState>No permit applications recorded yet.</EmptyState>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '.45rem' }}>
+            <div className="volume-bars">
               {p.by_month.map((m) => (
-                <div key={m.month} style={{ display: 'flex', alignItems: 'center', gap: '.6rem', fontSize: '.85rem' }}>
-                  <span style={{ width: 70, fontVariantNumeric: 'tabular-nums' }}>{m.month}</span>
-                  <div style={{ flex: 1, background: '#f1f5f9', borderRadius: 4, height: 18, overflow: 'hidden' }}>
-                    <div
-                      style={{
-                        width: `${Math.max(6, Math.round((m.count / maxMonth) * 100))}%`,
-                        background: '#2563eb',
-                        height: '100%',
-                      }}
-                    />
+                <div key={m.month} className="volume-row">
+                  <span className="volume-period">{m.month}</span>
+                  <div className="volume-track">
+                    <div className="volume-fill" style={{ width: `${Math.max(6, Math.round((m.count / maxMonth) * 100))}%` }} />
                   </div>
-                  <strong style={{ width: 28, textAlign: 'right' }}>{m.count}</strong>
+                  <strong className="volume-count">{m.count}</strong>
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        <div className="card" style={{ margin: 0 }}>
-          <h2 style={{ marginTop: 0 }}>Permits by Type</h2>
+        <div className="card">
+          <h2>Permits by Type</h2>
           {!(p.by_type || []).length ? (
             <EmptyState>No permits recorded yet.</EmptyState>
           ) : (
-            <div role="region" tabIndex={0} aria-label="Permits by Type" style={{ overflowX: 'auto' }}>
+            <div role="region" tabIndex={0} aria-label="Permits by Type" className="table-scroll">
             <DataTable aria-label="Permits by Type">
-              <thead><tr><th scope="col">Permit Type</th><th scope="col" style={{ textAlign: 'right' }}>Count</th></tr></thead>
+              <thead><tr><th scope="col">Permit Type</th><th scope="col" className="number-column">Count</th></tr></thead>
               <tbody>
                 {p.by_type.map((t) => (
-                  <tr key={t.type}><td>{t.type}</td><td style={{ textAlign: 'right', fontWeight: 600 }}>{t.count}</td></tr>
+                  <tr key={t.type}><td>{t.type}</td><td className="number-column count-column">{t.count}</td></tr>
                 ))}
               </tbody>
             </DataTable>
@@ -303,61 +297,61 @@ export default function PermitsReportsPage({ onNavigate }) {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '1rem' }}>
-        <div className="card" style={{ margin: 0 }}>
-          <h2 style={{ marginTop: 0, fontSize: '1.17em' }}>Inspections</h2>
-          <div style={{ fontSize: '.9rem', lineHeight: 1.7 }}>
+      <div className="summary-grid">
+        <div className="card">
+          <h2>Inspections</h2>
+          <div className="tally-list">
             <div>Scheduled: <strong>{ins.scheduled}</strong></div>
-            <div>Passed: <strong style={{ color: '#15803d' }}>{ins.passed}</strong></div>
-            <div>Failed / Partial: <strong style={{ color: '#b91c1c' }}>{ins.failed + ins.partial}</strong></div>
+            <div>Passed: <strong className="in-good-standing">{ins.passed}</strong></div>
+            <div>Failed / Partial: <strong className="past-due">{ins.failed + ins.partial}</strong></div>
           </div>
-          <button type="button" className="btn sm" style={{ marginTop: '.5rem' }} onClick={() => onNavigate('#permits-review')}>
+          <button type="button" className="btn sm" onClick={() => onNavigate('#permits-review')}>
             Open Review Queue
           </button>
         </div>
 
-        <div className="card" style={{ margin: 0 }}>
-          <h2 style={{ marginTop: 0, fontSize: '1.17em' }}>Contractor Licensing</h2>
-          <div style={{ fontSize: '.9rem', lineHeight: 1.7 }}>
-            <div>Compliant: <strong style={{ color: '#15803d' }}>{ct.compliant}</strong></div>
-            <div>Blocked / Expired: <strong style={{ color: '#b91c1c' }}>{ct.blocked}</strong></div>
+        <div className="card">
+          <h2>Contractor Licensing</h2>
+          <div className="tally-list">
+            <div>Compliant: <strong className="in-good-standing">{ct.compliant}</strong></div>
+            <div>Blocked / Expired: <strong className="past-due">{ct.blocked}</strong></div>
             <div>Expiring &le; 30d: <strong>{ct.expiring_soon}</strong></div>
           </div>
-          <button type="button" className="btn sm" style={{ marginTop: '.5rem' }} onClick={() => onNavigate('#contractors')}>
+          <button type="button" className="btn sm" onClick={() => onNavigate('#contractors')}>
             Manage Contractors
           </button>
         </div>
 
-        <div className="card" style={{ margin: 0 }}>
-          <h2 style={{ marginTop: 0, fontSize: '1.17em' }}>Rental &amp; Fire Compliance</h2>
-          <div style={{ fontSize: '.9rem', lineHeight: 1.7 }}>
-            <div>On Schedule: <strong style={{ color: '#15803d' }}>{cp.ok}</strong></div>
-            <div>Due &le; 30d: <strong style={{ color: '#b45309' }}>{cp.due_soon}</strong></div>
-            <div>Overdue: <strong style={{ color: '#b91c1c' }}>{cp.overdue}</strong></div>
+        <div className="card">
+          <h2>Rental &amp; Fire Compliance</h2>
+          <div className="tally-list">
+            <div>On Schedule: <strong className="in-good-standing">{cp.ok}</strong></div>
+            <div>Due &le; 30d: <strong className="needs-attention">{cp.due_soon}</strong></div>
+            <div>Overdue: <strong className="past-due">{cp.overdue}</strong></div>
           </div>
-          <button type="button" className="btn sm" style={{ marginTop: '.5rem' }} onClick={() => onNavigate('#compliance-programs')}>
+          <button type="button" className="btn sm" onClick={() => onNavigate('#compliance-programs')}>
             View Compliance Programs
           </button>
         </div>
 
-        <div className="card" style={{ margin: 0 }}>
-          <h2 style={{ marginTop: 0, fontSize: '1.17em' }}>Code Enforcement</h2>
-          <div style={{ fontSize: '.9rem', lineHeight: 1.7 }}>
+        <div className="card">
+          <h2>Code Enforcement</h2>
+          <div className="tally-list">
             <div>Total Cases: <strong>{ce.total}</strong></div>
             <div>Open Cases: <strong>{ce.open}</strong></div>
-            <div>Overdue Deadlines: <strong style={{ color: '#b91c1c' }}>{ce.overdue}</strong></div>
+            <div>Overdue Deadlines: <strong className="past-due">{ce.overdue}</strong></div>
           </div>
-          <button type="button" className="btn sm" style={{ marginTop: '.5rem' }} onClick={() => onNavigate('#complaints-manage')}>
+          <button type="button" className="btn sm" onClick={() => onNavigate('#complaints-manage')}>
             Open Code Enforcement
           </button>
         </div>
       </div>
 
-      <div className="card" style={{ marginTop: '1rem' }}>
-        <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="card report-card">
+        <div className="between card-heading">
           <div>
-            <h2 style={{ margin: 0 }}>Building Inspector Permit &amp; Fee Report</h2>
-            <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.85rem' }}>
+            <h2>Building Inspector Permit &amp; Fee Report</h2>
+            <p className="muted">
               Quarterly or annual issued-permit ledger
               {(() => {
                 const activeCfg = doliData?.config || ledgerCfg;
@@ -374,12 +368,11 @@ export default function PermitsReportsPage({ onNavigate }) {
               })()}
             </p>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
+          <div className="report-period">
             <select
               aria-label="Report Year"
               value={doliYear}
               onChange={(e) => setDoliYear(Number(e.target.value))}
-              style={{ width: 'auto', margin: 0 }}
             >
               {Array.from({ length: 7 }, (_, i) => currentYear - 5 + i).map((yr) => (
                 <option key={yr} value={yr}>{yr}</option>
@@ -389,7 +382,6 @@ export default function PermitsReportsPage({ onNavigate }) {
               aria-label="Report Period"
               value={doliQuarter}
               onChange={(e) => setDoliQuarter(e.target.value)}
-              style={{ width: 'auto', margin: 0 }}
             >
               <option value="0">Annual (Full Year)</option>
               <option value="1">Q1 (Jan–Mar)</option>
@@ -424,9 +416,9 @@ export default function PermitsReportsPage({ onNavigate }) {
         </div>
 
         {showLedgerCfg && (
-          <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '.85rem', marginBottom: '.85rem' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '.75rem', marginBottom: '.75rem' }}>
-              <label style={{ fontSize: '.84rem', display: 'flex', flexDirection: 'column', gap: '.25rem' }}>
+          <div className="subpanel">
+            <div className="report-settings-fields">
+              <label>
                 <span>City Fee Split (0–1)</span>
                 <input
                   type="number"
@@ -437,7 +429,7 @@ export default function PermitsReportsPage({ onNavigate }) {
                   onChange={(e) => editLedgerCfg((c) => ({ ...c, city_fee_split: Number(e.target.value) }))}
                 />
               </label>
-              <label style={{ fontSize: '.84rem', display: 'flex', flexDirection: 'column', gap: '.25rem' }}>
+              <label>
                 <span>Plan Check Split (0–1)</span>
                 <input
                   type="number"
@@ -448,7 +440,7 @@ export default function PermitsReportsPage({ onNavigate }) {
                   onChange={(e) => editLedgerCfg((c) => ({ ...c, plan_check_split: Number(e.target.value) }))}
                 />
               </label>
-              <label style={{ fontSize: '.84rem', display: 'flex', flexDirection: 'column', gap: '.25rem' }}>
+              <label>
                 <span>Default Surcharge Rate</span>
                 <input
                   type="number"
@@ -459,7 +451,7 @@ export default function PermitsReportsPage({ onNavigate }) {
                   onChange={(e) => editLedgerCfg((c) => ({ ...c, surcharge_rate: Number(e.target.value) }))}
                 />
               </label>
-              <label style={{ fontSize: '.84rem', display: 'flex', flexDirection: 'column', gap: '.25rem' }}>
+              <label>
                 <span>Minimum Surcharge ($)</span>
                 <input
                   type="number"
@@ -471,7 +463,7 @@ export default function PermitsReportsPage({ onNavigate }) {
                 />
               </label>
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.9rem', marginBottom: '.75rem', fontSize: '.84rem' }}>
+            <div className="report-settings-columns">
               {[
                 ['include_contractor_license', 'License #'],
                 ['include_valuation', 'Valuation'],
@@ -482,7 +474,7 @@ export default function PermitsReportsPage({ onNavigate }) {
                 ['include_paid', 'Paid'],
                 ['include_date_finaled', 'Date Finaled'],
               ].map(([key, label]) => (
-                <label key={key} style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', cursor: 'pointer' }}>
+                <label key={key}>
                   <input
                     type="checkbox"
                     checked={Boolean(ledgerCfg[key])}
@@ -533,8 +525,8 @@ export default function PermitsReportsPage({ onNavigate }) {
             + (cfg.include_paid ? 1 : 0)
             + (cfg.include_date_finaled ? 1 : 0);
           return (
-          <div role="region" aria-label="Building Inspector Permit and Fee Report" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <DataTable aria-label="Building Inspector Permit and Fee Report" className="table" style={{ width: '100%', fontSize: '.84rem' }}>
+          <div role="region" aria-label="Building Inspector Permit and Fee Report" tabIndex={0} className="table-scroll">
+            <DataTable aria-label="Building Inspector Permit and Fee Report" className="table ledger-table">
               <thead>
                 <tr>
                   <th scope="col">Permit #</th>
@@ -543,13 +535,13 @@ export default function PermitsReportsPage({ onNavigate }) {
                   {cfg.include_contractor_license && <th scope="col">License #</th>}
                   <th scope="col">Project Address</th>
                   <th scope="col">Date Issued</th>
-                  {cfg.include_valuation && <th scope="col" style={{ textAlign: 'right' }}>Valuation</th>}
-                  <th scope="col" style={{ textAlign: 'right' }}>City Fee</th>
-                  {cfg.include_city_fee_split && <th scope="col" style={{ textAlign: 'right' }}>{Number((cfg.city_fee_split * 100).toFixed(2))}%</th>}
-                  {cfg.include_plan_check && <th scope="col" style={{ textAlign: 'right' }}>Plan Ck.</th>}
-                  {cfg.include_plan_check && cfg.include_plan_check_split && <th scope="col" style={{ textAlign: 'right' }}>{Number((cfg.plan_check_split * 100).toFixed(2))}%</th>}
-                  {cfg.include_surcharge && <th scope="col" style={{ textAlign: 'right' }}>Surcharge</th>}
-                  {cfg.include_paid && <th scope="col" style={{ textAlign: 'center' }}>Paid</th>}
+                  {cfg.include_valuation && <th scope="col" className="number-column">Valuation</th>}
+                  <th scope="col" className="number-column">City Fee</th>
+                  {cfg.include_city_fee_split && <th scope="col" className="number-column">{Number((cfg.city_fee_split * 100).toFixed(2))}%</th>}
+                  {cfg.include_plan_check && <th scope="col" className="number-column">Plan Ck.</th>}
+                  {cfg.include_plan_check && cfg.include_plan_check_split && <th scope="col" className="number-column">{Number((cfg.plan_check_split * 100).toFixed(2))}%</th>}
+                  {cfg.include_surcharge && <th scope="col" className="number-column">Surcharge</th>}
+                  {cfg.include_paid && <th scope="col" className="mark-column">Paid</th>}
                   {cfg.include_date_finaled && <th scope="col">Date Finaled</th>}
                 </tr>
               </thead>
@@ -562,30 +554,30 @@ export default function PermitsReportsPage({ onNavigate }) {
                     {cfg.include_contractor_license && <td>{r.contractor_license || '—'}</td>}
                     <td>{r.project_address}</td>
                     <td>{formatDateOnly(r.date_issued, '—')}</td>
-                    {cfg.include_valuation && <td style={{ textAlign: 'right' }}>{r.valuation > 0 ? `${formatMoney(r.valuation)}` : 'N/A'}</td>}
-                    <td style={{ textAlign: 'right' }}>{formatMoney(r.city_fee)}</td>
-                    {cfg.include_city_fee_split && <td style={{ textAlign: 'right' }}>{formatMoney(r.city_fee_75)}</td>}
-                    {cfg.include_plan_check && <td style={{ textAlign: 'right' }}>{formatMoney(r.plan_check_fee)}</td>}
-                    {cfg.include_plan_check && cfg.include_plan_check_split && <td style={{ textAlign: 'right' }}>{formatMoney(r.plan_check_fee_75)}</td>}
-                    {cfg.include_surcharge && <td style={{ textAlign: 'right' }}>{formatMoney(r.surcharge)}</td>}
-                    {cfg.include_paid && <td style={{ textAlign: 'center' }}>{r.paid_mark}</td>}
+                    {cfg.include_valuation && <td className="number-column">{r.valuation > 0 ? `${formatMoney(r.valuation)}` : 'N/A'}</td>}
+                    <td className="number-column">{formatMoney(r.city_fee)}</td>
+                    {cfg.include_city_fee_split && <td className="number-column">{formatMoney(r.city_fee_75)}</td>}
+                    {cfg.include_plan_check && <td className="number-column">{formatMoney(r.plan_check_fee)}</td>}
+                    {cfg.include_plan_check && cfg.include_plan_check_split && <td className="number-column">{formatMoney(r.plan_check_fee_75)}</td>}
+                    {cfg.include_surcharge && <td className="number-column">{formatMoney(r.surcharge)}</td>}
+                    {cfg.include_paid && <td className="mark-column">{r.paid_mark}</td>}
                     {cfg.include_date_finaled && <td>{formatDateOnly(r.date_finaled, '')}</td>}
                   </tr>
                 ))}
               </tbody>
               <tfoot>
-                <tr style={{ fontWeight: 700, background: '#f8fafc' }}>
+                <tr className="totals-row">
                   <td colSpan={leadCols}>Totals ({doliData.rows.length} permits · {doliData.period_label})</td>
-                  {cfg.include_valuation && <td style={{ textAlign: 'right' }}>{formatMoney(doliData.totals.valuation)}</td>}
-                  <td style={{ textAlign: 'right' }}>{formatMoney(doliData.totals.city_fee)}</td>
-                  {cfg.include_city_fee_split && <td style={{ textAlign: 'right' }}>{formatMoney(doliData.totals.city_fee_75)}</td>}
-                  {cfg.include_plan_check && <td style={{ textAlign: 'right' }}>{formatMoney(doliData.totals.plan_check_fee)}</td>}
-                  {cfg.include_plan_check && cfg.include_plan_check_split && <td style={{ textAlign: 'right' }}>{formatMoney(doliData.totals.plan_check_fee_75)}</td>}
-                  {cfg.include_surcharge && <td style={{ textAlign: 'right' }}>{formatMoney(doliData.totals.surcharge)}</td>}
-                  {cfg.include_paid && <td style={{ textAlign: 'right' }}>{formatMoney(doliData.totals.paid)}</td>}
+                  {cfg.include_valuation && <td className="number-column">{formatMoney(doliData.totals.valuation)}</td>}
+                  <td className="number-column">{formatMoney(doliData.totals.city_fee)}</td>
+                  {cfg.include_city_fee_split && <td className="number-column">{formatMoney(doliData.totals.city_fee_75)}</td>}
+                  {cfg.include_plan_check && <td className="number-column">{formatMoney(doliData.totals.plan_check_fee)}</td>}
+                  {cfg.include_plan_check && cfg.include_plan_check_split && <td className="number-column">{formatMoney(doliData.totals.plan_check_fee_75)}</td>}
+                  {cfg.include_surcharge && <td className="number-column">{formatMoney(doliData.totals.surcharge)}</td>}
+                  {cfg.include_paid && <td className="number-column">{formatMoney(doliData.totals.paid)}</td>}
                   {cfg.include_date_finaled && <td />}
                 </tr>
-                <tr style={{ fontWeight: 700, background: '#eef2ff' }}>
+                <tr className="grand-total-row">
                   <td colSpan={totalCols}>
                     Total Inspector Fees (City Fee Split + Plan Check Split): {formatMoney(doliData.totals.total_inspector_fees ?? ((doliData.totals.city_fee_75 || 0) + (doliData.totals.plan_check_fee_75 || 0)))}
                   </td>
@@ -597,11 +589,11 @@ export default function PermitsReportsPage({ onNavigate }) {
         })()}
       </div>
 
-      <div className="card" style={{ marginTop: '1rem' }}>
-        <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="card report-card">
+        <div className="between card-heading">
           <div>
-            <h2 style={{ margin: 0 }}>Assessor Permit Log</h2>
-            <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.84rem' }}>
+            <h2>Assessor Permit Log</h2>
+            <p className="muted">
               Permit log matching the assessor spreadsheet format with File Date, Status, Closed Date, Permit Type, Permit Date, Owner, Address, Project Value, Proposed Changes, and Assessment Final Date.
             </p>
           </div>
@@ -614,8 +606,8 @@ export default function PermitsReportsPage({ onNavigate }) {
             <span className="sr-only"> (opens in new tab)</span></a>
           </div>
         </div>
-        <div className="row" style={{ marginBottom: '.75rem', alignItems: 'flex-end' }}>
-          <div className="field" style={{ minWidth: 140 }}>
+        <div className="row report-filters">
+          <div className="field">
             <label htmlFor="permitsreportspage-date-field">Date Field</label>
             <select id="permitsreportspage-date-field" value={assessorDateField} onChange={(e) => setAssessorDateField(e.target.value)}>
               <option value="issued">Permit / Issued Date</option>
@@ -623,15 +615,15 @@ export default function PermitsReportsPage({ onNavigate }) {
               <option value="closed">Closed Date</option>
             </select>
           </div>
-          <div className="field" style={{ minWidth: 140 }}>
+          <div className="field">
             <label htmlFor="permitsreportspage-from">From</label>
             <input id="permitsreportspage-from" type="date" value={assessorStart} onChange={(e) => setAssessorStart(e.target.value)} />
           </div>
-          <div className="field" style={{ minWidth: 140 }}>
+          <div className="field">
             <label htmlFor="permitsreportspage-to">To</label>
             <input id="permitsreportspage-to" type="date" value={assessorEnd} onChange={(e) => setAssessorEnd(e.target.value)} />
           </div>
-          <div className="field" style={{ minWidth: 160 }}>
+          <div className="field field-roomy">
             <label htmlFor="permitsreportspage-permit-status">Permit Status</label>
             <select id="permitsreportspage-permit-status" value={assessorStatus} onChange={(e) => setAssessorStatus(e.target.value)}>
               <option value="all">Issued &amp; Closed</option>
@@ -650,8 +642,8 @@ export default function PermitsReportsPage({ onNavigate }) {
         ) : !assessorRows.length ? (
           <EmptyState>No permits match the selected assessor filters.</EmptyState>
         ) : (
-          <div role="region" aria-label="Assessor Permit Log" tabIndex={0} style={{ overflowX: 'auto' }}>
-            <DataTable aria-label="Assessor Permit Log" style={{ fontSize: '.84rem' }}>
+          <div role="region" aria-label="Assessor Permit Log" tabIndex={0} className="table-scroll">
+            <DataTable aria-label="Assessor Permit Log" className="ledger-table">
               <thead>
                 <tr>
                   <th scope="col">Permit Number</th>
@@ -662,7 +654,7 @@ export default function PermitsReportsPage({ onNavigate }) {
                   <th scope="col">Permit Date</th>
                   <th scope="col">Owner Name</th>
                   <th scope="col">Owner Address</th>
-                  <th scope="col" style={{ textAlign: 'right' }}>Project Value</th>
+                  <th scope="col" className="number-column">Project Value</th>
                   <th scope="col">Current Use Proposed Changes</th>
                   <th scope="col">Assessment Final Date</th>
                 </tr>
@@ -678,22 +670,22 @@ export default function PermitsReportsPage({ onNavigate }) {
                     <td>{formatDateOnly(r.permit_date || r.issued_date, '—')}</td>
                     <td>{r.owner_name || '—'}</td>
                     <td>{r.owner_address || r.property_address || '—'}</td>
-                    <td style={{ textAlign: 'right' }}>{formatMoney(r.project_value || 0)}</td>
+                    <td className="number-column">{formatMoney(r.project_value || 0)}</td>
                     <td>{r.project_description || '—'}</td>
                     <td>{formatDateOnly(r.assessment_final_date, '—')}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
-                <tr style={{ fontWeight: 700, background: '#f8fafc' }}>
+                <tr className="totals-row">
                   <td colSpan={8}>Total Project Value ({assessorRows.length} permits)</td>
-                  <td style={{ textAlign: 'right' }}>{formatMoney(assessorTotalValue)}</td>
+                  <td className="number-column">{formatMoney(assessorTotalValue)}</td>
                   <td colSpan={2} />
                 </tr>
               </tfoot>
             </DataTable>
             {assessorRows.length > 25 && (
-              <p className="muted" style={{ fontSize: '.82rem', marginTop: '.4rem' }}>
+              <p className="muted truncated-note">
                 Showing first 25 of {assessorRows.length} rows — use Export CSV or Export PDF for the full list.
               </p>
             )}
@@ -701,11 +693,11 @@ export default function PermitsReportsPage({ onNavigate }) {
         )}
       </div>
 
-      <div className="card" style={{ marginTop: '1rem' }}>
-        <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="card report-card">
+        <div className="between card-heading">
           <div>
-            <h2 style={{ margin: 0 }}>Active Building Inspection Summary</h2>
-            <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.84rem' }}>
+            <h2>Active Building Inspection Summary</h2>
+            <p className="muted">
               Field-ready active permits, pending inspections, As-Built status, and latest staff notes (grouped by status &amp; street in PDF).
             </p>
           </div>
@@ -718,12 +710,12 @@ export default function PermitsReportsPage({ onNavigate }) {
             </a>
           </div>
         </div>
-        <div className="row" style={{ marginBottom: '.75rem', alignItems: 'flex-end' }}>
-          <div className="field" style={{ minWidth: 160 }}>
+        <div className="row report-filters">
+          <div className="field field-roomy">
             <label htmlFor="permitsreportspage-assigned-inspector">Assigned Inspector</label>
             <input id="permitsreportspage-assigned-inspector" placeholder="All inspectors" value={inspFilter} onChange={(e) => setInspFilter(e.target.value)} />
           </div>
-          <div className="field" style={{ minWidth: 170 }}>
+          <div className="field field-roomy">
             <label htmlFor="permitsreportspage-status-filter">Status Filter</label>
             <select id="permitsreportspage-status-filter" value={inspStatus} onChange={(e) => setInspStatus(e.target.value)}>
               <option value="all">All Active</option>
@@ -732,11 +724,11 @@ export default function PermitsReportsPage({ onNavigate }) {
               <option value="as_built_pending">As-Built Pending</option>
             </select>
           </div>
-          <div className="field" style={{ minWidth: 140 }}>
+          <div className="field">
             <label htmlFor="permitsreportspage-from-optional">From (Optional)</label>
             <input id="permitsreportspage-from-optional" type="date" value={inspStart} onChange={(e) => setInspStart(e.target.value)} />
           </div>
-          <div className="field" style={{ minWidth: 140 }}>
+          <div className="field">
             <label htmlFor="permitsreportspage-to-optional">To (Optional)</label>
             <input id="permitsreportspage-to-optional" type="date" value={inspEnd} onChange={(e) => setInspEnd(e.target.value)} />
           </div>
@@ -750,7 +742,7 @@ export default function PermitsReportsPage({ onNavigate }) {
         ) : !inspRows.length ? (
           <EmptyState>No active permits match the selected inspection filters.</EmptyState>
         ) : (
-          <div role="region" aria-label="Active Building Inspection Summary" tabIndex={0} style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Active Building Inspection Summary" tabIndex={0} className="table-scroll">
             <DataTable aria-label="Active Building Inspection Summary">
               <thead>
                 <tr>
@@ -773,7 +765,7 @@ export default function PermitsReportsPage({ onNavigate }) {
               </tbody>
             </DataTable>
             {inspRows.length > 25 && (
-              <p className="muted" style={{ fontSize: '.82rem', marginTop: '.4rem' }}>
+              <p className="muted truncated-note">
                 Showing first 25 of {inspRows.length} rows — use Export PDF or Export CSV for the full list.
               </p>
             )}

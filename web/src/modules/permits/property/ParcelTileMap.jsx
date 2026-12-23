@@ -46,7 +46,7 @@ export default function ParcelTileMap({ centerLat, centerLon, zoom, onZoomChange
   }
 
   return (
-    <div style={{ position: 'relative', width: '100%', height, overflow: 'hidden', borderRadius: 8, border: '1px solid #cbd5e1', background: '#e2e8f0' }}>
+    <div style={{ position: 'relative', width: '100%', height, overflow: 'hidden', borderRadius: 8, border: '1px solid var(--cd-slate-300)', background: 'var(--cd-slate-200)' }}>
       <div style={{ position: 'relative', width, height, margin: '0 auto' }}>
         {tiles.map((t) => (
           <img
@@ -78,12 +78,12 @@ export default function ParcelTileMap({ centerLat, centerLon, zoom, onZoomChange
                 height: isSel ? 28 : 24,
                 borderRadius: '50%',
                 background: p.color,
-                border: isSel ? '3px solid #0f172a' : '2px solid #fff',
-                boxShadow: '0 2px 6px rgba(15,23,42,.38)',
+                border: isSel ? '3px solid var(--cd-slate-900)' : '2px solid var(--cd-white)',
+                boxShadow: '0 2px 6px var(--cd-shade-pin)',
                 cursor: 'pointer',
                 padding: 0,
                 zIndex: isSel ? 10 : 5,
-                color: '#fff',
+                color: 'var(--cd-white)',
                 fontSize: '.8rem',
                 fontWeight: 700,
                 lineHeight: 1,
@@ -96,10 +96,10 @@ export default function ParcelTileMap({ centerLat, centerLon, zoom, onZoomChange
         })}
       </div>
       <div style={{ position: 'absolute', top: 10, right: 10, display: 'grid', gap: 4, zIndex: 20 }}>
-        <button type="button" className="btn sm" style={{ background: '#fff', minWidth: 28, padding: '2px 8px' }} onClick={() => onZoomChange(Math.min(18, zoom + 1))} aria-label="Zoom in">+</button>
-        <button type="button" className="btn sm" style={{ background: '#fff', minWidth: 28, padding: '2px 8px' }} onClick={() => onZoomChange(Math.max(11, zoom - 1))} aria-label="Zoom out">&minus;</button>
+        <button type="button" className="btn sm" style={{ background: 'var(--cd-white)', minWidth: 28, padding: '2px 8px' }} onClick={() => onZoomChange(Math.min(18, zoom + 1))} aria-label="Zoom in">+</button>
+        <button type="button" className="btn sm" style={{ background: 'var(--cd-white)', minWidth: 28, padding: '2px 8px' }} onClick={() => onZoomChange(Math.max(11, zoom - 1))} aria-label="Zoom out">&minus;</button>
       </div>
-      <div style={{ position: 'absolute', bottom: 4, right: 8, background: 'rgba(255,255,255,.85)', padding: '1px 6px', borderRadius: 4, fontSize: '.7rem', color: '#334155', zIndex: 20 }}>
+      <div style={{ position: 'absolute', bottom: 4, right: 8, background: 'var(--cd-glass-text)', padding: '1px 6px', borderRadius: 4, fontSize: '.7rem', color: 'var(--cd-slate-700)', zIndex: 20 }}>
         &copy; OpenStreetMap contributors
       </div>
     </div>

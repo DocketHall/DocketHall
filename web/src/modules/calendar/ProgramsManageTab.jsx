@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { useEditAddress } from '../../core/useEditAddress.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
@@ -148,6 +149,8 @@ export default function ProgramsManageTab({ onCountChange }) {
     setEditingId(p.id);
     setForm(toForm(p));
   }
+
+  useEditAddress('program', { rows: programs, editingId, open: startEdit, close: closeEditor });
 
   async function deleteProgram(p) {
     const restore = holdFocus();

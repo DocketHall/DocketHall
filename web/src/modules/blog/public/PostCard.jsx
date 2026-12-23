@@ -53,7 +53,7 @@ export default function PostCard({ p, canEdit, onEdit, onRead }) {
         )}
       </div>
 
-      <div className="between" style={{ paddingTop: '.55rem', borderTop: '1px solid #e2e8f0', gap: '.5rem' }}>
+      <div className="between" style={{ paddingTop: '.55rem', borderTop: '1px solid var(--cd-slate-200)', gap: '.5rem' }}>
         <span className="muted" style={{ fontSize: '.82rem' }}>
           {p.effective_comment_policy === 'disabled'
             ? 'Comments disabled'

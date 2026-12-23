@@ -48,8 +48,8 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
   const backlogOn = useFeature('agendas', 'backlog');
 
   const sc = permit.statutory_clock || {};
-  const badgeBg = sc.urgency === 'overdue' ? '#fef2f2' : (sc.urgency === 'warning' ? '#fffbeb' : (sc.urgency === 'completed' || sc.urgency === 'ok' ? '#f0fdf4' : '#f8fafc'));
-  const badgeBorder = sc.urgency === 'overdue' ? '#fca5a5' : (sc.urgency === 'warning' ? '#fcd34d' : '#cbd5e1');
+  const badgeBg = sc.urgency === 'overdue' ? 'var(--cd-red-50)' : (sc.urgency === 'warning' ? 'var(--cd-amber-50)' : (sc.urgency === 'completed' || sc.urgency === 'ok' ? 'var(--cd-green-50)' : 'var(--cd-slate-50)'));
+  const badgeBorder = sc.urgency === 'overdue' ? 'var(--cd-red-300)' : (sc.urgency === 'warning' ? 'var(--cd-amber-300)' : 'var(--cd-slate-300)');
 
   return (
     <div className="card">

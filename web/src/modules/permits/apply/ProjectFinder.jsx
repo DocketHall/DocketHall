@@ -70,9 +70,9 @@ export default function ProjectFinder({ catalog, form }) {
               textAlign: 'left',
               padding: '.6rem .75rem',
               borderRadius: 8,
-              border: activeBucket === b.id ? '2px solid var(--cd-primary)' : '1px solid var(--cd-border-interactive, #64748b)',
-              background: activeBucket === b.id ? 'var(--cd-tint)' : '#f8fafc',
-              color: '#1f2933',
+              border: activeBucket === b.id ? '2px solid var(--cd-primary)' : '1px solid var(--cd-border-interactive)',
+              background: activeBucket === b.id ? 'var(--cd-tint)' : 'var(--cd-slate-50)',
+              color: 'var(--cd-ink)',
               cursor: 'pointer',
             }}
           >

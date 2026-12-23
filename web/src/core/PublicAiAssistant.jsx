@@ -276,10 +276,10 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         minHeight: '420px',
         display: 'flex',
         flexDirection: 'column',
-        background: '#ffffff',
-        border: '1px solid #cbd5e1',
+        background: 'var(--cd-white)',
+        border: '1px solid var(--cd-slate-300)',
         borderRadius: '12px',
-        boxShadow: '0 4px 16px rgba(15, 23, 42, 0.08)',
+        boxShadow: '0 4px 16px var(--cd-shade-faint)',
         overflow: 'hidden',
       } : {
         position: 'fixed',
@@ -290,10 +290,10 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         zIndex: 950,
         display: 'flex',
         flexDirection: 'column',
-        background: '#ffffff',
-        border: '1px solid #cbd5e1',
+        background: 'var(--cd-white)',
+        border: '1px solid var(--cd-slate-300)',
         borderRadius: '12px',
-        boxShadow: '0 14px 36px rgba(15, 23, 42, 0.22)',
+        boxShadow: '0 14px 36px var(--cd-shade-strong)',
         overflow: 'hidden',
       }}
     >
@@ -304,8 +304,8 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
           justifyContent: 'space-between',
           gap: '.5rem',
           padding: '.65rem .85rem',
-          background: 'var(--cd-primary, #0f2942)',
-          color: '#ffffff',
+          background: 'var(--cd-primary)',
+          color: 'var(--cd-white)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', minWidth: 0 }}>
@@ -327,8 +327,8 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
               }}
               title="Clear conversation"
               style={{
-                background: 'rgba(255,255,255,0.14)',
-                color: '#ffffff',
+                background: 'var(--cd-glass)',
+                color: 'var(--cd-white)',
                 border: 'none',
                 borderRadius: '6px',
                 padding: '.25rem .5rem',
@@ -348,8 +348,8 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
               title="Close assistant"
               aria-label="Close assistant"
               style={{
-                background: 'rgba(255,255,255,0.14)',
-                color: '#ffffff',
+                background: 'var(--cd-glass)',
+                color: 'var(--cd-white)',
                 border: 'none',
                 borderRadius: '6px',
                 padding: '.25rem .55rem',
@@ -370,7 +370,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
         style={{
           flex: 1,
           overflowY: 'auto',
-          background: '#f8fafc',
+          background: 'var(--cd-slate-50)',
           padding: '.85rem',
           display: 'flex',
           flexDirection: 'column',
@@ -381,18 +381,18 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
           <div style={{ display: 'flex', flexDirection: 'column', gap: '.65rem' }}>
             <div
               style={{
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
+                background: 'var(--cd-white)',
+                border: '1px solid var(--cd-slate-200)',
                 borderRadius: '10px',
                 padding: '.65rem .75rem',
                 fontSize: '.82rem',
-                color: '#475569',
+                color: 'var(--cd-slate-600)',
                 lineHeight: 1.45,
               }}
             >
               Ask about published municipal code, upcoming public meetings, city notices, calendar events, forms, or staff directory info.
             </div>
-            <div style={{ fontSize: '.72rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em', color: '#475569' }}>
+            <div style={{ fontSize: '.72rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--cd-slate-600)' }}>
               Try asking
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem' }}>
@@ -403,12 +403,12 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
                   onClick={() => sendPrompt(q)}
                   style={{
                     textAlign: 'left',
-                    background: '#ffffff',
-                    border: '1px solid #64748b',
+                    background: 'var(--cd-white)',
+                    border: '1px solid var(--cd-slate-500)',
                     borderRadius: '8px',
                     padding: '.5rem .7rem',
                     fontSize: '.82rem',
-                    color: '#1e293b',
+                    color: 'var(--cd-slate-800)',
                     cursor: 'pointer',
                   }}
                 >
@@ -434,8 +434,8 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
                   fontSize: '.83rem',
                   lineHeight: 1.45,
                   ...(m.role === 'user'
-                    ? { background: 'var(--cd-primary, #0f2942)', color: '#ffffff', whiteSpace: 'pre-wrap' }
-                    : { background: '#ffffff', border: '1px solid #e2e8f0', color: '#0f172a' }),
+                    ? { background: 'var(--cd-primary)', color: 'var(--cd-white)', whiteSpace: 'pre-wrap' }
+                    : { background: 'var(--cd-white)', border: '1px solid var(--cd-slate-200)', color: 'var(--cd-slate-900)' }),
                 }}
               >
                 {m.role === 'user' ? (
@@ -462,12 +462,12 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
           <div
             role="alert"
             style={{
-              background: '#fef2f2',
-              border: '1px solid #fecaca',
+              background: 'var(--cd-red-50)',
+              border: '1px solid var(--cd-red-200)',
               borderRadius: '8px',
               padding: '.5rem .75rem',
               fontSize: '.8rem',
-              color: '#b91c1c',
+              color: 'var(--cd-red-700)',
             }}
           >
             {error}
@@ -485,8 +485,8 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
           display: 'flex',
           alignItems: 'center',
           gap: '.45rem',
-          borderTop: '1px solid #e2e8f0',
-          background: '#ffffff',
+          borderTop: '1px solid var(--cd-slate-200)',
+          background: 'var(--cd-white)',
           padding: '.6rem .75rem',
         }}
       >
@@ -505,7 +505,7 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
             padding: '.45rem .65rem',
             fontSize: '.84rem',
             borderRadius: '8px',
-            border: '1px solid #64748b',
+            border: '1px solid var(--cd-slate-500)',
           }}
         />
         <BusyButton
@@ -521,10 +521,10 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
       <div
         style={{
           padding: '.35rem .75rem .5rem',
-          background: '#f8fafc',
-          borderTop: '1px solid #f1f5f9',
+          background: 'var(--cd-slate-50)',
+          borderTop: '1px solid var(--cd-slate-100)',
           fontSize: '.74rem',
-          color: '#475569',
+          color: 'var(--cd-slate-600)',
           lineHeight: 1.35,
         }}
       >

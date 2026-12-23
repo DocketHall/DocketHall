@@ -90,7 +90,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
   }
 
   return (
-    <div style={{ marginTop: '.75rem', paddingTop: '.65rem', borderTop: '1px solid #e2e8f0' }}>
+    <div style={{ marginTop: '.75rem', paddingTop: '.65rem', borderTop: '1px solid var(--cd-slate-200)' }}>
       <div className="between" style={{ marginBottom: '.45rem' }}>
         <strong style={{ fontSize: '.88rem' }}>Speaker Queue ({speakers.filter((s) => s.status === 'waiting' || s.status === 'speaking').length} active)</strong>
         <button type="button" className="btn sm" onClick={loadSpeakers}>Refresh</button>
@@ -109,8 +109,8 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
                 gap: '.5rem',
                 padding: '.35rem .55rem',
                 borderRadius: '6px',
-                border: '1px solid #e2e8f0',
-                background: s.status === 'speaking' ? '#eff6ff' : '#fff',
+                border: '1px solid var(--cd-slate-200)',
+                background: s.status === 'speaking' ? 'var(--cd-blue-50)' : 'var(--cd-white)',
                 fontSize: '.82rem',
               }}
             >

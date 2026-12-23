@@ -43,7 +43,7 @@ export default function AuditTab(props) {
 
       <AuditFilters {...props} />
 
-      {auditErr && <div role="alert" style={{ color: '#991b1b', marginBottom: '.75rem' }}>{auditErr}</div>}
+      {auditErr && <div role="alert" style={{ color: 'var(--cd-red-800)', marginBottom: '.75rem' }}>{auditErr}</div>}
 
       {!loadingAudit && auditSummary?.total_available > 0 && (
         <div className="between" role="status" style={{ marginBottom: '.75rem', gap: '.5rem', flexWrap: 'wrap', fontSize: '.86rem' }}>

@@ -27,7 +27,7 @@ function SelectedContractor({ id, name, license, check }) {
         padding: '.55rem .75rem',
         borderRadius: '6px',
         border: '1px solid var(--cd-border)',
-        background: '#f8fafc',
+        background: 'var(--cd-slate-50)',
         fontSize: '.86rem',
       }}
     >
@@ -35,13 +35,13 @@ function SelectedContractor({ id, name, license, check }) {
         <strong>{name}</strong> &middot; License <code>{license}</code>
       </div>
       {check?.matched && check.compliant && (
-        <div style={{ fontSize: '.8rem', color: '#15803d', marginTop: 3 }}>
+        <div style={{ fontSize: '.8rem', color: 'var(--cd-green-700)', marginTop: 3 }}>
           Verified Active (COI Exp: {formatDateOnly(check.contractor?.insurance_expires_at, 'On file')}
           {check.contractor?.coi_on_file ? ' · COI Document Linked' : ''})
         </div>
       )}
       {check?.matched && !check.compliant && (
-        <div style={{ fontSize: '.8rem', color: '#b45309', marginTop: 3, fontWeight: 600 }}>
+        <div style={{ fontSize: '.8rem', color: 'var(--cd-amber-700)', marginTop: 3, fontWeight: 600 }}>
           Compliance Warning (must be resolved before permit issuance): {check.issues.join('; ')}
         </div>
       )}

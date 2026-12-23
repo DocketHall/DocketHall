@@ -80,7 +80,7 @@ export default function UnappliedPaymentsCard({ onResolved }) {
   if (!payments.length) return null;
 
   return (
-    <div className="card" style={{ borderLeft: '4px solid #d97706' }}>
+    <div className="card" style={{ borderLeft: '4px solid var(--cd-amber-600)' }}>
       <h2 style={{ marginTop: 0 }}>Online Payments Needing Attention ({payments.length})</h2>
       <p className="muted" style={{ marginTop: 0 }}>
         These payers were charged, but the payment could not be credited. Apply each one to a bill, or refund it in Stripe and record that here.

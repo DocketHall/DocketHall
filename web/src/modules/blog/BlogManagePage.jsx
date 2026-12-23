@@ -64,9 +64,9 @@ const POLICY_LABELS = {
 const STATUS_BADGE = {
   published: { cls: 'active', label: 'Published' },
   draft: { cls: 'draft', label: 'Draft' },
-  scheduled: { cls: '', style: { background: '#eff6ff', color: '#1d4ed8' }, label: 'Scheduled' },
+  scheduled: { cls: '', style: { background: 'var(--cd-blue-50)', color: 'var(--cd-blue-700)' }, label: 'Scheduled' },
   expired: { cls: 'disabled', label: 'Expired' },
-  pending: { cls: '', style: { background: '#fef3c7', color: '#92400e' }, label: 'Pending' },
+  pending: { cls: '', style: { background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }, label: 'Pending' },
   approved: { cls: 'active', label: 'Approved' },
   rejected: { cls: 'disabled', label: 'Rejected' },
 };
@@ -565,7 +565,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
         >
           <span>Comment Moderation</span>
           {pendingCount > 0 && (
-            <span className="badge" style={{ background: '#fef3c7', color: '#92400e' }}>{pendingCount}</span>
+            <span className="badge" style={{ background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }}>{pendingCount}</span>
           )}
         </button>
         <button role="tab" aria-selected={tab === 'settings'} tabIndex={tab === 'settings' ? 0 : -1}
@@ -698,7 +698,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
                           <img
                             src={`${editingPostObj.image_url}?v=${editingPostObj.updated_at || ''}`}
                             alt={editingPostObj.image_alt || ''}
-                            style={{ height: 48, width: 72, objectFit: 'cover', borderRadius: 4, border: '1px solid #cbd5e1' }}
+                            style={{ height: 48, width: 72, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--cd-slate-300)' }}
                           />
                           <button
                             type="button"

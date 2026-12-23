@@ -31,8 +31,8 @@ export default function CaseSummary({ selected, canViewPrivate, headingRef, onCl
 
       <div
         style={{
-          background: '#fffbeb',
-          border: '1px solid #fcd34d',
+          background: 'var(--cd-amber-50)',
+          border: '1px solid var(--cd-amber-300)',
           borderRadius: 6,
           padding: 10,
           fontSize: 13,

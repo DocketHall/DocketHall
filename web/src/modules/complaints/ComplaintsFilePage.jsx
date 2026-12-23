@@ -145,7 +145,7 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
       {submittedRec && (
         <div
           className="card"
-          style={{ background: '#f0fdf4', border: '1px solid #86efac', display: 'grid', gap: 8 }}
+          style={{ background: 'var(--cd-green-50)', border: '1px solid var(--cd-green-300)', display: 'grid', gap: 8 }}
         >
           <div ref={outcomeRef} tabIndex={-1}>
             <strong>Complaint Filed:</strong> {submittedRec.complaint_number}
@@ -195,8 +195,8 @@ export default function ComplaintsFilePage({ me, onNavigate }) {
       <form className="card" onSubmit={handleSubmit} style={{ display: 'grid', gap: 14 }}>
         <div
           style={{
-            background: '#eff6ff',
-            border: '1px solid #bfdbfe',
+            background: 'var(--cd-blue-50)',
+            border: '1px solid var(--cd-blue-200)',
             borderRadius: 8,
             padding: 12,
             display: 'grid',

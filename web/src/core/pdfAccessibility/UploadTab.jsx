@@ -31,8 +31,8 @@ function UploadCheck({ uploadCheck }) {
           style={{
             padding: '.65rem .8rem',
             borderRadius: '6px',
-            background: '#fffbeb',
-            borderLeft: '4px solid #d97706',
+            background: 'var(--cd-amber-50)',
+            borderLeft: '4px solid var(--cd-amber-600)',
             fontSize: '.85rem',
           }}
         >
@@ -47,8 +47,8 @@ function UploadCheck({ uploadCheck }) {
           style={{
             padding: '.55rem .8rem',
             borderRadius: '6px',
-            background: '#f0fdf4',
-            borderLeft: '4px solid #64748b',
+            background: 'var(--cd-green-50)',
+            borderLeft: '4px solid var(--cd-slate-500)',
             fontSize: '.85rem',
           }}
         >

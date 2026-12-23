@@ -28,7 +28,7 @@ export default function ApplicantChangesPanel({ permit, onUpdated, onOpenDocumen
   const [error, setError] = useState(null);
   const showToast = useToast();
   return (
-    <section className="card" aria-label="Changes needed" style={{ marginBottom: '.75rem', background: '#fffbeb', border: '1px solid #f59e0b' }}>
+    <section className="card" aria-label="Changes needed" style={{ marginBottom: '.75rem', background: 'var(--cd-amber-50)', border: '1px solid var(--cd-amber-500)' }}>
       <strong>The city needs changes before it can continue.</strong>
       <div style={{ whiteSpace: 'pre-wrap', margin: '.4rem 0 .6rem' }}>
         {permit.review_notes || 'See the messages on this permit for details.'}

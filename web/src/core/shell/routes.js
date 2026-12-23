@@ -18,7 +18,12 @@
 export function getWorkspaceRoute() {
   const p = location.pathname || '';
   if (p.startsWith('/app/')) {
-    return p.slice('/app/'.length).replace(/^\/+/, '') + (location.search || '');
+    // `edit` names the row open in a form (useEditAddress). It does not change the page,
+    // and the pages' route patterns expect no query.
+    const query = new URLSearchParams(location.search);
+    query.delete('edit');
+    const search = query.toString() === new URLSearchParams(location.search).toString() ? location.search : `?${query}`;
+    return p.slice('/app/'.length).replace(/^\/+/, '') + (search === '?' ? '' : search || '');
   }
   return (location.hash || '').replace(/^#/, '');
 }

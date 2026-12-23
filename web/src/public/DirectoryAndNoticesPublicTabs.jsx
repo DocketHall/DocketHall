@@ -127,7 +127,7 @@ export function DirectoryPublicTab({ features = {}, initialItemId = '', onItemCh
                 <h2 style={{ margin: '0 0 .5rem', fontSize: '1.05rem' }}>City Council &amp; Elected Officials</h2>
                 <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 230px), 1fr))', gap: '.65rem' }}>
                   {elected.map((c) => (
-                    <li key={c.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', background: '#f8fafc' }}>
+                    <li key={c.id} style={{ border: '1px solid var(--cd-slate-200)', borderRadius: 8, padding: '.75rem', background: 'var(--cd-slate-50)' }}>
                       <h3 style={{ margin: 0, fontSize: '1rem', display: 'inline' }}>{c.name}</h3>
                       {c.title_role && <div className="muted" style={{ fontSize: '.85rem' }}>{c.title_role}</div>}
                       {c.email && <div style={{ fontSize: '.84rem', marginTop: 4 }}><a href={`mailto:${c.email}`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 24 }}>{c.email}</a></div>}
@@ -143,7 +143,7 @@ export function DirectoryPublicTab({ features = {}, initialItemId = '', onItemCh
                 <h2 style={{ margin: '0 0 .5rem', fontSize: '1.05rem' }}>City Staff &amp; Departments</h2>
                 <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 230px), 1fr))', gap: '.65rem' }}>
                   {staff.map((c) => (
-                    <li key={c.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', background: '#fff' }}>
+                    <li key={c.id} style={{ border: '1px solid var(--cd-slate-200)', borderRadius: 8, padding: '.75rem', background: 'var(--cd-white)' }}>
                       <h3 style={{ margin: 0, fontSize: '1rem', display: 'inline' }}>{c.name}</h3>
                       {(c.title_role || c.department) && (
                         <div className="muted" style={{ fontSize: '.85rem' }}>
@@ -195,10 +195,10 @@ export function DirectoryPublicTab({ features = {}, initialItemId = '', onItemCh
                       <li
                         key={r.id}
                         style={{
-                          border: r.is_featured ? '1.5px solid #0891b2' : '1px solid #e2e8f0',
+                          border: r.is_featured ? '1.5px solid var(--cd-cyan-600)' : '1px solid var(--cd-slate-200)',
                           borderRadius: 8,
                           padding: '.8rem',
-                          background: r.is_featured ? '#f0fdfa' : '#fff',
+                          background: r.is_featured ? 'var(--cd-teal-50)' : 'var(--cd-white)',
                         }}
                       >
                         <div className="between" style={{ gap: '.4rem', alignItems: 'flex-start' }}>
@@ -206,7 +206,7 @@ export function DirectoryPublicTab({ features = {}, initialItemId = '', onItemCh
                           <span className="badge neutral" style={{ fontSize: '.72rem' }}>{r.category}</span>
                         </div>
                         {r.description && (
-                          <p style={{ margin: '.35rem 0 .4rem', fontSize: '.86rem', color: '#334e68' }}>{r.description}</p>
+                          <p style={{ margin: '.35rem 0 .4rem', fontSize: '.86rem', color: 'var(--cd-steel)' }}>{r.description}</p>
                         )}
                         {r.address && <div className="muted" style={{ fontSize: '.82rem' }}>{r.address}</div>}
                         {r.hours && <div className="muted" style={{ fontSize: '.8rem', marginTop: 2 }}>Hours: {r.hours}</div>}
@@ -227,12 +227,12 @@ export function DirectoryPublicTab({ features = {}, initialItemId = '', onItemCh
                 <h2 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>City Locations, Parks &amp; Trails</h2>
                 <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '.65rem' }}>
                   {data.locations.map((loc) => (
-                    <li key={loc.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.8rem', background: '#fff' }}>
+                    <li key={loc.id} style={{ border: '1px solid var(--cd-slate-200)', borderRadius: 8, padding: '.8rem', background: 'var(--cd-white)' }}>
                       <div className="between" style={{ gap: '.4rem', alignItems: 'flex-start' }}>
                         <h3 style={{ margin: 0, fontSize: '1rem', display: 'inline' }}>{loc.name}</h3>
                         <span className="badge neutral" style={{ fontSize: '.72rem' }}>{loc.category}</span>
                       </div>
-                      {loc.description && <p style={{ margin: '.35rem 0 .4rem', fontSize: '.86rem', color: '#334e68' }}>{loc.description}</p>}
+                      {loc.description && <p style={{ margin: '.35rem 0 .4rem', fontSize: '.86rem', color: 'var(--cd-steel)' }}>{loc.description}</p>}
                       {loc.address && <div className="muted" style={{ fontSize: '.82rem' }}>{loc.address}</div>}
                       {loc.hours && <div className="muted" style={{ fontSize: '.8rem', marginTop: 2 }}>Hours: {loc.hours}</div>}
                       {loc.amenities && <div className="muted" style={{ fontSize: '.8rem', marginTop: 4 }}>Amenities: {loc.amenities}</div>}
@@ -256,7 +256,7 @@ export function DirectoryPublicTab({ features = {}, initialItemId = '', onItemCh
                 <h2 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Boards &amp; Commissions</h2>
                 <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))', gap: '.65rem' }}>
                   {data.boards.map((b) => (
-                    <li key={b.id} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', background: b.is_vacant ? '#fffbeb' : '#fff' }}>
+                    <li key={b.id} style={{ border: '1px solid var(--cd-slate-200)', borderRadius: 8, padding: '.75rem', background: b.is_vacant ? 'var(--cd-amber-50)' : 'var(--cd-white)' }}>
                       <div className="between" style={{ gap: '.4rem' }}>
                         <h3 style={{ margin: 0, fontSize: '1rem', display: 'inline' }}>{b.board_name}</h3>
                         {b.is_vacant && <span className="badge draft">Vacant Seat</span>}
@@ -277,14 +277,14 @@ export function DirectoryPublicTab({ features = {}, initialItemId = '', onItemCh
                 <h2 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Frequently Asked Questions</h2>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '.65rem' }}>
                   {faqGroups.map((grp) => (
-                    <div key={grp.category} style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', background: '#fff' }}>
-                      <h3 style={{ margin: '0 0 .4rem', fontSize: '.8rem', fontWeight: 700, textTransform: 'uppercase', color: '#475569' }}>
+                    <div key={grp.category} style={{ border: '1px solid var(--cd-slate-200)', borderRadius: 8, padding: '.75rem', background: 'var(--cd-white)' }}>
+                      <h3 style={{ margin: '0 0 .4rem', fontSize: '.8rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--cd-slate-600)' }}>
                         {grp.category}
                       </h3>
                       {grp.items.map((fq) => (
-                        <details key={fq.id} style={{ borderTop: '1px solid #f1f5f9', padding: '.4rem 0' }}>
+                        <details key={fq.id} style={{ borderTop: '1px solid var(--cd-slate-100)', padding: '.4rem 0' }}>
                           <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: '.92rem' }}>{fq.question}</summary>
-                          <p style={{ margin: '.4rem 0 .2rem', color: '#334e68', fontSize: '.9rem', whiteSpace: 'pre-wrap' }}>{fq.answer}</p>
+                          <p style={{ margin: '.4rem 0 .2rem', color: 'var(--cd-steel)', fontSize: '.9rem', whiteSpace: 'pre-wrap' }}>{fq.answer}</p>
                         </details>
                       ))}
                     </div>
@@ -399,16 +399,16 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
                 <div
                   key={n.id}
                   style={{
-                    border: '1px solid #e2e8f0',
+                    border: '1px solid var(--cd-slate-200)',
                     borderRadius: 8,
                     padding: '.85rem 1rem',
-                    background: n.is_pinned ? '#fffbeb' : '#fff',
+                    background: n.is_pinned ? 'var(--cd-amber-50)' : 'var(--cd-white)',
                   }}
                 >
                   <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap', marginBottom: '.35rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '.45rem', flexWrap: 'wrap' }}>
                       <span className="badge neutral">{catLabels[n.category] || n.category}</span>
-                      {n.is_pinned && <span className="badge" style={{ background: '#fef3c7', color: '#92400e' }}>Pinned</span>}
+                      {n.is_pinned && <span className="badge" style={{ background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }}>Pinned</span>}
                       {n.department && <span className="muted" style={{ fontSize: '.82rem' }}>{n.department}</span>}
                     </div>
                     <span className="muted" style={{ fontSize: '.82rem' }}>
@@ -417,7 +417,7 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
                     </span>
                   </div>
                   <h2 style={{ margin: '0 0 .3rem', fontSize: '1.05rem' }}>{n.title}</h2>
-                  {n.summary && <p style={{ margin: '0 0 .45rem', color: '#334e68', fontSize: '.92rem' }}>{n.summary}</p>}
+                  {n.summary && <p style={{ margin: '0 0 .45rem', color: 'var(--cd-steel)', fontSize: '.92rem' }}>{n.summary}</p>}
                   {n.attachment_url && n.attachment_alt && (
                     <p className="muted" style={{ margin: '0 0 .45rem', fontSize: '.85rem' }}>Attached picture: {n.attachment_alt}</p>
                   )}
@@ -479,7 +479,7 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
                       )}
                       {respondId === n.id && (
                         <form
-                          style={{ marginTop: '.65rem', padding: '.75rem', border: '1px solid #cbd5e1', borderRadius: 8, background: '#f8fafc', display: 'grid', gap: '.5rem' }}
+                          style={{ marginTop: '.65rem', padding: '.75rem', border: '1px solid var(--cd-slate-300)', borderRadius: 8, background: 'var(--cd-slate-50)', display: 'grid', gap: '.5rem' }}
                           onSubmit={async (e) => {
                             e.preventDefault();
                             if (responding) return;
@@ -548,7 +548,7 @@ export function NoticesPublicTab({ me = null, features = {}, initialItemId = '',
                         </span>
                       )}
                       {isOpen && (
-                        <div style={{ marginTop: '.65rem', paddingTop: '.6rem', borderTop: '1px solid #e2e8f0', fontSize: '.9rem', lineHeight: 1.55 }}>
+                        <div style={{ marginTop: '.65rem', paddingTop: '.6rem', borderTop: '1px solid var(--cd-slate-200)', fontSize: '.9rem', lineHeight: 1.55 }}>
                           {n.body && <pre style={{ margin: '0 0 .5rem', whiteSpace: 'pre-wrap', fontFamily: 'inherit' }}>{n.body}</pre>}
                           {n.contact_info && <div><strong>Contact / How to Submit:</strong> {n.contact_info}</div>}
                         </div>

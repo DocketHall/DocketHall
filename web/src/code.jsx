@@ -57,7 +57,7 @@ function PublicCityCode() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#f5f7fa' }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--cd-steel-bg)' }}>
       <a className="skip-link" href="#code-main" onClick={(e) => { const el = document.getElementById('code-main'); if (el) { e.preventDefault(); el.focus(); el.scrollIntoView?.(); } }}>Skip to main content</a>
       <DemoBanner demoMode={Boolean(branding.demo_mode)} />
       <UrgentAlertBanner branding={branding} />

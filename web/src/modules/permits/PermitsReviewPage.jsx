@@ -437,7 +437,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
                     )}
                     {outstandingReviewTags(p).map((t) => (
                       <div key={t.id} style={{ marginTop: 4 }}>
-                        <span className="badge" style={{ background: '#dbeafe', color: '#1e40af', fontWeight: 600 }} title={t.stepName}>
+                        <span className="badge" style={{ background: 'var(--cd-blue-100)', color: 'var(--cd-blue-800)', fontWeight: 600 }} title={t.stepName}>
                           {t.label}
                         </span>
                       </div>

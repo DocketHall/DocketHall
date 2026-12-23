@@ -369,7 +369,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
               onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, body: value })); }}
             />
             {getLinkTextWarnings(form.body).map((w) => (
-              <div key={w} className="muted" role="status" style={{ color: '#92400e', fontSize: '.82rem', marginTop: '.25rem' }}>{w}</div>
+              <div key={w} className="muted" role="status" style={{ color: 'var(--cd-amber-800)', fontSize: '.82rem', marginTop: '.25rem' }}>{w}</div>
             ))}
           </div>
 
@@ -400,7 +400,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                 onChange={handleFileChosen}
               />
               {pdfWarn && (
-                <div className="muted" role="alert" style={{ color: '#92400e', fontSize: '.8rem', marginTop: 4 }}>
+                <div className="muted" role="alert" style={{ color: 'var(--cd-amber-800)', fontSize: '.8rem', marginTop: 4 }}>
                   {pdfWarn}
                 </div>
               )}
@@ -520,7 +520,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
                 <tr key={n.id}>
                   <td>
                     <strong>{n.title}</strong>
-                    {n.is_pinned && <span className="badge" style={{ marginLeft: '.4rem', background: '#fef3c7', color: '#92400e' }}>Pinned</span>}
+                    {n.is_pinned && <span className="badge" style={{ marginLeft: '.4rem', background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }}>Pinned</span>}
                     {n.summary && <div className="muted" style={{ fontSize: '.82rem' }}>{n.summary}</div>}
                   </td>
                   <td><span className="badge neutral">{CATEGORY_LABELS[n.category] || n.category}</span></td>

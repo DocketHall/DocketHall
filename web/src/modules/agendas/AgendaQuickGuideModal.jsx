@@ -34,8 +34,8 @@ export default function AgendaQuickGuideModal({ open, onClose, onNavigate }) {
       </div>
 
       <div style={{ display: 'grid', gap: '.85rem', fontSize: '.92rem', lineHeight: 1.5 }}>
-        <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.75rem' }}>
-          <strong style={{ color: '#1e3a8a' }}>1. City Clerk / Staff Workflow</strong>
+        <div style={{ background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-200)', borderRadius: 6, padding: '.75rem' }}>
+          <strong style={{ color: 'var(--cd-blue-900)' }}>1. City Clerk / Staff Workflow</strong>
           <ul style={{ margin: '.4rem 0 0', paddingLeft: '1.2rem', display: 'grid', gap: '.25rem' }}>
             <li>
               <strong>Set Up Once:</strong> Configure your governing bodies, standard sections, 72-hour posting notice window, and email routing under{' '}
@@ -54,16 +54,16 @@ export default function AgendaQuickGuideModal({ open, onClose, onNavigate }) {
           </ul>
         </div>
 
-        <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.75rem' }}>
-          <strong style={{ color: '#1e3a8a' }}>2. Councilmember Workflow</strong>
+        <div style={{ background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-200)', borderRadius: 6, padding: '.75rem' }}>
+          <strong style={{ color: 'var(--cd-blue-900)' }}>2. Councilmember Workflow</strong>
           <ul style={{ margin: '.4rem 0 0', paddingLeft: '1.2rem', display: 'grid', gap: '.25rem' }}>
             <li><strong>Review Packets:</strong> View finalized <strong>Summary</strong>, <strong>Full Packet</strong>, <strong>Minutes</strong>, and meeting recordings under <strong>Finalized Agendas</strong>.</li>
             <li><strong>Propose New Items:</strong> Submit a proposed agenda item (with optional supporting files) for an upcoming meeting; staff can accept it directly onto the target agenda.</li>
           </ul>
         </div>
 
-        <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.75rem' }}>
-          <strong style={{ color: '#1e3a8a' }}>3. Public Access</strong>
+        <div style={{ background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-200)', borderRadius: 6, padding: '.75rem' }}>
+          <strong style={{ color: 'var(--cd-blue-900)' }}>3. Public Access</strong>
           <p style={{ margin: '.4rem 0 0' }}>
             Residents can filter published agendas by <strong>Board</strong> and <strong>Year</strong> on the Public Portal, download Summary/Full Packet/Minutes PDFs, watch meeting recordings, and subscribe to automatic <strong>Public Email Alerts</strong>.
           </p>

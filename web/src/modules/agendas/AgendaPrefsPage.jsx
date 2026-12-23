@@ -380,7 +380,7 @@ export default function AgendaPrefsPage({ initialTab = '' }) {
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem', marginBottom: '.65rem' }}>
             {categories.map((cat, idx) => (
-              <div key={cat.name} className="between" style={{ padding: '.45rem .65rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
+              <div key={cat.name} className="between" style={{ padding: '.45rem .65rem', background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-200)', borderRadius: '6px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
                   <strong>{cat.name}</strong>
                   <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.85rem', cursor: 'pointer' }}>
@@ -556,7 +556,7 @@ function DocumentTemplatesCard() {
       ) : (
         <div className="stack" style={{ gap: '.75rem', marginBottom: '1rem' }}>
           {docTemplates.map((t) => (
-            <div key={t.id} style={{ border: '1px solid #cbd5e1', borderRadius: 6, padding: '.75rem', background: '#f8fafc' }}>
+            <div key={t.id} style={{ border: '1px solid var(--cd-slate-300)', borderRadius: 6, padding: '.75rem', background: 'var(--cd-slate-50)' }}>
               {editing?.id === t.id ? (
                 <form
                   onSubmit={async (e) => {

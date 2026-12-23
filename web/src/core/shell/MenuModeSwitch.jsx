@@ -32,8 +32,8 @@ function Mode({ mode, label, uiMode, setUiMode }) {
         fontWeight: uiMode === mode ? 700 : 500,
         borderRadius: '5px',
         border: 'none',
-        background: uiMode === mode ? '#0f172a' : 'transparent',
-        color: uiMode === mode ? '#fff' : '#475569',
+        background: uiMode === mode ? 'var(--cd-slate-900)' : 'transparent',
+        color: uiMode === mode ? 'var(--cd-white)' : 'var(--cd-slate-600)',
         cursor: 'pointer',
       }}
     >
@@ -52,8 +52,8 @@ export default function MenuModeSwitch({ uiMode, setUiMode }) {
         gap: '.4rem',
         marginBottom: '.55rem',
         padding: '.25rem .4rem',
-        background: '#f8fafc',
-        border: '1px solid #e2e8f0',
+        background: 'var(--cd-slate-50)',
+        border: '1px solid var(--cd-slate-200)',
         borderRadius: '8px',
         fontSize: '.76rem',
       }}

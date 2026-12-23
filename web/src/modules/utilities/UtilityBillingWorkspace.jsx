@@ -490,7 +490,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
                 <div>
                   <h2 style={{ margin: 0 }}>Upload CSV to Generate Utility Bills</h2>
-                  <p style={{ margin: '.25rem 0 0', fontSize: '.85rem', color: '#475569' }}>
+                  <p style={{ margin: '.25rem 0 0', fontSize: '.85rem', color: 'var(--cd-slate-600)' }}>
                     Upload a CSV of customer meter readings. Charges are calculated from your saved Water & Sewer Rates, saved as payable bills, and compiled into a combined multi-page PDF.
                   </p>
                 </div>
@@ -505,7 +505,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
                 </BusyButton>
               </div>
               {batchResult && (
-                <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', padding: '.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
+                <div style={{ background: 'var(--cd-green-50)', border: '1px solid var(--cd-green-200)', borderRadius: '8px', padding: '.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem' }}>
                   <div>
                     <strong>Batch {batchResult.batch_id}:</strong> {batchResult.created_count} utility bills generated.
                   </div>
@@ -588,7 +588,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
             {!listsLoaded ? (
               !listsError && <LoadingSkeleton variant="table" label="Loading bills…" />
             ) : bills.length === 0 ? (
-              <p style={{ margin: 0, color: '#475569' }}>No utility bills generated yet.{csvImportOn ? ' Upload a CSV above to get started.' : ''}</p>
+              <p style={{ margin: 0, color: 'var(--cd-slate-600)' }}>No utility bills generated yet.{csvImportOn ? ' Upload a CSV above to get started.' : ''}</p>
             ) : (
               <div role="region" aria-label="Utility Bills" tabIndex={0} style={{ overflowX: 'auto' }}>
                 <DataTable aria-label="Utility Bills" className="data-table">
@@ -672,7 +672,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }) {
           </div>
 
           {paymentBill && (
-            <form onSubmit={handleRecordPayment} className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem', border: '2px solid var(--cd-primary, #0f2942)' }}>
+            <form onSubmit={handleRecordPayment} className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem', border: '2px solid var(--cd-primary)' }}>
               <FormError error={recordError} />
               <h2 style={{ margin: 0 }}>Record Payment — {paymentBill.reference_number} ({paymentBill.account_number})</h2>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.65rem' }}>

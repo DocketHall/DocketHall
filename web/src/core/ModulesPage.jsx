@@ -162,7 +162,7 @@ export default function ModulesPage({ onModulesChanged }) {
               <div
                 key={p.id}
                 style={{
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid var(--cd-slate-200)',
                   borderRadius: '8px',
                   padding: '.85rem',
                   display: 'flex',
@@ -260,7 +260,7 @@ export default function ModulesPage({ onModulesChanged }) {
                   </tr>
                   {isOpen && feats.length > 0 && (
                     <tr>
-                      <td colSpan={5} style={{ background: '#f8fafc', padding: '.75rem 1rem' }}>
+                      <td colSpan={5} style={{ background: 'var(--cd-slate-50)', padding: '.75rem 1rem' }}>
                         <div style={{ fontWeight: 600, fontSize: '.86rem', marginBottom: '.45rem' }}>
                           {m.name} Capabilities {!m.enabled && <span className="muted">(module currently disabled)</span>}
                         </div>
@@ -272,8 +272,8 @@ export default function ModulesPage({ onModulesChanged }) {
                                 display: 'flex',
                                 alignItems: 'flex-start',
                                 gap: '.5rem',
-                                background: '#fff',
-                                border: '1px solid #e2e8f0',
+                                background: 'var(--cd-white)',
+                                border: '1px solid var(--cd-slate-200)',
                                 borderRadius: '6px',
                                 padding: '.5rem .65rem',
                                 cursor: 'pointer',

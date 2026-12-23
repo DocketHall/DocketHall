@@ -151,9 +151,9 @@ export default function WebhooksTab() {
               marginBottom: '.85rem',
               padding: '.65rem .85rem',
               borderRadius: '8px',
-              border: '1px solid #16a34a',
-              background: '#f0fdf4',
-              color: '#166534',
+              border: '1px solid var(--cd-green-600)',
+              background: 'var(--cd-green-50)',
+              color: 'var(--cd-green-800)',
               fontSize: '.88rem',
             }}
           >

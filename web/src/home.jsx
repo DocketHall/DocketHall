@@ -282,7 +282,7 @@ function PublicHomePage() {
           <div
             className="banner show"
             role="alert"
-            style={{ background: '#fef2f2', borderColor: '#f87171', color: '#991b1b', marginBottom: '1rem' }}
+            style={{ background: 'var(--cd-red-50)', borderColor: 'var(--cd-red-400)', color: 'var(--cd-red-800)', marginBottom: '1rem' }}
           >
             <span>
               <strong>Security Warning:</strong> You are signed in with the default administrator password (<code>admin</code>). Please change your password immediately.

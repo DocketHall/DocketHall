@@ -42,7 +42,7 @@ function MenuTools(props) {
       )}
       {collapsibleGroupIds.length >= 2 && !menuFilter.trim() && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '0 .4rem .25rem' }}>
-          <span style={{ fontSize: '.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', color: '#475569' }}>
+          <span style={{ fontSize: '.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--cd-slate-600)' }}>
             Modules
           </span>
           <button
@@ -64,7 +64,7 @@ function MenuTools(props) {
               margin: 0,
               fontSize: '.74rem',
               fontWeight: 500,
-              color: '#475569',
+              color: 'var(--cd-slate-600)',
               cursor: 'pointer',
             }}
           >
@@ -89,7 +89,7 @@ export default function SideNav(props) {
       {hasStaffView && hasMemberView && <ViewTabs {...props} />}
       {effectiveNavView === 'staff' && <MenuModeSwitch {...props} />}
       {(effectiveNavView === 'member' || !hasStaffView) && (
-        <div style={{ marginBottom: '.45rem', paddingBottom: '.45rem', borderBottom: '1px solid #e2e8f0' }}>
+        <div style={{ marginBottom: '.45rem', paddingBottom: '.45rem', borderBottom: '1px solid var(--cd-slate-200)' }}>
           <button
             type="button"
             className={activeSection === 'my-account' && hash.split('?')[0] !== 'my-account/contractor' ? 'active' : ''}

@@ -17,7 +17,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
         <a
           key={`${keyPrefix}-p-${k++}`}
           href="/app/permits-review"
-          style={{ color: '#2563eb', textDecoration: 'underline', fontWeight: 600 }}
+          style={{ color: 'var(--cd-blue-600)', textDecoration: 'underline', fontWeight: 600 }}
           title="Open Permit Review Queue"
         >
           {raw}
@@ -28,7 +28,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
         <a
           key={`${keyPrefix}-cmp-${k++}`}
           href="/app/complaints-manage"
-          style={{ color: '#2563eb', textDecoration: 'underline', fontWeight: 600 }}
+          style={{ color: 'var(--cd-blue-600)', textDecoration: 'underline', fontWeight: 600 }}
           title="Open Complaints Management"
         >
           {raw}
@@ -45,7 +45,7 @@ function renderTextWithLinks(text, keyPrefix, allowStaffLinks = false) {
           href={`/code?sec=${encodeURIComponent(sec)}`}
           target="_blank"
           rel="noreferrer"
-          style={{ color: '#2563eb', textDecoration: 'underline', fontWeight: 600 }}
+          style={{ color: 'var(--cd-blue-600)', textDecoration: 'underline', fontWeight: 600 }}
           title={`Open City Code § ${sec}`}
         >
           {raw}
@@ -146,22 +146,22 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
         </p>
       ),
       h1: ({ children }) => (
-        <h3 style={{ fontWeight: 700, fontSize: '1.05em', margin: '0.45rem 0 0.25rem', color: '#0f172a' }}>
+        <h3 style={{ fontWeight: 700, fontSize: '1.05em', margin: '0.45rem 0 0.25rem', color: 'var(--cd-slate-900)' }}>
           {linkifyChildren(children, allowStaffLinks, 'h1')}
         </h3>
       ),
       h2: ({ children }) => (
-        <h4 style={{ fontWeight: 700, fontSize: '0.98em', margin: '0.4rem 0 0.2rem', color: '#0f172a' }}>
+        <h4 style={{ fontWeight: 700, fontSize: '0.98em', margin: '0.4rem 0 0.2rem', color: 'var(--cd-slate-900)' }}>
           {linkifyChildren(children, allowStaffLinks, 'h2')}
         </h4>
       ),
       h3: ({ children }) => (
-        <h5 style={{ fontWeight: 700, fontSize: '0.93em', margin: '0.35rem 0 0.15rem', color: '#0f172a' }}>
+        <h5 style={{ fontWeight: 700, fontSize: '0.93em', margin: '0.35rem 0 0.15rem', color: 'var(--cd-slate-900)' }}>
           {linkifyChildren(children, allowStaffLinks, 'h3')}
         </h5>
       ),
       h4: ({ children }) => (
-        <h6 style={{ fontWeight: 700, fontSize: '0.9em', margin: '0.3rem 0 0.15rem', color: '#0f172a' }}>
+        <h6 style={{ fontWeight: 700, fontSize: '0.9em', margin: '0.3rem 0 0.15rem', color: 'var(--cd-slate-900)' }}>
           {linkifyChildren(children, allowStaffLinks, 'h4')}
         </h6>
       ),
@@ -188,21 +188,21 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
           style={{
             margin: '0.35rem 0',
             paddingLeft: '0.65rem',
-            borderLeft: '3px solid #cbd5e1',
-            color: '#475569',
+            borderLeft: '3px solid var(--cd-slate-300)',
+            color: 'var(--cd-slate-600)',
           }}
         >
           {children}
         </blockquote>
       ),
       hr: () => (
-        <hr style={{ border: 0, borderTop: '1px solid #cbd5e1', margin: '0.45rem 0' }} />
+        <hr style={{ border: 0, borderTop: '1px solid var(--cd-slate-300)', margin: '0.45rem 0' }} />
       ),
       pre: ({ children }) => (
         <pre
           tabIndex={0}
           style={{
-            background: '#f1f5f9',
+            background: 'var(--cd-slate-100)',
             padding: '0.5rem 0.65rem',
             borderRadius: '6px',
             overflowX: 'auto',
@@ -217,7 +217,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
         <code
           className={className}
           style={{
-            background: '#f1f5f9',
+            background: 'var(--cd-slate-100)',
             padding: '0.05rem 0.28rem',
             borderRadius: '4px',
             fontSize: '0.8em',
@@ -233,8 +233,8 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
               width: '100%',
               borderCollapse: 'collapse',
               fontSize: '0.8em',
-              border: '1px solid #cbd5e1',
-              background: '#ffffff',
+              border: '1px solid var(--cd-slate-300)',
+              background: 'var(--cd-white)',
             }}
           >
             {children}
@@ -252,10 +252,10 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
           style={{
             textAlign: 'left',
             padding: '0.35rem 0.45rem',
-            border: '1px solid #cbd5e1',
-            background: '#f1f5f9',
+            border: '1px solid var(--cd-slate-300)',
+            background: 'var(--cd-slate-100)',
             fontWeight: 700,
-            color: '#0f172a',
+            color: 'var(--cd-slate-900)',
             verticalAlign: 'bottom',
           }}
         >
@@ -266,9 +266,9 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
         <td
           style={{
             padding: '0.35rem 0.45rem',
-            border: '1px solid #cbd5e1',
+            border: '1px solid var(--cd-slate-300)',
             verticalAlign: 'top',
-            color: '#1e293b',
+            color: 'var(--cd-slate-800)',
           }}
         >
           {linkifyChildren(children, allowStaffLinks, 'td')}
@@ -283,7 +283,7 @@ export function MarkdownMessage({ text, allowStaffLinks = false }) {
             href={safeHref}
             target={isExt || safeHref.startsWith('/code') ? '_blank' : undefined}
             rel={isExt || safeHref.startsWith('/code') ? 'noreferrer' : undefined}
-            style={{ color: '#2563eb', textDecoration: 'underline' }}
+            style={{ color: 'var(--cd-blue-600)', textDecoration: 'underline' }}
           >
             {children}
           </a>

@@ -1,0 +1,128 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/* The fixed colors screens use. A city's own colors are the --cd-primary family in base.css. */
+:root {
+  --cd-amber-50: #fffbeb;
+  --cd-amber-100: #fef3c7;
+  --cd-amber-200: #fde68a;
+  --cd-amber-300: #fcd34d;
+  --cd-amber-500: #f59e0b;
+  --cd-amber-600: #d97706;
+  --cd-amber-700: #b45309;
+  --cd-amber-800: #92400e;
+  --cd-amber-900: #78350f;
+  --cd-blue-50: #eff6ff;
+  --cd-blue-100: #dbeafe;
+  --cd-blue-200: #bfdbfe;
+  --cd-blue-300: #93c5fd;
+  --cd-blue-500: #3b82f6;
+  --cd-blue-600: #2563eb;
+  --cd-blue-700: #1d4ed8;
+  --cd-blue-800: #1e40af;
+  --cd-blue-900: #1e3a8a;
+  --cd-cyan-50: #ecfeff;
+  --cd-cyan-200: #a5f3fc;
+  --cd-cyan-600: #0891b2;
+  --cd-emerald-50: #ecfdf5;
+  --cd-emerald-200: #a7f3d0;
+  --cd-emerald-600: #059669;
+  --cd-emerald-700: #047857;
+  --cd-emerald-800: #065f46;
+  --cd-glass: rgba(255,255,255,0.14);
+  --cd-glass-solid: rgba(255,255,255,0.9);
+  --cd-glass-text: rgba(255,255,255,.85);
+  --cd-gray-100: #f3f4f6;
+  --cd-gray-200: #e5e7eb;
+  --cd-green-50: #f0fdf4;
+  --cd-green-100: #dcfce7;
+  --cd-green-200: #bbf7d0;
+  --cd-green-300: #86efac;
+  --cd-green-500: #22c55e;
+  --cd-green-600: #16a34a;
+  --cd-green-700: #15803d;
+  --cd-green-800: #166534;
+  --cd-green-900: #14532d;
+  --cd-indigo-50: #eef2ff;
+  --cd-indigo-200: #c7d2fe;
+  --cd-indigo-500: #6366f1;
+  --cd-indigo-600: #4f46e5;
+  --cd-ink: #1f2933;
+  --cd-ink-gray: #5e5e5e;
+  --cd-ink-muted: #616e7c;
+  --cd-navy: #0f2942;
+  --cd-navy-light: #1e3a5f;
+  --cd-orange-50: #fff7ed;
+  --cd-orange-200: #fed7aa;
+  --cd-orange-400: #fb923c;
+  --cd-orange-700: #c2410c;
+  --cd-paper-muted: #8c8c8c;
+  --cd-pink-50: #fdf2f8;
+  --cd-pink-200: #fbcfe8;
+  --cd-pink-600: #db2777;
+  --cd-purple-50: #faf5ff;
+  --cd-purple-200: #e9d5ff;
+  --cd-purple-600: #9333ea;
+  --cd-red-50: #fef2f2;
+  --cd-red-100: #fee2e2;
+  --cd-red-200: #fecaca;
+  --cd-red-300: #fca5a5;
+  --cd-red-400: #f87171;
+  --cd-red-500: #ef4444;
+  --cd-red-600: #dc2626;
+  --cd-red-700: #b91c1c;
+  --cd-red-800: #991b1b;
+  --cd-red-900: #7f1d1d;
+  --cd-red-950: #450a0a;
+  --cd-scrim: rgba(15, 23, 42, 0.62);
+  --cd-scrim-deep: rgba(15, 23, 42, 0.78);
+  --cd-shade: rgba(15, 23, 42, 0.14);
+  --cd-shade-blue: rgba(37, 99, 235, 0.10);
+  --cd-shade-faint: rgba(15, 23, 42, 0.08);
+  --cd-shade-pin: rgba(15,23,42,.38);
+  --cd-shade-soft: rgba(15, 23, 42, .12);
+  --cd-shade-strong: rgba(15, 23, 42, 0.22);
+  --cd-sky-50: #f0f9ff;
+  --cd-sky-200: #bae6fd;
+  --cd-sky-600: #0284c7;
+  --cd-sky-700: #0369a1;
+  --cd-slate-50: #f8fafc;
+  --cd-slate-100: #f1f5f9;
+  --cd-slate-200: #e2e8f0;
+  --cd-slate-300: #cbd5e1;
+  --cd-slate-400: #94a3b8;
+  --cd-slate-500: #64748b;
+  --cd-slate-600: #475569;
+  --cd-slate-700: #334155;
+  --cd-slate-800: #1e293b;
+  --cd-slate-900: #0f172a;
+  --cd-steel: #334e68;
+  --cd-steel-bg: #f5f7fa;
+  --cd-steel-fill: #e4e7eb;
+  --cd-steel-light: #486581;
+  --cd-steel-line: #d9e2ec;
+  --cd-steel-line-strong: #cbd2d9;
+  --cd-teal-50: #f0fdfa;
+  --cd-teal-200: #99f6e4;
+  --cd-teal-600: #0d9488;
+  --cd-teal-700: #0f766e;
+  --cd-violet-50: #f5f3ff;
+  --cd-violet-200: #ddd6fe;
+  --cd-violet-600: #7c3aed;
+  --cd-white: #ffffff;
+  --cd-yellow-200: #fef08a;
+}

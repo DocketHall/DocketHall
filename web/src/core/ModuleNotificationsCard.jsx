@@ -157,10 +157,10 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                 role="group"
                 aria-labelledby={`notif-ev-${moduleId}-${ev.key}`}
                 style={{
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid var(--cd-slate-200)',
                   borderRadius: 6,
                   padding: '.85rem',
-                  background: '#f8fafc',
+                  background: 'var(--cd-slate-50)',
                   display: 'grid',
                   gap: '.65rem',
                 }}
@@ -174,7 +174,7 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
                       </div>
                     )}
                   </div>
-                  <span className="badge" style={{ background: gavelOn || emailOn ? '#eff6ff' : '#f1f5f9', color: gavelOn || emailOn ? '#1d4ed8' : '#64748b' }}>
+                  <span className="badge" style={{ background: gavelOn || emailOn ? 'var(--cd-blue-50)' : 'var(--cd-slate-100)', color: gavelOn || emailOn ? 'var(--cd-blue-700)' : 'var(--cd-slate-500)' }}>
                     {channelSummary}
                   </span>
                 </div>

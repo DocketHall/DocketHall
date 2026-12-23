@@ -22,11 +22,11 @@ import { publicRequest } from '../core/publicRequest.js';
 
 function voteStyle(vote) {
   const v = String(vote || '').toLowerCase();
-  if (v === 'aye') return { bg: '#dcfce7', color: '#166534', border: '#16a34a', label: 'AYE' };
-  if (v === 'nay') return { bg: '#fee2e2', color: '#991b1b', border: '#dc2626', label: 'NAY' };
-  if (v === 'abstain') return { bg: '#fef3c7', color: '#92400e', border: '#d97706', label: 'ABSTAIN' };
-  if (v === 'absent') return { bg: '#334155', color: '#f1f5f9', border: '#94a3b8', label: 'ABSENT' };
-  return { bg: '#1e293b', color: '#e2e8f0', border: '#94a3b8', label: 'PENDING' };
+  if (v === 'aye') return { bg: 'var(--cd-green-100)', color: 'var(--cd-green-800)', border: 'var(--cd-green-600)', label: 'AYE' };
+  if (v === 'nay') return { bg: 'var(--cd-red-100)', color: 'var(--cd-red-800)', border: 'var(--cd-red-600)', label: 'NAY' };
+  if (v === 'abstain') return { bg: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)', border: 'var(--cd-amber-600)', label: 'ABSTAIN' };
+  if (v === 'absent') return { bg: 'var(--cd-slate-700)', color: 'var(--cd-slate-100)', border: 'var(--cd-slate-400)', label: 'ABSENT' };
+  return { bg: 'var(--cd-slate-800)', color: 'var(--cd-slate-200)', border: 'var(--cd-slate-400)', label: 'PENDING' };
 }
 
 function snapshot(board) {
@@ -122,9 +122,9 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
       <div
         className="modal-card lg"
         style={{
-          background: '#0f172a',
-          color: '#f8fafc',
-          border: '1px solid #475569',
+          background: 'var(--cd-slate-900)',
+          color: 'var(--cd-slate-50)',
+          border: '1px solid var(--cd-slate-600)',
         }}
       >
       {/* Inside the dialog: regions outside an aria-modal dialog can be ignored. */}
@@ -138,18 +138,18 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
                 width: 10,
                 height: 10,
                 borderRadius: '50%',
-                background: board?.live_board_active ? '#22c55e' : '#94a3b8',
+                background: board?.live_board_active ? 'var(--cd-green-500)' : 'var(--cd-slate-400)',
               }}
             />
-            <span style={{ fontSize: '.78rem', textTransform: 'uppercase', letterSpacing: '.06em', color: '#94a3b8' }}>
+            <span style={{ fontSize: '.78rem', textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--cd-slate-400)' }}>
               {board?.live_board_active ? 'Live Electronic Voting Board' : 'Meeting Board Preview'}
             </span>
           </div>
-          <h2 id="live-voting-board-title" style={{ margin: '.15rem 0 0', color: '#fff', fontSize: '1.35rem' }}>
+          <h2 id="live-voting-board-title" style={{ margin: '.15rem 0 0', color: 'var(--cd-white)', fontSize: '1.35rem' }}>
             {board?.agenda_title || 'Council Meeting'}
           </h2>
           {(board?.meeting_date || board?.meeting_time) && (
-            <div style={{ color: '#94a3b8', fontSize: '.86rem' }}>
+            <div style={{ color: 'var(--cd-slate-400)', fontSize: '.86rem' }}>
               {[board.meeting_date, board.meeting_time].filter(Boolean).join(' · ')}
             </div>
           )}
@@ -169,49 +169,49 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
       </div>
 
       {error && (
-        <div role="alert" style={{ padding: '.6rem .8rem', background: '#450a0a', color: '#fecaca', borderRadius: 8, marginBottom: '.85rem' }}>
+        <div role="alert" style={{ padding: '.6rem .8rem', background: 'var(--cd-red-950)', color: 'var(--cd-red-200)', borderRadius: 8, marginBottom: '.85rem' }}>
           {error}
         </div>
       )}
 
       {board && !board.live_board_active && !active?.minutes_vote && (
-        <p style={{ margin: '0 0 .85rem', color: '#cbd5e1', fontSize: '.9rem' }}>
+        <p style={{ margin: '0 0 .85rem', color: 'var(--cd-slate-300)', fontSize: '.9rem' }}>
           Votes appear here while the clerk is broadcasting the meeting.
         </p>
       )}
 
       {active && (
-        <div style={{ background: '#1e293b', borderRadius: '10px', padding: '1rem', marginBottom: '1rem', border: '1px solid #334155' }}>
-          <div style={{ fontSize: '.78rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '.05em' }}>
+        <div style={{ background: 'var(--cd-slate-800)', borderRadius: '10px', padding: '1rem', marginBottom: '1rem', border: '1px solid var(--cd-slate-700)' }}>
+          <div style={{ fontSize: '.78rem', color: 'var(--cd-slate-400)', textTransform: 'uppercase', letterSpacing: '.05em' }}>
             Item {active.position}{active.section ? ` · ${active.section}` : ''}
           </div>
-          <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#fff', margin: '.2rem 0 0' }}>
+          <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--cd-white)', margin: '.2rem 0 0' }}>
             {active.title}
           </h3>
           {active.recommended_motion && (
-            <div style={{ color: '#cbd5e1', fontSize: '.9rem', marginTop: '.35rem' }}>
+            <div style={{ color: 'var(--cd-slate-300)', fontSize: '.9rem', marginTop: '.35rem' }}>
               <strong>Motion:</strong> {active.recommended_motion}
             </div>
           )}
 
           {/* Large Tally Counters */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 92px), 1fr))', gap: '.75rem', marginTop: '.9rem' }}>
-            <div style={{ background: '#14532d', borderRadius: '8px', padding: '.65rem', textAlign: 'center', border: '1px solid #22c55e' }}>
-              <div style={{ fontSize: '.75rem', color: '#bbf7d0', fontWeight: 600 }}>AYE</div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>{tally.aye}</div>
+            <div style={{ background: 'var(--cd-green-900)', borderRadius: '8px', padding: '.65rem', textAlign: 'center', border: '1px solid var(--cd-green-500)' }}>
+              <div style={{ fontSize: '.75rem', color: 'var(--cd-green-200)', fontWeight: 600 }}>AYE</div>
+              <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--cd-white)' }}>{tally.aye}</div>
             </div>
-            <div style={{ background: '#7f1d1d', borderRadius: '8px', padding: '.65rem', textAlign: 'center', border: '1px solid #ef4444' }}>
-              <div style={{ fontSize: '.75rem', color: '#fecaca', fontWeight: 600 }}>NAY</div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>{tally.nay}</div>
+            <div style={{ background: 'var(--cd-red-900)', borderRadius: '8px', padding: '.65rem', textAlign: 'center', border: '1px solid var(--cd-red-500)' }}>
+              <div style={{ fontSize: '.75rem', color: 'var(--cd-red-200)', fontWeight: 600 }}>NAY</div>
+              <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--cd-white)' }}>{tally.nay}</div>
             </div>
-            <div style={{ background: '#78350f', borderRadius: '8px', padding: '.65rem', textAlign: 'center', border: '1px solid #f59e0b' }}>
-              <div style={{ fontSize: '.75rem', color: '#fde68a', fontWeight: 600 }}>ABSTAIN</div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>{tally.abstain}</div>
+            <div style={{ background: 'var(--cd-amber-900)', borderRadius: '8px', padding: '.65rem', textAlign: 'center', border: '1px solid var(--cd-amber-500)' }}>
+              <div style={{ fontSize: '.75rem', color: 'var(--cd-amber-200)', fontWeight: 600 }}>ABSTAIN</div>
+              <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--cd-white)' }}>{tally.abstain}</div>
             </div>
           </div>
 
           {(active.minutes_action || active.minutes_vote || active.minutes_motion_by) && (
-            <div style={{ marginTop: '.75rem', fontSize: '.9rem', color: '#e2e8f0', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+            <div style={{ marginTop: '.75rem', fontSize: '.9rem', color: 'var(--cd-slate-200)', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
               {active.minutes_action && <span><strong>Action:</strong> {active.minutes_action}</span>}
               {active.minutes_vote && <span><strong>Vote:</strong> {active.minutes_vote}</span>}
               {active.minutes_motion_by && <span><strong>Motion:</strong> {active.minutes_motion_by}</span>}
@@ -250,24 +250,24 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
       )}
 
       {/* Public Speaker Floor */}
-      <div style={{ background: '#1e293b', borderRadius: '10px', padding: '.85rem 1rem', border: '1px solid #334155' }}>
-        <div style={{ fontSize: '.78rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: '.45rem' }}>
+      <div style={{ background: 'var(--cd-slate-800)', borderRadius: '10px', padding: '.85rem 1rem', border: '1px solid var(--cd-slate-700)' }}>
+        <div style={{ fontSize: '.78rem', color: 'var(--cd-slate-400)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: '.45rem' }}>
           Public Comment Speaker Queue
         </div>
         {board?.active_speaker ? (
-          <div style={{ padding: '.55rem .75rem', background: '#1d4ed8', borderRadius: '8px', color: '#fff', marginBottom: '.5rem' }}>
+          <div style={{ padding: '.55rem .75rem', background: 'var(--cd-blue-700)', borderRadius: '8px', color: 'var(--cd-white)', marginBottom: '.5rem' }}>
             <strong>Speaking Now:</strong> {board.active_speaker.speaker_name}
             {board.active_speaker.organization ? ` (${board.active_speaker.organization})` : ''}
             {board.active_speaker.item_title ? ` — ${board.active_speaker.item_title}` : ''}
           </div>
         ) : (
-          <div style={{ color: '#94a3b8', fontSize: '.86rem', marginBottom: '.4rem' }}>No speaker currently at the podium.</div>
+          <div style={{ color: 'var(--cd-slate-400)', fontSize: '.86rem', marginBottom: '.4rem' }}>No speaker currently at the podium.</div>
         )}
         {(board?.waiting_speakers || []).length > 0 && (
-          <div style={{ display: 'flex', gap: '.45rem', flexWrap: 'wrap', fontSize: '.82rem', color: '#cbd5e1' }}>
-            <span style={{ color: '#94a3b8' }}>Up next:</span>
+          <div style={{ display: 'flex', gap: '.45rem', flexWrap: 'wrap', fontSize: '.82rem', color: 'var(--cd-slate-300)' }}>
+            <span style={{ color: 'var(--cd-slate-400)' }}>Up next:</span>
             {board.waiting_speakers.slice(0, 6).map((s, i) => (
-              <span key={s.id} style={{ background: '#0f172a', padding: '.2rem .5rem', borderRadius: '999px', border: '1px solid #334155' }}>
+              <span key={s.id} style={{ background: 'var(--cd-slate-900)', padding: '.2rem .5rem', borderRadius: '999px', border: '1px solid var(--cd-slate-700)' }}>
                 {i + 1}. {s.speaker_name}
               </span>
             ))}

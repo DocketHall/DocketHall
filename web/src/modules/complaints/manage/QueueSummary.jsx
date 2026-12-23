@@ -26,11 +26,11 @@ export function QueueStats({ stats }) {
       </div>
       <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
         <div className="muted" style={{ fontSize: 12 }}>Open Cases</div>
-        <div style={{ fontSize: '1.35rem', fontWeight: 700, color: '#2563eb' }}>{stats.open_count}</div>
+        <div style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--cd-blue-600)' }}>{stats.open_count}</div>
       </div>
-      <div className="card" style={{ margin: 0, padding: '.75rem 1rem', borderColor: stats.overdue_nov_count > 0 ? '#fca5a5' : undefined }}>
+      <div className="card" style={{ margin: 0, padding: '.75rem 1rem', borderColor: stats.overdue_nov_count > 0 ? 'var(--cd-red-300)' : undefined }}>
         <div className="muted" style={{ fontSize: 12 }}>Overdue NOV Deadlines</div>
-        <div style={{ fontSize: '1.35rem', fontWeight: 700, color: stats.overdue_nov_count > 0 ? '#dc2626' : undefined }}>
+        <div style={{ fontSize: '1.35rem', fontWeight: 700, color: stats.overdue_nov_count > 0 ? 'var(--cd-red-600)' : undefined }}>
           {stats.overdue_nov_count}
         </div>
       </div>

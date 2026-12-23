@@ -26,7 +26,7 @@ export function SessionBanners({ headerHeight, sessionWarnMinutes, sessionExpire
       <div
         className="banner show"
         role="alert"
-        style={{ background: '#fffbeb', borderColor: '#f59e0b', color: '#78350f', marginBottom: '1rem' }}
+        style={{ background: 'var(--cd-amber-50)', borderColor: 'var(--cd-amber-500)', color: 'var(--cd-amber-900)', marginBottom: '1rem' }}
       >
         <span>
           <strong>Session Expiring Soon:</strong> Your session will expire in about {sessionWarnMinutes} minute{sessionWarnMinutes === 1 ? '' : 's'}. Extend your session to avoid losing unsaved work.
@@ -43,7 +43,7 @@ export function SessionBanners({ headerHeight, sessionWarnMinutes, sessionExpire
     )}
 
     {sessionExpired && (
-      <div className="banner show" role="alert" style={{ background: '#fffbeb', borderColor: '#f59e0b', color: '#78350f', marginBottom: '1rem' }}>
+      <div className="banner show" role="alert" style={{ background: 'var(--cd-amber-50)', borderColor: 'var(--cd-amber-500)', color: 'var(--cd-amber-900)', marginBottom: '1rem' }}>
         <span><strong>Your session has ended.</strong> Copy any unsaved text, then sign in again.</span>
         <a className="btn sm primary" href={`/?next=${encodeURIComponent(`${location.pathname}${location.search}`)}`}>Sign in</a>
       </div>
@@ -60,7 +60,7 @@ export function AccountBanners({ me, backupStatus, openPasswordDialog, refreshBa
         <div
           className="banner show"
           role="alert"
-          style={{ background: '#fef2f2', borderColor: '#f87171', color: '#991b1b', marginBottom: '1rem' }}
+          style={{ background: 'var(--cd-red-50)', borderColor: 'var(--cd-red-400)', color: 'var(--cd-red-800)', marginBottom: '1rem' }}
         >
           <span>
             <strong>Security Warning:</strong> You are signed in with the default administrator password (<code>admin</code>). Please change your password immediately.
@@ -76,7 +76,7 @@ export function AccountBanners({ me, backupStatus, openPasswordDialog, refreshBa
       )}
 
       {backupStatus.overdue && me?.can_manage_infra && (
-        <div className="banner show" role="alert" style={{ background: '#fef2f2', borderColor: '#fca5a5', color: '#991b1b', marginBottom: '1rem' }}>
+        <div className="banner show" role="alert" style={{ background: 'var(--cd-red-50)', borderColor: 'var(--cd-red-300)', color: 'var(--cd-red-800)', marginBottom: '1rem' }}>
           <span>
             {backupStatus.last_backup_at
               ? `Backup reminder: Last backup was ${backupStatus.days_since_backup} day(s) ago (interval: every ${backupStatus.reminder_days} days).`

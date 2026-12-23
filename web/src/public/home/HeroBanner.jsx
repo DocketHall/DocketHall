@@ -25,7 +25,7 @@ export default function HeroBanner({ branding, canEditHomeText, onEditText, sele
       className="hero-banner"
       aria-label="City welcome banner"
       style={{
-        backgroundImage: `linear-gradient(rgba(15, 23, 42, 0.62), rgba(15, 23, 42, 0.78)), url('/api/branding/hero')`,
+        backgroundImage: `linear-gradient(var(--cd-scrim), var(--cd-scrim-deep)), url('/api/branding/hero')`,
       }}
     >
       <div className="hero-content">
@@ -45,7 +45,7 @@ export default function HeroBanner({ branding, canEditHomeText, onEditText, sele
             <button
               type="button"
               className="btn sm"
-              style={{ background: 'rgba(255,255,255,0.9)', color: '#0f172a' }}
+              style={{ background: 'var(--cd-glass-solid)', color: 'var(--cd-slate-900)' }}
               onClick={onEditText}
             >
               Edit Page Text

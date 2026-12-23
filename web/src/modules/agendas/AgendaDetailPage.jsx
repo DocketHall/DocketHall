@@ -115,7 +115,7 @@ function AgendaCommentsPanel({ agendaId }) {
       ) : (
         <div style={{ display: 'grid', gap: '.5rem' }}>
           {comments.map((c) => (
-            <div key={c.id} style={{ padding: '.65rem .75rem', border: '1px solid #e2e8f0', borderRadius: 6 }}>
+            <div key={c.id} style={{ padding: '.65rem .75rem', border: '1px solid var(--cd-slate-200)', borderRadius: 6 }}>
               <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap', marginBottom: '.25rem' }}>
                 <div>
                   <strong>{c.author_name || c.author_email || 'Resident'}</strong>
@@ -414,17 +414,17 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                   right: 0,
                   top: 'calc(100% + 4px)',
                   minWidth: '230px',
-                  background: '#fff',
-                  border: '1px solid #cbd5e1',
+                  background: 'var(--cd-white)',
+                  border: '1px solid var(--cd-slate-300)',
                   borderRadius: '8px',
-                  boxShadow: '0 10px 25px rgba(15, 23, 42, 0.14)',
+                  boxShadow: '0 10px 25px var(--cd-shade)',
                   padding: '.35rem',
                   zIndex: 40,
                   display: 'grid',
                   gap: '.2rem',
                 }}
               >
-                <div style={{ fontSize: '.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: '#475569', padding: '.25rem .45rem .1rem' }}>
+                <div style={{ fontSize: '.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: 'var(--cd-slate-600)', padding: '.25rem .45rem .1rem' }}>
                   PDFs &amp; Accessibility
                 </div>
                 <a className="btn sm" style={{ justifyContent: 'flex-start', textAlign: 'left' }} href={`/api/agendas/${agenda.id}/packet.pdf?summary=1`} target="_blank" rel="noreferrer" onClick={closeMore}>View Summary PDF<span className="sr-only"> (opens in new tab)</span></a>
@@ -496,8 +496,8 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
                     Revert to Generated Minutes ({agenda.uploaded_minutes_name || 'PDF'})
                   </button>
                 )}
-                <div style={{ borderTop: '1px solid #e2e8f0', margin: '.2rem 0' }} />
-                <div style={{ fontSize: '.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: '#475569', padding: '.15rem .45rem .1rem' }}>
+                <div style={{ borderTop: '1px solid var(--cd-slate-200)', margin: '.2rem 0' }} />
+                <div style={{ fontSize: '.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: 'var(--cd-slate-600)', padding: '.15rem .45rem .1rem' }}>
                   Reuse &amp; Templates
                 </div>
                 <button
@@ -564,7 +564,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
             {agenda.amended_at && <span>· Amended: {formatDate(agenda.amended_at)}</span>}
             {logs.length > 0 && (
               <details style={{ display: 'inline-block', marginLeft: showFinalized ? '.4rem' : 0 }}>
-                <summary style={{ cursor: 'pointer', color: '#1d4ed8' }}>Status Log ({logs.length})</summary>
+                <summary style={{ cursor: 'pointer', color: 'var(--cd-blue-700)' }}>Status Log ({logs.length})</summary>
                 <ul style={{ margin: '.35rem 0 0', paddingLeft: '1.1rem' }}>
                   {logs.map((ev, i) => (
                     <li key={i}>
@@ -648,7 +648,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
           <span id="detail-media-captions-hint" className="muted" style={{ fontSize: '.8rem' }}>A published video needs captions you have reviewed; audio needs a transcript. Unchecked automatic captions are not enough.</span>
         </div>
         {details.media_url.trim() !== '' && (
-          <fieldset style={{ flexBasis: '100%', border: '1px solid #cbd5e1', borderRadius: 6, padding: '.6rem' }}>
+          <fieldset style={{ flexBasis: '100%', border: '1px solid var(--cd-slate-300)', borderRadius: 6, padding: '.6rem' }}>
             <legend style={{ fontWeight: 600, fontSize: '.9rem' }}>Captions and transcript</legend>
             <div className="field">
               <label htmlFor="detail-media-transcript">Transcript {details.media_type === 'audio' ? '(required to publish)' : '(optional)'}</label>
@@ -710,9 +710,9 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
       </form>
 
       {backlogMatches.length > 0 && !popupDismissed && !isAgendaFinalized(agenda, configuredCategories) && (
-        <div className="card" style={{ background: '#fffbeb', borderColor: '#fcd34d', marginBottom: '1rem' }}>
+        <div className="card" style={{ background: 'var(--cd-amber-50)', borderColor: 'var(--cd-amber-300)', marginBottom: '1rem' }}>
           <div className="between" style={{ marginBottom: '.5rem' }}>
-            <strong style={{ color: '#92400e' }}>
+            <strong style={{ color: 'var(--cd-amber-800)' }}>
               {backlogMatches.length} scheduled / backlog item(s) ready for this agenda
             </strong>
             <button type="button" className="btn sm" aria-label="Dismiss backlog suggestions" onClick={(e) => { const restore = holdFocus(e.currentTarget); setPopupDismissed(true); restore(); }}>Dismiss</button>
@@ -728,7 +728,7 @@ function AgendaDetail({ agendaId, tab = 'edit', onNavigate, onBacklogCount }) {
               if (it.section) parts.push(it.section);
               if (docCnt) parts.push(`${docCnt} doc(s)`);
               return (
-                <div key={it.id} className="between" style={{ background: '#fff', border: '1px solid #fde68a', borderRadius: '6px', padding: '.45rem .65rem', gap: '.6rem' }}>
+                <div key={it.id} className="between" style={{ background: 'var(--cd-white)', border: '1px solid var(--cd-amber-200)', borderRadius: '6px', padding: '.45rem .65rem', gap: '.6rem' }}>
                   <div>
                     <strong>{it.title}</strong>
                     {parts.length > 0 && <span className="muted"> — {parts.join(' · ')}</span>}

@@ -26,7 +26,7 @@ export default function AgendaContentsTab({ agenda }) {
       <div className="card">
         <div style={{ marginBottom: '1rem' }}>
           {agenda.body && (
-            <div style={{ fontWeight: 700, color: '#1e40af', fontSize: '.95rem', marginBottom: '.2rem' }}>
+            <div style={{ fontWeight: 700, color: 'var(--cd-blue-800)', fontSize: '.95rem', marginBottom: '.2rem' }}>
               {agenda.body}
             </div>
           )}
@@ -55,7 +55,7 @@ export default function AgendaContentsTab({ agenda }) {
         {!items.length ? (
           <p className="muted">No items in this agenda yet.</p>
         ) : items.map(item => (
-          <div key={item.id} style={{ padding: '.85rem 0', borderBottom: '1px solid #e4e7eb' }}>
+          <div key={item.id} style={{ padding: '.85rem 0', borderBottom: '1px solid var(--cd-steel-fill)' }}>
             <h3 style={{ margin: '0 0 .35rem' }}>{item.position}. {item.title}</h3>
             {item.description && <p className="muted" style={{ margin: '0 0 .5rem' }}>{item.description}</p>}
             {item.documents?.length > 0 ? (

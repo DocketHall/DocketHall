@@ -145,7 +145,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }) {
   return (
     <>
     <form
-      style={{ marginTop: '.5rem', padding: '.6rem', background: '#f8fafc', borderRadius: 6, border: '1px solid #cbd5e1' }}
+      style={{ marginTop: '.5rem', padding: '.6rem', background: 'var(--cd-slate-50)', borderRadius: 6, border: '1px solid var(--cd-slate-300)' }}
       onFocus={ensureTemplates}
       onSubmit={async (e) => {
         e.preventDefault();
@@ -261,7 +261,7 @@ export function AdoptToCodeForm({ agenda, item, onCodified }) {
 
   return (
     <form
-      style={{ marginTop: '.5rem', padding: '.6rem', background: '#f0fdf4', borderRadius: 6, border: '1px solid #bbf7d0' }}
+      style={{ marginTop: '.5rem', padding: '.6rem', background: 'var(--cd-green-50)', borderRadius: 6, border: '1px solid var(--cd-green-200)' }}
       onFocus={ensureChapters}
       onSubmit={async (e) => {
         e.preventDefault();
@@ -345,7 +345,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
 
   return (
     <form
-      style={{ marginTop: '.5rem', padding: '.6rem', background: '#eff6ff', borderRadius: 6, border: '1px solid #bfdbfe' }}
+      style={{ marginTop: '.5rem', padding: '.6rem', background: 'var(--cd-blue-50)', borderRadius: 6, border: '1px solid var(--cd-blue-200)' }}
       onSubmit={async (e) => {
         e.preventDefault();
         setErr('');
