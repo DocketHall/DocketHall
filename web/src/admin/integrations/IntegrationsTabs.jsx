@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { handleTabListKeyDown, tabAttrs } from '../a11y.js';
+import { handleTabListKeyDown, tabAttrs } from '../../core/a11y.js';
 
 export default function IntegrationsTabs({ tab, setTab, isManagedLocked, subTotal }) {
   const button = (id, label) => (

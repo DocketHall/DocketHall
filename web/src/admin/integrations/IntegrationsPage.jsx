@@ -16,26 +16,26 @@
  */
 
 import React from 'react';
-import { tabPanelAttrs } from './a11y.js';
-import { useToast } from './toast.jsx';
-import { useUrlTab } from './useUrlTab.js';
+import { tabPanelAttrs } from '../../core/a11y.js';
+import { useToast } from '../../core/toast.jsx';
+import { useUrlTab } from '../../core/useUrlTab.js';
 import { PrintMailCard, StripePaymentsCard } from './IntegrationsCards.jsx';
 import WebhooksTab from './WebhooksTab.jsx';
 import UnsentMessagesCard from './UnsentMessagesCard.jsx';
-import { usePageTitle } from './pageTitle.js';
-import EmailTab from './integrations/EmailTab.jsx';
-import GeminiTab from './integrations/GeminiTab.jsx';
-import GoogleTab from './integrations/GoogleTab.jsx';
-import IntegrationsHeader from './integrations/IntegrationsHeader.jsx';
-import IntegrationsTabs from './integrations/IntegrationsTabs.jsx';
-import O365Tab from './integrations/O365Tab.jsx';
-import SubscribersTab from './integrations/SubscribersTab.jsx';
-import { useEmailSettings } from './integrations/useEmailSettings.js';
-import { useGeminiSettings } from './integrations/useGeminiSettings.js';
-import { useGoogleSettings } from './integrations/useGoogleSettings.js';
-import { useO365Settings } from './integrations/useO365Settings.js';
-import { useSettingsLoader } from './integrations/useSettingsLoader.js';
-import { useSubscribers } from './integrations/useSubscribers.js';
+import { usePageTitle } from '../../core/pageTitle.js';
+import EmailTab from './EmailTab.jsx';
+import GeminiTab from './GeminiTab.jsx';
+import GoogleTab from './GoogleTab.jsx';
+import IntegrationsHeader from './IntegrationsHeader.jsx';
+import IntegrationsTabs from './IntegrationsTabs.jsx';
+import O365Tab from './O365Tab.jsx';
+import SubscribersTab from './SubscribersTab.jsx';
+import { useEmailSettings } from './useEmailSettings.js';
+import { useGeminiSettings } from './useGeminiSettings.js';
+import { useGoogleSettings } from './useGoogleSettings.js';
+import { useO365Settings } from './useO365Settings.js';
+import { useSettingsLoader } from './useSettingsLoader.js';
+import { useSubscribers } from './useSubscribers.js';
 
 const INTEGRATIONS_TABS = ['email', 'subscribers', 'payments', 'print_mail', 'webhooks', 'google', 'gemini', 'o365'];
 const TAB_TITLES = { email: 'Outgoing Email', subscribers: 'Subscribers', payments: 'Payments', print_mail: 'Print & Mail', webhooks: 'Webhooks', o365: 'Microsoft 365', google: 'Google Cloud', gemini: 'AI Assistant' };

@@ -16,11 +16,11 @@
  */
 
 import React, { useCallback, useRef, useState } from 'react';
-import DataTable from './DataTable.jsx';
-import { api, formatDate } from './api.js';
-import { useToast } from './toast.jsx';
-import BusyButton from './BusyButton.jsx';
-import { useLoad } from './useLoad.js';
+import DataTable from '../../core/DataTable.jsx';
+import { api, formatDate } from '../../core/api.js';
+import { useToast } from '../../core/toast.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useLoad } from '../../core/useLoad.js';
 
 const KINDS = { email: 'Email', sms: 'Text message', webhook: 'Webhook' };
 

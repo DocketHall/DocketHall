@@ -16,8 +16,8 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { confirmAction } from '../ConfirmDialog.jsx';
-import { api } from '../api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { api } from '../../core/api.js';
 
 const MAIL_API_URLS = {
   lob: 'https://api.lob.com/v1/letters',

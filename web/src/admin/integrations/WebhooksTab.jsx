@@ -16,14 +16,14 @@
  */
 
 import React, { useCallback, useState } from 'react';
-import { confirmAction } from './ConfirmDialog.jsx';
-import DataTable from './DataTable.jsx';
-import { api, formatDate } from './api.js';
-import { useToast } from './toast.jsx';
-import BusyButton from './BusyButton.jsx';
-import FormError from './FormError.jsx';
-import { useLoad } from './useLoad.js';
-import RowActions from './RowActions.jsx';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import { api, formatDate } from '../../core/api.js';
+import { useToast } from '../../core/toast.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import { useLoad } from '../../core/useLoad.js';
+import RowActions from '../../core/RowActions.jsx';
 
 export default function WebhooksTab() {
   const showToast = useToast();

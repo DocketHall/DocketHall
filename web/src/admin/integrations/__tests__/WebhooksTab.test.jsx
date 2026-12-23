@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { jsonResponse } from '../../test/fetch.js';
+import { jsonResponse } from '../../../test/fetch.js';
 import WebhooksTab from '../WebhooksTab.jsx';
 
 describe('WebhooksTab', () => {

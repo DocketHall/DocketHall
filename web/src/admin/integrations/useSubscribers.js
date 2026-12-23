@@ -16,9 +16,9 @@
  */
 
 import { useState } from 'react';
-import { api } from '../api.js';
-import { confirmAction } from '../ConfirmDialog.jsx';
-import { usePagination } from '../Pagination.jsx';
+import { api } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { usePagination } from '../../core/Pagination.jsx';
 
 export function useSubscribers(showToast) {
   const [subData, setSubData] = useState({ topics: [], counts: {}, subscribers: [], total: 0 });

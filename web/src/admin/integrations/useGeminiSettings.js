@@ -16,8 +16,8 @@
  */
 
 import { useCallback, useState } from 'react';
-import { api } from '../api.js';
-import { confirmAction } from '../ConfirmDialog.jsx';
+import { api } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { fieldMessage } from './fieldMessage.js';
 
 /** What the form lacks before it can be sent, or null. */

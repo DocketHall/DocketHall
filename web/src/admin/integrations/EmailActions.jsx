@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import BusyButton from '../BusyButton.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
 
 export default function EmailActions({ email, isManagedLocked }) {
   const { emailCfg, testRecipient, emailBusy, sendTestEmail, removeEmailConfig } = email;

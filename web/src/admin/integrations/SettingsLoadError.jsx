@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import LoadError from '../LoadError.jsx';
+import LoadError from '../../core/LoadError.jsx';
 
 export default function SettingsLoadError({ message, onRetry }) {
   if (!message) return null;

@@ -16,12 +16,12 @@
  */
 
 import React from 'react';
-import { formatDate } from '../api.js';
-import BusyButton from '../BusyButton.jsx';
-import DataTable from '../DataTable.jsx';
-import EmptyState from '../EmptyState.jsx';
-import { BulletinComposer } from '../IntegrationsCards.jsx';
-import Pagination from '../Pagination.jsx';
+import { formatDate } from '../../core/api.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import DataTable from '../../core/DataTable.jsx';
+import EmptyState from '../../core/EmptyState.jsx';
+import { BulletinComposer } from './IntegrationsCards.jsx';
+import Pagination from '../../core/Pagination.jsx';
 
 export default function SubscribersTab({ subscribers, loadError, showToast }) {
   const { subData, subPg, subTotal, loadingSubs, loadMoreSubscribers, removeSubscriber } = subscribers;

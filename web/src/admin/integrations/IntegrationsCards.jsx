@@ -15,6 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export { BulletinComposer } from './integrations/BulletinComposer.jsx';
-export { PrintMailCard } from './integrations/PrintMailCard.jsx';
-export { StripePaymentsCard } from './integrations/StripePaymentsCard.jsx';
+export { BulletinComposer } from './BulletinComposer.jsx';
+export { PrintMailCard } from './PrintMailCard.jsx';
+export { StripePaymentsCard } from './StripePaymentsCard.jsx';
