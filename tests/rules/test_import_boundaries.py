@@ -14,11 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""No new import cycles, no imports of a higher layer, and no new imports of another feature's private functions.
+"""No new import cycles, no imports of a higher layer, and no imports of another feature's routes or private functions.
 
 Imports inside functions count. A feature is a module or package directly under ``app``.
 ``import_cycles.txt`` and ``private_imports.txt`` beside this file list what already breaks those
-rules. Delete a line when you fix it; never add one. The layers have no exceptions.
+rules. Delete a line when you fix it; never add one. The layers and routes have no exceptions.
 """
 
 import ast
@@ -214,3 +214,25 @@ def test_no_new_imports_of_another_features_private_functions():
         "private_imports.txt",
         "These import another feature's private function. Rename it without the underscore if it is meant to be shared:",
     )
+
+
+def _is_route(node):
+    return isinstance(node, FUNCTIONS) and any(
+        isinstance(mark, ast.Call)
+        and isinstance(mark.func, ast.Attribute)
+        and mark.func.attr in {"get", "post", "put", "patch", "delete"}
+        and "router" in ast.unparse(mark.func.value)
+        for mark in node.decorator_list
+    )
+
+
+def test_no_imports_of_another_features_routes():
+    routes = {f"{module}.{node.name}" for module, (tree, _) in _modules().items() for node in tree.body if _is_route(node)}
+    assert routes, "No routes were found, so this checked nothing"
+    found = "".join(
+        f"\n  {module} -> {target}.{name}"
+        for module in _modules()
+        for target, name in _imports(module)
+        if f"{target}.{name}" in routes and _feature(module) != _feature(target)
+    )
+    assert not found, f"These import a route. Move its work into a function that both can call:{found}"

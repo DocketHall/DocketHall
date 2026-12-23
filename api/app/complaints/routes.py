@@ -69,13 +69,14 @@ def _same_amount(old: str, new: str) -> bool:
     return _num(old) is not None and _num(old) == _num(new)
 
 
-@router.patch("/{complaint_id}")
-def update_complaint(  # noqa: C901, PLR0912, PLR0915
+def edit_complaint(  # noqa: C901, PLR0912, PLR0915
     complaint_id: int,
     body: ComplaintPatchIn,
-    request: Request,
-    user: dict = Depends(require_permission("complaints.manage")),
-):
+    user: dict,
+    *,
+    request: Request | None = None,
+) -> dict:
+    """Change a case, keep its history and citation bill in step, and tell the complainant of a new status."""
     sets: list[sql.Composable] = [sql.SQL("updated_at = now()")]
     params: list = []
 
@@ -204,6 +205,16 @@ def update_complaint(  # noqa: C901, PLR0912, PLR0915
                 conn=conn,
             )
     return result
+
+
+@router.patch("/{complaint_id}")
+def update_complaint(
+    complaint_id: int,
+    body: ComplaintPatchIn,
+    request: Request,
+    user: dict = Depends(require_permission("complaints.manage")),
+):
+    return edit_complaint(complaint_id, body, user, request=request)
 
 
 @router.get("/reinspections/queue")

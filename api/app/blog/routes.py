@@ -395,13 +395,8 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
     return len(posts)
 
 
-@router.post("/posts", status_code=201)
-def create_post(
-    body: PostIn,
-    request: Request,
-    user: dict = Depends(require_permission("blog.manage")),
-):
-    """Create a blog post in a category with tags, rich text, scheduling, RSS, and alerts."""
+def add_post(body: PostIn, user: dict, *, request: Request | None = None) -> dict:
+    """Add a blog post, and announce it if it is out now."""
     require_not_demo_mode("Creating blog posts")
     title = body.title.strip()
     if not title:
@@ -464,14 +459,24 @@ def create_post(
     return post
 
 
-@router.patch("/posts/{post_id}")
-def update_post(  # noqa: C901, PLR0912
-    post_id: int,
-    body: PostPatch,
+@router.post("/posts", status_code=201)
+def create_post(
+    body: PostIn,
     request: Request,
     user: dict = Depends(require_permission("blog.manage")),
 ):
-    """Update a blog post's content, category, schedule, RSS flag, or publish state."""
+    """Create a blog post in a category with tags, rich text, scheduling, RSS, and alerts."""
+    return add_post(body, user, request=request)
+
+
+def edit_post(  # noqa: C901, PLR0912
+    post_id: int,
+    body: PostPatch,
+    user: dict,
+    *,
+    request: Request | None = None,
+) -> dict:
+    """Change a blog post, and announce it when it first comes out."""
     require_not_demo_mode("Updating blog posts")
     if body.title is not None and not body.title.strip():
         raise HTTPException(status_code=400, detail="Post title cannot be empty")
@@ -571,6 +576,17 @@ def update_post(  # noqa: C901, PLR0912
             _maybe_notify_on_publish(post, send_subscribers=send_subscribers, request=request, conn=conn)
     record_audit(user["username"], "blog.post_update", "blog_posts", str(post_id), f"Updated blog post #{post_id}")
     return post
+
+
+@router.patch("/posts/{post_id}")
+def update_post(
+    post_id: int,
+    body: PostPatch,
+    request: Request,
+    user: dict = Depends(require_permission("blog.manage")),
+):
+    """Update a blog post's content, category, schedule, RSS flag, or publish state."""
+    return edit_post(post_id, body, user, request=request)
 
 
 @router.delete("/posts/{post_id}")

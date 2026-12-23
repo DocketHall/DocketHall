@@ -675,6 +675,7 @@ def check_demo_mode_dependency(source: Source) -> list[str]:
 
 
 # 26. Admin/infra/staff mutating endpoints & all DELETE endpoints must emit record_audit(...) or # audit-exempt:
+# The function a route returns (`return add_notice(...)`, in the same file) counts as part of the route.
 _AUDIT_REQUIRED_FILES = {
     "users.py",
     "integrations.py",
@@ -696,6 +697,15 @@ _STAFF_AUTH_RE = re.compile(
 )
 
 
+def _returned_function(source: Source, route: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
+    """Source of the function in this file that the route's last statement returns a call to, or ""."""
+    last = route.body[-1]
+    if not (isinstance(last, ast.Return) and isinstance(last.value, ast.Call) and isinstance(last.value.func, ast.Name)):
+        return ""
+    name = last.value.func.id
+    return next((_segment(source, n) for n in source.tree.body if isinstance(n, ast.FunctionDef) and n.name == name), "")
+
+
 def check_audited_mutations(source: Source) -> list[str]:
     findings: list[str] = []
     for node in _functions(source.tree):
@@ -710,7 +720,8 @@ def check_audited_mutations(source: Source) -> list[str]:
             or is_del
             or (is_post_patch and bool(_STAFF_AUTH_RE.search(fsrc)))
         )
-        if must_audit and "record_audit(" not in fsrc and "# audit-exempt:" not in fsrc:
+        audited = fsrc + _returned_function(source, node)
+        if must_audit and "record_audit(" not in audited and "# audit-exempt:" not in audited:
             findings.append(
                 f"{source.rel}:{node.lineno}: mutating route {node.name}() must call record_audit() or declare # audit-exempt: <reason>"
             )

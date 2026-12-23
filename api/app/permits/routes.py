@@ -300,7 +300,7 @@ def finalize_permit_submission(
 
 
 def _send_submission_emails(
-    request: Request,
+    request: Request | None,
     permit_id: int,
     final_num: str,
     type_name: str,
@@ -360,12 +360,13 @@ _MAX_DRAFTS_PER_USER = env_settings.max_permit_drafts_per_user
 _MAX_ACTIVE_PERMITS_PER_USER = env_settings.max_active_permits_per_user
 
 
-@router.post("", status_code=201)
-def create_permit(  # noqa: C901, PLR0912, PLR0915
+def apply_for_permit(  # noqa: C901, PLR0912, PLR0915
     body: PermitCreateIn,
-    request: Request,
-    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
-):
+    user: dict,
+    *,
+    request: Request | None = None,
+) -> dict:
+    """Save a draft or submit an application, within the limits for applicants."""
     # audit-exempt: applicant/staff permit creation logged in permit_activity_log
     is_draft = bool(body.save_as_draft)
     if not is_draft:
@@ -530,6 +531,15 @@ def create_permit(  # noqa: C901, PLR0912, PLR0915
             conn=conn,
         )
     return result
+
+
+@router.post("", status_code=201)
+def create_permit(
+    body: PermitCreateIn,
+    request: Request,
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    return apply_for_permit(body, user, request=request)
 
 
 _CORRECTABLE_FIELDS = (

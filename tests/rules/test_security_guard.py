@@ -254,6 +254,15 @@ class SecurityGuardTests(unittest.TestCase):
         src = (ROOT / "scripts" / "security_guard.py").read_text(encoding="utf-8")
         self.assertIn('(".post(", ".patch(", ".put(")', src)
 
+    def test_security_guard_looks_for_the_audit_entry_in_the_function_a_route_returns(self) -> None:
+        route = '@router.post("")\ndef create(user=Depends(require_permission("x.manage"))):\n    return add(user)\n'
+        with tempfile.TemporaryDirectory() as tmp:
+            for work, missing in (("record_audit(user, 'x')", False), ("return user", True)):
+                sample = Path(tmp) / "sample.py"
+                sample.write_text(f"def add(user):\n    {work}\n\n\n{route}", encoding="utf-8")
+                found = any("must call record_audit()" in f for f in security_guard.check_file(sample))
+                self.assertEqual(found, missing, work)
+
     def test_security_guard_catches_unbounded_models_floats_and_queries(self) -> None:
         # Check 16: unbounded dict/list on BaseModel and same-file subclass
         bad_complex = (

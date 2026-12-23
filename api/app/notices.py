@@ -295,12 +295,8 @@ def list_all_notices(
     return [_row_to_notice(r) for r in rows]
 
 
-@router.post("", status_code=201)
-def create_notice(
-    body: NoticeIn,
-    request: Request,
-    user: dict = Depends(require_permission("notices.manage")),
-):
+def add_notice(body: NoticeIn, user: dict, *, request: Request | None = None) -> dict:
+    """Add a notice, and tell subscribers if it is published."""
     title = body.title.strip()
     require_not_demo_mode("Creating notices")
     require_notice_category(body.category)
@@ -352,13 +348,23 @@ def create_notice(
     return notice
 
 
-@router.patch("/{notice_id}")
-def update_notice(  # noqa: C901
-    notice_id: int,
-    body: NoticePatch,
+@router.post("", status_code=201)
+def create_notice(
+    body: NoticeIn,
     request: Request,
     user: dict = Depends(require_permission("notices.manage")),
 ):
+    return add_notice(body, user, request=request)
+
+
+def edit_notice(  # noqa: C901
+    notice_id: int,
+    body: NoticePatch,
+    user: dict,
+    *,
+    request: Request | None = None,
+) -> dict:
+    """Change a notice. A file it replaces is removed once the change is saved."""
     require_not_demo_mode("Updating notices")
     if body.category is not None:
         require_notice_category(body.category)
@@ -455,6 +461,16 @@ def update_notice(  # noqa: C901
         remove_storage_objects([prev["attachment_key"]])
     record_audit(user["username"], "notice.update", "city_notices", str(notice_id), f"Updated notice #{notice_id}")
     return _row_to_notice(row)
+
+
+@router.patch("/{notice_id}")
+def update_notice(
+    notice_id: int,
+    body: NoticePatch,
+    request: Request,
+    user: dict = Depends(require_permission("notices.manage")),
+):
+    return edit_notice(notice_id, body, user, request=request)
 
 
 def run_scheduled_publishing(request: Request | None = None) -> int:

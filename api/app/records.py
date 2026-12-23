@@ -621,12 +621,8 @@ def list_foia_requests(
     return [_row_to_foia(r) for r in rows]
 
 
-@router.patch("/requests/{req_id}")
-def update_foia_request(
-    req_id: int,
-    body: FoiaRequestPatch,
-    user: dict = Depends(require_permission("records.manage")),
-):
+def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
+    """Change a records request, and tell the requester when it is ready, fulfilled or denied."""
     require_not_demo_mode("Updating FOIA requests")
     norm_status = body.status.strip().lower() if body.status is not None else None
     if norm_status is not None and norm_status not in FOIA_STATUSES:
@@ -667,6 +663,15 @@ def update_foia_request(
             _email_foia_requester(row, conn=conn)
     record_audit(user["username"], "records.foia_update", "public_records_requests", req_id, f"Updated {row['request_number']} -> {row['status']}")
     return _row_to_foia(row)
+
+
+@router.patch("/requests/{req_id}")
+def update_foia_request(
+    req_id: int,
+    body: FoiaRequestPatch,
+    user: dict = Depends(require_permission("records.manage")),
+):
+    return edit_foia_request(req_id, body, user)
 
 
 @router.delete("/requests/{req_id}")
@@ -747,12 +752,8 @@ def list_records(
     return {"items": items, "expiring_count": expiring_count}
 
 
-@router.post("", status_code=201)
-def create_record(
-    body: RecordCreateIn,
-    request: Request,
-    user: dict = Depends(require_permission("records.manage")),
-):
+def add_record(body: RecordCreateIn, user: dict, *, request: Request | None = None) -> dict:
+    """Add a repository record, and tell subscribers if it is public."""
     require_not_demo_mode("Creating repository records")
     if not body.title.strip():
         raise HTTPException(status_code=400, detail="Title is required")
@@ -793,12 +794,17 @@ def create_record(
     return rec
 
 
-@router.patch("/{doc_id}")
-def update_record(
-    doc_id: int,
-    body: RecordPatchIn,
+@router.post("", status_code=201)
+def create_record(
+    body: RecordCreateIn,
+    request: Request,
     user: dict = Depends(require_permission("records.manage")),
 ):
+    return add_record(body, user, request=request)
+
+
+def edit_record(doc_id: int, body: RecordPatchIn, user: dict) -> dict:
+    """Change a repository record, and tell subscribers if it becomes public."""
     require_not_demo_mode("Updating repository records")
     if body.status is not None and body.status not in RECORD_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid status")
@@ -846,6 +852,15 @@ def update_record(
         if not was_public and rec.get("is_public"):
             notify_topic_subscribers("records", f"New Public Record: {rec['title']}", f"{rec['category']} — {rec['title']}", link_path="/#records", conn=conn)
     return rec
+
+
+@router.patch("/{doc_id}")
+def update_record(
+    doc_id: int,
+    body: RecordPatchIn,
+    user: dict = Depends(require_permission("records.manage")),
+):
+    return edit_record(doc_id, body, user)
 
 
 @router.delete("/{doc_id}")

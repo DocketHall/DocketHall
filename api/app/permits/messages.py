@@ -38,13 +38,8 @@ _MAX_MESSAGES_PER_PERMIT = env_settings.max_messages_per_permit
 
 
 # ------------------------------------------------------------------ messages
-@router.post("/{permit_id}/messages", status_code=201)
-def post_permit_message(
-    permit_id: int,
-    body: PermitMessageIn,
-    request: Request,
-    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
-):
+def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, request: Request | None = None) -> dict:
+    """Add a message or an internal note to a permit, and tell the other side."""
     text = body.body.strip()
     if not text:
         raise HTTPException(status_code=400, detail="Message text is required")
@@ -104,3 +99,13 @@ def post_permit_message(
                 conn=conn,
             )
     return updated
+
+
+@router.post("/{permit_id}/messages", status_code=201)
+def post_permit_message(
+    permit_id: int,
+    body: PermitMessageIn,
+    request: Request,
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    return add_permit_message(permit_id, body, user, request=request)

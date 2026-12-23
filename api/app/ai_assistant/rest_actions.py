@@ -13,10 +13,10 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""AI tools that run the same code as the matching REST route.
+"""AI tools that call the same functions as the screens' routes.
 
 Checks, notifications and history therefore cannot differ between the assistant and the app. Each
-function manages its own database connection, because some steps must happen after the commit.
+of them manages its own database connection, because some steps must happen after the commit.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from datetime import date
 import math
 from typing import Literal
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 from psycopg import sql
 from pydantic import ValidationError
 
@@ -37,7 +37,7 @@ from ..rows import Row, returned_row
 from ..permits.sold_permits import refuse_if_sold_by_spot
 from .tool_helpers import find_cms_record, format_blog_body
 from ..permits.status_changes import apply_permit_status_change, notify_permit_status_change
-from ..permits.fee_routes import add_fee_entry
+from ..permits.fee_routes import record_fee_entry
 from ..permits.models import (
     ComplianceProgramIn,
     ComplianceRecordInspectionIn,
@@ -55,47 +55,42 @@ from ..agendas.backlog import assign_backlog_item_to_agenda
 from ..agendas.council_submissions import (
     AcceptSubmissionIn,
     DeclineSubmissionIn,
-    accept_council_submission,
-    decline_council_submission,
+    accept_submission,
+    decline_submission,
 )
-from ..codification.routes import ChapterIn, SectionIn, SectionPatch, create_chapter, create_section, update_section
+from ..codification.routes import ChapterIn, SectionIn, SectionPatch, add_chapter, add_section, edit_section
 from ..records import (
     FOIA_STATUSES,
     FoiaRequestPatch,
     RecordCreateIn,
     RecordPatchIn,
-    create_record,
-    update_foia_request,
-    update_record,
+    add_record,
+    edit_foia_request,
+    edit_record,
 )
-from ..permits.routes import create_permit
-from ..permits.inspections import add_inspection, update_inspection
-from ..permits.messages import post_permit_message
+from ..permits.routes import apply_for_permit
+from ..permits.inspections import schedule_inspection, edit_inspection
+from ..permits.messages import add_permit_message
 from ..permits import INSPECTION_RESULTS
-from ..permits.contractor_routes import create_contractor, update_contractor
-from ..permits.parcels import create_or_update_parcel
-from ..permits.compliance import create_compliance_program, record_compliance_inspection
-from ..complaints.helpers import ComplaintCreateIn, ComplaintPatchIn
+from ..permits.contractor_routes import add_contractor, edit_contractor
+from ..permits.parcels import save_parcel
+from ..permits.compliance import add_compliance_program, save_compliance_inspection
+from ..complaints.helpers import ComplaintCreateIn, ComplaintPatchIn, create_complaint_row
 from ..complaints.public import (
     WorkOrderIn,
     WorkOrderPatch,
-    create_work_order_staff,
-    file_complaint,
-    update_work_order,
+    add_work_order,
+    edit_work_order,
 )
-from ..complaints.routes import update_complaint
-from ..notices import NoticeIn, NoticePatch, create_notice, update_notice
+from ..complaints.routes import edit_complaint
+from ..notices import NoticeIn, NoticePatch, add_notice, edit_notice
 from ..blog.helpers import PostIn, PostPatch, first_category_id
-from ..blog.routes import create_post, update_post
+from ..blog.routes import add_post, edit_post
 from ..money import parse_fee_cents
-from ..payments.bills import BillPatchIn, bill_ledger_route, update_bill
-from ..city_calendar.routes import ReservationPatch, update_reservation
+from ..payments.bills import BillPatchIn, bill_ledger_route, edit_bill
+from ..city_calendar.routes import ReservationPatch, edit_reservation
 
 _INSPECTION_RESULT_ALIASES = {"pass": "passed", "fail": "failed"}
-
-# The assistant has no HTTP request. The routes called here only pass theirs on to mail and
-# notification helpers, which accept None, but FastAPI needs the routes to declare a plain `Request`.
-_NO_REQUEST: Request = None  # type: ignore[assignment]
 
 
 def _text(args: dict, key: str, default: str = "") -> str:
@@ -193,7 +188,7 @@ def _add_permit_fee(args: dict, user: dict) -> tuple[dict, dict | None]:
     permit = _find_permit(pnum)
     if not permit:
         return {"ok": False, "error": f"Permit {pnum} not found"}, None
-    add_fee_entry(
+    record_fee_entry(
         permit["id"],
         FeeEntryIn(
             entry_type=etype,
@@ -201,7 +196,6 @@ def _add_permit_fee(args: dict, user: dict) -> tuple[dict, dict | None]:
             amount_dollars=amount,
             notes=str(args.get("notes") or ""),
         ),
-        _NO_REQUEST,
         user,
     )
     return (
@@ -242,8 +236,8 @@ def _decide_council_submission(args: dict, user: dict) -> tuple[dict, dict | Non
         return {"ok": False, "error": "Invalid decision. Must be 'accept' or 'decline'."}, None
     sub_id = int(args["submission_id"])
     if decision == "decline":
-        decline_council_submission(
-            sub_id, DeclineSubmissionIn(review_note=str(args.get("review_note") or "")), _NO_REQUEST, user
+        decline_submission(
+            sub_id, DeclineSubmissionIn(review_note=str(args.get("review_note") or "")), user
         )
         return (
             {"ok": True, "submission_id": sub_id, "status": "declined"},
@@ -251,7 +245,7 @@ def _decide_council_submission(args: dict, user: dict) -> tuple[dict, dict | Non
         )
     if args.get("agenda_id") is None:
         return {"ok": False, "error": "agenda_id is required to accept a submission"}, None
-    res = accept_council_submission(sub_id, AcceptSubmissionIn(agenda_id=int(args["agenda_id"])), _NO_REQUEST, user)
+    res = accept_submission(sub_id, AcceptSubmissionIn(agenda_id=int(args["agenda_id"])), user)
     return (
         {"ok": True, "submission_id": sub_id, **res},
         {
@@ -282,10 +276,9 @@ def _update_code_section(args: dict, user: dict) -> tuple[dict, dict | None]:
     if not fields:
         return {"ok": False, "error": "No fields provided to update"}, None
     changes_text = any(k in fields for k in ("title", "body", "ordinance_ref"))
-    row = update_section(
+    row = edit_section(
         int(section_id),
         SectionPatch(**fields, change_summary="Section updated via AI assistant" if changes_text else ""),
-        _NO_REQUEST,
         user,
     )
     return (
@@ -309,7 +302,7 @@ def _update_foia_request(args: dict, user: dict) -> tuple[dict, dict | None]:
         ).fetchone()
     if not found:
         return {"ok": False, "error": f"FOIA request {number} not found"}, None
-    row = update_foia_request(found["id"], FoiaRequestPatch(**fields), user)
+    row = edit_foia_request(found["id"], FoiaRequestPatch(**fields), user)
     return (
         {"ok": True, "request_id": row["id"], "request_number": row["request_number"], "status": row["status"]},
         {"summary": f"Updated FOIA {row['request_number']} ({row['status']})", "route": "/app/records-repo"},
@@ -348,7 +341,7 @@ def _create_permit(args: dict, user: dict) -> tuple[dict, dict | None]:
     ptype, puse = find_permit_choice(args)
     # The assistant cannot accept the application terms for anyone, so without them this is a draft.
     accepted = args.get("accepted_terms") is True
-    permit = create_permit(
+    permit = apply_for_permit(
         PermitCreateIn(
             permit_type_id=ptype["id"],
             permit_use_id=puse["id"],
@@ -360,7 +353,6 @@ def _create_permit(args: dict, user: dict) -> tuple[dict, dict | None]:
             accepted_terms=accepted,
             save_as_draft=not accepted,
         ),
-        _NO_REQUEST,
         user,
     )
     number = permit["permit_number"]
@@ -388,7 +380,7 @@ def _schedule_inspection(args: dict, user: dict) -> tuple[dict, dict | None]:
     if not permit:
         return {"ok": False, "error": f"Permit '{pnum}' not found"}, None
     itype, when = _text(args, "inspection_type", "Site Inspection"), _iso_date(args, "scheduled_date")
-    updated = add_inspection(
+    updated = schedule_inspection(
         permit["id"],
         InspectionIn(
             inspection_type=itype,
@@ -396,7 +388,6 @@ def _schedule_inspection(args: dict, user: dict) -> tuple[dict, dict | None]:
             inspector=_text(args, "inspector"),
             notes=_text(args, "notes"),
         ),
-        _NO_REQUEST,
         user,
     )
     inspection_id = max((i["id"] for i in updated.get("inspections") or []), default=None)
@@ -424,7 +415,7 @@ def _update_inspection(args: dict, user: dict) -> tuple[dict, dict | None]:
         ).fetchone()
     if not found:
         return {"ok": False, "error": f"Inspection #{insp_id} not found"}, None
-    update_inspection(found["permit_id"], insp_id, InspectionPatch.model_validate(fields), _NO_REQUEST, user)
+    edit_inspection(found["permit_id"], insp_id, InspectionPatch.model_validate(fields), user)
     result = fields.get("result", found["result"])
     return (
         {"ok": True, "inspection_id": insp_id, "inspection_type": found["inspection_type"], "result": result},
@@ -438,7 +429,7 @@ def _send_permit_message(args: dict, user: dict) -> tuple[dict, dict | None]:
     if not permit:
         return {"ok": False, "error": f"Permit {pnum} not found"}, None
     internal = bool(args.get("is_internal"))
-    post_permit_message(permit["id"], PermitMessageIn(body=_text(args, "body"), is_internal=internal), _NO_REQUEST, user)
+    add_permit_message(permit["id"], PermitMessageIn(body=_text(args, "body"), is_internal=internal), user)
     return (
         {"ok": True, "permit_id": permit["id"], "permit_number": permit["permit_number"], "is_internal": internal},
         {"summary": f"Posted {'internal note' if internal else 'message'} on permit {permit['permit_number']}", "route": "/app/permits-review"},
@@ -450,7 +441,7 @@ def _create_parcel(args: dict, user: dict) -> tuple[dict, dict | None]:
     with pool.connection() as conn:
         if conn.execute("SELECT 1 FROM permit_parcels WHERE parcel_id = %s", (parcel_id,)).fetchone():
             return {"ok": False, "error": f"Parcel {parcel_id} already exists. Change it in the parcel registry instead."}, None
-    row = create_or_update_parcel(
+    row = save_parcel(
         ParcelIn(
             parcel_id=parcel_id,
             address=address,
@@ -467,7 +458,7 @@ def _create_parcel(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _add_contractor_license(args: dict, user: dict) -> tuple[dict, dict | None]:
-    row = create_contractor(
+    row = add_contractor(
         ContractorIn(
             license_number=_text(args, "license_number"),
             business_name=_text(args, "business_name"),
@@ -492,7 +483,7 @@ def _update_contractor_license(args: dict, user: dict) -> tuple[dict, dict | Non
     contractor_id = args.get("contractor_id")
     if contractor_id is None:
         contractor_id = _id_by_number("contractor_licenses", "license_number", _text(args, "license_number"), "Contractor license")
-    row = update_contractor(int(contractor_id), ContractorPatch(**fields), user)
+    row = edit_contractor(int(contractor_id), ContractorPatch(**fields), user)
     return (
         {"ok": True, "contractor_id": row["id"], "business_name": row["business_name"], "license_number": row["license_number"], "status": row["status"]},
         {"summary": f"Updated contractor {row['business_name']} ({row['status']})", "route": "/app/contractors"},
@@ -500,7 +491,7 @@ def _update_contractor_license(args: dict, user: dict) -> tuple[dict, dict | Non
 
 
 def _create_compliance_program(args: dict, user: dict) -> tuple[dict, dict | None]:
-    row = create_compliance_program(
+    row = add_compliance_program(
         ComplianceProgramIn(
             program_type=_text(args, "program_type"),
             property_address=_text(args, "property_address"),
@@ -520,7 +511,7 @@ def _create_compliance_program(args: dict, user: dict) -> tuple[dict, dict | Non
 def _record_compliance_inspection(args: dict, user: dict) -> tuple[dict, dict | None]:
     result = _text(args, "result").lower()
     result = _INSPECTION_RESULT_ALIASES.get(result, result)
-    row = record_compliance_inspection(
+    row = save_compliance_inspection(
         int(args["program_id"]),
         ComplianceRecordInspectionIn(result=result, inspector=_text(args, "inspector"), notes=_text(args, "notes")),
         user,
@@ -534,17 +525,18 @@ def _record_compliance_inspection(args: dict, user: dict) -> tuple[dict, dict | 
 def _create_complaint(args: dict, user: dict) -> tuple[dict, dict | None]:
     name, address = _text(args, "complainant_name"), _text(args, "property_address")
     anonymous = args.get("is_anonymous")
-    row = file_complaint(
+    is_staff = has_permission(user, "complaints.manage")
+    row = create_complaint_row(
         ComplaintCreateIn(
-            intake_channel="oral" if has_permission(user, "complaints.manage") else "written",
+            intake_channel="oral" if is_staff else "written",
             is_anonymous=(not name) if anonymous is None else bool(anonymous),
             complainant_name=name,
             subject_property_address=address,
             ordinance_section=_text(args, "ordinance_section"),
             conduct_description=_text(args, "description"),
         ),
-        _NO_REQUEST,
         user,
+        allow_staff_channel=is_staff,
     )
     return (
         {"ok": True, "complaint_id": row["id"], "complaint_number": row["complaint_number"], "property_address": address},
@@ -559,7 +551,7 @@ def _update_complaint(args: dict, user: dict) -> tuple[dict, dict | None]:
     if "status" in fields:
         fields["status"] = fields["status"].lower()
     complaint_id = _id_by_number("complaints", "complaint_number", _text(args, "complaint_number"), "Complaint")
-    row = update_complaint(complaint_id, ComplaintPatchIn.model_validate(fields), _NO_REQUEST, user)
+    row = edit_complaint(complaint_id, ComplaintPatchIn.model_validate(fields), user)
     return (
         {"ok": True, "complaint_id": complaint_id, "complaint_number": row["complaint_number"], "status": row["status"]},
         {"summary": f"Updated complaint {row['complaint_number']} ({row['status']})", "route": "/app/complaints-manage"},
@@ -567,7 +559,7 @@ def _update_complaint(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _create_work_order(args: dict, user: dict) -> tuple[dict, dict | None]:
-    row = create_work_order_staff(
+    row = add_work_order(
         WorkOrderIn(
             category=_text(args, "category", "Pothole / Street"),
             location=_text(args, "location"),
@@ -594,7 +586,7 @@ def _update_work_order(args: dict, user: dict) -> tuple[dict, dict | None]:
     if not fields:
         return {"ok": False, "error": "No fields provided to update"}, None
     wo_id = _id_by_number("public_works_orders", "work_order_number", _text(args, "work_order_number"), "Work order")
-    row = update_work_order(wo_id, WorkOrderPatch.model_validate(fields), user)
+    row = edit_work_order(wo_id, WorkOrderPatch.model_validate(fields), user)
     return (
         {"ok": True, "work_order_id": row["id"], "work_order_number": row["work_order_number"], "status": row["status"]},
         {"summary": f"Updated work order {row['work_order_number']} ({row['status']})", "route": "/app/complaints-manage"},
@@ -602,7 +594,7 @@ def _update_work_order(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 
 def _create_public_record(args: dict, user: dict) -> tuple[dict, dict | None]:
-    row = create_record(
+    row = add_record(
         RecordCreateIn(
             title=_text(args, "title"),
             category=_text(args, "category", "Policy"),
@@ -610,7 +602,6 @@ def _create_public_record(args: dict, user: dict) -> tuple[dict, dict | None]:
             notes=_text(args, "notes"),
             is_public=bool(args.get("is_public")),
         ),
-        _NO_REQUEST,
         user,
     )
     return (
@@ -625,7 +616,7 @@ def _update_public_record(args: dict, user: dict) -> tuple[dict, dict | None]:
         fields["is_public"] = bool(args["is_public"])
     if not fields:
         return {"ok": False, "error": "No fields provided to update"}, None
-    row = update_record(int(args["doc_id"]), RecordPatchIn(**fields), user)
+    row = edit_record(int(args["doc_id"]), RecordPatchIn(**fields), user)
     return (
         {"ok": True, "doc_id": row["id"], "doc_number": row["doc_number"], "title": row["title"], "is_public": row["is_public"]},
         {"summary": f"Updated record {row['doc_number']} ('{row['title']}')", "route": "/app/records-repo"},
@@ -635,7 +626,7 @@ def _update_public_record(args: dict, user: dict) -> tuple[dict, dict | None]:
 def _create_code_chapter(args: dict, user: dict) -> tuple[dict, dict | None]:
     with pool.connection() as conn:
         next_sort = returned_row(conn.execute("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM code_chapters"))[0]
-    row = create_chapter(
+    row = add_chapter(
         ChapterIn(
             code_prefix=_text(args, "code_prefix"),
             title=_text(args, "title"),
@@ -659,7 +650,7 @@ def _create_code_section(args: dict, user: dict) -> tuple[dict, dict | None]:
         next_sort = returned_row(conn.execute(
             "SELECT COALESCE(MAX(sort_order), 0) + 1 FROM code_sections WHERE chapter_id = %s", (chapter_id,)
         ))[0]
-    row = create_section(
+    row = add_section(
         SectionIn(
             chapter_id=chapter_id,
             section_number=_text(args, "section_number"),
@@ -670,7 +661,6 @@ def _create_code_section(args: dict, user: dict) -> tuple[dict, dict | None]:
             sort_order=next_sort,
             is_published=bool(args.get("is_published")),
         ),
-        _NO_REQUEST,
         user,
     )
     return (
@@ -688,7 +678,7 @@ def _notice_category(args: dict) -> Literal["news", "public_notice", "bid", "job
 def _create_notice(args: dict, user: dict) -> tuple[dict, dict | None]:
     title, summary = _text(args, "title"), _text(args, "summary")
     require_new_title("city_notices", title, "notice", "update_notice", has_slug=False)
-    row = create_notice(
+    row = add_notice(
         NoticeIn(
             title=title,
             category=_notice_category(args),
@@ -696,7 +686,6 @@ def _create_notice(args: dict, user: dict) -> tuple[dict, dict | None]:
             body=_text(args, "body", summary or title),
             is_published=bool(args.get("is_public")),
         ),
-        _NO_REQUEST,
         user,
     )
     return (
@@ -713,7 +702,7 @@ def _update_notice(args: dict, user: dict) -> tuple[dict, dict | None]:
     fields = _content_fields(args, summary_field="summary", flag="is_public")
     if _text(args, "category"):
         fields["category"] = _notice_category(args)
-    row = update_notice(notice_id, NoticePatch(**fields), _NO_REQUEST, user)
+    row = edit_notice(notice_id, NoticePatch(**fields), user)
     return (
         {"ok": True, "notice_id": row["id"], "title": row["title"], "is_published": row["is_published"]},
         {"summary": f"Updated notice '{row['title']}' ({_state(row['is_published'])})", "route": "/app/notices-manage"},
@@ -739,7 +728,7 @@ def _create_blog_post(args: dict, user: dict) -> tuple[dict, dict | None]:
     require_new_title("blog_posts", title, "blog post", "update_blog_post", has_slug=True)
     with pool.connection() as conn:
         category_id = first_category_id(conn)
-    row = create_post(
+    row = add_post(
         PostIn(
             category_id=category_id,
             title=title,
@@ -747,7 +736,6 @@ def _create_blog_post(args: dict, user: dict) -> tuple[dict, dict | None]:
             body=format_blog_body(_text(args, "body")),
             is_published=bool(args.get("is_published")),
         ),
-        _NO_REQUEST,
         user,
     )
     return (
@@ -764,7 +752,7 @@ def _update_blog_post(args: dict, user: dict) -> tuple[dict, dict | None]:
     fields = _content_fields(args, summary_field="lead_in", flag="is_published")
     if "body" in fields:
         fields["body"] = format_blog_body(fields["body"])
-    row = update_post(post_id, PostPatch(**fields), _NO_REQUEST, user)
+    row = edit_post(post_id, PostPatch(**fields), user)
     return (
         {"ok": True, "post_id": row["id"], "slug": row["slug"], "title": row["title"], "is_published": row["is_published"]},
         {"summary": f"Updated blog post '{row['title']}' ({_state(row['is_published'])})", "route": "/app/blog-manage"},
@@ -787,7 +775,7 @@ def _update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
         fields["due_date"] = _iso_date(args, "due_date")
     if not fields:
         return {"ok": False, "error": "No fields provided to update"}, None
-    update_bill(found["id"], BillPatchIn.model_validate(fields), user)
+    edit_bill(found["id"], BillPatchIn.model_validate(fields), user)
     return (
         {"ok": True, "bill_id": found["id"], "reference_number": ref},
         {"summary": f"Updated {ref}", "route": f"/app/{bill_ledger_route(found['bill_type'])}"},
@@ -796,13 +784,12 @@ def _update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
 
 def _decide_facility_reservation(args: dict, user: dict) -> tuple[dict, dict | None]:
     status = _text(args, "status").lower()
-    row = update_reservation(
+    row = edit_reservation(
         int(args["reservation_id"]),
         ReservationPatch.model_validate({
             "status": "declined" if status == "denied" else status,
             "staff_notes": _text(args, "staff_notes") or None,
         }),
-        _NO_REQUEST,
         user,
     )
     return (

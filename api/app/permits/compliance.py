@@ -128,8 +128,8 @@ def list_compliance_programs(
     return [_row_to_comp_program(r, today) for r in rows]
 
 
-@router.post("/compliance-programs", status_code=201)
-def create_compliance_program(body: ComplianceProgramIn, user: dict = Depends(require_permission("permits.manage"))):
+def add_compliance_program(body: ComplianceProgramIn, user: dict) -> dict:
+    """Add a property to a recurring inspection program."""
     addr = body.property_address.strip()
     if not addr:
         raise HTTPException(status_code=400, detail="Property address is required")
@@ -171,6 +171,11 @@ def create_compliance_program(body: ComplianceProgramIn, user: dict = Depends(re
         ))
     record_audit(user["username"], "permits.compliance_create", "recurring_compliance_programs", str(row["id"]), f"{body.program_type}: {addr}")
     return _row_to_comp_program(row, city_today())
+
+
+@router.post("/compliance-programs", status_code=201)
+def create_compliance_program(body: ComplianceProgramIn, user: dict = Depends(require_permission("permits.manage"))):
+    return add_compliance_program(body, user)
 
 
 @router.patch("/compliance-programs/{prog_id}")
@@ -236,12 +241,8 @@ def update_compliance_program(
     return _row_to_comp_program(row, city_today())
 
 
-@router.post("/compliance-programs/{prog_id}/record-inspection")
-def record_compliance_inspection(
-    prog_id: int,
-    body: ComplianceRecordInspectionIn,
-    user: dict = Depends(require_permission("permits.manage")),
-):
+def save_compliance_inspection(prog_id: int, body: ComplianceRecordInspectionIn, user: dict) -> dict:
+    """Record an inspection result and set the next date."""
     res = body.result.strip().lower()
     if res not in ("passed", "failed", "conditional"):
         raise HTTPException(status_code=400, detail="Result must be passed, failed, or conditional")
@@ -268,6 +269,15 @@ def record_compliance_inspection(
         ).fetchone()
     record_audit(user["username"], "permits.compliance_inspect", "recurring_compliance_programs", str(prog_id), f"Program #{prog_id} -> {res}")
     return _row_to_comp_program(row, city_today())
+
+
+@router.post("/compliance-programs/{prog_id}/record-inspection")
+def record_compliance_inspection(
+    prog_id: int,
+    body: ComplianceRecordInspectionIn,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    return save_compliance_inspection(prog_id, body, user)
 
 
 def qr_verification_html(label: str, verify_url: str) -> str:

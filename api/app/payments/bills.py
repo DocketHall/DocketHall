@@ -564,12 +564,8 @@ def validate_bill_amount(raw: str, *, field_name: str, allow_zero: bool = False)
     return f"${cents / 100:.2f}"
 
 
-@router.patch("/bills/{bill_id}", response_model=BillOut, response_model_exclude_unset=True)
-def update_bill(  # noqa: C901, PLR0912, PLR0915
-    bill_id: int,
-    body: BillPatchIn,
-    user: dict = Depends(require_billing_staff),
-):
+def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:  # noqa: C901, PLR0912, PLR0915
+    """Change a bill. A changed payment is also kept in its transactions, and utility balances follow."""
     clean_due_amt = validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False) if body.amount_due is not None else None
     clean_paid_amt = validate_bill_amount(body.amount_paid, field_name="amount_paid", allow_zero=True) if body.amount_paid is not None else None
     if body.due_date is not None:
@@ -669,6 +665,15 @@ def update_bill(  # noqa: C901, PLR0912, PLR0915
             sync_utility_account_balance(conn, acct)
     record_audit(user["username"], "bill.updated", "municipal_bills", bill_id, f"Updated bill {row['reference_number']}")
     return row_to_bill(row, include_private=True)
+
+
+@router.patch("/bills/{bill_id}", response_model=BillOut, response_model_exclude_unset=True)
+def update_bill(
+    bill_id: int,
+    body: BillPatchIn,
+    user: dict = Depends(require_billing_staff),
+):
+    return edit_bill(bill_id, body, user)
 
 
 @router.delete("/bills/{bill_id}", response_model=DeletedOut, response_model_exclude_unset=True)
