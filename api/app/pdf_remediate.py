@@ -24,7 +24,7 @@ import os
 import re
 import threading
 import time
-from typing import Any
+from typing import Any, NamedTuple
 import uuid
 
 import pymupdf as fitz
@@ -809,185 +809,246 @@ _MAX_AUDIT_SECONDS = 45  # the page asks for the rest in its next request
 _RESIDENT_FACING_TYPES = frozenset({"notice", "agenda_packet", "codification", "record"})
 
 
-@router.get("/audit")
-def audit_stored_pdfs(  # noqa: C901, PLR0912, PLR0915
-    module: str = Query("all", max_length=64),
-    status: str = Query("all", pattern="^(all|non_compliant|needs_attention|needs_review)$"),
-    triage: str = Query("all", pattern="^(all|active|archive_candidate|archived_exempt|companion_approved|stale_companion)$"),
-    limit: int = Query(50, ge=1, le=50),
-    offset: int = Query(0, ge=0),
-    _: dict = Depends(require_permission("settings.manage")),
-):
-    """Scan stored PDFs across modules and return WCAG 2.1 AA / PDF/UA compliance scores."""
-    from .pdf_check import (
-        _PDF_CHECK_SEMAPHORE,
-        _TENANT_CHECK_LIMITER,
-        NEEDS_REVIEW,
-        check_office_compliance,
-        check_pdf_compliance,
+_OLD_OFFICE_EXTENSIONS = (".doc", ".xls", ".ppt")
+_OFFICE_EXTENSIONS = (".docx", ".xlsx", ".pptx")
+
+
+class _AuditContext(NamedTuple):
+    """What the database says about the documents one audit request will scan."""
+
+    targets: list[dict[str, Any]]
+    total_available: int
+    triage_map: dict[tuple[str, int], tuple[str, str]]
+    companion_map: dict[tuple[str, int], tuple[str, str, str | None]]
+    review_map: dict[tuple[str, int], tuple[str, str, str]]
+    original_keys: set[tuple[str, int]]
+    finalized_keys: set[tuple[str, int]]
+    open_requests: int
+    warnings: list
+
+
+def _target_matches_triage(
+    target: dict[str, Any],
+    triage: str,
+    triage_map: dict[tuple[str, int], tuple[str, str]],
+    companion_map: dict[tuple[str, int], tuple[str, str, str | None]],
+) -> bool:
+    k = (str(target["source_type"]), int(target["source_id"]))
+    tr_st = triage_map.get(k, ("active", ""))[0]
+    cp_st = companion_map.get(k, ("", "", None))[0]
+    if triage == "active":
+        return tr_st == "active"
+    if triage == "archive_candidate":
+        return tr_st == "archive_candidate"
+    if triage == "archived_exempt":
+        return tr_st == "archived_exempt"
+    if triage == "companion_approved":
+        return cp_st == "approved"
+    if triage == "stale_companion":
+        return cp_st == "stale"
+    return True
+
+
+def _finalized_target_keys(conn, targets: list[dict[str, Any]]) -> set[tuple[str, int]]:
+    from .agendas.helpers import _is_council_finalized
+
+    finalized_keys: set[tuple[str, int]] = set()
+    for t in targets:
+        st = str(t["source_type"])
+        sid = int(t["source_id"])
+        if st in ("agenda_packet", "agenda_minutes"):
+            if _is_council_finalized(conn, sid):
+                finalized_keys.add((st, sid))
+        elif st == "agenda_document":
+            ag_row = conn.execute(
+                "SELECT i.agenda_id FROM agenda_documents d "
+                "JOIN agenda_items i ON i.id = d.agenda_item_id WHERE d.id = %s",
+                (sid,),
+            ).fetchone()
+            if ag_row and ag_row[0] is not None and _is_council_finalized(conn, int(ag_row[0])):
+                finalized_keys.add((st, sid))
+    return finalized_keys
+
+
+def _load_audit_context(conn, *, module: str, status: str, triage: str, limit: int, offset: int) -> _AuditContext:
+    triage_map: dict[tuple[str, int], tuple[str, str]] = {}
+    companion_map: dict[tuple[str, int], tuple[str, str, str | None]] = {}
+    all_targets = _collect_audit_targets(conn, module_filter=module, limit=None)
+    for r in conn.execute("SELECT source_type, source_id, triage_status, exempt_reason FROM pdf_triage_status").fetchall():
+        triage_map[(str(r[0]), int(r[1]))] = (str(r[2]), str(r[3] or ""))
+    for r in conn.execute("SELECT source_type, source_id, status, reviewed_by, reviewed_at FROM accessible_html_companions").fetchall():
+        companion_map[(str(r[0]), int(r[1]))] = (str(r[2]), str(r[3] or ""), r[4].isoformat() if r[4] else None)
+    req_row = conn.execute(
+        "SELECT COUNT(*) FROM pdf_remediation_requests WHERE status IN ('open', 'in_progress')"
+    ).fetchone()
+    open_requests = int(req_row[0]) if req_row else 0
+    review_map = {
+        (str(r[0]), int(r[1])): (str(r[2]), str(r[3]), r[4].isoformat())
+        for r in conn.execute(
+            "SELECT source_type, source_id, source_sha256, reviewed_by, reviewed_at FROM pdf_human_reviews"
+        ).fetchall()
+    }
+    from .pdf_companions import setup_warnings
+
+    original_keys = {
+        (str(r[0]), int(r[1]))
+        for r in conn.execute("SELECT source_type, source_id FROM pdf_original_versions").fetchall()
+    }
+
+    warnings = setup_warnings(conn)
+
+    filtered_targets = (
+        [t for t in all_targets if _target_matches_triage(t, triage, triage_map, companion_map)]
+        if triage != "all" else all_targets
+    )
+    # offset counts documents scanned, so a status filter can page past the per-request byte limit
+    targets = filtered_targets[offset : offset + limit] if status == "all" else filtered_targets[offset:]
+    return _AuditContext(
+        targets=targets,
+        total_available=len(filtered_targets),
+        triage_map=triage_map,
+        companion_map=companion_map,
+        review_map=review_map,
+        original_keys=original_keys,
+        finalized_keys=_finalized_target_keys(conn, targets),
+        open_requests=open_requests,
+        warnings=warnings,
     )
 
-    tenant_slug = get_current_tenant_slug() or "default"
-    if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
-        raise HTTPException(status_code=503, detail="PDF compliance checker is busy for this organization. Please retry shortly.")
+
+def _failed_read_report(filename: str, detail: str) -> dict[str, Any]:
+    return {
+        "filename": filename,
+        "page_count": 0,
+        "compliant": False,
+        "summary": "Non-Compliant",
+        "score": 0,
+        "checks": [{"id": "read", "label": "PDF Read", "status": "fail", "detail": detail}],
+    }
+
+
+def _check_audit_target(bucket, target: dict[str, Any]) -> tuple[dict[str, Any], int, str]:
+    """Read and check one stored document: its report, the bytes read, and its digest ("" if not checked)."""
+    from .pdf_check import check_office_compliance, check_pdf_compliance
+
+    size = 0
     try:
-        if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
-            raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
-        try:
-            triage_map: dict[tuple[str, int], tuple[str, str]] = {}
-            companion_map: dict[tuple[str, int], tuple[str, str, str | None]] = {}
-            finalized_keys: set[tuple[str, int]] = set()
-            open_requests = 0
-            with pool.connection() as conn:
-                from .agendas.helpers import _is_council_finalized
+        raw = _read_bounded_storage_pdf(bucket, target["object_key"])
+        size = len(raw)
+        ext = os.path.splitext(target["filename"].lower())[1]
+        if ext in _OLD_OFFICE_EXTENSIONS:
+            rep = _unchecked_report(target["filename"], f"Old {ext} files cannot be checked. Republish as a web page or a current format.")
+        elif ext in _OFFICE_EXTENSIONS:
+            rep = check_office_compliance(raw, target["filename"])
+        else:
+            # Agenda labels are composed by the app, so only record-style titles are compared
+            expected = "" if target["source_type"].startswith("agenda") else target["title"]
+            rep = check_pdf_compliance(raw, filename=target["filename"], expected_title=expected)
+        return rep, size, hashlib.sha256(raw).hexdigest()
+    except HTTPException as exc:
+        return _failed_read_report(target["filename"], str(exc.detail)), size, ""
+    except Exception:
+        logger.warning("Failed reading or checking stored PDF %s", target["object_key"], exc_info=True)
+        return _failed_read_report(target["filename"], "Could not read or parse PDF"), size, ""
 
-                all_targets = _collect_audit_targets(conn, module_filter=module, limit=None)
-                for r in conn.execute("SELECT source_type, source_id, triage_status, exempt_reason FROM pdf_triage_status").fetchall():
-                    triage_map[(str(r[0]), int(r[1]))] = (str(r[2]), str(r[3] or ""))
-                for r in conn.execute("SELECT source_type, source_id, status, reviewed_by, reviewed_at FROM accessible_html_companions").fetchall():
-                    companion_map[(str(r[0]), int(r[1]))] = (str(r[2]), str(r[3] or ""), r[4].isoformat() if r[4] else None)
-                req_row = conn.execute(
-                    "SELECT COUNT(*) FROM pdf_remediation_requests WHERE status IN ('open', 'in_progress')"
-                ).fetchone()
-                open_requests = int(req_row[0]) if req_row else 0
-                review_map = {
-                    (str(r[0]), int(r[1])): (str(r[2]), str(r[3]), r[4].isoformat())
-                    for r in conn.execute(
-                        "SELECT source_type, source_id, source_sha256, reviewed_by, reviewed_at FROM pdf_human_reviews"
-                    ).fetchall()
-                }
-                from .pdf_companions import setup_warnings
 
-                original_keys = {
-                    (str(r[0]), int(r[1]))
-                    for r in conn.execute("SELECT source_type, source_id FROM pdf_original_versions").fetchall()
-                }
+def _audit_item(target: dict[str, Any], rep: dict[str, Any], digest: str, ctx: _AuditContext) -> dict[str, Any]:
+    """One row of the audit list: the report plus what is known about the document."""
+    from .pdf_check import NEEDS_REVIEW
 
-                warnings = setup_warnings(conn)
+    key = (str(target["source_type"]), int(target["source_id"]))
+    tr_status, tr_reason = ctx.triage_map.get(key, ("active", ""))
+    comp_status, comp_by, comp_at = ctx.companion_map.get(key, ("", "", None))
+    is_resident_facing = str(target["source_type"]) in _RESIDENT_FACING_TYPES
+    score_val = int(rep.get("score") or 0)
+    priority_score = (
+        (0 if tr_status == "archived_exempt" else 40)
+        + (20 if is_resident_facing else 0)
+        + (25 if comp_status == "stale" else (15 if comp_status != "approved" and rep.get("summary") != NEEDS_REVIEW else 0))
+        + max(0, 100 - score_val)
+    )
+    return {
+        **target,
+        **rep,
+        "triage_status": tr_status,
+        "exempt_reason": tr_reason,
+        "archived_label": "Archived reference document" if tr_status == "archived_exempt" else "",
+        "companion_status": comp_status or None,
+        "companion_reviewed_by": comp_by,
+        "companion_reviewed_at": comp_at,
+        "is_finalized": key in ctx.finalized_keys,
+        "priority_score": priority_score,
+        "is_pdf": not target["filename"].lower().endswith(_OFFICE_EXTENSIONS + _OLD_OFFICE_EXTENSIONS),
+        "human_review": (
+            {"reviewed_by": review[1], "reviewed_at": review[2]}
+            if (review := ctx.review_map.get(key)) and review[0] == digest else None
+        ),
+        "has_original": key in ctx.original_keys,
+    }
 
-                def _matches_triage(t_row: dict[str, Any]) -> bool:
-                    k = (str(t_row["source_type"]), int(t_row["source_id"]))
-                    tr_st = triage_map.get(k, ("active", ""))[0]
-                    cp_st = companion_map.get(k, ("", "", None))[0]
-                    if triage == "active":
-                        return tr_st == "active"
-                    if triage == "archive_candidate":
-                        return tr_st == "archive_candidate"
-                    if triage == "archived_exempt":
-                        return tr_st == "archived_exempt"
-                    if triage == "companion_approved":
-                        return cp_st == "approved"
-                    if triage == "stale_companion":
-                        return cp_st == "stale"
-                    return True
 
-                filtered_targets = [t for t in all_targets if _matches_triage(t)] if triage != "all" else all_targets
-                total_available = len(filtered_targets)
-                # offset counts documents scanned, so a status filter can page past the per-request byte limit
-                targets = filtered_targets[offset : offset + limit] if status == "all" else filtered_targets[offset:]
-                for t in targets:
-                    st = str(t["source_type"])
-                    sid = int(t["source_id"])
-                    if st in ("agenda_packet", "agenda_minutes"):
-                        if _is_council_finalized(conn, sid):
-                            finalized_keys.add((st, sid))
-                    elif st == "agenda_document":
-                        ag_row = conn.execute(
-                            "SELECT i.agenda_id FROM agenda_documents d "
-                            "JOIN agenda_items i ON i.id = d.agenda_item_id WHERE d.id = %s",
-                            (sid,),
-                        ).fetchone()
-                        if ag_row and ag_row[0] is not None and _is_council_finalized(conn, int(ag_row[0])):
-                            finalized_keys.add((st, sid))
+def _scan_audit_targets(ctx: _AuditContext, status: str, limit: int) -> tuple[list[dict[str, Any]], int, bool]:
+    """Check documents until the page is full or a byte or time limit is reached.
 
-            bucket = _bucket()
-            items: list[dict[str, Any]] = []
-            bytes_read = 0
-            scanned_count = 0
-            truncated = False
-            status_map = {
-                "needs_review": NEEDS_REVIEW,
-                "needs_attention": "Needs Attention",
-                "non_compliant": "Non-Compliant",
-            }
-            want_summary = status_map.get(status)
-            deadline = time.monotonic() + _MAX_AUDIT_SECONDS
-            for t in targets:
-                if bytes_read >= _MAX_AUDIT_TOTAL_BYTES or time.monotonic() > deadline:
-                    truncated = True
-                    break
-                if len(items) >= limit:
-                    break
-                scanned_count += 1
-                digest = ""
-                try:
-                    raw = _read_bounded_storage_pdf(bucket, t["object_key"])
-                    bytes_read += len(raw)
-                    ext = os.path.splitext(t["filename"].lower())[1]
-                    if ext in (".doc", ".xls", ".ppt"):
-                        rep = _unchecked_report(t["filename"], f"Old {ext} files cannot be checked. Republish as a web page or a current format.")
-                    elif ext in (".docx", ".xlsx", ".pptx"):
-                        rep = check_office_compliance(raw, t["filename"])
-                    else:
-                        # Agenda labels are composed by the app, so only record-style titles are compared
-                        expected = "" if t["source_type"].startswith("agenda") else t["title"]
-                        rep = check_pdf_compliance(raw, filename=t["filename"], expected_title=expected)
-                    digest = hashlib.sha256(raw).hexdigest()
-                except HTTPException as exc:
-                    rep = {
-                        "filename": t["filename"],
-                        "page_count": 0,
-                        "compliant": False,
-                        "summary": "Non-Compliant",
-                        "score": 0,
-                        "checks": [{"id": "read", "label": "PDF Read", "status": "fail", "detail": str(exc.detail)}],
-                    }
-                except Exception:
-                    logger.warning("Failed reading or checking stored PDF %s", t["object_key"], exc_info=True)
-                    rep = {
-                        "filename": t["filename"],
-                        "page_count": 0,
-                        "compliant": False,
-                        "summary": "Non-Compliant",
-                        "score": 0,
-                        "checks": [{"id": "read", "label": "PDF Read", "status": "fail", "detail": "Could not read or parse PDF"}],
-                    }
-                if want_summary is not None and rep.get("summary") != want_summary:
-                    continue
-                key = (str(t["source_type"]), int(t["source_id"]))
-                tr_status, tr_reason = triage_map.get(key, ("active", ""))
-                comp_status, comp_by, comp_at = companion_map.get(key, ("", "", None))
-                is_resident_facing = str(t["source_type"]) in _RESIDENT_FACING_TYPES
-                score_val = int(rep.get("score") or 0)
-                priority_score = (
-                    (0 if tr_status == "archived_exempt" else 40)
-                    + (20 if is_resident_facing else 0)
-                    + (25 if comp_status == "stale" else (15 if comp_status != "approved" and rep.get("summary") != NEEDS_REVIEW else 0))
-                    + max(0, 100 - score_val)
-                )
-                items.append({
-                    **t,
-                    **rep,
-                    "triage_status": tr_status,
-                    "exempt_reason": tr_reason,
-                    "archived_label": "Archived reference document" if tr_status == "archived_exempt" else "",
-                    "companion_status": comp_status or None,
-                    "companion_reviewed_by": comp_by,
-                    "companion_reviewed_at": comp_at,
-                    "is_finalized": key in finalized_keys,
-                    "priority_score": priority_score,
-                    "is_pdf": not t["filename"].lower().endswith((".docx", ".xlsx", ".pptx", ".doc", ".xls", ".ppt")),
-                    "human_review": (
-                        {"reviewed_by": review[1], "reviewed_at": review[2]}
-                        if (review := review_map.get(key)) and review[0] == digest else None
-                    ),
-                    "has_original": key in original_keys,
-                })
-        finally:
-            _PDF_CHECK_SEMAPHORE.release()
-    finally:
-        _TENANT_CHECK_LIMITER.release(tenant_slug)
+    Returns the matching rows, how many documents were scanned, and whether a limit cut the scan short.
+    """
+    from .pdf_check import NEEDS_REVIEW
 
+    bucket = _bucket()
+    items: list[dict[str, Any]] = []
+    bytes_read = 0
+    scanned_count = 0
+    truncated = False
+    status_map = {
+        "needs_review": NEEDS_REVIEW,
+        "needs_attention": "Needs Attention",
+        "non_compliant": "Non-Compliant",
+    }
+    want_summary = status_map.get(status)
+    deadline = time.monotonic() + _MAX_AUDIT_SECONDS
+    for t in ctx.targets:
+        if bytes_read >= _MAX_AUDIT_TOTAL_BYTES or time.monotonic() > deadline:
+            truncated = True
+            break
+        if len(items) >= limit:
+            break
+        scanned_count += 1
+        rep, size, digest = _check_audit_target(bucket, t)
+        bytes_read += size
+        if want_summary is not None and rep.get("summary") != want_summary:
+            continue
+        items.append(_audit_item(t, rep, digest, ctx))
+    return items, scanned_count, truncated
+
+
+def _filter_audit_items(items: list[dict[str, Any]], status: str, triage: str) -> list[dict[str, Any]]:
+    from .pdf_check import NEEDS_REVIEW
+
+    wanted_summary = {"needs_review": NEEDS_REVIEW, "needs_attention": "Needs Attention", "non_compliant": "Non-Compliant"}
+    if status in wanted_summary:
+        items = [it for it in items if it["summary"] == wanted_summary[status]]
+    if triage in ("active", "archive_candidate", "archived_exempt"):
+        items = [it for it in items if it["triage_status"] == triage]
+    elif triage == "companion_approved":
+        items = [it for it in items if it["companion_status"] == "approved"]
+    elif triage == "stale_companion":
+        items = [it for it in items if it["companion_status"] == "stale"]
+    return items
+
+
+def _audit_report(
+    items: list[dict[str, Any]],
+    ctx: _AuditContext,
+    *,
+    status: str,
+    triage: str,
+    offset: int,
+    scanned_count: int,
+    truncated: bool,
+) -> dict[str, Any]:
+    from .pdf_check import NEEDS_REVIEW
+
+    # These counts cover everything scanned, before the status and triage filters.
     total = len(items)
     review_cnt = sum(1 for it in items if it["summary"] == NEEDS_REVIEW)
     warn_cnt = sum(1 for it in items if it["summary"] == "Needs Attention")
@@ -1003,32 +1064,15 @@ def audit_stored_pdfs(  # noqa: C901, PLR0912, PLR0915
     archived_exempt = sum(1 for it in items if it["triage_status"] == "archived_exempt")
     avg_score = int(round(sum(it["score"] for it in items) / total)) if total else 100
 
-    if status == "needs_review":
-        items = [it for it in items if it["summary"] == NEEDS_REVIEW]
-    elif status == "needs_attention":
-        items = [it for it in items if it["summary"] == "Needs Attention"]
-    elif status == "non_compliant":
-        items = [it for it in items if it["summary"] == "Non-Compliant"]
-
-    if triage == "active":
-        items = [it for it in items if it["triage_status"] == "active"]
-    elif triage == "archive_candidate":
-        items = [it for it in items if it["triage_status"] == "archive_candidate"]
-    elif triage == "archived_exempt":
-        items = [it for it in items if it["triage_status"] == "archived_exempt"]
-    elif triage == "companion_approved":
-        items = [it for it in items if it["companion_status"] == "approved"]
-    elif triage == "stale_companion":
-        items = [it for it in items if it["companion_status"] == "stale"]
-
+    items = _filter_audit_items(items, status, triage)
     items.sort(key=lambda it: (-int(it.get("priority_score") or 0), it["score"], it["title"]))
-    next_offset_val = (offset + scanned_count) if (offset + scanned_count) < total_available else None
+    next_offset_val = (offset + scanned_count) if (offset + scanned_count) < ctx.total_available else None
     has_more = next_offset_val is not None
     return {
         "summary": {
             "total": total,
             "scanned": scanned_count,
-            "total_available": total_available,
+            "total_available": ctx.total_available,
             "next_offset": next_offset_val,
             "has_more": has_more,
             "needs_review": review_cnt,
@@ -1041,11 +1085,43 @@ def audit_stored_pdfs(  # noqa: C901, PLR0912, PLR0915
             "companions_approved": companions_approved,
             "companions_stale": companions_stale,
             "archived_exempt": archived_exempt,
-            "open_requests": open_requests,
+            "open_requests": ctx.open_requests,
         },
         "items": items,
-        "warnings": warnings,
+        "warnings": ctx.warnings,
     }
+
+
+@router.get("/audit")
+def audit_stored_pdfs(
+    module: str = Query("all", max_length=64),
+    status: str = Query("all", pattern="^(all|non_compliant|needs_attention|needs_review)$"),
+    triage: str = Query("all", pattern="^(all|active|archive_candidate|archived_exempt|companion_approved|stale_companion)$"),
+    limit: int = Query(50, ge=1, le=50),
+    offset: int = Query(0, ge=0),
+    _: dict = Depends(require_permission("settings.manage")),
+):
+    """Scan stored PDFs across modules and return WCAG 2.1 AA / PDF/UA compliance scores."""
+    from .pdf_check import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER
+
+    tenant_slug = get_current_tenant_slug() or "default"
+    if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
+        raise HTTPException(status_code=503, detail="PDF compliance checker is busy for this organization. Please retry shortly.")
+    try:
+        if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
+            raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
+        try:
+            with pool.connection() as conn:
+                ctx = _load_audit_context(conn, module=module, status=status, triage=triage, limit=limit, offset=offset)
+            items, scanned_count, truncated = _scan_audit_targets(ctx, status, limit)
+        finally:
+            _PDF_CHECK_SEMAPHORE.release()
+    finally:
+        _TENANT_CHECK_LIMITER.release(tenant_slug)
+
+    return _audit_report(
+        items, ctx, status=status, triage=triage, offset=offset, scanned_count=scanned_count, truncated=truncated
+    )
 
 
 def _unchecked_report(filename: str, detail: str) -> dict[str, Any]:

@@ -464,7 +464,280 @@ def _page_has_only_text(page) -> bool:
         return False
 
 
-def extract_pdf_document(  # noqa: C901, PLR0912, PLR0915
+class _Extraction:
+    """What has been read from one document so far."""
+
+    def __init__(self) -> None:
+        self.pages_text: list[str] = []
+        self.line_styles: dict[str, dict] = {}
+        self.toc: list[list] = []
+        self.warnings: list[str] = []
+        self.body_font_size = 11.0
+        self.used_ocr = False
+        self.ocr_pages: list[int] = []
+        self.ocr_reasons: set[str] = set()
+        self.unread_pages: list[int] = []
+        self.ocr_words: dict[int, list[dict]] = {}
+        self.low_confidence: list[int] = []
+
+    def note_unread(self, pages: list[int], reason: str) -> None:
+        if pages:
+            self.unread_pages.extend(pages)
+            label = "Page" if len(pages) == 1 else "Pages"
+            self.warnings.append(f"{label} {format_page_list(pages)} could not be read: {reason}")
+
+    def result(self) -> dict:
+        return {
+            "pages_text": self.pages_text,
+            "page_count": len(self.pages_text),
+            "toc": self.toc,
+            "line_styles": self.line_styles,
+            "body_font_size": self.body_font_size,
+            "used_ocr": self.used_ocr,
+            "ocr_pages": self.ocr_pages,
+            "ocr_reason": ", ".join(sorted(self.ocr_reasons)) if self.ocr_reasons else "",
+            "unread_pages": sorted(set(self.unread_pages)),
+            "warnings": self.warnings,
+            "ocr_words": self.ocr_words,
+            "low_confidence_pages": sorted(self.low_confidence),
+        }
+
+
+def _layout_line(ln: dict, font_sizes: Counter[float]) -> dict | None:
+    """One line's text and style, counting its size towards the body font."""
+    spans = ln.get("spans", [])
+    if not spans:
+        return None
+    ltext = "".join(sp.get("text", "") for sp in spans).strip()
+    if not ltext:
+        return None
+    max_sz = max((float(sp.get("size", 0) or 0) for sp in spans), default=0.0)
+    is_bold = any(
+        bool((sp.get("flags", 0) or 0) & 16)
+        or "bold" in str(sp.get("font", "")).lower()
+        for sp in spans
+    )
+    x0 = float((ln.get("bbox") or [0])[0])
+    if len(ltext) >= 20 and max_sz > 0:
+        font_sizes[round(max_sz, 1)] += len(ltext)
+    return {"text": ltext, "size": round(max_sz, 1), "bold": is_bold, "x0": round(x0, 1)}
+
+
+def _page_layout_lines(page, font_sizes: Counter[float]) -> list[dict]:
+    """The page's styled lines; a page whose layout cannot be read keeps the lines read before the fault."""
+    p_lines: list[dict] = []
+    try:
+        pdata = page.get_text("dict")
+        for blk in pdata.get("blocks", []):
+            if blk.get("type") != 0:
+                continue
+            for ln in blk.get("lines", []):
+                if line := _layout_line(ln, font_sizes):
+                    p_lines.append(line)
+    except Exception:
+        pass
+    return p_lines
+
+
+def _read_text_layer(out: _Extraction, doc) -> None:
+    """Fill in each page's text and the style of each distinct line."""
+    font_sizes: Counter[float] = Counter()
+    raw_page_lines: list[list[dict]] = []
+
+    for page in doc:
+        out.pages_text.append((page.get_text("text") or "").strip())
+        raw_page_lines.append(_page_layout_lines(page, font_sizes))
+
+    if font_sizes:
+        out.body_font_size = float(font_sizes.most_common(1)[0][0])
+
+    for p_lines in raw_page_lines:
+        for ln in p_lines:
+            norm_key = re.sub(r"\s+", " ", _normalize_raw_text(ln["text"])).strip().lower()
+            if norm_key and norm_key not in out.line_styles:
+                out.line_styles[norm_key] = {
+                    "bold": ln["bold"],
+                    "larger": ln["size"] >= (out.body_font_size + 1.0),
+                    "size": ln["size"],
+                    "x0": ln["x0"],
+                }
+
+
+def _pages_to_ocr(doc, pages_text: list[str]) -> list[tuple[int, str]]:
+    flagged: list[tuple[int, str]] = []
+    for idx, txt in enumerate(pages_text):
+        need, reason = page_needs_ocr(txt)
+        if need and not (reason == "empty_text" and _page_has_only_text(doc[idx])):
+            flagged.append((idx, reason))
+    return flagged
+
+
+class _PageOcr:
+    """Renders and reads scanned pages on worker threads, within one shared time budget."""
+
+    def __init__(self, out: _Extraction, doc, fitz_mod, tmpdir: str, language: str, with_words: bool) -> None:
+        from ..tenancy import get_current_tenant_schema, get_current_tenant_slug
+
+        self.out = out
+        self.doc = doc
+        self.fitz_mod = fitz_mod
+        self.tmpdir = tmpdir
+        self.with_words = with_words
+        self.tenant_slug, self.tenant_schema = get_current_tenant_slug(), get_current_tenant_schema()
+        self.ocr_lang = tesseract_language(language) if language else "eng"
+        self.ocr_deadline = time.monotonic() + MAX_OCR_SECONDS
+        self.render_lock = threading.Lock()
+        self.over_budget: list[int] = []
+        self.degenerate: list[int] = []
+
+    def task(self, item: tuple[int, str]) -> str:
+        from ..tenancy import tenant_context
+
+        # Worker threads do not inherit context variables, so set the tenant explicitly.
+        with tenant_context(self.tenant_slug, self.tenant_schema):
+            return self.read_page(item[0])
+
+    def render(self, p_idx: int, img_path: str) -> float | None:
+        """Save the page as an image and return its scale, or None if it was not rendered."""
+        with self.render_lock:
+            if time.monotonic() >= self.ocr_deadline:
+                self.over_budget.append(p_idx + 1)
+                return None
+            page_obj = self.doc[p_idx]
+            rect = page_obj.rect
+            scale = _compute_ocr_scale(float(rect.width), float(rect.height))
+            if scale is None:
+                self.degenerate.append(p_idx + 1)
+                return None
+            pix = page_obj.get_pixmap(
+                matrix=self.fitz_mod.Matrix(scale, scale),
+                colorspace=self.fitz_mod.csGRAY,
+            )
+            pix.save(img_path)
+        return scale
+
+    def read_page(self, p_idx: int) -> str:
+        img_path = os.path.join(self.tmpdir, f"page_{p_idx}.png")
+        scale = self.render(p_idx, img_path)
+        if scale is None:
+            return ""
+        try:
+            rem_sec = max(1, min(45, int(self.ocr_deadline - time.monotonic()) + 1))
+            extra: dict = {}
+            words: list[dict] = []
+            if self.ocr_lang != "eng":
+                extra["lang"] = self.ocr_lang
+            if self.with_words:
+                extra["words_out"] = words
+            text = _ocr_single_image(img_path, timeout=rem_sec, **extra)
+            if words:
+                self.keep_words(p_idx, words, scale)
+            return text
+        finally:
+            try:
+                if os.path.exists(img_path):
+                    os.unlink(img_path)
+            except OSError:
+                pass
+
+    def keep_words(self, p_idx: int, words: list[dict], scale: float) -> None:
+        if sum(w["conf"] for w in words) / len(words) < _LOW_CONFIDENCE_PAGE:
+            self.out.low_confidence.append(p_idx + 1)
+        for w in words:
+            for key in ("x0", "y0", "x1", "y1"):
+                w[key] /= scale
+        self.out.ocr_words[p_idx] = words
+
+
+def _apply_ocr_results(out: _Extraction, flagged: list[tuple[int, str]], results: list[str], ocr: _PageOcr) -> None:
+    no_text: list[int] = []
+    for (p_idx, reason), ocr_txt in zip(flagged, results, strict=False):
+        clean_ocr = ocr_txt.strip()
+        if clean_ocr:
+            out.pages_text[p_idx] = clean_ocr
+            out.used_ocr = True
+            out.ocr_pages.append(p_idx + 1)
+            out.ocr_reasons.add(reason)
+        elif p_idx + 1 not in ocr.over_budget and p_idx + 1 not in ocr.degenerate:
+            no_text.append(p_idx + 1)
+    out.note_unread(ocr.degenerate, "invalid page dimensions.")
+    out.note_unread(ocr.over_budget, "OCR time budget exceeded.")
+    out.note_unread(no_text, "OCR found no readable text.")
+    if out.low_confidence:
+        out.warnings.append(
+            f"OCR was not sure of the text on page(s) {format_page_list(out.low_confidence)}. "
+            "Compare those pages with the original."
+        )
+
+
+def _ocr_scanned_pages(
+    out: _Extraction, doc, fitz_mod, *, enable_ocr: bool, ocr_slot_held: bool, language: str, with_words: bool
+) -> None:
+    """Replace the text of scanned pages with OCR, or record why they could not be read."""
+    flagged = _pages_to_ocr(doc, out.pages_text)
+    if not flagged:
+        return
+    if not enable_ocr:
+        out.note_unread([i + 1 for i, _ in flagged], "they look scanned and OCR was turned off.")
+        return
+    if not _tesseract_available():
+        out.note_unread(
+            [i + 1 for i, _ in flagged],
+            "scanned or custom-font pages need tesseract OCR, which is unavailable on host.",
+        )
+        return
+    with _ocr_document_slot(ocr_slot_held) as has_slot:
+        if not has_slot:
+            out.note_unread(
+                [i + 1 for i, _ in flagged],
+                "the OCR service was busy with other documents. Please try again shortly.",
+            )
+            return
+        out.note_unread(
+            [i + 1 for i, _ in flagged[MAX_OCR_PAGES:]],
+            f"OCR reads at most {MAX_OCR_PAGES} scanned pages per document.",
+        )
+        flagged = flagged[:MAX_OCR_PAGES]
+        with tempfile.TemporaryDirectory(prefix="dh_ocr_") as tmpdir:
+            ocr = _PageOcr(out, doc, fitz_mod, tmpdir, language, with_words)
+            max_workers = min(2, max(1, len(flagged)))
+            with ThreadPoolExecutor(max_workers=max_workers) as ex:
+                results = list(ex.map(ocr.task, flagged))
+        _apply_ocr_results(out, flagged, results, ocr)
+
+
+def _read_with_pymupdf(out: _Extraction, fitz_mod, raw_bytes: bytes, **ocr_options) -> None:
+    doc = fitz_mod.open(stream=raw_bytes, filetype="pdf")
+    try:
+        try:
+            out.toc = doc.get_toc(simple=True) or []
+        except Exception:
+            out.toc = []
+
+        if len(doc) > 1000:
+            raise ValueError(f"PDF exceeds maximum supported page count ({len(doc)} > 1000)")
+
+        _read_text_layer(out, doc)
+        _ocr_scanned_pages(out, doc, fitz_mod, **ocr_options)
+    finally:
+        doc.close()
+
+
+def _read_with_pypdf(out: _Extraction, raw_bytes: bytes) -> None:
+    """Text only, for a host without PyMuPDF."""
+    from pypdf import PdfReader
+
+    reader = PdfReader(io.BytesIO(raw_bytes))
+    if len(reader.pages) > 1000:
+        raise ValueError(f"PDF exceeds maximum supported page count ({len(reader.pages)} > 1000)")
+    out.pages_text = [(p.extract_text() or "").strip() for p in reader.pages]
+    out.note_unread(
+        [i + 1 for i, txt in enumerate(out.pages_text) if page_needs_ocr(txt)[0]],
+        "they look scanned and OCR is unavailable on host.",
+    )
+
+
+def extract_pdf_document(
     raw_bytes: bytes,
     enable_ocr: bool = True,
     ocr_slot_held: bool = False,
@@ -478,26 +751,7 @@ def extract_pdf_document(  # noqa: C901, PLR0912, PLR0915
     ``language`` is the document's language tag. With ``with_words``, ``ocr_words`` maps each
     0-based OCR page to its words (boxes in PDF points of the displayed page).
     """
-    pages_text: list[str] = []
-    line_styles: dict[str, dict] = {}
-    toc: list[list] = []
-    warnings: list[str] = []
-    used_ocr = False
-    ocr_pages: list[int] = []
-    ocr_reasons: set[str] = set()
-    unread_pages: list[int] = []
-    ocr_words: dict[int, list[dict]] = {}
-    low_confidence: list[int] = []
-
-    def note_unread(pages: list[int], reason: str) -> None:
-        if pages:
-            unread_pages.extend(pages)
-            label = "Page" if len(pages) == 1 else "Pages"
-            warnings.append(f"{label} {format_page_list(pages)} could not be read: {reason}")
-
-    body_font_size = 11.0
-
-    from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context
+    out = _Extraction()
 
     fitz_mod = None
     try:
@@ -507,193 +761,19 @@ def extract_pdf_document(  # noqa: C901, PLR0912, PLR0915
         fitz_mod = None
 
     if fitz_mod is not None:
-        doc = fitz_mod.open(stream=raw_bytes, filetype="pdf")
-        try:
-            try:
-                toc = doc.get_toc(simple=True) or []
-            except Exception:
-                toc = []
-
-            if len(doc) > 1000:
-                raise ValueError(f"PDF exceeds maximum supported page count ({len(doc)} > 1000)")
-
-            font_sizes: Counter[float] = Counter()
-            raw_page_lines: list[list[dict]] = []
-
-            for page in doc:
-                txt = (page.get_text("text") or "").strip()
-                pages_text.append(txt)
-                p_lines: list[dict] = []
-                try:
-                    pdata = page.get_text("dict")
-                    for blk in pdata.get("blocks", []):
-                        if blk.get("type") != 0:
-                            continue
-                        for ln in blk.get("lines", []):
-                            spans = ln.get("spans", [])
-                            if not spans:
-                                continue
-                            ltext = "".join(sp.get("text", "") for sp in spans).strip()
-                            if not ltext:
-                                continue
-                            max_sz = max((float(sp.get("size", 0) or 0) for sp in spans), default=0.0)
-                            is_bold = any(
-                                bool((sp.get("flags", 0) or 0) & 16)
-                                or "bold" in str(sp.get("font", "")).lower()
-                                for sp in spans
-                            )
-                            x0 = float((ln.get("bbox") or [0])[0])
-                            if len(ltext) >= 20 and max_sz > 0:
-                                font_sizes[round(max_sz, 1)] += len(ltext)
-                            p_lines.append({"text": ltext, "size": round(max_sz, 1), "bold": is_bold, "x0": round(x0, 1)})
-                except Exception:
-                    pass
-                raw_page_lines.append(p_lines)
-
-            if font_sizes:
-                body_font_size = float(font_sizes.most_common(1)[0][0])
-
-            for p_lines in raw_page_lines:
-                for ln in p_lines:
-                    norm_key = re.sub(r"\s+", " ", _normalize_raw_text(ln["text"])).strip().lower()
-                    if norm_key and norm_key not in line_styles:
-                        line_styles[norm_key] = {
-                            "bold": ln["bold"],
-                            "larger": ln["size"] >= (body_font_size + 1.0),
-                            "size": ln["size"],
-                            "x0": ln["x0"],
-                        }
-
-            flagged: list[tuple[int, str]] = []
-            for idx, txt in enumerate(pages_text):
-                need, reason = page_needs_ocr(txt)
-                if need and not (reason == "empty_text" and _page_has_only_text(doc[idx])):
-                    flagged.append((idx, reason))
-
-            if flagged and not enable_ocr:
-                note_unread([i + 1 for i, _ in flagged], "they look scanned and OCR was turned off.")
-            elif flagged and not _tesseract_available():
-                note_unread(
-                    [i + 1 for i, _ in flagged],
-                    "scanned or custom-font pages need tesseract OCR, which is unavailable on host.",
-                )
-            elif flagged:
-                with _ocr_document_slot(ocr_slot_held) as has_slot:
-                    if not has_slot:
-                        note_unread(
-                            [i + 1 for i, _ in flagged],
-                            "the OCR service was busy with other documents. Please try again shortly.",
-                        )
-                    else:
-                        note_unread(
-                            [i + 1 for i, _ in flagged[MAX_OCR_PAGES:]],
-                            f"OCR reads at most {MAX_OCR_PAGES} scanned pages per document.",
-                        )
-                        flagged = flagged[:MAX_OCR_PAGES]
-                        tenant_slug, tenant_schema = get_current_tenant_slug(), get_current_tenant_schema()
-                        ocr_lang = tesseract_language(language) if language else "eng"
-                        with tempfile.TemporaryDirectory(prefix="dh_ocr_") as tmpdir:
-                            ocr_deadline = time.monotonic() + MAX_OCR_SECONDS
-                            render_lock = threading.Lock()
-                            over_budget: list[int] = []
-                            degenerate: list[int] = []
-
-                            def _ocr_page_task(item: tuple[int, str]) -> str:
-                                # Worker threads do not inherit context variables, so set the tenant explicitly.
-                                with tenant_context(tenant_slug, tenant_schema):
-                                    return _ocr_page(item[0])
-
-                            def _ocr_page(p_idx: int) -> str:  # noqa: C901
-                                img_path = os.path.join(tmpdir, f"page_{p_idx}.png")
-                                with render_lock:
-                                    if time.monotonic() >= ocr_deadline:
-                                        over_budget.append(p_idx + 1)
-                                        return ""
-                                    page_obj = doc[p_idx]
-                                    rect = page_obj.rect
-                                    scale = _compute_ocr_scale(float(rect.width), float(rect.height))
-                                    if scale is None:
-                                        degenerate.append(p_idx + 1)
-                                        return ""
-                                    pix = page_obj.get_pixmap(
-                                        matrix=fitz_mod.Matrix(scale, scale),
-                                        colorspace=fitz_mod.csGRAY,
-                                    )
-                                    pix.save(img_path)
-                                try:
-                                    rem_sec = max(1, min(45, int(ocr_deadline - time.monotonic()) + 1))
-                                    extra: dict = {}
-                                    words: list[dict] = []
-                                    if ocr_lang != "eng":
-                                        extra["lang"] = ocr_lang
-                                    if with_words:
-                                        extra["words_out"] = words
-                                    text = _ocr_single_image(img_path, timeout=rem_sec, **extra)
-                                    if words:
-                                        if sum(w["conf"] for w in words) / len(words) < _LOW_CONFIDENCE_PAGE:
-                                            low_confidence.append(p_idx + 1)
-                                        for w in words:
-                                            for key in ("x0", "y0", "x1", "y1"):
-                                                w[key] /= scale
-                                        ocr_words[p_idx] = words
-                                    return text
-                                finally:
-                                    try:
-                                        if os.path.exists(img_path):
-                                            os.unlink(img_path)
-                                    except OSError:
-                                        pass
-
-                            max_workers = min(2, max(1, len(flagged)))
-                            with ThreadPoolExecutor(max_workers=max_workers) as ex:
-                                results = list(ex.map(_ocr_page_task, flagged))
-
-                        no_text: list[int] = []
-                        for (p_idx, reason), ocr_txt in zip(flagged, results, strict=False):
-                            clean_ocr = ocr_txt.strip()
-                            if clean_ocr:
-                                pages_text[p_idx] = clean_ocr
-                                used_ocr = True
-                                ocr_pages.append(p_idx + 1)
-                                ocr_reasons.add(reason)
-                            elif p_idx + 1 not in over_budget and p_idx + 1 not in degenerate:
-                                no_text.append(p_idx + 1)
-                        note_unread(degenerate, "invalid page dimensions.")
-                        note_unread(over_budget, "OCR time budget exceeded.")
-                        note_unread(no_text, "OCR found no readable text.")
-                        if low_confidence:
-                            warnings.append(
-                                f"OCR was not sure of the text on page(s) {format_page_list(low_confidence)}. "
-                                "Compare those pages with the original."
-                            )
-        finally:
-            doc.close()
-    else:
-        from pypdf import PdfReader
-
-        reader = PdfReader(io.BytesIO(raw_bytes))
-        if len(reader.pages) > 1000:
-            raise ValueError(f"PDF exceeds maximum supported page count ({len(reader.pages)} > 1000)")
-        pages_text = [(p.extract_text() or "").strip() for p in reader.pages]
-        note_unread(
-            [i + 1 for i, txt in enumerate(pages_text) if page_needs_ocr(txt)[0]],
-            "they look scanned and OCR is unavailable on host.",
+        _read_with_pymupdf(
+            out,
+            fitz_mod,
+            raw_bytes,
+            enable_ocr=enable_ocr,
+            ocr_slot_held=ocr_slot_held,
+            language=language,
+            with_words=with_words,
         )
+    else:
+        _read_with_pypdf(out, raw_bytes)
 
-    return {
-        "pages_text": pages_text,
-        "page_count": len(pages_text),
-        "toc": toc,
-        "line_styles": line_styles,
-        "body_font_size": body_font_size,
-        "used_ocr": used_ocr,
-        "ocr_pages": ocr_pages,
-        "ocr_reason": ", ".join(sorted(ocr_reasons)) if ocr_reasons else "",
-        "unread_pages": sorted(set(unread_pages)),
-        "warnings": warnings,
-        "ocr_words": ocr_words,
-        "low_confidence_pages": sorted(low_confidence),
-    }
+    return out.result()
 
 
 def _strip_page_edges(pages: list[str]) -> list[str]:  # noqa: C901, PLR0912
