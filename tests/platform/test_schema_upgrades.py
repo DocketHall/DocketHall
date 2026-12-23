@@ -48,11 +48,11 @@ def older_city(api_client):
 
 @pytest.fixture()
 def city_with_shared_settings(api_client):
-    """A city from before migration 0013, which keeps the site settings in agenda_preferences."""
+    """A city from before migration 0014, which keeps the site settings in agenda_preferences."""
     with pool.connection() as conn:
         conn.execute(f"CREATE SCHEMA {SCHEMA}")
     with pytest.MonkeyPatch.context() as older:
-        older.setattr(migrations, "MIGRATIONS", tuple(m for m in migrations.MIGRATIONS if m.version < "0013"))
+        older.setattr(migrations, "MIGRATIONS", tuple(m for m in migrations.MIGRATIONS if m.version < "0014"))
         bootstrap_tenant_schema(SLUG, SCHEMA)
     _query("DROP TABLE site_settings")
 
