@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
-from ..blog_utils import validate_optional_email
+from ..email_addresses import validate_optional_email
 from ..db import read_secret, pool
 from ..mail import send_notification_email
 from ..public_names import public_author_name

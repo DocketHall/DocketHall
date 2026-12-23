@@ -20,7 +20,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from ..blog_utils import validate_email_field
+from ..email_addresses import validate_email_field
 from .schema import DEFAULT_ORDINANCE_PRESETS, check_finite_coord
 
 

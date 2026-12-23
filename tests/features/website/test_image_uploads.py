@@ -114,7 +114,7 @@ def test_size_is_judged_before_the_picture_is_unpacked(upload):
 def test_nothing_is_trusted_when_pictures_cannot_be_cleaned(monkeypatch):
     import sys
 
-    from app.blog_utils import strip_image_metadata
+    from app.images import strip_image_metadata
 
     monkeypatch.setitem(sys.modules, "PIL", None)
     with pytest.raises(ValueError, match="unavailable"):

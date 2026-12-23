@@ -23,6 +23,7 @@ from typing import Any
 from fastapi import HTTPException, Request
 
 from .. import form_queries as queries, mail
+from ..email_addresses import parse_and_validate_forward_emails
 from ..db import pool
 from ..field_errors import field_error
 from ..mail import send_notification_email
@@ -30,7 +31,6 @@ from ..rate_limit import check_form_forward_email_rate_limit, check_public_confi
 from ..rows import Conn, Row
 from ..tenancy import get_current_tenant_slug
 from .definitions import lock_open_form, shown_results
-from .forwarding import parse_and_validate_forward_emails
 from .models import FormSubmitIn
 from .polls import check_voter
 from .questions import answer_text, known_answers, questions_on, refuse_oversized, require_answers

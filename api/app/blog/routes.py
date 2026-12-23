@@ -30,13 +30,8 @@ from psycopg.types.json import Jsonb
 from ..audit import record_audit
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_permission
-from ..blog_utils import (
-    COMMENT_STATUSES,
-    detect_safe_image_type,
-    normalize_tags,
-    post_included_in_rss,
-    strip_image_metadata,
-)
+from ..images import detect_safe_image_type, strip_image_metadata
+from .rules import COMMENT_STATUSES, normalize_tags, post_included_in_rss
 from ..civic_time import CITY_TODAY_SQL
 from ..db import pool
 from ..mail import send_notification_email

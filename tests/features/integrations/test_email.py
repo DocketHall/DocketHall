@@ -39,7 +39,7 @@ def test_integrations_email_test_mocked_and_stripe_webhook_validation(anon_clien
 
 class EmailTests(unittest.TestCase):
     def test_validate_optional_email_helper(self):
-        from app.blog_utils import validate_optional_email
+        from app.email_addresses import validate_optional_email
 
         self.assertEqual(validate_optional_email(""), "")
         self.assertEqual(validate_optional_email("  resident@example.org  "), "resident@example.org")
@@ -152,7 +152,9 @@ class EmailTests(unittest.TestCase):
 
     def test_delimiter_and_quote_emails_rejected_consistently(self):
         from app.sign_in import routes as auth_routes
-        from app import blog_utils, integrations, subscriptions
+        from app import integrations, subscriptions
+        from app.blog.rules import validate_comment_input
+        from app.email_addresses import checked_email
         from fastapi import HTTPException, Response
 
         bad_emails = [
@@ -165,9 +167,9 @@ class EmailTests(unittest.TestCase):
         ]
         for bad in bad_emails:
             with self.assertRaises(ValueError):
-                blog_utils.validate_comment_input("Jane", bad, "Nice post!")
+                validate_comment_input("Jane", bad, "Nice post!")
             with self.assertRaises(HTTPException) as c1:
-                blog_utils.checked_email(bad)
+                checked_email(bad)
             self.assertEqual(c1.exception.status_code, 400)
             with self.assertRaises(HTTPException) as c3:
                 subscriptions.subscribe(

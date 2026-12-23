@@ -30,7 +30,7 @@ from psycopg.types.json import Jsonb
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
-from ...blog_utils import checked_email
+from ...email_addresses import checked_email
 from ...csv_utils import safe_csv_writer
 from ...db import pool
 from ...payments import _BILL_COLS, row_to_bill

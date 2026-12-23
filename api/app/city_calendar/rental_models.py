@@ -20,7 +20,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from ..blog_utils import validate_email_field
+from ..email_addresses import validate_email_field
 
 
 class FacilityIn(BaseModel):

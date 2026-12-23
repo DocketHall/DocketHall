@@ -26,7 +26,7 @@ from typing import NamedTuple
 from fastapi import HTTPException, Request
 
 from .. import mail
-from ..blog_utils import validate_optional_email
+from ..email_addresses import validate_optional_email
 from ..db import pool
 from ..money import format_cents, read_cents
 from ..registry import is_feature_enabled

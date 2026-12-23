@@ -20,7 +20,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from ...blog_utils import validate_optional_email
+from ...email_addresses import validate_optional_email
 from ...bounded_types import EmailStr, NameStr, ShortStr, TextStr
 from ...reserve_links import LINK_NAME_MAX
 

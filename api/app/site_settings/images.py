@@ -25,7 +25,7 @@ from PIL import Image as PILImage
 from .. import storage
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
-from ..blog_utils import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, strip_image_metadata
+from ..images import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, strip_image_metadata
 from ..db import pool
 from ..storage import document_bucket, document_storage, read_upload_limited, remove_storage_objects, staged_object
 from ..tenancy import tenant_object_key

@@ -25,11 +25,7 @@ from psycopg import sql
 from pydantic import BaseModel, Field
 
 from ..civic_time import CITY_TODAY_SQL
-from ..blog_utils import (
-    compute_post_status,
-    effective_comment_policy,
-    post_included_in_rss,
-)
+from .rules import compute_post_status, effective_comment_policy, post_included_in_rss
 from ..public_names import public_author_name, public_byline
 from ..slugs import slugify
 from ..rows import Conn, returned_row
