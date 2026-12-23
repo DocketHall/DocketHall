@@ -3,8 +3,7 @@ name: CI
 on:
   push:
     branches: [main, "release/*"]
-  pull_request:
-    branches: [main, "release/*"]
+  pull_request:  # every base branch, so stacked pull requests are tested too
 
 permissions:
   contents: read
