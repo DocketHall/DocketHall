@@ -50,7 +50,8 @@ _SAFE_DELIVERY_DATA_KEYS = frozenset({
 
 
 def _minimize_delivery_payload(envelope: dict) -> dict:
-    raw_data = envelope.get("data") if isinstance(envelope.get("data"), dict) else {}
+    data = envelope.get("data")
+    raw_data = data if isinstance(data, dict) else {}
     safe_data = {k: raw_data[k] for k in sorted(_SAFE_DELIVERY_DATA_KEYS) if k in raw_data}
     return {
         "event": envelope.get("event", ""),

@@ -54,7 +54,7 @@ def client_rate_key(client: str) -> str:
         addr = ipaddress.ip_address(client)
     except ValueError:
         return client
-    if addr.version == 4:
+    if isinstance(addr, ipaddress.IPv4Address):
         return client
     if addr.ipv4_mapped:
         return str(addr.ipv4_mapped)

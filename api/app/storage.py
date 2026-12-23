@@ -243,9 +243,10 @@ class BotoS3StorageClient:
         pinned_ip: str | None = None,
     ):
         # Imported here: slow to load.
-        import boto3
-        from botocore.client import Config
-        from botocore.exceptions import ClientError
+        # boto3 and botocore ship no type information.
+        import boto3  # type: ignore[import-untyped]
+        from botocore.client import Config  # type: ignore[import-untyped]
+        from botocore.exceptions import ClientError  # type: ignore[import-untyped]
 
         self._ClientError = ClientError
         self._assume_bucket_exists = assume_bucket_exists
@@ -441,7 +442,7 @@ class TenantStorage:
         return self._inner.copy_object(bucket_name, dst_key, scoped_source)
 
 
-_storage_client = None
+_storage_client: LocalStorageClient | BotoS3StorageClient | None = None
 
 
 def get_raw_storage_client():

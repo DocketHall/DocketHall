@@ -297,7 +297,8 @@ def update_google_cloud_config(
 @router.post("/google-cloud/validate")
 def validate_google_cloud_key(body: GoogleCloudValidateIn, admin: dict = Depends(require_infra_admin)):
     require_not_demo_mode("Validating Google Cloud API key")
-    testing_saved = body.api_key is None or not body.api_key.strip()
+    typed_key = (body.api_key or "").strip()
+    testing_saved = not typed_key
     with pool.connection() as conn:
         if testing_saved:
             row = conn.execute(
@@ -307,7 +308,7 @@ def validate_google_cloud_key(body: GoogleCloudValidateIn, admin: dict = Depends
             if not key_to_test:
                 raise HTTPException(status_code=400, detail="No Google Cloud API key is currently configured")
         else:
-            key_to_test = body.api_key.strip()
+            key_to_test = typed_key
 
     ok, msg = _validate_google_api_key(key_to_test)
     if testing_saved:

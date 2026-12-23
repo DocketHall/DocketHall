@@ -156,7 +156,8 @@ def list_positions(_: dict = Depends(require_admin)):
 
 
 @router.post("", status_code=201)
-def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_reauth), request: Request = None):  # noqa: C901
+def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_reauth), request: Request = None):  # type: ignore[assignment]  # noqa: C901
+    # FastAPI only injects a parameter annotated as plain Request; None is for direct calls.
     require_not_demo_mode("Creating user accounts")
     clean_email = checked_email(body.email)
     username = body.username.strip() or clean_email

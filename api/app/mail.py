@@ -120,7 +120,7 @@ def get_app_base_url(request: Request | None = None, *, require_configured: bool
             if "@" in raw_host or "/" in raw_host or "\\" in raw_host:
                 return ""
             host = raw_host.split(":", 1)[0].strip().lower()
-            allowed_local = ("localhost", "127.0.0.1")
+            allowed_local: tuple[str, ...] = ("localhost", "127.0.0.1")
             if env_settings.civicdesk_test_pg.strip() == "1":
                 allowed_local = ("localhost", "127.0.0.1", "testserver")
             if host in allowed_local:
