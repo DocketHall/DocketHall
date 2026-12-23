@@ -19,7 +19,7 @@ import { useRef, useState } from 'react';
 import { useFeature } from '../../../core/features.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useUrlTab } from '../../../core/useUrlTab.js';
-import { usePdfUpload } from '../../records/shared/usePdfUpload.js';
+import { usePdfUpload } from '../../../core/usePdfUpload.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
 import { useViewFocus } from '../../../core/useViewFocus.js';
 import { NOTICE_TABS, NOTICE_CATEGORIES, EMPTY_FORM } from './constants.js';

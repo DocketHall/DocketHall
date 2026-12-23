@@ -19,7 +19,7 @@ import React, { useEffect, useState } from 'react';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { useResultAnnouncement, countFound } from '../useResultAnnouncement.js';
-import { usePublicResource } from '../../modules/records/shared/usePublicResource.js';
+import { usePublicResource } from '../../core/usePublicResource.js';
 import DirectoryListings from './DirectoryListings.jsx';
 
 export default function DirectoryPublicTab({ features = /** @type {Record<string, boolean>} */ ({}), initialItemId = '', onItemChange }) {

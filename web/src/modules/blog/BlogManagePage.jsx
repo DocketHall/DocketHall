@@ -23,7 +23,7 @@ import { usePageTitle } from '../../core/pageTitle.js';
 import { BlogCategoriesTab, BlogCommentsTab, BlogSettingsTab } from './BlogSecondaryTabs.jsx';
 import BlogManageHeader from './BlogManageHeader.jsx';
 import BlogPostsTab from './BlogPostsTab.jsx';
-import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useBlogData } from './useBlogData.js';
 import { useCategoryFormState, usePostFormState } from './useBlogFormState.js';
 import { useCategoryActions } from './useCategoryActions.js';

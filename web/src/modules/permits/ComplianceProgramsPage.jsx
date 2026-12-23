@@ -26,7 +26,7 @@ import { useUrlTab } from '../../core/useUrlTab.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { changedRecordFields } from '../../core/recordForm.js';
 import BusyButton from '../../core/BusyButton.jsx';
-import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import { useKeepFocus } from '../../core/useKeepFocus.js';
 import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';

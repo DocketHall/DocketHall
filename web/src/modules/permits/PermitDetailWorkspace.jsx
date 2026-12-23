@@ -25,7 +25,7 @@ import PermitNextStep from './PermitNextStep.jsx';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
-import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import { useKeepFocus } from '../../core/useKeepFocus.js';
 import AsBuiltCard from './workspace/AsBuiltCard.jsx';
 import CloseoutNotice from './workspace/CloseoutNotice.jsx';
 import FeeStrip from './workspace/FeeStrip.jsx';

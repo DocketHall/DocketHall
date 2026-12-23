@@ -18,7 +18,7 @@
 import { useCallback, useState } from 'react';
 import { api } from '../../../core/api.js';
 import { usePagination } from '../../../core/Pagination.jsx';
-import { usePagedList } from '../../records/shared/usePagedList.js';
+import { usePagedList } from '../../../core/usePagedList.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 
 const QUEUE_PAGE_SIZE = 500;

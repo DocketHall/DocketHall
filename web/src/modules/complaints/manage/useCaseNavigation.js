@@ -16,7 +16,7 @@
  */
 
 import { api } from '../../../core/api.js';
-import { useDetailFromUrl } from '../../records/shared/useDetailFromUrl.js';
+import { useDetailFromUrl } from '../../../core/useDetailFromUrl.js';
 import { caseToForm } from './caseForms.js';
 
 /** Open and close cases, keeping the URL in step. */

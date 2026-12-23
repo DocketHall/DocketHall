@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { focusElement } from '../../../core/useViewFocus.js';
+import { focusElement } from './useViewFocus.js';
 
 /**
  * When the focused control is removed by its own action (a deleted row, a button that no

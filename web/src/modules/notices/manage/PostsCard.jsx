@@ -20,7 +20,7 @@ import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import Pagination from '../../../core/Pagination.jsx';
 import LoadError from '../../../core/LoadError.jsx';
-import { LoadMore } from '../../records/shared/ListStatus.jsx';
+import { LoadMore } from '../../../core/LoadMore.jsx';
 import PostRow from './PostRow.jsx';
 
 export default function PostsCard({ vm }) {

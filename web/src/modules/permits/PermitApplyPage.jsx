@@ -20,7 +20,7 @@ import { useFeature } from '../../core/features.js';
 import { hasPermission } from '../../core/api.js';
 import { loadKnownContact } from '../../core/contactPrefill.js';
 import { useToast } from '../../core/toast.jsx';
-import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import { useKeepFocus } from '../../core/useKeepFocus.js';
 import ApplicantFields from './apply/ApplicantFields.jsx';
 import ApplicationSummary from './apply/ApplicationSummary.jsx';
 import ApplyIntro from './apply/ApplyIntro.jsx';

@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { publicFetch } from '../records/shared/publicFetch.js';
+import { publicFetch } from '../../core/publicFetch.js';
 import BusyButton from '../../core/BusyButton.jsx';
 
 const EVIDENCE_NOTICE = 'City staff review attachments before anyone else can see them. Staff may add them to the public Complaint Log Book after review.';

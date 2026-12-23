@@ -18,7 +18,7 @@
 import { useEffect, useState } from 'react';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { announce } from '../../core/announce.js';
-import { publicFetch } from '../../modules/records/shared/publicFetch.js';
+import { publicFetch } from '../../core/publicFetch.js';
 
 /** A job application or plan-holder registration. Kept by the tab, so it survives moving between notices. */
 export function useNoticeResponse(me) {

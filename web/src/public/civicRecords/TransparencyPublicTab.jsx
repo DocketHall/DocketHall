@@ -18,7 +18,7 @@
 import React from 'react';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import LoadError from '../../core/LoadError.jsx';
-import { usePublicResource } from '../../modules/records/shared/usePublicResource.js';
+import { usePublicResource } from '../../core/usePublicResource.js';
 import TransparencySummary from './TransparencySummary.jsx';
 import { ResponseTimeTable, PermitTurnaroundTable, FoiaComplianceTable } from './TransparencyTables.jsx';
 

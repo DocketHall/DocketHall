@@ -26,7 +26,7 @@ import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
 import { buildPermitPaymentUrl, payableAmount } from '../../core/paymentUrl.js';
 import BusyButton from '../../core/BusyButton.jsx';
-import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { useLoad } from '../../core/useLoad.js';
 import RowActions from '../../core/RowActions.jsx';

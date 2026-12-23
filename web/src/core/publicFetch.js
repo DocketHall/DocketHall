@@ -15,8 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { ApiError, formatApiError } from '../../../core/api.js';
-import { publicRequest } from '../../../core/publicRequest.js';
+import { ApiError, formatApiError } from './api.js';
+import { publicRequest } from './publicRequest.js';
 
 /**
  * JSON request for the public site: no session redirect, and errors carry readable text.

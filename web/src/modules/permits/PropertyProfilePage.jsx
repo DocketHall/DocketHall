@@ -17,7 +17,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useToast } from '../../core/toast.jsx';
-import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import CodeCasesCard from './property/CodeCasesCard.jsx';

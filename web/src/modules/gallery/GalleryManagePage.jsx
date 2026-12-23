@@ -19,7 +19,7 @@ import { useState } from 'react';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
-import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import { useKeepFocus } from '../../core/useKeepFocus.js';
 import AlbumForm from './AlbumForm.jsx';
 import AlbumList from './AlbumList.jsx';
 import AlbumPhotos from './AlbumPhotos.jsx';

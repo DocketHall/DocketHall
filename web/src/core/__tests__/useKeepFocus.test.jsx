@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { useKeepFocus } from '../shared/useKeepFocus.js';
+import { useKeepFocus } from '../useKeepFocus.js';
 
 
 describe('useKeepFocus', () => {

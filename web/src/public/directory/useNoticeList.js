@@ -18,8 +18,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { publicData } from '../../core/publicRequest.js';
 import { useResultAnnouncement, countFound } from '../useResultAnnouncement.js';
-import { publicFetch } from '../../modules/records/shared/publicFetch.js';
-import { usePagedList } from '../../modules/records/shared/usePagedList.js';
+import { publicFetch } from '../../core/publicFetch.js';
+import { usePagedList } from '../../core/usePagedList.js';
 
 const NOTICES_PAGE_SIZE = 100;
 

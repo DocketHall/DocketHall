@@ -20,7 +20,7 @@ import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import Pagination from '../../core/Pagination.jsx';
-import { LoadMore } from './shared/ListStatus.jsx';
+import { LoadMore } from '../../core/LoadMore.jsx';
 import RecordRow from './RecordRow.jsx';
 
 /** The repository table with its loading, error and paging states. */

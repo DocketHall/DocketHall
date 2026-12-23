@@ -17,7 +17,7 @@
 
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
-import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { PERMIT_NOTIFICATION_EVENTS } from './catalog/constants.js';
 import { useCatalogAdmin } from './catalog/useCatalogAdmin.js';
 import PortalSettingsForm from './catalog/PortalSettingsForm.jsx';

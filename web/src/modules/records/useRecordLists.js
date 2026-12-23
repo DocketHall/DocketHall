@@ -18,7 +18,7 @@
 import { useCallback, useState } from 'react';
 import { api } from '../../core/api.js';
 import { usePagination } from '../../core/Pagination.jsx';
-import { usePagedList } from './shared/usePagedList.js';
+import { usePagedList } from '../../core/usePagedList.js';
 import { PAGE_SIZE } from './recordFields.js';
 
 /** The repository list with its filters and paging, and the FOIA list. */

@@ -22,7 +22,7 @@ import ServiceIcon from '../../core/ServiceIcon.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
-import { usePublicResource } from '../../modules/records/shared/usePublicResource.js';
+import { usePublicResource } from '../../core/usePublicResource.js';
 import PermitLookupCard from './PermitLookupCard.jsx';
 import PermitInstructions from './PermitInstructions.jsx';
 import PermitUseCard from './PermitUseCard.jsx';

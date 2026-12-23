@@ -20,7 +20,7 @@ import { useToast } from '../../../core/toast.jsx';
 import { useUrlItemId, useUrlTab } from '../../../core/useUrlTab.js';
 import { announce } from '../../../core/announce.js';
 import { useViewFocus } from '../../../core/useViewFocus.js';
-import { useKeepFocus } from '../../records/shared/useKeepFocus.js';
+import { useKeepFocus } from '../../../core/useKeepFocus.js';
 import { FIELD_TABS, inspectorStorageKeys, readJsonStorage } from './storage.js';
 
 export function useInspectorState({ me, initialTab, initialInspectionId }) {
