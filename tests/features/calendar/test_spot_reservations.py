@@ -144,6 +144,18 @@ def test_staff_routes_require_the_calendar_permission(applicant_client, anon_cli
     assert applicant_client.post("/api/calendar/spots/bookings/1/cancel", json={}).status_code == 403
 
 
+def test_a_map_keeps_how_it_is_drawn(admin_client, anon_client):
+    map_id, period_id, _spots = _setup(admin_client)
+    url = f"/api/calendar/spots/public/periods/{period_id}/maps/{map_id}"
+    keys = ("scene_above", "scene_below", "group_style")
+    assert [anon_client.get(url).json()[k] for k in keys] == ["", "", ""]
+    chosen = {"scene_above": "lake", "scene_below": "road", "group_style": "rack"}
+    assert admin_client.patch(f"/api/calendar/spots/maps/{map_id}", json=chosen).status_code == 200
+    assert [anon_client.get(url).json()[k] for k in keys] == ["lake", "road", "rack"]
+    refused = admin_client.patch(f"/api/calendar/spots/maps/{map_id}", json={"scene_above": "volcano"})
+    assert refused.status_code == 422
+
+
 def test_layout_numbers_spots_and_rejects_duplicates(admin_client):
     map_id, _, spots = _setup(admin_client)
     assert list(spots) == ["1", "2", "3", "4"]
