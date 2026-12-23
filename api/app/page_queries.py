@@ -13,17 +13,110 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""City page queries, shared by the pages screen and the assistant."""
+"""The SQL behind city pages and quick links. The assistant uses it too. The rules are in ``pages``."""
 from __future__ import annotations
 
-from .writes import NOW, insert_row, update_row
-from .rows import Conn, Row
+from .writes import NOW, insert_row, insert_row_if_new, update_row
+from .rows import Conn, Row, returned_row
+
+PAGE_COLS = "id, slug, title, summary, body, category, sort_order, is_public, updated_by, created_at, updated_at"
+LINK_COLS = "id, label, description, url, sort_order, is_public, created_at"
+
+
+# ------------------------------------------------------------------ pages
+
+
+def count_pages(conn: Conn) -> int:
+    return returned_row(conn.execute("SELECT COUNT(*) AS n FROM city_pages"))["n"]
+
+
+def public_pages(conn: Conn, search: str, limit: int, offset: int) -> list[Row]:
+    """The pages with this text in them; with none, every page."""
+    return conn.execute(
+        f"SELECT {PAGE_COLS} FROM city_pages "
+        "WHERE is_public = TRUE AND (title ILIKE %(q)s OR summary ILIKE %(q)s OR body ILIKE %(q)s OR category ILIKE %(q)s) "
+        "ORDER BY sort_order ASC, title ASC, id ASC LIMIT %(limit)s OFFSET %(offset)s",
+        {"q": f"%{search}%", "limit": limit, "offset": offset},
+    ).fetchall()
+
+
+def all_pages(conn: Conn) -> list[Row]:
+    return conn.execute(f"SELECT {PAGE_COLS} FROM city_pages ORDER BY sort_order ASC, title ASC").fetchall()
+
+
+def latest_pages(conn: Conn, *, public_only: bool, search: str = "", limit: int) -> list[Row]:
+    """The last ones added, for the assistant."""
+    return conn.execute(
+        "SELECT id, slug, title, summary, is_public, updated_at FROM city_pages "
+        "WHERE (is_public = TRUE OR NOT %(public_only)s) "
+        "AND (title ILIKE %(q)s OR summary ILIKE %(q)s OR slug ILIKE %(q)s) ORDER BY id DESC LIMIT %(limit)s",
+        {"public_only": public_only, "q": f"%{search}%", "limit": limit},
+    ).fetchall()
+
+
+def pages_mentioning(conn: Conn, words: list[str], *, public_only: bool, limit: int) -> list[Row]:
+    """Pages with any of these words in them, for the assistant."""
+    return conn.execute(
+        "SELECT slug, title, summary, body FROM city_pages "
+        "WHERE (is_public = TRUE OR NOT %(public_only)s) "
+        "AND (title ILIKE ANY(%(words)s) OR summary ILIKE ANY(%(words)s) OR body ILIKE ANY(%(words)s)) "
+        "ORDER BY sort_order ASC LIMIT %(limit)s",
+        {"public_only": public_only, "words": [f"%{word}%" for word in words], "limit": limit},
+    ).fetchall()
+
+
+def slug_is_taken(conn: Conn, slug: str) -> bool:
+    return conn.execute("SELECT 1 FROM city_pages WHERE slug = %s", (slug,)).fetchone() is not None
+
+
+def lock_page_by_slug(conn: Conn, slug: str) -> Row | None:
+    return conn.execute("SELECT id, body FROM city_pages WHERE slug = %s FOR UPDATE", (slug,)).fetchone()
 
 
 def insert_page(conn: Conn, values: dict, returning: str = "id, slug") -> Row:
     return insert_row(conn, "city_pages", values, returning)
 
 
+def insert_page_if_new(conn: Conn, values: dict) -> bool:
+    """Add a page unless one has its slug. Returns whether it was added."""
+    return insert_row_if_new(conn, "city_pages", "slug", values) is not None
+
+
 def update_page(conn: Conn, page_id: int, changes: dict, username: str, returning: str) -> Row | None:
     changes = {**changes, "updated_by": username, "updated_at": NOW}
     return update_row(conn, "city_pages", changes, {"id": page_id}, returning)
+
+
+def delete_page(conn: Conn, page_id: int) -> Row | None:
+    return conn.execute("DELETE FROM city_pages WHERE id = %s RETURNING id, title", (page_id,)).fetchone()
+
+
+# ------------------------------------------------------------------ quick links
+
+
+def count_links(conn: Conn) -> int:
+    return returned_row(conn.execute("SELECT COUNT(*) AS n FROM city_quick_links"))["n"]
+
+
+def public_links(conn: Conn, limit: int, offset: int) -> list[Row]:
+    return conn.execute(
+        f"SELECT {LINK_COLS} FROM city_quick_links WHERE is_public = TRUE "
+        "ORDER BY sort_order ASC, id ASC LIMIT %s OFFSET %s",
+        (limit, offset),
+    ).fetchall()
+
+
+def all_links(conn: Conn) -> list[Row]:
+    return conn.execute(f"SELECT {LINK_COLS} FROM city_quick_links ORDER BY sort_order ASC, id ASC").fetchall()
+
+
+def insert_link(conn: Conn, values: dict) -> Row:
+    return insert_row(conn, "city_quick_links", values, LINK_COLS)
+
+
+def update_link(conn: Conn, link_id: int, changes: dict) -> Row | None:
+    return update_row(conn, "city_quick_links", changes, {"id": link_id}, LINK_COLS)
+
+
+def delete_link(conn: Conn, link_id: int) -> Row | None:
+    return conn.execute("DELETE FROM city_quick_links WHERE id = %s RETURNING id, label", (link_id,)).fetchone()
