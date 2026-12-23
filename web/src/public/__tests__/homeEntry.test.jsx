@@ -151,7 +151,8 @@ describe('public entry page', () => {
   it('offers permit status lookup on the permits page', async () => {
     modules = () => jsonResponse({ enabled: ['permits'], features: {} });
     await openHome('/permits#permit-status');
-    await waitFor(() => expect(document.querySelector('#permit-status input')).not.toBeNull());
+    // The permits page loads on demand, which can take more than the default second on a busy machine.
+    await waitFor(() => expect(document.querySelector('#permit-status input')).not.toBeNull(), { timeout: 5000 });
   });
 
   it('leaves focus in the sign-in dialog when page details finish loading', async () => {

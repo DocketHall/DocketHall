@@ -17,7 +17,7 @@
 
 import { useEffect, useState } from 'react';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
-import { postPublic } from '../postPublic.js';
+
 import { publicFetch } from '../../modules/records/shared/publicFetch.js';
 
 /** A public records request: the form, what came back, and the status lookup. Kept while the panel is closed. */
@@ -47,7 +47,7 @@ export function useFoiaRequest(me) {
     setFoiaErr(null);
     setFoiaSubmitting(true);
     try {
-      setFoiaResult(await postPublic('/api/records/requests/public', {
+      setFoiaResult(await publicFetch('/api/records/requests/public', {
         body: foiaForm,
         fallback: 'Unable to submit public records request.',
       }));

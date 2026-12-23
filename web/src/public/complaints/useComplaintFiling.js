@@ -17,7 +17,7 @@
 
 import { useEffect, useState } from 'react';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
-import { postPublic } from '../postPublic.js';
+import { publicFetch } from '../../modules/records/shared/publicFetch.js';
 import { uploadEvidence } from '../../modules/complaints/EvidenceUpload.jsx';
 
 /** A code complaint and its attachments. Kept by the tab, so switching views keeps what was typed. */
@@ -104,7 +104,7 @@ export function useComplaintFiling(me, reload) {
     }
     setSubmitting(true);
     try {
-      const created = await postPublic('/api/complaints/public', {
+      const created = await publicFetch('/api/complaints/public', {
         fallback: 'Failed to submit complaint',
         body: {
           intake_channel: isAnonymous ? 'anonymous' : 'written',
