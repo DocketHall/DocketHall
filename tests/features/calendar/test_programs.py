@@ -17,41 +17,16 @@
 
 from __future__ import annotations
 
-import unittest
+import csv
+import io
 import uuid
-from contextlib import contextmanager
-from datetime import datetime, UTC
-from unittest.mock import MagicMock, patch
 
-from app.city_calendar import programs as calendar_programs
-from fastapi import HTTPException
-from tests.support.rows import row
+import pytest
 
+from tests.support.complaints import audits
+from tests.support.payments import make_reservation, ok, sql
 
-class _FakeResult:
-    def __init__(self, rows=None):
-        self._rows = list(rows or [])
-
-    def fetchone(self):
-        return self._rows[0] if self._rows else None
-
-    def fetchall(self):
-        return list(self._rows)
-
-class _FakeConn:
-    def __init__(self, responses=None):
-        self._responses = list(responses or [])
-        self.executed = []
-
-    def execute(self, query, params=None):
-        self.executed.append((str(query), params))
-        if self._responses:
-            return _FakeResult(self._responses.pop(0))
-        return _FakeResult([])
-
-    @contextmanager
-    def transaction(self):
-        yield
+URL = "/api/calendar/programs"
 
 
 def test_program_registration_capacity_waitlist_and_auto_promote(admin_client, applicant_client, anon_client):
@@ -169,136 +144,127 @@ def test_public_program_lookup_strips_pii_and_respects_toggle(admin_client, anon
         assert pii_key not in data
 
 
-class ProgramsTests(unittest.TestCase):
-    def test_delete_facility_and_program_reject_paid_children(self):
-        from app.city_calendar import programs as calendar_programs, routes as calendar_routes
-        from fastapi import HTTPException
+def _staff_program(admin, **over):
+    return ok(admin.post(URL, json={"title": "Swim Lessons", "start_date": "2099-06-01", **over}), 201)
 
-        class _FakeConn:
-            def __init__(self, responses):
-                self._responses = list(responses)
-                self.queries = []
 
-            @contextmanager
-            def transaction(self):
-                yield self
+def _join(client, program_id, name="Sam", **over):
+    return ok(client.post(f"{URL}/{program_id}/register", json={
+        "participant_name": name, "contact_phone": "555-0100", **over}), 201)
 
-            def execute(self, q, params=None):
-                self.queries.append(str(q))
-                res = MagicMock()
-                res.fetchone.return_value = self._responses.pop(0) if self._responses else None
-                return res
 
-        @contextmanager
-        def _fake_pool_conn(conn):
-            yield conn
+def _refused(res, status, detail):
+    assert (res.status_code, res.json()["detail"]) == (status, detail)
 
-        fac_conn = _FakeConn([(1,), (1,)])
-        with patch.object(calendar_routes, "require_not_demo_mode"), patch.object(
-            calendar_routes.pool, "connection", side_effect=lambda: _fake_pool_conn(fac_conn)
-        ):
-            with self.assertRaises(HTTPException) as ctx:
-                calendar_routes.delete_facility(1, {"username": "staff"})
-            self.assertEqual(ctx.exception.status_code, 409)
-            self.assertFalse(any("DELETE FROM reservable_facilities" in q for q in fac_conn.queries))
 
-        prog_conn = _FakeConn([(5, "Swim"), (1,)])
-        with patch.object(calendar_programs, "require_not_demo_mode"), patch.object(
-            calendar_programs.pool, "connection", side_effect=lambda: _fake_pool_conn(prog_conn)
-        ):
-            with self.assertRaises(HTTPException) as ctx:
-                calendar_programs.delete_program(5, {"username": "staff"})
-            self.assertEqual(ctx.exception.status_code, 409)
-            self.assertFalse(any("DELETE FROM recreation_programs" in q for q in prog_conn.queries))
+@pytest.mark.parametrize(("path", "words"), [
+    ("facilities", None), ("programs", "Cannot delete a program with paid registrations; cancel or close it instead")])
+def test_what_someone_paid_for_is_not_deleted(admin_client, anon_client, path, words):
+    if path == "programs":
+        parent = _staff_program(admin_client)["id"]
+        sql("UPDATE program_registrations SET payment_status = 'paid' WHERE id = %s", _join(anon_client, parent)["id"])
+    else:
+        parent = sql("SELECT facility_id FROM facility_reservations WHERE id = %s", make_reservation(payment_status="paid")["id"])[0]
+    res = admin_client.delete(f"/api/calendar/{path}/{parent}")
+    assert res.status_code == 409
+    assert words in (None, res.json()["detail"])
+    table = {"programs": "recreation_programs", "facilities": "reservable_facilities"}[path]
+    assert sql(f"SELECT count(*) FROM {table} WHERE id = %s", parent) == (1,)
 
-    def test_public_program_register_rejects_malformed_email(self):
-        from app.city_calendar.programs import PublicProgramRegisterIn
-        from pydantic import ValidationError
 
-        with self.assertRaises(ValidationError):
-            PublicProgramRegisterIn(participant_name="Alex", contact_email="bad\n@example.com")
-        valid = PublicProgramRegisterIn(participant_name="Alex", contact_email="alex@example.com")
-        self.assertEqual(valid.contact_email, "alex@example.com")
+def test_deleting_a_program_removes_its_unpaid_registrations(admin_client, anon_client):
+    program = _staff_program(admin_client)["id"]
+    _join(anon_client, program)
+    assert ok(admin_client.delete(f"{URL}/{program}")) == {"deleted": True, "id": program}
+    assert sql("SELECT count(*) FROM program_registrations") == (0,)
+    _refused(admin_client.delete(f"{URL}/{program}"), 404, "Program not found")
 
-    def test_unlimited_program_enforces_contact_and_total_caps(self):
-        req = MagicMock()
-        prog_row = row(
-            id=1, title="Summer Camp", status="open", is_public=True, registration_deadline=None,
-            capacity=0, fee_amount="$0.00", schedule_summary="MWF", start_date=None,
-        )
 
-        # Per-contact cap hit
-        conn_contact = _FakeConn([
-            [prog_row],
-            [],                                                 # expired holds
-            [],                                                 # dup check
-            [(calendar_programs._MAX_REGISTRATIONS_PER_CONTACT,)],
-        ])
+def test_a_malformed_email_is_refused(admin_client, anon_client):
+    program = _staff_program(admin_client)["id"]
+    assert anon_client.post(f"{URL}/{program}/register", json={
+        "participant_name": "Alex", "contact_email": "bad\n@example.com"}).status_code == 422
+    _join(anon_client, program, "Alex", contact_email="alex@example.com")
 
-        @contextmanager
-        def _ctx_c():
-            yield conn_contact
 
-        with (
-            patch.object(calendar_programs, "pool", type("_P", (), {"connection": staticmethod(_ctx_c)})()),
-            self.assertRaises(HTTPException) as ctx_c,
-        ):
-            calendar_programs.register_for_program(
-                1,
-                calendar_programs.PublicProgramRegisterIn(participant_name="Kid A", contact_email="p@example.com"),
-                req,
-            )
-        self.assertEqual(ctx_c.exception.status_code, 429)
+def test_a_new_program_is_tidied_and_given_defaults(admin_client):
+    made = _staff_program(admin_client, title=" Swim ", category=" ", fee_amount=" ", location=" Pool ", end_date="2099-07-01")
+    assert {k: made[k] for k in made if k not in ("id", "created_at", "updated_at")} == {
+        "title": "Swim", "category": "Recreation", "description": "", "instructor": "", "location": "Pool", "age_group": "",
+        "schedule_summary": "", "start_date": "2099-06-01", "end_date": "2099-07-01", "registration_deadline": "", "capacity": 20,
+        "fee_amount": "$0.00", "is_public": True, "status": "open", "enrolled_count": 0, "waitlist_count": 0,
+        "spots_remaining": 20, "is_full": False}
 
-        # Total unlimited cap hit
-        conn_cap = _FakeConn([
-            [prog_row],
-            [],
-            [],
-            [(0,)],
-            [(calendar_programs._MAX_UNLIMITED_PROGRAM_REGISTRATIONS,)],
-        ])
 
-        @contextmanager
-        def _ctx_cap():
-            yield conn_cap
+@pytest.mark.parametrize(("over", "detail"), [
+    ({"start_date": " ", "end_date": "soon"}, "Start date is required"),
+    ({"start_date": "June"}, "Invalid start_date (expected YYYY-MM-DD)"),
+    ({"end_date": "June", "registration_deadline": "May"}, "Invalid end_date (expected YYYY-MM-DD)"),
+    ({"registration_deadline": "May", "fee_amount": "Call us"}, "Invalid registration_deadline (expected YYYY-MM-DD)"),
+])
+def test_a_program_needs_clear_dates(admin_client, over, detail):
+    _refused(admin_client.post(URL, json={"title": "Swim", "start_date": "2099-06-01", **over}), 400, detail)
 
-        with (
-            patch.object(calendar_programs, "pool", type("_P", (), {"connection": staticmethod(_ctx_cap)})()),
-            self.assertRaises(HTTPException) as ctx_cap,
-        ):
-            calendar_programs.register_for_program(
-                1,
-                calendar_programs.PublicProgramRegisterIn(participant_name="Kid B", contact_email="q@example.com"),
-                req,
-            )
-        self.assertEqual(ctx_cap.exception.status_code, 409)
 
-    def test_program_roster_export_audits_and_sets_nosniff(self):
-        now = datetime.now(UTC)
-        conn = _FakeConn([
-            [("Swim Lessons",)],
-            [row(
-                registration_number="REG-1", participant_name="Child", participant_age="8", guardian_name="Parent",
-                contact_email="p@example.com", contact_phone="555-0100", emergency_contact="EC", status="confirmed",
-                fee_amount="$0.00", payment_status="waived", notes="", created_at=now,
-            )],
-        ])
+def test_changing_a_program_keeps_what_was_not_sent(admin_client):
+    made = _staff_program(admin_client, location="Pool", capacity=5, fee_amount="$5.00", registration_deadline="2099-05-01")
+    kept = ok(admin_client.patch(f"{URL}/{made['id']}", json={"title": " Swim II ", "start_date": "", "location": None}))
+    assert kept.pop("updated_at") > made.pop("updated_at")
+    assert kept == {**made, "title": "Swim II"}
+    changed = ok(admin_client.patch(f"{URL}/{made['id']}", json={
+        "location": " ", "is_public": False, "status": "closed", "capacity": 0, "start_date": "2099-06-02", "fee_amount": " $6.00 "}))
+    assert [changed[k] for k in ("location", "is_public", "status", "capacity", "spots_remaining", "start_date", "fee_amount")] == [
+        "", False, "closed", 0, None, "2099-06-02", "$6.00"]
 
-        @contextmanager
-        def _ctx():
-            yield conn
 
-        with (
-            patch.object(calendar_programs, "pool", type("_P", (), {"connection": staticmethod(_ctx)})()),
-            patch.object(calendar_programs, "record_audit") as audit_mock,
-        ):
-            resp = calendar_programs.export_program_roster_csv(5, {"username": "staff1"})
+def test_a_change_to_a_program_is_checked(admin_client):
+    program = _staff_program(admin_client)["id"]
+    _refused(admin_client.patch(f"{URL}/{program}", json={"title": "  ", "start_date": "June"}), 400, "Program title cannot be empty")
+    _refused(admin_client.patch(f"{URL}/{program}", json={"start_date": "June"}), 400, "Invalid start_date (expected YYYY-MM-DD)")
+    _refused(admin_client.patch(f"{URL}/999999", json={"title": "New", "fee_amount": "Call us"}), 404, "Program not found")
 
-        self.assertEqual(resp.headers.get("x-content-type-options"), "nosniff")
-        self.assertEqual(resp.headers.get("cache-control"), "private, no-store")
-        audit_mock.assert_called_once()
-        args = audit_mock.call_args[0]
-        self.assertEqual(args[1], "calendar.program_roster_export")
-        self.assertEqual(args[2], "recreation_programs")
-        self.assertEqual(args[3], "5")
+
+def test_the_public_list_leaves_out_cancelled_and_private_programs(admin_client, anon_client):
+    later = _staff_program(admin_client, title="Later", start_date="2099-08-01", category="Arts")["id"]
+    sooner = _staff_program(admin_client, title="Sooner", status="closed")["id"]
+    _staff_program(admin_client, status="cancelled")
+    _staff_program(admin_client, is_public=False)
+    assert [p["id"] for p in ok(anon_client.get(f"{URL}/public"))] == [sooner, later]
+    assert [p["id"] for p in ok(anon_client.get(f"{URL}/public", params={"category": " Arts "}))] == [later]
+
+
+def test_staff_lists_are_paged(admin_client, anon_client):
+    first, last = (_staff_program(admin_client, start_date=day)["id"] for day in ("2099-06-01", "2099-07-01"))
+    page = admin_client.get(URL, params={"limit": 1})
+    assert ([p["id"] for p in ok(page)], page.headers["X-Next-Offset"]) == ([last], "1")
+    assert [p["id"] for p in ok(admin_client.get(URL, params={"limit": 1, "offset": 1}))] == [first]
+
+    for name in ("Ann", "Bo", "Cy"):
+        _join(anon_client, first, name)
+    sql("UPDATE program_registrations SET status = 'waitlisted' WHERE participant_name = 'Ann'")
+    roster = f"{URL}/{first}/registrations"
+    page = admin_client.get(roster, params={"limit": 2})
+    assert ([r["participant_name"] for r in ok(page)], page.headers["X-Has-More"]) == (["Bo", "Cy"], "true")
+    (ann,) = ok(admin_client.get(roster, params={"limit": 2, "offset": 2}))
+    assert [ann[k] for k in ("participant_name", "program_title", "start_date", "hold_expires_at")] == ["Ann", "Swim Lessons", "2099-06-01", None]
+    _refused(admin_client.get(f"{URL}/999999/registrations"), 404, "Program not found")
+
+
+def test_an_unknown_registration_number_is_not_found(anon_client):
+    _refused(anon_client.get(f"{URL}/registrations/public-lookup", params={"registration_number": "REG-0"}), 404, "Registration not found")
+
+
+def test_program_roster_export_audits_and_sets_nosniff(admin_client, anon_client):
+    program = _staff_program(admin_client, title="Swim: Level 1")["id"]
+    made = _join(anon_client, program, "Child", participant_age="8", guardian_name="=Parent")
+    resp = admin_client.get(f"{URL}/{program}/registrations/export")
+    assert resp.headers["x-content-type-options"] == "nosniff"
+    assert resp.headers["cache-control"] == "private, no-store"
+    assert resp.headers["content-disposition"] == 'attachment; filename="Swim_Level_1_roster.csv"'
+    heading, line = csv.reader(io.StringIO(resp.text))
+    assert heading == ["Registration #", "Participant", "Age", "Guardian", "Email", "Phone",
+                       "Emergency Contact", "Status", "Fee", "Payment Status", "Notes", "Registered At"]
+    assert line[:11] == [made["registration_number"], "Child", "8", "'=Parent", "", "555-0100", "", "confirmed", "$0.00", "waived", ""]
+    assert audits("calendar.program_roster") == [
+        ("admin", "calendar.program_roster_export", "recreation_programs", str(program))]
+    _refused(admin_client.get(f"{URL}/999999/registrations/export"), 404, "Program not found")

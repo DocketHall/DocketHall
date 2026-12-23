@@ -1,0 +1,385 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Registering for a program: who is refused, who gets a place, who waits, what is held, and what mail is sent."""
+
+import json
+import re
+from datetime import date, datetime, timedelta, UTC
+
+import pytest
+
+from tests.support.complaints import audits, during
+from tests.support.outbox import mail_settings
+from tests.support.payments import ok, sql
+
+URL = "/api/calendar/programs"
+
+
+def rows(query, *params):
+    from app.db import pool
+
+    with pool.connection() as conn:
+        return conn.execute(query, params).fetchall()
+
+
+def program(admin, **over) -> int:
+    body = {"title": "Swim", "start_date": "2099-06-01", "capacity": 1, "fee_amount": "$25.00", "schedule_summary": "Mondays"}
+    return ok(admin.post(URL, json={**body, **over}), 201)["id"]
+
+
+def join(client, number, name="Sam", email="", phone="555-0100", **over):
+    return client.post(f"{URL}/{number}/register", json={
+        "participant_name": name, "contact_email": email, "contact_phone": phone, **over})
+
+
+def refused(res, status, detail):
+    assert (res.status_code, res.json()["detail"]) == (status, detail)
+
+
+def enroll(number, count, status="confirmed", phone="555-0199"):
+    """Add registrations straight to the database, oldest first."""
+    sql("INSERT INTO program_registrations (program_id, registration_number, participant_name, contact_phone, status) "
+        "SELECT %s, %s || '-' || %s || '-' || n, 'Child ' || n, %s, %s FROM generate_series(1, %s) n",
+        number, number, status, phone, status, count)
+
+
+def expire(registration):
+    sql("UPDATE program_registrations SET hold_expires_at = now() - interval '1 minute' WHERE id = %s", registration["id"])
+
+
+def status(registration):
+    return sql("SELECT status FROM program_registrations WHERE id = %s", registration["id"])[0]
+
+
+def hold_days(registration) -> float:
+    left = datetime.fromisoformat(registration["hold_expires_at"]) - datetime.now(UTC)
+    return round(left / timedelta(days=1), 2)
+
+
+@pytest.fixture()
+def mail(monkeypatch):
+    """Working mail that also tells the recreation office. Returns a reader of what is waiting to be sent, oldest first."""
+    from app.crypto import decrypt_secret
+
+    monkeypatch.setenv("APP_BASE_URL", "https://city.example")
+    mail_settings()
+    sql("INSERT INTO core_integrations (provider, enabled, config) VALUES ('email_routing', TRUE, %s::jsonb)",
+        json.dumps({"calendar_program_registration": {"extra_emails": "office@example.com"}}))
+    return lambda: [(m["to"][0], m["subject"], m["body"]) for m in (
+        json.loads(decrypt_secret(r["payload"])) for r in rows("SELECT payload FROM core_outbox WHERE kind = 'email' ORDER BY id"))]
+
+
+# ------------------------------------------------------------------ refusals
+
+
+def test_a_name_and_a_way_to_reach_the_family_are_required(admin_client, anon_client):
+    pid = program(admin_client)
+    unnamed = join(anon_client, pid, "  ", phone="")
+    assert unnamed.status_code == 400
+    assert [(d["loc"][-1], d["msg"]) for d in unnamed.json()["detail"]] == [("participant_name", "Participant name is required")]
+    unreachable = join(anon_client, pid, phone=" ")
+    assert unreachable.status_code == 400
+    assert [(d["loc"][-1], d["msg"]) for d in unreachable.json()["detail"]] == [
+        ("contact_email", "Please provide a contact email or phone number"), ("contact_phone", "")]
+
+
+def test_the_request_is_checked_before_the_program(anon_client):
+    assert join(anon_client, 999999, "").status_code == 400
+    refused(join(anon_client, 999999), 404, "Program not found")
+
+
+def test_a_program_that_is_not_public_cannot_be_found(admin_client, anon_client):
+    refused(join(anon_client, program(admin_client, is_public=False, status="closed")), 404, "Program not found")
+
+
+@pytest.mark.parametrize("state", ["closed", "cancelled"])
+def test_a_program_that_is_not_open_takes_nobody(admin_client, anon_client, state):
+    pid = program(admin_client, status=state, registration_deadline="2020-01-01")
+    refused(join(anon_client, pid), 400, f"Registration is currently {state} for this program")
+
+
+def test_nobody_can_register_after_the_deadline(admin_client, anon_client):
+    refused(join(anon_client, program(admin_client, registration_deadline="2020-01-01")), 400, "Registration deadline has passed")
+
+
+def test_the_same_participant_registers_once_for_each_contact(admin_client, anon_client):
+    pid = program(admin_client, capacity=9)
+    twice = "This participant is already registered for this program"
+    first = ok(join(anon_client, pid, "Sam", "kim@example.com"), 201)
+    refused(join(anon_client, pid, " sam ", "KIM@example.com"), 409, twice)
+    ok(join(anon_client, pid, "Sam", "lee@example.com"), 201)
+    ok(join(anon_client, pid, "Sam", phone="555-0101"), 201)
+    refused(join(anon_client, pid, "SAM", phone=" 555-0101 "), 409, twice)
+    ok(admin_client.patch(f"{URL}/registrations/{first['id']}", json={"status": "cancelled"}))
+    ok(join(anon_client, pid, "Sam", "kim@example.com"), 201)
+
+
+def test_someone_on_the_waitlist_cannot_join_it_again(admin_client, anon_client):
+    pid = program(admin_client)
+    enroll(pid, 1)
+    assert ok(join(anon_client, pid), 201)["status"] == "waitlisted"
+    assert join(anon_client, pid).status_code == 409
+
+
+@pytest.mark.parametrize("contact", [{"email": "Kim@example.com"}, {"phone": "555-0123"}])
+def test_one_contact_registers_ten_participants(admin_client, anon_client, contact):
+    pid = program(admin_client, capacity=0)
+    for n in range(10):
+        ok(join(anon_client, pid, f"Child {n}", **contact), 201)
+    refused(join(anon_client, pid, "One more", **contact), 429, "Maximum registrations reached for this contact on this program")
+    ok(join(anon_client, pid, "One more", "someone-else@example.com"), 201)
+    ok(join(anon_client, program(admin_client), "One more", **contact), 201)
+
+
+def test_a_program_without_a_limit_still_stops_at_five_thousand(admin_client, anon_client):
+    pid = program(admin_client, capacity=0)
+    enroll(pid, 4999)
+    assert ok(join(anon_client, pid), 201)["status"] == "confirmed"
+    refused(join(anon_client, pid, "Lee"), 409, "Program registration cap reached")
+
+
+def test_a_refused_registration_changes_nothing(admin_client, anon_client, mail):
+    pid = program(admin_client, capacity=2)
+    held, _, waiting = (ok(join(anon_client, pid, name, "kim@example.com"), 201) for name in ("Ann", "Bo", "Cy"))
+    expire(held)
+    before = len(mail())
+    assert join(anon_client, pid, "Bo", "kim@example.com").status_code == 409
+    assert (status(held), status(waiting), len(mail())) == ("confirmed", "waitlisted", before)
+    assert audits("calendar.registration") == []
+
+
+# ------------------------------------------------------------------ places and the waitlist
+
+
+def test_the_last_place_then_the_waitlist(admin_client, anon_client):
+    pid = program(admin_client, capacity=2)
+    enroll(pid, 1)
+    last, next_one = ok(join(anon_client, pid, "Ann"), 201), ok(join(anon_client, pid, "Bo"), 201)
+    assert (last["status"], hold_days(last)) == ("confirmed", 7)
+    assert (next_one["status"], next_one["hold_expires_at"]) == ("waitlisted", None)
+
+
+def test_two_people_cannot_both_get_the_last_place(admin_client, anon_client):
+    pid = program(admin_client)
+    (first, second) = during("SELECT 1 FROM recreation_programs WHERE id = %s FOR UPDATE", (pid,),
+                             lambda: join(anon_client, pid, "Ann"), lambda: join(anon_client, pid, "Bo"))
+    assert sorted([ok(first, 201)["status"], ok(second, 201)["status"]]) == ["confirmed", "waitlisted"]
+
+
+def test_an_expired_hold_goes_to_the_waitlist_before_a_newcomer(admin_client, anon_client, mail):
+    pid = program(admin_client)
+    held = ok(join(anon_client, pid, "Ann", "ann@example.com"), 201)
+    waiting = ok(join(anon_client, pid, "Bo", "bo@example.com"), 201)
+    expire(held)
+    newcomer = ok(join(anon_client, pid, "Cy", "cy@example.com"), 201)
+    assert (status(held), status(waiting), newcomer["status"]) == ("cancelled", "confirmed", "waitlisted")
+    assert audits("calendar.registration") == [
+        ("system", "calendar.registration_expire", "program_registrations", str(held["id"]))]
+    assert [(to, subject.split(":")[0]) for to, subject, _ in mail()[-3:]] == [
+        ("bo@example.com", "Waitlist Spot Open"),
+        ("cy@example.com", f"Program Registration {newcomer['registration_number']} — Swim"),
+        ("office@example.com", "[DocketHall] New Program Registration")]
+
+
+def test_a_newcomer_takes_an_expired_hold_when_nobody_waits(admin_client, anon_client):
+    pid = program(admin_client)
+    held = ok(join(anon_client, pid, "Ann"), 201)
+    expire(held)
+    assert ok(join(anon_client, pid, "Bo"), 201)["status"] == "confirmed"
+    assert status(held) == "cancelled"
+
+
+def test_a_cancelled_place_goes_to_the_one_who_waited_longest(admin_client, anon_client, mail):
+    pid = program(admin_client)
+    first, second, third = (ok(join(anon_client, pid, n, f"{n}@example.com".lower()), 201) for n in ("Ann", "Bo", "Cy"))
+    changed = ok(admin_client.patch(f"{URL}/registrations/{first['id']}", json={"status": "cancelled"}))
+    assert changed["promoted_registration_number"] == second["registration_number"]
+    assert (status(second), status(third)) == ("confirmed", "waitlisted")
+    to, subject, body = mail()[-1]
+    assert (to, subject) == ("bo@example.com", f"Waitlist Spot Open: {second['registration_number']} — Swim")
+    assert "Participant: Bo\n" in body
+    assert "Your spot is held for 7 days. Pay the fee online or at City Hall to keep it." in body
+    assert body.endswith(f"https://city.example/reserve/program-{pid}")
+
+
+def test_someone_leaving_the_waitlist_moves_nobody_up(admin_client, anon_client):
+    pid = program(admin_client)
+    _, second, third = (ok(join(anon_client, pid, name), 201) for name in ("Ann", "Bo", "Cy"))
+    changed = ok(admin_client.patch(f"{URL}/registrations/{second['id']}", json={"status": "cancelled"}))
+    assert "promoted_registration_number" not in changed
+    assert status(third) == "waitlisted"
+
+
+def test_staff_cannot_confirm_more_than_there_are_places(admin_client, anon_client):
+    pid = program(admin_client)
+    first, second = (ok(join(anon_client, pid, name), 201) for name in ("Ann", "Bo"))
+    url = f"{URL}/registrations/{second['id']}"
+    refused(admin_client.patch(url, json={"status": "confirmed"}), 409, "Program is already at capacity")
+    ok(admin_client.patch(f"{URL}/registrations/{first['id']}", json={"status": "confirmed"}))
+    ok(admin_client.patch(f"{URL}/{pid}", json={"capacity": 0}))
+    ok(admin_client.patch(url, json={"status": "waitlisted"}))
+    confirmed = ok(admin_client.patch(url, json={"status": "confirmed", "staff_notes": " Called "}))
+    assert (confirmed["status"], confirmed["staff_notes"], confirmed["hold_expires_at"]) == ("confirmed", "Called", None)
+    refused(admin_client.patch(f"{URL}/registrations/999999", json={"status": "confirmed"}), 404, "Registration not found")
+
+
+@pytest.mark.parametrize("payment", ["paid", "waived"])
+def test_settling_the_fee_keeps_the_place(admin_client, anon_client, payment):
+    held = ok(join(anon_client, program(admin_client)), 201)
+    url = f"{URL}/registrations/{held['id']}"
+    assert ok(admin_client.patch(url, json={"staff_notes": "Called"}))["hold_expires_at"] == held["hold_expires_at"]
+    assert ok(admin_client.patch(url, json={"payment_status": payment}))["hold_expires_at"] is None
+    assert sql("SELECT confirmed_at IS NOT NULL FROM program_registrations WHERE id = %s", held["id"]) == (True,)
+
+
+def test_listing_programs_does_not_wait_for_one_that_is_being_changed(admin_client, anon_client):
+    pid, other = program(admin_client), program(admin_client)
+    busy, free = ok(join(anon_client, pid), 201), ok(join(anon_client, other), 201)
+    expire(busy)
+    expire(free)
+    still_running = []
+    (listed,) = during("SELECT 1 FROM recreation_programs WHERE id = %s FOR UPDATE", (pid,),
+                       lambda: anon_client.get(f"{URL}/public"),
+                       meanwhile=lambda conn: still_running.append(status(free)))
+    assert still_running == ["cancelled"]
+    assert {p["id"]: p["enrolled_count"] for p in ok(listed)} == {pid: 1, other: 0}
+
+
+@pytest.mark.parametrize("over", [{"status": "cancelled"}, {"start_date": "2020-01-01"}])
+def test_holds_in_cancelled_and_past_programs_are_left_alone(admin_client, anon_client, over):
+    pid = program(admin_client)
+    held = ok(join(anon_client, pid), 201)
+    expire(held)
+    ok(admin_client.patch(f"{URL}/{pid}", json=over))
+    ok(anon_client.get(f"{URL}/public"))
+    assert status(held) == "confirmed"
+
+
+# ------------------------------------------------------------------ free and paid places, and the mail about them
+
+
+def test_a_paid_place_is_held_for_a_week(admin_client, anon_client, mail):
+    pid = program(admin_client)
+    made = ok(join(anon_client, pid, " Sam ", " kim@example.com ", participant_age=" 9 ", guardian_name=" Kim ", notes=" Shy "), 201)
+    assert re.fullmatch(rf"REG-{date.today().year}-{made['id']:04d}-[0-9A-F]{{8}}", made["registration_number"])
+    shown = ("status", "payment_status", "fee_amount", "participant_name", "participant_age", "guardian_name", "notes",
+             "program_id", "program_title", "schedule_summary", "start_date", "confirmation_emailed")
+    assert [made[key] for key in shown] == [
+        "confirmed", "unpaid", "$25.00", "Sam", "9", "Kim", "Shy", pid, "Swim", "Mondays", "2099-06-01", False]
+    assert hold_days(made) == 7
+    (to, subject, body), office = mail()
+    assert (to, subject) == ("kim@example.com", f"Program Registration {made['registration_number']} — Swim")
+    assert body == (
+        f"Hello,\n\nRegistration Number: {made['registration_number']}\nProgram: Swim\nSchedule: Mondays\nStatus: Held\n"
+        "Fee: $25.00 (unpaid)\n\nYour spot is held for 7 days. Pay the fee online or at City Hall to keep it.\n"
+        f"\n\nOpen in DocketHall (login required if not signed in): https://city.example/reserve/program-{pid}")
+    assert office == (
+        "office@example.com", f"[DocketHall] New Program Registration: {made['registration_number']} — Swim",
+        "Participant: Sam\nStatus: Confirmed\nContact: kim@example.com"
+        "\n\nOpen in DocketHall (login required if not signed in): https://city.example/app#calendar-manage/programs")
+
+
+def test_a_free_place_is_held_three_days_for_the_emailed_link(admin_client, anon_client, mail):
+    pid = program(admin_client, fee_amount="Free", schedule_summary="")
+    made = ok(join(anon_client, pid, email="kim@example.com"), 201)
+    assert (made["payment_status"], made["confirmation_emailed"], hold_days(made)) == ("waived", True, 3)
+    body = mail()[0][2]
+    assert "Schedule: 2099-06-01\nStatus: Held\nFee: Free (waived)\n" in body
+    assert "Your spot is held for 3 days. Open the link below and choose Confirm My Spot to keep it." in body
+    token = body.split("&confirm_registration=")[1]
+    assert f"/reserve/program-{pid}?program={pid}&" in body
+    kept = ok(anon_client.post(f"{URL}/{pid}/register", json={"confirm_token": token}), 201)
+    assert kept == {"id": made["id"], "registration_number": made["registration_number"], "program_id": pid,
+                    "status": "confirmed", "program_title": "Swim", "hold_expires_at": None}
+
+
+def test_a_link_only_confirms_a_place_in_its_own_program_that_is_still_held(admin_client, anon_client, mail):
+    pid = program(admin_client, fee_amount="Free")
+    made = ok(join(anon_client, pid, email="kim@example.com"), 201)
+    link = {"confirm_token": mail()[0][2].split("&confirm_registration=")[1]}
+    gone = "This confirmation link has expired. Register again, or contact the city."
+    refused(anon_client.post(f"{URL}/{program(admin_client)}/register", json=link), 404, gone)
+    ok(admin_client.patch(f"{URL}/registrations/{made['id']}", json={"status": "cancelled"}))
+    refused(anon_client.post(f"{URL}/{pid}/register", json=link), 404, gone)
+
+
+@pytest.mark.parametrize("email", ["", "kim@example.com"])
+def test_a_free_place_is_held_a_week_when_no_link_can_be_sent(admin_client, anon_client, email):
+    made = ok(join(anon_client, program(admin_client, fee_amount="Free"), email=email), 201)
+    assert (made["confirmation_emailed"], hold_days(made)) == (False, 7)
+    stored = sql("SELECT hold_expires_at FROM program_registrations WHERE id = %s", made["id"])[0]
+    assert stored == datetime.fromisoformat(made["hold_expires_at"])
+
+
+def test_a_waitlisted_resident_is_told_so(admin_client, anon_client, mail):
+    pid = program(admin_client, fee_amount="Free")
+    enroll(pid, 1)
+    made = ok(join(anon_client, pid, email="kim@example.com"), 201)
+    assert (made["status"], made["confirmation_emailed"]) == ("waitlisted", False)
+    body = mail()[0][2]
+    assert "Status: Waitlisted\n" in body
+    assert "The program is currently at capacity, so you have been placed on the waitlist." in body
+    assert "confirm_registration" not in body
+
+
+def test_a_free_place_from_the_waitlist_is_kept_by_its_link(admin_client, anon_client, mail):
+    pid = program(admin_client, fee_amount="Free")
+    enroll(pid, 1)
+    made = ok(join(anon_client, pid, email="kim@example.com"), 201)
+    raised = ok(admin_client.patch(f"{URL}/{pid}", json={"capacity": 2}))
+    assert raised["promoted_registration_numbers"] == [made["registration_number"]]
+    body = mail()[-1][2]
+    assert "Your spot is held for 7 days. Open the link below and choose Confirm My Spot to keep it." in body
+    ok(anon_client.post(f"{URL}/{pid}/register", json={"confirm_token": body.split("&confirm_registration=")[1]}), 201)
+    expire(made)
+    ok(anon_client.get(f"{URL}/public"))
+    assert status(made) == "confirmed"
+
+
+@pytest.mark.parametrize("fee", ["Free", "$25.00"])
+def test_a_verified_address_confirms_only_a_free_place(admin_client, applicant_client, mail, fee):
+    me = ok(applicant_client.get("/api/me"))
+    email = sql("UPDATE users SET email_verified = TRUE WHERE username = %s RETURNING email", me.get("user", me)["username"])[0]
+    pid = program(admin_client, capacity=3, fee_amount=fee)
+    made = ok(join(applicant_client, pid, email=email.upper()), 201)
+    if fee == "Free":
+        assert (made["hold_expires_at"], made["confirmation_emailed"]) == (None, False)
+        assert "Status: Confirmed\n" in mail()[0][2] and "Your spot is confirmed." in mail()[0][2]
+    else:
+        assert hold_days(made) == 7
+    assert ok(join(applicant_client, pid, "Lee", "someone-else@example.com"), 201)["hold_expires_at"]
+
+
+def test_a_verified_resident_moved_up_from_the_waitlist_keeps_the_place(admin_client, applicant_client, mail):
+    me = ok(applicant_client.get("/api/me"))
+    email = sql("UPDATE users SET email_verified = TRUE WHERE username = %s RETURNING email", me.get("user", me)["username"])[0]
+    pid = program(admin_client, fee_amount="Free")
+    enroll(pid, 1)
+    made = ok(join(applicant_client, pid, email=email), 201)
+    ok(admin_client.patch(f"{URL}/{pid}", json={"capacity": 2}))
+    assert "Your spot is confirmed." in mail()[-1][2]
+    assert sql("SELECT status, hold_expires_at FROM program_registrations WHERE id = %s", made["id"]) == ("confirmed", None)
+
+
+def test_other_systems_hear_of_a_registration(admin_client, anon_client):
+    from app.crypto import decrypt_secret
+
+    sql("INSERT INTO outbound_webhooks (name, target_url, events) VALUES ('CRM', 'https://crm.example', '[\"program.registered\"]')")
+    pid = program(admin_client)
+    made = ok(join(anon_client, pid), 201)
+    ((payload,),) = rows("SELECT payload FROM core_outbox WHERE kind = 'webhook'")
+    assert json.loads(decrypt_secret(payload))["envelope"]["data"] == {
+        "registration_number": made["registration_number"], "program_id": pid, "program_title": "Swim", "status": "confirmed"}
