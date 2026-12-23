@@ -260,7 +260,7 @@ def my_complaints(
         ).fetchall()
         rows = cut_page(response, rows, limit, offset)
         ids = [r["id"] for r in rows]
-        docs_by_cid = batch_fetch_docs(conn, ids, include_confidential=True, include_pending=True)
+        docs_by_cid = batch_fetch_docs(conn, ids, include_confidential=False, include_pending=True, own_uploader=user["username"])
         act_by_cid = batch_fetch_activity(conn, ids, include_internal=False)
         msgs_by_cid = batch_fetch_messages(conn, ids, include_internal=False, include_sender=True)
         items = [

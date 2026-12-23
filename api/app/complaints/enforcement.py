@@ -338,8 +338,11 @@ async def upload_complaint_document(  # noqa: C901
                         (complaint_id,),
                     ))
                     can_view_private = bool(user and has_permission(user, "complaints.view_private"))
-                    sees_private = can_view_private or is_owner
-                    docs = fetch_docs(conn, complaint_id, include_confidential=sees_private, include_pending=sees_private)
+                    docs = fetch_docs(
+                        conn, complaint_id, include_confidential=can_view_private,
+                        include_pending=can_view_private or is_owner,
+                        own_uploader=user["username"] if user and is_owner else "",
+                    )
                     act = fetch_activity(
                         conn,
                         complaint_id,
@@ -360,7 +363,7 @@ def download_complaint_document(doc_id: int, request: Request, complaint_number:
         row = conn.execute(
             """
             SELECT d.object_key, d.filename, d.content_type, d.is_confidential, c.complainant_user_id, c.complaint_number,
-                   d.pending_review
+                   d.pending_review, d.uploaded_by
             FROM complaint_documents d
             JOIN complaints c ON c.id = d.complaint_id
             WHERE d.id = %s
@@ -390,7 +393,7 @@ def download_complaint_document(doc_id: int, request: Request, complaint_number:
             raise HTTPException(status_code=404, detail="Document not found")
     if is_conf:
         can_view_private = bool(user and has_permission(user, "complaints.view_private"))
-        if not (can_view_private or is_owner):
+        if not (can_view_private or (is_owner and user and row["uploaded_by"] == user["username"])):
             raise HTTPException(status_code=403, detail="Confidential document requires complaints.view_private")
 
     obj = storage.get_object_or_404(document_bucket(), object_key, detail="Document file not found in storage")
@@ -548,7 +551,10 @@ def post_complaint_message(  # noqa: C901
             else:
                 case = serialize_private(
                     row,
-                    docs=fetch_docs(conn, complaint_id, include_confidential=can_priv, include_pending=can_priv),
+                    docs=fetch_docs(
+                        conn, complaint_id, include_confidential=can_view_private,
+                        include_pending=can_priv, own_uploader=user["username"],
+                    ),
                     activity=fetch_activity(conn, complaint_id, include_internal=False),
                     messages=fetch_messages(conn, complaint_id, include_internal=False),
                     include_internal=False,

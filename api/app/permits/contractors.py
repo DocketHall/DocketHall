@@ -116,6 +116,9 @@ def check_contractor_compliance(
         ).fetchone()
     else:
         return {"matched": False, "compliant": True, "issues": [], "contractor": None}
+    # Ids are easy to count through, so only staff can ask about a registration that isn't active.
+    if row and contractor_id is not None and not include_private and (row["status"] or "").lower() != "active":
+        row = None
     if not row:
         return {
             "matched": False,

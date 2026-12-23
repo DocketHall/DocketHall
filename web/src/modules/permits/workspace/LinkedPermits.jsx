@@ -34,7 +34,7 @@ function LinkedPermit({ lp, permit, busy, setBusy, onUpdated, showToast }) {
     >
       <div>
         <span className="badge neutral tag">{dirLabel}</span>
-        <strong>{lp.permit_number}</strong> — {lp.permit_type_name} ({lp.permit_use_name}){' '}
+        <strong>{lp.permit_number}</strong> — {lp.permit_type_name}{lp.permit_use_name ? ` (${lp.permit_use_name})` : ''}{' '}
         <StatusBadge status={lp.status} />
         {lp.project_name && <span className="muted"> · {lp.project_name}</span>}
       </div>
