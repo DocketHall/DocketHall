@@ -6,7 +6,10 @@ import CoreShell from '../CoreShell.jsx';
 const mockApi = vi.fn();
 vi.mock('../api.js', async (importOriginal) => ({ ...(await importOriginal()), api: (...args) => mockApi(...args) }));
 vi.mock('../toast.jsx', () => ({ useToast: () => vi.fn() }));
-vi.mock('../registry.js', () => ({ loadEnabledFrontendModules: async () => ({}) }));
+vi.mock('../registry.js', async (importOriginal) => {
+  const { loadEnabledFrontendModules } = await importOriginal();
+  return { loadEnabledFrontendModules };
+});
 vi.mock('../GeneralPrefsPage.jsx', () => ({ default: () => <div>Branding page</div> }));
 vi.mock('../SlaEscalationPage.jsx', () => ({ default: () => <div>SLA page</div> }));
 vi.mock('../BackupRestorePage.jsx', () => ({ default: () => <div>Backup page</div> }));
