@@ -22,10 +22,10 @@ import { savedPreview } from './previewContent.js';
 
 const COMPANION_BADGES = { approved: 'active', stale: 'disabled' };
 
-function Heading({ htmlPreview, companion, previewTarget }) {
+function Heading({ htmlPreview, companion, previewTarget, title }) {
   return (
     <div>
-      <h2 id="pdf-html-preview-title" style={{ margin: 0 }}>{htmlPreview.title}</h2>
+      {title}
       <div className="muted" style={{ fontSize: '.8rem', display: 'flex', gap: '.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
         <span>{htmlPreview.page_count} page(s){htmlPreview.used_ocr ? ' · OCR text extracted' : ''}</span>
         {companion && (

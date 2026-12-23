@@ -71,7 +71,8 @@ export default function PreviewDialog(props) {
       onClose={() => setHtmlPreview(null)}
     >
       <div className="modal-card lg" style={{ maxWidth: splitView ? 'min(1120px, calc(100vw - 1.5rem))' : 'min(780px, calc(100vw - 1.5rem))', maxHeight: 'calc(100vh - 2rem)', overflowY: 'auto' }}>
-        <PreviewHeader {...props} />
+        {/* The title stays here so the dialog and the id that names it are in one file. */}
+        <PreviewHeader {...props} title={<h2 id="pdf-html-preview-title" style={{ margin: 0 }}>{htmlPreview.title}</h2>} />
 
         <PreviewNotices {...props} />
 

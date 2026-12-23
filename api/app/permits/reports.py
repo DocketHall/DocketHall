@@ -920,7 +920,6 @@ def export_assessor_report_pdf(
             "Current Use Proposed Changes", "Assessment Final Date",
         ],
         pdf_rows,
-        [56, 48, 46, 48, 66, 48, 72, 86, 56, 160, 50],
     )
     return Response(
         content=pdf_bytes,
@@ -1096,7 +1095,6 @@ def export_inspector_report_pdf(
             ]
             for r in rows
         ],
-        [62, 85, 85, 78, 100, 56, 105, 62, 91],
     )
     return Response(
         content=pdf_bytes,

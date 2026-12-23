@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests.support.assistant import command
+from tests.support.assistant import command, streamed
 
 
 def test_ai_blog_notice_page_publish_without_duplication(admin_client):
@@ -175,14 +175,11 @@ def test_ai_allowed_in_demo_mode_while_config_blocked(admin_client, monkeypatch)
     assert r_del.status_code == 403
 
     # Asking is allowed in demo mode and still enforces daily budget
-    monkeypatch.setattr(
-        ai_assistant,
-        "_call_gemini",
-        lambda key, model, payload, **kw: (
-            ai_assistant._enforce_daily_budget() if kw.get("enforce_budget", True) else None,
-            {"candidates": [{"content": {"parts": [{"text": "Ready in demo."}]}}]},
-        )[1],
-    )
+    def _ready(key, model, payload):
+        ai_assistant._enforce_daily_budget()
+        return {"candidates": [{"content": {"parts": [{"text": "Ready in demo."}]}}]}
+
+    monkeypatch.setattr(ai_assistant, "_stream_gemini_or_meta", streamed(_ready))
     monkeypatch.setattr(ai_assistant, "_load_gemini_config", lambda: ("test-key-12345", "gemini-3.5-flash-lite", "integrations"))
     r_cmd = command(admin_client,"/api/ai/command/stream", json={"prompt": "Summarize today's agenda", "history": []})
     assert r_cmd.status_code == 200, r_cmd.text
@@ -292,12 +289,12 @@ def test_ai_receives_current_page_context(admin_client, monkeypatch):
     admin_client.put("/api/modules/admin/ai_assistant", json={"enabled": True})
     captured = {}
 
-    def _fake_call(api_key, model, payload, **kw):
+    def _fake_call(api_key, model, payload):
         captured["sys"] = payload["systemInstruction"]["parts"][0]["text"]
         captured["user"] = payload["contents"][-1]["parts"][0]["text"]
         return {"candidates": [{"content": {"parts": [{"text": "Viewing agenda #3."}]}}]}
 
-    monkeypatch.setattr(ai_assistant, "_call_gemini", _fake_call)
+    monkeypatch.setattr(ai_assistant, "_stream_gemini_or_meta", streamed(_fake_call))
     monkeypatch.setattr(ai_assistant, "_load_gemini_config", lambda: ("test-key-12345", "gemini-3.5-flash-lite", "integrations"))
 
     res = command(admin_client,

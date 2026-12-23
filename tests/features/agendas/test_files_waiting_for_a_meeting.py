@@ -38,16 +38,16 @@ def _backlog_file(admin):
     return item, sql("SELECT max(id) FROM agenda_documents")[0]
 
 
-def test_a_backlog_file_can_be_read_as_pdf_and_deleted(admin_client):
+def test_a_backlog_file_can_be_downloaded_and_deleted(admin_client):
     before = stored()
     item, file = _backlog_file(admin_client)
-    res = admin_client.get(f"{BACKLOG}/documents/{file}/pdf")
+    res = admin_client.get(f"{BACKLOG}/documents/{file}/download")
     assert res.status_code == 200 and res.content.startswith(b"%PDF")
     assert res.headers["content-disposition"] == 'inline; filename="Plan_A.pdf"'
     assert admin_client.delete(f"{BACKLOG}/{item + 1}/documents/{file}").status_code == 404
     ok(admin_client.delete(f"{BACKLOG}/{item}/documents/{file}"))
     assert stored() == before
-    assert admin_client.get(f"{BACKLOG}/documents/{file}/pdf").status_code == 404
+    assert admin_client.get(f"{BACKLOG}/documents/{file}/download").status_code == 404
 
 
 def test_deleting_a_backlog_file_keeps_what_another_item_still_uses(admin_client):
