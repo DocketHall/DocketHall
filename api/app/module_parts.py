@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date, datetime
 from typing import Any
 
 from .rows import Conn
@@ -166,6 +167,40 @@ class RecordToChange:
     # Or by this column, given in this argument.
     name_column: str = ""
     name_arg: str = ""
+
+
+@dataclass(frozen=True)
+class OpenCase:
+    """One piece of work that is not finished, and the day it is due."""
+
+    id: int
+    reference: str
+    title: str
+    detail: str
+    status: str
+    due: date
+    assigned_to: str = ""
+
+
+@dataclass(frozen=True)
+class DeadlineRule:
+    """How long one kind of work may take before staff are warned (sla.py). A city can change the days."""
+
+    # The city's own numbers are saved under this name, so never change it.
+    key: str
+    # What a city starts with. A later change here does not reach a city that has the rule already.
+    label: str
+    target_days: int
+    warning_days: int
+    # Who sees the rule and what is late, besides those who manage the settings.
+    permission: str
+    # The staff screen that lists the work.
+    link_hash: str
+    # Unfinished work, oldest first and at most 500. It is given a function that turns the time something started
+    # into the last day the rule allows.
+    open_cases: Callable[[Conn, Callable[[datetime], date]], list[OpenCase]]
+    # A switch in the module's ``features``. Nothing is late while it is off.
+    feature: str = ""
 
 
 @dataclass(frozen=True)

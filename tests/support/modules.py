@@ -46,6 +46,7 @@ def garden_plots_installed(app, monkeypatch):
         for slug, schema in tenancy.all_cities():
             with tenancy.tenant_context(slug, schema), pool.connection() as conn:
                 conn.execute("DROP TABLE IF EXISTS garden_plots")
+                conn.execute("DELETE FROM core_sla_rules WHERE module_id = 'garden_plots'")
                 conn.execute("DELETE FROM schema_migrations WHERE version LIKE 'garden_plots:%'")
         app.router.routes[:] = routes
         for name in [n for n in sys.modules if n.startswith(GARDEN_PLOTS)]:

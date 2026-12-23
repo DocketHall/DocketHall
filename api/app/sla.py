@@ -13,9 +13,13 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Configurable SLA thresholds and overdue escalation rules across FOIA, 311/Complaints, and Permits."""
+"""Deadline rules a city can change, the list of what is late, and the daily email about it.
+
+Each module supplies its rules and its unfinished work (``CivicModule.deadlines``).
+"""
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
@@ -28,7 +32,8 @@ from .civic_time import city_timezone, city_today
 from .db import pool
 from .forms import normalize_forward_emails, parse_and_validate_forward_emails
 from .mail import send_direct_email, send_notification_email
-from .registry import is_feature_enabled, is_module_enabled
+from .module_parts import DeadlineRule
+from .registry import get_all_registered_modules, is_feature_enabled, is_module_enabled, modules_shown
 from .locks import AdvisoryLock
 from . import rate_limit, tenancy
 from . import migrations
@@ -53,23 +58,23 @@ CREATE TABLE IF NOT EXISTS core_sla_rules (
 );
 """
 
-_DEFAULT_RULES = [
-    ("foia_deadline", "FOIA / Public Records Statutory Deadline", "records", 10, 3),
-    ("complaint_resolution", "311 / Complaint Target Resolution", "complaints", 14, 3),
-    ("permit_review", "Permit Review Stalled Threshold", "permits", 14, 3),
-]
-
 
 def bootstrap() -> None:
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.SLA_SCHEMA,))
         migrations.run_baseline(conn, SCHEMA)
-        for key, label, mod_id, target_days, warning_days in _DEFAULT_RULES:
-            conn.execute(
-                "INSERT INTO core_sla_rules (rule_key, label, module_id, target_days, warning_days) "
-                "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (rule_key) DO NOTHING",
-                (key, label, mod_id, target_days, warning_days),
-            )
+        for mod in get_all_registered_modules():
+            for rule in mod.deadlines:
+                conn.execute(
+                    "INSERT INTO core_sla_rules (rule_key, label, module_id, target_days, warning_days) "
+                    "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (rule_key) DO NOTHING",
+                    (rule.key, rule.label, mod.id, rule.target_days, rule.warning_days),
+                )
+
+
+def _supplied_rules() -> dict[str, tuple[str, DeadlineRule]]:
+    """The rules of the modules this city may be told about, on or off: key to (module, rule)."""
+    return {rule.key: (mod.id, rule) for mod in modules_shown() for rule in mod.deadlines}
 
 
 def _row_to_rule(r) -> dict:
@@ -101,143 +106,62 @@ def get_sla_target_days(rule_key: str, default_days: int = 10) -> int:
     return default_days
 
 
-def _parse_iso_date(val: str | None) -> date | None:
-    s = (val or "").strip()[:10]
-    if not s:
-        return None
-    try:
-        return date.fromisoformat(s)
-    except ValueError:
-        return None
-
-
-def _table_exists(conn: Conn, table_name: str) -> bool:
-    row = conn.execute("SELECT to_regclass(%s)", (table_name,)).fetchone()
-    return bool(row and row[0])
-
-
 def _load_rules_map(conn: Conn) -> dict[str, dict]:
+    """The city's saved rules, without any that no module supplies now."""
+    supplied = _supplied_rules()
     rows = conn.execute(
         "SELECT rule_key, label, module_id, target_days, warning_days, "
         "escalation_email, auto_escalate, enabled, updated_by, updated_at "
         "FROM core_sla_rules ORDER BY rule_key"
     ).fetchall()
-    return {r["rule_key"]: _row_to_rule(r) for r in rows}
+    return {r["rule_key"]: _row_to_rule(r) for r in rows if r["rule_key"] in supplied}
 
 
-def evaluate_sla_alerts(conn: Conn, allowed_modules: set[str] | None = None) -> dict:  # noqa: C901, PLR0912, PLR0915
+def _alerts_of(conn: Conn, module_id: str, supplied: DeadlineRule, rule: dict, today: date, tz: ZoneInfo) -> list[dict]:
+    """What is late under one rule, or will be within its warning days."""
+
+    def last_day(started: datetime) -> date:
+        return started.astimezone(tz).date() + timedelta(days=rule["target_days"])
+
+    alerts = []
+    for case in supplied.open_cases(conn, last_day):
+        days_rem = (case.due - today).days
+        if days_rem > rule["warning_days"]:
+            continue
+        alerts.append({
+            "rule_key": supplied.key,
+            "module_id": module_id,
+            "record_id": case.id,
+            "reference": case.reference,
+            "title": case.title,
+            "detail": case.detail,
+            "status": case.status,
+            "assigned_to": case.assigned_to,
+            "due_date": case.due.isoformat(),
+            "days_remaining": days_rem,
+            "severity": "overdue" if days_rem < 0 else "warning",
+            "link_hash": supplied.link_hash,
+        })
+    return alerts
+
+
+def _is_on(module_id: str, rule: DeadlineRule) -> bool:
+    return is_feature_enabled(module_id, rule.feature) if rule.feature else is_module_enabled(module_id)
+
+
+def evaluate_sla_alerts(conn: Conn, allowed_rules: set[str] | None = None) -> dict:
+    """What is late, for the rules with these keys or for all. A fault in a module is not hidden: nobody should be
+    told that nothing is late when it could not be checked."""
     rules = _load_rules_map(conn)
     today = city_today(conn)
     tz = city_timezone(conn)
     alerts: list[dict] = []
-
-    # 1. FOIA / Public Records Requests
-    r_foia = rules.get("foia_deadline")
-    if (allowed_modules is None or "records" in allowed_modules) and is_feature_enabled("records", "foia_requests") and r_foia and r_foia["enabled"] and _table_exists(conn, "public_records_requests"):
-        rows = conn.execute(
-            "SELECT id, request_number, subject, department, status, due_date, assigned_to, created_at "
-            "FROM public_records_requests "
-            "WHERE status NOT IN ('fulfilled', 'closed', 'denied') "
-            "ORDER BY created_at ASC LIMIT 500"
-        ).fetchall()
-        for r in rows:
-            created_d = r["created_at"].astimezone(tz).date() if r["created_at"] else today
-            due_d = _parse_iso_date(r["due_date"]) or (created_d + timedelta(days=r_foia["target_days"]))
-            days_rem = (due_d - today).days
-            if days_rem < 0:
-                severity = "overdue"
-            elif days_rem <= r_foia["warning_days"]:
-                severity = "warning"
-            else:
-                continue
-            alerts.append({
-                "rule_key": "foia_deadline",
-                "module_id": "records",
-                "record_id": r["id"],
-                "reference": r["request_number"],
-                "title": r["subject"],
-                "detail": r["department"] or "Public Records",
-                "status": r["status"],
-                "assigned_to": r["assigned_to"] or "",
-                "due_date": due_d.isoformat(),
-                "days_remaining": days_rem,
-                "severity": severity,
-                "link_hash": "#records-repo/foia",
-            })
-
-    # 2. 311 / Complaints
-    r_comp = rules.get("complaint_resolution")
-    if (allowed_modules is None or "complaints" in allowed_modules) and is_module_enabled("complaints") and r_comp and r_comp["enabled"] and _table_exists(conn, "complaints"):
-        rows = conn.execute(
-            "SELECT id, complaint_number, subject_property_address, ordinance_section, "
-            "status, assigned_to, nov_compliance_deadline, reinspection_date, created_at "
-            "FROM complaints "
-            "WHERE status NOT IN ('resolved', 'dismissed') "
-            "ORDER BY created_at ASC LIMIT 500"
-        ).fetchall()
-        for r in rows:
-            created_d = r["created_at"].astimezone(tz).date() if r["created_at"] else today
-            target_d = created_d + timedelta(days=r_comp["target_days"])
-            for d_str in (r["nov_compliance_deadline"], r["reinspection_date"]):
-                parsed = _parse_iso_date(d_str)
-                if parsed and parsed < target_d:
-                    target_d = parsed
-            days_rem = (target_d - today).days
-            if days_rem < 0:
-                severity = "overdue"
-            elif days_rem <= r_comp["warning_days"]:
-                severity = "warning"
-            else:
-                continue
-            alerts.append({
-                "rule_key": "complaint_resolution",
-                "module_id": "complaints",
-                "record_id": r["id"],
-                "reference": r["complaint_number"],
-                "title": r["subject_property_address"] or "311 / Code Case",
-                "detail": r["ordinance_section"] or "Code / 311",
-                "status": r["status"],
-                "assigned_to": r["assigned_to"] or "",
-                "due_date": target_d.isoformat(),
-                "days_remaining": days_rem,
-                "severity": severity,
-                "link_hash": "#complaints-manage",
-            })
-
-    # 3. Stalled Permit Reviews
-    r_perm = rules.get("permit_review")
-    if (allowed_modules is None or "permits" in allowed_modules) and is_module_enabled("permits") and r_perm and r_perm["enabled"] and _table_exists(conn, "permits"):
-        rows = conn.execute(
-            "SELECT id, permit_number, property_address, permit_type_name, status, "
-            "COALESCE(updated_at, created_at) AS touched_at "
-            "FROM permits "
-            "WHERE status IN ('submitted', 'under_review', 'in_review', 'needs_info', 'pending', 'incomplete', 'corrections_required') "
-            "ORDER BY COALESCE(updated_at, created_at) ASC LIMIT 500"
-        ).fetchall()
-        for r in rows:
-            touch_d = r["touched_at"].astimezone(tz).date() if r["touched_at"] else today
-            due_d = touch_d + timedelta(days=r_perm["target_days"])
-            days_rem = (due_d - today).days
-            if days_rem < 0:
-                severity = "overdue"
-            elif days_rem <= r_perm["warning_days"]:
-                severity = "warning"
-            else:
-                continue
-            alerts.append({
-                "rule_key": "permit_review",
-                "module_id": "permits",
-                "record_id": r["id"],
-                "reference": r["permit_number"],
-                "title": r["property_address"] or "Permit Application",
-                "detail": r["permit_type_name"] or "Permit Review",
-                "status": r["status"],
-                "assigned_to": "",
-                "due_date": due_d.isoformat(),
-                "days_remaining": days_rem,
-                "severity": severity,
-                "link_hash": "#permits-review",
-            })
+    for key, (module_id, supplied) in _supplied_rules().items():
+        rule = rules.get(key)
+        if not rule or not rule["enabled"] or (allowed_rules is not None and key not in allowed_rules):
+            continue
+        if _is_on(module_id, supplied):
+            alerts += _alerts_of(conn, module_id, supplied, rule, today, tz)
 
     alerts.sort(key=lambda a: (0 if a["severity"] == "overdue" else 1, a["days_remaining"], a["reference"]))
     overdue_count = sum(1 for a in alerts if a["severity"] == "overdue")
@@ -246,7 +170,7 @@ def evaluate_sla_alerts(conn: Conn, allowed_modules: set[str] | None = None) -> 
     for rk, rule in rules.items():
         if not is_module_enabled(rule["module_id"]):
             continue
-        if allowed_modules is not None and rule["module_id"] not in allowed_modules:
+        if allowed_rules is not None and rk not in allowed_rules:
             continue
         by_rule[rk] = {
             "overdue": sum(1 for a in alerts if a["rule_key"] == rk and a["severity"] == "overdue"),
@@ -263,17 +187,19 @@ def evaluate_sla_alerts(conn: Conn, allowed_modules: set[str] | None = None) -> 
     }
 
 
+def _permitted_rules(user: dict) -> set[str] | None:
+    """The keys of the rules this person may see, or None for all of them."""
+    if has_permission(user, "settings.manage"):
+        return None
+    return {key for key, (_, rule) in _supplied_rules().items() if has_permission(user, rule.permission)}
+
+
 def _require_sla_viewer(request: Request) -> dict:
     user = current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    allowed = (
-        has_permission(user, "settings.manage")
-        or has_permission(user, "records.manage")
-        or has_permission(user, "complaints.manage")
-        or has_permission(user, "permits.manage")
-    )
-    if not allowed:
+    allowed = _permitted_rules(user)
+    if allowed is not None and not allowed:
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     return user
 
@@ -293,28 +219,15 @@ class SlaRulePatch(BaseModel):
         return normalize_forward_emails(v)
 
 
-def _permitted_sla_modules(user: dict) -> set[str] | None:
-    if has_permission(user, "settings.manage"):
-        return None
-    allowed: set[str] = set()
-    if has_permission(user, "records.manage"):
-        allowed.add("records")
-    if has_permission(user, "complaints.manage"):
-        allowed.add("complaints")
-    if has_permission(user, "permits.manage"):
-        allowed.add("permits")
-    return allowed
-
-
 @router.get("/rules")
 def list_sla_rules(user: dict = Depends(_require_sla_viewer)):
-    allowed_modules = _permitted_sla_modules(user)
+    allowed_rules = _permitted_rules(user)
     with pool.connection() as conn:
         rules = list(_load_rules_map(conn).values())
-    if allowed_modules is not None:
+    if allowed_rules is not None:
         rules = [
             r for r in rules
-            if r["module_id"] in allowed_modules and is_module_enabled(r["module_id"])
+            if r["rule_key"] in allowed_rules and is_module_enabled(r["module_id"])
         ]
     return {"rules": rules}
 
@@ -330,6 +243,8 @@ def update_sla_rule(
         raise HTTPException(status_code=400, detail="Target days must be between 1 and 365")
     if body.warning_days is not None and (body.warning_days < 0 or body.warning_days > 90):
         raise HTTPException(status_code=400, detail="Warning days must be between 0 and 90")
+    if rule_key not in _supplied_rules():
+        raise HTTPException(status_code=404, detail="SLA rule not found")
     with pool.connection() as conn:
         row = conn.execute(
             "UPDATE core_sla_rules SET "
@@ -360,9 +275,9 @@ def update_sla_rule(
 
 @router.get("/alerts")
 def get_sla_alerts(user: dict = Depends(_require_sla_viewer)):
-    allowed_modules = _permitted_sla_modules(user)
+    allowed_rules = _permitted_rules(user)
     with pool.connection() as conn:
-        return evaluate_sla_alerts(conn, allowed_modules=allowed_modules)
+        return evaluate_sla_alerts(conn, allowed_rules=allowed_rules)
 
 
 def run_sla_escalation_digest(request: Request | None = None) -> dict:

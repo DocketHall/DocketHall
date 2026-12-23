@@ -14,10 +14,13 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What permits add to the shared pages: search, transparency figures, the bell and My Account."""
+"""What permits add to the shared pages: search, transparency figures, deadlines, the bell and My Account."""
+from collections.abc import Callable
+from datetime import date, datetime
+
 from ..auth.roles import has_permission
 from ..civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_today
-from ..module_parts import AccountPage, PerformanceReport
+from ..module_parts import AccountPage, DeadlineRule, OpenCase, PerformanceReport
 from ..money import parse_fee_cents
 from ..notification_items import Bell, table_exists
 from ..permits.loading import link_counter_applications
@@ -112,6 +115,39 @@ PERFORMANCE = PerformanceReport(
     measure=_turnaround,
     csv_label="Permit Turnaround",
     csv_row=lambda r: [r["permit_type"], r["total_applications"], r["issued_count"], "", r["avg_turnaround_days"]],
+)
+
+
+def _open_reviews(conn: Conn, last_day: Callable[[datetime], date]) -> list[OpenCase]:
+    """Applications waiting for a decision. The days count from the last change."""
+    rows = conn.execute(
+        "SELECT id, permit_number, property_address, permit_type_name, status, "
+        "COALESCE(updated_at, created_at) AS touched_at "
+        "FROM permits "
+        "WHERE status IN ('submitted', 'under_review', 'in_review', 'needs_info', 'pending', 'incomplete', 'corrections_required') "
+        "ORDER BY COALESCE(updated_at, created_at) ASC LIMIT 500"
+    ).fetchall()
+    return [
+        OpenCase(
+            id=r["id"],
+            reference=r["permit_number"],
+            title=r["property_address"] or "Permit Application",
+            detail=r["permit_type_name"] or "Permit Review",
+            status=r["status"],
+            due=last_day(r["touched_at"]),
+        )
+        for r in rows
+    ]
+
+
+DEADLINE = DeadlineRule(
+    key="permit_review",
+    label="Permit Review Stalled Threshold",
+    target_days=14,
+    warning_days=3,
+    permission="permits.manage",
+    link_hash="#permits-review",
+    open_cases=_open_reviews,
 )
 
 

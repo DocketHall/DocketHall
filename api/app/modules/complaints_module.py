@@ -145,6 +145,7 @@ MODULE = CivicModule(
     backup_tables=COMPLAINTS_BACKUP_TABLES,
     public_figures=parts.public_figures,
     performance=parts.PERFORMANCE,
+    deadlines=[parts.DEADLINE],
     account_lists={"complaints": parts.account_complaints},
     account_counts=parts.account_counts,
     webhook_events={

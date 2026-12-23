@@ -193,6 +193,39 @@ def test_its_staff_are_told_what_waits_and_can_clear_it():
 
 
 @pytest.mark.usefixtures("garden_plots")
+def test_its_late_work_is_listed_for_its_staff(admin_client):
+    def late(client):
+        return [(a["reference"], a["severity"]) for a in ok(client.get("/api/sla/alerts"))["alerts"]]
+
+    def rules(client):
+        return {r["rule_key"]: (r["label"], r["target_days"]) for r in ok(client.get("/api/sla/rules"))["rules"]}
+
+    keeper = staff("garden_plots.manage")
+    assert (late(keeper), rules(keeper)) == ([("PLOT-1", "overdue")], {"plot_weeding": ("Plots to Weed", 7)})
+    assert late(staff("permits.manage")) == []
+    ok(admin_client.patch("/api/sla/rules/plot_weeding", json={"target_days": 60}))
+    assert late(admin_client) == []
+    ok(admin_client.patch("/api/sla/rules/plot_weeding", json={"target_days": 7}))
+    ok(admin_client.patch(SWITCH, json={"enabled": False}))
+    assert (late(admin_client), late(keeper)) == ([], [])
+
+
+@pytest.mark.usefixtures("shipped")
+def test_a_city_without_it_has_no_rule_for_its_late_work(admin_client):
+    assert "plot_weeding" not in {r["rule_key"] for r in ok(admin_client.get("/api/sla/rules"))["rules"]}
+    assert admin_client.patch("/api/sla/rules/plot_weeding", json={"target_days": 5}).status_code == 404
+
+
+def test_without_any_module_nothing_is_late(admin_client, monkeypatch):
+    monkeypatch.setattr(registry, "_REGISTERED", {})
+    assert ok(admin_client.get("/api/sla/rules")) == {"rules": []}
+    assert ok(admin_client.get("/api/sla/alerts")) == {
+        "summary": {"total": 0, "overdue": 0, "warning": 0, "by_rule": {}}, "alerts": [],
+    }
+    assert ok(admin_client.post("/api/sla/run-digest"))["sent"] is False
+
+
+@pytest.mark.usefixtures("garden_plots")
 def test_staff_choose_who_is_told_of_its_events(admin_client):
     rules = {"garden_plots_requested": {"extra_emails": "garden@example.com"}}
     saved = ok(admin_client.put("/api/integrations/notifications/garden_plots", json={"rules": rules}))

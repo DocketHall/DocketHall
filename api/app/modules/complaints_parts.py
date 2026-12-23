@@ -14,7 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""What complaints add to the shared pages: transparency figures, the bell and My Account."""
+"""What complaints add to the shared pages: transparency figures, deadlines, the bell and My Account."""
+from collections.abc import Callable
+from datetime import date, datetime
 import re
 
 from ..auth.roles import has_permission
@@ -22,7 +24,8 @@ from ..civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL
 from ..codification.published import VISIBLE_SECTIONS_CTE
 from ..complaints.notifications import complaint_items, work_order_items
 from ..complaints.schema import load_complaint_settings
-from ..module_parts import AccountPage, PerformanceReport
+from ..dates import saved_date
+from ..module_parts import AccountPage, DeadlineRule, OpenCase, PerformanceReport
 from ..notification_items import Bell, table_exists
 from ..registry import is_feature_enabled
 from ..rows import Conn, returned_row
@@ -105,6 +108,41 @@ PERFORMANCE = PerformanceReport(
     measure=_resolution_times,
     csv_label="311 & Code Enforcement",
     csv_row=lambda r: [r["category"], r["total_cases"], r["resolved_cases"], "", r["avg_resolution_days"]],
+)
+
+
+def _open_cases(conn: Conn, last_day: Callable[[datetime], date]) -> list[OpenCase]:
+    """Cases not closed yet, each due on the first of its dates."""
+    rows = conn.execute(
+        "SELECT id, complaint_number, subject_property_address, ordinance_section, "
+        "status, assigned_to, nov_compliance_deadline, reinspection_date, created_at "
+        "FROM complaints "
+        "WHERE status NOT IN ('resolved', 'dismissed') "
+        "ORDER BY created_at ASC LIMIT 500"
+    ).fetchall()
+    cases = []
+    for r in rows:
+        own = (saved_date(r["nov_compliance_deadline"]), saved_date(r["reinspection_date"]))
+        cases.append(OpenCase(
+            id=r["id"],
+            reference=r["complaint_number"],
+            title=r["subject_property_address"] or "311 / Code Case",
+            detail=r["ordinance_section"] or "Code / 311",
+            status=r["status"],
+            due=min([last_day(r["created_at"]), *(day for day in own if day)]),
+            assigned_to=r["assigned_to"],
+        ))
+    return cases
+
+
+DEADLINE = DeadlineRule(
+    key="complaint_resolution",
+    label="311 / Complaint Target Resolution",
+    target_days=14,
+    warning_days=3,
+    permission="complaints.manage",
+    link_hash="#complaints-manage",
+    open_cases=_open_cases,
 )
 
 

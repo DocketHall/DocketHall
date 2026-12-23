@@ -69,6 +69,7 @@ A module can also add to these shared screens and jobs, each through a field of 
 | Results in the public search | `search` |
 | Something to rent on the Reservations & Rentals page | `web/src/modules/<name>/reserve.jsx`; see `web/src/modules/reservations/moduleRentals.js` |
 | Figures on the public transparency page | `public_figures` |
+| Work that is late after some days, for the deadline alerts and their daily email | `deadlines`. A fault here fails the whole list, so that nobody is told nothing is late |
 | A topic people can sign up to be emailed about | `alert_topics` |
 | A list on a resident's My Account page | `account_items`. For a design of its own, `account_lists` and `account_counts`, drawn by `web/src/modules/<name>/account.jsx` |
 | Items under the staff bell | `action_items`, and `actionLabels` in `site.jsx` |
@@ -92,7 +93,7 @@ A module can also add to these shared screens and jobs, each through a field of 
 | Help guides | `help_docs/` in the module's folder. Only cities that have the module see them |
 | Addresses that close with a feature switch | `routes` in that entry of `features` |
 
-Shared pages ask a module through `answer_of` (`module_answers.py`), so one that fails is left out, logged and sent as an error alert while the rest of the page still shows. Shared code asks every module for what it supplies and does not name one. `tests/rules/test_module_names.py` fails when it does. `modules/spots/` (Pick-a-Spot), `modules/gallery/` (Photo Gallery), `modules/utilities/` (Utility Billing) and `modules/records/` (Public Documents & Contracts) are real modules of this kind; the [engineering checklist](ENGINEERING_CHECKLIST.md#one-folder-for-each-module) lists the features still to move. `tests/fixtures/modules/garden_plots/` is a small made-up module that the tests add and use without a change to shared code.
+Shared pages, except the deadline alerts, ask a module through `answer_of` (`module_answers.py`), so one that fails is left out, logged and sent as an error alert while the rest of the page still shows. Shared code asks every module for what it supplies and does not name one. `tests/rules/test_module_names.py` fails when it does. `modules/spots/` (Pick-a-Spot), `modules/gallery/` (Photo Gallery), `modules/utilities/` (Utility Billing) and `modules/records/` (Public Documents & Contracts) are real modules of this kind; the [engineering checklist](ENGINEERING_CHECKLIST.md#one-folder-for-each-module) lists the features still to move. `tests/fixtures/modules/garden_plots/` is a small made-up module that the tests add and use without a change to shared code.
 
 Code every city needs, such as sign-in, users, payments and backups, is not a module. It is included directly in `main.py`.
 
