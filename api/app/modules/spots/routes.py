@@ -65,7 +65,7 @@ ATTACHMENT_EXTS = frozenset({".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic"})
 def _require_shown() -> None:
     """The public side is part of Reservations & Rentals, so it is hidden with that card."""
     if "reservations" in get_hidden_home_cards():
-        raise HTTPException(status_code=404, detail="Reservations are not shown on this site")
+        raise HTTPException(status_code=404, detail='Public feature "reservations" is disabled')
 
 
 _PUBLIC = [Depends(_require_shown)]
