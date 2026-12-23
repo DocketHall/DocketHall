@@ -17,7 +17,7 @@
 
 import React, { lazy } from 'react';
 
-const AgendasPublicTab = lazy(() => import('../../public/AgendasPublicTab.jsx'));
+const AgendasPublicTab = lazy(() => import('./AgendasPublicTab.jsx'));
 
 /** What the shared pages show of this module. See core/siteParts.js. */
 export default {

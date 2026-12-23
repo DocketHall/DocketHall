@@ -16,10 +16,10 @@
  */
 
 import React from 'react';
-import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
-import EmptyState from '../../core/EmptyState.jsx';
-import DataTable from '../../core/DataTable.jsx';
-import Pagination from '../../core/Pagination.jsx';
+import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
+import EmptyState from '../../../core/EmptyState.jsx';
+import DataTable from '../../../core/DataTable.jsx';
+import Pagination from '../../../core/Pagination.jsx';
 import AgendaRow from './AgendaRow.jsx';
 
 function AgendaFilters({ list, headingRef: listHeadingRef }) {

@@ -119,6 +119,14 @@
       "count": 1
     }
   },
+  "src/modules/agendas/LiveVotingBoardModal.jsx": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
   "src/modules/blog/BlogSecondaryTabs.jsx": {
     "max-lines-per-function": {
       "count": 1
@@ -248,14 +256,6 @@
   "src/public/AuthModal.jsx": {
     "complexity": {
       "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/public/LiveVotingBoardModal.jsx": {
-    "complexity": {
-      "count": 1
     },
     "max-lines-per-function": {
       "count": 1

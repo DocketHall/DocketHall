@@ -16,12 +16,12 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { formatApiError, ApiError } from '../core/api.js';
-import BusyButton from '../core/BusyButton.jsx';
-import FormError from '../core/FormError.jsx';
-import StatusBadge from '../core/StatusBadge.jsx';
-import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
-import { publicRequest } from '../core/publicRequest.js';
+import { formatApiError, ApiError } from '../../core/api.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import FormError from '../../core/FormError.jsx';
+import StatusBadge from '../../core/StatusBadge.jsx';
+import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
+import { publicRequest } from '../../core/publicRequest.js';
 
 const STANCE_LABELS = {
   in_favor: 'In Favor',

@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { safeHttpUrl } from '../../core/safeUrl.js';
+import { safeHttpUrl } from '../../../core/safeUrl.js';
 import MediaTranscript from './MediaTranscript.jsx';
 import { toEmbedUrl, VIDEO_FILE_RE } from './media.js';
 

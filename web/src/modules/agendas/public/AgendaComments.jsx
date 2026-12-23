@@ -16,9 +16,9 @@
  */
 
 import React from 'react';
-import { formatDate } from '../../core/api.js';
-import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
+import { formatDate } from '../../../core/api.js';
+import BusyButton from '../../../core/BusyButton.jsx';
+import FormError from '../../../core/FormError.jsx';
 import SpeakerSignupSection from '../SpeakerSignupSection.jsx';
 
 function CommentList({ comments }) {

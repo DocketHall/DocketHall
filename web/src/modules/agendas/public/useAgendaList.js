@@ -16,9 +16,9 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { publicData } from '../../core/publicRequest.js';
-import { fetchAllPages } from '../../core/fetchAllPages.js';
-import { publicJson } from '../publicJson.js';
+import { publicData } from '../../../core/publicRequest.js';
+import { fetchAllPages } from '../../../core/fetchAllPages.js';
+import { publicJson } from '../../../public/publicJson.js';
 
 /** The published meetings, which have accessible versions, and the board, year and word filters over them. */
 export function useAgendaList() {
