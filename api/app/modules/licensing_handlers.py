@@ -17,8 +17,7 @@
 """What the assistant's tools for this module do. ``licensing_tools.py`` says who may use each."""
 from __future__ import annotations
 
-from psycopg import sql
-
+from ..permits import queries
 from ..permits.compliance import add_compliance_program, save_compliance_inspection
 from ..permits.contractor_routes import add_contractor, edit_contractor
 from ..permits.models import (
@@ -43,14 +42,7 @@ def list_contractor_licenses_tool(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     q = str(args.get("query") or "").strip()
     st_f = str(args.get("status") or "").strip().lower()
-    like = f"%{q}%"
-    rows = conn.execute(
-        "SELECT license_number, business_name, license_type, contact_name, email, phone, license_expires_at, status "
-        "FROM contractor_licenses "
-        "WHERE (%s = '' OR business_name ILIKE %s OR license_number ILIKE %s OR license_type ILIKE %s) "
-        "AND (%s = '' OR LOWER(status) = %s) ORDER BY id DESC LIMIT 20",
-        (q, like, like, like, st_f, st_f),
-    ).fetchall()
+    rows = queries.search_contractors(conn, q, st_f, limit=20)
     return (
         {
             "ok": True,
@@ -68,33 +60,7 @@ def list_compliance_programs_tool(call: ToolCall) -> ToolResult:
     q = str(args.get("query") or "").strip()
     ptype = str(args.get("program_type") or "").strip()
     st_f = str(args.get("status") or "").strip().lower()
-    terms = extract_search_terms(q)
-    params: list = []
-    where_parts: list[sql.Composable] = []
-    if terms:
-        term_clauses = sql.SQL(" AND ").join(
-            sql.SQL("(property_address ILIKE %s OR parcel_id ILIKE %s OR owner_name ILIKE %s OR certificate_number ILIKE %s OR program_type ILIKE %s)")
-            for _ in terms
-        )
-        where_parts.append(sql.SQL("({})").format(term_clauses))
-        for t in terms:
-            like = f"%{t}%"
-            params.extend([like, like, like, like, like])
-    if ptype:
-        where_parts.append(sql.SQL("program_type ILIKE %s"))
-        params.append(f"%{ptype}%")
-    if st_f:
-        where_parts.append(sql.SQL("LOWER(status) = %s"))
-        params.append(st_f)
-    where_sql = (sql.SQL("WHERE ") + sql.SQL(" AND ").join(where_parts) + sql.SQL(" ")) if where_parts else sql.SQL("")
-    rows = conn.execute(
-        sql.SQL(
-            "SELECT id, program_type, property_address, parcel_id, unit_count, owner_name, local_agent_name, "
-            "cycle_months, last_inspected_date, next_inspection_date, last_result, inspector, certificate_number, status, notes "
-            "FROM recurring_compliance_programs {}ORDER BY next_inspection_date ASC NULLS LAST, id DESC LIMIT 20"
-        ).format(where_sql),
-        tuple(params),
-    ).fetchall()
+    rows = queries.search_compliance_programs(conn, extract_search_terms(q), ptype, st_f, limit=20)
     return (
         {
             "ok": True,

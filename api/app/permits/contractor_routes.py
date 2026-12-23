@@ -43,6 +43,7 @@ from ..storage import (
     validate_document_upload,
 )
 from ..tenancy import tenant_object_key
+from . import queries
 from .models import (
     CONTRACTOR_STATUSES,
     ContractorIn,
@@ -90,18 +91,9 @@ def list_contractors(
     limit: Limit = PAGE_SIZE,
     offset: Offset = 0,
 ):
-    ql = f"%{q.strip()}%"
     st = status.strip().lower()
     with pool.connection() as conn:
-        rows = conn.execute(
-            sql.SQL(
-                "SELECT {} FROM contractor_licenses "
-                "WHERE (%s = '' OR status = %s) "
-                "AND (%s = '%%' OR license_number ILIKE %s OR business_name ILIKE %s OR contact_name ILIKE %s OR license_type ILIKE %s) "
-                "ORDER BY business_name ASC, id ASC LIMIT %s OFFSET %s"
-            ).format(sql.SQL(_CONTRACTOR_COLS)),
-            (st, st, ql, ql, ql, ql, ql, limit + 1, offset),
-        ).fetchall()
+        rows = queries.contractors_in_order(conn, q.strip(), st, limit=limit + 1, offset=offset)
         rows = cut_page(response, rows, limit, offset)
         today = city_today(conn)
         items = [row_to_contractor(r, today) for r in rows]

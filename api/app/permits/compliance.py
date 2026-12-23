@@ -47,22 +47,17 @@ from .models import (
 MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
+from . import queries
 from .contractors import _CONTRACTOR_COLS, row_to_contractor
 from .loading import compute_statutory_clock
 from .fees import compute_permit_ledger_cents
+from .queries import _COMP_COLS
 from ..pdf.ua import esc, kv_table_html, qr_img_html, render_pdf_ua
 from .. import rate_limit, tenancy
 
 router = APIRouter()
 
 # ------------------------------------------------------------------ recurring compliance / rental & fire programs
-
-_COMP_COLS = (
-    "id, program_type, property_address, parcel_id, unit_count, owner_name, "
-    "local_agent_name, local_agent_phone, local_agent_email, cycle_months, "
-    "last_inspected_date, next_inspection_date, last_result, inspector, "
-    "certificate_number, status, notes, created_at, updated_at"
-)
 
 
 def _row_to_comp_program(r, today: date) -> dict:
@@ -110,20 +105,10 @@ def list_compliance_programs(
     status: str = "",
     _: dict = Depends(require_permission("permits.manage")),
 ):
-    ql = f"%{q.strip()}%"
     pt = program_type.strip()
     st = status.strip().lower()
     with pool.connection() as conn:
-        rows = conn.execute(
-            sql.SQL(
-                "SELECT {} FROM recurring_compliance_programs "
-                "WHERE (%s = '' OR program_type = %s) "
-                "AND (%s = '' OR status = %s) "
-                "AND (%s = '%%' OR property_address ILIKE %s OR owner_name ILIKE %s OR local_agent_name ILIKE %s OR parcel_id ILIKE %s OR certificate_number ILIKE %s) "
-                "ORDER BY next_inspection_date ASC NULLS LAST, id DESC"
-            ).format(sql.SQL(_COMP_COLS)),
-            (pt, pt, st, st, ql, ql, ql, ql, ql, ql),
-        ).fetchall()
+        rows = queries.compliance_programs(conn, q.strip(), pt, st)
     today = city_today()
     return [_row_to_comp_program(r, today) for r in rows]
 

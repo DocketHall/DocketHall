@@ -29,10 +29,11 @@ from ..agendas import queries as agenda_queries
 from ..agendas.models import ItemIn
 from ..auth import roles as auth_roles
 from ..db import pool
-from ..permits import INSPECTION_RESULTS
+from ..permits import INSPECTION_RESULTS, queries
 from ..permits.applications import apply_for_permit
 from ..permits.fee_routes import record_fee_entry
 from ..permits.inspections import edit_inspection, schedule_inspection
+from ..permits.loading import documents_by_permit
 from ..permits.messages import add_permit_message
 from ..permits.models import (
     FeeEntryIn,
@@ -105,42 +106,24 @@ def read_permit_document_tool(args: dict) -> tuple[dict, None]:
     pnum = str(args.get("permit_number") or "").strip()
     doc_id = args.get("document_id")
     with db.pool.connection() as conn:
-        prow = conn.execute(
-            "SELECT id, permit_number FROM permits WHERE UPPER(permit_number) = UPPER(%s)",
-            (pnum,),
-        ).fetchone()
-        if not prow:
+        permit = queries.permit_by_number(conn, pnum)
+        if not permit:
             return ({"ok": False, "error": f"Permit '{pnum}' not found"}, None)
-        permit_id, canonical_pnum = prow["id"], prow["permit_number"]
         if doc_id is not None:
-            doc_rows = conn.execute(
-                "SELECT id, filename, doc_category, content_type, object_key, is_superseded "
-                "FROM permit_documents WHERE permit_id = %s AND id = %s",
-                (permit_id, int(doc_id)),
-            ).fetchall()
+            document = queries.permit_document(conn, permit["id"], int(doc_id))
+            doc_rows = [document] if document else []
         else:
-            doc_rows = conn.execute(
-                "SELECT id, filename, doc_category, content_type, object_key, is_superseded "
-                "FROM permit_documents WHERE permit_id = %s AND COALESCE(is_superseded, FALSE) = FALSE "
-                "ORDER BY id ASC LIMIT 8",
-                (permit_id,),
-            ).fetchall()
+            doc_rows = queries.current_documents(conn, permit["id"], limit=8)
     if not doc_rows:
-        return ({"ok": True, "permit_number": canonical_pnum, "documents": []}, None)
-    return _extract_permit_docs_from_storage(canonical_pnum, doc_rows)
+        return ({"ok": True, "permit_number": permit["permit_number"], "documents": []}, None)
+    return _extract_permit_docs_from_storage(permit["permit_number"], doc_rows)
 
 
 def list_permits_tool(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     q = str(args.get("query") or "").strip()
     st_f = str(args.get("status") or "").strip().lower()
-    like = f"%{q}%"
-    rows = conn.execute(
-        "SELECT permit_number, permit_type_name, permit_use_name, property_address, status, fee_amount "
-        "FROM permits WHERE (%s = '' OR property_address ILIKE %s OR permit_number ILIKE %s OR permit_type_name ILIKE %s) "
-        "AND (%s = '' OR status = %s) ORDER BY id DESC LIMIT 12",
-        (q, like, like, like, st_f, st_f),
-    ).fetchall()
+    rows = queries.search_permits(conn, q, st_f, limit=12)
     return (
         {"ok": True, "permits": [{"permit_number": r["permit_number"], "type": r["permit_type_name"], "use": r["permit_use_name"], "address": wrap_untrusted(r["property_address"]), "status": r["status"], "fee": r["fee_amount"]} for r in rows]},
         None,
@@ -150,20 +133,10 @@ def list_permits_tool(call: ToolCall) -> ToolResult:
 def get_permit_details_tool(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     pnum = str(args.get("permit_number") or "").strip()
-    row = conn.execute(
-        "SELECT id, permit_number, permit_type_name, permit_use_name, applicant_name, applicant_email, "
-        "applicant_phone, owner_name, property_address, parcel_id, project_description, estimated_value, "
-        "status, fee_amount, payment_status, review_notes, custom_data, planning_data "
-        "FROM permits WHERE UPPER(permit_number) = UPPER(%s)",
-        (pnum,),
-    ).fetchone()
+    row = queries.permit_by_number(conn, pnum)
     if not row:
         return {"ok": False, "error": f"Permit '{pnum}' not found"}, None
-    docs = conn.execute(
-        "SELECT id, filename, doc_category, content_type, size_bytes, is_superseded, revision_round "
-        "FROM permit_documents WHERE permit_id = %s ORDER BY id ASC",
-        (row["id"],),
-    ).fetchall()
+    docs = documents_by_permit(conn, [row["id"]]).get(row["id"], [])
     return (
         {
             "ok": True,
@@ -192,8 +165,8 @@ def get_permit_details_tool(call: ToolCall) -> ToolResult:
                         "doc_type": d["doc_category"],
                         "content_type": d["content_type"],
                         "size_bytes": d["size_bytes"],
-                        "is_superseded": bool(d["is_superseded"]),
-                        "revision_round": d["revision_round"] if d["revision_round"] is not None else 1,
+                        "is_superseded": d["is_superseded"],
+                        "revision_round": d["revision_round"],
                     }
                     for d in docs
                 ],
@@ -207,13 +180,7 @@ def list_inspections_tool(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     pnum = str(args.get("permit_number") or "").strip()
     res_f = str(args.get("result") or "").strip().lower()
-    rows = conn.execute(
-        "SELECT p.permit_number, p.property_address, i.inspection_type, i.scheduled_date, i.inspector, i.result, i.notes, i.id "
-        "FROM permit_inspections i JOIN permits p ON p.id = i.permit_id "
-        "WHERE (%s = '' OR UPPER(p.permit_number) = UPPER(%s)) "
-        "AND (%s = '' OR LOWER(i.result) = %s) ORDER BY i.id DESC LIMIT 20",
-        (pnum, pnum, res_f, res_f),
-    ).fetchall()
+    rows = queries.search_inspections(conn, pnum, res_f, limit=20)
     return (
         {
             "ok": True,
@@ -257,17 +224,7 @@ def list_parcels_tool(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     lim = max(1, min(int(args.get("limit") or 15), 30))
     q = str(args.get("search") or "").strip()
-    if q:
-        rows = conn.execute(
-            "SELECT id, parcel_id, address, owner_name, zoning_district FROM permit_parcels "
-            "WHERE parcel_id ILIKE %s OR address ILIKE %s OR owner_name ILIKE %s ORDER BY id DESC LIMIT %s",
-            (f"%{q}%", f"%{q}%", f"%{q}%", lim),
-        ).fetchall()
-    else:
-        rows = conn.execute(
-            "SELECT id, parcel_id, address, owner_name, zoning_district FROM permit_parcels ORDER BY id DESC LIMIT %s",
-            (lim,),
-        ).fetchall()
+    rows = queries.search_parcels(conn, q, limit=lim)
     return (
         {"ok": True, "parcels": [{"id": r["id"], "parcel_id": r["parcel_id"], "address": r["address"], "owner_name": r["owner_name"], "zoning_district": r["zoning_district"]} for r in rows]},
         None,
@@ -279,9 +236,7 @@ INSPECTION_RESULT_ALIASES = {"pass": "passed", "fail": "failed"}
 
 def find_permit(pnum: str) -> Row | None:
     with pool.connection() as conn:
-        return conn.execute(
-            "SELECT id, permit_number FROM permits WHERE UPPER(permit_number) = UPPER(%s)", (pnum,)
-        ).fetchone()
+        return queries.permit_by_number(conn, pnum)
 
 
 def update_permit_status_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
