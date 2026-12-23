@@ -948,7 +948,7 @@ _JOB_CHECKS = (
     ("permits/compliance.py", "run_daily_compliance_digest", True, True),
     ("permits/renewals.py", "run_recurring_renewals", True, True),
     ("notices.py", "run_scheduled_publishing", True, True),
-    ("agendas/routes.py", "run_scheduled_publishing", True, True),
+    ("agendas/publishing.py", "run_scheduled_publishing", True, True),
     ("sla.py", "run_sla_escalation_digest", True, True),
     ("backup/offsite.py", "run_scheduled_offsite_backup", True, False),
     ("backup/offsite.py", "run_retention_policies", True, False),

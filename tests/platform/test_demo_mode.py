@@ -62,7 +62,7 @@ class DemoModeTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app import notices as notices_mod
-        from app.agendas import routes as agendas_routes
+        from app.agendas import publishing
         from app.backup import offsite as backup_mod
         from app.payments import late_fees
         from app.permits import compliance as comp_mod
@@ -74,8 +74,8 @@ class DemoModeTests(unittest.TestCase):
         with patch.object(notices_mod, "is_module_enabled", return_value=False), patch.object(notices_mod.pool, "connection", side_effect=_boom):
             self.assertEqual(notices_mod.run_scheduled_publishing(), 0)
 
-        with patch.object(agendas_routes, "is_module_enabled", return_value=False), patch.object(agendas_routes.pool, "connection", side_effect=_boom):
-            self.assertEqual(agendas_routes.run_scheduled_publishing(), 0)
+        with patch.object(publishing, "is_module_enabled", return_value=False), patch.object(publishing.pool, "connection", side_effect=_boom):
+            self.assertEqual(publishing.run_scheduled_publishing(), 0)
 
         with patch.object(comp_mod, "is_module_enabled", return_value=False), patch.object(comp_mod.pool, "connection", side_effect=_boom):
             self.assertEqual(comp_mod.run_daily_compliance_digest(), {"sent": False, "items": 0})
@@ -297,7 +297,7 @@ class DemoModeTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app import notices
-        from app.agendas import routes as agenda_routes
+        from app.agendas import publishing
         from app.permits import compliance
         from app.permits import documents as pdocs
         from app.permits import contractor_routes as ic
@@ -342,13 +342,13 @@ class DemoModeTests(unittest.TestCase):
         with (
             patch.object(notices, "is_demo_mode", return_value=True),
             patch.object(notices, "pool", boom_pool),
-            patch.object(agenda_routes, "is_demo_mode", return_value=True),
-            patch.object(agenda_routes, "pool", boom_pool),
+            patch.object(publishing, "is_demo_mode", return_value=True),
+            patch.object(publishing, "pool", boom_pool),
             patch.object(compliance, "is_demo_mode", return_value=True),
             patch.object(compliance, "pool", boom_pool),
         ):
             self.assertEqual(notices.run_scheduled_publishing(), 0)
-            self.assertEqual(agenda_routes.run_scheduled_publishing(), 0)
+            self.assertEqual(publishing.run_scheduled_publishing(), 0)
             self.assertEqual(compliance.run_daily_compliance_digest(), {"sent": False, "items": 0})
 
     def test_daily_jobs_short_circuit_in_demo_mode(self):

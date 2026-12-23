@@ -52,7 +52,7 @@ from ..permits.models import (
     PermitCreateIn,
     PermitMessageIn,
 )
-from ..agendas.routes import finalize_agenda, notify_agenda_finalized
+from ..agendas.publishing import finalize_agenda, notify_agenda_finalized
 from ..agendas.backlog import assign_backlog_item_to_agenda
 from ..agendas.council_submissions import (
     AcceptSubmissionIn,

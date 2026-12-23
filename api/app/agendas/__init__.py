@@ -35,10 +35,8 @@ from .minutes import router as minutes_router
 from .packets import document_router as document_compliance_router, make_waiting_packets, router as packets_router
 from .public_agenda import router as public_agenda_router
 from .preferences import router as preferences_router
-from .routes import (
-    router as core_router,
-    run_scheduled_publishing,
-)
+from .publishing import run_scheduled_publishing
+from .routes import router as core_router
 from .schema import CopySource, bootstrap
 
 router = APIRouter()
