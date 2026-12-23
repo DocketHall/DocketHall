@@ -67,7 +67,7 @@ describe('FoiaRequestsTab', () => {
     render(<Tab />);
     const file = new File(['%PDF-1.7'], 'packet.pdf', { type: 'application/pdf' });
     fireEvent.change(screen.getByLabelText('Upload Packet'), { target: { files: [file] } });
-    expect(await screen.findByRole('link', { name: 'packet.pdf (opens in new tab)' }))
+    expect(await screen.findByRole('link', { name: /^packet\.pdf\s*\(opens in new tab\)$/ }))
       .toHaveAttribute('href', '/api/records/requests/3/fulfillment-file');
     const [path, opts] = vi.mocked(api).mock.calls[0];
     expect(path).toBe('/api/records/requests/3/fulfillment-file');
