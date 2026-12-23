@@ -58,6 +58,16 @@ def all_forms(conn: Conn) -> list[Row]:
     ).fetchall()
 
 
+def find_forms(conn: Conn, search: str, *, open_on: date | None, limit: int) -> list[Row]:
+    """Forms with this text in the title or description, for the assistant. With `open_on`, only those the public may answer that day."""
+    is_open = f"AND {_IS_OPEN}" if open_on is not None else ""
+    return conn.execute(
+        f"SELECT {FORM_COLS} FROM city_forms WHERE (title ILIKE %s OR description ILIKE %s) {is_open} "
+        "ORDER BY sort_order ASC, id ASC LIMIT %s",
+        (*[f"%{search}%"] * 2, *([] if open_on is None else [open_on]), limit),
+    ).fetchall()
+
+
 def title_and_fields(conn: Conn, form_id: int) -> Row | None:
     return conn.execute("SELECT title, fields FROM city_forms WHERE id = %s", (form_id,)).fetchone()
 

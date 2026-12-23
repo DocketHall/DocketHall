@@ -32,7 +32,8 @@ from ..civic_time import CITY_TODAY_SQL
 from ..dates import parse_optional_date
 from ..db import pool
 from ..directory import ContactIn, ContactPatch, FaqIn, FaqPatch
-from ..forms import FormPatch, clean_fields, normalize_forward_emails
+from ..email_addresses import normalize_forward_emails
+from ..forms import FormPatch, clean_fields
 from ..notice_categories import off_notice_categories
 from ..notices import NoticeIn, NoticePatch, add_notice, edit_notice
 from ..pages import PageIn, PagePatch
