@@ -168,7 +168,7 @@ class DocumentUploadsTests(unittest.TestCase):
 
     def test_orphan_cleanup_on_db_failure_across_upload_endpoints(self):  # noqa: C901
         from app import notices
-        from app.records import files as record_files, request_routes
+        from app.modules.records import files as record_files, request_routes
         from app.site_settings import images
         from app.blog import routes as blog_routes
         from app.permits import documents as permit_docs

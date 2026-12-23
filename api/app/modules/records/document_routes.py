@@ -17,16 +17,17 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
-from ..auth.config import require_not_demo_mode
-from ..auth.roles import has_permission
-from ..auth.sessions import require_permission
-from ..db import pool
-from ..paging import cut_page
-from ..registry import require_public_card_enabled
-from . import documents, files
+from ...auth.config import require_not_demo_mode
+from ...auth.roles import has_permission
+from ...auth.sessions import require_permission
+from ...db import pool
+from ...paging import cut_page
+from ...registry import require_public_card_enabled
+from ...records import documents
+from . import files
 from .answers import RecordOut
 from .files import MAX_REPO_FILE_BYTES
-from .models import RecordCreateIn, RecordPatchIn
+from ...records.models import RecordCreateIn, RecordPatchIn
 
 router = APIRouter(prefix="/api/records", tags=["records"])
 

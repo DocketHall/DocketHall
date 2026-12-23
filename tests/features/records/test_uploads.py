@@ -81,7 +81,7 @@ def record_file(admin_client):
 
 
 def test_a_deleted_file_leaves_storage_once_the_deletion_is_saved(admin_client, record_file, monkeypatch):
-    from app.records import files
+    from app.modules.records import files
 
     record, file_id, key = record_file
     remove, rows_left = files.remove_storage_objects, []
@@ -98,7 +98,7 @@ def test_a_deleted_file_leaves_storage_once_the_deletion_is_saved(admin_client, 
 
 
 def test_a_file_survives_a_deletion_that_fails(admin_client, record_file, monkeypatch):
-    from app.records import files
+    from app.modules.records import files
 
     record, file_id, key = record_file
 

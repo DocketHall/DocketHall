@@ -89,7 +89,7 @@ A module can also add to these shared screens and jobs, each through a field of 
 | Help guides | `help_docs/` in the module's folder. Only cities that have the module see them |
 | Addresses that close with a feature switch | `routes` in that entry of `features` |
 
-Shared pages ask a module through `answer_of` (`module_answers.py`), so one that fails is left out, logged and sent as an error alert while the rest of the page still shows. Shared code asks every module for what it supplies and does not name one. `tests/rules/test_module_names.py` fails when it does. `modules/spots/` (Pick-a-Spot), `modules/gallery/` (Photo Gallery) and `modules/utilities/` (Utility Billing) are real modules of this kind; the [engineering checklist](ENGINEERING_CHECKLIST.md#one-folder-for-each-module) lists the features still to move. `tests/fixtures/modules/garden_plots/` is a small made-up module that the tests add and use without a change to shared code.
+Shared pages ask a module through `answer_of` (`module_answers.py`), so one that fails is left out, logged and sent as an error alert while the rest of the page still shows. Shared code asks every module for what it supplies and does not name one. `tests/rules/test_module_names.py` fails when it does. `modules/spots/` (Pick-a-Spot), `modules/gallery/` (Photo Gallery), `modules/utilities/` (Utility Billing) and `modules/records/` (Public Documents & Contracts) are real modules of this kind; the [engineering checklist](ENGINEERING_CHECKLIST.md#one-folder-for-each-module) lists the features still to move. `tests/fixtures/modules/garden_plots/` is a small made-up module that the tests add and use without a change to shared code.
 
 Code every city needs, such as sign-in, users, payments and backups, is not a module. It is included directly in `main.py`.
 
@@ -110,7 +110,7 @@ Each module or package directly under `api/app/` is in one layer, and may import
 | Layer | What belongs there |
 | --- | --- |
 | App | What puts features together: `main.py`, the worker and background loops, `modules/`, the AI assistant, search, notifications, backups |
-| Features | One subject each: `agendas/`, `permits/`, `payments/`, `records.py`, `blog/` and so on. Two features never import each other in a loop |
+| Features | One subject each: `agendas/`, `permits/`, `payments/`, `complaints/`, `blog/` and so on. Two features never import each other in a loop |
 | Services | What features share: `auth/`, `registry.py`, `site_settings/` (city name, logo, colors, home page text), email, the outbox, webhooks, rate limits |
 | Core | What everything uses, such as `db.py`, `tenancy.py`, `storage.py`, `audit.py` and `money.py` |
 

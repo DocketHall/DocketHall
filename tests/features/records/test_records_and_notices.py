@@ -26,7 +26,8 @@ from datetime import date, datetime, timedelta, UTC
 from unittest.mock import MagicMock, patch
 
 import pytest
-from app.records import document_routes, documents, files, models, request_routes, requests
+from app.modules.records import document_routes, files, request_routes
+from app.records import documents, models, requests
 from fastapi import HTTPException
 from pydantic import ValidationError
 

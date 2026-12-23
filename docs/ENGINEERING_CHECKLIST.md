@@ -132,7 +132,7 @@ Move each feature a city can turn off into `api/app/modules/<name>/`, as `module
 - [x] Utilities. `payments/` stays shared. It changed account balances itself; now it asks the module through `CivicModule.billed_accounts`.
 - [x] Give each module its own assistant tools. `AssistantTool` also holds what `ai_assistant/proposals.py` listed for each tool by name.
 - [x] Give each module its own jobs: `daily_jobs`, `minute_jobs` and `queue_jobs`. `background.py` imports no module.
-- [ ] Public Records. `sla.py` reads its requests.
+- [ ] Public Records. The routes, files, tables, shared pages and guides are in `modules/records/`. The rules (`records/`) and SQL (`record_queries.py`) move in once the assistant's tools are in the folder and agendas no longer import them. `sla.py` and `pdf_accessibility/` read its tables.
 - [ ] Website & Communications: blog, notices, directory, forms and pages. `sla.py` takes its email address checks from `forms.py`; move those to a service. Records search reads the directory.
 - [ ] Calendar, with Reservations & Rentals. Both use `city_calendar/`, so split that first. `reserve_links.py` reads its tables.
 - [ ] Let one module offer something another may use, and carry on without it. The remaining modules need this: agendas adopt into the City Code, complaints cite it, permits add to the agenda backlog, and spots and calendar rentals issue permits.
