@@ -25,7 +25,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from psycopg import sql
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -42,6 +42,8 @@ from ..rate_limit import LoginAttemptTracker, get_client_ip, is_rate_limiting_en
 from ..registry import is_public_card_enabled, require_public_card_enabled
 from ..utility_balances import carry_charge_forward, lock_utility_accounts, sync_utility_account_balance
 from .schema import normalize_date
+from ..paging import cut_page
+from .models import BillOut, DeletedOut
 
 
 router = APIRouter()
@@ -346,7 +348,7 @@ def load_verified_public_bill(conn, reference_number: str, verify: str, request:
     raise HTTPException(status_code=404, detail=BILL_VERIFY_REQUIRED)
 
 
-@router.get("/bills/public-lookup")
+@router.get("/bills/public-lookup", response_model=list[BillOut], response_model_exclude_unset=True)
 def public_lookup_bills(
     request: Request,
     q: str = Query(..., min_length=3, max_length=64),
@@ -438,8 +440,9 @@ def require_bill_type_permission(user: dict, bill_type: str) -> None:
         raise HTTPException(status_code=403, detail=f"Insufficient permissions for {btype or 'this'} billing")
 
 
-@router.get("/bills")
+@router.get("/bills", response_model=list[BillOut], response_model_exclude_unset=True)
 def list_bills(
+    response: Response,
     bill_type: str = "",
     payment_status: str = "",
     q: str = "",
@@ -483,12 +486,13 @@ def list_bills(
             sql.SQL("SELECT {} FROM municipal_bills WHERE {} ORDER BY id DESC LIMIT %s OFFSET %s").format(
                 sql.SQL(_BILL_COLS), where_sql
             ),
-            (*params, limit, offset),
+            (*params, limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
     return [row_to_bill(r, include_private=True) for r in rows]
 
 
-@router.post("/bills", status_code=201)
+@router.post("/bills", status_code=201, response_model=BillOut, response_model_exclude_unset=True)
 def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
     require_bill_type_permission(user, body.bill_type)
     clean_amount_due = validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False)
@@ -591,7 +595,7 @@ def validate_bill_amount(raw: str, *, field_name: str, allow_zero: bool = False)
     return f"${cents / 100:.2f}"
 
 
-@router.patch("/bills/{bill_id}")
+@router.patch("/bills/{bill_id}", response_model=BillOut, response_model_exclude_unset=True)
 def update_bill(  # noqa: C901, PLR0912, PLR0915
     bill_id: int,
     body: BillPatchIn,
@@ -698,7 +702,7 @@ def update_bill(  # noqa: C901, PLR0912, PLR0915
     return row_to_bill(row, include_private=True)
 
 
-@router.delete("/bills/{bill_id}")
+@router.delete("/bills/{bill_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
     require_not_demo_mode("Deleting bills")
     with pool.connection() as conn, conn.transaction():

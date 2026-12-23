@@ -19,6 +19,7 @@ import { useCallback, useState } from 'react';
 import { api } from '../../../core/api.js';
 import { usePagination } from '../../../core/Pagination.jsx';
 import { usePagedList } from '../../records/shared/usePagedList.js';
+import { fetchAllPages } from '../../../core/fetchAllPages.js';
 
 const QUEUE_PAGE_SIZE = 500;
 const EMPTY_STATS = { total: 0, open_count: 0, overdue_nov_count: 0, avg_resolution_days: null };
@@ -42,7 +43,7 @@ export function useManageLists({ q, statusFilter, tab }) {
   const pg = usePagination(items, 25);
 
   const loadWorkOrders = useCallback(async () => {
-    const rows = await api('/api/complaints/work-orders');
+    const rows = await fetchAllPages('/api/complaints/work-orders', { firstPageBare: true });
     return Array.isArray(rows) ? rows : [];
   }, []);
   // These two lists are always complete, so they never offer another page.

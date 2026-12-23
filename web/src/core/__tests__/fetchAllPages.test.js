@@ -30,4 +30,10 @@ describe('fetchAllPages', () => {
     expect(await fetchAllPages('/api/x?status=')).toHaveLength(501);
     expect(mockApi.mock.calls[1][0]).toBe('/api/x?status=&limit=500&offset=500');
   });
+
+  it('can ask for the first page by the path alone', async () => {
+    mockApi.mockResolvedValue([{ id: 1 }]);
+    expect(await fetchAllPages('/api/x', { firstPageBare: true })).toHaveLength(1);
+    expect(mockApi.mock.calls).toEqual([['/api/x']]);
+  });
 });

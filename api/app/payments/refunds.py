@@ -28,6 +28,7 @@ from ..money import parse_fee_cents
 from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
 from .bills import _BILL_COLS, bill_types_allowed_for, open_status, require_bill_type_permission, require_billing_staff, row_to_bill, validate_bill_amount, apply_bill_payment
 from .schema import load_stripe_row
+from .models import BillOut, OkOut, UnappliedPaymentOut
 
 
 router = APIRouter()
@@ -40,7 +41,7 @@ class RefundIn(BaseModel):
     cancel_debt: bool = Field(default=False, description="Close the bill as refunded instead of reopening the debt")
 
 
-@router.post("/bills/{bill_id}/refund")
+@router.post("/bills/{bill_id}/refund", response_model=BillOut, response_model_exclude_unset=True)
 def record_bill_refund(
     bill_id: int,
     body: RefundIn,
@@ -116,7 +117,7 @@ class ReopenIn(BaseModel):
         return v.strip()
 
 
-@router.post("/bills/{bill_id}/reopen")
+@router.post("/bills/{bill_id}/reopen", response_model=BillOut, response_model_exclude_unset=True)
 def reopen_bill(bill_id: int, body: ReopenIn, user: dict = Depends(require_billing_staff)):
     """Undo a mistaken paid, waived or refunded status. The last manual payment on a paid bill is voided."""
     with pool.connection() as conn, conn.transaction():
@@ -176,7 +177,7 @@ def _can_see_unapplied(user: dict, item_type: str, bill_type: str) -> bool:
     return item_type == "bill" and bill_type in bill_types_allowed_for(user)
 
 
-@router.get("/unapplied")
+@router.get("/unapplied", response_model=list[UnappliedPaymentOut], response_model_exclude_unset=True)
 def list_unapplied_payments(user: dict = Depends(require_billing_staff)):
     """Online payments that were captured but could not be credited, waiting for staff."""
     with pool.connection() as conn:
@@ -210,7 +211,7 @@ class ResolveUnappliedIn(BaseModel):
     allow_overpayment: bool = False
 
 
-@router.post("/unapplied/{payment_id}/resolve")
+@router.post("/unapplied/{payment_id}/resolve", response_model=OkOut, response_model_exclude_unset=True)
 def resolve_unapplied_payment(
     payment_id: int, body: ResolveUnappliedIn, user: dict = Depends(require_billing_staff)
 ):

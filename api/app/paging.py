@@ -1,0 +1,42 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The one way a list is paged.
+
+A list takes ``limit`` and ``offset`` and answers with its rows as before. The ``X-Has-More`` header
+says whether rows were left out; when they were, ``X-Next-Offset`` is where the next page starts.
+Query for ``limit + 1`` rows and pass them to ``cut_page``. The web app loads whole lists with
+``fetchAllPages``, whose page size is ``PAGE_SIZE``.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import Query, Response
+
+PAGE_SIZE = 500
+
+Limit = Annotated[int, Query(ge=1, le=PAGE_SIZE)]
+Offset = Annotated[int, Query(ge=0)]
+
+
+def cut_page(response: Response, rows: list, limit: int, offset: int) -> list:
+    """The rows of this page, saying in the headers whether there are more."""
+    more = len(rows) > limit
+    response.headers["X-Has-More"] = "true" if more else "false"
+    if more:
+        response.headers["X-Next-Offset"] = str(offset + limit)
+    return rows[:limit]

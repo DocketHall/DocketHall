@@ -49,6 +49,7 @@ from ..city_calendar.spots import confirm_order, send_confirmation
 from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
 from .. import mail, webhooks
 from .bills import bill_ledger_route
+from .models import CheckoutOut, PaymentConfigOut, StripeSettingsOut, VerifySessionOut, WebhookOut
 from ..permits.fees import compute_permit_ledger_cents
 
 
@@ -75,13 +76,13 @@ class VerifySessionIn(BaseModel):
     session_id: str = Field(..., min_length=1, max_length=256)
 
 
-@router.get("/admin/stripe")
+@router.get("/admin/stripe", response_model=StripeSettingsOut, response_model_exclude_unset=True)
 def get_stripe_config(_: dict = Depends(require_admin)):
     with pool.connection() as conn:
         return load_stripe_row(conn)
 
 
-@router.put("/admin/stripe")
+@router.put("/admin/stripe", response_model=StripeSettingsOut, response_model_exclude_unset=True)
 def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_admin_recent_reauth)):  # noqa: C901, PLR0912, PLR0915
     require_not_demo_mode("Modifying Stripe configuration")
     with pool.connection() as conn:
@@ -170,7 +171,7 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
         return load_stripe_row(conn)
 
 
-@router.get("/config")
+@router.get("/config", response_model=PaymentConfigOut, response_model_exclude_unset=True)
 def get_public_payment_config():
     secrets = payments_schema.get_active_stripe_secrets()
     with pool.connection() as conn:
@@ -847,7 +848,7 @@ _CHECKOUT_CHARGES = {
 }
 
 
-@router.post("/checkout")
+@router.post("/checkout", response_model=CheckoutOut, response_model_exclude_unset=True)
 def create_checkout_session(
     body: CheckoutIn,
     request: Request,
@@ -891,7 +892,7 @@ def create_checkout_session(
     return {"checkout_url": session.get("url"), "session_id": session.get("id")}
 
 
-@router.post("/verify-session")
+@router.post("/verify-session", response_model=VerifySessionOut, response_model_exclude_unset=True)
 def verify_checkout_session(body: VerifySessionIn):
     require_not_demo_mode("Verifying online payments")
     secrets = payments_schema.get_active_stripe_secrets()
@@ -949,7 +950,7 @@ def _verify_stripe_sig(payload: bytes, sig_header: str, secret: str) -> bool:
 MAX_STRIPE_WEBHOOK_BYTES = 1024 * 1024
 
 
-@router.post("/webhook")
+@router.post("/webhook", response_model=WebhookOut, response_model_exclude_unset=True)
 async def stripe_webhook(request: Request):  # noqa: C901
     buf = bytearray()
     async for chunk in request.stream():

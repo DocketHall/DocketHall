@@ -32,6 +32,7 @@ from .bills import (
     require_billing_staff,
 )
 from ..money import parse_fee_cents
+from .models import ReconciliationOut
 
 router = APIRouter()
 
@@ -175,7 +176,7 @@ def _query_reconciliation_rows(  # noqa: C901, PLR0912, PLR0915
     return items
 
 
-@router.get("/reconciliation")
+@router.get("/reconciliation", response_model=ReconciliationOut, response_model_exclude_unset=True)
 def get_gl_reconciliation(
     date_from: str = "",
     date_to: str = "",

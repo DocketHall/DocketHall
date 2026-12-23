@@ -48,6 +48,7 @@ from .events import delete_event, insert_event, update_event
 from .programs import PROGRAM_SCHEMA, router as _programs_router
 from .spots import SPOT_SCHEMA
 from ..locks import AdvisoryLock
+from ..paging import cut_page
 
 router = APIRouter(prefix="/api/calendar", tags=["calendar"])
 # Facilities, programs and their bookings belong to the Reservations module.
@@ -1038,6 +1039,7 @@ def delete_facility(fac_id: int, user: dict = Depends(require_permission("calend
 
 @rentals_router.get("/reservations")
 def list_reservations(
+    response: Response,
     status: str = "",
     limit: int = Query(default=200, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
@@ -1048,12 +1050,13 @@ def list_reservations(
     if status and status != "all":
         where = sql.SQL("WHERE status = %s AND (status <> 'unconfirmed' OR confirm_expires_at > now()) ")
         params.append(status)
-    params.extend([limit, offset])
+    params.extend([limit + 1, offset])
     query = sql.SQL("SELECT {} FROM facility_reservations {}ORDER BY event_date ASC, id DESC LIMIT %s OFFSET %s").format(
         sql.SQL(_RES_COLS), where
     )
     with pool.connection() as conn:
         rows = conn.execute(query, params).fetchall()
+        rows = cut_page(response, rows, limit, offset)
     return [_row_to_reservation(r) for r in rows]
 
 
@@ -1173,6 +1176,7 @@ def delete_reservation(res_id: int, user: dict = Depends(require_permission("cal
 
 @router.get("/events")
 def list_calendar_events(
+    response: Response,
     limit: int = Query(default=200, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     _: dict = Depends(require_permission("calendar.manage")),
@@ -1181,8 +1185,9 @@ def list_calendar_events(
         rows = conn.execute(
             "SELECT id, title, event_date, start_time, end_time, location, category, description, is_public, created_by, created_at "
             "FROM calendar_events ORDER BY event_date ASC, start_time ASC, id ASC LIMIT %s OFFSET %s",
-            (limit, offset),
+            (limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
     return [_row_to_event(r) for r in rows]
 
 

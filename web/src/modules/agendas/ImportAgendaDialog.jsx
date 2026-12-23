@@ -23,6 +23,7 @@ import { useToast } from '../../core/toast.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { holdFocus } from '../../core/holdFocus.js';
+import { fetchAllPages } from '../../core/fetchAllPages.js';
 
 export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onImported }) {
   const [others, setOthers] = useState([]);
@@ -38,7 +39,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
   const loadList = useCallback(async () => {
     setListErr('');
     try {
-      const all = await api('/api/agendas');
+      const all = await fetchAllPages('/api/agendas', { firstPageBare: true });
       const list = (Array.isArray(all) ? all : []).filter(a => a.id !== currentAgendaId);
       setOthers(list);
       setSourceId(list.length ? String(list[0].id) : '');

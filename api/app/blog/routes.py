@@ -22,7 +22,7 @@ import os
 import re
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, Response
 from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 from psycopg.types.json import Jsonb
@@ -66,6 +66,7 @@ from .helpers import (
     unique_slug,
 )
 from .schema import _MAX_IMAGE_BYTES, _SAFE_FILE_RE
+from ..paging import cut_page
 
 router = APIRouter()
 
@@ -289,6 +290,7 @@ _POST_STATUS_SQL = {
 
 @router.get("/posts")
 def list_posts(
+    response: Response,
     category_id: int | None = None,
     status: str = "",
     q: str = "",
@@ -319,8 +321,9 @@ def list_posts(
                 "{} "
                 "ORDER BY p.is_featured DESC, p.publish_at DESC, p.id DESC LIMIT %s OFFSET %s"
             ).format(sql.SQL(_POST_JOIN_COLS), sql.SQL(_POST_COMMENT_COUNTS_JOIN), where),
-            tuple(params + [limit, offset]),
+            tuple(params + [limit + 1, offset]),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
     return [row_to_post(r) for r in rows]
 
 
@@ -674,6 +677,7 @@ def delete_post_image(post_id: int, user: dict = Depends(require_permission("blo
 
 @router.get("/comments")
 def list_comments(
+    response: Response,
     status: str = "pending",
     post_id: int | None = None,
     limit: int = Query(default=300, ge=1, le=500),
@@ -699,8 +703,9 @@ def list_comments(
             "JOIN blog_posts p ON p.id = cm.post_id "
             "JOIN blog_categories c ON c.id = p.category_id "
             f"{where} ORDER BY cm.created_at DESC, cm.id DESC LIMIT %s OFFSET %s",
-            tuple(params + [limit, offset]),
+            tuple(params + [limit + 1, offset]),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
         cnt_rows = conn.execute(
             "SELECT status, COUNT(*) FROM blog_comments GROUP BY status"
         ).fetchall()

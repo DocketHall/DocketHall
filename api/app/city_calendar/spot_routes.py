@@ -48,6 +48,7 @@ from ..storage import get_object_or_404, get_storage_client, read_object_limited
 from .. import tenancy
 from ..payments import schema as payments_schema
 from ..rate_limit import check_public_confirm_email_rate_limit
+from ..paging import cut_page
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/calendar/spots", tags=["spots"])
@@ -924,6 +925,7 @@ _ORDER_COLS = (
 
 @router.get("/orders")
 def list_orders(
+    response: Response,
     period_id: int,
     q: str = Query("", max_length=100),
     limit: int = Query(500, ge=1, le=2000),
@@ -941,8 +943,9 @@ def list_orders(
             "     OR EXISTS (SELECT 1 FROM spot_bookings b JOIN spots s ON s.id = b.spot_id "
             "                WHERE b.order_id = o.id AND (lower(s.label) = %s OR lower(b.tag_number) = %s))) "
             "ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
-            (period_id, term, term, term, term, limit, offset),
+            (period_id, term, term, term, term, limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
         return [_staff_order_dict(conn, r) for r in rows]
 
 

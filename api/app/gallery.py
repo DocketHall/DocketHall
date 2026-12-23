@@ -45,6 +45,7 @@ from .registry import is_public_card_enabled, require_public_card_enabled
 from .slugs import slugify
 from .storage import get_object_or_404, read_object_limited, staged_object
 from .tenancy import tenant_object_key
+from .paging import cut_page
 
 logger = logging.getLogger(__name__)
 
@@ -480,9 +481,10 @@ def delete_album(album_id: int, user: dict = Depends(require_permission("gallery
 
 @router.get("/photos")
 def list_photos(
+    response: Response,
     album_id: int | None = Query(None),
     q: str = Query("", max_length=120),
-    limit: int = Query(200, ge=1, le=500),
+    limit: int = Query(500, ge=1, le=500),
     offset: int = Query(0, ge=0),
     _: dict = Depends(require_permission("gallery.manage", "blog.manage", "pages.manage", "notices.manage")),
 ):
@@ -506,8 +508,9 @@ def list_photos(
                 "WHERE {} "
                 "ORDER BY p.sort_order ASC, p.id DESC LIMIT %s OFFSET %s"
             ).format(sql.SQL(" AND ").join(sql.SQL(c) for c in clauses)),
-            (*params, limit, offset),
+            (*params, limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
         return [_photo_dict(r[:17], r[17]) for r in rows]
 
 

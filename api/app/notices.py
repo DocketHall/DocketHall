@@ -48,6 +48,7 @@ from .locks import AdvisoryLock
 from .pdf.companions import enforce_document_upload_policy, mark_companion_stale_if_changed, web_only_url
 from . import storage
 from .pdf import companions as pdf_companions
+from .paging import cut_page
 
 logger = logging.getLogger(__name__)
 
@@ -210,6 +211,7 @@ _COLS = (
 
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("notices"))])
 def list_public_notices(
+    response: Response,
     category: str | None = Query(None, max_length=64),
     q: str = Query("", max_length=200),
     limit: int = Query(100, ge=1, le=200),
@@ -239,13 +241,15 @@ def list_public_notices(
                 "SELECT {} FROM city_notices {} "
                 "ORDER BY is_pinned DESC, publish_at DESC, id DESC LIMIT %s OFFSET %s"
             ).format(sql.SQL(_COLS), where),
-            (*params, limit, offset),
+            (*params, limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
     return [_row_to_notice(r, public_only=True) for r in rows]
 
 
 @router.get("")
 def list_all_notices(
+    response: Response,
     category: str | None = Query(None, max_length=64),
     q: str = Query("", max_length=200),
     limit: int = Query(200, ge=1, le=200),
@@ -272,8 +276,9 @@ def list_all_notices(
                 "SELECT {} FROM city_notices {} "
                 "ORDER BY is_pinned DESC, publish_at DESC, id DESC LIMIT %s OFFSET %s"
             ).format(sql.SQL(_COLS), where),
-            (*params, limit, offset),
+            (*params, limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
     return [_row_to_notice(r) for r in rows]
 
 
@@ -697,6 +702,7 @@ def submit_notice_response(notice_id: int, body: NoticeResponseIn, request: Requ
 
 @router.get("/{notice_id}/responses")
 def list_notice_responses(
+    response: Response,
     notice_id: int,
     limit: int = Query(default=200, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
@@ -706,8 +712,9 @@ def list_notice_responses(
         rows = conn.execute(
             "SELECT id, notice_id, response_type, applicant_name, applicant_email, applicant_phone, organization, cover_note, created_at "
             "FROM city_notice_responses WHERE notice_id = %s ORDER BY id DESC LIMIT %s OFFSET %s",
-            (notice_id, limit, offset),
+            (notice_id, limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
     return {
         "items": [
             {

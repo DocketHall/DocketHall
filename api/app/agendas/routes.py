@@ -18,7 +18,7 @@
 import json
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from ..audit import record_audit
 from ..auth.config import is_demo_mode, require_not_demo_mode
@@ -50,12 +50,13 @@ from .schema import (
 from datetime import UTC, datetime
 from .packets import prewarm_finalized_agenda_pdfs_async
 from .. import webhooks
+from ..paging import PAGE_SIZE, Limit, Offset, cut_page
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
 @router.get("")
-def list_agendas(status: str | None = None, _: dict = Depends(get_staff_user)):
+def list_agendas(response: Response, status: str | None = None, _: dict = Depends(get_staff_user), limit: Limit = PAGE_SIZE, offset: Offset = 0):
     sql = (
         "SELECT a.id, a.title, a.body, a.meeting_date, a.meeting_time, a.status, a.finalized_at, "
         "       a.created_at, a.updated_at, a.media_url, a.media_type, a.minutes_status, a.amended_at, "
@@ -69,10 +70,12 @@ def list_agendas(status: str | None = None, _: dict = Depends(get_staff_user)):
     if status:
         sql += "WHERE a.status = %s "
         params.append(status)
-    sql += "GROUP BY a.id ORDER BY a.updated_at DESC, a.id DESC"
+    sql += "GROUP BY a.id ORDER BY a.updated_at DESC, a.id DESC LIMIT %s OFFSET %s"
+    params.extend([limit + 1, offset])
 
     with pool.connection() as conn:
         rows = conn.execute(sql, params).fetchall()
+    rows = cut_page(response, rows, limit, offset)
     return [
         {
             "id": r[0],
@@ -155,7 +158,7 @@ def create_agenda(body: AgendaIn, user: dict = Depends(get_staff_user)):
 
 
 
-def _query_finalized_agendas() -> list[dict]:
+def _query_finalized_agendas(response: Response, limit: int, offset: int) -> list[dict]:
     sql = (
         "SELECT a.id, a.title, a.body, a.meeting_date, a.meeting_time, a.status, "
         "       a.finalized_at, a.created_at, a.updated_at, a.media_url, a.media_type, a.minutes_status, a.amended_at, "
@@ -167,10 +170,11 @@ def _query_finalized_agendas() -> list[dict]:
         "LEFT JOIN agenda_items i ON i.agenda_id = a.id "
         "LEFT JOIN agenda_documents d ON d.agenda_item_id = i.id "
         f"WHERE {_COUNCIL_FINALIZED_WHERE} "
-        "GROUP BY a.id ORDER BY a.meeting_date DESC NULLS LAST, a.updated_at DESC, a.id DESC LIMIT 200"
+        "GROUP BY a.id ORDER BY a.meeting_date DESC NULLS LAST, a.updated_at DESC, a.id DESC LIMIT %s OFFSET %s"
     )
     with pool.connection() as conn:
-        rows = conn.execute(sql).fetchall()
+        rows = conn.execute(sql, (limit + 1, offset)).fetchall()
+    rows = cut_page(response, rows, limit, offset)
     return [
         {
             "id": r[0],
@@ -196,15 +200,20 @@ def _query_finalized_agendas() -> list[dict]:
 
 
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("agendas"))])
-def list_public_finalized_agendas():
+def list_public_finalized_agendas(response: Response, limit: Limit = PAGE_SIZE, offset: Offset = 0):
     """Publicly list finalized meeting agendas and minutes."""
-    return {"items": _query_finalized_agendas()}
+    return {"items": _query_finalized_agendas(response, limit, offset)}
 
 
 @router.get("/council")
-def list_council_finalized_agendas(_: dict = Depends(get_agenda_viewer_user)):
+def list_council_finalized_agendas(
+    response: Response,
+    limit: Limit = PAGE_SIZE,
+    offset: Offset = 0,
+    _: dict = Depends(get_agenda_viewer_user),
+):
     """List finalized council agendas (agenda-only access for council members)."""
-    return _query_finalized_agendas()
+    return _query_finalized_agendas(response, limit, offset)
 
 
 @router.get("/council-members")

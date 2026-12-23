@@ -33,6 +33,7 @@ from ..money import parse_fee_cents
 from ..registry import is_feature_enabled, is_module_enabled
 from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
 from .bills import BillType, _BILL_COLS, bill_types_allowed_for, pay_link, require_bill_type_permission, require_billing_staff, validate_bill_amount
+from .models import BillingAutomationOut, LateFeesOut
 
 
 router = APIRouter()
@@ -131,7 +132,7 @@ def apply_late_fees_impl(  # noqa: C901, PLR0912, PLR0915
     return applied, emailed
 
 
-@router.post("/bills/apply-late-fees")
+@router.post("/bills/apply-late-fees", response_model=LateFeesOut, response_model_exclude_unset=True)
 def apply_late_fees(
     body: LateFeeIn,
     request: Request,
@@ -177,7 +178,7 @@ class BillingAutomationIn(BaseModel):
     send_emails: bool = True
 
 
-@router.get("/automation-settings")
+@router.get("/automation-settings", response_model=BillingAutomationOut, response_model_exclude_unset=True)
 def get_billing_automation_settings(_: dict = Depends(require_billing_staff)):
     with pool.connection() as conn:
         row = conn.execute(
@@ -196,7 +197,7 @@ def get_billing_automation_settings(_: dict = Depends(require_billing_staff)):
     }
 
 
-@router.put("/automation-settings")
+@router.put("/automation-settings", response_model=BillingAutomationOut, response_model_exclude_unset=True)
 def update_billing_automation_settings(body: BillingAutomationIn, user: dict = Depends(require_permission("settings.manage"))):
     require_not_demo_mode("Updating billing automation settings")
     clean_flat = validate_bill_amount(body.flat_fee, field_name="flat_fee", allow_zero=True) or "$0.00"

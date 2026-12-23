@@ -20,7 +20,7 @@ import logging
 import re
 import secrets
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
 from typing import Annotated
 from urllib.parse import urlencode
@@ -40,6 +40,7 @@ from . import outbox
 from .mail_server import get_smtp_config
 from .public_limits import enforce_visitor_limit
 from .registry import get_enabled_module_ids, is_module_enabled
+from .paging import cut_page
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 logger = logging.getLogger(__name__)
@@ -404,6 +405,7 @@ def unsubscribe(request: Request, token: str = Query(..., min_length=8, max_leng
 
 @router.get("")
 def list_subscribers(
+    response: Response,
     limit: int = Query(default=200, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     _: dict = Depends(require_permission("settings.manage")),
@@ -416,8 +418,9 @@ def list_subscribers(
         rows = conn.execute(
             "SELECT id, email, topic, is_active, created_at "
             "FROM public_subscriptions ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
-            (limit, offset),
+            (limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
     counts: dict[str, int] = {t["id"]: 0 for t in PUBLIC_TOPICS}
     for topic_id, cnt in cnt_rows:
         if topic_id in counts:

@@ -17,7 +17,7 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from psycopg import sql
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
@@ -30,6 +30,7 @@ from ..blog_utils import checked_email
 from ..db import pool
 from ..registry import is_public_card_enabled
 from .common import _ACCOUNT_COLS, _BAD_EMAIL, require_utilities_staff, row_to_account
+from ..paging import PAGE_SIZE, Limit, Offset, cut_page
 
 
 router = APIRouter()
@@ -109,11 +110,13 @@ class AccountApplicationIn(BaseModel):
 
 
 @router.get("/accounts")
-def list_utility_accounts(_: dict = Depends(require_utilities_staff)):
+def list_utility_accounts(response: Response, _: dict = Depends(require_utilities_staff), limit: Limit = PAGE_SIZE, offset: Offset = 0):
     with pool.connection() as conn:
         rows = conn.execute(
-            sql.SQL("SELECT {} FROM utility_accounts ORDER BY account_number ASC").format(sql.SQL(_ACCOUNT_COLS))
+            sql.SQL("SELECT {} FROM utility_accounts ORDER BY account_number ASC, id ASC LIMIT %s OFFSET %s").format(sql.SQL(_ACCOUNT_COLS)),
+            (limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
     return [row_to_account(r) for r in rows]
 
 

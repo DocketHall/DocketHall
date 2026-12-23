@@ -51,6 +51,7 @@ from .contractors import (
     sync_contractor_active_coi,
 )
 from .. import rate_limit, storage, tenancy
+from ..paging import PAGE_SIZE, Limit, Offset, cut_page
 
 MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -74,9 +75,12 @@ def check_contractor_license(
 
 @router.get("/contractors")
 def list_contractors(
+    response: Response,
     q: str = "",
     status: str = "",
     _: dict = Depends(require_permission("permits.manage")),
+    limit: Limit = PAGE_SIZE,
+    offset: Offset = 0,
 ):
     ql = f"%{q.strip()}%"
     st = status.strip().lower()
@@ -86,10 +90,11 @@ def list_contractors(
                 "SELECT {} FROM contractor_licenses "
                 "WHERE (%s = '' OR status = %s) "
                 "AND (%s = '%%' OR license_number ILIKE %s OR business_name ILIKE %s OR contact_name ILIKE %s OR license_type ILIKE %s) "
-                "ORDER BY business_name ASC, id ASC"
+                "ORDER BY business_name ASC, id ASC LIMIT %s OFFSET %s"
             ).format(sql.SQL(_CONTRACTOR_COLS)),
-            (st, st, ql, ql, ql, ql, ql),
+            (st, st, ql, ql, ql, ql, ql, limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
         today = city_today(conn)
         items = [row_to_contractor(r, today) for r in rows]
         attach_contractor_documents(conn, items)
@@ -98,8 +103,11 @@ def list_contractors(
 
 @router.get("/contractors/registered")
 def list_registered_contractors(
+    response: Response,
     q: str = "",
     _: dict = Depends(require_permission("permits.submit", "permits.manage")),
+    limit: Limit = PAGE_SIZE,
+    offset: Offset = 0,
 ):
     """Lightweight directory of active registered contractors (including whether COI is on file) for permit applications."""
     ql = f"%{q.strip()}%"
@@ -109,10 +117,11 @@ def list_registered_contractors(
                 "SELECT {} FROM contractor_licenses "
                 "WHERE status = 'active' "
                 "AND (%s = '%%' OR license_number ILIKE %s OR business_name ILIKE %s) "
-                "ORDER BY business_name ASC, id ASC LIMIT 200"
+                "ORDER BY business_name ASC, id ASC LIMIT %s OFFSET %s"
             ).format(sql.SQL(_CONTRACTOR_COLS)),
-            (ql, ql, ql),
+            (ql, ql, ql, limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
     today = city_today()
     out = []
     for r in rows:

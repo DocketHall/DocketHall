@@ -24,7 +24,7 @@ from datetime import date, timedelta
 from typing import Literal
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
@@ -42,6 +42,7 @@ from ..registry import require_public_card_enabled
 from ..reserve_links import program_path
 from .. import webhooks
 from ..rate_limit import check_public_confirm_email_rate_limit
+from ..paging import cut_page
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -597,6 +598,7 @@ def lookup_public_registration(registration_number: str = Query(..., min_length=
 
 @router.get("/programs")
 def list_programs(
+    response: Response,
     limit: int = Query(default=200, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     _: dict = Depends(require_permission("calendar.manage")),
@@ -605,8 +607,9 @@ def list_programs(
     with pool.connection() as conn:
         rows = conn.execute(
             _PROG_SELECT + "GROUP BY p.id ORDER BY p.start_date DESC, p.id DESC LIMIT %s OFFSET %s",
-            (limit, offset),
+            (limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
     return [_row_to_program(r) for r in rows]
 
 
@@ -748,6 +751,7 @@ def delete_program(program_id: int, user: dict = Depends(require_permission("cal
 
 @router.get("/programs/{program_id}/registrations")
 def list_program_registrations(
+    response: Response,
     program_id: int,
     limit: int = Query(default=200, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
@@ -767,8 +771,9 @@ def list_program_registrations(
             "WHERE r.program_id = %s "
             "ORDER BY CASE r.status WHEN 'confirmed' THEN 0 WHEN 'waitlisted' THEN 1 ELSE 2 END, r.created_at ASC "
             "LIMIT %s OFFSET %s",
-            (program_id, limit, offset),
+            (program_id, limit + 1, offset),
         ).fetchall()
+        rows = cut_page(response, rows, limit, offset)
     return [_row_to_registration(r) for r in rows]
 
 

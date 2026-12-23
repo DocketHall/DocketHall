@@ -17,30 +17,36 @@
 import { api } from './api.js';
 
 const PAGE_SIZE = 500;
-const MAX_PAGES = 40;
 
 /**
  * Load every row of a list endpoint that takes `limit` and `offset`, so that long
  * lists are never cut off without notice.
  * @param {string} path
- * @param {{ rowsOf?: (answer: any) => any, maxPages?: number }} [opts] `rowsOf` picks the list out of an
- *   answer that wraps it; exports pass `maxPages: Infinity` so that nothing is left out
+ * @param {{ rowsOf?: (answer: any) => any, maxPages?: number, load?: (url: string) => Promise<any>, firstPageBare?: boolean }} [opts] `rowsOf` picks the list out of an
+ *   answer that wraps it. Every page is loaded unless `maxPages` says otherwise. `load` replaces `api`
+ *   (public pages, which must not be sent to sign in). With `firstPageBare` the first request is the
+ *   path itself, for endpoints whose default page is PAGE_SIZE.
  * @returns {Promise<any[]>}
  */
-export async function fetchAllPages(path, { rowsOf = (answer) => answer, maxPages = MAX_PAGES } = {}) {
+export async function fetchAllPages(path, {
+  rowsOf = (answer) => answer, maxPages = Infinity, load = (url) => api(url), firstPageBare = false,
+} = {}) {
   const joiner = path.includes('?') ? '&' : '?';
   const rows = [];
   const seen = new Set();
   for (let page = 0; page < maxPages; page += 1) {
-    const batch = rowsOf(await api(`${path}${joiner}limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`));
+    const url = page === 0 && firstPageBare ? path : `${path}${joiner}limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`;
+    const batch = rowsOf(await load(url));
     if (!Array.isArray(batch)) break;
+    const before = rows.length;
     for (const row of batch) {
       // A row added while loading shifts later pages by one; do not list it twice.
       if (row?.id !== undefined && seen.has(row.id)) continue;
       if (row?.id !== undefined) seen.add(row.id);
       rows.push(row);
     }
-    if (batch.length < PAGE_SIZE) break;
+    // A page with nothing new means the offset was not applied: stop rather than ask for ever.
+    if (batch.length < PAGE_SIZE || rows.length === before) break;
   }
   return rows;
 }
