@@ -26,10 +26,10 @@ export default function AuditTab(props) {
   const { loadAudit, loadingAudit, auditErr, auditSummary, auditItems } = props;
   return (
     <div className="card">
-      <div className="between" style={{ gap: '.75rem', flexWrap: 'wrap', marginBottom: '.75rem' }}>
+      <div className="between u-gap-0p75rem u-flex-wrap-wrap u-margin-bottom-0p75rem">
         <div>
-          <h2 style={{ margin: 0 }}>Stored PDF Accessibility Audit</h2>
-          <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.86rem' }}>
+          <h2 className="u-margin-0">Stored PDF Accessibility Audit</h2>
+          <p className="muted u-margin-0p2rem-0-0 u-font-size-0p86rem">
             Sorted by risk priority (active, resident-facing, missing/stale companion, compliance score).
           </p>
         </div>
@@ -43,10 +43,10 @@ export default function AuditTab(props) {
 
       <AuditFilters {...props} />
 
-      {auditErr && <div role="alert" style={{ color: '#991b1b', marginBottom: '.75rem' }}>{auditErr}</div>}
+      {auditErr && <div role="alert" className="u-color-red-800 u-margin-bottom-0p75rem">{auditErr}</div>}
 
       {!loadingAudit && auditSummary?.total_available > 0 && (
-        <div className="between" role="status" style={{ marginBottom: '.75rem', gap: '.5rem', flexWrap: 'wrap', fontSize: '.86rem' }}>
+        <div className="between u-margin-bottom-0p75rem u-gap-0p5rem u-flex-wrap-wrap u-font-size-0p86rem" role="status">
           <span>
             Checked {auditSummary.scanned} of {auditSummary.total_available} stored PDFs. {auditItems.length} match the filters.
           </span>

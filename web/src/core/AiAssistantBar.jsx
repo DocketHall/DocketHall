@@ -41,18 +41,18 @@ export function ProposedAction({ action }) {
   const details = Array.isArray(action.details) ? action.details : [];
   return (
     <>
-      <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+      <div className="u-white-space-pre-wrap u-overflow-wrap-anywhere">
         {(details.length > 0 && action.title) || action.summary}
       </div>
-      {action.visibility && <div style={{ fontWeight: 700 }}>{action.visibility}</div>}
+      {action.visibility && <div className="u-font-weight-700">{action.visibility}</div>}
       {details.length > 0 && (
         <details>
-          <summary style={{ cursor: 'pointer' }}>Show all details</summary>
-          <dl style={{ margin: '.25rem 0 0' }}>
+          <summary className="u-cursor-pointer">Show all details</summary>
+          <dl className="u-margin-0p25rem-0-0">
             {details.map((d) => (
               <React.Fragment key={d.label}>
-                <dt style={{ fontWeight: 600 }}>{d.label}</dt>
-                <dd style={{ margin: '0 0 .25rem', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{d.value}</dd>
+                <dt className="u-font-weight-600">{d.label}</dt>
+                <dd className="u-margin-0-0-0p25rem u-white-space-pre-wrap u-overflow-wrap-anywhere">{d.value}</dd>
               </React.Fragment>
             ))}
           </dl>
@@ -393,8 +393,8 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
         zIndex: 950,
         display: 'flex',
         flexDirection: 'column',
-        background: '#ffffff',
-        border: '1px solid #cbd5e1',
+        background: 'var(--c-white)',
+        border: '1px solid var(--c-slate-300)',
         borderRadius: '10px',
         boxShadow: '0 14px 36px rgba(15, 23, 42, 0.22)',
         overflow: 'hidden',
@@ -402,44 +402,31 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
     >
       <div
         onPointerDown={handleTitleBarPointerDown}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '.5rem',
-          padding: '.55rem .8rem',
-          background: '#0f2942',
-          color: '#ffffff',
-          cursor: dragging ? 'grabbing' : 'grab',
-          userSelect: 'none',
-          touchAction: 'none',
-        }}
+        className="u-display-flex u-align-items-center u-justify-content-space-between u-gap-0p5rem u-padding-0p55rem-0p8rem u-background-0f2942 u-color-white u-user-select-none u-touch-action-none" style={{ cursor: dragging ? 'grabbing' : 'grab' }}
       >
-        <div style={{ minWidth: 0 }}>
-          <strong style={{ fontSize: '.9rem', display: 'block' }}>Staff Assistant</strong>
+        <div className="u-min-width-0">
+          <strong className="u-font-size-0p9rem u-display-block">Staff Assistant</strong>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.3rem', flexShrink: 0 }}>
+        <div className="u-display-flex u-align-items-center u-gap-0p3rem u-flex-shrink-0">
           <button
             type="button"
-            className="btn sm"
+            className="btn sm u-font-size-0p74rem"
             onClick={() => {
               setPos(null);
               setDockSide((s) => (s === 'right' ? 'left' : 'right'));
             }}
             title={dockSide === 'right' ? 'Dock window on left' : 'Dock window on right'}
             aria-label={dockSide === 'right' ? 'Dock Left: Staff Assistant' : 'Dock Right: Staff Assistant'}
-            style={{ fontSize: '.74rem' }}
           >
             {dockSide === 'right' ? 'Dock Left' : 'Dock Right'}
           </button>
           {pos && (
             <button
               type="button"
-              className="btn sm"
+              className="btn sm u-font-size-0p74rem"
               onClick={() => { setPos(null); inputRef.current?.focus(); }}
               title="Reset window position"
               aria-label="Reset Staff Assistant window position"
-              style={{ fontSize: '.74rem' }}
             >
               Reset
             </button>
@@ -447,10 +434,9 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
           {messages.length > 0 && (
             <button
               type="button"
-              className="btn sm"
+              className="btn sm u-font-size-0p74rem"
               onClick={() => { setMessages([]); inputRef.current?.focus(); }}
               title="Clear chat"
-              style={{ fontSize: '.74rem' }}
             >
               Clear
             </button>
@@ -458,14 +444,13 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
           <button
             ref={minimizeBtnRef}
             type="button"
-            className="btn sm"
+            className="btn sm u-font-size-0p78rem u-font-weight-700"
             onClick={() => {
               setMinimized(true);
               requestAnimationFrame(() => restoreBtnRef.current?.focus?.());
             }}
             aria-label="Minimize Staff Assistant window"
             title="Minimize"
-            style={{ fontSize: '.78rem', fontWeight: 700 }}
           >
             &minus;
           </button>
@@ -474,26 +459,14 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
 
       {!status.configured && (
         <div
-          style={{
-            padding: '.6rem .75rem',
-            background: '#fffbeb',
-            borderBottom: '1px solid #fde68a',
-            fontSize: '.8rem',
-            color: '#92400e',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '.5rem',
-            flexWrap: 'wrap',
-          }}
+          className="u-padding-0p6rem-0p75rem u-background-amber-50 u-border-bottom-1px-solid-amber-200 u-font-size-0p8rem u-color-amber-800 u-display-flex u-align-items-center u-justify-content-space-between u-gap-0p5rem u-flex-wrap-wrap"
         >
           <span>AI API key is not configured.</span>
           {status.can_configure && (
             <button
               type="button"
-              className="btn sm"
+              className="btn sm u-font-size-0p74rem"
               onClick={() => onNavigate?.('/app/integrations')}
-              style={{ fontSize: '.74rem' }}
             >
               Email &amp; Integrations &rarr;
             </button>
@@ -503,22 +476,12 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
 
       <div
         ref={listRef}
-        style={{
-          flex: 1,
-          minHeight: '170px',
-          maxHeight: '320px',
-          overflowY: 'auto',
-          padding: '.75rem',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '.55rem',
-          background: '#f8fafc',
-        }}
+        className="u-flex-1 u-min-height-170px u-max-height-320px u-overflow-y-auto u-padding-0p75rem u-display-flex u-flex-direction-column u-gap-0p55rem u-background-slate-50"
       >
         {messages.length === 0 ? (
-          <div className="muted" style={{ fontSize: '.82rem', lineHeight: 1.45 }}>
+          <div className="muted u-font-size-0p82rem u-line-height-1p45">
             Ask me to perform admin tasks, such as:
-            <ul style={{ margin: '.35rem 0 0 1.1rem', padding: 0 }}>
+            <ul className="u-margin-0p35rem-0-0-1p1rem u-padding-0">
               <li>&ldquo;Create an agenda entitled Special Meeting for December 1 at 6pm&rdquo;</li>
               <li>&ldquo;Post a notice about leaf pickup next Monday&rdquo;</li>
               <li>&ldquo;Add a backlog todo to review snowplowing contract&rdquo;</li>
@@ -535,41 +498,35 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
                 borderRadius: '8px',
                 fontSize: '.84rem',
                 lineHeight: 1.4,
-                background: m.role === 'user' ? '#0f2942' : (m.isError ? '#fef2f2' : '#ffffff'),
-                color: m.role === 'user' ? '#ffffff' : (m.isError ? '#991b1b' : '#0f172a'),
-                border: m.role === 'user' ? 'none' : `1px solid ${m.isError ? '#fecaca' : '#e2e8f0'}`,
+                background: m.role === 'user' ? 'var(--c-0f2942)' : (m.isError ? 'var(--c-red-50)' : 'var(--c-white)'),
+                color: m.role === 'user' ? 'var(--c-white)' : (m.isError ? 'var(--c-red-800)' : 'var(--c-slate-900)'),
+                border: m.role === 'user' ? 'none' : `1px solid ${m.isError ? 'var(--c-red-200)' : 'var(--c-slate-200)'}`,
               }}
             >
               <span className="sr-only">{m.role === 'user' ? 'You said: ' : 'Assistant said: '}</span>
               {m.role === 'user' || m.isError ? (
-                <div style={{ whiteSpace: 'pre-wrap' }}>{m.text}</div>
+                <div className="u-white-space-pre-wrap">{m.text}</div>
               ) : m.streaming && !m.text ? (
-                <div className="muted" style={{ fontStyle: 'italic' }}>{m.statusText || 'Thinking…'}</div>
+                <div className="muted u-font-style-italic">{m.statusText || 'Thinking…'}</div>
               ) : (
                 <MarkdownMessage text={m.text} allowStaffLinks />
               )}
               {Array.isArray(m.pendingActions) && m.pendingActions.length > 0 && (
                 <div
-                  style={{
-                    marginTop: '.45rem',
-                    padding: '.45rem .55rem',
-                    background: '#f8fafc',
-                    border: '1px solid #cbd5e1',
-                    borderRadius: '6px',
-                  }}
+                  className="u-margin-top-0p45rem u-padding-0p45rem-0p55rem u-background-slate-50 u-border-1px-solid-slate-300 u-border-radius-6px"
                 >
-                  <div style={{ fontSize: '.75rem', fontWeight: 700, color: '#334155', marginBottom: '.25rem' }}>
+                  <div className="u-font-size-0p75rem u-font-weight-700 u-color-slate-700 u-margin-bottom-0p25rem">
                     Proposed Changes:
                   </div>
-                  <ul style={{ margin: '0 0 .45rem 1.05rem', padding: 0, fontSize: '.78rem', color: '#1e293b' }}>
+                  <ul className="u-margin-0-0-0p45rem-1p05rem u-padding-0 u-font-size-0p78rem u-color-slate-800">
                     {m.pendingActions.map((pa, j) => (
-                      <li key={j} style={{ marginBottom: '.35rem' }}>
+                      <li key={j} className="u-margin-bottom-0p35rem">
                         <ProposedAction action={pa} />
                       </li>
                     ))}
                   </ul>
                   {!m.resolvedState ? (
-                    <div style={{ display: 'flex', gap: '.4rem' }}>
+                    <div className="u-display-flex u-gap-0p4rem">
                       <BusyButton
                         type="button"
                         className="btn sm primary"
@@ -590,21 +547,20 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
                       </BusyButton>
                     </div>
                   ) : (
-                    <span className="muted" style={{ fontSize: '.74rem', fontWeight: 600 }}>
+                    <span className="muted u-font-size-0p74rem u-font-weight-600">
                       {m.resolvedState === 'confirmed' ? '✓ Confirmed' : '✕ Cancelled'}
                     </span>
                   )}
                 </div>
               )}
               {Array.isArray(m.actions) && m.actions.length > 0 && (
-                <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap', marginTop: '.4rem' }}>
+                <div className="u-display-flex u-gap-0p35rem u-flex-wrap-wrap u-margin-top-0p4rem">
                   {m.actions.map((act, j) => (
                     act.route ? (
                       <button
                         key={j}
                         type="button"
-                        className="btn sm"
-                        style={{ fontSize: '.75rem' }}
+                        className="btn sm u-font-size-0p75rem"
                         onClick={() => onNavigate?.(act.route)}
                       >
                         Open &rarr;
@@ -631,13 +587,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
 
       <form
         onSubmit={handleRun}
-        style={{
-          display: 'flex',
-          gap: '.45rem',
-          padding: '.6rem .75rem',
-          borderTop: '1px solid #e2e8f0',
-          background: '#ffffff',
-        }}
+        className="u-display-flex u-gap-0p45rem u-padding-0p6rem-0p75rem u-border-top-1px-solid-slate-200 u-background-white"
       >
         <input
           ref={inputRef}
@@ -649,7 +599,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
           disabled={!status.configured}
           readOnly={busy}
           onChange={(e) => setPrompt(e.target.value)}
-          style={{ flex: 1, minWidth: 0 }}
+          className="u-flex-1 u-min-width-0"
         />
         <BusyButton type="submit" className="btn sm primary" busy={!status.configured || busy || !prompt.trim()}>
           Send

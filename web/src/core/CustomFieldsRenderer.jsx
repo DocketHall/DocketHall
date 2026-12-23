@@ -12,7 +12,7 @@ export function computeImperviousChange(existingVal, proposedVal) {
 function RequiredMark({ spoken = false }) {
   return (
     <>
-      <span aria-hidden="true" style={{ color: '#dc2626', marginLeft: 4 }}>*</span>
+      <span aria-hidden="true" className="u-color-red-600 u-margin-left-4px">*</span>
       {spoken && <span className="sr-only"> (required)</span>}
     </>
   );
@@ -48,21 +48,13 @@ export default function CustomFieldsRenderer({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div className="u-display-flex u-flex-direction-column u-gap-1rem">
       {sections.map((sec) => (
         <div
           key={sec.title}
-          style={{
-            border: '1px solid #e2e8f0',
-            borderRadius: 8,
-            background: '#f8fafc',
-            padding: '.85rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '.75rem',
-          }}
+          className="u-border-1px-solid-slate-200 u-border-radius-8px u-background-slate-50 u-padding-0p85rem u-display-flex u-flex-direction-column u-gap-0p75rem"
         >
-          <h3 style={{ margin: 0, fontSize: '.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: '#475569', borderBottom: '1px solid #e2e8f0', paddingBottom: '.35rem' }}>
+          <h3 className="u-margin-0 u-font-size-0p78rem u-font-weight-700 u-text-transform-uppercase u-letter-spacing-0p04em u-color-slate-600 u-border-bottom-1px-solid-slate-200 u-padding-bottom-0p35rem">
             {sec.title}
           </h3>
           {sec.items.map((f) => {
@@ -77,18 +69,18 @@ export default function CustomFieldsRenderer({
               const answer = obj.answer || '';
               const explanation = obj.explanation || '';
               return (
-                <fieldset key={key} aria-describedby={helpId} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '.45rem' }}>
-                  <legend style={{ fontSize: '.9rem', fontWeight: 600, padding: '0 .25rem' }}>
+                <fieldset key={key} aria-describedby={helpId} className="u-background-white u-border-1px-solid-slate-200 u-border-radius-6px u-padding-0p65rem u-margin-0 u-display-flex u-flex-direction-column u-gap-0p45rem">
+                  <legend className="u-font-size-0p9rem u-font-weight-600 u-padding-0-0p25rem">
                     {f.label}
                     {f.required && <RequiredMark spoken />}
                   </legend>
-                  {f.help_text && <div id={helpId} className="muted" style={{ fontSize: '.8rem' }}>{f.help_text}</div>}
-                  <div style={{ display: 'flex', gap: '.75rem', alignItems: 'center' }}>
+                  {f.help_text && <div id={helpId} className="muted u-font-size-0p8rem">{f.help_text}</div>}
+                  <div className="u-display-flex u-gap-0p75rem u-align-items-center">
                     {['yes', 'no'].map((opt, optIdx) => (
-                      <label key={opt} style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.86rem', cursor: readOnly ? 'default' : 'pointer' }}>
+                      <label key={opt} className="u-display-inline-flex u-align-items-center u-gap-0p35rem u-font-size-0p86rem" style={{ cursor: readOnly ? 'default' : 'pointer' }}>
                         <input
                           type="radio"
-                          style={{ width: 'auto', flexShrink: 0 }}
+                          className="u-width-auto u-flex-shrink-0"
                           name={`cf-${key}`}
                           value={opt}
                           data-field={optIdx === 0 ? key : undefined}
@@ -118,18 +110,18 @@ export default function CustomFieldsRenderer({
             if (ftype === 'radio') {
               const opts = Array.isArray(f.options) ? f.options : [];
               return (
-                <fieldset key={key} aria-describedby={helpId} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '.4rem' }}>
-                  <legend style={{ fontSize: '.9rem', fontWeight: 600, padding: '0 .25rem' }}>
+                <fieldset key={key} aria-describedby={helpId} className="u-background-white u-border-1px-solid-slate-200 u-border-radius-6px u-padding-0p65rem u-margin-0 u-display-flex u-flex-direction-column u-gap-0p4rem">
+                  <legend className="u-font-size-0p9rem u-font-weight-600 u-padding-0-0p25rem">
                     {f.label}
                     {f.required && <RequiredMark spoken />}
                   </legend>
-                  {f.help_text && <div id={helpId} className="muted" style={{ fontSize: '.8rem' }}>{f.help_text}</div>}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem', marginTop: '.2rem' }}>
+                  {f.help_text && <div id={helpId} className="muted u-font-size-0p8rem">{f.help_text}</div>}
+                  <div className="u-display-flex u-flex-direction-column u-gap-0p35rem u-margin-top-0p2rem">
                     {opts.map((opt, optIdx) => (
-                      <label key={opt} style={{ display: 'flex', alignItems: 'center', gap: '.45rem', fontSize: '.9rem', cursor: readOnly ? 'default' : 'pointer' }}>
+                      <label key={opt} className="u-display-flex u-align-items-center u-gap-0p45rem u-font-size-0p9rem" style={{ cursor: readOnly ? 'default' : 'pointer' }}>
                         <input
                           type="radio"
-                          style={{ width: 'auto', flexShrink: 0 }}
+                          className="u-width-auto u-flex-shrink-0"
                           name={`cf-${key}`}
                           value={opt}
                           data-field={optIdx === 0 ? key : undefined}
@@ -154,7 +146,7 @@ export default function CustomFieldsRenderer({
                     {f.label}
                     {f.required && <RequiredMark />}
                   </label>
-                  {f.help_text && <div id={helpId} className="muted" style={{ fontSize: '.8rem', marginBottom: 3 }}>{f.help_text}</div>}
+                  {f.help_text && <div id={helpId} className="muted u-font-size-0p8rem u-margin-bottom-3px">{f.help_text}</div>}
                   <select
                     id={`${uid}-cf-${key}`}
                     data-field={key}
@@ -198,14 +190,14 @@ export default function CustomFieldsRenderer({
               };
 
               return (
-                <div key={key} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem' }}>
-                  <div style={{ fontSize: '.9rem', fontWeight: 600, marginBottom: '.25rem' }}>
+                <div key={key} className="u-background-white u-border-1px-solid-slate-200 u-border-radius-6px u-padding-0p65rem">
+                  <div className="u-font-size-0p9rem u-font-weight-600 u-margin-bottom-0p25rem">
                     {f.label}
                     {f.required && <RequiredMark spoken />}
                   </div>
-                  {f.help_text && <div id={helpId} className="muted" style={{ fontSize: '.8rem', marginBottom: '.4rem' }}>{f.help_text}</div>}
-                  <div role="region" aria-label={f.label || 'Custom field table'} tabIndex={0} style={{ overflowX: 'auto' }}>
-                    <table aria-label={f.label || 'Custom field table'} aria-describedby={helpId} style={{ fontSize: '.82rem' }}>
+                  {f.help_text && <div id={helpId} className="muted u-font-size-0p8rem u-margin-bottom-0p4rem">{f.help_text}</div>}
+                  <div role="region" aria-label={f.label || 'Custom field table'} tabIndex={0} className="u-overflow-x-auto">
+                    <table aria-label={f.label || 'Custom field table'} aria-describedby={helpId} className="u-font-size-0p82rem">
                       <thead>
                         <tr>
                           <th scope="col">Surface</th>
@@ -219,7 +211,7 @@ export default function CustomFieldsRenderer({
                           const rv = tableVal[rname] && typeof tableVal[rname] === 'object' ? tableVal[rname] : {};
                           return (
                             <tr key={rname}>
-                              <th scope="row" style={{ textAlign: 'left' }}>{rname}</th>
+                              <th scope="row" className="u-text-align-left">{rname}</th>
                               {['existing', 'proposed', 'change'].map((col) => (
                                 <td key={col}>
                                   <input
@@ -230,7 +222,7 @@ export default function CustomFieldsRenderer({
                                     value={rv[col] || ''}
                                     onChange={(e) => updateCell(rname, col, e.target.value)}
                                     placeholder="—"
-                                    style={{ fontSize: '.8rem', padding: '3px 6px' }}
+                                    className="u-font-size-0p8rem u-padding-3px-6px"
                                   />
                                 </td>
                               ))}
@@ -251,7 +243,7 @@ export default function CustomFieldsRenderer({
                     {f.label}
                     {f.required && <RequiredMark />}
                   </label>
-                  {f.help_text && <div id={helpId} className="muted" style={{ fontSize: '.8rem', marginBottom: 3 }}>{f.help_text}</div>}
+                  {f.help_text && <div id={helpId} className="muted u-font-size-0p8rem u-margin-bottom-3px">{f.help_text}</div>}
                   <textarea
                     id={`${uid}-cf-${key}`}
                     data-field={key}
@@ -273,7 +265,7 @@ export default function CustomFieldsRenderer({
                   {f.label}
                   {f.required && <RequiredMark />}
                 </label>
-                {f.help_text && <div id={helpId} className="muted" style={{ fontSize: '.8rem', marginBottom: 3 }}>{f.help_text}</div>}
+                {f.help_text && <div id={helpId} className="muted u-font-size-0p8rem u-margin-bottom-3px">{f.help_text}</div>}
                 <input
                   id={`${uid}-cf-${key}`}
                   data-field={key}

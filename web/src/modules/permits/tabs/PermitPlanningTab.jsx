@@ -48,13 +48,13 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
   const backlogOn = useFeature('agendas', 'backlog');
 
   const sc = permit.statutory_clock || {};
-  const badgeBg = sc.urgency === 'overdue' ? '#fef2f2' : (sc.urgency === 'warning' ? '#fffbeb' : (sc.urgency === 'completed' || sc.urgency === 'ok' ? '#f0fdf4' : '#f8fafc'));
-  const badgeBorder = sc.urgency === 'overdue' ? '#fca5a5' : (sc.urgency === 'warning' ? '#fcd34d' : '#cbd5e1');
+  const badgeBg = sc.urgency === 'overdue' ? 'var(--c-red-50)' : (sc.urgency === 'warning' ? 'var(--c-amber-50)' : (sc.urgency === 'completed' || sc.urgency === 'ok' ? 'var(--c-green-50)' : 'var(--c-slate-50)'));
+  const badgeBorder = sc.urgency === 'overdue' ? 'var(--c-red-300)' : (sc.urgency === 'warning' ? 'var(--c-amber-300)' : 'var(--c-slate-300)');
 
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
-        <h2 style={{ margin: 0 }}>Planning &amp; Zoning Case Tracking</h2>
+      <div className="between u-margin-bottom-0p85rem u-flex-wrap-wrap u-gap-0p5rem">
+        <h2 className="u-margin-0">Planning &amp; Zoning Case Tracking</h2>
         {isManager && backlogOn && (
           <BusyButton
             type="button"
@@ -94,7 +94,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
             {sc.urgency === 'completed'
               ? 'Decision Completed'
               : sc.days_remaining < 0
-                ? <span style={{ color: '#b91c1c', fontWeight: 700 }}>OVERDUE by {Math.abs(sc.days_remaining)} day(s)</span>
+                ? <span className="u-color-red-700 u-font-weight-700">OVERDUE by {Math.abs(sc.days_remaining)} day(s)</span>
                 : `${sc.days_remaining} day(s) remaining`}
           </span>
         )}
@@ -127,55 +127,55 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
           }}
         >
           <FormError error={planError} fields={{ complete_date: 'permitplanningtab-application-complete-date-st', zoning_district: 'permitplanningtab-zoning-district', neighbor_notice_sent_date: 'permitplanningtab-abutting-neighbor-notice-sen', planning_commission_date: 'permitplanningtab-planning-commission-date', public_hearing_date: 'permitplanningtab-public-hearing-date', council_hearing_date: 'permitplanningtab-city-council-action-date', extension_notice_date: 'permitplanningtab-extension-notice-date', conditions_of_approval: 'permitplanningtab-conditions-of-approval-findi', name: 'permitplanningtab-owner-name', address: 'permitplanningtab-mailing-address', parcel_id: 'permitplanningtab-parcel-id' }} />
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+          <div className="row u-margin-bottom-0p75rem">
+            <div className="field u-flex-1 u-min-width-160px">
               <label htmlFor="permitplanningtab-application-complete-date-st">Application Complete Date (Starts 60-Day Clock)</label>
               <input id="permitplanningtab-application-complete-date-st" type="date" value={planForm.complete_date} onChange={(e) => { const { value } = e.target; setPlanForm((f) => ({ ...f, complete_date: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 180 }}>
+            <div className="field u-flex-1 u-min-width-180px">
               <label htmlFor="permitplanningtab-zoning-district">Zoning District</label>
               <input id="permitplanningtab-zoning-district" placeholder="e.g. R-1 Shoreland Residential" value={planForm.zoning_district} onChange={(e) => { const { value } = e.target; setPlanForm((f) => ({ ...f, zoning_district: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="field u-flex-1 u-min-width-160px">
               <label htmlFor="permitplanningtab-abutting-neighbor-notice-sen">Abutting Neighbor Notice Sent</label>
               <input id="permitplanningtab-abutting-neighbor-notice-sen" type="date" value={planForm.neighbor_notice_sent_date} onChange={(e) => { const { value } = e.target; setPlanForm((f) => ({ ...f, neighbor_notice_sent_date: value })); }} />
             </div>
           </div>
 
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+          <div className="row u-margin-bottom-0p75rem">
+            <div className="field u-flex-1 u-min-width-160px">
               <label htmlFor="permitplanningtab-planning-commission-date">Planning Commission Date</label>
               <input id="permitplanningtab-planning-commission-date" type="date" value={planForm.planning_commission_date} onChange={(e) => { const { value } = e.target; setPlanForm((f) => ({ ...f, planning_commission_date: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="field u-flex-1 u-min-width-160px">
               <label htmlFor="permitplanningtab-public-hearing-date">Public Hearing Date</label>
               <input id="permitplanningtab-public-hearing-date" type="date" value={planForm.public_hearing_date} onChange={(e) => { const { value } = e.target; setPlanForm((f) => ({ ...f, public_hearing_date: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="field u-flex-1 u-min-width-160px">
               <label htmlFor="permitplanningtab-city-council-action-date">City Council Action Date</label>
               <input id="permitplanningtab-city-council-action-date" type="date" value={planForm.council_hearing_date} onChange={(e) => { const { value } = e.target; setPlanForm((f) => ({ ...f, council_hearing_date: value })); }} />
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '.75rem' }}>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
+          <div className="u-display-flex u-gap-1rem u-align-items-center u-flex-wrap-wrap u-margin-bottom-0p75rem">
+            <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-cursor-pointer u-font-size-0p9rem">
               <input
                 type="checkbox"
-                style={{ width: 'auto', flexShrink: 0 }}
+                className="u-width-auto u-flex-shrink-0"
                 checked={planForm.extended_60_days}
                 onChange={(e) => { const { checked } = e.target; setPlanForm((f) => ({ ...f, extended_60_days: checked })); }}
               />
               <span>60-Day Statutory Extension Notice Sent (120-Day Total)</span>
             </label>
             {planForm.extended_60_days && (
-              <div className="field" style={{ width: 170 }}>
+              <div className="field u-width-170px">
                 <label htmlFor="permitplanningtab-extension-notice-date">Extension Notice Date</label>
                 <input id="permitplanningtab-extension-notice-date" type="date" value={planForm.extension_notice_date} onChange={(e) => { const { value } = e.target; setPlanForm((f) => ({ ...f, extension_notice_date: value })); }} />
               </div>
             )}
           </div>
 
-          <div className="field" style={{ marginBottom: '.75rem' }}>
+          <div className="field u-margin-bottom-0p75rem">
             <label htmlFor="permitplanningtab-conditions-of-approval-findi">Conditions of Approval / Findings</label>
             <textarea id="permitplanningtab-conditions-of-approval-findi"
               rows={3}
@@ -185,9 +185,9 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
             />
           </div>
 
-          <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.75rem', marginBottom: '.85rem', background: '#f8fafc' }}>
-            <div className="between" style={{ marginBottom: '.5rem', flexWrap: 'wrap', gap: '.4rem' }}>
-              <strong style={{ fontSize: '.9rem' }}>Abutting Property Owners ({(planForm.abutting_owners || []).length})</strong>
+          <div className="u-border-1px-solid-slate-200 u-border-radius-8px u-padding-0p75rem u-margin-bottom-0p85rem u-background-slate-50">
+            <div className="between u-margin-bottom-0p5rem u-flex-wrap-wrap u-gap-0p4rem">
+              <strong className="u-font-size-0p9rem">Abutting Property Owners ({(planForm.abutting_owners || []).length})</strong>
               {(permit.planning_data?.abutting_owners || []).length > 0 && (
                 <a className="btn sm" href={`/api/permits/${permit.id}/neighbor-notices-pdf`} target="_blank" rel="noreferrer">
                   Download Neighbor Notice Letters PDF
@@ -195,9 +195,9 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
               )}
             </div>
             {(planForm.abutting_owners || []).length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '.3rem', marginBottom: '.5rem' }}>
+              <div className="u-display-flex u-flex-direction-column u-gap-0p3rem u-margin-bottom-0p5rem">
                 {planForm.abutting_owners.map((ow, idx) => (
-                  <div key={idx} className="between" style={{ fontSize: '.84rem', background: '#fff', padding: '.3rem .55rem', borderRadius: 4, border: '1px solid #e2e8f0' }}>
+                  <div key={idx} className="between" style={{ fontSize: '.84rem', background: 'var(--c-white)', padding: '.3rem .55rem', borderRadius: 4, border: '1px solid var(--c-slate-200)' }}>
                     <span><strong>{ow.name || 'Owner'}</strong> · {ow.address} {ow.parcel_id ? `(${ow.parcel_id})` : ''}</span>
                     <button
                       type="button"
@@ -211,16 +211,16 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
                 ))}
               </div>
             )}
-            <div className="row" style={{ gap: '.4rem', alignItems: 'flex-end' }}>
-              <div className="field" style={{ flex: 1, minWidth: 130 }}>
+            <div className="row u-gap-0p4rem u-align-items-flex-end">
+              <div className="field u-flex-1 u-min-width-130px">
                 <label htmlFor="permitplanningtab-owner-name">Owner Name</label>
                 <input id="permitplanningtab-owner-name" placeholder="Neighbor name" value={newAbutting.name} onChange={(e) => { const { value } = e.target; setNewAbutting((a) => ({ ...a, name: value })); }} />
               </div>
-              <div className="field" style={{ flex: 2, minWidth: 160 }}>
+              <div className="field u-flex-2 u-min-width-160px">
                 <label htmlFor="permitplanningtab-mailing-address">Mailing Address</label>
                 <input id="permitplanningtab-mailing-address" placeholder="Street, City, State ZIP" value={newAbutting.address} onChange={(e) => { const { value } = e.target; setNewAbutting((a) => ({ ...a, address: value })); }} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 110 }}>
+              <div className="field u-flex-1 u-min-width-110px">
                 <label htmlFor="permitplanningtab-parcel-id">Parcel ID</label>
                 <input id="permitplanningtab-parcel-id" placeholder="Optional" value={newAbutting.parcel_id} onChange={(e) => { const { value } = e.target; setNewAbutting((a) => ({ ...a, parcel_id: value })); }} />
               </div>
@@ -241,16 +241,16 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }) {
           <BusyButton type="submit" className="btn primary" busy={busy}>Save Planning &amp; Zoning</BusyButton>
         </form>
       ) : (
-        <div style={{ fontSize: '.9rem', lineHeight: 1.6 }}>
+        <div className="u-font-size-0p9rem u-line-height-1p6">
           <div><strong>Zoning District:</strong> {planForm.zoning_district || '—'}</div>
           <div><strong>Application Complete Date:</strong> {formatDateOnly(planForm.complete_date, '—')}</div>
           <div><strong>Planning Commission Date:</strong> {formatDateOnly(planForm.planning_commission_date, '—')}</div>
           <div><strong>Public Hearing Date:</strong> {formatDateOnly(planForm.public_hearing_date, '—')}</div>
           <div><strong>City Council Date:</strong> {formatDateOnly(planForm.council_hearing_date, '—')}</div>
           {planForm.conditions_of_approval && (
-            <div style={{ marginTop: '.5rem' }}>
+            <div className="u-margin-top-0p5rem">
               <strong>Conditions of Approval:</strong>
-              <p className="muted" style={{ margin: '.25rem 0 0' }}>{planForm.conditions_of_approval}</p>
+              <p className="muted u-margin-0p25rem-0-0">{planForm.conditions_of_approval}</p>
             </div>
           )}
         </div>

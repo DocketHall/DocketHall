@@ -73,12 +73,12 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
 
   return (
     <div className="card" role="group" aria-labelledby={`minutes-item-${item.id}`}>
-      <div className="between" style={{ marginBottom: '.65rem', gap: '.5rem', flexWrap: 'wrap' }}>
-        <h3 id={`minutes-item-${item.id}`} style={{ margin: 0, fontSize: '1rem' }}>{item.position}. {item.title}</h3>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}>
-          <label htmlFor={`agendaminutestab-ord-res-${item.id}`} className="muted" style={{ fontSize: '.8rem' }}>Ord / Res #:</label>
+      <div className="between u-margin-bottom-0p65rem u-gap-0p5rem u-flex-wrap-wrap">
+        <h3 id={`minutes-item-${item.id}`} className="u-margin-0 u-font-size-1rem">{item.position}. {item.title}</h3>
+        <div className="u-display-flex u-align-items-center u-gap-0p4rem">
+          <label htmlFor={`agendaminutestab-ord-res-${item.id}`} className="muted u-font-size-0p8rem">Ord / Res #:</label>
           <input id={`agendaminutestab-ord-res-${item.id}`}
-            style={{ width: 150 }}
+            className="u-width-150px"
             placeholder="e.g. Ord. 2026-04"
             value={values.ordinance_number}
             onChange={(e) => setValues({ ordinance_number: e.target.value })}
@@ -86,31 +86,31 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
         </div>
       </div>
       <form onSubmit={handleSubmit}>
-        <div className="row" style={{ marginBottom: '.6rem' }}>
-          <div className="field" style={{ minWidth: '150px', flex: 1 }}>
+        <div className="row u-margin-bottom-0p6rem">
+          <div className="field u-min-width-150px u-flex-1">
             <label htmlFor={`agendaminutestab-action-taken-${item.id}`}>Action Taken</label>
             <input id={`agendaminutestab-action-taken-${item.id}`} list="minutes-action-datalist" placeholder="e.g. Passed / Approved" value={values.minutes_action} onChange={(e) => setValues({ minutes_action: e.target.value })} />
           </div>
-          <div className="field" style={{ minWidth: '150px', flex: 1 }}>
+          <div className="field u-min-width-150px u-flex-1">
             <label htmlFor={`agendaminutestab-motion-by-${item.id}`}>Motion By</label>
             <input id={`agendaminutestab-motion-by-${item.id}`} placeholder="e.g. Councilmember Lee" value={values.minutes_motion_by} onChange={(e) => setValues({ minutes_motion_by: e.target.value })} />
           </div>
-          <div className="field" style={{ minWidth: '150px', flex: 1 }}>
+          <div className="field u-min-width-150px u-flex-1">
             <label htmlFor={`agendaminutestab-seconded-by-${item.id}`}>Seconded By</label>
             <input id={`agendaminutestab-seconded-by-${item.id}`} placeholder="e.g. Councilmember Patel" value={values.minutes_second_by} onChange={(e) => setValues({ minutes_second_by: e.target.value })} />
           </div>
-          <div className="field" style={{ minWidth: '150px', flex: 1 }}>
+          <div className="field u-min-width-150px u-flex-1">
             <label htmlFor={`agendaminutestab-vote-tally-${item.id}`}>Vote Tally</label>
             <input id={`agendaminutestab-vote-tally-${item.id}`} placeholder="e.g. 5-0" value={values.minutes_vote} onChange={(e) => setValues({ minutes_vote: e.target.value })} />
           </div>
         </div>
 
-        <div style={{ marginBottom: '.65rem', padding: '.6rem', border: '1px solid #e2e8f0', borderRadius: 6, background: '#f8fafc' }}>
-          <div className="between" style={{ marginBottom: '.4rem', flexWrap: 'wrap', gap: '.4rem' }}>
-            <strong style={{ fontSize: '.86rem' }}>Roll-Call Votes</strong>
-            <div style={{ display: 'flex', gap: '.35rem' }}>
+        <div className="u-margin-bottom-0p65rem u-padding-0p6rem u-border-1px-solid-slate-200 u-border-radius-6px u-background-slate-50">
+          <div className="between u-margin-bottom-0p4rem u-flex-wrap-wrap u-gap-0p4rem">
+            <strong className="u-font-size-0p86rem">Roll-Call Votes</strong>
+            <div className="u-display-flex u-gap-0p35rem">
               <input aria-label={`Add councilmember for item ${item.position}`}
-                style={{ width: 180 }}
+                className="u-width-180px"
                 placeholder="Add councilmember…"
                 value={newMember}
                 onChange={(e) => setNewMember(e.target.value)}
@@ -120,18 +120,18 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
             </div>
           </div>
           {!rollCall.length ? (
-            <div className="muted" style={{ fontSize: '.82rem' }}>Add councilmembers above to record Aye / Nay / Abstain / Absent votes.</div>
+            <div className="muted u-font-size-0p82rem">Add councilmembers above to record Aye / Nay / Abstain / Absent votes.</div>
           ) : (
-            <div style={{ display: 'grid', gap: '.35rem' }}>
+            <div className="u-display-grid u-gap-0p35rem">
               {rollCall.map((rc) => (
-                <div key={rc.member} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.5rem', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '.88rem', fontWeight: 500 }}>{rc.member}</span>
-                  <div style={{ display: 'flex', gap: '.25rem' }}>
+                <div key={rc.member} className="u-display-flex u-align-items-center u-justify-content-space-between u-gap-0p5rem u-flex-wrap-wrap">
+                  <span className="u-font-size-0p88rem u-font-weight-500">{rc.member}</span>
+                  <div className="u-display-flex u-gap-0p25rem">
                     {[
-                      ['aye', 'Aye', '#15803d'],
-                      ['nay', 'Nay', '#b91c1c'],
-                      ['abstain', 'Abstain', '#b45309'],
-                      ['absent', 'Absent', '#475569'],
+                      ['aye', 'Aye', 'var(--c-green-700)'],
+                      ['nay', 'Nay', 'var(--c-red-700)'],
+                      ['abstain', 'Abstain', 'var(--c-amber-700)'],
+                      ['absent', 'Absent', 'var(--c-slate-600)'],
                     ].map(([vk, lbl, clr]) => {
                       const active = rc.vote === vk;
                       return (
@@ -143,9 +143,9 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
                           aria-label={`${lbl}: ${rc.member}, item ${item.position}`}
                           onClick={() => setValues(voteChange(values, rollCall, rc.member, vk, { fillOutcome: true }))}
                           style={{
-                            background: active ? clr : '#fff',
-                            color: active ? '#fff' : '#334155',
-                            borderColor: active ? clr : '#64748b',
+                            background: active ? clr : 'var(--c-white)',
+                            color: active ? 'var(--c-white)' : 'var(--c-slate-700)',
+                            borderColor: active ? clr : 'var(--c-slate-500)',
                           }}
                         >
                           {lbl}
@@ -159,13 +159,13 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
           )}
         </div>
 
-        <div className="field" style={{ marginBottom: '.6rem' }}>
+        <div className="field u-margin-bottom-0p6rem">
           <label htmlFor={`agendaminutestab-minutes-discussion-notes-${item.id}`}>Minutes / Discussion Notes</label>
           <textarea id={`agendaminutestab-minutes-discussion-notes-${item.id}`} rows={2} placeholder="Summary of discussion, public comment, or conditions..." value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} />
         </div>
         <div className="actions">
           <BusyButton type="submit" className="btn sm primary" aria-label={`Save Item Minutes: item ${item.position}`} busy={busy}>Save Item Minutes</BusyButton>
-          {msg.text && !msg.isError && <span role="status" className="ok-msg" style={{ margin: 0 }}>{msg.text}</span>}
+          {msg.text && !msg.isError && <span role="status" className="ok-msg u-margin-0">{msg.text}</span>}
         </div>
         <div>
           <FormError
@@ -389,9 +389,9 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
       </datalist>
 
       <div className="card">
-        <div className="between" style={{ marginBottom: '.6rem' }}>
-          <h2 style={{ margin: 0 }}>Meeting Attendance &amp; Summary</h2>
-          <div style={{ display: 'flex', gap: '.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="between u-margin-bottom-0p6rem">
+          <h2 className="u-margin-0">Meeting Attendance &amp; Summary</h2>
+          <div className="u-display-flex u-gap-0p4rem u-align-items-center u-flex-wrap-wrap">
             {agenda.has_uploaded_minutes && (
               <span className="badge active" title={`Serving uploaded minutes PDF: ${agenda.uploaded_minutes_name || 'minutes.pdf'}`}>
                 Pre-Made Minutes PDF
@@ -403,22 +403,22 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
           </div>
         </div>
         <form onSubmit={handleMetaSave}>
-          <div className="field" style={{ marginBottom: '.65rem', maxWidth: 360 }}>
+          <div className="field u-margin-bottom-0p65rem u-max-width-360px">
             <label htmlFor="minutes-status">Minutes Approval Status</label>
             <select id="minutes-status" value={values.minutes_status} onChange={(e) => setValues({ minutes_status: e.target.value })}>
               <option value="draft">Draft (adds diagonal DRAFT watermark to PDF)</option>
               <option value="approved">Approved (final public minutes, no watermark)</option>
             </select>
           </div>
-          <div className="field" style={{ marginBottom: '.65rem' }}>
+          <div className="field u-margin-bottom-0p65rem">
             <label htmlFor="minutes-attendance">Attendance / Roll Call</label>
             <textarea id="minutes-attendance" rows={2} placeholder="Present: Mayor, Councilmembers... Absent: ..." value={values.minutes_attendance} onChange={(e) => setValues({ minutes_attendance: e.target.value })} />
           </div>
-          <div className="field" style={{ marginBottom: '.65rem' }}>
+          <div className="field u-margin-bottom-0p65rem">
             <label htmlFor="minutes-notes">General Meeting Notes / Call to Order &amp; Adjournment</label>
             <textarea id="minutes-notes" rows={2} placeholder="Called to order at 6:30 PM; adjourned at 8:15 PM." value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} />
           </div>
-          <div className="actions" style={{ flexWrap: 'wrap' }}>
+          <div className="actions u-flex-wrap-wrap">
             <BusyButton type="submit" className="btn sm primary" busy={savingMeta}>Save Attendance &amp; Notes</BusyButton>
             <BusyButton type="button" className="btn sm" onClick={handleGenerateDraft} busy={generating}>
               {generating ? 'Generating…' : 'Auto-Generate Draft Minutes'}
@@ -429,7 +429,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
             <button type="button" className="btn sm" aria-expanded={showOrdinances} onClick={toggleOrdinances}>
               {showOrdinances ? 'Hide Ordinance History' : 'Ordinance Passage History'}
             </button>
-            <label className="btn sm" style={{ cursor: uploadingMinutes ? 'wait' : 'pointer', margin: 0 }}>
+            <label className="btn sm u-margin-0" style={{ cursor: uploadingMinutes ? 'wait' : 'pointer' }}>
               {uploadingMinutes ? 'Uploading…' : (agenda.has_uploaded_minutes ? 'Replace Pre-Made Minutes PDF' : 'Upload Pre-Made Minutes PDF')}
               <input
                 type="file"
@@ -455,15 +455,14 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
               </BusyButton>
             )}
             {msg.text && !msg.isError && (
-              <span role="status" className="ok-msg" style={{ margin: 0 }}>
+              <span role="status" className="ok-msg u-margin-0">
                 {msg.text}
                 {sentTargetInfo?.target_agenda_id && (
                   <>
                     {' '}
                     <button
                       type="button"
-                      className="link-btn"
-                      style={{ fontSize: '.84rem', fontWeight: 600 }}
+                      className="link-btn u-font-size-0p84rem u-font-weight-600"
                       onClick={() => {
                         if (onNavigate) onNavigate(`#agendas/${sentTargetInfo.target_agenda_id}`);
                         else window.location.href = `/app#agendas/${sentTargetInfo.target_agenda_id}`;
@@ -485,19 +484,19 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
 
       {sendModalOpen && (
         <ModalDialog className="modal-backdrop" ariaLabel="Send Minutes to Agenda for Approval" onClose={() => setSendModalOpen(false)}>
-          <div className="modal-card" style={{ maxWidth: 520, width: '94vw' }}>
-            <div className="between" style={{ marginBottom: '.65rem' }}>
-              <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Send Minutes to Agenda for Approval</h2>
+          <div className="modal-card u-max-width-520px u-width-94vw">
+            <div className="between u-margin-bottom-0p65rem">
+              <h2 className="u-margin-0 u-font-size-1p1rem">Send Minutes to Agenda for Approval</h2>
               <button type="button" className="btn sm" onClick={() => setSendModalOpen(false)}>Close</button>
             </div>
-            <p className="muted" style={{ marginTop: 0, fontSize: '.86rem' }}>
+            <p className="muted u-margin-top-0 u-font-size-0p86rem">
               Creates an agenda item on the selected meeting and attaches the current minutes PDF for council/board approval.
             </p>
             <form onSubmit={handleSendForApproval}>
-              <div className="field" style={{ marginBottom: '.65rem' }}>
+              <div className="field u-margin-bottom-0p65rem">
                 <label htmlFor="send-minutes-target">Target Agenda (required)</label>
                 {targetAgendas.length === 0 ? (
-                  <p className="muted" style={{ margin: '.25rem 0', fontSize: '.85rem' }}>
+                  <p className="muted u-margin-0p25rem-0-2 u-font-size-0p85rem">
                     No other agendas found. Create a subsequent agenda first.
                   </p>
                 ) : (
@@ -515,7 +514,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
                   </select>
                 )}
               </div>
-              <div className="field" style={{ marginBottom: '.65rem' }}>
+              <div className="field u-margin-bottom-0p65rem">
                 <label htmlFor="send-minutes-section">Agenda Section</label>
                 <input
                   id="send-minutes-section"
@@ -529,7 +528,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
                   </datalist>
                 )}
               </div>
-              <div className="field" style={{ marginBottom: '.65rem' }}>
+              <div className="field u-margin-bottom-0p65rem">
                 <label htmlFor="send-minutes-title">Agenda Item Title (required)</label>
                 <input
                   id="send-minutes-title"
@@ -538,7 +537,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
                   onChange={(e) => setSendTitle(e.target.value)}
                 />
               </div>
-              <div className="field" style={{ marginBottom: '.75rem' }}>
+              <div className="field u-margin-bottom-0p75rem">
                 <label htmlFor="send-minutes-motion">Recommended Motion</label>
                 <input
                   id="send-minutes-motion"
@@ -560,13 +559,13 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
 
       {showOrdinances && (
         <div className="card">
-          <h3 style={{ marginTop: 0 }}>Ordinance &amp; Resolution Passage History</h3>
+          <h3 className="u-margin-top-0">Ordinance &amp; Resolution Passage History</h3>
           {ordinancesErr ? (
             <LoadError message={ordinancesErr} onRetry={loadOrdinances} />
           ) : !ordinances.length ? (
             <EmptyState>No ordinances or resolutions recorded yet.</EmptyState>
           ) : (
-            <div role="region" tabIndex={0} aria-label="Ordinance & Resolution Passage History" style={{ overflowX: 'auto' }}>
+            <div role="region" tabIndex={0} aria-label="Ordinance & Resolution Passage History" className="u-overflow-x-auto">
             <DataTable aria-label="Ordinance & Resolution Passage History">
               <thead>
                 <tr><th scope="col">Ord / Res #</th><th scope="col">Title</th><th scope="col">Meeting</th><th scope="col">Motion / Second</th><th scope="col">Vote</th><th scope="col">Action</th></tr>
@@ -599,7 +598,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
         return (
           <React.Fragment key={item.id}>
             {showSec && (
-              <div style={{ fontSize: '.82rem', fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', color: '#1e3a8a', margin: '1rem 0 .4rem', paddingLeft: '.25rem', borderLeft: '3px solid #1d4ed8' }}>
+              <div className="u-font-size-0p82rem u-font-weight-700 u-letter-spacing-0p04em u-text-transform-uppercase u-color-blue-900 u-margin-1rem-0-0p4rem u-padding-left-0p25rem u-border-left-3px-solid-blue-700">
                 {sec}
               </div>
             )}

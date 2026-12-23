@@ -19,13 +19,13 @@ import { formatSize } from '../../../core/api.js';
 
 function DocStatusBadges({ doc }) {
   const badge = (label, background, color) => (
-    <span className="badge" style={{ background, color, marginLeft: 6 }}>{label}</span>
+    <span className="badge u-margin-left-6px" style={{ background, color }}>{label}</span>
   );
   return (
     <>
-      {doc.pending_review && badge('Awaiting review', '#fef3c7', '#92400e')}
-      {doc.is_confidential && badge('Confidential', '#fee2e2', '#991b1b')}
-      {!doc.pending_review && !doc.is_confidential && badge('Public', '#dcfce7', '#166534')}
+      {doc.pending_review && badge('Awaiting review', 'var(--c-amber-100)', 'var(--c-amber-800)')}
+      {doc.is_confidential && badge('Confidential', 'var(--c-red-100)', 'var(--c-red-800)')}
+      {!doc.pending_review && !doc.is_confidential && badge('Public', 'var(--c-green-100)', 'var(--c-green-800)')}
     </>
   );
 }
@@ -33,15 +33,14 @@ function DocStatusBadges({ doc }) {
 export default function CaseDocuments({ selected, docCategory, setDocCategory, docConfidential, setDocConfidential, actions }) {
   const { uploading, handleUploadDoc, handleDocVisibility, handleDeleteDoc } = actions;
   return (
-    <details open={(selected.documents || []).length > 0} style={{ borderTop: '1px solid #e5e7eb', paddingTop: 10 }}>
-      <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 13, marginBottom: 8 }}>
+    <details open={(selected.documents || []).length > 0} className="u-border-top-1px-solid-gray-200 u-padding-top-10px">
+      <summary className="u-cursor-pointer u-font-weight-700 u-font-size-13px u-margin-bottom-8px">
         Attachments ({(selected.documents || []).length})
       </summary>
-      <div style={{ display: 'grid', gap: 8 }}>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+      <div className="u-display-grid u-gap-8px">
+      <div className="u-display-flex u-gap-8px u-flex-wrap-wrap u-align-items-center">
         <select aria-label="Document category"
-          className="input"
-          style={{ width: 'auto' }}
+          className="input u-width-auto"
           value={docCategory}
           onChange={(e) => setDocCategory(e.target.value)}
         >
@@ -51,10 +50,10 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
           <option value="correspondence">Correspondence</option>
           <option value="other">Other</option>
         </select>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
+        <label className="u-display-flex u-align-items-center u-gap-6px u-font-size-13px u-cursor-pointer">
           <input
             type="checkbox"
-            style={{ width: 'auto', flexShrink: 0 }}
+            className="u-width-auto u-flex-shrink-0"
             checked={docConfidential}
             onChange={(e) => setDocConfidential(e.target.checked)}
           />
@@ -72,13 +71,13 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
         />
       </div>
       {selected.restricted_document_count > 0 && (
-        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+        <p className="muted u-margin-0 u-font-size-13px">
           {selected.restricted_document_count} confidential attachment(s) are hidden. Opening them requires
           permission to view confidential complainant data.
         </p>
       )}
       {(selected.documents || []).map((d) => (
-        <div key={d.id} style={{ fontSize: 13 }}>
+        <div key={d.id} className="u-font-size-13px">
           <a href={`/api/complaints/documents/${d.id}/download`} target="_blank" rel="noreferrer">
             {d.filename}
           <span className="sr-only"> (opens in new tab)</span></a>{' '}
@@ -86,7 +85,7 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
             ({d.doc_category}, {formatSize(d.size_bytes)})
           </span>
           <DocStatusBadges doc={d} />
-          <span className="actions" style={{ display: 'inline-flex', marginLeft: 6 }}>
+          <span className="actions u-display-inline-flex u-margin-left-6px">
             {(d.is_confidential || d.pending_review) && (
               <button type="button" className="btn sm" aria-label={`Make public: ${d.filename}`} onClick={() => handleDocVisibility(d, false)}>
                 Make Public

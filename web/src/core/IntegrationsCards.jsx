@@ -65,13 +65,13 @@ export function BulletinComposer({ topics, showToast }) {
 
   return (
     <details className="subtle-box mb-lg">
-      <summary className="font-semibold text-sm" style={{ cursor: 'pointer', color: '#1e293b' }}>
+      <summary className="font-semibold text-sm u-cursor-pointer u-color-slate-800">
         Send Email Bulletin / Newsletter to Subscribers
       </summary>
       <form onSubmit={handleSend} className="grid-gap-sm mt-md">
         <FormError error={error} fields={{ topic: 'bul-topic', subject: 'bul-subj', body: 'bul-body', link_path: 'bul-link' }} />
         <div className="row">
-          <div className="field" style={{ flex: 1, minWidth: 180 }}>
+          <div className="field u-flex-1 u-min-width-180px">
             <label htmlFor="bul-topic">Audience</label>
             <select id="bul-topic" value={topic} onChange={(e) => setTopic(e.target.value)}>
               <option value="all">All Active Subscribers</option>
@@ -80,7 +80,7 @@ export function BulletinComposer({ topics, showToast }) {
               ))}
             </select>
           </div>
-          <div className="field" style={{ flex: 2, minWidth: 220 }}>
+          <div className="field u-flex-2 u-min-width-220px">
             <label htmlFor="bul-subj">Subject<RequiredMark /></label>
             <input id="bul-subj" required placeholder="e.g. November City Newsletter & Snow Plow Reminder" value={subject} onChange={(e) => setSubject(e.target.value)} />
           </div>
@@ -172,10 +172,10 @@ export function StripePaymentsCard({ showToast }) {
 
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.6rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="between u-margin-bottom-0p6rem u-flex-wrap-wrap u-gap-0p5rem">
         <div>
-          <h2 style={{ margin: 0 }}>Online Payments (Stripe Checkout)</h2>
-          <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.88rem' }}>
+          <h2 className="u-margin-0">Online Payments (Stripe Checkout)</h2>
+          <p className="muted u-margin-0p2rem-0-0 u-font-size-0p88rem">
             Allow applicants and residents to pay permit fees and hall rental fees online via Stripe.
           </p>
         </div>
@@ -189,15 +189,15 @@ export function StripePaymentsCard({ showToast }) {
       <SettingsLoadError message={loadError} onRetry={load} />
 
       {cfg?.last_status && (
-        <div className="muted" style={{ fontSize: '.82rem', marginBottom: '.65rem' }}>
+        <div className="muted u-font-size-0p82rem u-margin-bottom-0p65rem">
           Status: {cfg.last_status}{cfg.secret_key_masked ? ` · Key: ${cfg.secret_key_masked}` : ''}
         </div>
       )}
 
-      <form onSubmit={handleSave} style={{ display: 'grid', gap: '.7rem' }}>
+      <form onSubmit={handleSave} className="u-display-grid u-gap-0p7rem">
         <FormError error={error} fields={{ secret_key: 'stripe-sk', currency: 'stripe-cur', webhook_secret: 'stripe-wh', external_payment_url: 'stripe-ext-url' }} />
         <div className="row">
-          <div className="field" style={{ flex: 2, minWidth: 220 }}>
+          <div className="field u-flex-2 u-min-width-220px">
             <label htmlFor="stripe-sk">
               {cfg?.has_secret_key ? 'Replace Stripe Secret Key (leave blank to keep current)' : 'Stripe Secret Key (sk_test_... or sk_live_...)'}
             </label>
@@ -210,7 +210,7 @@ export function StripePaymentsCard({ showToast }) {
               onChange={(e) => setSecretKey(e.target.value)}
             />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 160 }}>
+          <div className="field u-flex-1 u-min-width-160px">
             <label htmlFor="stripe-cur">Currency</label>
             <select id="stripe-cur" value={currency} onChange={(e) => setCurrency(e.target.value)}>
               <option value="usd">USD ($)</option>
@@ -220,7 +220,7 @@ export function StripePaymentsCard({ showToast }) {
         </div>
 
         <div className="row">
-          <div className="field" style={{ flex: 1, minWidth: 220 }}>
+          <div className="field u-flex-1 u-min-width-220px">
             <label htmlFor="stripe-wh">
               {cfg?.has_webhook_secret ? 'Replace Webhook Signing Secret (leave blank to keep current)' : 'Webhook Signing Secret (whsec_..., required for online payments)'}
             </label>
@@ -233,7 +233,7 @@ export function StripePaymentsCard({ showToast }) {
               onChange={(e) => setWebhookSecret(e.target.value)}
             />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 220 }}>
+          <div className="field u-flex-1 u-min-width-220px">
             <label htmlFor="stripe-webhook-url">Webhook Endpoint URL (for Stripe Dashboard)</label>
             <input id="stripe-webhook-url" readOnly value={`${window.location.origin}/api/payments/webhook`} />
           </div>
@@ -248,15 +248,15 @@ export function StripePaymentsCard({ showToast }) {
             value={extUrl}
             onChange={(e) => setExtUrl(e.target.value)}
           />
-          <span className="muted" style={{ fontSize: '.78rem' }}>
+          <span className="muted u-font-size-0p78rem">
             Used for permits, utility bills, citations, and reservations when Stripe Checkout is not enabled. CPTeller URLs are automatically pre-filled.
           </span>
         </div>
 
-        <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', fontSize: '.9rem', cursor: 'pointer' }}>
+        <label className="u-display-flex u-align-items-center u-gap-0p5rem u-font-size-0p9rem u-cursor-pointer">
           <input
             type="checkbox"
-            style={{ width: 'auto', flexShrink: 0 }}
+            className="u-width-auto u-flex-shrink-0"
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
           />
@@ -361,11 +361,11 @@ export function PrintMailCard({ showToast }) {
   };
 
   return (
-    <div className="card" style={{ marginTop: '1rem' }}>
-      <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
+    <div className="card u-margin-top-1rem">
+      <div className="between u-margin-bottom-0p65rem u-flex-wrap-wrap u-gap-0p5rem">
         <div>
-          <h2 style={{ margin: 0 }}>Automated Print &amp; Mail (Utility Bills)</h2>
-          <p className="muted" style={{ margin: '4px 0 0', fontSize: '.88rem' }}>
+          <h2 className="u-margin-0">Automated Print &amp; Mail (Utility Bills)</h2>
+          <p className="muted u-margin-4px-0-0 u-font-size-0p88rem">
             Automatically send generated water &amp; utility statement PDFs to a print-and-mail vendor (Lob, PostGrid, or custom webhook).
           </p>
         </div>
@@ -377,7 +377,7 @@ export function PrintMailCard({ showToast }) {
       <SettingsLoadError message={loadError} onRetry={load} />
 
       <form
-        style={{ display: 'grid', gap: '.75rem' }}
+        className="u-display-grid u-gap-0p75rem"
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
@@ -411,7 +411,7 @@ export function PrintMailCard({ showToast }) {
       >
         <FormError error={error} fields={{ vendor: 'mail-vendor', api_url: 'mail-api-url', api_key: 'mail-api-key', webhook_secret: 'mail-webhook-secret', from_name: 'mail-from-name', from_address_line1: 'mail-from-line1', from_city: 'mail-from-city', from_state: 'mail-from-state', from_zip: 'mail-from-zip', address_placement: 'mail-address-placement' }} />
         <div className="row">
-          <div className="field" style={{ flex: 1, minWidth: 160 }}>
+          <div className="field u-flex-1 u-min-width-160px">
             <label htmlFor="mail-vendor">Mail Vendor</label>
             <select id="mail-vendor" value={vendor} onChange={(e) => changeVendor(e.target.value)}>
               <option value="lob">Lob Letters API</option>
@@ -419,14 +419,14 @@ export function PrintMailCard({ showToast }) {
               <option value="custom_webhook">Custom Print-Mail Webhook</option>
             </select>
           </div>
-          <div className="field" style={{ flex: 2, minWidth: 220 }}>
+          <div className="field u-flex-2 u-min-width-220px">
             <label htmlFor="mail-api-url">API Endpoint URL</label>
             <input id="mail-api-url" type="url" value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} />
           </div>
         </div>
 
         <div className="row">
-          <div className="field" style={{ flex: 1, minWidth: 220 }}>
+          <div className="field u-flex-1 u-min-width-220px">
             <label htmlFor="mail-api-key">API Key {cfg?.has_api_key ? `(saved: ${cfg.api_key_masked})` : ''}</label>
             <input
               id="mail-api-key"
@@ -439,23 +439,23 @@ export function PrintMailCard({ showToast }) {
               onChange={(e) => setApiKey(e.target.value)}
             />
             {needsNewKey && (
-              <p id="mail-api-key-note" role="status" style={{ margin: '.25rem 0 0', fontSize: '.85rem' }}>
+              <p id="mail-api-key-note" role="status" className="u-margin-0p25rem-0-0 u-font-size-0p85rem">
                 You changed the vendor or the API address. Enter the API key again so the saved one is not sent to a different company.
               </p>
             )}
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 180 }}>
+          <div className="field u-flex-1 u-min-width-180px">
             <label htmlFor="mail-address-placement">Address Placement</label>
             <select id="mail-address-placement" value={placement} onChange={(e) => setPlacement(e.target.value)}>
               <option value="insert_blank_page">Insert Blank Address Page (recommended)</option>
               <option value="top_first_page">Top of First Page</option>
             </select>
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 220 }}>
+          <div className="field u-flex-1 u-min-width-220px">
             <label htmlFor="mail-webhook-url">Delivery Webhook URL</label>
             <input id="mail-webhook-url" readOnly value={`${window.location.origin}/api/utilities/mail-webhook`} />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 220 }}>
+          <div className="field u-flex-1 u-min-width-220px">
             <label htmlFor="mail-webhook-secret">
               Delivery Webhook Secret {cfg?.has_webhook_secret ? '(saved)' : '(needed for delivery updates)'}
             </label>
@@ -471,35 +471,35 @@ export function PrintMailCard({ showToast }) {
         </div>
 
         <div className="row">
-          <div className="field" style={{ flex: 2, minWidth: 180 }}>
+          <div className="field u-flex-2 u-min-width-180px">
             <label htmlFor="mail-from-name">Return Name (City / Utility)</label>
             <input id="mail-from-name" placeholder="City Hall Utility Billing" value={fromName} onChange={(e) => setFromName(e.target.value)} />
           </div>
-          <div className="field" style={{ flex: 2, minWidth: 200 }}>
+          <div className="field u-flex-2 u-min-width-200px">
             <label htmlFor="mail-from-line1">Return Street Address<RequiredMark /></label>
             <input aria-required="true" id="mail-from-line1" placeholder="100 Main St" value={fromLine1} onChange={(e) => setFromLine1(e.target.value)} />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 120 }}>
+          <div className="field u-flex-1 u-min-width-120px">
             <label htmlFor="mail-from-city">City<RequiredMark /></label>
             <input aria-required="true" id="mail-from-city" placeholder="City" value={fromCity} onChange={(e) => setFromCity(e.target.value)} />
           </div>
-          <div className="field" style={{ width: 80 }}>
+          <div className="field u-width-80px">
             <label htmlFor="mail-from-state">State<RequiredMark /></label>
             <input aria-required="true" id="mail-from-state" maxLength={2} placeholder="MN" value={fromState} onChange={(e) => setFromState(e.target.value)} />
           </div>
-          <div className="field" style={{ width: 110 }}>
+          <div className="field u-width-110px">
             <label htmlFor="mail-from-zip">ZIP<RequiredMark /></label>
             <input aria-required="true" id="mail-from-zip" placeholder="55110" value={fromZip} onChange={(e) => setFromZip(e.target.value)} />
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '.45rem', fontSize: '.9rem', cursor: 'pointer' }}>
-            <input type="checkbox" style={{ width: 'auto' }} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+        <div className="u-display-flex u-flex-wrap-wrap u-gap-1p25rem">
+          <label className="u-display-flex u-align-items-center u-gap-0p45rem u-font-size-0p9rem u-cursor-pointer">
+            <input type="checkbox" className="u-width-auto" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
             <span>Enable automated Print &amp; Mail dispatch for utility batches</span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '.45rem', fontSize: '.9rem', cursor: 'pointer' }}>
-            <input type="checkbox" style={{ width: 'auto' }} checked={color} onChange={(e) => setColor(e.target.checked)} />
+          <label className="u-display-flex u-align-items-center u-gap-0p45rem u-font-size-0p9rem u-cursor-pointer">
+            <input type="checkbox" className="u-width-auto" checked={color} onChange={(e) => setColor(e.target.checked)} />
             <span>Print in color</span>
           </label>
         </div>

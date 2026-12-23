@@ -59,49 +59,49 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
 
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
-        <h2 style={{ margin: 0 }}>Itemized Fee &amp; Escrow Ledger</h2>
+      <div className="between u-margin-bottom-0p85rem u-flex-wrap-wrap u-gap-0p5rem">
+        <h2 className="u-margin-0">Itemized Fee &amp; Escrow Ledger</h2>
         <a className="btn sm" href={`/api/permits/${permit.id}/receipt`} target="_blank" rel="noreferrer">
           Download Receipt PDF
         <span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '.65rem', marginBottom: '1rem' }}>
-        <div style={{ padding: '.65rem .8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#f8fafc' }}>
-          <div className="muted" style={{ fontSize: '.78rem' }}>Fees Assessed</div>
-          <strong style={{ fontSize: '1.1rem' }}>{fmt(fs.fees_assessed_cents)}</strong>
+      <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-150px-1fr u-gap-0p65rem u-margin-bottom-1rem">
+        <div className="u-padding-0p65rem-0p8rem u-border-1px-solid-slate-200 u-border-radius-8px u-background-slate-50">
+          <div className="muted u-font-size-0p78rem">Fees Assessed</div>
+          <strong className="u-font-size-1p1rem">{fmt(fs.fees_assessed_cents)}</strong>
         </div>
-        <div style={{ padding: '.65rem .8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#f8fafc' }}>
-          <div className="muted" style={{ fontSize: '.78rem' }}>Payments &amp; Waivers</div>
-          <strong style={{ fontSize: '1.1rem' }}>{fmt((fs.payments_cents || 0) + (fs.waivers_cents || 0))}</strong>
+        <div className="u-padding-0p65rem-0p8rem u-border-1px-solid-slate-200 u-border-radius-8px u-background-slate-50">
+          <div className="muted u-font-size-0p78rem">Payments &amp; Waivers</div>
+          <strong className="u-font-size-1p1rem">{fmt((fs.payments_cents || 0) + (fs.waivers_cents || 0))}</strong>
         </div>
-        <div style={{ padding: '.65rem .8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: (fs.balance_due_cents || 0) > 0 ? '#fffbeb' : '#f0fdf4' }}>
-          <div className="muted" style={{ fontSize: '.78rem' }}>Balance Due</div>
-          <strong style={{ fontSize: '1.1rem' }}>{fmt(fs.balance_due_cents)}</strong>
+        <div className="u-padding-0p65rem-0p8rem u-border-1px-solid-slate-200 u-border-radius-8px" style={{ background: (fs.balance_due_cents || 0) > 0 ? 'var(--c-amber-50)' : 'var(--c-green-50)' }}>
+          <div className="muted u-font-size-0p78rem">Balance Due</div>
+          <strong className="u-font-size-1p1rem">{fmt(fs.balance_due_cents)}</strong>
         </div>
-        <div style={{ padding: '.65rem .8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#eff6ff' }}>
-          <div className="muted" style={{ fontSize: '.78rem' }}><TermTip term="Escrow" /> Held</div>
-          <strong style={{ fontSize: '1.1rem' }}>{fmt(fs.escrow_held_cents)}</strong>
+        <div className="u-padding-0p65rem-0p8rem u-border-1px-solid-slate-200 u-border-radius-8px u-background-blue-50">
+          <div className="muted u-font-size-0p78rem"><TermTip term="Escrow" /> Held</div>
+          <strong className="u-font-size-1p1rem">{fmt(fs.escrow_held_cents)}</strong>
           {(fs.escrow_due_cents || 0) > 0 && (
-            <div style={{ fontSize: '.78rem', color: '#92400e' }}>{fmt(fs.escrow_due_cents)} still due before issuance</div>
+            <div className="u-font-size-0p78rem u-color-amber-800">{fmt(fs.escrow_due_cents)} still due before issuance</div>
           )}
         </div>
       </div>
 
       {isManager && (
         <>
-          <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.7rem .85rem', marginBottom: '1rem', background: '#f8fafc' }}>
-            <strong style={{ display: 'block', fontSize: '.88rem', marginBottom: '.45rem' }}>Automated Valuation / Sq-Ft Fee Calculator</strong>
-            <div className="row" style={{ alignItems: 'flex-end', gap: '.5rem' }}>
-              <div className="field" style={{ flex: 1, minWidth: 130 }}>
+          <div className="u-border-1px-solid-slate-200 u-border-radius-8px u-padding-0p7rem-0p85rem u-margin-bottom-1rem u-background-slate-50">
+            <strong className="u-display-block u-font-size-0p88rem u-margin-bottom-0p45rem">Automated Valuation / Sq-Ft Fee Calculator</strong>
+            <div className="row u-align-items-flex-end u-gap-0p5rem">
+              <div className="field u-flex-1 u-min-width-130px">
                 <label htmlFor={`fee-calc-val-${permit.id}`}>Valuation ($)</label>
                 <input id={`fee-calc-val-${permit.id}`} type="number" min="0" placeholder="e.g. 50000" value={calcVal} onChange={(e) => setCalcVal(e.target.value)} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 120 }}>
+              <div className="field u-flex-1 u-min-width-120px">
                 <label htmlFor={`fee-calc-sqft-${permit.id}`}>OR Sq. Ft.</label>
                 <input id={`fee-calc-sqft-${permit.id}`} type="number" min="0" placeholder="e.g. 1200" value={calcSqft} onChange={(e) => setCalcSqft(e.target.value)} />
               </div>
-              <div className="field" style={{ width: 120 }}>
+              <div className="field u-width-120px">
                 <label htmlFor={`fee-calc-pct-${permit.id}`}>Plan Review %</label>
                 <input id={`fee-calc-pct-${permit.id}`} type="number" min="0" max="100" value={calcPlanPct} onChange={(e) => setCalcPlanPct(e.target.value)} />
               </div>
@@ -135,8 +135,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
             </div>
           </div>
           <form
-            className="row"
-            style={{ marginBottom: '1rem', alignItems: 'flex-end' }}
+            className="row u-margin-bottom-1rem u-align-items-flex-end"
             onSubmit={async (e) => {
               e.preventDefault();
               setEntryError(null);
@@ -169,7 +168,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
             }}
           >
             <FormError error={entryError} />
-            <div className="field" style={{ minWidth: 150 }}>
+            <div className="field u-min-width-150px">
               <label htmlFor={`fee-entry-type-${permit.id}`}>Entry Type</label>
               <select id={`fee-entry-type-${permit.id}`} name="entry_type" value={feeType} onChange={(e) => setFeeType(e.target.value)}>
                 <option value="fee">Fee Assessed</option>
@@ -181,7 +180,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
               </select>
             </div>
             {feeType === 'fee' && (
-              <div className="field" style={{ minWidth: 145 }}>
+              <div className="field u-min-width-145px">
                 <label htmlFor={`fee-cat-${permit.id}`}>Category</label>
                 <select id={`fee-cat-${permit.id}`} name="category" value={feeCategory} onChange={(e) => setFeeCategory(e.target.value)}>
                   {Object.entries(FEE_CATEGORY_LABELS).map(([k, lbl]) => (
@@ -190,26 +189,26 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                 </select>
               </div>
             )}
-            <div className="field" style={{ flex: 2, minWidth: 180 }}>
+            <div className="field u-flex-2 u-min-width-180px">
               <label htmlFor={`fee-desc-${permit.id}`}>Description (required)</label>
               <input id={`fee-desc-${permit.id}`} required placeholder="e.g. Application Fee, Engineering Review, Check Payment" name="description" value={feeDesc} onChange={(e) => setFeeDesc(e.target.value)} />
             </div>
-            <div className="field" style={{ width: 110 }}>
+            <div className="field u-width-110px">
               <label htmlFor={`fee-amt-${permit.id}`}>Amount ($) (required)</label>
               <input id={`fee-amt-${permit.id}`} required type="number" step="0.01" min="0.01" placeholder="150.00" name="amount_dollars" value={feeAmt} onChange={(e) => setFeeAmt(e.target.value)} />
             </div>
-            <div className="field" style={{ minWidth: 120 }}>
+            <div className="field u-min-width-120px">
               <label htmlFor={`fee-method-${permit.id}`}>Method</label>
               <input id={`fee-method-${permit.id}`} placeholder="Check / Card" name="payment_method" value={feeMethod} onChange={(e) => setFeeMethod(e.target.value)} />
             </div>
-            <div className="field" style={{ minWidth: 120 }}>
+            <div className="field u-min-width-120px">
               <label htmlFor={`fee-ref-${permit.id}`}>Ref / Check #</label>
               <input id={`fee-ref-${permit.id}`} placeholder="Ref #" name="reference_number" value={feeRef} onChange={(e) => setFeeRef(e.target.value)} />
             </div>
             <BusyButton type="submit" className="btn sm primary" busy={busy}>+ Add Fee / Entry</BusyButton>
           </form>
           {!entries.length && Number(fs.fees_assessed_cents) > 0 && (
-            <p className="muted" style={{ marginTop: 0, fontSize: '.84rem' }}>
+            <p className="muted u-margin-top-0 u-font-size-0p84rem">
               This permit has a quoted fee of {fmt(fs.fees_assessed_cents)}. Itemized fees you add here replace the quote;
               payments and waivers are applied to it.
             </p>
@@ -220,7 +219,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
       {!entries.length ? (
         <EmptyState>No itemized fee or escrow entries recorded yet.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="Permit fees" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="Permit fees" className="u-overflow-x-auto">
         <DataTable aria-label="Permit fees">
           <thead>
             <tr>
@@ -229,7 +228,7 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
               <th scope="col">Description</th>
               <th scope="col">Status</th>
               <th scope="col">Method / Ref</th>
-              <th scope="col" style={{ textAlign: 'right' }}>Amount</th>
+              <th scope="col" className="u-text-align-right">Amount</th>
               {isManager && <th scope="col">Actions</th>}
             </tr>
           </thead>
@@ -240,16 +239,16 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                 <td>
                   <span className="badge neutral">{formatStatusLabel(fe.entry_type)}</span>
                   {fe.entry_type === 'fee' && fe.category && (
-                    <span className="badge" style={{ marginLeft: 4 }}>
+                    <span className="badge u-margin-left-4px">
                       {FEE_CATEGORY_LABELS[fe.category] || fe.category}
                     </span>
                   )}
                 </td>
                 <td>
                   {editingEntryId === fe.id ? (
-                    <div className="row" style={{ gap: '.35rem', alignItems: 'center' }}>
-                      <input aria-label="Edit fee description" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} style={{ minWidth: 140 }} />
-                      <input aria-label="Edit fee amount" type="number" step="0.01" min="0.01" value={editAmt} onChange={(e) => setEditAmt(e.target.value)} style={{ width: 90 }} />
+                    <div className="row u-gap-0p35rem u-align-items-center">
+                      <input aria-label="Edit fee description" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} className="u-min-width-140px" />
+                      <input aria-label="Edit fee amount" type="number" step="0.01" min="0.01" value={editAmt} onChange={(e) => setEditAmt(e.target.value)} className="u-width-90px" />
                       <BusyButton
                         type="button"
                         className="btn sm primary"
@@ -290,10 +289,10 @@ export default function PermitFeesTab({ permit, isManager, onUpdated }) {
                   ) : '—'}
                 </td>
                 <td className="muted">{[fe.payment_method, fe.reference_number].filter(Boolean).join(' · ') || '—'}</td>
-                <td style={{ textAlign: 'right', fontWeight: 600 }}>{fmt(fe.amount_cents)}</td>
+                <td className="u-text-align-right u-font-weight-600">{fmt(fe.amount_cents)}</td>
                 {isManager && (
                   <td>
-                    <div className="actions" style={{ gap: '.3rem' }}>
+                    <div className="actions u-gap-0p3rem">
                       {fe.entry_type === 'fee' && fe.status === 'unpaid' && editingEntryId !== fe.id && (
                         <>
                           <button

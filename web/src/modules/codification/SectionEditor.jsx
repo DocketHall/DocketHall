@@ -319,10 +319,10 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
 
   return (
     <section id="section-codification-admin">
-      <div className="between" style={{ marginBottom: '.85rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', flexWrap: 'wrap' }}>
+      <div className="between u-margin-bottom-0p85rem">
+        <div className="u-display-flex u-align-items-center u-gap-0p65rem u-flex-wrap-wrap">
           <button type="button" className="btn sm" onClick={onBack}><span aria-hidden="true">←</span> Back to Code Chapters</button>
-          <h1 ref={headingRef} tabIndex={-1} style={{ margin: 0 }}>Section {saved.fields.section_number} — {saved.fields.title}</h1>
+          <h1 ref={headingRef} tabIndex={-1} className="u-margin-0">Section {saved.fields.section_number} — {saved.fields.title}</h1>
         </div>
         <div className="actions">
           <a className="btn sm" href={`/api/codification/sections/${section.id}/pdf`} target="_blank" rel="noreferrer">View Section PDF<span className="sr-only"> (opens in new tab)</span></a>
@@ -332,20 +332,20 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
 
       <div className="card">
         <form onSubmit={handleSave}>
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ minWidth: '110px' }}>
+          <div className="row u-margin-bottom-0p75rem">
+            <div className="field u-min-width-110px">
               <label htmlFor="sectioneditor-section">Section # (required)</label>
               <input id="sectioneditor-section" required name="section_number" value={secNum} onChange={(e) => setSecNum(e.target.value)} />
             </div>
-            <div className="field" style={{ flex: 2, minWidth: '210px' }}>
+            <div className="field u-flex-2 u-min-width-210px">
               <label htmlFor="sectioneditor-section-title">Section Title (required)</label>
               <input id="sectioneditor-section-title" required name="title" value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: '210px' }}>
+            <div className="field u-flex-1 u-min-width-210px">
               <label htmlFor="sectioneditor-article-division-optional">Article / Division (optional)</label>
               <input id="sectioneditor-article-division-optional" placeholder="e.g. Article I — In General" name="article" value={article} onChange={(e) => setArticle(e.target.value)} />
             </div>
-            <div className="field" style={{ minWidth: '130px' }}>
+            <div className="field u-min-width-130px">
               <label htmlFor="sectioneditor-ordinance-ref">Ordinance Ref</label>
               <input id="sectioneditor-ordinance-ref" placeholder="e.g. Ord. 2024-03" name="ordinance_ref" value={ordinance} onChange={(e) => setOrdinance(e.target.value)} />
             </div>
@@ -355,19 +355,19 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
             </div>
           </div>
 
-          <div className="field" style={{ marginBottom: '.75rem' }}>
+          <div className="field u-margin-bottom-0p75rem">
             <label htmlFor="sectioneditor-official-pdf-url-external-or">Official PDF URL (external or fallback)</label>
             <input id="sectioneditor-official-pdf-url-external-or" placeholder="https://..." name="source_pdf_url" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} />
           </div>
 
-          <div className="field" style={{ marginBottom: '.75rem' }}>
+          <div className="field u-margin-bottom-0p75rem">
             <label htmlFor="sectioneditor-in-plain-english-optional-re">In Plain English (optional resident summary)</label>
             <input id="sectioneditor-in-plain-english-optional-re" placeholder="e.g., Sheds under 144 sq ft need a Zoning Permit and must sit back from lot lines." name="summary" value={summary} onChange={(e) => setSummary(e.target.value)} />
           </div>
 
-          <div className="field" style={{ marginBottom: '.75rem' }}>
-            <div className="between" style={{ marginBottom: '.3rem' }}>
-              <label htmlFor="sectioneditor-codified-text" style={{ margin: 0 }}>Codified Text</label>
+          <div className="field u-margin-bottom-0p75rem">
+            <div className="between u-margin-bottom-0p3rem">
+              <label htmlFor="sectioneditor-codified-text" className="u-margin-0">Codified Text</label>
               <div className="actions">
                 <button
                   type="button"
@@ -434,7 +434,7 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
               </div>
             </div>
             {previewMode ? (
-              <div style={{ border: '1px solid #cbd5e1', borderRadius: 6, padding: '1rem 1.25rem', background: '#fff', minHeight: 220 }}>
+              <div className="u-border-1px-solid-slate-300 u-border-radius-6px u-padding-1rem-1p25rem u-background-white u-min-height-220px">
                 {body.trim() ? (
                   <StructuredCodeBody
                     text={body}
@@ -443,7 +443,7 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
                     onSelectSection={() => {}}
                   />
                 ) : (
-                  <p className="muted" style={{ margin: 0 }}>No body text yet.</p>
+                  <p className="muted u-margin-0">No body text yet.</p>
                 )}
               </div>
             ) : (
@@ -460,12 +460,12 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
 
           {imgModalOpen && (
             <ModalDialog className="modal-backdrop" ariaLabel="Insert Image into City Code" onClose={() => setImgModalOpen(false)}>
-              <div className="modal-card" style={{ maxWidth: 520, width: '94vw' }}>
-                <div className="between" style={{ marginBottom: '.65rem' }}>
-                  <h2 style={{ margin: 0 }}>Insert Image / Diagram</h2>
+              <div className="modal-card u-max-width-520px u-width-94vw">
+                <div className="between u-margin-bottom-0p65rem">
+                  <h2 className="u-margin-0">Insert Image / Diagram</h2>
                   <button type="button" className="btn sm" onClick={() => setImgModalOpen(false)}>Close</button>
                 </div>
-                <div className="field" style={{ marginBottom: '.65rem' }}>
+                <div className="field u-margin-bottom-0p65rem">
                   <label htmlFor="code-img-alt">Alternative (Alt) Text (required)</label>
                   <input aria-required="true"
                     id="code-img-alt"
@@ -474,7 +474,7 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
                     onChange={(e) => setImgAlt(e.target.value)}
                   />
                 </div>
-                <div className="field" style={{ marginBottom: '.75rem' }}>
+                <div className="field u-margin-bottom-0p75rem">
                   <label htmlFor="code-img-caption">Caption (optional)</label>
                   <input
                     id="code-img-caption"
@@ -483,14 +483,14 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
                     onChange={(e) => setImgCaption(e.target.value)}
                   />
                 </div>
-                <div style={{ padding: '.75rem', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0', marginBottom: '.75rem' }}>
-                  <strong style={{ display: 'block', marginBottom: '.4rem', fontSize: '.9rem' }}>Upload Image File (PNG, JPEG, GIF, WEBP)</strong>
-                  <div className="row" style={{ alignItems: 'center' }}>
+                <div style={{ padding: '.75rem', background: 'var(--c-slate-50)', borderRadius: 6, border: '1px solid var(--c-slate-200)', marginBottom: '.75rem' }}>
+                  <strong className="u-display-block u-margin-bottom-0p4rem u-font-size-0p9rem">Upload Image File (PNG, JPEG, GIF, WEBP)</strong>
+                  <div className="row u-align-items-center">
                     <input
                       aria-label="Upload image file"
                       type="file"
                       accept="image/png,image/jpeg,image/gif,image/webp"
-                      style={{ flex: 1, width: 'auto' }}
+                      className="u-flex-1 u-width-auto"
                       onChange={(e) => setImgFile(e.target.files?.[0] || null)}
                     />
                     <BusyButton type="button" className="btn sm primary" busy={imgBusy} onClick={handleUploadImage}>
@@ -498,13 +498,13 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
                     </BusyButton>
                   </div>
                 </div>
-                <div style={{ padding: '.75rem', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0' }}>
-                  <strong style={{ display: 'block', marginBottom: '.4rem', fontSize: '.9rem' }}>Or Use an Image Already on This Site</strong>
-                  <div className="row" style={{ alignItems: 'center' }}>
+                <div style={{ padding: '.75rem', background: 'var(--c-slate-50)', borderRadius: 6, border: '1px solid var(--c-slate-200)' }}>
+                  <strong className="u-display-block u-margin-bottom-0p4rem u-font-size-0p9rem">Or Use an Image Already on This Site</strong>
+                  <div className="row u-align-items-center">
                     <input
                       aria-label="Image URL"
                       placeholder="/api/gallery/..."
-                      style={{ flex: 1 }}
+                      className="u-flex-1"
                       value={imgUrlInput}
                       onChange={(e) => setImgUrlInput(e.target.value)}
                     />
@@ -528,44 +528,44 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
                     </button>
                   </div>
                 </div>
-                {imgErr && <div className="error-msg" role="alert" style={{ marginTop: '.5rem' }}>{imgErr}</div>}
+                {imgErr && <div className="error-msg u-margin-top-0p5rem" role="alert">{imgErr}</div>}
               </div>
             </ModalDialog>
           )}
 
-          <div className="row" style={{ marginBottom: '.85rem', alignItems: 'center' }}>
-            <div className="field" style={{ flex: 2, minWidth: '220px' }}>
+          <div className="row u-margin-bottom-0p85rem u-align-items-center">
+            <div className="field u-flex-2 u-min-width-220px">
               <label htmlFor="sectioneditor-amendment-change-summary-for">Amendment / Change Summary (for revision log)</label>
               <input id="sectioneditor-amendment-change-summary-for" placeholder="e.g. Updated setback table per Ord. 2026-01" name="change_summary" value={changeSummary} onChange={(e) => setChangeSummary(e.target.value)} />
             </div>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer' }}>
-              <input type="checkbox" style={{ width: 'auto' }} checked={published} onChange={(e) => setPublished(e.target.checked)} />
+            <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-cursor-pointer">
+              <input type="checkbox" className="u-width-auto" checked={published} onChange={(e) => setPublished(e.target.checked)} />
               <span>Published in Public City Code</span>
             </label>
           </div>
 
           {notices.length > 0 && (
-            <div role="status" className="code-lib-notice" style={{ marginBottom: '.75rem' }}>
+            <div role="status" className="code-lib-notice u-margin-bottom-0p75rem">
               <strong>Check the text against the PDF:</strong>
-              <ul style={{ margin: '.25rem 0 0', paddingLeft: '1.2rem' }}>
+              <ul className="u-margin-0p25rem-0-0 u-padding-left-1p2rem">
                 {notices.map((n, i) => <li key={i}>{n}</li>)}
               </ul>
             </div>
           )}
           {saveWarnings.length > 0 && (
-            <div role="status" className="code-lib-notice" style={{ marginBottom: '.75rem' }}>
+            <div role="status" className="code-lib-notice u-margin-bottom-0p75rem">
               <strong>Saved, but check these:</strong>
-              <ul style={{ margin: '.25rem 0 0', paddingLeft: '1.2rem' }}>
+              <ul className="u-margin-0p25rem-0-0 u-padding-left-1p2rem">
                 {saveWarnings.map((w) => <li key={w}>{w}</li>)}
               </ul>
             </div>
           )}
           <FormError error={fieldError} />
           {saveErr && (
-            <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
+            <div className="error-msg u-margin-bottom-0p75rem" role="alert">
               {saveErr.message}
               {saveErr.stale && onReload && (
-                <div style={{ marginTop: '.4rem' }}>
+                <div className="u-margin-top-0p4rem">
                   <button type="button" className="btn sm" onClick={reloadSection}>Reload Section</button>
                 </div>
               )}
@@ -612,7 +612,7 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
         ) : !revisions.length ? (
           <p className="muted">No revisions recorded yet.</p>
         ) : (
-          <div role="region" tabIndex={0} aria-label="City Code Revision History" style={{ overflowX: 'auto' }}>
+          <div role="region" tabIndex={0} aria-label="City Code Revision History" className="u-overflow-x-auto">
           <DataTable aria-label="City Code Revision History">
             <thead>
               <tr><th scope="col">Date</th><th scope="col">Ordinance</th><th scope="col">Effective</th><th scope="col">Summary</th><th scope="col">Edited By</th></tr>
@@ -626,9 +626,9 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
                   <td>
                     <div>{r.change_summary}</div>
                     {(r.previous_body || r.new_body) && (
-                      <details style={{ marginTop: '.25rem', fontSize: '.82rem' }}>
-                        <summary style={{ cursor: 'pointer', color: '#1d4ed8' }}>View Snapshot</summary>
-                        <div style={{ whiteSpace: 'pre-wrap', background: '#f8fafc', padding: '.45rem', borderRadius: '4px', marginTop: '.25rem', maxHeight: '180px', overflowY: 'auto' }}>
+                      <details className="u-margin-top-0p25rem u-font-size-0p82rem">
+                        <summary className="u-cursor-pointer u-color-blue-700">View Snapshot</summary>
+                        <div className="u-white-space-pre-wrap u-background-slate-50 u-padding-0p45rem u-border-radius-4px u-margin-top-0p25rem u-max-height-180px u-overflow-y-auto">
                           {r.new_body || r.previous_body}
                         </div>
                       </details>
@@ -656,21 +656,21 @@ export function PreviewTreeNode({
 }) {
   const children = node.children || [];
   return (
-    <div style={{ borderLeft: path.length > 2 ? '2px solid #cbd5e1' : 'none', paddingLeft: path.length > 2 ? '.65rem' : 0, marginTop: '.3rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem', flexWrap: 'wrap', fontSize: '.85rem' }}>
+    <div className="u-margin-top-0p3rem" style={{ borderLeft: path.length > 2 ? '2px solid var(--c-slate-300)' : 'none', paddingLeft: path.length > 2 ? '.65rem' : 0 }}>
+      <div className="u-display-flex u-align-items-center u-gap-0p4rem u-flex-wrap-wrap u-font-size-0p85rem">
         <input
           aria-label="Preview section number"
-          style={{ width: '92px', padding: '.2rem .35rem', fontSize: '.82rem', fontWeight: 600 }}
+          className="u-width-92px u-padding-0p2rem-0p35rem u-font-size-0p82rem u-font-weight-600"
           value={node.section_number}
           onChange={(e) => onUpdateNode(path, 'section_number', e.target.value)}
         />
         <input
           aria-label="Preview section title"
-          style={{ flex: 1, minWidth: '170px', padding: '.2rem .4rem', fontSize: '.82rem' }}
+          className="u-flex-1 u-min-width-170px u-padding-0p2rem-0p4rem u-font-size-0p82rem"
           value={node.title}
           onChange={(e) => onUpdateNode(path, 'title', e.target.value)}
         />
-        <span className="muted" style={{ fontSize: '.76rem' }}>
+        <span className="muted u-font-size-0p76rem">
           {children.length > 0 ? `${children.length} sub-sections` : `${node.subsection_count || 0} inline subs`}
           {node.ordinance_ref ? ` · ${node.ordinance_ref}` : ''}
         </span>
@@ -686,12 +686,12 @@ export function PreviewTreeNode({
         )}
       </div>
       {node.body_preview && !children.length && (
-        <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: '.78rem', margin: '.25rem 0', background: '#f8fafc', padding: '.35rem .5rem', borderRadius: 4, maxHeight: 110, overflowY: 'auto' }}>
+        <pre className="u-white-space-pre-wrap u-font-family-inherit u-font-size-0p78rem u-margin-0p25rem-0-2 u-background-slate-50 u-padding-0p35rem-0p5rem u-border-radius-4px u-max-height-110px u-overflow-y-auto">
           {node.body_preview}
         </pre>
       )}
       {children.length > 0 && (
-        <div style={{ marginTop: '.25rem' }}>
+        <div className="u-margin-top-0p25rem">
           {children.map((child, idx) => (
             <PreviewTreeNode
               key={idx}

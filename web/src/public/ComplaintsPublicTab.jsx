@@ -210,9 +210,9 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-        <p className="muted" style={{ margin: 0 }}>
+    <div className="u-display-flex u-flex-direction-column u-gap-1rem">
+      <div className="card u-display-flex u-justify-content-space-between u-align-items-center u-flex-wrap-wrap u-gap-10px">
+        <p className="muted u-margin-0">
           Ask the city to fix something, or report a possible code violation. Both are free and need no account.
         </p>
         <div className="actions">
@@ -232,8 +232,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
 
       {features.work_orders !== false && subView === '311' ? (
         <form
-          className="card"
-          style={{ display: 'grid', gap: 10 }}
+          className="card u-display-grid u-gap-10px"
           onSubmit={async (e) => {
             e.preventDefault();
             if (woSubmitting) return;
@@ -257,12 +256,12 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             }
           }}
         >
-          <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Request a City Service (311)</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '.6rem' }}>
-            <div style={{ padding: '.55rem .75rem', borderRadius: 10, background: '#f8fafc', border: '1px solid #cbd5e1', fontSize: '.82rem' }}>
+          <h2 className="u-margin-0 u-font-size-1p1rem">Request a City Service (311)</h2>
+          <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-min-100pct-240px-1fr u-gap-0p6rem">
+            <div style={{ padding: '.55rem .75rem', borderRadius: 10, background: 'var(--c-slate-50)', border: '1px solid var(--c-slate-300)', fontSize: '.82rem' }}>
               <strong>City Service (311):</strong> Potholes, streetlights, park or trail maintenance, and city infrastructure.
             </div>
-            <div style={{ padding: '.55rem .75rem', borderRadius: 10, background: '#f8fafc', border: '1px solid #cbd5e1', fontSize: '.82rem' }}>
+            <div style={{ padding: '.55rem .75rem', borderRadius: 10, background: 'var(--c-slate-50)', border: '1px solid var(--c-slate-300)', fontSize: '.82rem' }}>
               <strong>Code Complaint:</strong> Zoning, property maintenance, nuisance, noise, or ordinance violations.
             </div>
           </div>
@@ -270,8 +269,8 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             error={woErr}
             fields={{ description: 'pub-311-desc', reporter_email: 'pub-311-email', reporter_name: 'pub-311-name', location: 'pub-311-location', latitude: 'pub-311-lat', longitude: 'pub-311-lng' }}
           />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 10 }}>
-            <div className="field" style={{ margin: 0 }}>
+          <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-min-100pct-180px-1fr u-gap-10px">
+            <div className="field u-margin-0">
               <label htmlFor="pub-311-category">Category</label>
               <select id="pub-311-category" value={woForm.category} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, category: value })); }}>
                 <option value="Pothole / Street">Pothole / Street</option>
@@ -282,24 +281,24 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                 <option value="Other">Other</option>
               </select>
             </div>
-            <div className="field" style={{ margin: 0 }}>
+            <div className="field u-margin-0">
               <label htmlFor="pub-311-location">Location / Nearest Address</label>
               <input id="pub-311-location" placeholder="e.g. 123 Main St" value={woForm.location} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, location: value })); }} />
             </div>
-            <div className="field" style={{ margin: 0 }}>
+            <div className="field u-margin-0">
               <label htmlFor="pub-311-name">Your Name (optional)</label>
               <input id="pub-311-name" autoComplete="name" placeholder="Your Name" value={woForm.reporter_name} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, reporter_name: value })); }} />
             </div>
-            <div className="field" style={{ margin: 0 }}>
+            <div className="field u-margin-0">
               <label htmlFor="pub-311-email">Email (optional)</label>
               <input id="pub-311-email" type="email" autoComplete="email" placeholder="you@example.com" value={woForm.reporter_email} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, reporter_email: value })); }} />
             </div>
           </div>
-          <div className="field" style={{ margin: 0 }}>
+          <div className="field u-margin-0">
             <label htmlFor="pub-311-desc">Maintenance Issue Description *</label>
             <textarea id="pub-311-desc" required rows={3} placeholder="Describe the maintenance issue..." value={woForm.description} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, description: value })); }} />
           </div>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <div className="u-display-flex u-gap-10px u-flex-wrap-wrap u-align-items-flex-end">
             <button
               type="button"
               className="btn sm"
@@ -324,23 +323,23 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             >
               Pin My GPS Location
             </button>
-            <div className="field" style={{ margin: 0, maxWidth: 155 }}>
+            <div className="field u-margin-0 u-max-width-155px">
               <label htmlFor="pub-311-lat">Latitude (optional)</label>
               <input id="pub-311-lat" placeholder="e.g. 45.068000" value={woForm.latitude} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, latitude: value })); }} />
             </div>
-            <div className="field" style={{ margin: 0, maxWidth: 155 }}>
+            <div className="field u-margin-0 u-max-width-155px">
               <label htmlFor="pub-311-lng">Longitude (optional)</label>
               <input id="pub-311-lng" placeholder="e.g. -92.971000" value={woForm.longitude} onChange={(e) => { const { value } = e.target; setWoForm((f) => ({ ...f, longitude: value })); }} />
             </div>
           </div>
           <div className="actions"><BusyButton type="submit" className="btn primary" busy={woSubmitting}>{woSubmitting ? 'Submitting…' : 'Submit 311 Request'}</BusyButton></div>
           {woDone && (
-            <div role="status" style={{ padding: '.6rem .8rem', background: '#dcfce7', borderRadius: 6, fontSize: '.9rem' }}>
+            <div role="status" className="u-padding-0p6rem-0p8rem u-background-green-100 u-border-radius-6px u-font-size-0p9rem">
               Submitted Work Order <strong>{woDone.work_order_number}</strong> ({woDone.category}).
             </div>
           )}
-          <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '.65rem', display: 'flex', gap: '.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-            <div className="field" style={{ margin: 0, flex: '1 1 200px', minWidth: 0, maxWidth: '100%' }}>
+          <div className="u-border-top-1px-solid-slate-200 u-padding-top-0p65rem u-display-flex u-gap-0p5rem u-align-items-flex-end u-flex-wrap-wrap">
+            <div className="field u-margin-0 u-flex-1-1-200px u-min-width-0 u-max-width-100pct">
               <label htmlFor="pub-311-track">Track 311 Work Order #</label>
               <input id="pub-311-track" placeholder="e.g. WO-2026-0001" value={woLookupNum} onChange={(e) => setWoLookupNum(e.target.value)} />
             </div>
@@ -361,7 +360,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
             >
               Check 311 Status
             </button>
-            <span role="status" style={{ fontSize: '.88rem' }}>
+            <span role="status" className="u-font-size-0p88rem">
               {woLookupRes && (woLookupRes.error ? woLookupRes.error : `${woLookupRes.work_order_number}: ${formatStatusLabel(woLookupRes.status)} (${woLookupRes.category}${woLookupRes.assigned_crew ? ` · ${woLookupRes.assigned_crew}` : ''})`)}
             </span>
           </div>
@@ -376,11 +375,11 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
           onFinish={() => finishFiling(pending.complaint)}
         />
       ) : subView === 'file' ? (
-        <form className="card" onSubmit={handleFileComplaint} style={{ display: 'grid', gap: 12 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>File a Code Complaint</h2>
+        <form className="card u-display-grid u-gap-12px" onSubmit={handleFileComplaint}>
+          <div className="u-display-flex u-justify-content-space-between u-align-items-center u-flex-wrap-wrap u-gap-8px">
+            <h2 className="u-margin-0 u-font-size-1p1rem">File a Code Complaint</h2>
             {!me && (
-              <span className="muted" style={{ fontSize: 13 }}>
+              <span className="muted u-font-size-13px">
                 Want to follow this later in My Reports?{' '}
                 <button type="button" className="link-btn" onClick={() => onRequireAuth('/app#my-complaints', false, 'Sign in or create an account to track your reports.')}>
                   Sign in / Register
@@ -388,59 +387,59 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               </span>
             )}
           </div>
-          <fieldset style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: 12, margin: 0, display: 'grid', gap: 8 }}>
-            <legend style={{ fontWeight: 700, padding: '0 .25rem' }}>Complainant Privacy &amp; Contact (Confidential — Never in Public Log)</legend>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-              <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={isAnonymous} onChange={(e) => setIsAnonymous(e.target.checked)} />
+          <fieldset className="u-background-blue-50 u-border-1px-solid-blue-200 u-border-radius-8px u-padding-12px u-margin-0 u-display-grid u-gap-8px">
+            <legend className="u-font-weight-700 u-padding-0-0p25rem">Complainant Privacy &amp; Contact (Confidential — Never in Public Log)</legend>
+            <label className="u-display-flex u-align-items-center u-gap-8px u-cursor-pointer">
+              <input type="checkbox" className="u-width-auto u-flex-shrink-0" checked={isAnonymous} onChange={(e) => setIsAnonymous(e.target.checked)} />
               <span>File anonymously (accepted at staff discretion)</span>
             </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-              <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={isRealProperty} onChange={(e) => setIsRealProperty(e.target.checked)} />
+            <label className="u-display-flex u-align-items-center u-gap-8px u-cursor-pointer">
+              <input type="checkbox" className="u-width-auto u-flex-shrink-0" checked={isRealProperty} onChange={(e) => setIsRealProperty(e.target.checked)} />
               <span>Complaint involves the use of real property (confidential complainant protection)</span>
             </label>
             {!isAnonymous && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 10 }}>
+              <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-min-100pct-200px-1fr u-gap-10px">
                 <label>
-                  <div className="muted" style={{ fontSize: 12 }}>Your Name (Private)</div>
+                  <div className="muted u-font-size-12px">Your Name (Private)</div>
                   <input className="input" autoComplete="name" value={complainantName} onChange={(e) => setComplainantName(e.target.value)} />
                 </label>
                 <label>
-                  <div className="muted" style={{ fontSize: 12 }}>Email (Private)</div>
+                  <div className="muted u-font-size-12px">Email (Private)</div>
                   <input id="pub-complaint-email" className="input" type="email" autoComplete="email" value={complainantEmail} onChange={(e) => setComplainantEmail(e.target.value)} />
                 </label>
                 <label>
-                  <div className="muted" style={{ fontSize: 12 }}>Phone (Private)</div>
+                  <div className="muted u-font-size-12px">Phone (Private)</div>
                   <input className="input" type="tel" autoComplete="tel" value={complainantPhone} onChange={(e) => setComplainantPhone(e.target.value)} />
                 </label>
                 <label>
-                  <div className="muted" style={{ fontSize: 12 }}>Your Address (Private)</div>
+                  <div className="muted u-font-size-12px">Your Address (Private)</div>
                   <input className="input" autoComplete="street-address" value={complainantAddress} onChange={(e) => setComplainantAddress(e.target.value)} />
                 </label>
               </div>
             )}
           </fieldset>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 10 }}>
+          <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-min-100pct-200px-1fr u-gap-10px">
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Property / Location Involved</div>
+              <div className="muted u-font-size-12px">Property / Location Involved</div>
               <input className="input" value={subjectProperty} onChange={(e) => setSubjectProperty(e.target.value)} placeholder="e.g. 123 Main St" />
             </label>
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Person(s) Involved (if known)</div>
+              <div className="muted u-font-size-12px">Person(s) Involved (if known)</div>
               <input className="input" value={subjectPerson} onChange={(e) => setSubjectPerson(e.target.value)} />
             </label>
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Ordinance Provision (if known)</div>
+              <div className="muted u-font-size-12px">Ordinance Provision (if known)</div>
               <input className="input" list="pub-ord-presets" value={ordinance} onChange={(e) => setOrdinance(e.target.value)} />
               <datalist id="pub-ord-presets">
                 {presets.map((o) => <option key={o} value={o} />)}
               </datalist>
             </label>
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Date Observed</div>
+              <div className="muted u-font-size-12px">Date Observed</div>
               <input className="input" type="date" value={dateObserved} onChange={(e) => setDateObserved(e.target.value)} />
             </label>
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="u-display-flex u-gap-8px u-flex-wrap-wrap u-align-items-center">
             <button
               type="button"
               className="btn sm"
@@ -463,28 +462,28 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               Pin My GPS Location
             </button>
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Latitude (optional)</div>
-              <input id="pub-complaint-lat" value={compLat} onChange={(e) => setCompLat(e.target.value)} style={{ width: 'min(100%, 175px)' }} />
+              <div className="muted u-font-size-12px">Latitude (optional)</div>
+              <input id="pub-complaint-lat" value={compLat} onChange={(e) => setCompLat(e.target.value)} className="u-width-min-100pct-175px" />
             </label>
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Longitude (optional)</div>
-              <input id="pub-complaint-lng" value={compLng} onChange={(e) => setCompLng(e.target.value)} style={{ width: 'min(100%, 175px)' }} />
+              <div className="muted u-font-size-12px">Longitude (optional)</div>
+              <input id="pub-complaint-lng" value={compLng} onChange={(e) => setCompLng(e.target.value)} className="u-width-min-100pct-175px" />
             </label>
           </div>
-          <label style={{ display: 'block', width: '100%' }}>
-            <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>Specific Conduct Complained About *</div>
+          <label className="u-display-block u-width-100pct">
+            <div className="muted u-font-size-12px u-margin-bottom-4px">Specific Conduct Complained About *</div>
             <textarea
               id="pub-complaint-conduct"
               rows={8}
               required
-              style={{ width: '100%', minHeight: 180, boxSizing: 'border-box', resize: 'vertical' }}
+              className="u-width-100pct u-min-height-180px u-box-sizing-border-box u-resize-vertical"
               value={conduct}
               onChange={(e) => setConduct(e.target.value)}
               placeholder="Describe the conduct, location, and any prior personal contact attempts..."
             />
           </label>
           <label>
-            <div className="muted" style={{ fontSize: 12 }}>Supporting Photos or Documents (optional)</div>
+            <div className="muted u-font-size-12px">Supporting Photos or Documents (optional)</div>
             <input key={fileInputKey} type="file" multiple aria-describedby="pub-evidence-notice" onChange={(e) => setFiles(Array.from(e.target.files || []))} />
           </label>
           <EvidencePrivacy id="pub-evidence-notice" confidential={filesConfidential} onChange={setFilesConfidential} />
@@ -515,22 +514,22 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                 setTrackErr(err.message || 'Complaint not found');
               }
             }}
-            style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: '.85rem', paddingBottom: '.75rem', borderBottom: '1px solid #e5e7eb' }}
+            className="u-display-flex u-gap-8px u-flex-wrap-wrap u-align-items-center u-margin-bottom-0p85rem u-padding-bottom-0p75rem u-border-bottom-1px-solid-gray-200"
           >
-            <label htmlFor="pub-track-num" style={{ fontSize: '.9rem', fontWeight: 700, margin: 0 }}>Track complaint by number</label>
-            <input id="pub-track-num" name="trackNum" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. CMP-2026-0001" style={{ maxWidth: 200 }} />
+            <label htmlFor="pub-track-num" className="u-font-size-0p9rem u-font-weight-700 u-margin-0">Track complaint by number</label>
+            <input id="pub-track-num" name="trackNum" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. CMP-2026-0001" className="u-max-width-200px" />
             <button type="submit" className="btn sm">Look Up</button>
           </form>
-          {trackErr && <div id="pub-track-err" className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>{trackErr}</div>}
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: '1rem' }}>
-            <input aria-label="Search complaints" style={{ flex: '1 1 200px', minWidth: 0, maxWidth: '100%' }} placeholder="Search complaint #, property, ordinance, resolution…" value={q} onChange={(e) => setQ(e.target.value)} />
-            <select aria-label="Filter complaints by status" style={{ maxWidth: '100%' }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          {trackErr && <div id="pub-track-err" className="error-msg u-margin-bottom-0p75rem" role="alert">{trackErr}</div>}
+          <div className="u-display-flex u-gap-10px u-flex-wrap-wrap u-margin-bottom-1rem">
+            <input aria-label="Search complaints" className="u-flex-1-1-200px u-min-width-0 u-max-width-100pct" placeholder="Search complaint #, property, ordinance, resolution…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <select aria-label="Filter complaints by status" className="u-max-width-100pct" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="">All Statuses</option>
               {COMPLAINT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
             </select>
           </div>
           <div className={`split-detail-layout${selected ? '' : ' single'}`}>
-            <div role="region" aria-label="Public complaint log" style={{ minWidth: 0 }}>
+            <div role="region" aria-label="Public complaint log" className="u-min-width-0">
               {log.error && <LoadError message={log.error} onRetry={log.reload} />}
               {log.loading && !items.length ? (
                 <LoadingSkeleton variant="table" label="Loading complaint log…" />
@@ -544,25 +543,14 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                     return (
                       <article
                         key={c.id}
-                        style={{
-                          border: isSel ? '2px solid var(--cd-primary, #1e40af)' : '1px solid var(--cd-border, #e2e8f0)',
-                          borderRadius: 12,
-                          padding: '.95rem 1.05rem',
-                          background: isSel ? '#eff6ff' : '#fff',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          justifyContent: 'space-between',
-                          gap: '.5rem',
-                          minWidth: 0,
-                        }}
+                        className="u-padding-0p95rem-1p05rem u-display-flex u-flex-direction-column u-justify-content-space-between u-gap-0p5rem u-min-width-0" style={{ border: isSel ? '2px solid var(--cd-primary, #1e40af)' : '1px solid var(--cd-border, #e2e8f0)', borderRadius: 12, background: isSel ? 'var(--c-blue-50)' : 'var(--c-white)' }}
                       >
                         <div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.4rem', marginBottom: '.35rem' }}>
+                          <div className="u-display-flex u-justify-content-space-between u-align-items-center u-flex-wrap-wrap u-gap-0p4rem u-margin-bottom-0p35rem">
                             <button
                               type="button"
                               data-focus-key={`complaint-${c.id}`}
-                              className="link-btn"
-                              style={{ fontWeight: 700, fontSize: '.95rem', padding: 0 }}
+                              className="link-btn u-font-weight-700 u-font-size-0p95rem u-padding-0"
                               aria-pressed={isSel}
                               onClick={() => {
                                 setSelected(c);
@@ -573,15 +561,15 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                             </button>
                             <ComplaintStatusBadge status={c.status} />
                           </div>
-                          <div style={{ fontWeight: 600, fontSize: '.94rem', marginBottom: '.25rem', overflowWrap: 'anywhere' }}>
+                          <div className="u-font-weight-600 u-font-size-0p94rem u-margin-bottom-0p25rem u-overflow-wrap-anywhere">
                             {c.subject_property_address || c.subject_person_name || '—'}
                           </div>
-                          <div className="muted" style={{ fontSize: '.82rem', display: 'flex', flexWrap: 'wrap', gap: '.4rem' }}>
+                          <div className="muted u-font-size-0p82rem u-display-flex u-flex-wrap-wrap u-gap-0p4rem">
                             <span>Received {formatDate(c.created_at)}</span>
                             {c.ordinance_section && <span>· {c.ordinance_section}</span>}
                           </div>
                         </div>
-                        <div style={{ fontSize: '.85rem', paddingTop: '.45rem', borderTop: '1px solid #f1f5f9', overflowWrap: 'anywhere' }}>
+                        <div className="u-font-size-0p85rem u-padding-top-0p45rem u-border-top-1px-solid-slate-100 u-overflow-wrap-anywhere">
                           {c.final_resolution
                             ? `${c.final_resolution.slice(0, 90)}${c.final_resolution.length > 90 ? '…' : ''}`
                             : <span className="muted">Pending resolution</span>}
@@ -603,9 +591,9 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               )}
             </div>
             {selected && (
-              <div style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 12, display: 'grid', gap: 8 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h2 ref={detailHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.1rem' }}>{selected.complaint_number}</h2>
+              <div className="u-border-1px-solid-gray-200 u-border-radius-8px u-padding-12px u-display-grid u-gap-8px">
+                <div className="u-display-flex u-justify-content-space-between u-align-items-center">
+                  <h2 ref={detailHeadingRef} tabIndex={-1} className="u-margin-0 u-font-size-1p1rem">{selected.complaint_number}</h2>
                   <button type="button" className="btn sm" onClick={() => { setSelected(null); onItemChange?.(''); }}>Close</button>
                 </div>
                 <div><ComplaintStatusBadge status={selected.status} /></div>
@@ -613,24 +601,24 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                 <div><strong>Ordinance:</strong> {selected.ordinance_section || '—'}</div>
                 <div><strong>Conduct:</strong> {selected.conduct_description}</div>
                 {selected.investigation_report && (
-                  <div style={{ background: '#f8fafc', padding: 8, borderRadius: 6 }}>
+                  <div className="u-background-slate-50 u-padding-8px u-border-radius-6px">
                     <strong>Investigation Report:</strong> {selected.investigation_report}
                   </div>
                 )}
                 {selected.final_resolution && (
-                  <div style={{ background: '#f0fdf4', padding: 8, borderRadius: 6 }}>
+                  <div className="u-background-green-50 u-padding-8px u-border-radius-6px">
                     <strong>Final Resolution:</strong> {selected.final_resolution}
                   </div>
                 )}
                 {(selected.messages || []).length > 0 && (
                   <div>
                     <strong>Updates:</strong>
-                    <div style={{ display: 'grid', gap: 6, marginTop: 4 }}>
+                    <div className="u-display-grid u-gap-6px u-margin-top-4px">
                       {selected.messages.map((m) => (
-                        <div key={m.id} style={{ background: '#f8fafc', padding: 8, borderRadius: 6, fontSize: 13 }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
+                        <div key={m.id} className="u-background-slate-50 u-padding-8px u-border-radius-6px u-font-size-13px">
+                          <div className="u-display-flex u-justify-content-space-between u-margin-bottom-2px">
                             <strong>{m.sender_username || 'City Staff'}</strong>
-                            <span className="muted" style={{ fontSize: 11 }}>{formatDate(m.created_at)}</span>
+                            <span className="muted u-font-size-11px">{formatDate(m.created_at)}</span>
                           </div>
                           <div>{m.body}</div>
                         </div>
@@ -641,7 +629,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                 {(selected.documents || []).length > 0 && (
                   <div>
                     <strong>Public Documents:</strong>
-                    <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                    <ul className="u-margin-4px-0-0 u-padding-left-18px">
                       {selected.documents.map((d) => (
                         <li key={d.id}>
                           <a href={`/api/complaints/documents/${d.id}/download?complaint_number=${encodeURIComponent(selected.complaint_number)}`} target="_blank" rel="noreferrer">{d.filename}<span className="sr-only"> (opens in new tab)</span></a>

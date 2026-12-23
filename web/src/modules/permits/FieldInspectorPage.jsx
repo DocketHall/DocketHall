@@ -214,8 +214,8 @@ function SignaturePad({ value, onChange }) {
 
   return (
     <div>
-      <div className="between" style={{ marginBottom: '.35rem' }}>
-        <span className="muted" style={{ fontSize: '.82rem' }}>Inspector / Site Signature (draw or type below)</span>
+      <div className="between u-margin-bottom-0p35rem">
+        <span className="muted u-font-size-0p82rem">Inspector / Site Signature (draw or type below)</span>
         <button type="button" className="btn sm" onClick={clearPad}>Clear</button>
       </div>
       <canvas
@@ -228,23 +228,14 @@ function SignaturePad({ value, onChange }) {
         onPointerMove={handleMove}
         onPointerUp={handleUp}
         onPointerCancel={handleUp}
-        style={{
-          width: '100%',
-          maxWidth: 480,
-          height: 130,
-          border: '1px solid #64748b',
-          borderRadius: 6,
-          background: '#fff',
-          touchAction: 'none',
-          display: 'block',
-        }}
+        className="u-width-100pct u-max-width-480px u-height-130px u-border-1px-solid-slate-500 u-border-radius-6px u-background-white u-touch-action-none u-display-block"
       />
-      <label htmlFor="field-typed-signature" style={{ display: 'block', marginTop: '.4rem', fontSize: '.82rem' }}>Type full name to sign</label>
-      <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', maxWidth: 480 }}>
+      <label htmlFor="field-typed-signature" className="u-display-block u-margin-top-0p4rem u-font-size-0p82rem">Type full name to sign</label>
+      <div className="u-display-flex u-gap-0p4rem u-flex-wrap-wrap u-max-width-480px">
         <input
           id="field-typed-signature"
           type="text"
-          style={{ flex: '1 1 12rem', minWidth: 0 }}
+          className="u-flex-1-1-12rem u-min-width-0"
           value={typedName}
           onChange={(e) => setTypedName(e.target.value)}
           onKeyDown={(e) => {
@@ -647,14 +638,14 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
 
   return (
     <section ref={keepRef} id="section-field-inspector" className="page-narrow">
-      <div className="between" style={{ marginBottom: '.85rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="between u-margin-bottom-0p85rem u-flex-wrap-wrap u-gap-0p5rem">
         <div>
-          <h1 style={{ margin: 0 }}>Field Inspector Mode</h1>
-          <p className="muted" style={{ margin: '.2rem 0 0' }}>
+          <h1 className="u-margin-0">Field Inspector Mode</h1>
+          <p className="muted u-margin-0p2rem-0-0">
             Mobile-friendly queue with one-tap checklists, camera photos, signature capture, and offline draft sync.
           </p>
         </div>
-        <div className="actions" style={{ flexWrap: 'wrap' }}>
+        <div className="actions u-flex-wrap-wrap">
           <span className={`badge ${online ? 'final' : 'disabled'}`}>
             {online ? 'Online' : 'Offline Mode'}
           </span>
@@ -668,15 +659,15 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
       </div>
 
       {loadError && (
-        <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
+        <div className="error-msg u-margin-bottom-0p75rem" role="alert">
           {loadError}{' '}
           <BusyButton type="button" className="btn sm" onClick={loadQueue} busy={loading}>Try Again</BusyButton>
         </div>
       )}
       {syncErrors.length > 0 && (
-        <div className="error-msg" role="alert" style={{ marginBottom: '.75rem' }}>
+        <div className="error-msg u-margin-bottom-0p75rem" role="alert">
           <strong>Not synced yet (kept on this device):</strong>
-          <ul style={{ margin: '.25rem 0 0', paddingLeft: '1.2rem' }}>
+          <ul className="u-margin-0p25rem-0-0 u-padding-left-1p2rem">
             {syncErrors.map((msg, i) => <li key={i}>{msg}</li>)}
           </ul>
         </div>
@@ -684,8 +675,8 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
 
       {!activeIns ? (
         <div className="card">
-          <div style={{ display: 'flex', gap: '.75rem', flexWrap: 'wrap', marginBottom: '.75rem', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div className="tabs" style={{ marginBottom: 0 }} role="tablist" aria-label="Field inspection views" onKeyDown={handleTabListKeyDown}>
+          <div className="u-display-flex u-gap-0p75rem u-flex-wrap-wrap u-margin-bottom-0p75rem u-align-items-center u-justify-content-space-between">
+            <div className="tabs u-margin-bottom-0" role="tablist" aria-label="Field inspection views" onKeyDown={handleTabListKeyDown}>
               {[
                 ['today', "Today's Queue"],
                 ['mine', 'Assigned to Me'],
@@ -704,7 +695,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
               ))}
             </div>
             <input aria-label="Search permit or address"
-              style={{ width: 'min(260px, 100%)', maxWidth: '100%' }}
+              className="u-width-min-260px-100pct u-max-width-100pct"
               placeholder="Search permit or address…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -740,9 +731,9 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
               y: 260 - ((m.lat - minLat) / spanLat) * 220,
             }));
             return (
-              <div style={{ display: 'grid', gap: '.85rem' }}>
+              <div className="u-display-grid u-gap-0p85rem">
                 {pts.length === 0 ? (
-                  <p className="muted" style={{ margin: 0 }}>
+                  <p className="muted u-margin-0">
                     No scheduled inspections currently match parcels with latitude/longitude coordinates. Add coordinates in Property Profiles to plot inspection routes.
                   </p>
                 ) : (
@@ -750,7 +741,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                   <p id="route-map-summary" className="sr-only">
                     Map showing {pts.length} scheduled inspection stop{pts.length === 1 ? '' : 's'}. Use the list below for keyboard selection.
                   </p>
-                  <svg role="group" aria-label="Scheduled inspections route map" aria-describedby="route-map-summary" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: '#f8fafc', border: '1px solid #64748b', borderRadius: 8 }}>
+                  <svg role="group" aria-label="Scheduled inspections route map" aria-describedby="route-map-summary" viewBox="0 0 600 300" className="u-width-100pct u-max-height-320px u-background-slate-50 u-border-1px-solid-slate-500 u-border-radius-8px">
                     <title>Scheduled inspections route map ({pts.length} stop{pts.length === 1 ? '' : 's'})</title>
                     <line aria-hidden="true" x1="20" y1="150" x2="580" y2="150" stroke="#e2e8f0" strokeDasharray="4 4" />
                     <line aria-hidden="true" x1="300" y1="20" x2="300" y2="280" stroke="#e2e8f0" strokeDasharray="4 4" />
@@ -771,7 +762,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                         tabIndex={0}
                         data-focus-key={`stop-${pt.ins.id}`}
                         aria-label={`Open stop ${pt.idx}: ${pt.ins.inspection_type} at ${pt.ins.property_address || pt.ins.permit_number}`}
-                        style={{ cursor: 'pointer' }}
+                        className="u-cursor-pointer"
                         onClick={() => openInspection(pt.ins)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
@@ -789,19 +780,18 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                   </svg>
                   </>
                 )}
-                <div style={{ display: 'grid', gap: '.45rem' }}>
+                <div className="u-display-grid u-gap-0p45rem">
                   {scheduledStops.map((ins, _i) => {
                     const m = pts.find((p) => p.ins.id === ins.id);
                     return (
                       <div
                         key={ins.id}
-                        className="between"
+                        className="between u-padding-0p55rem-0p75rem u-border-1px-solid-slate-500 u-border-radius-6px u-cursor-pointer"
                         onClick={() => openInspection(ins)}
-                        style={{ padding: '.55rem .75rem', border: '1px solid #64748b', borderRadius: 6, cursor: 'pointer' }}
                       >
                         <div>
                           <strong>{m ? `#${m.idx} ` : ''}{ins.inspection_type}</strong> — {ins.property_address || ins.permit_number}
-                          <div className="muted" style={{ fontSize: '.8rem' }}>
+                          <div className="muted u-font-size-0p8rem">
                             {formatDateOnly(ins.scheduled_date, 'Unscheduled')}{m ? ` · GPS: ${m.lat.toFixed(5)}, ${m.lng.toFixed(5)}` : ' · No parcel GPS coordinates'}
                           </div>
                         </div>
@@ -823,33 +813,22 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
           })() : loading && !queue.length ? (
             <LoadingSkeleton variant="table" label="Loading inspections…" />
           ) : !filteredQueue.length ? (
-            <p className="muted" style={{ margin: 0 }}>No inspections match this queue view.</p>
+            <p className="muted u-margin-0">No inspections match this queue view.</p>
           ) : (
-            <div style={{ display: 'grid', gap: '.6rem' }}>
+            <div className="u-display-grid u-gap-0p6rem">
               {filteredQueue.map((ins) => {
                 const hasDraft = pendingIds.has(String(ins.id));
                 return (
                   <div
                     key={ins.id}
                     onClick={() => openInspection(ins)}
-                    style={{
-                      padding: '.85rem',
-                      border: '1px solid #64748b',
-                      borderRadius: 8,
-                      cursor: 'pointer',
-                      background: hasDraft ? '#fffbeb' : '#fff',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '.75rem',
-                      flexWrap: 'wrap',
-                    }}
+                    className="u-padding-0p85rem u-border-1px-solid-slate-500 u-border-radius-8px u-cursor-pointer u-display-flex u-justify-content-space-between u-align-items-center u-gap-0p75rem u-flex-wrap-wrap" style={{ background: hasDraft ? 'var(--c-amber-50)' : 'var(--c-white)' }}
                   >
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: '1rem' }}>
+                      <div className="u-font-weight-700 u-font-size-1rem">
                         {ins.inspection_type} — {ins.property_address || ins.permit_number}
                       </div>
-                      <div className="muted" style={{ fontSize: '.85rem', marginTop: '.15rem' }}>
+                      <div className="muted u-font-size-0p85rem u-margin-top-0p15rem">
                         Permit {ins.permit_number} · {formatDateOnly(ins.scheduled_date, 'Unscheduled')}
                         {ins.requested_window ? ` (${ins.requested_window})` : ''}
                         {ins.inspector ? ` · Inspector: ${ins.inspector}` : ''}
@@ -877,14 +856,14 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
           )}
         </div>
       ) : (
-        <div className="card" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
-          <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem' }}>
+        <div className="card u-display-grid u-grid-template-columns-minmax-0-1fr u-gap-1rem">
+          <div className="between u-flex-wrap-wrap u-gap-0p5rem">
             <div>
-              <button type="button" className="btn sm" onClick={() => setSelectedId(null)} style={{ marginBottom: '.4rem' }}>
+              <button type="button" className="btn sm u-margin-bottom-0p4rem" onClick={() => setSelectedId(null)}>
                 <span aria-hidden="true">←</span> Back to Queue
               </button>
-              <h2 ref={headingRef} tabIndex={-1} style={{ margin: 0 }}>{activeIns.inspection_type}</h2>
-              <div className="muted" style={{ fontSize: '.88rem' }}>
+              <h2 ref={headingRef} tabIndex={-1} className="u-margin-0">{activeIns.inspection_type}</h2>
+              <div className="muted u-font-size-0p88rem">
                 {activeIns.property_address} · Permit {activeIns.permit_number} · {formatDateOnly(activeIns.scheduled_date, 'Unscheduled')}
               </div>
             </div>
@@ -892,50 +871,33 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
           </div>
 
           <div>
-            <h3 style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Checklist Items</h3>
+            <h3 className="u-margin-0-0-0p5rem u-font-size-1rem">Checklist Items</h3>
             {!checklist.length ? (
-              <p className="muted" style={{ margin: 0 }}>No checklist items configured for this inspection.</p>
+              <p className="muted u-margin-0">No checklist items configured for this inspection.</p>
             ) : (
-              <div style={{ display: 'grid', gap: '.55rem' }}>
+              <div className="u-display-grid u-gap-0p55rem">
                 {checklist.map((item, idx) => (
                   <div
                     key={idx}
-                    style={{
-                      padding: '.65rem .75rem',
-                      border: '1px solid #e2e8f0',
-                      borderRadius: 8,
-                      background: '#f8fafc',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '.6rem',
-                      flexWrap: 'wrap',
-                    }}
+                    className="u-padding-0p65rem-0p75rem u-border-1px-solid-slate-200 u-border-radius-8px u-background-slate-50 u-display-flex u-justify-content-space-between u-align-items-center u-gap-0p6rem u-flex-wrap-wrap"
                   >
-                    <span style={{ fontWeight: 500, flex: '1 1 220px' }}>{item.item || item.label}</span>
-                    <div style={{ display: 'flex', gap: '.35rem' }}>
+                    <span className="u-font-weight-500 u-flex-1-1-220px">{item.item || item.label}</span>
+                    <div className="u-display-flex u-gap-0p35rem">
                       {[
-                        ['pass', 'Pass', '#15803d'],
-                        ['fail', 'Fail', '#b91c1c'],
-                        ['na', 'N/A', '#475569'],
+                        ['pass', 'Pass', 'var(--c-green-700)'],
+                        ['fail', 'Fail', 'var(--c-red-700)'],
+                        ['na', 'N/A', 'var(--c-slate-600)'],
                       ].map(([st, lbl, color]) => {
                         const active = item.status === st;
                         return (
                           <button
                             key={st}
                             type="button"
-                            className="btn sm"
+                            className="btn sm u-min-width-56px u-min-height-36px u-font-weight-600"
                             aria-pressed={active}
                             aria-label={`${lbl}: ${item.item || item.label}`}
                             onClick={() => setChecklistStatus(idx, st)}
-                            style={{
-                              minWidth: 56,
-                              minHeight: 36,
-                              fontWeight: 600,
-                              background: active ? color : '#fff',
-                              color: active ? '#fff' : '#334155',
-                              borderColor: active ? color : '#cbd5e1',
-                            }}
+                            style={{ background: active ? color : 'var(--c-white)', color: active ? 'var(--c-white)' : 'var(--c-slate-700)', borderColor: active ? color : 'var(--c-slate-300)' }}
                           >
                             {lbl}
                           </button>
@@ -949,7 +911,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
           </div>
 
           <div>
-            <h3 style={{ margin: '0 0 .45rem', fontSize: '1rem' }}>Field Photos (Camera Capture)</h3>
+            <h3 className="u-margin-0-0-0p45rem u-font-size-1rem">Field Photos (Camera Capture)</h3>
             <input aria-label="Upload field inspection photos"
               type="file"
               accept="image/*"
@@ -959,9 +921,9 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
               onChange={(e) => { if (!busy) handlePhotoCapture(e); }}
             />
             {activePhotos.length > 0 && (
-              <div className="muted" style={{ fontSize: '.85rem', marginTop: '.35rem' }}>
+              <div className="muted u-font-size-0p85rem u-margin-top-0p35rem">
                 {activePhotos.length} photo(s) on this device waiting to upload:
-                <ul style={{ margin: '.25rem 0 0', paddingLeft: '1.2rem' }}>
+                <ul className="u-margin-0p25rem-0-0 u-padding-left-1p2rem">
                   {activePhotos.map((p) => (
                     <li key={p.id}>
                       {p.name || 'Photo'}{' '}
@@ -986,7 +948,7 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
           </div>
 
           <div>
-            <label htmlFor="field-notes" style={{ fontWeight: 600, display: 'block', marginBottom: '.3rem' }}>
+            <label htmlFor="field-notes" className="u-font-weight-600 u-display-block u-margin-bottom-0p3rem">
               Field Notes &amp; Corrections
             </label>
             <textarea
@@ -998,9 +960,9 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
             />
           </div>
 
-          <div style={{ display: 'grid', gap: '.5rem' }}>
+          <div className="u-display-grid u-gap-0p5rem">
             <div>
-              <label htmlFor="field-signed-by" className="muted" style={{ fontSize: '.82rem', display: 'block' }}>
+              <label htmlFor="field-signed-by" className="muted u-font-size-0p82rem u-display-block">
                 Signed By (Inspector / Representative)
               </label>
               <input
@@ -1008,19 +970,19 @@ export default function FieldInspectorPage({ me, initialTab = '' }) {
                 type="text"
                 value={signedBy}
                 onChange={(e) => setSignedBy(e.target.value)}
-                style={{ maxWidth: 320 }}
+                className="u-max-width-320px"
               />
             </div>
             <SignaturePad value={signatureData} onChange={setSignatureData} />
           </div>
 
           <FormError error={formError} />
-          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '.85rem' }}>
+          <div className="u-display-flex u-gap-0p5rem u-flex-wrap-wrap u-align-items-center u-border-top-1px-solid-slate-200 u-padding-top-0p85rem">
             <select
               aria-label="Inspection result"
               value={result}
               onChange={(e) => setResult(e.target.value)}
-              style={{ width: 'auto', minHeight: 40 }}
+              className="u-width-auto u-min-height-40px"
             >
               <option value="scheduled">Scheduled (In Progress)</option>
               <option value="passed">Passed</option>

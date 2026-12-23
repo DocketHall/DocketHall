@@ -210,13 +210,13 @@ export default function HelpDocsPage({ me }) {
 
   return (
     <section id="section-help">
-      <div className="between" style={{ marginBottom: '1rem' }}>
+      <div className="between u-margin-bottom-1rem">
         <div>
-          <h1 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '.5rem' }}>
+          <h1 className="u-margin-0 u-display-flex u-align-items-center u-gap-0p5rem">
             <DocketHallLogo size={28} />
             <span>Help &amp; Docs</span>
           </h1>
-          <p className="muted" style={{ margin: '.25rem 0 0' }}>
+          <p className="muted u-margin-0p25rem-0-0">
             Instructions for using DocketHall across roles and modules.
           </p>
         </div>
@@ -228,8 +228,8 @@ export default function HelpDocsPage({ me }) {
       </div>
 
       <div className="help-split-layout">
-        <div className="card help-index" style={{ marginBottom: 0 }}>
-          <div className="field" style={{ marginBottom: '.65rem' }}>
+        <div className="card help-index u-margin-bottom-0">
+          <div className="field u-margin-bottom-0p65rem">
             <input
               aria-label="Search help guides"
               placeholder="Search guides…"
@@ -237,7 +237,7 @@ export default function HelpDocsPage({ me }) {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <div className="field" style={{ marginBottom: '.85rem' }}>
+          <div className="field u-margin-bottom-0p85rem">
             <select aria-label="Filter help topics by audience" value={audienceFilter} onChange={(e) => setAudienceFilter(e.target.value)}>
               <option value="">All Audiences</option>
               {Object.entries(AUDIENCE_LABELS).map(([k, v]) => (
@@ -247,7 +247,7 @@ export default function HelpDocsPage({ me }) {
           </div>
 
           {screen && docs.length > 0 && (
-            <p className="muted" style={{ marginTop: 0 }}>
+            <p className="muted u-margin-top-0">
               {forScreen.length ? 'Showing help for the screen you came from. ' : 'No guide covers that screen yet. '}
               <button type="button" className="link-btn" onClick={() => setScreen('')}>Show all guides</button>
             </p>
@@ -259,13 +259,13 @@ export default function HelpDocsPage({ me }) {
               <button type="button" className="btn sm" onClick={retryLoad}>Try Again</button>
             </div>
           ) : !grouped.length ? (
-            <p className="muted" style={{ margin: 0 }}>No matching guides.</p>
+            <p className="muted u-margin-0">No matching guides.</p>
           ) : grouped.map(([cat, list]) => (
-            <div key={cat} style={{ marginBottom: '.85rem' }}>
-              <div style={{ fontSize: '.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: '#616e7c', marginBottom: '.35rem' }}>
+            <div key={cat} className="u-margin-bottom-0p85rem">
+              <div className="u-font-size-0p74rem u-font-weight-700 u-text-transform-uppercase u-letter-spacing-0p05em u-color-616e7c u-margin-bottom-0p35rem">
                 {cat}
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '.25rem' }}>
+              <div className="u-display-flex u-flex-direction-column u-gap-0p25rem">
                 {list.map((d) => {
                   const active = !editing && selectedDoc?.slug === d.slug;
                   return (
@@ -274,20 +274,10 @@ export default function HelpDocsPage({ me }) {
                       type="button"
                       aria-current={active ? 'page' : undefined}
                       onClick={() => openGuide(d.slug)}
-                      style={{
-                        textAlign: 'left',
-                        border: 0,
-                        borderRadius: 6,
-                        padding: '.45rem .6rem',
-                        cursor: 'pointer',
-                        background: active ? 'var(--cd-tint)' : 'transparent',
-                        color: active ? '#1e293b' : '#1f2933',
-                        fontWeight: active ? 600 : 400,
-                        fontSize: '.9rem',
-                      }}
+                      className="u-text-align-left u-border-0 u-border-radius-6px u-padding-0p45rem-0p6rem u-cursor-pointer u-font-size-0p9rem" style={{ background: active ? 'var(--cd-tint)' : 'transparent', color: active ? 'var(--c-slate-800)' : 'var(--c-1f2933)', fontWeight: active ? 600 : 400 }}
                     >
                       {d.title}
-                      {!d.is_published && <span className="badge draft" style={{ marginLeft: 6 }}>Draft</span>}
+                      {!d.is_published && <span className="badge draft u-margin-left-6px">Draft</span>}
                       {search.trim() && <span className="help-snippet">{snippet(d, search)}</span>}
                     </button>
                   );
@@ -298,13 +288,13 @@ export default function HelpDocsPage({ me }) {
           {canManage && <HelpFeedbackSummary />}
         </div>
 
-        <div className="card" style={{ marginBottom: 0 }}>
+        <div className="card u-margin-bottom-0">
           {editing ? (
             <form onSubmit={handleSave}>
               <FormError error={saveError} fields={{ title: 'doc-title', category: 'doc-category', audience: 'doc-audience', slug: 'doc-slug', sort_order: 'doc-order', body: 'doc-body' }} />
-              <h2 ref={editorRef} style={{ marginTop: 0 }}>{editingGuide ? 'Edit Guide' : 'New Guide'}</h2>
-              <div className="row" style={{ marginBottom: '.75rem' }}>
-                <div className="field" style={{ flex: 2, minWidth: 220 }}>
+              <h2 ref={editorRef} className="u-margin-top-0">{editingGuide ? 'Edit Guide' : 'New Guide'}</h2>
+              <div className="row u-margin-bottom-0p75rem">
+                <div className="field u-flex-2 u-min-width-220px">
                   <label htmlFor="doc-title">Title<RequiredMark /></label>
                   <input
                     id="doc-title"
@@ -313,7 +303,7 @@ export default function HelpDocsPage({ me }) {
                     onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, title: value })); }}
                   />
                 </div>
-                <div className="field" style={{ flex: 1, minWidth: 160 }}>
+                <div className="field u-flex-1 u-min-width-160px">
                   <label htmlFor="doc-category">Category</label>
                   <input
                     id="doc-category"
@@ -322,8 +312,8 @@ export default function HelpDocsPage({ me }) {
                   />
                 </div>
               </div>
-              <div className="row" style={{ marginBottom: '.75rem' }}>
-                <div className="field" style={{ flex: 1, minWidth: 160 }}>
+              <div className="row u-margin-bottom-0p75rem">
+                <div className="field u-flex-1 u-min-width-160px">
                   <label htmlFor="doc-audience">Audience</label>
                   <select
                     id="doc-audience"
@@ -335,7 +325,7 @@ export default function HelpDocsPage({ me }) {
                     ))}
                   </select>
                 </div>
-                <div className="field" style={{ flex: 1, minWidth: 150 }}>
+                <div className="field u-flex-1 u-min-width-150px">
                   <label htmlFor="doc-slug">Slug (optional)</label>
                   <input
                     id="doc-slug"
@@ -345,7 +335,7 @@ export default function HelpDocsPage({ me }) {
                     onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, slug: value })); }}
                   />
                 </div>
-                <div className="field" style={{ width: 110 }}>
+                <div className="field u-width-110px">
                   <label htmlFor="doc-order">Order</label>
                   <input
                     id="doc-order"
@@ -355,7 +345,7 @@ export default function HelpDocsPage({ me }) {
                   />
                 </div>
               </div>
-              <div className="field" style={{ marginBottom: '.75rem' }}>
+              <div className="field u-margin-bottom-0p75rem">
                 <label htmlFor="doc-body">Content (Markdown: ## headings, lists, tables, **bold**, [links](https://...), [another guide](guide-slug.md))</label>
                 <textarea
                   id="doc-body"
@@ -364,10 +354,10 @@ export default function HelpDocsPage({ me }) {
                   onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, body: value })); }}
                 />
               </div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: '1rem', cursor: 'pointer' }}>
+              <label className="u-display-flex u-align-items-center u-gap-0p5rem u-margin-bottom-1rem u-cursor-pointer">
                 <input
                   type="checkbox"
-                  style={{ width: 'auto' }}
+                  className="u-width-auto"
                   checked={form.is_published}
                   onChange={(e) => { const { checked } = e.target; setForm(f => ({ ...f, is_published: checked })); }}
                 />
@@ -380,14 +370,14 @@ export default function HelpDocsPage({ me }) {
             </form>
           ) : selectedDoc ? (
             <article>
-              <div className="between" style={{ marginBottom: '.75rem', borderBottom: '1px solid var(--cd-border)', paddingBottom: '.75rem' }}>
+              <div className="between u-margin-bottom-0p75rem u-border-bottom-1px-solid-border u-padding-bottom-0p75rem">
                 <div>
-                  <h2 ref={headingRef} style={{ margin: '0 0 .35rem', fontSize: '1.2rem' }}>{selectedDoc.title}</h2>
+                  <h2 ref={headingRef} className="u-margin-0-0-0p35rem u-font-size-1p2rem">{selectedDoc.title}</h2>
                   <div className="actions">
-                    <span className="badge" style={{ background: 'var(--cd-tint)', color: '#1e293b' }}>
+                    <span className="badge u-background-tint u-color-slate-800">
                       {selectedDoc.category}
                     </span>
-                    <span className="badge" style={{ background: '#f1f5f9', color: '#334155' }}>
+                    <span className="badge u-background-slate-100 u-color-slate-700">
                       {AUDIENCE_LABELS[selectedDoc.audience] || selectedDoc.audience}
                     </span>
                     {!selectedDoc.is_published && <span className="badge draft">Draft</span>}
@@ -435,7 +425,7 @@ export default function HelpDocsPage({ me }) {
               <HelpFeedback key={selectedDoc.slug} slug={selectedDoc.slug} />
             </article>
           ) : (
-            <p className="muted" style={{ margin: 0 }}>Select a guide on the left to read.</p>
+            <p className="muted u-margin-0">Select a guide on the left to read.</p>
           )}
         </div>
       </div>

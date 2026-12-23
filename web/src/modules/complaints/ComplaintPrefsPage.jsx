@@ -105,16 +105,16 @@ export default function ComplaintPrefsPage() {
     <section id="section-preferences-complaints">
       <h1>311 &amp; Code Preferences</h1>
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Ordinance &amp; Enforcement Settings</h2>
-        <p className="muted" style={{ marginTop: 0 }}>
+        <h2 className="u-margin-top-0">Ordinance &amp; Enforcement Settings</h2>
+        <p className="muted u-margin-top-0">
           Customize optional local code/statute citations, Notice of Violation compliance window, and ordinance categories.
         </p>
         {loadError && <LoadError message={loadError} onRetry={load} />}
         {!edit && !loadError && <LoadingSkeleton variant="table" label="Loading settings…" />}
         {edit && (
         <form onSubmit={handleSaveSettings}>
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 1, minWidth: 200 }}>
+          <div className="row u-margin-bottom-0p75rem">
+            <div className="field u-flex-1 u-min-width-200px">
               <label htmlFor="cp-code-citation">Local Code Citation (optional)</label>
               <input
                 id="cp-code-citation"
@@ -123,7 +123,7 @@ export default function ComplaintPrefsPage() {
                 onChange={setField('code_citation')}
               />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 200 }}>
+            <div className="field u-flex-1 u-min-width-200px">
               <label htmlFor="cp-privacy-statute">Public-Records Privacy Citation (optional)</label>
               <input
                 id="cp-privacy-statute"
@@ -132,7 +132,7 @@ export default function ComplaintPrefsPage() {
                 onChange={setField('privacy_statute')}
               />
             </div>
-            <div className="field" style={{ width: 190 }}>
+            <div className="field u-width-190px">
               <label htmlFor="cp-max-days">Max NOV Compliance Days (0 = none)</label>
               <input
                 id="cp-max-days"
@@ -144,7 +144,7 @@ export default function ComplaintPrefsPage() {
               />
             </div>
           </div>
-          <div className="field" style={{ marginBottom: '.85rem' }}>
+          <div className="field u-margin-bottom-0p85rem">
             <label htmlFor="cp-presets">Ordinance / Category Presets (one per line)</label>
             <textarea
               id="cp-presets"

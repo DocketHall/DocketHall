@@ -24,17 +24,17 @@ export default function CaseForm({
 }) {
   const { saving, creatingWo, handleSaveCase, handleCreateWorkOrder, handleDeleteCase } = actions;
   return (
-    <form onSubmit={handleSaveCase} style={{ display: 'grid', gap: 10 }}>
+    <form onSubmit={handleSaveCase} className="u-display-grid u-gap-10px">
       <CaseFields editForm={editForm} setEditForm={setEditForm} codeSections={codeSections} />
       {selected.linked_code_section && (
-        <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: 8, fontSize: 12 }}>
+        <div className="u-background-slate-50 u-border-1px-solid-slate-200 u-border-radius-6px u-padding-8px u-font-size-12px">
           <strong>Cited Code § {selected.linked_code_section.section_number} ({selected.linked_code_section.title}):</strong>{' '}
           <span className="muted">{selected.linked_code_section.summary || 'See Municipal Code.'}</span>
         </div>
       )}
 
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>
+        <div className="muted u-font-size-12px">
           Written Investigation Report (PUBLIC — omit confidential complainant data!)
         </div>
         <textarea
@@ -47,7 +47,7 @@ export default function CaseForm({
       </label>
 
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>
+        <div className="muted u-font-size-12px">
           Internal Staff Notes (PRIVATE — staff only)
         </div>
         <textarea
@@ -60,7 +60,7 @@ export default function CaseForm({
       </label>
 
       <label>
-        <div className="muted" style={{ fontSize: 12 }}>
+        <div className="muted u-font-size-12px">
           Final Resolution (PUBLIC Log Book)
         </div>
         <textarea
@@ -73,8 +73,8 @@ export default function CaseForm({
       </label>
 
       <FormError error={error} />
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <div className="u-display-flex u-gap-8px u-flex-wrap-wrap u-justify-content-space-between">
+        <div className="u-display-flex u-gap-8px u-flex-wrap-wrap">
           <BusyButton type="submit" className="btn primary" busy={saving}>
             {saving ? 'Saving...' : 'Save Case'}
           </BusyButton>

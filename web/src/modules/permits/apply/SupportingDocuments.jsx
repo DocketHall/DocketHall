@@ -30,10 +30,10 @@ export default function SupportingDocuments({ queuedDocs, setQueuedDocs }) {
   };
 
   return (
-    <div className="field" style={{ marginBottom: '.9rem' }}>
-      <span style={{ fontWeight: 600, fontSize: '.86rem' }}>Upload Supporting Documents (COI, Design Plans, Survey)</span>
-      <div className="row" style={{ marginBottom: '.4rem', alignItems: 'center' }}>
-        <select aria-label="Document category" value={docCategory} onChange={(e) => setDocCategory(e.target.value)} style={{ width: 'auto' }}>
+    <div className="field u-margin-bottom-0p9rem">
+      <span className="u-font-weight-600 u-font-size-0p86rem">Upload Supporting Documents (COI, Design Plans, Survey)</span>
+      <div className="row u-margin-bottom-0p4rem u-align-items-center">
+        <select aria-label="Document category" value={docCategory} onChange={(e) => setDocCategory(e.target.value)} className="u-width-auto">
           <option value="Certificate of Insurance">Certificate of Insurance</option>
           <option value="Design Plans">Design Plans</option>
           <option value="Land Survey / Photos">Land Survey / Photos</option>
@@ -57,14 +57,14 @@ export default function SupportingDocuments({ queuedDocs, setQueuedDocs }) {
         Drag &amp; drop supporting documents here (tagged as &ldquo;{docCategory}&rdquo;)
       </div>
       {queuedDocs.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.4rem', marginTop: '.45rem' }}>
+        <div className="u-display-flex u-flex-wrap-wrap u-gap-0p4rem u-margin-top-0p45rem">
           {queuedDocs.map((q, idx) => (
-            <span key={`${q.file.name}-${idx}`} className="badge neutral" style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+            <span key={`${q.file.name}-${idx}`} className="badge neutral u-display-inline-flex u-align-items-center u-gap-0p35rem">
               <span>[{q.category}] {q.file.name} ({formatSize(q.file.size)})</span>
               <button
                 type="button"
                 aria-label={`Remove ${q.file.name}`}
-                style={{ border: 0, background: 'transparent', cursor: 'pointer', fontWeight: 700, minWidth: 24, minHeight: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, lineHeight: 1 }}
+                className="u-border-0 u-background-transparent u-cursor-pointer u-font-weight-700 u-min-width-24px u-min-height-24px u-display-inline-flex u-align-items-center u-justify-content-center u-padding-0 u-line-height-1"
                 onClick={() => setQueuedDocs(prev => prev.filter((_, i) => i !== idx))}
               >
                 &times;

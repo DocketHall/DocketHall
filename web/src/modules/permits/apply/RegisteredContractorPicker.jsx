@@ -27,7 +27,7 @@ function SelectedContractor({ id, name, license, check }) {
         padding: '.55rem .75rem',
         borderRadius: '6px',
         border: '1px solid var(--cd-border)',
-        background: '#f8fafc',
+        background: 'var(--c-slate-50)',
         fontSize: '.86rem',
       }}
     >
@@ -35,13 +35,13 @@ function SelectedContractor({ id, name, license, check }) {
         <strong>{name}</strong> &middot; License <code>{license}</code>
       </div>
       {check?.matched && check.compliant && (
-        <div style={{ fontSize: '.8rem', color: '#15803d', marginTop: 3 }}>
+        <div className="u-font-size-0p8rem u-color-green-700 u-margin-top-3px">
           Verified Active (COI Exp: {formatDateOnly(check.contractor?.insurance_expires_at, 'On file')}
           {check.contractor?.coi_on_file ? ' · COI Document Linked' : ''})
         </div>
       )}
       {check?.matched && !check.compliant && (
-        <div style={{ fontSize: '.8rem', color: '#b45309', marginTop: 3, fontWeight: 600 }}>
+        <div className="u-font-size-0p8rem u-color-amber-700 u-margin-top-3px u-font-weight-600">
           Compliance Warning (must be resolved before permit issuance): {check.issues.join('; ')}
         </div>
       )}
@@ -77,14 +77,13 @@ export default function RegisteredContractorPicker({ form, isReq, seqRef, contra
 
   return (
     <>
-      <div className="between" style={{ marginBottom: '.25rem', gap: '.5rem', flexWrap: 'wrap' }}>
-        <label htmlFor="perm-contractor-select" style={{ margin: 0 }}>
+      <div className="between u-margin-bottom-0p25rem u-gap-0p5rem u-flex-wrap-wrap">
+        <label htmlFor="perm-contractor-select" className="u-margin-0">
           Select Registered Contractor{isReq('contractor_name') || isReq('contractor_license') ? ' (required)' : ''}
         </label>
         <button
           type="button"
-          className="link-btn"
-          style={{ fontSize: '.82rem' }}
+          className="link-btn u-font-size-0p82rem"
           onClick={() => {
             setManualContractor(true);
             setContractorId('');

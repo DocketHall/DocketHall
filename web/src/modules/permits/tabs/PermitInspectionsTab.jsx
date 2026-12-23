@@ -51,13 +51,12 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
       <h2>Inspections &amp; Field Checklists</h2>
       {isManager && <p id="inspection-autosave-hint" className="muted">Result and checklist status save as soon as you change them.</p>}
       {!isManager && permit.status !== 'approved' && permit.status !== 'issued' ? (
-        <p className="muted" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.6rem .8rem', marginBottom: '1rem' }}>
+        <p className="muted u-background-slate-50 u-border-1px-solid-slate-200 u-border-radius-6px u-padding-0p6rem-0p8rem u-margin-bottom-1rem">
           Self-service inspection scheduling opens once your permit is <strong>Approved</strong> or <strong>Issued</strong>.
         </p>
       ) : (
         <form
-          className="row"
-          style={{ marginBottom: '1rem', alignItems: 'flex-end' }}
+          className="row u-margin-bottom-1rem u-align-items-flex-end"
           onSubmit={async (e) => {
             e.preventDefault();
             setScheduleError(null);
@@ -87,7 +86,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
           }}
         >
           <FormError error={scheduleError} />
-          <div className="field" style={{ flex: 2, minWidth: '180px' }}>
+          <div className="field u-flex-2 u-min-width-180px">
             <label htmlFor="permitinspectionstab-inspection-type">Inspection Type (required)</label>
             <input id="permitinspectionstab-inspection-type"
               list="dockethall-insp-types"
@@ -118,12 +117,12 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
             </select>
           </div>
           {isManager && (
-            <div className="field" style={{ flex: 1, minWidth: '140px' }}>
+            <div className="field u-flex-1 u-min-width-140px">
               <label htmlFor="permitinspectionstab-inspector">Inspector</label>
               <input id="permitinspectionstab-inspector" placeholder="Inspector name" name="inspector" value={inspInspector} onChange={(e) => setInspInspector(e.target.value)} />
             </div>
           )}
-          <div className="field" style={{ flex: 2, minWidth: '180px' }}>
+          <div className="field u-flex-2 u-min-width-180px">
             <label htmlFor="permitinspectionstab-notes">Notes</label>
             <input id="permitinspectionstab-notes" placeholder="Access instructions or notes" name="notes" value={inspNotes} onChange={(e) => setInspNotes(e.target.value)} />
           </div>
@@ -134,7 +133,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
       {!inspections.length ? (
         <EmptyState>No inspections scheduled yet.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="Permit inspections" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="Permit inspections" className="u-overflow-x-auto">
         <DataTable aria-label="Permit inspections">
           <thead>
             <tr><th scope="col">Inspection</th><th scope="col">Date &amp; Window</th><th scope="col">Inspector</th><th scope="col">Checklist</th><th scope="col">Result</th><th scope="col">Notes</th>{isManager && <th scope="col">Actions</th>}</tr>
@@ -151,7 +150,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                     <td><strong>{ins.inspection_type}</strong></td>
                     <td>
                       <div>{formatDateOnly(ins.scheduled_date, 'TBD')}</div>
-                      {ins.requested_window && <div className="muted" style={{ fontSize: '.78rem' }}>{ins.requested_window}</div>}
+                      {ins.requested_window && <div className="muted u-font-size-0p78rem">{ins.requested_window}</div>}
                     </td>
                     <td>{ins.inspector || '—'}</td>
                     <td>
@@ -166,8 +165,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                     <td>
                       {isManager ? (
                         <select aria-label={`Result of ${ins.inspection_type}`}
-                          className="btn sm"
-                          style={{ width: 'auto' }}
+                          className="btn sm u-width-auto"
                           value={ins.result}
                           aria-describedby="inspection-autosave-hint"
                           onChange={(e) => patchInspection(ins, { result: e.target.value })}
@@ -203,23 +201,22 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                   </tr>
                   {isOpen && (
                     <tr>
-                      <td colSpan={isManager ? 7 : 6} style={{ background: '#f8fafc', padding: '.75rem 1rem' }}>
-                        <strong style={{ display: 'block', marginBottom: '.4rem', fontSize: '.88rem' }}>
+                      <td colSpan={isManager ? 7 : 6} className="u-background-slate-50 u-padding-0p75rem-1rem">
+                        <strong className="u-display-block u-margin-bottom-0p4rem u-font-size-0p88rem">
                           Field Checklist — {ins.inspection_type}
                         </strong>
                         {cl.length === 0 ? (
-                          <p className="muted" style={{ margin: '0 0 .5rem' }}>No checklist items yet.</p>
+                          <p className="muted u-margin-0-0-0p5rem">No checklist items yet.</p>
                         ) : (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem', marginBottom: '.65rem' }}>
+                          <div className="u-display-flex u-flex-direction-column u-gap-0p4rem u-margin-bottom-0p65rem">
                             {cl.map((ci, idx) => (
-                              <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap', fontSize: '.86rem' }}>
-                                <span style={{ flex: 2, minWidth: 220 }}>{ci.item}</span>
+                              <div key={idx} className="u-display-flex u-align-items-center u-gap-0p5rem u-flex-wrap-wrap u-font-size-0p86rem">
+                                <span className="u-flex-2 u-min-width-220px">{ci.item}</span>
                                 {isManager ? (
                                   <>
                                     <select aria-label={`Status of ${ci.item}`}
                                       aria-describedby="inspection-autosave-hint"
-                                      className="btn sm"
-                                      style={{ width: 'auto' }}
+                                      className="btn sm u-width-auto"
                                       value={ci.status || 'pending'}
                                       onChange={(e) => patchInspection(ins, {
                                         checklist: cl.map((x, j) => (j === idx ? { ...x, status: e.target.value } : x)),
@@ -231,7 +228,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                                       <option value="na">N/A</option>
                                     </select>
                                     <input aria-label={`Field note for ${ci.item} (optional)`}
-                                      style={{ flex: 1, minWidth: 140 }}
+                                      className="u-flex-1 u-min-width-140px"
                                       placeholder="Field note (optional)"
                                       defaultValue={ci.note || ''}
                                       onBlur={async (e) => {
@@ -253,7 +250,7 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                         )}
                         {isManager && (
                           <form
-                            style={{ display: 'flex', gap: '.4rem', alignItems: 'center' }}
+                            className="u-display-flex u-gap-0p4rem u-align-items-center"
                             onSubmit={async (e) => {
                               e.preventDefault();
                               if (!newCheckItem.trim()) return;
@@ -267,15 +264,15 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                               placeholder="Add custom checklist item…"
                               value={newCheckItem}
                               onChange={(e) => setNewCheckItem(e.target.value)}
-                              style={{ flex: 1 }}
+                              className="u-flex-1"
                             />
                             <button type="submit" className="btn sm" aria-label={`Add Item to ${ins.inspection_type || 'inspection'} checklist`}>+ Add Item</button>
                           </form>
                         )}
-                        <div style={{ marginTop: '.65rem', paddingTop: '.55rem', borderTop: '1px dashed #cbd5e1' }}>
-                          <div className="between" style={{ flexWrap: 'wrap', gap: '.4rem', marginBottom: '.35rem' }}>
-                            <strong style={{ fontSize: '.83rem' }}>Field Photos &amp; Inspection Attachments</strong>
-                            <label className="btn sm" style={{ cursor: 'pointer' }}>
+                        <div className="u-margin-top-0p65rem u-padding-top-0p55rem u-border-top-1px-dashed-slate-300">
+                          <div className="between u-flex-wrap-wrap u-gap-0p4rem u-margin-bottom-0p35rem">
+                            <strong className="u-font-size-0p83rem">Field Photos &amp; Inspection Attachments</strong>
+                            <label className="btn sm u-cursor-pointer">
                               + Upload Field Photo / File
                               <input
                                 type="file"
@@ -307,9 +304,9 @@ export default function PermitInspectionsTab({ permit, isManager, onUpdated }) {
                             </label>
                           </div>
                           {docs.filter((d) => d.inspection_id === ins.id).length === 0 ? (
-                            <span className="muted" style={{ fontSize: '.8rem' }}>No photos/files attached to this inspection yet.</span>
+                            <span className="muted u-font-size-0p8rem">No photos/files attached to this inspection yet.</span>
                           ) : (
-                            <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+                            <div className="u-display-flex u-gap-0p5rem u-flex-wrap-wrap">
                               {docs.filter((d) => d.inspection_id === ins.id).map((d) => (
                                 <a key={d.id} className="btn sm" href={`/api/permits/${permit.id}/documents/${d.id}/download`} target="_blank" rel="noreferrer">
                                   {d.filename} ({formatSize(d.size_bytes)})

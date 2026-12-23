@@ -49,8 +49,7 @@ export default function Breadcrumb({ items = [], className = '', style }) {
               ) : item.onClick ? (
                 <button
                   type="button"
-                  className="link-btn"
-                  style={{ fontSize: '.8rem', fontWeight: 500, padding: 0, minHeight: 24 }}
+                  className="link-btn u-font-size-0p8rem u-font-weight-500 u-padding-0 u-min-height-24px"
                   onClick={item.onClick}
                 >
                   {item.label}
@@ -58,7 +57,7 @@ export default function Breadcrumb({ items = [], className = '', style }) {
               ) : (
                 <a
                   href={item.href || '/'}
-                  style={{ color: 'var(--cd-primary)', fontWeight: 500, textDecoration: 'none' }}
+                  className="u-color-primary u-font-weight-500 u-text-decoration-none"
                 >
                   {item.label}
                 </a>

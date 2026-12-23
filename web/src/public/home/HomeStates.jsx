@@ -19,13 +19,13 @@ import React from 'react';
 
 export function CatalogLoading() {
   return (
-    <div role="status" style={{ display: 'grid', gap: '1rem' }}>
+    <div role="status" className="u-display-grid u-gap-1rem">
       <span className="sr-only">Loading public services…</span>
-      <div className="skeleton" style={{ height: 180 }} />
+      <div className="skeleton u-height-180px" />
       <div className="card-grid-auto">
-        <div className="skeleton" style={{ height: 140 }} />
-        <div className="skeleton" style={{ height: 140 }} />
-        <div className="skeleton" style={{ height: 140 }} />
+        <div className="skeleton u-height-140px" />
+        <div className="skeleton u-height-140px" />
+        <div className="skeleton u-height-140px" />
       </div>
     </div>
   );
@@ -34,7 +34,7 @@ export function CatalogLoading() {
 export function CatalogEmpty({ catalogState }) {
   return (
     <div className="card">
-      <p className="muted" role={catalogState === 'error' ? 'alert' : undefined} style={{ margin: 0 }}>
+      <p className="muted u-margin-0" role={catalogState === 'error' ? 'alert' : undefined}>
         {catalogState === 'error'
           ? 'City services could not be loaded. Please refresh the page to try again.'
           : 'No public modules are currently enabled. Please sign in to access administration.'}
@@ -46,7 +46,7 @@ export function CatalogEmpty({ catalogState }) {
 export function PageNotFound({ selectTab, setSearchOpen }) {
   return (
     <div className="card">
-      <h1 style={{ marginTop: 0 }}>Page not found</h1>
+      <h1 className="u-margin-top-0">Page not found</h1>
       <p>The page you asked for does not exist, or this service is not offered here. Check the address, or start from the list of city services.</p>
       <div className="actions">
         <button type="button" className="btn primary" onClick={() => selectTab('overview')}>All Public Services</button>

@@ -151,17 +151,11 @@ export default function ContractorsManagePage({ initialTab = '' }) {
   const editingContractor = editId ? items.find((i) => i.id === editId) : null;
 
   const renderContractorDocs = (c, inputPrefix) => (
-    <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: '.25rem' }}>
+    <div className="u-margin-top-4px u-display-flex u-flex-direction-column u-gap-0p25rem">
       {(c.documents || []).map((d) => (
         <div
           key={d.id}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '.3rem',
-            flexWrap: 'wrap',
-            opacity: d.is_superseded ? 0.6 : 1,
-          }}
+          className="u-display-flex u-align-items-center u-gap-0p3rem u-flex-wrap-wrap" style={{ opacity: d.is_superseded ? 0.6 : 1 }}
         >
           <span className="badge text">{d.doc_category || 'Certificate of Insurance'}</span>
           <span className="badge neutral">v{d.revision_round || 1}</span>
@@ -170,15 +164,14 @@ export default function ContractorsManagePage({ initialTab = '' }) {
             href={`/api/permits/contractors/${c.id}/documents/${d.id}/download`}
             target="_blank"
             rel="noreferrer"
-            style={{ textDecoration: d.is_superseded ? 'line-through' : 'underline', fontSize: '.78rem' }}
+            className="u-font-size-0p78rem" style={{ textDecoration: d.is_superseded ? 'line-through' : 'underline' }}
           >
             {d.filename || d.title || 'Document'}
           <span className="sr-only"> (opens in new tab)</span></a>
           <button
             type="button"
-            className="btn sm"
+            className="btn sm u-padding-0-0p35rem u-font-size-0p72rem"
             aria-label={`${d.is_superseded ? 'Restore' : 'Supersede'} ${d.filename || d.title || 'document'}`}
-            style={{ padding: '0 .35rem', fontSize: '.72rem' }}
             onClick={async () => {
               await api(`/api/permits/contractors/${c.id}/documents/${d.id}/supersede`, { method: 'PATCH' });
               await load();
@@ -188,9 +181,8 @@ export default function ContractorsManagePage({ initialTab = '' }) {
           </button>
           <button
             type="button"
-            className="btn sm danger"
+            className="btn sm danger u-min-width-24px u-min-height-24px u-padding-0p2rem-0p45rem u-font-size-0p78rem"
             aria-label={`Remove document ${d.title || d.filename || ''}`}
-            style={{ minWidth: 24, minHeight: 24, padding: '.2rem .45rem', fontSize: '.78rem' }}
             onClick={async () => {
               if (!(await confirmAction({ message: `Remove "${d.filename || d.title || 'this document'}" from ${c.business_name}? The file is deleted permanently.`, confirmLabel: 'Remove', danger: true }))) return;
               await api(`/api/permits/contractors/${c.id}/documents/${d.id}`, { method: 'DELETE' });
@@ -202,12 +194,12 @@ export default function ContractorsManagePage({ initialTab = '' }) {
           </button>
         </div>
       ))}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '.3rem', flexWrap: 'wrap' }}>
+      <div className="u-display-flex u-align-items-center u-gap-0p3rem u-flex-wrap-wrap">
         <select
           aria-label={`Document category for ${c.business_name}`}
           value={docCategory}
           onChange={(e) => setDocCategory(e.target.value)}
-          style={{ width: 'auto', minHeight: 24, padding: '.2rem .45rem', fontSize: '.78rem' }}
+          className="u-width-auto u-min-height-24px u-padding-0p2rem-0p45rem u-font-size-0p78rem"
         >
           <option value="Certificate of Insurance">Certificate of Insurance</option>
           <option value="State License">State License</option>
@@ -239,9 +231,8 @@ export default function ContractorsManagePage({ initialTab = '' }) {
         />
         <button
           type="button"
-          className="btn sm"
+          className="btn sm u-padding-0p15rem-0p45rem u-font-size-0p74rem"
           aria-label={`+ Upload / Replace Doc for ${c.business_name}`}
-          style={{ padding: '.15rem .45rem', fontSize: '.74rem' }}
           onClick={() => document.getElementById(`${inputPrefix}-${c.id}`)?.click()}
         >
           + Upload / Replace Doc
@@ -256,14 +247,14 @@ export default function ContractorsManagePage({ initialTab = '' }) {
 
   return (
     <section ref={keepRef} id="section-contractors">
-      <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="between u-margin-bottom-1rem u-flex-wrap-wrap u-gap-0p5rem">
         <div>
-          <h1 style={{ margin: 0 }}>Contractors &amp; Licenses</h1>
-          <p className="muted" style={{ margin: '.2rem 0 0' }}>
+          <h1 className="u-margin-0">Contractors &amp; Licenses</h1>
+          <p className="muted u-margin-0p2rem-0-0">
             Track contractor licenses, liability insurance, and surety bonds. A permit naming a non-compliant license is flagged when submitted and cannot be issued unless staff override the check.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="u-display-flex u-gap-0p5rem u-flex-wrap-wrap u-align-items-center">
           <span className="badge active">Compliant: {compliantCount}</span>
           {expiringCount > 0 && <span className="badge draft">Expiring &le; 30d: {expiringCount}</span>}
           {nonCompliantCount > 0 && <span className="badge disabled">Blocked / Non-Compliant: {nonCompliantCount}</span>}
@@ -298,22 +289,22 @@ export default function ContractorsManagePage({ initialTab = '' }) {
         <h2 ref={editHeadingRef} tabIndex={-1}>{editId ? 'Edit Contractor / Business License' : 'Register Contractor or Business License'}</h2>
         <form onSubmit={handleSave}>
           <FormError error={saveError} fields={{ license_number: 'ctr-lic', business_name: 'ctr-biz', license_type: 'ctr-type', status: 'ctr-status', contact_name: 'ctr-contact', email: 'ctr-email', phone: 'ctr-phone', address: 'ctr-addr', license_expires_at: 'ctr-lic-exp', insurance_carrier: 'ctr-ins-co', insurance_policy_no: 'ctr-ins-pol', insurance_expires_at: 'ctr-ins-exp', bond_amount: 'ctr-bond-amt', bond_expires_at: 'ctr-bond-exp', notes: 'ctr-notes' }} />
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+          <div className="row u-margin-bottom-0p75rem">
+            <div className="field u-flex-1 u-min-width-160px">
               <label htmlFor="ctr-lic">License Number (required)</label>
               <input id="ctr-lic" required placeholder="e.g. MN-GC-40821" value={form.license_number} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, license_number: value })); }} />
             </div>
-            <div className="field" style={{ flex: 2, minWidth: 200 }}>
+            <div className="field u-flex-2 u-min-width-200px">
               <label htmlFor="ctr-biz">Business / Contractor Name (required)</label>
               <input id="ctr-biz" required placeholder="e.g. Northshore Builders LLC" value={form.business_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, business_name: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="field u-flex-1 u-min-width-160px">
               <label htmlFor="ctr-type">License Type</label>
               <select id="ctr-type" value={form.license_type} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, license_type: value })); }}>
                 {LICENSE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 130 }}>
+            <div className="field u-flex-1 u-min-width-130px">
               <label htmlFor="ctr-status">Status</label>
               <select id="ctr-status" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
                 <option value="active">Active</option>
@@ -324,54 +315,54 @@ export default function ContractorsManagePage({ initialTab = '' }) {
             </div>
           </div>
 
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+          <div className="row u-margin-bottom-0p75rem">
+            <div className="field u-flex-1 u-min-width-160px">
               <label htmlFor="ctr-contact">Primary Contact</label>
               <input id="ctr-contact" value={form.contact_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, contact_name: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 180 }}>
+            <div className="field u-flex-1 u-min-width-180px">
               <label htmlFor="ctr-email">Email</label>
               <input id="ctr-email" type="email" autoComplete="email" value={form.email} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, email: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 140 }}>
+            <div className="field u-flex-1 u-min-width-140px">
               <label htmlFor="ctr-phone">Phone</label>
               <input id="ctr-phone" value={form.phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, phone: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 180 }}>
+            <div className="field u-flex-1 u-min-width-180px">
               <label htmlFor="ctr-addr">Address</label>
               <input id="ctr-addr" value={form.address} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, address: value })); }} />
             </div>
           </div>
 
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 1, minWidth: 150 }}>
+          <div className="row u-margin-bottom-0p75rem">
+            <div className="field u-flex-1 u-min-width-150px">
               <label htmlFor="ctr-lic-exp">License Expiration</label>
               <input id="ctr-lic-exp" type="date" value={form.license_expires_at} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, license_expires_at: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 170 }}>
+            <div className="field u-flex-1 u-min-width-170px">
               <label htmlFor="ctr-ins-co">Insurance Carrier</label>
               <input id="ctr-ins-co" value={form.insurance_carrier} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, insurance_carrier: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 140 }}>
+            <div className="field u-flex-1 u-min-width-140px">
               <label htmlFor="ctr-ins-pol">Policy #</label>
               <input id="ctr-ins-pol" value={form.insurance_policy_no} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, insurance_policy_no: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 150 }}>
+            <div className="field u-flex-1 u-min-width-150px">
               <label htmlFor="ctr-ins-exp">COI / Insurance Exp.</label>
               <input id="ctr-ins-exp" type="date" value={form.insurance_expires_at} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, insurance_expires_at: value })); }} />
             </div>
           </div>
 
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 1, minWidth: 140 }}>
+          <div className="row u-margin-bottom-0p75rem">
+            <div className="field u-flex-1 u-min-width-140px">
               <label htmlFor="ctr-bond-amt">Bond Amount</label>
               <input id="ctr-bond-amt" placeholder="e.g. $50,000" value={form.bond_amount} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, bond_amount: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 150 }}>
+            <div className="field u-flex-1 u-min-width-150px">
               <label htmlFor="ctr-bond-exp">Bond Expiration</label>
               <input id="ctr-bond-exp" type="date" value={form.bond_expires_at} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, bond_expires_at: value })); }} />
             </div>
-            <div className="field" style={{ flex: 2, minWidth: 220 }}>
+            <div className="field u-flex-2 u-min-width-220px">
               <label htmlFor="ctr-notes">Notes</label>
               <input id="ctr-notes" value={form.notes} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, notes: value })); }} />
             </div>
@@ -389,10 +380,10 @@ export default function ContractorsManagePage({ initialTab = '' }) {
           </div>
         </form>
         {editingContractor && (
-          <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
-            <h3 style={{ margin: '0 0 .45rem', fontSize: '.95rem' }}>Attached Documents &amp; Certificates</h3>
+          <div className="u-margin-top-1rem u-padding-top-0p85rem u-border-top-1px-solid-slate-200">
+            <h3 className="u-margin-0-0-0p45rem u-font-size-0p95rem">Attached Documents &amp; Certificates</h3>
             {!(editingContractor.documents || []).length && (
-              <p className="muted" style={{ margin: '0 0 .4rem', fontSize: '.84rem' }}>No documents uploaded yet.</p>
+              <p className="muted u-margin-0-0-0p4rem u-font-size-0p84rem">No documents uploaded yet.</p>
             )}
             {renderContractorDocs(editingContractor, 'edit-contractor-doc')}
           </div>
@@ -402,14 +393,14 @@ export default function ContractorsManagePage({ initialTab = '' }) {
 
       {tab === 'directory' && (
       <div className="card">
-        <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-          <h2 style={{ margin: 0 }}>Registered Contractors &amp; Businesses ({items.length})</h2>
-          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+        <div className="between u-margin-bottom-0p75rem u-flex-wrap-wrap u-gap-0p5rem">
+          <h2 className="u-margin-0">Registered Contractors &amp; Businesses ({items.length})</h2>
+          <div className="u-display-flex u-gap-0p5rem u-flex-wrap-wrap">
             <input aria-label="Search license #, business, contact"
               placeholder="Search license #, business, contact…"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              style={{ minWidth: 220 }}
+              className="u-min-width-220px"
             />
             <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="">All Statuses</option>
@@ -431,7 +422,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
         ) : items.length === 0 ? (
           <EmptyState>No contractor or business licenses match your filter.</EmptyState>
         ) : (
-          <div role="region" tabIndex={0} aria-label="Registered Contractors & Businesses" style={{ overflowX: 'auto' }}>
+          <div role="region" tabIndex={0} aria-label="Registered Contractors & Businesses" className="u-overflow-x-auto">
           <DataTable aria-label="Registered Contractors & Businesses">
             <thead>
               <tr>
@@ -439,7 +430,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                 <th scope="col">Type</th>
                 <th scope="col">Credentials &amp; Expirations</th>
                 <th scope="col">Compliance Gate</th>
-                <th scope="col" style={{ width: 140 }}>Actions</th>
+                <th scope="col" className="u-width-140px">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -449,13 +440,13 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                   <td>
                     <div><code>{c.license_number}</code> <strong>{c.business_name}</strong></div>
                     {(c.contact_name || c.phone || c.email) && (
-                      <div className="muted" style={{ fontSize: '.82rem' }}>
+                      <div className="muted u-font-size-0p82rem">
                         {[c.contact_name, c.phone, c.email].filter(Boolean).join(' · ')}
                       </div>
                     )}
                   </td>
                   <td><span className="badge neutral">{c.license_type}</span></td>
-                  <td style={{ fontSize: '.82rem' }}>
+                  <td className="u-font-size-0p82rem">
                     <div>License Exp: {formatDateOnly(c.license_expires_at, '—')}</div>
                     <div>COI Exp: {formatDateOnly(c.insurance_expires_at, '—')} {c.insurance_carrier ? `(${c.insurance_carrier})` : ''}</div>
                     {renderContractorDocs(c, 'contractor-coi')}
@@ -467,7 +458,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                     ) : (
                       <div>
                         <span className="badge disabled">Blocked</span>
-                        <div style={{ fontSize: '.78rem', color: '#b91c1c', marginTop: 3 }}>
+                        <div className="u-font-size-0p78rem u-color-red-700 u-margin-top-3px">
                           {c.compliance_issues.join('; ')}
                         </div>
                       </div>
@@ -545,22 +536,21 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                 </tr>
                 {openPermitsId === c.id && (
                   <tr>
-                    <td colSpan={5} style={{ background: '#f8fafc', padding: '.6rem .85rem' }}>
-                      <strong style={{ fontSize: '.84rem', display: 'block', marginBottom: '.35rem' }}>
+                    <td colSpan={5} className="u-background-slate-50 u-padding-0p6rem-0p85rem">
+                      <strong className="u-font-size-0p84rem u-display-block u-margin-bottom-0p35rem">
                         Linked Permits for {c.business_name}
                       </strong>
                       {!permitsByCid[c.id] ? (
-                        <span className="muted" style={{ fontSize: '.82rem' }}>Loading permits…</span>
+                        <span className="muted u-font-size-0p82rem">Loading permits…</span>
                       ) : permitsByCid[c.id].length === 0 ? (
-                        <span className="muted" style={{ fontSize: '.82rem' }}>No permits linked to this contractor registration yet.</span>
+                        <span className="muted u-font-size-0p82rem">No permits linked to this contractor registration yet.</span>
                       ) : (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.45rem' }}>
+                        <div className="u-display-flex u-flex-wrap-wrap u-gap-0p45rem">
                           {permitsByCid[c.id].map(p => (
                             <a
                               key={p.id}
                               href={`/app/permits-review/${p.id}`}
-                              className="btn sm"
-                              style={{ fontSize: '.8rem' }}
+                              className="btn sm u-font-size-0p8rem"
                             >
                               {p.permit_number} · {p.property_address || p.permit_type_name} ({formatStatusLabel(p.status)})
                             </a>

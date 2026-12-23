@@ -116,15 +116,15 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
 
   return (
     <section ref={keepRef} id="section-my-permits">
-      <div className="between" style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>My Permits</h1>
+      <div className="between u-margin-bottom-1rem">
+        <h1 className="u-margin-0">My Permits</h1>
         <button type="button" className="btn primary" onClick={() => onNavigate('#permits-apply')}>
           + Apply for Permit
         </button>
       </div>
 
       {paymentInfo.instructions && (
-        <div className="card" style={{ background: '#f8fafc' }}>
+        <div className="card u-background-slate-50">
           <div className="between">
             <div>
               <strong>Payment Information:</strong>{' '}
@@ -153,7 +153,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
       ) : (
         <div className="card">
           <h2>My Permits</h2>
-          <div role="region" tabIndex={0} aria-label="My Permits" style={{ overflowX: 'auto' }}>
+          <div role="region" tabIndex={0} aria-label="My Permits" className="u-overflow-x-auto">
           <DataTable aria-label="My Permits">
             <thead>
               <tr>
@@ -185,7 +185,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
                     {(() => {
                       const exp = permitExpiryInfo(p.expires_at);
                       return exp && exp.cls !== 'muted'
-                        ? <div style={{ marginTop: 4 }}><span className={exp.cls}>{exp.label}</span></div>
+                        ? <div className="u-margin-top-4px"><span className={exp.cls}>{exp.label}</span></div>
                         : null;
                     })()}
                   </td>

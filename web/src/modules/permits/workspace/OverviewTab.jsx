@@ -29,9 +29,9 @@ import WatchersPanel from './WatchersPanel.jsx';
 function ApplicantDetails(props) {
   const { permit, isManager, detailsForm, editingDetails, setEditingDetails } = props;
   return (
-    <div style={{ flex: 1, minWidth: '240px' }}>
-      <div className="between" style={{ marginBottom: '.4rem' }}>
-        <h2 style={{ margin: 0, fontSize: '.95rem' }}>
+    <div className="u-flex-1 u-min-width-240px">
+      <div className="between u-margin-bottom-0p4rem">
+        <h2 className="u-margin-0 u-font-size-0p95rem">
           {permit.permit_kind === 'annual_license' ? 'License & Applicant Details' : 'Property & Applicant'}
         </h2>
         {isManager && (
@@ -55,8 +55,8 @@ function ApplicantDetails(props) {
 
 function ReviewStatus(props) {
   return (
-    <div style={{ flex: 1, minWidth: '260px' }}>
-      <h2 style={{ margin: '0 0 .4rem', fontSize: '.95rem' }}>Review &amp; Fee Status</h2>
+    <div className="u-flex-1 u-min-width-260px">
+      <h2 className="u-margin-0-0-0p4rem u-font-size-0p95rem">Review &amp; Fee Status</h2>
       {props.isManager ? (
         <>
           <ReviewForm {...props} />
@@ -74,7 +74,7 @@ export default function OverviewTab(props) {
   const showAi = isManager && aiState.enabled && (aiState.checks?.completeness !== false || aiState.checks?.code_check !== false || aiState.reviews.length > 0);
   return (
     <div className="card">
-      <div className="row" style={{ marginBottom: '.85rem', alignItems: 'flex-start' }}>
+      <div className="row u-margin-bottom-0p85rem u-align-items-flex-start">
         <ApplicantDetails {...props} />
         <ReviewStatus {...props} />
       </div>

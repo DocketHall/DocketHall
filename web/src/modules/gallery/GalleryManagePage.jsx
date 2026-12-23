@@ -332,10 +332,10 @@ export default function GalleryManagePage() {
 
   return (
     <section ref={keepRef} id="section-gallery-manage">
-      <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="between u-margin-bottom-1rem u-flex-wrap-wrap u-gap-0p5rem">
         <div>
-          <h1 style={{ margin: 0 }}>Albums &amp; Photos</h1>
-          <p className="muted" style={{ margin: '.2rem 0 0' }}>
+          <h1 className="u-margin-0">Albums &amp; Photos</h1>
+          <p className="muted u-margin-0p2rem-0-0">
             Organize municipal photos into public albums with accessible alt text, captions, credits, display dates, and slideshows.
           </p>
         </div>
@@ -345,12 +345,12 @@ export default function GalleryManagePage() {
       </div>
 
       <CreatePanel label="+ Add Album" editing={Boolean(editingAlbumId)} savedCount={albums.length}>
-        <div className="card" style={{ marginBottom: '1rem' }}>
-          <h2 ref={albumHeadingRef} tabIndex={-1} style={{ marginTop: 0 }}>{editingAlbumId ? 'Edit Album' : 'Create Photo Album'}</h2>
+        <div className="card u-margin-bottom-1rem">
+          <h2 ref={albumHeadingRef} tabIndex={-1} className="u-margin-top-0">{editingAlbumId ? 'Edit Album' : 'Create Photo Album'}</h2>
           <form onSubmit={saveAlbum}>
             <FormError error={albumError} fields={{ title: 'gal-album-title', sort_order: 'gal-album-sort', description: 'gal-album-desc' }} />
             <div className="row">
-              <div className="field" style={{ flex: 2, minWidth: 220 }}>
+              <div className="field u-flex-2 u-min-width-220px">
                 <label htmlFor="gal-album-title">Album Title (required)</label>
                 <input
                   id="gal-album-title"
@@ -360,7 +360,7 @@ export default function GalleryManagePage() {
                   onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, title: value })); }}
                 />
               </div>
-              <div className="field" style={{ width: 120 }}>
+              <div className="field u-width-120px">
                 <label htmlFor="gal-album-sort">Sort Order</label>
                 <input
                   id="gal-album-sort"
@@ -379,20 +379,20 @@ export default function GalleryManagePage() {
                 onChange={(e) => { const { value } = e.target; setAlbumForm((f) => ({ ...f, description: value })); }}
               />
             </div>
-            <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.75rem' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+            <div className="u-display-flex u-gap-1p25rem u-flex-wrap-wrap u-margin-bottom-0p75rem">
+              <label className="u-display-inline-flex u-align-items-center u-gap-0p35rem">
                 <input
                   type="checkbox"
-                  style={{ width: 'auto' }}
+                  className="u-width-auto"
                   checked={albumForm.is_public}
                   onChange={(e) => { const { checked } = e.target; setAlbumForm((f) => ({ ...f, is_public: checked })); }}
                 />
                 Show on Public Gallery
               </label>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+              <label className="u-display-inline-flex u-align-items-center u-gap-0p35rem">
                 <input
                   type="checkbox"
-                  style={{ width: 'auto' }}
+                  className="u-width-auto"
                   checked={albumForm.allow_likes}
                   onChange={(e) => { const { checked } = e.target; setAlbumForm((f) => ({ ...f, allow_likes: checked })); }}
                 />
@@ -420,8 +420,8 @@ export default function GalleryManagePage() {
         </div>
       </CreatePanel>
 
-      <div className="card" style={{ marginBottom: '1rem' }}>
-        <h2 style={{ marginTop: 0 }}>Albums ({albums.length})</h2>
+      <div className="card u-margin-bottom-1rem">
+        <h2 className="u-margin-top-0">Albums ({albums.length})</h2>
         {loading ? (
           <LoadingSkeleton variant="table" label="Loading albums…" />
         ) : albumsError ? (
@@ -432,34 +432,29 @@ export default function GalleryManagePage() {
         ) : albums.length === 0 ? (
           <EmptyState>No photo albums yet. Create one above to start uploading pictures.</EmptyState>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '.75rem' }}>
+          <div className="u-display-grid u-grid-template-columns-repeat-auto-fill-minmax-260px-1fr u-gap-0p75rem">
             {albums.map((alb) => (
               <div
                 key={alb.id}
-                className="item-card"
-                style={{
-                  borderColor: selectedAlbumId === alb.id ? 'var(--cd-primary)' : undefined,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '.45rem',
-                }}
+                className="item-card u-display-flex u-flex-direction-column u-gap-0p45rem"
+                style={{ borderColor: selectedAlbumId === alb.id ? 'var(--cd-primary)' : undefined }}
               >
                 {alb.cover_image_url && (
                   <img
                     src={alb.cover_image_url}
                     alt={`${alb.title} cover`}
-                    style={{ width: '100%', height: 130, objectFit: 'cover', borderRadius: 6 }}
+                    className="u-width-100pct u-height-130px u-object-fit-cover u-border-radius-6px"
                   />
                 )}
                 <div className="between">
                   <strong>{alb.title}</strong>
                   <span className="badge">{alb.photo_count} photo{alb.photo_count === 1 ? '' : 's'}</span>
                 </div>
-                {alb.description && <div className="muted" style={{ fontSize: '.84rem' }}>{alb.description}</div>}
-                <div style={{ fontSize: '.78rem' }} className="muted">
+                {alb.description && <div className="muted u-font-size-0p84rem">{alb.description}</div>}
+                <div className="muted u-font-size-0p78rem">
                   {alb.is_public ? 'Public' : 'Hidden'} · {alb.allow_likes ? 'Thumbs-up enabled' : 'Likes off'}
                 </div>
-                <div className="actions" style={{ marginTop: 'auto' }}>
+                <div className="actions u-margin-top-auto">
                   <button aria-pressed={selectedAlbumId === alb.id}
                     type="button"
                     className={`category-chip${selectedAlbumId === alb.id ? ' active' : ''}`} aria-pressed={selectedAlbumId === alb.id}
@@ -498,12 +493,12 @@ export default function GalleryManagePage() {
 
       {selectedAlbum && (
         <div className="card">
-          <h2 ref={photosHeadingRef} tabIndex={-1} style={{ marginTop: 0 }}>Photos in &ldquo;{selectedAlbum.title}&rdquo;</h2>
-          <form onSubmit={uploadPhoto} style={{ padding: '.85rem', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0', marginBottom: '1rem' }}>
+          <h2 ref={photosHeadingRef} tabIndex={-1} className="u-margin-top-0">Photos in &ldquo;{selectedAlbum.title}&rdquo;</h2>
+          <form onSubmit={uploadPhoto} style={{ padding: '.85rem', background: 'var(--c-slate-50)', borderRadius: 8, border: '1px solid var(--c-slate-200)', marginBottom: '1rem' }}>
             <FormError error={uploadError} fields={{ title: 'gal-photo-title', alt_text: 'gal-photo-alt', caption: 'gal-photo-caption', credit: 'gal-photo-credit', publish_at: 'gal-photo-start', expires_at: 'gal-photo-stop', file: 'gal-photo-file' }} />
-            <h3 style={{ margin: '0 0 .55rem', fontSize: '1rem' }}>Upload Picture</h3>
+            <h3 className="u-margin-0-0-0p55rem u-font-size-1rem">Upload Picture</h3>
             <div className="row">
-              <div className="field" style={{ flex: 1, minWidth: 220 }}>
+              <div className="field u-flex-1 u-min-width-220px">
                 <label htmlFor="gal-photo-file">Image File (PNG, JPEG, GIF, WebP) *</label>
                 <input aria-required="true"
                   key={photoInputKey}
@@ -513,7 +508,7 @@ export default function GalleryManagePage() {
                   onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
                 />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 200 }}>
+              <div className="field u-flex-1 u-min-width-200px">
                 <label htmlFor="gal-photo-title">Photo Name / Title</label>
                 <input
                   id="gal-photo-title"
@@ -534,7 +529,7 @@ export default function GalleryManagePage() {
               />
             </div>
             <div className="row">
-              <div className="field" style={{ flex: 2, minWidth: 220 }}>
+              <div className="field u-flex-2 u-min-width-220px">
                 <label htmlFor="gal-photo-caption">Caption (optional)</label>
                 <input
                   id="gal-photo-caption"
@@ -543,7 +538,7 @@ export default function GalleryManagePage() {
                   onChange={(e) => { const { value } = e.target; setPhotoForm((f) => ({ ...f, caption: value })); }}
                 />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 160 }}>
+              <div className="field u-flex-1 u-min-width-160px">
                 <label htmlFor="gal-photo-credit">Photographer Credit (optional)</label>
                 <input
                   id="gal-photo-credit"
@@ -554,7 +549,7 @@ export default function GalleryManagePage() {
               </div>
             </div>
             <div className="row">
-              <div className="field" style={{ minWidth: 190 }}>
+              <div className="field u-min-width-190px">
                 <label htmlFor="gal-photo-start">Start Display Date/Time</label>
                 <input
                   id="gal-photo-start"
@@ -563,7 +558,7 @@ export default function GalleryManagePage() {
                   onChange={(e) => { const { value } = e.target; setPhotoForm((f) => ({ ...f, publish_at: value })); }}
                 />
               </div>
-              <div className="field" style={{ minWidth: 170 }}>
+              <div className="field u-min-width-170px">
                 <label htmlFor="gal-photo-stop">Stop Display Date (optional)</label>
                 <input
                   id="gal-photo-stop"
@@ -573,20 +568,20 @@ export default function GalleryManagePage() {
                 />
               </div>
             </div>
-            <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.75rem' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+            <div className="u-display-flex u-gap-1p25rem u-flex-wrap-wrap u-margin-bottom-0p75rem">
+              <label className="u-display-inline-flex u-align-items-center u-gap-0p35rem">
                 <input
                   type="checkbox"
-                  style={{ width: 'auto' }}
+                  className="u-width-auto"
                   checked={photoForm.is_published}
                   onChange={(e) => { const { checked } = e.target; setPhotoForm((f) => ({ ...f, is_published: checked })); }}
                 />
                 Published
               </label>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
+              <label className="u-display-inline-flex u-align-items-center u-gap-0p35rem">
                 <input
                   type="checkbox"
-                  style={{ width: 'auto' }}
+                  className="u-width-auto"
                   checked={photoForm.set_as_cover}
                   onChange={(e) => { const { checked } = e.target; setPhotoForm((f) => ({ ...f, set_as_cover: checked })); }}
                 />
@@ -599,11 +594,11 @@ export default function GalleryManagePage() {
           </form>
 
           {editingPhoto && (
-            <form onSubmit={savePhotoEdit} style={{ padding: '.85rem', background: '#eff6ff', borderRadius: 8, border: '1px solid var(--cd-primary)', marginBottom: '1rem' }}>
+            <form onSubmit={savePhotoEdit} style={{ padding: '.85rem', background: 'var(--c-blue-50)', borderRadius: 8, border: '1px solid var(--cd-primary)', marginBottom: '1rem' }}>
               <FormError error={photoError} fields={{ title: 'edit-photo-title', credit: 'edit-photo-credit', alt_text: 'edit-photo-alt', caption: 'edit-photo-caption', publish_at: 'edit-photo-start', expires_at: 'edit-photo-stop' }} />
-              <h3 ref={photoHeadingRef} tabIndex={-1} style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Edit Photo: {editingPhoto.title}</h3>
+              <h3 ref={photoHeadingRef} tabIndex={-1} className="u-margin-0-0-0p5rem u-font-size-1rem">Edit Photo: {editingPhoto.title}</h3>
               <div className="row">
-                <div className="field" style={{ flex: 1 }}>
+                <div className="field u-flex-1">
                   <label htmlFor="edit-photo-title">Photo Name</label>
                   <input
                     id="edit-photo-title"
@@ -611,7 +606,7 @@ export default function GalleryManagePage() {
                     onChange={(e) => { const { value } = e.target; setEditingPhoto((p) => ({ ...p, title: value })); }}
                   />
                 </div>
-                <div className="field" style={{ flex: 1 }}>
+                <div className="field u-flex-1">
                   <label htmlFor="edit-photo-credit">Credit</label>
                   <input
                     id="edit-photo-credit"
@@ -630,7 +625,7 @@ export default function GalleryManagePage() {
                 />
               </div>
               <div className="row">
-                <div className="field" style={{ flex: 2 }}>
+                <div className="field u-flex-2">
                   <label htmlFor="edit-photo-caption">Caption</label>
                   <input
                     id="edit-photo-caption"
@@ -657,10 +652,10 @@ export default function GalleryManagePage() {
                   />
                 </div>
               </div>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', marginBottom: '.75rem' }}>
+              <label className="u-display-inline-flex u-align-items-center u-gap-0p35rem u-margin-bottom-0p75rem">
                 <input
                   type="checkbox"
-                  style={{ width: 'auto' }}
+                  className="u-width-auto"
                   checked={editingPhoto.is_published}
                   onChange={(e) => { const { checked } = e.target; setEditingPhoto((p) => ({ ...p, is_published: checked })); }}
                 />
@@ -681,28 +676,28 @@ export default function GalleryManagePage() {
           ) : photos.length === 0 ? (
             <EmptyState>No photos in this album yet.</EmptyState>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: '.75rem' }}>
+            <div className="u-display-grid u-grid-template-columns-repeat-auto-fill-minmax-230px-1fr u-gap-0p75rem">
               {photosPg.pageItems.map((p) => {
                 const isCover = selectedAlbum.cover_photo_id === p.id;
                 return (
-                  <div key={p.id} className="item-card" style={{ display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
+                  <div key={p.id} className="item-card u-display-flex u-flex-direction-column u-gap-0p35rem">
                     <img
                       src={p.image_url}
                       alt={p.alt_text}
-                      style={{ width: '100%', height: 150, objectFit: 'cover', borderRadius: 6 }}
+                      className="u-width-100pct u-height-150px u-object-fit-cover u-border-radius-6px"
                     />
                     <div className="between">
-                      <strong style={{ fontSize: '.92rem' }}>{p.title}</strong>
+                      <strong className="u-font-size-0p92rem">{p.title}</strong>
                       {isCover && <span className="badge">Cover</span>}
                     </div>
-                    <div className="muted" style={{ fontSize: '.78rem' }}>Alt: {p.alt_text}</div>
-                    {p.caption && <div style={{ fontSize: '.82rem' }}>{p.caption}</div>}
-                    {p.credit && <div className="muted" style={{ fontSize: '.76rem' }}>Credit: {p.credit}</div>}
-                    <div className="muted" style={{ fontSize: '.75rem' }}>
+                    <div className="muted u-font-size-0p78rem">Alt: {p.alt_text}</div>
+                    {p.caption && <div className="u-font-size-0p82rem">{p.caption}</div>}
+                    {p.credit && <div className="muted u-font-size-0p76rem">Credit: {p.credit}</div>}
+                    <div className="muted u-font-size-0p75rem">
                       👍 {p.likes_count || 0} · {photoStatus(p)}
                       {p.expires_at ? ` · Stops ${formatDate(p.expires_at)}` : ''}
                     </div>
-                    <div className="actions" style={{ marginTop: 'auto', flexWrap: 'wrap' }}>
+                    <div className="actions u-margin-top-auto u-flex-wrap-wrap">
                       {!isCover && (
                         <button type="button" className="btn sm" aria-label={`Set Cover: ${p.title || 'photo'}`} onClick={() => setAlbumCover(p.id)}>
                           Set Cover

@@ -64,8 +64,8 @@ export default function FinalizedAgendasPage({ onNavigate }) {
 
   return (
     <section id="section-finalized-agendas">
-      <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-        <h1 style={{ margin: 0 }}>Finalized Agendas</h1>
+      <div className="between u-margin-bottom-0p75rem u-flex-wrap-wrap u-gap-0p5rem">
+        <h1 className="u-margin-0">Finalized Agendas</h1>
         {onNavigate && (
           <button type="button" className="btn sm primary" onClick={() => onNavigate('#council')}>
             Propose Agenda Item &rarr;
@@ -74,8 +74,8 @@ export default function FinalizedAgendasPage({ onNavigate }) {
       </div>
 
       <div className="card">
-        <div className="row" style={{ marginBottom: '.85rem', alignItems: 'flex-end' }}>
-          <div className="field" style={{ flex: 1, minWidth: 180 }}>
+        <div className="row u-margin-bottom-0p85rem u-align-items-flex-end">
+          <div className="field u-flex-1 u-min-width-180px">
             <label htmlFor="finalized-search">Search</label>
             <input
               id="finalized-search"
@@ -86,7 +86,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
             />
           </div>
           {bodies.length > 1 && (
-            <div className="field" style={{ minWidth: 170 }}>
+            <div className="field u-min-width-170px">
               <label htmlFor="finalized-body">Governing Body</label>
               <select id="finalized-body" value={bodyFilter} onChange={(e) => setBodyFilter(e.target.value)}>
                 <option value="">All Bodies</option>
@@ -95,7 +95,7 @@ export default function FinalizedAgendasPage({ onNavigate }) {
             </div>
           )}
         </div>
-        <div role="region" tabIndex={0} aria-label="Finalized Agendas" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="Finalized Agendas" className="u-overflow-x-auto">
         <DataTable aria-label="Finalized Agendas">
           <thead>
             <tr><th scope="col">Meeting</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Packet &amp; Minutes</th></tr>

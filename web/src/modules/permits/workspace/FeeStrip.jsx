@@ -21,7 +21,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import { buildPermitPaymentUrl } from '../../../core/paymentUrl.js';
 
 const fmtUsd = (c) => `$${(c / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const DUE = { padding: '.4rem .7rem', border: '1px solid #f59e0b', borderRadius: 6, background: '#fffbeb', fontSize: '.84rem' };
+const DUE = { padding: '.4rem .7rem', border: '1px solid var(--c-amber-500)', borderRadius: 6, background: 'var(--c-amber-50)', fontSize: '.84rem' };
 
 /** The balance, as whatever paying it takes: checkout, the city's payment site, or the fees tab. */
 function BalanceDue({ permit, balance, paymentsEnabled, externalPayUrl, busy, startPermitCheckout, setTab }) {
@@ -34,8 +34,8 @@ function BalanceDue({ permit, balance, paymentsEnabled, externalPayUrl, busy, st
         style={{ margin: 0, width: 'auto', ...DUE, cursor: 'pointer' }}
       >
         <span className="muted">Balance Due: </span>
-        <strong style={{ color: '#92400e' }}>{fmtUsd(balance)}</strong>
-        <span style={{ marginLeft: '.4rem', color: '#b45309', fontWeight: 600 }}>
+        <strong className="u-color-amber-800">{fmtUsd(balance)}</strong>
+        <span className="u-margin-left-0p4rem u-color-amber-700 u-font-weight-600">
           {busy ? 'Redirecting…' : '· Pay Now →'}
         </span>
       </BusyButton>
@@ -50,8 +50,8 @@ function BalanceDue({ permit, balance, paymentsEnabled, externalPayUrl, busy, st
         style={{ ...DUE, textDecoration: 'none', display: 'inline-block' }}
       >
           <span className="muted">Balance Due: </span>
-          <strong style={{ color: '#92400e' }}>{fmtUsd(balance)}</strong>
-          <span style={{ marginLeft: '.4rem', color: '#b45309', fontWeight: 600 }}>· Pay Online →</span>
+          <strong className="u-color-amber-800">{fmtUsd(balance)}</strong>
+          <span className="u-margin-left-0p4rem u-color-amber-700 u-font-weight-600">· Pay Online →</span>
         <span className="sr-only"> (opens in new tab)</span></a>
     );
   }
@@ -63,15 +63,15 @@ function BalanceDue({ permit, balance, paymentsEnabled, externalPayUrl, busy, st
         style={{ margin: 0, width: 'auto', ...DUE, cursor: 'pointer' }}
       >
         <span className="muted">Balance Due: </span>
-        <strong style={{ color: '#92400e' }}>{fmtUsd(balance)}</strong>
-        <span style={{ marginLeft: '.4rem', color: '#b45309', fontWeight: 600 }}>· View Fees →</span>
+        <strong className="u-color-amber-800">{fmtUsd(balance)}</strong>
+        <span className="u-margin-left-0p4rem u-color-amber-700 u-font-weight-600">· View Fees →</span>
       </button>
     );
   }
   return (
-    <div style={{ padding: '.4rem .7rem', border: '1px solid #86efac', borderRadius: 6, background: '#f0fdf4', fontSize: '.84rem' }}>
+    <div className="u-padding-0p4rem-0p7rem u-border-1px-solid-green-300 u-border-radius-6px u-background-green-50 u-font-size-0p84rem">
       <span className="muted">Balance Due: </span>
-      <strong style={{ color: '#166534' }}>{fmtUsd(balance)}</strong>
+      <strong className="u-color-green-800">{fmtUsd(balance)}</strong>
     </div>
   );
 }
@@ -82,19 +82,19 @@ export default function FeeStrip({ permit, ...pay }) {
   const paid = Number(fs.payments_cents || 0) + Number(fs.waivers_cents || 0);
   const balance = Number(fs.balance_due_cents || 0);
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem', marginBottom: '.75rem' }}>
-      <div style={{ padding: '.4rem .7rem', border: '1px solid #e2e8f0', borderRadius: 6, background: '#f8fafc', fontSize: '.84rem' }}>
+    <div className="u-display-flex u-flex-wrap-wrap u-gap-0p5rem u-margin-bottom-0p75rem">
+      <div className="u-padding-0p4rem-0p7rem u-border-1px-solid-slate-200 u-border-radius-6px u-background-slate-50 u-font-size-0p84rem">
         <span className="muted">Total Assessed: </span>
         <strong>{assessed > 0 ? fmtUsd(assessed) : (permit.fee_amount || '$0.00')}</strong>
       </div>
-      <div style={{ padding: '.4rem .7rem', border: '1px solid #e2e8f0', borderRadius: 6, background: '#f8fafc', fontSize: '.84rem' }}>
+      <div className="u-padding-0p4rem-0p7rem u-border-1px-solid-slate-200 u-border-radius-6px u-background-slate-50 u-font-size-0p84rem">
         <span className="muted">Total Paid: </span>
         <strong>{fmtUsd(paid)}</strong>
       </div>
       {Number(fs.escrow_due_cents || 0) > 0 && (
-        <div style={{ padding: '.4rem .7rem', border: '1px solid #f59e0b', borderRadius: 6, background: '#fffbeb', fontSize: '.84rem' }}>
+        <div className="u-padding-0p4rem-0p7rem u-border-1px-solid-amber-500 u-border-radius-6px u-background-amber-50 u-font-size-0p84rem">
           <span className="muted">Refundable Escrow Due: </span>
-          <strong style={{ color: '#92400e' }}>{fmtUsd(fs.escrow_due_cents)}</strong>
+          <strong className="u-color-amber-800">{fmtUsd(fs.escrow_due_cents)}</strong>
         </div>
       )}
       <BalanceDue permit={permit} balance={balance} {...pay} />

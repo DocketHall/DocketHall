@@ -40,9 +40,9 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
   const filtered = filteredParcels;
   const showTable = showSavedList || Boolean(parcelFilter.trim());
   return (
-    <div style={{ marginTop: '.75rem', borderTop: '1px solid #e2e8f0', paddingTop: '.65rem' }}>
-      <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
+    <div className="u-margin-top-0p75rem u-border-top-1px-solid-slate-200 u-padding-top-0p65rem">
+      <div className="between u-gap-0p5rem u-flex-wrap-wrap">
+        <div className="u-display-flex u-align-items-center u-gap-0p5rem u-flex-wrap-wrap">
           <button
             type="button"
             className="btn sm"
@@ -57,20 +57,20 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
             placeholder="Quick filter by address, PIN, or owner…"
             value={parcelFilter}
             onChange={(e) => setParcelFilter(e.target.value)}
-            style={{ fontSize: '.82rem', padding: '.28rem .55rem', minWidth: 'min(285px, 100%)', width: 'min(285px, 100%)' }}
+            className="u-font-size-0p82rem u-padding-0p28rem-0p55rem u-min-width-min-285px-100pct u-width-min-285px-100pct"
           />
         </div>
         {showTable && (
-          <span className="muted" style={{ fontSize: '.8rem' }}>
+          <span className="muted u-font-size-0p8rem">
             {filtered.length} matching
           </span>
         )}
       </div>
       {showTable && (
         <>
-          <div style={{ marginTop: '.55rem', maxHeight: 280, overflow: 'auto', border: '1px solid #e2e8f0', borderRadius: 6 }}>
+          <div className="u-margin-top-0p55rem u-max-height-280px u-overflow-auto u-border-1px-solid-slate-200 u-border-radius-6px">
             {filtered.length === 0 ? (
-              <div className="muted" style={{ padding: '.6rem .75rem', fontSize: '.85rem' }}>
+              <div className="muted u-padding-0p6rem-0p75rem u-font-size-0p85rem">
                 No saved parcels match &ldquo;{q}&rdquo;.
               </div>
             ) : (

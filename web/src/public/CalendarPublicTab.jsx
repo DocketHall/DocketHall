@@ -174,21 +174,21 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div className="u-display-flex u-flex-direction-column u-gap-1rem">
       {payMsg.text && (
-        <div className={payMsg.isError ? 'error-msg' : 'ok-msg'} role={payMsg.isError ? 'alert' : 'status'} style={{ margin: 0 }}>
+        <div className={[payMsg.isError ? 'error-msg' : 'ok-msg', 'u-margin-0'].filter(Boolean).join(' ')} role={payMsg.isError ? 'alert' : 'status'}>
           {payMsg.text}
         </div>
       )}
       {!single && (
       <div className="card">
-        <div className="between" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '.75rem' }}>
-          <p className="muted" style={{ margin: 0 }}>
+        <div className="between u-margin-bottom-1rem u-flex-wrap-wrap u-gap-0p75rem">
+          <p className="muted u-margin-0">
             Public meetings, community events, and facility availability.
           </p>
           <div className="actions">
             <button type="button" className="btn sm" aria-label="Previous month" onClick={() => shiftMonth(-1)}>&larr; Previous</button>
-            <strong style={{ minWidth: 140, textAlign: 'center' }}>{monthLabel}</strong>
+            <strong className="u-min-width-140px u-text-align-center">{monthLabel}</strong>
             <button type="button" className="btn sm" aria-label="Next month" onClick={() => shiftMonth(1)}>Next &rarr;</button>
           </div>
         </div>
@@ -196,18 +196,18 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
         {loading ? (
           <LoadingSkeleton variant="table" label="Loading calendar…" />
         ) : loadError ? (
-          <div role="alert" className="error-msg" style={{ margin: 0 }}>
+          <div role="alert" className="error-msg u-margin-0">
             The calendar could not be loaded: {loadError}{' '}
             <button type="button" className="btn sm" onClick={loadMonth}>Try Again</button>
           </div>
         ) : (
           <>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.65rem', marginBottom: '.65rem', fontSize: '.78rem', color: '#334155' }} aria-label="Calendar legend">
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', fontWeight: 600 }}>Mtg: Meeting</span>
+          <div className="u-display-flex u-flex-wrap-wrap u-gap-0p65rem u-margin-bottom-0p65rem u-font-size-0p78rem u-color-slate-700" aria-label="Calendar legend">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: 'var(--c-blue-50)', color: 'var(--c-blue-700)', border: '1px solid var(--c-blue-200)', fontWeight: 600 }}>Mtg: Meeting</span>
             {features.reservations !== false && (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca', fontWeight: 600 }}>Booked: Reservation</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: 'var(--c-red-50)', color: 'var(--c-red-800)', border: '1px solid var(--c-red-200)', fontWeight: 600 }}>Booked: Reservation</span>
             )}
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', fontWeight: 600 }}>Event: City Event</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem', padding: '2px 7px', borderRadius: 4, background: 'var(--c-emerald-50)', color: 'var(--c-emerald-800)', border: '1px solid var(--c-emerald-200)', fontWeight: 600 }}>Event: City Event</span>
           </div>
           <div role="region" aria-label="Calendar month" tabIndex={0}>
           <table className="cal-grid">
@@ -260,14 +260,14 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
           </table>
           </div>
           {evDate && evDate.startsWith(month) && (
-            <section aria-labelledby="cal-day-heading" style={{ marginTop: '.85rem' }}>
-              <h3 id="cal-day-heading" style={{ margin: '0 0 .35rem', fontSize: '1rem' }}>
+            <section aria-labelledby="cal-day-heading" className="u-margin-top-0p85rem">
+              <h3 id="cal-day-heading" className="u-margin-0-0-0p35rem u-font-size-1rem">
                 {new Date(`${evDate}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
               </h3>
               {(itemsByDay[evDate] || []).length === 0 ? (
-                <p className="muted" style={{ margin: 0 }}>Nothing is scheduled on this day.</p>
+                <p className="muted u-margin-0">Nothing is scheduled on this day.</p>
               ) : (
-                <ul style={{ margin: 0, paddingLeft: '1.2rem' }}>
+                <ul className="u-margin-0 u-padding-left-1p2rem">
                   {itemsByDay[evDate].map((it) => (
                     <li key={it.uid}>
                       <strong>{kindLabel(it)}:</strong> {it.title}
@@ -283,17 +283,17 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
         )}
 
         {(data.items || []).filter((it) => it.kind === 'meeting' || it.kind === 'event').length > 0 && (
-          <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
-            <h2 style={{ fontSize: '1rem', margin: '0 0 .45rem' }}>
+          <div className="u-margin-top-1rem u-padding-top-0p85rem u-border-top-1px-solid-slate-200">
+            <h2 className="u-font-size-1rem u-margin-0-0-0p45rem">
               Meetings &amp; City Events This Month
             </h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
+            <div className="u-display-flex u-flex-direction-column u-gap-0p35rem">
               {(data.items || [])
                 .filter((it) => it.kind === 'meeting' || it.kind === 'event')
                 .map((it) => {
                   const rawId = String(it.uid || '').split('-')[1];
                   return (
-                    <div key={it.uid} className="between" style={{ fontSize: '.86rem', padding: '.3rem .5rem', background: '#f8fafc', borderRadius: 6, gap: '.5rem' }}>
+                    <div key={it.uid} className="between u-font-size-0p86rem u-padding-0p3rem-0p5rem u-background-slate-50 u-border-radius-6px u-gap-0p5rem">
                       <div>
                         <strong>{formatDateOnly(it.event_date)}</strong>
                         {it.start_time ? ` · ${formatTime12h(it.start_time)}` : ''} — {it.title}
@@ -318,7 +318,7 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
 
       {mode === 'calendar' && onBrowseRentals && (
         <div className="card">
-          <h2 style={{ marginTop: 0 }}>Reservations &amp; Rentals</h2>
+          <h2 className="u-margin-top-0">Reservations &amp; Rentals</h2>
           <p className="muted">See what the city rents and book it online.</p>
           <a className="btn primary" href="/reserve" onClick={(e) => { e.preventDefault(); onBrowseRentals(); }}>
             Browse reservations &amp; rentals
@@ -337,10 +337,10 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
         <div className="card">
           {single && !selectedFac ? null : (
           <>
-          <h2 style={{ marginTop: 0 }}>{single ? 'Request this facility' : 'Reserve a City Facility'}</h2>
+          <h2 className="u-margin-top-0">{single ? 'Request this facility' : 'Reserve a City Facility'}</h2>
           {!single && (
           <>
-          <div className="table-scroll" role="region" tabIndex={0} aria-label="Facility rental comparison" style={{ marginBottom: '1rem' }}>
+          <div className="table-scroll u-margin-bottom-1rem" role="region" tabIndex={0} aria-label="Facility rental comparison">
             <table aria-label="Facility rental comparison">
               <thead>
                 <tr>
@@ -353,7 +353,7 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
               <tbody>
                 {data.facilities.map((f) => (
                   <tr key={`cmp-${f.id}`}>
-                    <td><strong>{f.name}</strong>{f.capacity ? <div className="muted" style={{ fontSize: '.78rem' }}>Capacity: {f.capacity}</div> : null}</td>
+                    <td><strong>{f.name}</strong>{f.capacity ? <div className="muted u-font-size-0p78rem">Capacity: {f.capacity}</div> : null}</td>
                     <td>{f.daily_fee || 'Free'}</td>
                     <td>{f.hourly_fee ? `${f.hourly_fee}/hr` : 'Full day only'}</td>
                     <td>
@@ -372,14 +372,14 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
               </tbody>
             </table>
           </div>
-          <p className="muted" style={{ marginTop: 0 }}>
+          <p className="muted u-margin-top-0">
             Click a date on the calendar above or choose a date below to request a reservation.
           </p>
           </>
           )}
-          <form onSubmit={handleReserve} style={{ display: 'grid', gap: '.75rem' }}>
+          <form onSubmit={handleReserve} className="u-display-grid u-gap-0p75rem">
             <div className="row">
-              <div className="field" style={{ flex: 2, minWidth: 'min(100%, 220px)' }}>
+              <div className="field u-flex-2 u-min-width-min-100pct-220px">
                 <label htmlFor="res-facility">Facility *</label>
                 <select aria-required="true" id="res-facility" value={facId} onChange={(e) => setFacId(e.target.value)}>
                   {data.facilities.map((f) => (
@@ -389,12 +389,12 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
                   ))}
                 </select>
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 'min(100%, 160px)' }}>
+              <div className="field u-flex-1 u-min-width-min-100pct-160px">
                 <label htmlFor="res-date">Event Date *</label>
                 <input id="res-date" type="date" required aria-invalid={dateBooked || undefined} aria-describedby={dateBooked ? 'res-date-booked-err' : undefined} value={evDate} onChange={(e) => setEvDate(e.target.value)} />
               </div>
               {hasHourly && (
-                <div className="field" style={{ flex: 1, minWidth: 'min(100%, 220px)' }}>
+                <div className="field u-flex-1 u-min-width-min-100pct-220px">
                   <label htmlFor="res-mode">Rental Type</label>
                   <select id="res-mode" value={effectiveMode} onChange={(e) => setRentalMode(e.target.value)}>
                     <option value="full_day">Full Day / 24hrs ({selectedFac.daily_fee})</option>
@@ -405,18 +405,18 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
             </div>
             {effectiveMode === 'hourly' && (
               <div className="row">
-                <div className="field" style={{ minWidth: 'min(100%, 150px)' }}>
+                <div className="field u-min-width-min-100pct-150px">
                   <label htmlFor="res-start">Start Time *</label>
                   <input id="res-start" type="time" required value={startTime} onChange={(e) => setStartTime(e.target.value)} />
                 </div>
-                <div className="field" style={{ minWidth: 'min(100%, 150px)' }}>
+                <div className="field u-min-width-min-100pct-150px">
                   <label htmlFor="res-end">End Time *</label>
                   <input id="res-end" type="time" required value={endTime} onChange={(e) => setEndTime(e.target.value)} />
                 </div>
               </div>
             )}
             {selectedFac && (selectedFac.description || selectedFac.rules || selectedFac.capacity || selectedFac.hourly_fee || selectedFac.deposit_amount) && (
-              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.6rem .75rem', fontSize: '.86rem' }}>
+              <div className="u-background-slate-50 u-border-1px-solid-slate-200 u-border-radius-6px u-padding-0p6rem-0p75rem u-font-size-0p86rem">
                 <div>
                   <strong>{selectedFac.name}</strong> — {selectedFac.daily_fee}/24hrs
                   {selectedFac.hourly_fee ? ` or ${selectedFac.hourly_fee}/hr` : ''}
@@ -424,7 +424,7 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
                   {selectedFac.capacity ? ` · Capacity: ${selectedFac.capacity}` : ''}
                 </div>
                 {!single && selectedFac.description && <div className="muted">{selectedFac.description}</div>}
-                {selectedFac.rules && <div className="muted" style={{ marginTop: 2 }}>Rules: {selectedFac.rules}</div>}
+                {selectedFac.rules && <div className="muted u-margin-top-2px">Rules: {selectedFac.rules}</div>}
               </div>
             )}
             {dateBooked && (
@@ -433,25 +433,25 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
               </div>
             )}
             <div className="row">
-              <div className="field" style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
+              <div className="field u-flex-1 u-min-width-min-100pct-180px">
                 <label htmlFor="res-name">Your Name *</label>
                 <input id="res-name" autoComplete="name" required value={reqName} onChange={(e) => setReqName(e.target.value)} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 'min(100%, 180px)' }}>
+              <div className="field u-flex-1 u-min-width-min-100pct-180px">
                 <label htmlFor="res-email">Email</label>
                 <input id="res-email" type="email" autoComplete="email" value={reqEmail} onChange={(e) => setReqEmail(e.target.value)} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 'min(100%, 160px)' }}>
+              <div className="field u-flex-1 u-min-width-min-100pct-160px">
                 <label htmlFor="res-phone">Phone</label>
                 <input id="res-phone" type="tel" autoComplete="tel" value={reqPhone} onChange={(e) => setReqPhone(e.target.value)} />
               </div>
             </div>
             <div className="row">
-              <div className="field" style={{ flex: 1, minWidth: 'min(100%, 200px)' }}>
+              <div className="field u-flex-1 u-min-width-min-100pct-200px">
                 <label htmlFor="res-title">Event Type / Title (optional)</label>
                 <input id="res-title" placeholder="e.g. Family Reunion, Birthday Party" value={evTitle} onChange={(e) => setEvTitle(e.target.value)} />
               </div>
-              <div className="field" style={{ flex: 1, minWidth: 'min(100%, 220px)' }}>
+              <div className="field u-flex-1 u-min-width-min-100pct-220px">
                 <label htmlFor="res-notes">Notes (optional)</label>
                 <input id="res-notes" value={reqNotes} onChange={(e) => setReqNotes(e.target.value)} />
               </div>
@@ -480,11 +480,10 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
           </>
           )}
 
-          <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0', maxWidth: 680 }}>
-            <h3 style={{ fontSize: '.92rem', margin: '0 0 .4rem' }}>Check Existing Reservation Status</h3>
+          <div className="u-margin-top-1rem u-padding-top-0p85rem u-border-top-1px-solid-slate-200 u-max-width-680px">
+            <h3 className="u-font-size-0p92rem u-margin-0-0-0p4rem">Check Existing Reservation Status</h3>
             <form
-              className="row"
-              style={{ gap: '.5rem' }}
+              className="row u-gap-0p5rem"
               onSubmit={async (e) => {
                 e.preventDefault();
                 setResLookupErr('');
@@ -511,20 +510,20 @@ export default function CalendarPublicTab({ me = null, features = {}, mode = 'al
                 placeholder="Enter Reservation # (e.g. RES-2026-0001)"
                 value={resLookupNum}
                 onChange={(e) => setResLookupNum(e.target.value)}
-                style={{ flex: 1 }}
+                className="u-flex-1"
               />
               <BusyButton type="submit" className="btn sm" busy={resLookupBusy}>{resLookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
             </form>
-            {resLookupErr && <div id="res-lookup-err" className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{resLookupErr}</div>}
+            {resLookupErr && <div id="res-lookup-err" className="error-msg u-margin-top-0p4rem" role="alert">{resLookupErr}</div>}
             {resLookupRes && (
-              <div role="status" aria-live="polite" style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid #cbd5e1', borderRadius: 6, background: '#f8fafc', fontSize: '.88rem' }}>
+              <div role="status" aria-live="polite" className="u-margin-top-0p5rem u-padding-0p6rem u-border-1px-solid-slate-300 u-border-radius-6px u-background-slate-50 u-font-size-0p88rem">
                 <strong>{resLookupRes.reservation_number}</strong> — {resLookupRes.facility_name} on {formatDateOnly(resLookupRes.event_date)}{' '}
                 <StatusBadge status={resLookupRes.status} />{' '}
                 <span className="badge">{resLookupRes.payment_status} ({resLookupRes.fee_amount || '$0'})</span>
-                {resLookupRes.staff_notes && <div className="muted" style={{ marginTop: '.25rem' }}>Staff note: {resLookupRes.staff_notes}</div>}
+                {resLookupRes.staff_notes && <div className="muted u-margin-top-0p25rem">Staff note: {resLookupRes.staff_notes}</div>}
                 {paymentsEnabled && resLookupRes.id && resLookupRes.status === 'approved'
                   && resLookupRes.payment_status === 'unpaid' && hasPayableFee(resLookupRes.fee_amount) && (
-                  <div style={{ marginTop: '.5rem' }}>
+                  <div className="u-margin-top-0p5rem">
                     <BusyButton
                       className="btn sm primary"
                       busy={busy}

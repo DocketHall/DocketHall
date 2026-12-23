@@ -47,7 +47,7 @@ function SourceLinks({ parentId, companionIds }) {
 
 function SectionActions({ section: activeSection, copiedKey, copySectionLink, companionIds }) {
   return (
-    <div className="actions code-lib-no-print" style={{ flexWrap: 'wrap', minWidth: 0 }}>
+    <div className="actions code-lib-no-print u-flex-wrap-wrap u-min-width-0">
       <button
         type="button"
         className="btn sm"
@@ -96,9 +96,9 @@ export default function SectionHeader({
   companionIds,
 }) {
   return (
-    <div className="between" style={{ alignItems: 'flex-start', borderBottom: '2px solid #cbd5e1', paddingBottom: '.75rem', marginBottom: '.85rem', gap: 10, flexWrap: 'wrap' }}>
+    <div className="between u-align-items-flex-start u-border-bottom-2px-solid-slate-300 u-padding-bottom-0p75rem u-margin-bottom-0p85rem u-gap-10px u-flex-wrap-wrap">
       <div>
-        <div className="muted" style={{ fontSize: '.84rem' }}>
+        <div className="muted u-font-size-0p84rem">
           {activeSection.chapter_prefix} — {activeSection.chapter_title}
           {activeSection.article ? ` · ${activeSection.article}` : ''}
         </div>

@@ -26,15 +26,7 @@ function ConvertedText({ pages }) {
       role="region"
       aria-label="Converted text"
       tabIndex={0}
-      style={{
-        maxHeight: '55vh',
-        overflowY: 'auto',
-        padding: '.85rem',
-        border: '1px solid var(--border, #e2e8f0)',
-        borderRadius: '8px',
-        background: '#fff',
-        lineHeight: 1.55,
-      }}
+      className="u-max-height-55vh u-overflow-y-auto u-padding-0p85rem u-border-1px-solid-var-border-e2e8f0 u-border-radius-8px u-background-white u-line-height-1p55"
     >
       <article className="accessible-pdf-doc">
         {(pages || []).map((pg) => (
@@ -42,7 +34,7 @@ function ConvertedText({ pages }) {
             <h3>Page {pg.page}</h3>
             {pg.paragraphs && pg.paragraphs.length > 0 ? (
               pg.paragraphs.map((para, idx) => (
-                <p key={idx} style={{ whiteSpace: 'pre-line' }}>{para}</p>
+                <p key={idx} className="u-white-space-pre-line">{para}</p>
               ))
             ) : (
               <p><em>No extractable text on this page.</em></p>
@@ -59,14 +51,14 @@ export default function PreviewPanes({ htmlPreview, splitView, sourceUrl, upload
   const beside = splitView && (sourceUrl || uploadBlobUrl);
   const framed = htmlPreview.saved || htmlPreview.from_tags || htmlPreview.editing;
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: beside ? 'repeat(auto-fit, minmax(260px, 1fr))' : 'minmax(0, 1fr)', gap: '.75rem', marginTop: '.6rem' }}>
+    <div className="u-display-grid u-gap-0p75rem u-margin-top-0p6rem" style={{ gridTemplateColumns: beside ? 'repeat(auto-fit, minmax(260px, 1fr))' : 'minmax(0, 1fr)' }}>
       {beside && <iframe title="Original source PDF" src={sourceUrl || uploadBlobUrl} style={FRAME} />}
       {framed ? (
         <iframe
           title={htmlPreview.saved ? 'Saved accessible version' : 'Preview of the unsaved version'}
           sandbox=""
           srcDoc={htmlPreview.html}
-          style={{ ...FRAME, background: '#fff' }}
+          style={{ ...FRAME, background: 'var(--c-white)' }}
         />
       ) : <ConvertedText pages={htmlPreview.pages} />}
     </div>

@@ -27,11 +27,11 @@ function editValues(parcel) {
 
 export default function ProfileHeader({ profile, headingRef, onEdit }) {
   return (
-    <div className="card" style={{ overflow: 'visible' }}>
-      <div className="between" style={{ flexWrap: 'wrap', gap: '.5rem' }}>
+    <div className="card u-overflow-visible">
+      <div className="between u-flex-wrap-wrap u-gap-0p5rem">
         <div>
-          <h2 ref={headingRef} tabIndex={-1} style={{ margin: 0 }}>{profile.parcel.address || `Parcel ${profile.parcel.parcel_id}`}</h2>
-          <div className="muted" style={{ fontSize: '.88rem', marginTop: 4 }}>
+          <h2 ref={headingRef} tabIndex={-1} className="u-margin-0">{profile.parcel.address || `Parcel ${profile.parcel.parcel_id}`}</h2>
+          <div className="muted u-font-size-0p88rem u-margin-top-4px">
             Parcel ID: <strong>{profile.parcel.parcel_id || '—'}</strong>
             {profile.parcel.owner_name && <> · Owner: <strong>{profile.parcel.owner_name}</strong></>}
             {profile.parcel.zoning_district && <> · Zoning: <strong>{profile.parcel.zoning_district}</strong></>}
@@ -40,7 +40,7 @@ export default function ProfileHeader({ profile, headingRef, onEdit }) {
             )}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="u-display-flex u-gap-0p4rem u-flex-wrap-wrap u-align-items-center">
           <button
             type="button"
             className="btn sm"

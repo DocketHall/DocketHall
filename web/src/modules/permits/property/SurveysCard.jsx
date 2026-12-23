@@ -25,9 +25,9 @@ import SurveyForm from './SurveyForm.jsx';
 export default function SurveysCard({ profile, survey }) {
   const { showSurveyForm, setShowSurveyForm } = survey;
   return (
-    <div className="card" style={{ overflow: 'visible' }}>
-      <div className="between" style={{ marginBottom: '.6rem', flexWrap: 'wrap', gap: '.5rem' }}>
-        <h2 style={{ margin: 0 }}>Surveys on File ({(profile.surveys || []).length})</h2>
+    <div className="card u-overflow-visible">
+      <div className="between u-margin-bottom-0p6rem u-flex-wrap-wrap u-gap-0p5rem">
+        <h2 className="u-margin-0">Surveys on File ({(profile.surveys || []).length})</h2>
         {profile.parcel?.id && (
           <button
             type="button"
@@ -43,7 +43,7 @@ export default function SurveysCard({ profile, survey }) {
       {!(profile.surveys || []).length ? (
         <EmptyState>No surveys on file for this property yet.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="Surveys on file" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="Surveys on file" className="u-overflow-x-auto">
         <DataTable aria-label="Surveys on file">
           <thead>
             <tr><th scope="col">Survey Date</th><th scope="col">Type</th><th scope="col">Surveyor</th><th scope="col">Source Permit #</th><th scope="col">Download</th></tr>

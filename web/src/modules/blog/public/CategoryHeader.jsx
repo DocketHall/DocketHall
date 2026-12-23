@@ -24,9 +24,9 @@ export function hasCategoryHeader(c, canEdit) {
 
 export default function CategoryHeader({ activeCategoryObj, canEdit, onEdit }) {
   return (
-    <div className="card" style={{ marginBottom: 0, borderLeft: '4px solid var(--cd-primary)' }}>
-      <div className="between" style={{ marginBottom: '.45rem' }}>
-        <h2 style={{ margin: 0, fontSize: '1.12rem' }}>{activeCategoryObj.name}</h2>
+    <div className="card u-margin-bottom-0 u-border-left-4px-solid-primary">
+      <div className="between u-margin-bottom-0p45rem">
+        <h2 className="u-margin-0 u-font-size-1p12rem">{activeCategoryObj.name}</h2>
         {canEdit && (
           <button
             type="button"
@@ -41,11 +41,11 @@ export default function CategoryHeader({ activeCategoryObj, canEdit, onEdit }) {
         <img
           src={`${activeCategoryObj.image_url}?v=${activeCategoryObj.updated_at || ''}`}
           alt=""
-          style={{ width: '100%', maxHeight: 240, objectFit: 'cover', borderRadius: 6, marginBottom: '.75rem' }}
+          className="u-width-100pct u-max-height-240px u-object-fit-cover u-border-radius-6px u-margin-bottom-0p75rem"
         />
       )}
       {activeCategoryObj.description && (
-        <p className="muted" style={{ margin: '0 0 .5rem', fontSize: '.92rem' }}>{activeCategoryObj.description}</p>
+        <p className="muted u-margin-0-0-0p5rem u-font-size-0p92rem">{activeCategoryObj.description}</p>
       )}
       {activeCategoryObj.header_text && <RichTextContent text={activeCategoryObj.header_text} />}
     </div>

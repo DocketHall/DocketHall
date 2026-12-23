@@ -41,13 +41,13 @@ export default function Toolbar({
         >
           {sidebarOpen ? 'Hide Contents' : 'Contents'}
         </button>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.55rem', minWidth: 0 }}>
+        <div className="u-display-flex u-align-items-center u-gap-0p55rem u-min-width-0">
           <ServiceIcon id="codification" size={18} badge />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ margin: 0, fontWeight: 700, fontSize: '1rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <div className="u-min-width-0">
+            <div className="u-margin-0 u-font-weight-700 u-font-size-1rem u-white-space-nowrap u-overflow-hidden u-text-overflow-ellipsis">
               {cityTitle ? `${cityTitle} Code of Ordinances` : 'Municipal Code of Ordinances'}
             </div>
-            <div className="muted" style={{ fontSize: '.78rem' }}>
+            <div className="muted u-font-size-0p78rem">
               {chapterCount} Chapters · {totalNodeCount} Sections
             </div>
           </div>

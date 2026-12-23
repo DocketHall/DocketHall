@@ -41,8 +41,8 @@ export default function O365Fields({ o365 }) {
         <label htmlFor="o365-dom">Allowed Email Domains (comma-separated; required to create accounts automatically)</label>
         <input id="o365-dom" placeholder="e.g. cityofmillbrook.gov" value={o365Domains} onChange={(e) => setO365Domains(e.target.value)} />
       </div>
-      <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', cursor: 'pointer' }}>
-        <input type="checkbox" style={{ width: 'auto' }} checked={o365AutoProv} onChange={(e) => setO365AutoProv(e.target.checked)} />
+      <label className="u-display-flex u-align-items-center u-gap-0p5rem u-cursor-pointer">
+        <input type="checkbox" className="u-width-auto" checked={o365AutoProv} onChange={(e) => setO365AutoProv(e.target.checked)} />
         <span>Auto-provision new accounts for verified domain logins</span>
       </label>
       {o365AutoProv && (

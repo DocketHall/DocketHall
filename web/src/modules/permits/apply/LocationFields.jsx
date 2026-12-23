@@ -26,8 +26,8 @@ export default function LocationFields({ form, isReq, isAnnualLicense, surveyNot
   return (
     <>
       {!isAnnualLicense && (
-        <div className="row" style={{ marginBottom: '.75rem', alignItems: 'flex-end' }}>
-          <div className="field" style={{ flex: 2, minWidth: '220px' }}>
+        <div className="row u-margin-bottom-0p75rem u-align-items-flex-end">
+          <div className="field u-flex-2 u-min-width-220px">
             <label htmlFor="perm-parcel-lookup">Parcel Lookup (optional — search saved parcels)</label>
             <ParcelAutocompleteInput
               id="perm-parcel-lookup"
@@ -51,8 +51,8 @@ export default function LocationFields({ form, isReq, isAnnualLicense, surveyNot
 
       {children}
 
-      <div className="row" style={{ marginBottom: '.75rem' }}>
-        <div className="field" style={{ flex: 2, minWidth: '240px' }}>
+      <div className="row u-margin-bottom-0p75rem">
+        <div className="field u-flex-2 u-min-width-240px">
           <label htmlFor="perm-prop-addr">
             {isAnnualLicense ? 'Location / Rack / Resident Address' : 'Land Address'}{isReq('property_address') ? ' (required)' : ' (optional)'}
           </label>
@@ -64,11 +64,11 @@ export default function LocationFields({ form, isReq, isAnnualLicense, surveyNot
             onChange={(e) => setPropertyAddress(e.target.value)}
           />
         </div>
-        <div className="field" style={{ flex: 1, minWidth: '150px' }}>
+        <div className="field u-flex-1 u-min-width-150px">
           <label htmlFor="perm-bldg">{isAnnualLicense ? 'Beach / Zone' : 'Building Name'}{isReq('building_name') ? ' (required)' : ''}</label>
           <input id="perm-bldg" required={isReq('building_name')} value={buildingName} onChange={(e) => setBuildingName(e.target.value)} />
         </div>
-        <div className="field" style={{ flex: 1, minWidth: '120px' }}>
+        <div className="field u-flex-1 u-min-width-120px">
           <label htmlFor="perm-suite">{isAnnualLicense ? 'Rack / Slot / Tag #' : 'Suite / Unit ID'}{isReq('suite_name') ? ' (required)' : ''}</label>
           <input id="perm-suite" required={isReq('suite_name')} value={suiteName} onChange={(e) => setSuiteName(e.target.value)} />
         </div>
@@ -77,15 +77,7 @@ export default function LocationFields({ form, isReq, isAnnualLicense, surveyNot
       {surveyNotice && (
         <div
           role="status"
-          style={{
-            background: '#eff6ff',
-            border: '1px solid #93c5fd',
-            color: '#1e3a8a',
-            borderRadius: 6,
-            padding: '.55rem .75rem',
-            fontSize: '.86rem',
-            marginBottom: '.75rem',
-          }}
+          className="u-background-blue-50 u-border-1px-solid-blue-300 u-color-blue-900 u-border-radius-6px u-padding-0p55rem-0p75rem u-font-size-0p86rem u-margin-bottom-0p75rem"
         >
           City Hall has a {surveyNotice.year || 'recent'} {(surveyNotice.survey_type || 'property').replace('_', ' ')} survey on file for this property—check with staff before ordering a new one.
         </div>

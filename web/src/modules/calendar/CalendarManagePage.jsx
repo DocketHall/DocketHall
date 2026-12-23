@@ -65,11 +65,11 @@ function EventTimeField({ id, label, value, onChange }) {
   const pickerValue = toTimeInputValue(value);
   const legacy = value && !pickerValue;
   return (
-    <div className="field" style={{ minWidth: 130 }}>
+    <div className="field u-min-width-130px">
       <label htmlFor={id}>{label}</label>
       <input id={id} type="time" aria-describedby={legacy ? `${id}-saved` : undefined} value={pickerValue} onChange={(e) => onChange(e.target.value)} />
       {legacy && (
-        <div id={`${id}-saved`} className="muted" style={{ fontSize: '.78rem' }}>
+        <div id={`${id}-saved`} className="muted u-font-size-0p78rem">
           Saved as “{value}”.{' '}
           <button type="button" className="btn sm" aria-label={`Clear ${label.toLowerCase()}`} onClick={() => { document.getElementById(id)?.focus(); onChange(''); }}>Clear</button>
         </div>
@@ -213,9 +213,9 @@ export default function CalendarManagePage({ initialTab = '' }) {
         <ProgramsManageTab onCountChange={setProgramCount} />
       ) : tab === 'reservations' ? (
         <div className="card">
-          <div className="between" style={{ marginBottom: '.75rem' }}>
-            <h2 style={{ margin: 0 }}>Reservation Requests</h2>
-            <select aria-label="Status Filter" value={statusFilter} onChange={(e) => changeStatusFilter(e.target.value)} style={{ width: 'auto' }}>
+          <div className="between u-margin-bottom-0p75rem">
+            <h2 className="u-margin-0">Reservation Requests</h2>
+            <select aria-label="Status Filter" value={statusFilter} onChange={(e) => changeStatusFilter(e.target.value)} className="u-width-auto">
               <option value="all">All Statuses</option>
               <option value="pending">Pending</option>
               <option value="approved">Approved</option>
@@ -224,14 +224,14 @@ export default function CalendarManagePage({ initialTab = '' }) {
               <option value="unconfirmed">Waiting for Email Confirmation</option>
             </select>
           </div>
-          <p className="muted" style={{ marginTop: 0, fontSize: '.84rem' }}>Changing a payment status saves at once.</p>
+          <p className="muted u-margin-top-0 u-font-size-0p84rem">Changing a payment status saves at once.</p>
           {!reservations.length && (loading || loadError) ? (
             loading && <LoadingSkeleton variant="table" label="Loading reservations…" />
           ) : !reservations.length ? (
             <EmptyState>No facility reservations found.</EmptyState>
           ) : (
             <>
-            <div role="region" aria-label="Reservation Requests" tabIndex={0} style={{ overflowX: 'auto' }}>
+            <div role="region" aria-label="Reservation Requests" tabIndex={0} className="u-overflow-x-auto">
             <DataTable aria-label="Reservation Requests">
               <thead>
                 <tr>
@@ -250,13 +250,13 @@ export default function CalendarManagePage({ initialTab = '' }) {
                     <td><strong>{r.reservation_number}</strong></td>
                     <td>
                       <div><strong>{r.facility_name}</strong></div>
-                      {r.event_title && <div className="muted" style={{ fontSize: '.82rem' }}>{r.event_title}</div>}
-                      {r.notes && <div className="muted" style={{ fontSize: '.78rem' }}>Note: {r.notes}</div>}
-                      {r.staff_notes && <div style={{ fontSize: '.78rem', color: '#0369a1' }}>Staff: {r.staff_notes}</div>}
+                      {r.event_title && <div className="muted u-font-size-0p82rem">{r.event_title}</div>}
+                      {r.notes && <div className="muted u-font-size-0p78rem">Note: {r.notes}</div>}
+                      {r.staff_notes && <div className="u-font-size-0p78rem u-color-sky-700">Staff: {r.staff_notes}</div>}
                     </td>
                     <td>
                       <div>{formatDateOnly(r.event_date)}</div>
-                      <div className="muted" style={{ fontSize: '.8rem' }}>
+                      <div className="muted u-font-size-0p8rem">
                         {r.rental_mode === 'hourly' && r.start_time && r.end_time
                           ? `${formatTime12h(r.start_time)}–${formatTime12h(r.end_time)} (Hourly)`
                           : 'Full Day (24hrs)'}
@@ -264,11 +264,11 @@ export default function CalendarManagePage({ initialTab = '' }) {
                     </td>
                     <td>
                       <div>{r.requester_name}</div>
-                      <div className="muted" style={{ fontSize: '.82rem' }}>
+                      <div className="muted u-font-size-0p82rem">
                         {[r.requester_email, r.requester_phone].filter(Boolean).join(' · ') || '—'}
                       </div>
                       {r.contact_verified === false && (
-                        <div style={{ fontSize: '.78rem', fontWeight: 600 }}>
+                        <div className="u-font-size-0p78rem u-font-weight-600">
                           Contact not verified. {r.status === 'pending' ? 'This request does not hold the date.' : ''}
                         </div>
                       )}
@@ -280,7 +280,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                         title="Saves when changed"
                         data-focus-key={`res-pay-${r.id}`}
                         value={r.payment_status}
-                        style={{ width: 'auto', fontSize: '.78rem', padding: '2px 5px', marginTop: 2 }}
+                        className="u-width-auto u-font-size-0p78rem u-padding-2px-5px u-margin-top-2px"
                         aria-disabled={busyResId === r.id || undefined}
                         onChange={(e) => patchReservation(r, { payment_status: e.target.value }, 'Payment status updated')}
                       >
@@ -372,8 +372,8 @@ export default function CalendarManagePage({ initialTab = '' }) {
         </div>
       ) : (
         <div className="card">
-          <h2 ref={eventsHeadingRef} tabIndex={-1} style={{ marginTop: 0 }}>City Events, Holidays &amp; Closures</h2>
-          <p className="muted" style={{ marginTop: 0 }}>
+          <h2 ref={eventsHeadingRef} tabIndex={-1} className="u-margin-top-0">City Events, Holidays &amp; Closures</h2>
+          <p className="muted u-margin-top-0">
             Finalized council/board meetings appear on the Public Calendar automatically. Add community events, holidays, or public works notices below.
           </p>
           <form
@@ -402,18 +402,18 @@ export default function CalendarManagePage({ initialTab = '' }) {
                 setSavingEv(false);
               }
             }}
-            style={{ marginBottom: '1rem', display: 'grid', gap: '.65rem' }}
+            className="u-margin-bottom-1rem u-display-grid u-gap-0p65rem"
           >
             <div className="row">
-              <div className="field" style={{ flex: 2, minWidth: 200 }}>
+              <div className="field u-flex-2 u-min-width-200px">
                 <label htmlFor="calendarmanagepage-event-title">Event Title (required)</label>
                 <input id="calendarmanagepage-event-title" required placeholder="e.g. City Hall Closed — Thanksgiving" value={evForm.title} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, title: value })); }} />
               </div>
-              <div className="field" style={{ minWidth: 150 }}>
+              <div className="field u-min-width-150px">
                 <label htmlFor="calendarmanagepage-date">Date (required)</label>
                 <input id="calendarmanagepage-date" type="date" required value={evForm.event_date} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, event_date: value })); }} />
               </div>
-              <div className="field" style={{ minWidth: 160 }}>
+              <div className="field u-min-width-160px">
                 <label htmlFor="calendarmanagepage-category">Category</label>
                 <select id="calendarmanagepage-category" value={evForm.category} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, category: value })); }}>
                   <option value="Community Event">Community Event</option>
@@ -427,18 +427,18 @@ export default function CalendarManagePage({ initialTab = '' }) {
             <div className="row">
               <EventTimeField id="calendarmanagepage-start-time" label="Start Time" value={evForm.start_time} onChange={(v) => setEvForm(f => ({ ...f, start_time: v }))} />
               <EventTimeField id="calendarmanagepage-end-time" label="End Time" value={evForm.end_time} onChange={(v) => setEvForm(f => ({ ...f, end_time: v }))} />
-              <div className="field" style={{ flex: 1, minWidth: 160 }}>
+              <div className="field u-flex-1 u-min-width-160px">
                 <label htmlFor="calendarmanagepage-location">Location</label>
                 <input id="calendarmanagepage-location" placeholder="e.g. Community Center" value={evForm.location} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, location: value })); }} />
               </div>
-              <div className="field" style={{ flex: 2, minWidth: 200 }}>
+              <div className="field u-flex-2 u-min-width-200px">
                 <label htmlFor="calendarmanagepage-notes-description">Notes / Description</label>
                 <input id="calendarmanagepage-notes-description" value={evForm.description} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, description: value })); }} />
               </div>
             </div>
             <FormError error={evErr} fields={{ title: 'calendarmanagepage-event-title', event_date: 'calendarmanagepage-date', category: 'calendarmanagepage-category', start_time: 'calendarmanagepage-start-time', end_time: 'calendarmanagepage-end-time', location: 'calendarmanagepage-location', description: 'calendarmanagepage-notes-description' }} />
-            <div className="actions" style={{ alignItems: 'center' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', marginRight: '.5rem' }}>
+            <div className="actions u-align-items-center">
+              <label className="u-display-inline-flex u-align-items-center u-gap-0p35rem u-margin-right-0p5rem">
                 <input type="checkbox" checked={!!evForm.is_public} onChange={(e) => { const { checked } = e.target; setEvForm(f => ({ ...f, is_public: checked })); }} />
                 Public Event
               </label>
@@ -461,7 +461,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
             <EmptyState>No custom calendar events added yet.</EmptyState>
           ) : (
             <>
-            <div role="region" aria-label="City events and closures" tabIndex={0} style={{ overflowX: 'auto' }}>
+            <div role="region" aria-label="City events and closures" tabIndex={0} className="u-overflow-x-auto">
             <DataTable aria-label="City events and closures">
               <thead>
                 <tr><th scope="col">Date</th><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Time / Location</th><th scope="col">Visibility</th><th scope="col">Action</th></tr>
@@ -556,7 +556,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                   setSavingRes(false);
                 }
               }}
-              style={{ display: 'grid', gap: '.75rem' }}
+              className="u-display-grid u-gap-0p75rem"
             >
               <div className="field">
                 <label htmlFor="res-edit-fee">Fee Amount</label>
@@ -567,7 +567,7 @@ export default function CalendarManagePage({ initialTab = '' }) {
                 <textarea id="res-edit-notes" rows={3} value={editingRes.staff_notes} onChange={(e) => { const { value } = e.target; setEditingRes((f) => ({ ...f, staff_notes: value })); }} />
               </div>
               <FormError error={resErr} fields={{ fee_amount: 'res-edit-fee', staff_notes: 'res-edit-notes' }} />
-              <div className="actions" style={{ justifyContent: 'flex-end' }}>
+              <div className="actions u-justify-content-flex-end">
                 <BusyButton type="button" className="btn" busy={savingRes} onClick={() => { setEditingRes(null); setResErr(null); }}>Cancel</BusyButton>
                 <BusyButton type="submit" className="btn primary" busy={savingRes}>{savingRes ? 'Saving…' : 'Save'}</BusyButton>
               </div>

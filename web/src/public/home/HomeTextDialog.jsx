@@ -30,11 +30,11 @@ function HomeBlogSettings({ editor }) {
     homeBlogHeadingDraft, setHomeBlogHeadingDraft,
   } = editor;
   return (
-    <div style={{ padding: '.75rem .9rem', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 8, marginBottom: '.75rem' }}>
-      <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: homeBlogEnabledDraft ? '.65rem' : 0, cursor: 'pointer', fontWeight: 600 }}>
+    <div className="u-padding-0p75rem-0p9rem u-background-slate-50 u-border-1px-solid-slate-300 u-border-radius-8px u-margin-bottom-0p75rem">
+      <label className="u-display-flex u-align-items-center u-gap-0p5rem u-cursor-pointer u-font-weight-600" style={{ marginBottom: homeBlogEnabledDraft ? '.65rem' : 0 }}>
         <input
           type="checkbox"
-          style={{ width: 'auto' }}
+          className="u-width-auto"
           checked={homeBlogEnabledDraft}
           onChange={(e) => setHomeBlogEnabledDraft(e.target.checked)}
         />
@@ -42,7 +42,7 @@ function HomeBlogSettings({ editor }) {
       </label>
       {homeBlogEnabledDraft && (
         <div className="row">
-          <div className="field" style={{ width: 130 }}>
+          <div className="field u-width-130px">
             <label htmlFor="home-edit-blog-count">Entries (1–20)</label>
             <input
               id="home-edit-blog-count"
@@ -53,7 +53,7 @@ function HomeBlogSettings({ editor }) {
               onChange={(e) => setHomeBlogCountDraft(e.target.value)}
             />
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 160 }}>
+          <div className="field u-flex-1 u-min-width-160px">
             <label htmlFor="home-edit-blog-style">Display Style</label>
             <select
               id="home-edit-blog-style"
@@ -64,7 +64,7 @@ function HomeBlogSettings({ editor }) {
               <option value="full">Full Blog Entries</option>
             </select>
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 160 }}>
+          <div className="field u-flex-1 u-min-width-160px">
             <label htmlFor="home-edit-blog-pos">Placement</label>
             <select
               id="home-edit-blog-pos"
@@ -75,7 +75,7 @@ function HomeBlogSettings({ editor }) {
               <option value="above_services">Above Services</option>
             </select>
           </div>
-          <div className="field" style={{ flex: 1, minWidth: 180 }}>
+          <div className="field u-flex-1 u-min-width-180px">
             <label htmlFor="home-edit-blog-heading">Section Heading</label>
             <input
               id="home-edit-blog-heading"
@@ -104,7 +104,7 @@ export default function HomeTextDialog({ editor, branding }) {
       <div className="modal-card md">
         <ModalHeader id="home-edit-modal-title" onClose={() => setHomeEditOpen(false)}>Edit Public Portal Custom Page Text</ModalHeader>
         <form onSubmit={saveHomeText}>
-          <div className="field" style={{ marginBottom: '.75rem' }}>
+          <div className="field u-margin-bottom-0p75rem">
             <label htmlFor="home-edit-heading">Portal Welcome Heading (blank uses default)</label>
             <input
               id="home-edit-heading"
@@ -113,7 +113,7 @@ export default function HomeTextDialog({ editor, branding }) {
               onChange={(e) => setHomeHeadingDraft(e.target.value)}
             />
           </div>
-          <div style={{ marginBottom: '.75rem' }}>
+          <div className="u-margin-bottom-0p75rem">
             <Suspense fallback={<LoadingSkeleton variant="table" label="Loading editor…" />}>
               <RichTextEditor
                 id="home-edit-intro"
@@ -126,7 +126,7 @@ export default function HomeTextDialog({ editor, branding }) {
             </Suspense>
           </div>
           <HomeBlogSettings editor={editor} />
-          {homeEditErr && <div className="error-msg" role="alert" style={{ marginBottom: '.65rem' }}>{homeEditErr}</div>}
+          {homeEditErr && <div className="error-msg u-margin-bottom-0p65rem" role="alert">{homeEditErr}</div>}
           <div className="actions">
             <BusyButton type="submit" className="btn primary" busy={homeEditBusy}>
               {homeEditBusy ? 'Saving…' : 'Save'}

@@ -256,27 +256,27 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
             marginBottom: '.85rem',
             padding: '.75rem 1rem',
             borderRadius: '8px',
-            border: '1px solid #dc2626',
-            background: '#fef2f2',
-            color: '#991b1b',
+            border: '1px solid var(--c-red-600)',
+            background: 'var(--c-red-50)',
+            color: 'var(--c-red-800)',
             fontSize: '.9rem',
           }}
         >
           <strong>Offsite Backup Failed:</strong> {activeOffsiteError}
           {policy.last_offsite_error_at && !offsiteError && (
-            <span style={{ display: 'block', fontSize: '.78rem', marginTop: '.2rem', opacity: 0.85 }}>
+            <span className="u-display-block u-font-size-0p78rem u-margin-top-0p2rem u-opacity-0p85">
               Recorded at {formatDate(policy.last_offsite_error_at)}
             </span>
           )}
         </div>
       )}
       {policy.last_backup_warning && (
-        <div className="error-msg" role="alert" style={{ marginBottom: '.85rem' }}>
+        <div className="error-msg u-margin-bottom-0p85rem" role="alert">
           <strong>The latest backup may not restore fully:</strong> {policy.last_backup_warning}
         </div>
       )}
       {policyError && (
-        <div className="error-msg" role="alert" style={{ marginBottom: '.85rem' }}>
+        <div className="error-msg u-margin-bottom-0p85rem" role="alert">
           The backup and retention settings could not be loaded, so they cannot be changed yet. {policyError}{' '}
           <button type="button" className="btn sm" onClick={loadPolicy}>Try again</button>
         </div>
@@ -309,10 +309,10 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
       <div {...tabPanelAttrs('backup', tab)}>
 
       {tab === 'onboarding' && (
-        <div style={{ display: 'grid', gap: '1rem' }}>
-          <div className="card" style={{ marginBottom: 0 }}>
-            <h2 style={{ marginTop: 0 }}>City Launch Readiness Checklist</h2>
-            <p className="muted" style={{ marginTop: 0 }}>
+        <div className="u-display-grid u-gap-1rem">
+          <div className="card u-margin-bottom-0">
+            <h2 className="u-margin-top-0">City Launch Readiness Checklist</h2>
+            <p className="muted u-margin-top-0">
               Verify core configuration before sharing your public portal with residents.
             </p>
             {readinessErr ? (
@@ -320,10 +320,10 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
             ) : !readiness ? (
               <LoadingSkeleton variant="table" label="Loading readiness checks…" />
             ) : (
-              <div style={{ display: 'grid', gap: '.5rem' }}>
+              <div className="u-display-grid u-gap-0p5rem">
                 {(readiness.checks || []).map((chk) => (
-                  <div key={chk.id} className="between" style={{ padding: '.55rem .75rem', border: '1px solid #e2e8f0', borderRadius: 6, gap: '.5rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '.55rem' }}>
+                  <div key={chk.id} className="between u-padding-0p55rem-0p75rem u-border-1px-solid-slate-200 u-border-radius-6px u-gap-0p5rem">
+                    <div className="u-display-flex u-align-items-center u-gap-0p55rem">
                       <span className={`badge ${chk.done ? 'active' : 'draft'}`}>{chk.done ? 'Done' : 'Pending'}</span>
                       <strong>{chk.label}</strong>
                     </div>
@@ -338,9 +338,9 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
             )}
           </div>
 
-          <div className="card" style={{ marginBottom: 0 }}>
-            <h2 style={{ marginTop: 0 }}>One-Click Demo / Sample City Data</h2>
-            <p className="muted" style={{ marginTop: 0 }}>
+          <div className="card u-margin-bottom-0">
+            <h2 className="u-margin-top-0">One-Click Demo / Sample City Data</h2>
+            <p className="muted u-margin-top-0">
               Evaluating DocketHall? Populate sample council agendas, a city code chapter, a welcome blog post, and a sample utility bill without overwriting any existing records.
             </p>
             <BusyButton
@@ -368,17 +368,17 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
       )}
 
       {tab === 'manual' && (
-      <div className="card" style={{ marginBottom: '1rem' }}>
+      <div className="card u-margin-bottom-1rem">
         {isManagedLocked ? (
-          <p className="muted" style={{ marginTop: 0 }}>
+          <p className="muted u-margin-top-0">
             Your hosting provider downloads and restores archives. You can set how often administrators are reminded.
           </p>
         ) : (
           <>
-            <p className="muted" style={{ marginTop: 0 }}>
+            <p className="muted u-margin-top-0">
               Download a full archive (.zip) containing human-readable agendas, CSVs, database JSON, users, preferences, templates, and uploaded attachments, or restore onto an instance.
             </p>
-            <div className="actions" style={{ marginBottom: '.75rem' }}>
+            <div className="actions u-margin-bottom-0p75rem">
               <button
                 type="button"
                 id="backup-export-btn"
@@ -390,9 +390,9 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
             </div>
           </>
         )}
-        <form id="backup-reminder-form" className="row" style={{ alignItems: 'flex-end', marginBottom: '.85rem' }} onSubmit={handleReminderSave}>
+        <form id="backup-reminder-form" className="row u-align-items-flex-end u-margin-bottom-0p85rem" onSubmit={handleReminderSave}>
           <FormError error={formErrors.reminder} fields={{ reminder_days: 'backup-days' }} />
-          <div className="field" style={{ maxWidth: '260px' }}>
+          <div className="field u-max-width-260px">
             <label htmlFor="backup-days">Backup Reminder Interval (days, 0 = off)<RequiredMark /></label>
             <input
               id="backup-days"
@@ -407,9 +407,9 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
           <button type="submit" className="btn sm">Save Reminder</button>
         </form>
         {!isManagedLocked && (
-          <form id="backup-restore-form" className="row" style={{ alignItems: 'flex-end' }} onSubmit={handleRestore}>
+          <form id="backup-restore-form" className="row u-align-items-flex-end" onSubmit={handleRestore}>
             <FormError error={formErrors.restore} fields={{ file: 'backup-import-file' }} />
-            <div className="field" style={{ flex: 1, minWidth: '220px' }}>
+            <div className="field u-flex-1 u-min-width-220px">
               <label htmlFor="backup-import-file">Restore from Archive (.zip)<RequiredMark /></label>
               <input id="backup-import-file" ref={fileRef} type="file" accept=".zip" required />
             </div>
@@ -421,11 +421,11 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
       )}
 
       {tab === 'offsite' && !isManagedLocked && (
-      <div className="card" style={{ marginBottom: '1rem' }}>
-        <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
+      <div className="card u-margin-bottom-1rem">
+        <div className="between u-margin-bottom-0p65rem u-flex-wrap-wrap u-gap-0p5rem">
           <div>
-            <h2 style={{ margin: 0 }}>Automated Scheduled Backups (S3 / Offsite Storage)</h2>
-            <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.88rem' }}>
+            <h2 className="u-margin-0">Automated Scheduled Backups (S3 / Offsite Storage)</h2>
+            <p className="muted u-margin-0p2rem-0-0 u-font-size-0p88rem">
               Schedule automatic snapshots to Local SeaweedFS or an external S3-compatible bucket.
             </p>
           </div>
@@ -433,9 +433,9 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
             {runningOffsite ? 'Uploading…' : 'Run Offsite Backup Now'}
           </BusyButton>
         </div>
-        <form onSubmit={(e) => savePolicy(e, OFFSITE_FIELDS)} style={{ display: 'grid', gap: '.75rem' }}>
+        <form onSubmit={(e) => savePolicy(e, OFFSITE_FIELDS)} className="u-display-grid u-gap-0p75rem">
           <FormError error={formErrors.offsite} fields={{ schedule_frequency: 'bk-sched-freq', target_type: 'bk-target-type', s3_prefix: 'bk-s3-prefix', retain_backups_count: 'bk-retain-cnt', s3_endpoint: 'bk-s3-endpoint', s3_bucket: 'bk-s3-bucket', s3_access_key: 'bk-s3-ak', s3_secret_key: 'bk-s3-sk' }} />
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontWeight: 600 }}>
+          <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-font-weight-600">
             <input
               type="checkbox"
               checked={!!policy.enabled}
@@ -443,9 +443,9 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
             />
             Enable Scheduled Offsite Backups
           </label>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.65rem' }}>
+          <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-180px-1fr u-gap-0p65rem">
             <div>
-              <label htmlFor="bk-sched-freq" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Schedule Frequency</label>
+              <label htmlFor="bk-sched-freq" className="muted u-font-size-0p8rem u-display-block">Schedule Frequency</label>
               <select
                 id="bk-sched-freq"
                 value={policy.schedule_frequency}
@@ -456,7 +456,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
               </select>
             </div>
             <div>
-              <label htmlFor="bk-target-type" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Destination</label>
+              <label htmlFor="bk-target-type" className="muted u-font-size-0p8rem u-display-block">Destination</label>
               <select
                 id="bk-target-type"
                 value={policy.target_type}
@@ -467,7 +467,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
               </select>
             </div>
             <div>
-              <label htmlFor="bk-s3-prefix" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Object Prefix</label>
+              <label htmlFor="bk-s3-prefix" className="muted u-font-size-0p8rem u-display-block">Object Prefix</label>
               <input
                 id="bk-s3-prefix"
                 value={policy.s3_prefix}
@@ -475,7 +475,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
               />
             </div>
             <div>
-              <label htmlFor="bk-retain-cnt" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Snapshots to Retain</label>
+              <label htmlFor="bk-retain-cnt" className="muted u-font-size-0p8rem u-display-block">Snapshots to Retain</label>
               <input
                 id="bk-retain-cnt"
                 type="number"
@@ -488,9 +488,9 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
           </div>
 
           {policy.target_type === 's3_compatible' && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '.65rem' }}>
+            <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-180px-1fr u-gap-0p65rem">
               <div>
-                <label htmlFor="bk-s3-endpoint" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>S3 Endpoint Host</label>
+                <label htmlFor="bk-s3-endpoint" className="muted u-font-size-0p8rem u-display-block">S3 Endpoint Host</label>
                 <input
                   id="bk-s3-endpoint"
                   placeholder="s3.amazonaws.com"
@@ -499,7 +499,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
                 />
               </div>
               <div>
-                <label htmlFor="bk-s3-bucket" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>S3 Bucket</label>
+                <label htmlFor="bk-s3-bucket" className="muted u-font-size-0p8rem u-display-block">S3 Bucket</label>
                 <input
                   id="bk-s3-bucket"
                   placeholder="city-backups"
@@ -508,7 +508,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
                 />
               </div>
               <div>
-                <label htmlFor="bk-s3-ak" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Access Key</label>
+                <label htmlFor="bk-s3-ak" className="muted u-font-size-0p8rem u-display-block">Access Key</label>
                 <input
                   id="bk-s3-ak"
                   value={policy.s3_access_key}
@@ -516,7 +516,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
                 />
               </div>
               <div>
-                <label htmlFor="bk-s3-sk" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>
+                <label htmlFor="bk-s3-sk" className="muted u-font-size-0p8rem u-display-block">
                   Secret Key {policy.has_s3_secret ? '(saved)' : ''}
                 </label>
                 <input
@@ -536,7 +536,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
               {savingPolicy ? 'Saving…' : 'Save Offsite Policy'}
             </BusyButton>
             {policy.last_offsite_backup_at && (
-              <span className="muted" style={{ fontSize: '.84rem' }}>
+              <span className="muted u-font-size-0p84rem">
                 Last snapshot: {formatDate(policy.last_offsite_backup_at)}
               </span>
             )}
@@ -544,9 +544,9 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
         </form>
 
         {snapshots.length > 0 && (
-          <div style={{ marginTop: '.85rem' }}>
-            <h3 style={{ fontSize: '.95rem', marginBottom: '.4rem' }}>Recent Offsite Snapshots ({snapshots.length})</h3>
-            <div role="region" tabIndex={0} aria-label="Recent Offsite Snapshots" style={{ overflowX: 'auto' }}>
+          <div className="u-margin-top-0p85rem">
+            <h3 className="u-font-size-0p95rem u-margin-bottom-0p4rem">Recent Offsite Snapshots ({snapshots.length})</h3>
+            <div role="region" tabIndex={0} aria-label="Recent Offsite Snapshots" className="u-overflow-x-auto">
             <DataTable aria-label="Recent Offsite Snapshots">
               <thead>
                 <tr><th scope="col">Object Key</th><th scope="col">Size</th><th scope="col">Timestamp</th><th scope="col">Action</th></tr>
@@ -589,10 +589,10 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
 
       {tab === 'retention' && !isManagedLocked && (
       <div className="card">
-        <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
+        <div className="between u-margin-bottom-0p65rem u-flex-wrap-wrap u-gap-0p5rem">
           <div>
-            <h2 style={{ margin: 0 }}>Record Retention &amp; Auto-Archival Policies</h2>
-            <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.88rem' }}>
+            <h2 className="u-margin-0">Record Retention &amp; Auto-Archival Policies</h2>
+            <p className="muted u-margin-0p2rem-0-0 u-font-size-0p88rem">
               Configure statutory retention windows (0 years = keep indefinitely). Applies only to closed/resolved records.
             </p>
           </div>
@@ -600,9 +600,9 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
             {runningRetention ? 'Running…' : 'Run Retention Cleanup Now'}
           </BusyButton>
         </div>
-        <form onSubmit={(e) => savePolicy(e, RETENTION_FIELDS)} style={{ display: 'grid', gap: '.75rem' }}>
+        <form onSubmit={(e) => savePolicy(e, RETENTION_FIELDS)} className="u-display-grid u-gap-0p75rem">
           <FormError error={formErrors.retention} fields={{ retention_complaints_years: 'backuprestorepage-closed-311-complaints-years', retention_foia_years: 'backuprestorepage-fulfilled-foia-requests-year', retention_audit_years: 'backuprestorepage-audit-log-entries-years' }} />
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontWeight: 600 }}>
+          <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-font-weight-600">
             <input
               type="checkbox"
               checked={!!policy.retention_enabled}
@@ -610,9 +610,9 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
             />
             Enable Automated Retention Policy Enforcement
           </label>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '.65rem' }}>
+          <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-200px-1fr u-gap-0p65rem">
             <div>
-              <label htmlFor="backuprestorepage-closed-311-complaints-years" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Closed 311 / Complaints (Years)</label>
+              <label htmlFor="backuprestorepage-closed-311-complaints-years" className="muted u-font-size-0p8rem u-display-block">Closed 311 / Complaints (Years)</label>
               <input id="backuprestorepage-closed-311-complaints-years"
                 type="number"
                 min={0}
@@ -622,7 +622,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
               />
             </div>
             <div>
-              <label htmlFor="backuprestorepage-fulfilled-foia-requests-year" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Fulfilled FOIA Requests (Years)</label>
+              <label htmlFor="backuprestorepage-fulfilled-foia-requests-year" className="muted u-font-size-0p8rem u-display-block">Fulfilled FOIA Requests (Years)</label>
               <input id="backuprestorepage-fulfilled-foia-requests-year"
                 type="number"
                 min={0}
@@ -632,7 +632,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
               />
             </div>
             <div>
-              <label htmlFor="backuprestorepage-audit-log-entries-years" className="muted" style={{ fontSize: '.8rem', display: 'block' }}>Audit Log Entries (Years)</label>
+              <label htmlFor="backuprestorepage-audit-log-entries-years" className="muted u-font-size-0p8rem u-display-block">Audit Log Entries (Years)</label>
               <input id="backuprestorepage-audit-log-entries-years"
                 type="number"
                 min={0}
@@ -647,7 +647,7 @@ export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner,
               {savingPolicy ? 'Saving…' : 'Save Retention Policies'}
             </BusyButton>
             {policy.last_retention_run_at && (
-              <span className="muted" style={{ fontSize: '.84rem' }}>
+              <span className="muted u-font-size-0p84rem">
                 Last retention run: {formatDate(policy.last_retention_run_at)}
               </span>
             )}

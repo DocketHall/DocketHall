@@ -314,8 +314,8 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
 
   return (
     <section ref={keepRef} id="section-forms-manage">
-      <div className="between" style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>Forms &amp; Opinion Polls</h1>
+      <div className="between u-margin-bottom-1rem">
+        <h1 className="u-margin-0">Forms &amp; Opinion Polls</h1>
         <a href="/forms" target="_blank" rel="noreferrer" className="btn sm">View Public Forms &amp; Polls<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
@@ -348,30 +348,30 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
         <h2 ref={editHeadingRef} tabIndex={-1}>{editingId ? 'Edit Form / Poll' : 'Create New Form or Opinion Poll'}</h2>
         <form onSubmit={saveForm}>
           <FormError error={saveError} fields={{ title: 'frm-title', form_kind: 'frm-kind', closes_at: 'frm-closes', description: 'frm-desc', forward_emails: 'frm-forward' }} />
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 2, minWidth: 220 }}>
+          <div className="row u-margin-bottom-0p75rem">
+            <div className="field u-flex-2 u-min-width-220px">
               <label htmlFor="frm-title">Title (required)</label>
               <input id="frm-title" required value={formDraft.title} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, title: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 150 }}>
+            <div className="field u-flex-1 u-min-width-150px">
               <label htmlFor="frm-kind">Type</label>
               <select id="frm-kind" value={formDraft.form_kind} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, form_kind: value })); }}>
                 <option value="form">Custom Form / Application</option>
                 <option value="poll">Community Opinion Poll</option>
               </select>
             </div>
-            <div className="field" style={{ minWidth: 150 }}>
+            <div className="field u-min-width-150px">
               <label htmlFor="frm-closes">Closes After Date</label>
               <input id="frm-closes" type="date" value={formDraft.closes_at || ''} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, closes_at: value })); }} />
             </div>
           </div>
 
-          <div className="field" style={{ marginBottom: '.75rem' }}>
+          <div className="field u-margin-bottom-0p75rem">
             <label htmlFor="frm-desc">Description / Instructions</label>
             <input id="frm-desc" value={formDraft.description} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, description: value })); }} />
           </div>
 
-          <div className="field" style={{ marginBottom: '.75rem' }}>
+          <div className="field u-margin-bottom-0p75rem">
             <label htmlFor="frm-forward">Forward Submissions To (optional, comma-separated email addresses)</label>
             <input
               id="frm-forward"
@@ -381,38 +381,38 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
             />
           </div>
 
-          <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', marginBottom: '.85rem' }}>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-              <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={formDraft.is_public} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, is_public: checked })); }} />
+          <div className="u-display-flex u-gap-1p25rem u-flex-wrap-wrap u-margin-bottom-0p85rem">
+            <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-cursor-pointer u-font-size-0p9rem">
+              <input type="checkbox" className="u-width-auto u-flex-shrink-0" checked={formDraft.is_public} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, is_public: checked })); }} />
               <span>Published on Public Portal</span>
             </label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-              <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={formDraft.allow_anonymous} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, allow_anonymous: checked })); }} />
+            <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-cursor-pointer u-font-size-0p9rem">
+              <input type="checkbox" className="u-width-auto u-flex-shrink-0" checked={formDraft.allow_anonymous} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, allow_anonymous: checked })); }} />
               <span>{formDraft.form_kind === 'poll' ? 'Informal poll: anyone can vote without signing in, and may vote more than once' : 'Allow anonymous submissions'}</span>
             </label>
             {formDraft.form_kind === 'poll' && (
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', cursor: 'pointer', fontSize: '.9rem' }}>
-                <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={formDraft.show_poll_results} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, show_poll_results: checked })); }} />
+              <label className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-cursor-pointer u-font-size-0p9rem">
+                <input type="checkbox" className="u-width-auto u-flex-shrink-0" checked={formDraft.show_poll_results} onChange={(e) => { const { checked } = e.target; setFormDraft((d) => ({ ...d, show_poll_results: checked })); }} />
                 <span>Show live poll results to residents</span>
               </label>
             )}
           </div>
 
-          <div style={{ padding: '.75rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, marginBottom: '.85rem' }}>
-            <strong style={{ fontSize: '.9rem' }}>Form Questions ({(formDraft.fields || []).length})</strong>
+          <div className="u-padding-0p75rem u-background-slate-50 u-border-1px-solid-slate-200 u-border-radius-6px u-margin-bottom-0p85rem">
+            <strong className="u-font-size-0p9rem">Form Questions ({(formDraft.fields || []).length})</strong>
             {(formDraft.fields || []).length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '.3rem', margin: '.5rem 0 .7rem' }}>
+              <div className="u-display-flex u-flex-direction-column u-gap-0p3rem u-margin-0p5rem-0-0p7rem">
                 {formDraft.fields.map((f, idx) => (
-                  <div key={`${f.key}-${idx}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 4, padding: '4px 8px', fontSize: '.84rem' }}>
+                  <div key={`${f.key}-${idx}`} className="u-display-flex u-justify-content-space-between u-align-items-center u-background-white u-border-1px-solid-slate-200 u-border-radius-4px u-padding-4px-8px u-font-size-0p84rem">
                     <div>
                       {f.section && <span className="muted">[{f.section}] </span>}
                       <strong id={`frm-question-${idx}`}>{f.label}</strong>{' '}
                       <span className="muted">({f.type}{f.required ? ', required' : ''})</span>
                       {Array.isArray(f.options) && f.options.length > 0 && (
-                        <div className="muted" style={{ fontSize: '.78rem' }}>Options: {f.options.join(' · ')}</div>
+                        <div className="muted u-font-size-0p78rem">Options: {f.options.join(' · ')}</div>
                       )}
                     </div>
-                    <div className="actions" style={{ gap: '.35rem' }}>
+                    <div className="actions u-gap-0p35rem">
                       <button aria-label={`Edit field: ${f.label}`} type="button" className="btn sm" aria-describedby={`frm-question-${idx}`} onClick={() => startEditField(f, idx)}>
                         Edit
                       </button>
@@ -430,7 +430,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
               </div>
             )}
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '.45rem', marginTop: '.45rem' }}>
+            <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-160px-1fr u-gap-0p45rem u-margin-top-0p45rem">
               <input aria-label="Section name" placeholder="Section (e.g. Application Details)" value={fSection} onChange={(e) => setFSection(e.target.value)} />
               <select aria-label="Field format" value={fType} onChange={(e) => setFType(e.target.value)}>
                 <option value="text">Short Text</option>
@@ -445,13 +445,13 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                 placeholder="Question / Field Label"
                 value={fLabel}
                 onChange={(e) => setFLabel(e.target.value)}
-                style={{ gridColumn: '1 / -1' }}
+                className="u-grid-column-1-n1"
               />
               {(fType === 'select' || fType === 'radio') && (
-                <div style={{ gridColumn: '1 / -1', display: 'grid', gap: '.4rem' }}>
-                  <div className="muted" style={{ fontSize: '.82rem', fontWeight: 600 }}>Answer Options</div>
+                <div className="u-grid-column-1-n1 u-display-grid u-gap-0p4rem">
+                  <div className="muted u-font-size-0p82rem u-font-weight-600">Answer Options</div>
                   {fOptionList.map((opt, optIdx) => (
-                    <div key={optIdx} style={{ display: 'flex', gap: '.4rem', alignItems: 'center' }}>
+                    <div key={optIdx} className="u-display-flex u-gap-0p4rem u-align-items-center">
                       <input
                         type="text"
                         aria-label={`Option ${optIdx + 1}`}
@@ -461,7 +461,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                           const val = e.target.value;
                           setFOptionList((prev) => prev.map((item, i) => (i === optIdx ? val : item)));
                         }}
-                        style={{ flex: 1 }}
+                        className="u-flex-1"
                       />
                       {fOptionList.length > 1 && (
                         <button
@@ -486,11 +486,11 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                   </div>
                 </div>
               )}
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', fontSize: '.84rem' }}>
-                <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={fReq} onChange={(e) => setFReq(e.target.checked)} />
+              <label className="u-display-inline-flex u-align-items-center u-gap-0p35rem u-font-size-0p84rem">
+                <input type="checkbox" className="u-width-auto u-flex-shrink-0" checked={fReq} onChange={(e) => setFReq(e.target.checked)} />
                 Required
               </label>
-              <div style={{ textAlign: 'right', display: 'flex', justifyContent: 'flex-end', gap: '.4rem' }}>
+              <div className="u-text-align-right u-display-flex u-justify-content-flex-end u-gap-0p4rem">
                 {editingFieldIdx !== null && (
                   <button type="button" className="btn sm" onClick={resetFieldBuilder}>Cancel Edit</button>
                 )}
@@ -525,17 +525,17 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
             <button type="button" className="btn sm" onClick={loadForms}>Try Again</button>
           </div>
         )}
-        <div role="region" tabIndex={0} aria-label="Configured Forms & Polls" style={{ overflowX: 'auto' }}>
+        <div role="region" tabIndex={0} aria-label="Configured Forms & Polls" className="u-overflow-x-auto">
         <DataTable aria-label="Configured Forms & Polls">
           <thead>
-            <tr><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submissions</th><th scope="col">Status</th><th scope="col" style={{ width: 240 }}>Actions</th></tr>
+            <tr><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submissions</th><th scope="col">Status</th><th scope="col" className="u-width-240px">Actions</th></tr>
           </thead>
           <tbody>
             {forms.map((frm) => (
               <tr key={frm.id}>
                 <td>
                   <strong>{frm.title}</strong>
-                  {frm.description && <div className="muted" style={{ fontSize: '.82rem' }}>{frm.description}</div>}
+                  {frm.description && <div className="muted u-font-size-0p82rem">{frm.description}</div>}
                 </td>
                 <td><span className="badge neutral">{frm.form_kind === 'poll' ? 'Opinion Poll' : 'Form'}</span></td>
                 <td>{frm.submission_count || 0}</td>
@@ -582,8 +582,8 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
 
       {selectedForm && (
         <div className="card">
-          <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-            <h2 ref={responsesHeadingRef} tabIndex={-1} style={{ margin: 0 }}>Responses: {selectedForm.title} ({submissions.length})</h2>
+          <div className="between u-margin-bottom-0p75rem u-flex-wrap-wrap u-gap-0p5rem">
+            <h2 ref={responsesHeadingRef} tabIndex={-1} className="u-margin-0">Responses: {selectedForm.title} ({submissions.length})</h2>
             <div className="actions">
               <a className="btn sm" href={`/api/forms/${selectedForm.id}/submissions.csv`} target="_blank" rel="noreferrer">Export CSV<span className="sr-only"> (opens in new tab)</span></a>
               <button
@@ -610,7 +610,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
           ) : (
             <>
             <p id="forms-autosave-hint" className="muted">A response's status saves as soon as you change it.</p>
-            <div role="region" tabIndex={0} aria-label={`Responses for ${selectedForm.title}`} style={{ overflowX: 'auto' }}>
+            <div role="region" tabIndex={0} aria-label={`Responses for ${selectedForm.title}`} className="u-overflow-x-auto">
             <DataTable aria-label={`Responses for ${selectedForm.title}`}>
               <thead>
                 <tr><th scope="col">Submitted</th><th scope="col">Submitter</th><th scope="col">Responses</th><th scope="col">Status</th></tr>
@@ -618,12 +618,12 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
               <tbody>
                 {subPg.pageItems.map((s) => (
                   <tr key={s.id}>
-                    <td className="muted" style={{ fontSize: '.82rem' }}>{formatDate(s.created_at)}</td>
-                    <td style={{ fontSize: '.85rem' }}>
+                    <td className="muted u-font-size-0p82rem">{formatDate(s.created_at)}</td>
+                    <td className="u-font-size-0p85rem">
                       <strong>{s.submitter_name || 'Anonymous'}</strong>
                       {s.submitter_email && <div className="muted">{s.submitter_email}</div>}
                     </td>
-                    <td style={{ fontSize: '.84rem' }}>
+                    <td className="u-font-size-0p84rem">
                       {Object.entries(s.responses || {}).map(([k, v]) => (
                         <div key={k}>
                           <strong>{(selectedForm.fields || []).find((f) => f.key === k)?.label || k.replace(/_/g, ' ')}:</strong>{' '}
@@ -635,7 +635,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                       <select aria-label={`Status of response #${s.id}`}
                         aria-describedby="forms-autosave-hint"
                         value={s.status}
-                        style={{ width: 'auto', fontSize: '.82rem', padding: '2px 6px' }}
+                        className="u-width-auto u-font-size-0p82rem u-padding-2px-6px"
                         onChange={(e) => updateSubmission(s.id, { status: e.target.value })}
                       >
                         <option value="new">New</option>
@@ -643,17 +643,16 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
                         <option value="archived">Archived</option>
                       </select>
                       <a
-                        className="btn sm"
+                        className="btn sm u-margin-left-0p4rem"
                         href={`/api/forms/submissions/${s.id}/pdf`}
                         target="_blank"
                         rel="noreferrer"
-                        style={{ marginLeft: '.4rem' }}
                       >
                         PDF
                       <span className="sr-only"> (opens in new tab)</span></a>
-                      <div style={{ marginTop: '.35rem' }}>
+                      <div className="u-margin-top-0p35rem">
                         <input aria-label={`Staff notes for response #${s.id}`}
-                          style={{ fontSize: '.78rem', padding: '3px 6px', width: 170 }}
+                          className="u-font-size-0p78rem u-padding-3px-6px u-width-170px"
                           placeholder="Staff notes…"
                           defaultValue={s.staff_notes || ''}
                           onBlur={async (e) => {

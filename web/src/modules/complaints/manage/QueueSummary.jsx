@@ -19,24 +19,24 @@ import { COMPLAINT_STATUSES } from '../constants.jsx';
 
 export function QueueStats({ stats }) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
-      <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
-        <div className="muted" style={{ fontSize: 12 }}>Total Complaints</div>
-        <div style={{ fontSize: '1.35rem', fontWeight: 700 }}>{stats.total}</div>
+    <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-160px-1fr u-gap-10px">
+      <div className="card u-margin-0 u-padding-0p75rem-1rem">
+        <div className="muted u-font-size-12px">Total Complaints</div>
+        <div className="u-font-size-1p35rem u-font-weight-700">{stats.total}</div>
       </div>
-      <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
-        <div className="muted" style={{ fontSize: 12 }}>Open Cases</div>
-        <div style={{ fontSize: '1.35rem', fontWeight: 700, color: '#2563eb' }}>{stats.open_count}</div>
+      <div className="card u-margin-0 u-padding-0p75rem-1rem">
+        <div className="muted u-font-size-12px">Open Cases</div>
+        <div className="u-font-size-1p35rem u-font-weight-700 u-color-blue-600">{stats.open_count}</div>
       </div>
-      <div className="card" style={{ margin: 0, padding: '.75rem 1rem', borderColor: stats.overdue_nov_count > 0 ? '#fca5a5' : undefined }}>
-        <div className="muted" style={{ fontSize: 12 }}>Overdue NOV Deadlines</div>
-        <div style={{ fontSize: '1.35rem', fontWeight: 700, color: stats.overdue_nov_count > 0 ? '#dc2626' : undefined }}>
+      <div className="card u-margin-0 u-padding-0p75rem-1rem" style={{ borderColor: stats.overdue_nov_count > 0 ? 'var(--c-red-300)' : undefined }}>
+        <div className="muted u-font-size-12px">Overdue NOV Deadlines</div>
+        <div className="u-font-size-1p35rem u-font-weight-700" style={{ color: stats.overdue_nov_count > 0 ? 'var(--c-red-600)' : undefined }}>
           {stats.overdue_nov_count}
         </div>
       </div>
-      <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
-        <div className="muted" style={{ fontSize: 12 }}>Avg. Resolution</div>
-        <div style={{ fontSize: '1.35rem', fontWeight: 700 }}>
+      <div className="card u-margin-0 u-padding-0p75rem-1rem">
+        <div className="muted u-font-size-12px">Avg. Resolution</div>
+        <div className="u-font-size-1p35rem u-font-weight-700">
           {stats.avg_resolution_days != null ? `${stats.avg_resolution_days}d` : '—'}
         </div>
       </div>
@@ -46,17 +46,15 @@ export function QueueStats({ stats }) {
 
 export function QueueFilters({ q, setQ, statusFilter, setStatusFilter }) {
   return (
-    <div className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+    <div className="card u-display-flex u-flex-wrap-wrap u-gap-10px">
       <input aria-label="Search #, property, complainant (staff only), ordinance"
-        className="input"
-        style={{ flex: '1 1 240px' }}
+        className="input u-flex-1-1-240px"
         placeholder="Search #, property, complainant (staff only), ordinance..."
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
       <select aria-label="Status Filter"
-        className="input"
-        style={{ width: 'auto' }}
+        className="input u-width-auto"
         value={statusFilter}
         onChange={(e) => setStatusFilter(e.target.value)}
       >

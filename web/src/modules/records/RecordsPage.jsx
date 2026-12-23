@@ -106,8 +106,7 @@ function ExpiryBadge({ flag }) {
   if (flag === 'expired') {
     return (
       <span
-        className="badge"
-        style={{ background: '#fee2e2', color: '#991b1b', marginLeft: 6 }}
+        className="badge u-background-red-100 u-color-red-800 u-margin-left-6px"
       >
         Expired
       </span>
@@ -116,8 +115,7 @@ function ExpiryBadge({ flag }) {
   if (flag === 'expiring_soon') {
     return (
       <span
-        className="badge"
-        style={{ background: '#fef3c7', color: '#92400e', marginLeft: 6 }}
+        className="badge u-background-amber-100 u-color-amber-800 u-margin-left-6px"
       >
         Expiring Soon
       </span>
@@ -340,10 +338,10 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
   usePageTitle(selected ? selected.title : { repository: 'Repository', foia: 'FOIA Requests', add: 'New Record', notifications: 'Notifications' }[tab]);
 
   return (
-    <div ref={keepRef} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div ref={keepRef} className="u-display-flex u-flex-direction-column u-gap-16px">
       <div>
-        <h1 style={{ margin: 0 }}>{tab === 'foia' ? 'FOIA / Public Records' : 'Contracts & Resolutions'}</h1>
-        <p className="muted" style={{ margin: '4px 0 0' }}>
+        <h1 className="u-margin-0">{tab === 'foia' ? 'FOIA / Public Records' : 'Contracts & Resolutions'}</h1>
+        <p className="muted u-margin-4px-0-0">
           {tab === 'foia'
             ? 'Track public records requests from intake to response.'
             : 'Central archive for city contracts, resolutions, ordinances, agreements, and renewal tracking.'}
@@ -376,18 +374,14 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
       )}
 
       {tab === 'add' && canManage && (
-        <form className="card" onSubmit={handleCreate} style={{ display: 'grid', gap: 12 }}>
+        <form className="card u-display-grid u-gap-12px" onSubmit={handleCreate}>
           <FormError error={createError} />
-          <h2 style={{ margin: 0 }}>New Repository Record</h2>
+          <h2 className="u-margin-0">New Repository Record</h2>
           <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-              gap: 12,
-            }}
+            className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-200px-1fr u-gap-12px"
           >
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Document #</div>
+              <div className="muted u-font-size-12px">Document #</div>
               <input
                 className="input"
                 name="doc_number"
@@ -397,7 +391,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               />
             </label>
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Category</div>
+              <div className="muted u-font-size-12px">Category</div>
               <select
                 className="input"
                 name="category"
@@ -410,7 +404,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               </select>
             </label>
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Status</div>
+              <div className="muted u-font-size-12px">Status</div>
               <select
                 className="input"
                 name="status"
@@ -423,7 +417,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               </select>
             </label>
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Title (required)</div>
+              <div className="muted u-font-size-12px">Title (required)</div>
               <input
                 className="input"
                 required
@@ -434,7 +428,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               />
             </label>
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Counterparty / Vendor</div>
+              <div className="muted u-font-size-12px">Counterparty / Vendor</div>
               <input
                 className="input"
                 name="counterparty"
@@ -444,7 +438,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               />
             </label>
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Effective Date</div>
+              <div className="muted u-font-size-12px">Effective Date</div>
               <input
                 type="date"
                 className="input"
@@ -454,7 +448,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               />
             </label>
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Expiration Date</div>
+              <div className="muted u-font-size-12px">Expiration Date</div>
               <input
                 type="date"
                 className="input"
@@ -464,7 +458,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               />
             </label>
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Renewal Notice (days)</div>
+              <div className="muted u-font-size-12px">Renewal Notice (days)</div>
               <input
                 type="number"
                 min="0"
@@ -477,7 +471,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               />
             </label>
             <label>
-              <div className="muted" style={{ fontSize: 12 }}>Tags</div>
+              <div className="muted u-font-size-12px">Tags</div>
               <input
                 className="input"
                 name="tags"
@@ -488,7 +482,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
             </label>
           </div>
           <label>
-            <div className="muted" style={{ fontSize: 12 }}>Notes</div>
+            <div className="muted u-font-size-12px">Notes</div>
             <textarea
               className="input"
               rows={2}
@@ -497,27 +491,27 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               onChange={(e) => setNewForm({ ...newForm, notes: e.target.value })}
             />
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+          <label className="u-display-flex u-align-items-center u-gap-8px u-cursor-pointer">
             <input
               type="checkbox"
-              style={{ width: 'auto', flexShrink: 0 }}
+              className="u-width-auto u-flex-shrink-0"
               name="is_public"
               checked={newForm.is_public}
               onChange={(e) => setNewForm({ ...newForm, is_public: e.target.checked })}
             />
             <span>Publish to public repository endpoint</span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+          <label className="u-display-flex u-align-items-center u-gap-8px u-cursor-pointer">
             <input
               type="checkbox"
-              style={{ width: 'auto', flexShrink: 0 }}
+              className="u-width-auto u-flex-shrink-0"
               name="auto_unpublish_on_expire"
               checked={newForm.auto_unpublish_on_expire}
               onChange={(e) => setNewForm({ ...newForm, auto_unpublish_on_expire: e.target.checked })}
             />
             <span>Auto-unpublish from Public Portal after Expiration Date</span>
           </label>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="u-display-flex u-gap-8px">
             <BusyButton type="submit" className="btn primary" busy={savingNew}>
               {savingNew ? 'Saving...' : 'Save Record'}
             </BusyButton>
@@ -536,15 +530,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
       <>
       {expiringCount > 0 && (
         <div
-          className="card"
-          style={{
-            background: '#fffbeb',
-            border: '1px solid #fcd34d',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 12,
-          }}
+          className="card u-background-amber-50 u-border-1px-solid-amber-300 u-display-flex u-justify-content-space-between u-align-items-center u-gap-12px"
         >
           <div>
             <strong>Renewal / Expiration Alert:</strong> {expiringCount} record
@@ -561,21 +547,18 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
       )}
 
       <div
-        className="card"
-        style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}
+        className="card u-display-flex u-flex-wrap-wrap u-gap-10px u-align-items-center"
       >
         <input
-          className="input"
+          className="input u-flex-1-1-220px"
           aria-label="Search records"
-          style={{ flex: '1 1 220px' }}
           placeholder="Search title, doc #, counterparty, tags..."
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
         <select
-          className="input"
+          className="input u-width-auto"
           aria-label="Filter records by category"
-          style={{ width: 'auto' }}
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
         >
@@ -585,9 +568,8 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
           ))}
         </select>
         <select
-          className="input"
+          className="input u-width-auto"
           aria-label="Filter records by status"
-          style={{ width: 'auto' }}
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
         >
@@ -596,10 +578,10 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
             <option key={s} value={s}>{s}</option>
           ))}
         </select>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, cursor: 'pointer' }}>
+        <label className="u-display-flex u-align-items-center u-gap-6px u-font-size-14px u-cursor-pointer">
           <input
             type="checkbox"
-            style={{ width: 'auto', flexShrink: 0 }}
+            className="u-width-auto u-flex-shrink-0"
             checked={expiringOnly}
             onChange={(e) => setExpiringOnly(e.target.checked)}
           />
@@ -608,7 +590,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
       </div>
 
       <div className={`split-detail-layout${selected ? '' : ' single'}`}>
-        <div className="card" role="region" aria-label="Public records repository" tabIndex={0} style={{ overflowX: 'auto' }}>
+        <div className="card u-overflow-x-auto" role="region" aria-label="Public records repository" tabIndex={0}>
           {list.error && <LoadError message={list.error} onRetry={loadRecords} />}
           {list.loading && !items.length ? (
             <LoadingSkeleton variant="table" label="Loading repository records…" />
@@ -616,17 +598,17 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
             <EmptyState>No repository records match the current filters.</EmptyState>
           ) : (
             <>
-            <div role="region" aria-label="Public records and contracts (scrollable)" tabIndex={0} style={{ overflowX: 'auto' }}>
+            <div role="region" aria-label="Public records and contracts (scrollable)" tabIndex={0} className="u-overflow-x-auto">
             <DataTable aria-label="Public records and contracts" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
-                <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
-                  <th scope="col" style={{ padding: '8px 6px' }}>Doc #</th>
-                  <th scope="col" style={{ padding: '8px 6px' }}>Title</th>
-                  {!selected && <th scope="col" style={{ padding: '8px 6px' }}>Category</th>}
-                  {!selected && <th scope="col" style={{ padding: '8px 6px' }}>Counterparty</th>}
-                  <th scope="col" style={{ padding: '8px 6px' }}>Expires</th>
-                  <th scope="col" style={{ padding: '8px 6px' }}>Status</th>
-                  {!selected && <th scope="col" style={{ padding: '8px 6px' }}>Files</th>}
+                <tr className="u-text-align-left u-border-bottom-1px-solid-gray-200">
+                  <th scope="col" className="u-padding-8px-6px">Doc #</th>
+                  <th scope="col" className="u-padding-8px-6px">Title</th>
+                  {!selected && <th scope="col" className="u-padding-8px-6px">Category</th>}
+                  {!selected && <th scope="col" className="u-padding-8px-6px">Counterparty</th>}
+                  <th scope="col" className="u-padding-8px-6px">Expires</th>
+                  <th scope="col" className="u-padding-8px-6px">Status</th>
+                  {!selected && <th scope="col" className="u-padding-8px-6px">Files</th>}
                 </tr>
               </thead>
               <tbody>
@@ -636,33 +618,29 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                     <tr
                       key={rec.id}
                       onClick={() => openDetail(rec)}
-                      style={{
-                        cursor: 'pointer',
-                        borderBottom: '1px solid #f3f4f6',
-                        background: isSel ? '#eff6ff' : 'transparent',
-                      }}
+                      className="u-cursor-pointer u-border-bottom-1px-solid-gray-100" style={{ background: isSel ? 'var(--c-blue-50)' : 'transparent' }}
                     >
-                      <td style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>
+                      <td className="u-padding-8px-6px u-white-space-nowrap">
                         {rec.doc_number || '—'}
                       </td>
-                      <td style={{ padding: '8px 6px' }}>
+                      <td className="u-padding-8px-6px">
                         <button type="button" className="link-btn" aria-current={isSel || undefined} onClick={(e) => { e.stopPropagation(); openDetail(rec); }}>
                           {rec.title}
                         </button>
                         <ExpiryBadge flag={rec.expiry_flag} />
                         {rec.is_public && (
-                          <span className="badge" style={{ marginLeft: 6 }}>
+                          <span className="badge u-margin-left-6px">
                             Public
                           </span>
                         )}
                       </td>
-                      {!selected && <td style={{ padding: '8px 6px' }}>{rec.category}</td>}
-                      {!selected && <td style={{ padding: '8px 6px' }}>{rec.counterparty || '—'}</td>}
-                      <td style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>
+                      {!selected && <td className="u-padding-8px-6px">{rec.category}</td>}
+                      {!selected && <td className="u-padding-8px-6px">{rec.counterparty || '—'}</td>}
+                      <td className="u-padding-8px-6px u-white-space-nowrap">
                         {formatDateOnly(rec.expiration_date, '—')}
                       </td>
-                      <td style={{ padding: '8px 6px' }}><StatusBadge status={rec.status} /></td>
-                      {!selected && <td style={{ padding: '8px 6px' }}>{(rec.files || []).length}</td>}
+                      <td className="u-padding-8px-6px"><StatusBadge status={rec.status} /></td>
+                      {!selected && <td className="u-padding-8px-6px">{(rec.files || []).length}</td>}
                     </tr>
                   );
                 })}
@@ -683,9 +661,9 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
         </div>
 
         {selected && editForm && (
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
-              <h2 ref={recordHeadingRef} tabIndex={-1} style={{ margin: 0, minWidth: 0, overflowWrap: 'anywhere' }}>{selected.title}</h2>
+          <div className="card u-display-flex u-flex-direction-column u-gap-14px">
+            <div className="u-display-flex u-justify-content-space-between u-align-items-flex-start u-gap-12px">
+              <h2 ref={recordHeadingRef} tabIndex={-1} className="u-margin-0 u-min-width-0 u-overflow-wrap-anywhere">{selected.title}</h2>
               <button
                 type="button"
                 className="btn sm"
@@ -695,11 +673,11 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               </button>
             </div>
 
-            <form onSubmit={handleSaveEdit} style={{ display: 'grid', gap: 10 }}>
+            <form onSubmit={handleSaveEdit} className="u-display-grid u-gap-10px">
               <FormError error={editError} />
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
+              <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-160px-1fr u-gap-8px">
                 <label>
-                  <div className="muted" style={{ fontSize: 12 }}>Doc #</div>
+                  <div className="muted u-font-size-12px">Doc #</div>
                   <input
                     className="input"
                     disabled={!canManage}
@@ -709,7 +687,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                   />
                 </label>
                 <label>
-                  <div className="muted" style={{ fontSize: 12 }}>Category</div>
+                  <div className="muted u-font-size-12px">Category</div>
                   <select
                     className="input"
                     disabled={!canManage}
@@ -723,7 +701,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                   </select>
                 </label>
                 <label>
-                  <div className="muted" style={{ fontSize: 12 }}>Status</div>
+                  <div className="muted u-font-size-12px">Status</div>
                   <select
                     className="input"
                     disabled={!canManage}
@@ -737,7 +715,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                   </select>
                 </label>
                 <label>
-                  <div className="muted" style={{ fontSize: 12 }}>Renewal Notice (days)</div>
+                  <div className="muted u-font-size-12px">Renewal Notice (days)</div>
                   <input
                     type="number"
                     min="0"
@@ -751,7 +729,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                   />
                 </label>
                 <label>
-                  <div className="muted" style={{ fontSize: 12 }}>Effective Date</div>
+                  <div className="muted u-font-size-12px">Effective Date</div>
                   <input
                     type="date"
                     className="input"
@@ -764,7 +742,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                   />
                 </label>
                 <label>
-                  <div className="muted" style={{ fontSize: 12 }}>Expiration Date</div>
+                  <div className="muted u-font-size-12px">Expiration Date</div>
                   <input
                     type="date"
                     className="input"
@@ -778,7 +756,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                 </label>
               </div>
               <label>
-                <div className="muted" style={{ fontSize: 12 }}>Title</div>
+                <div className="muted u-font-size-12px">Title</div>
                 <input
                   className="input"
                   disabled={!canManage}
@@ -788,7 +766,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                 />
               </label>
               <label>
-                <div className="muted" style={{ fontSize: 12 }}>Counterparty</div>
+                <div className="muted u-font-size-12px">Counterparty</div>
                 <input
                   className="input"
                   disabled={!canManage}
@@ -798,7 +776,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                 />
               </label>
               <label>
-                <div className="muted" style={{ fontSize: 12 }}>Tags</div>
+                <div className="muted u-font-size-12px">Tags</div>
                 <input
                   className="input"
                   disabled={!canManage}
@@ -808,7 +786,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                 />
               </label>
               <label>
-                <div className="muted" style={{ fontSize: 12 }}>Notes</div>
+                <div className="muted u-font-size-12px">Notes</div>
                 <textarea
                   className="input"
                   rows={2}
@@ -818,10 +796,10 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                   onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
                 />
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <label className="u-display-flex u-align-items-center u-gap-8px u-cursor-pointer">
                 <input
                   type="checkbox"
-                  style={{ width: 'auto', flexShrink: 0 }}
+                  className="u-width-auto u-flex-shrink-0"
                   disabled={!canManage}
                   name="is_public"
                   checked={editForm.is_public}
@@ -829,10 +807,10 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                 />
                 <span>Publicly visible</span>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <label className="u-display-flex u-align-items-center u-gap-8px u-cursor-pointer">
                 <input
                   type="checkbox"
-                  style={{ width: 'auto', flexShrink: 0 }}
+                  className="u-width-auto u-flex-shrink-0"
                   disabled={!canManage}
                   name="auto_unpublish_on_expire"
                   checked={editForm.auto_unpublish_on_expire}
@@ -842,7 +820,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               </label>
 
               {canManage && (
-                <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
+                <div className="u-display-flex u-gap-8px u-justify-content-space-between">
                   <BusyButton type="submit" className="btn primary" busy={savingEdit}>
                     {savingEdit ? 'Saving...' : 'Save Changes'}
                   </BusyButton>
@@ -857,8 +835,8 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               )}
             </form>
 
-            <div style={{ borderTop: '1px solid #e5e7eb', paddingTop: 12 }}>
-              <h3 style={{ margin: '0 0 8px' }}>Attached Files</h3>
+            <div className="u-border-top-1px-solid-gray-200 u-padding-top-12px">
+              <h3 className="u-margin-0-0-8px">Attached Files</h3>
               {canManage && (
                 <div
                   onDragOver={(e) => {
@@ -871,16 +849,9 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                     setDragOver(false);
                     uploadFiles(e.dataTransfer.files);
                   }}
-                  style={{
-                    border: `2px dashed ${dragOver ? '#2563eb' : '#cbd5e1'}`,
-                    borderRadius: 8,
-                    padding: 12,
-                    textAlign: 'center',
-                    marginBottom: 10,
-                    background: dragOver ? '#eff6ff' : '#f8fafc',
-                  }}
+                  className="u-padding-12px u-text-align-center u-margin-bottom-10px" style={{ border: `2px dashed ${dragOver ? 'var(--c-blue-600)' : 'var(--c-slate-300)'}`, borderRadius: 8, background: dragOver ? 'var(--c-blue-50)' : 'var(--c-slate-50)' }}
                 >
-                  <div style={{ fontSize: 13, marginBottom: 6 }}>
+                  <div className="u-font-size-13px u-margin-bottom-6px">
                     {uploading ? 'Uploading...' : 'Drag & drop files here or choose a file'}
                   </div>
                   <input
@@ -900,34 +871,26 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
               {(selected.files || []).length === 0 ? (
                 <EmptyState>No files attached.</EmptyState>
               ) : (
-                <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6 }}>
+                <ul className="u-list-style-none u-padding-0 u-margin-0 u-display-grid u-gap-6px">
                   {selected.files.map((f) => (
                     <li
                       key={f.id}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: '6px 8px',
-                        border: '1px solid #e5e7eb',
-                        borderRadius: 6,
-                        gap: 8,
-                      }}
+                      className="u-display-flex u-justify-content-space-between u-align-items-center u-padding-6px-8px u-border-1px-solid-gray-200 u-border-radius-6px u-gap-8px"
                     >
-                      <div style={{ minWidth: 0 }}>
+                      <div className="u-min-width-0">
                         <a
                           href={`/api/records/files/${f.id}/download`}
                           target="_blank"
                           rel="noreferrer"
-                          style={{ fontWeight: 500 }}
+                          className="u-font-weight-500"
                         >
                           {f.filename}
                         <span className="sr-only"> (opens in new tab)</span></a>
-                        <div className="muted" style={{ fontSize: 12 }}>
+                        <div className="muted u-font-size-12px">
                           {formatSize(f.size_bytes)} · {formatDate(f.created_at)}
                         </div>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                      <div className="u-display-flex u-align-items-center u-gap-6px u-flex-shrink-0">
                         {(f.content_type === 'application/pdf' || /\.pdf$/i.test(f.filename || '')) && (
                           <PdfComplianceButton url={`/api/records/files/${f.id}/compliance`} title={f.filename} label="Check PDF" />
                         )}
@@ -990,14 +953,14 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                   setSavingFoia(false);
                 }
               }}
-              style={{ display: 'grid', gap: '.75rem' }}
+              className="u-display-grid u-gap-0p75rem"
             >
               <div className="row">
-                <div className="field" style={{ flex: 1, minWidth: 160 }}>
+                <div className="field u-flex-1 u-min-width-160px">
                   <label htmlFor="foia-edit-assigned">Assigned To</label>
                   <input id="foia-edit-assigned" value={editingFoia.assigned_to} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, assigned_to: value })); }} />
                 </div>
-                <div className="field" style={{ minWidth: 150 }}>
+                <div className="field u-min-width-150px">
                   <label htmlFor="foia-edit-due">Due Date</label>
                   <input id="foia-edit-due" type="date" value={editingFoia.due_date} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, due_date: value })); }} />
                 </div>
@@ -1010,7 +973,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }) {
                 <label htmlFor="foia-edit-notes">Response Notes</label>
                 <textarea id="foia-edit-notes" rows={3} value={editingFoia.response_notes} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, response_notes: value })); }} />
               </div>
-              <div className="actions" style={{ justifyContent: 'flex-end' }}>
+              <div className="actions u-justify-content-flex-end">
                 <BusyButton type="button" className="btn" busy={savingFoia} onClick={() => setEditingFoia(null)}>Cancel</BusyButton>
                 <BusyButton type="submit" className="btn primary" busy={savingFoia}>{savingFoia ? 'Saving…' : 'Save Details'}</BusyButton>
               </div>

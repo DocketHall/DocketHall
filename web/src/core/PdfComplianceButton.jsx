@@ -81,46 +81,40 @@ export default function PdfComplianceButton({
           onClose={() => setResult(null)}
         >
           <div className="modal-card md">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.75rem', marginBottom: '.75rem' }}>
-              <h2 id={titleId} style={{ margin: 0 }}>PDF Accessibility Check</h2>
+            <div className="u-display-flex u-justify-content-space-between u-align-items-center u-gap-0p75rem u-margin-bottom-0p75rem">
+              <h2 id={titleId} className="u-margin-0">PDF Accessibility Check</h2>
               <span className={`badge ${result.summary === 'Non-Compliant' ? 'disabled' : 'draft'}`}>
                 {result.summary}
               </span>
             </div>
-            <div className="muted" style={{ fontSize: '.86rem', marginBottom: '.85rem' }}>
+            <div className="muted u-font-size-0p86rem u-margin-bottom-0p85rem">
               <strong>{result.filename || title}</strong> &middot; {result.page_count} page(s)
             </div>
-            <p style={{ fontSize: '.84rem', margin: '0 0 .6rem' }}>
+            <p className="u-font-size-0p84rem u-margin-0-0-0p6rem">
               Automatic checks cannot prove a document is accessible. A person still has to review it.
             </p>
-            <div role="region" aria-label="Check results" tabIndex={0} style={{ display: 'grid', gap: '.5rem', maxHeight: '55vh', overflowY: 'auto' }}>
+            <div role="region" aria-label="Check results" tabIndex={0} className="u-display-grid u-gap-0p5rem u-max-height-55vh u-overflow-y-auto">
               {(result.checks || []).map((c) => {
-                const borderLeft = c.status === 'fail' ? '4px solid #dc2626' : (c.status === 'warn' ? '4px solid #d97706' : '4px solid #16a34a');
-                const bg = c.status === 'fail' ? '#fef2f2' : (c.status === 'warn' ? '#fffbeb' : '#f8fafc');
+                const borderLeft = c.status === 'fail' ? '4px solid var(--c-red-600)' : (c.status === 'warn' ? '4px solid var(--c-amber-600)' : '4px solid var(--c-green-600)');
+                const bg = c.status === 'fail' ? 'var(--c-red-50)' : (c.status === 'warn' ? 'var(--c-amber-50)' : 'var(--c-slate-50)');
                 return (
                   <div
                     key={c.id}
-                    style={{
-                      border: '1px solid #d9e2ec',
-                      borderLeft,
-                      borderRadius: 6,
-                      padding: '.55rem .7rem',
-                      background: bg,
-                    }}
+                    className="u-border-radius-6px u-padding-0p55rem-0p7rem" style={{ border: '1px solid var(--c-d9e2ec)', borderLeft, background: bg }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.5rem', marginBottom: '.2rem' }}>
-                      <strong style={{ fontSize: '.88rem' }}>{c.label}</strong>
+                    <div className="u-display-flex u-justify-content-space-between u-align-items-center u-gap-0p5rem u-margin-bottom-0p2rem">
+                      <strong className="u-font-size-0p88rem">{c.label}</strong>
                       {statusBadge(c.status)}
                     </div>
-                    <div style={{ fontSize: '.83rem', color: '#334155', lineHeight: 1.4 }}>{c.detail}</div>
+                    <div className="u-font-size-0p83rem u-color-slate-700 u-line-height-1p4">{c.detail}</div>
                   </div>
                 );
               })}
             </div>
-            <div style={{ marginTop: '.75rem' }}>
+            <div className="u-margin-top-0p75rem">
               <PdfExportChecklist />
             </div>
-            <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
+            <div className="modal-footer u-justify-content-space-between">
               <RequestAccessibleVersionButton documentTitle={result.filename || title} documentUrl={documentUrlFor(url)} />
               <button type="button" className="btn primary" onClick={() => setResult(null)}>
                 Close

@@ -183,7 +183,7 @@ export default function CivicAppLauncher({
             <>
               <hr className="civic-launcher-divider" />
               <div className="civic-launcher-section-label">City Links</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '.2rem' }}>
+              <div className="u-display-flex u-flex-direction-column u-gap-0p2rem">
                 {ecosystemLinks.map((lnk) => (
                   <a
                     key={lnk.href}

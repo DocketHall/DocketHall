@@ -22,10 +22,10 @@ import { useToast } from '../../../core/toast.jsx';
 export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegion, googleOpenUrl, setGeojsonFeatures }) {
   const showToast = useToast();
   return (
-    <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
-        <h2 style={{ margin: 0 }}>Interactive Parcel &amp; GIS Map</h2>
-        <div className="tabs" style={{ margin: 0 }} role="tablist" aria-label="Property profile sections" onKeyDown={handleTabListKeyDown}>
+    <div className="between u-margin-bottom-0p65rem u-flex-wrap-wrap u-gap-0p5rem">
+      <div className="u-display-flex u-align-items-center u-gap-0p5rem u-flex-wrap-wrap">
+        <h2 className="u-margin-0">Interactive Parcel &amp; GIS Map</h2>
+        <div className="tabs u-margin-0" role="tablist" aria-label="Property profile sections" onKeyDown={handleTabListKeyDown}>
           <button role="tab" aria-selected={mapView === 'map'} tabIndex={mapView === 'map' ? 0 : -1} type="button" className={`btn sm${mapView === 'map' ? ' active' : ''}`} onClick={() => setMapView('map')}>
             Interactive Map
           </button>
@@ -34,7 +34,7 @@ export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegio
           </button>
         </div>
       </div>
-      <div className="actions" style={{ flexWrap: 'wrap' }}>
+      <div className="actions u-flex-wrap-wrap">
         {mapView === 'map' && (
           <>
             <input
@@ -43,7 +43,7 @@ export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegio
               placeholder="City, ST ZIP (e.g. Oakridge, MN 55110)"
               value={mapRegion}
               onChange={(e) => setMapRegion(e.target.value)}
-              style={{ width: '240px', padding: '.28rem .5rem', fontSize: '.82rem' }}
+              className="u-width-240px u-padding-0p28rem-0p5rem u-font-size-0p82rem"
             />
             <a className="btn sm" href={googleOpenUrl} target="_blank" rel="noreferrer">
               Open in Google Maps &rarr;
@@ -51,7 +51,7 @@ export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegio
           </>
         )}
         {mapView === 'geojson' && (
-          <label className="btn sm" style={{ cursor: 'pointer' }}>
+          <label className="btn sm u-cursor-pointer">
             Load GeoJSON Layer (.geojson / .json)
             <input
               type="file"

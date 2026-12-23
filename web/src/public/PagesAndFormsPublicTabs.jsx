@@ -100,11 +100,11 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
   }, [initialItemId, data.pages]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div className="u-display-flex u-flex-direction-column u-gap-1rem">
       {data.quick_links.length > 0 && (
         <div className="card">
-          <h2 style={{ margin: '0 0 .65rem' }}>Quick Links</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 230px), 1fr))', gap: '.65rem' }}>
+          <h2 className="u-margin-0-0-0p65rem">Quick Links</h2>
+          <div className="u-display-grid u-grid-template-columns-repeat-auto-fill-minmax-min-100pct-230px-1fr u-gap-0p65rem">
             {data.quick_links.map((l) => {
               const safeUrl = safeHttpUrl(l.url) || '#';
               const isExternal = isExternalHttpUrl(safeUrl);
@@ -114,18 +114,10 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
                   href={safeUrl}
                   target={isExternal ? '_blank' : undefined}
                   rel={isExternal ? 'noreferrer' : undefined}
-                  style={{
-                    display: 'block',
-                    border: '1px solid #cbd5e1',
-                    borderRadius: 8,
-                    padding: '.75rem',
-                    background: '#f8fafc',
-                    textDecoration: 'none',
-                    color: 'inherit',
-                  }}
+                  className="u-display-block u-border-1px-solid-slate-300 u-border-radius-8px u-padding-0p75rem u-background-slate-50 u-text-decoration-none u-color-inherit"
                 >
-                  <strong style={{ color: 'var(--cd-primary, #2563eb)' }}>{l.label} <span aria-hidden="true">&rarr;</span></strong>
-                  {l.description && <div className="muted" style={{ fontSize: '.83rem', marginTop: 3 }}>{l.description}</div>}
+                  <strong className="u-color-primary-3">{l.label} <span aria-hidden="true">&rarr;</span></strong>
+                  {l.description && <div className="muted u-font-size-0p83rem u-margin-top-3px">{l.description}</div>}
                   {isExternal && <span className="sr-only"> (opens in new tab)</span>}
                 </a>
               );
@@ -135,8 +127,8 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
       )}
 
       <div className="card">
-        <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-          <p className="muted" style={{ margin: 0 }}>
+        <div className="between u-margin-bottom-0p75rem u-flex-wrap-wrap u-gap-0p5rem">
+          <p className="muted u-margin-0">
             Browse city guides, resident information, and community resources.
           </p>
           <input
@@ -144,7 +136,7 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
             placeholder="Search city info…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            style={{ minWidth: 210 }}
+            className="u-min-width-210px"
           />
         </div>
 
@@ -158,7 +150,7 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
         )}
 
         {initialItemId === 'accessibility-statement' && (
-          <p style={{ margin: '0 0 .75rem' }}>
+          <p className="u-margin-0-0-0p75rem">
             <RequestAccessibleVersionButton
               documentTitle="a city document"
               documentUrl="/pages/accessibility-statement"
@@ -178,7 +170,7 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
             {q.trim() ? 'No city information pages match your search.' : 'No city information pages published yet.'}
           </p>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '.65rem' }}>
+          <div className="u-display-flex u-flex-direction-column u-gap-0p65rem">
             {data.pages.map((p) => {
               const isOpen = openId === p.id;
               return (
@@ -186,12 +178,12 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
                   key={p.id}
                   id={`pub-page-card-${p.id}`}
                   tabIndex={isOpen ? -1 : undefined}
-                  style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.85rem 1rem', background: '#fff', scrollMarginTop: '1rem' }}
+                  className="u-border-1px-solid-slate-200 u-border-radius-8px u-padding-0p85rem-1rem u-background-white u-scroll-margin-top-1rem"
                 >
-                  <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
+                  <div className="between u-gap-0p5rem u-flex-wrap-wrap">
                     <div>
-                      <span className="badge neutral" style={{ marginRight: '.45rem' }}>{p.category}</span>
-                      <h2 style={{ display: 'inline', margin: 0, fontSize: '1.04rem' }}>{p.title}</h2>
+                      <span className="badge neutral u-margin-right-0p45rem">{p.category}</span>
+                      <h2 className="u-display-inline u-margin-0 u-font-size-1p04rem">{p.title}</h2>
                     </div>
                     <button
                       type="button"
@@ -207,9 +199,9 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
                       {isOpen ? 'Collapse' : 'Read Page'}
                     </button>
                   </div>
-                  {p.summary && <p className="muted" style={{ margin: '.35rem 0 0', fontSize: '.9rem' }}>{p.summary}</p>}
+                  {p.summary && <p className="muted u-margin-0p35rem-0-0 u-font-size-0p9rem">{p.summary}</p>}
                   {isOpen && p.body && (
-                    <div style={{ marginTop: '.65rem', paddingTop: '.65rem', borderTop: '1px solid #e2e8f0' }}>
+                    <div className="u-margin-top-0p65rem u-padding-top-0p65rem u-border-top-1px-solid-slate-200">
                       <RichTextContent text={p.body} />
                     </div>
                   )}
@@ -308,9 +300,9 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div className="u-display-flex u-flex-direction-column u-gap-1rem">
       <div className="card">
-        <p className="muted" style={{ margin: '0 0 .75rem' }}>
+        <p className="muted u-margin-0-0-0p75rem">
           Submit city applications, data requests, and vote in community polls.
         </p>
         {loading ? (
@@ -323,27 +315,18 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
         ) : forms.length === 0 ? (
           <EmptyState role="status">No active forms or polls right now.</EmptyState>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '.75rem' }}>
+          <div className="u-display-grid u-grid-template-columns-repeat-auto-fill-minmax-min-100pct-260px-1fr u-gap-0p75rem">
             {forms.map((frm) => (
               <div
                 key={frm.id}
-                style={{
-                  border: activeFormId === frm.id ? '2px solid var(--cd-primary)' : '1px solid #e2e8f0',
-                  borderRadius: 8,
-                  padding: '.85rem',
-                  background: '#fff',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  gap: '.5rem',
-                }}
+                className="u-padding-0p85rem u-background-white u-display-flex u-flex-direction-column u-justify-content-space-between u-gap-0p5rem" style={{ border: activeFormId === frm.id ? '2px solid var(--cd-primary)' : '1px solid var(--c-slate-200)', borderRadius: 8 }}
               >
                 <div>
-                  <span className="badge neutral" style={{ marginBottom: '.35rem', display: 'inline-block' }}>
+                  <span className="badge neutral u-margin-bottom-0p35rem u-display-inline-block">
                     {frm.form_kind === 'poll' ? 'Opinion Poll' : 'Online Form'}
                   </span>
-                  <h2 style={{ margin: '0 0 .25rem', fontSize: '1.02rem' }}>{frm.title}</h2>
-                  {frm.description && <p className="muted" style={{ margin: 0, fontSize: '.86rem' }}>{frm.description}</p>}
+                  <h2 className="u-margin-0-0-0p25rem u-font-size-1p02rem">{frm.title}</h2>
+                  {frm.description && <p className="muted u-margin-0 u-font-size-0p86rem">{frm.description}</p>}
                 </div>
                 <div>
                   <button
@@ -368,11 +351,11 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
 
       {activeForm && (
         <div className="card">
-          <div className="between" style={{ marginBottom: '.65rem' }}>
-            <h2 ref={formHeadingRef} id="pub-active-form-title" tabIndex={-1} style={{ margin: 0 }}>{activeForm.title}</h2>
+          <div className="between u-margin-bottom-0p65rem">
+            <h2 ref={formHeadingRef} id="pub-active-form-title" tabIndex={-1} className="u-margin-0">{activeForm.title}</h2>
             <button type="button" className="btn sm" onClick={() => { setActiveFormId(null); onItemChange?.(''); }}>Close</button>
           </div>
-          {activeForm.description && <p className="muted" style={{ marginTop: 0 }}>{activeForm.description}</p>}
+          {activeForm.description && <p className="muted u-margin-top-0">{activeForm.description}</p>}
 
           {submitted ? (
             <div>
@@ -385,9 +368,9 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
               )}
             </div>
           ) : (
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '.85rem' }}>
+          <form onSubmit={handleSubmit} className="u-display-flex u-flex-direction-column u-gap-0p85rem">
             {activeForm.form_kind === 'poll' && (
-              <p style={{ margin: 0 }}>
+              <p className="u-margin-0">
                 {activeForm.allow_anonymous
                   ? 'This is an informal poll. Anyone can vote without signing in, so the results are not an official count.'
                   : `Each person can vote once.${me ? '' : ' Sign in to your account to vote.'}`}
@@ -395,11 +378,11 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
             )}
             {activeForm.form_kind !== 'poll' && (
               <div className="row">
-                <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                <div className="field u-flex-1 u-min-width-180px">
                   <label htmlFor="pub-frm-name">Your Name{activeForm.allow_anonymous ? ' (optional)' : ' *'}</label>
                   <input id="pub-frm-name" autoComplete="name" required={!activeForm.allow_anonymous} value={subName} onChange={(e) => setSubName(e.target.value)} />
                 </div>
-                <div className="field" style={{ flex: 1, minWidth: 180 }}>
+                <div className="field u-flex-1 u-min-width-180px">
                   <label htmlFor="pub-frm-email">Email{activeForm.allow_anonymous ? ' (optional)' : ' *'}</label>
                   <input id="pub-frm-email" type="email" autoComplete="email" required={!activeForm.allow_anonymous} value={subEmail} onChange={(e) => setSubEmail(e.target.value)} />
                 </div>
@@ -419,26 +402,26 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
           )}
 
           {activeForm.form_kind === 'poll' && activeForm.show_poll_results && activeForm.poll_results && (
-            <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
-              <h3 style={{ margin: '0 0 .5rem', fontSize: '.98rem' }}>
+            <div className="u-margin-top-1rem u-padding-top-0p85rem u-border-top-1px-solid-slate-200">
+              <h3 className="u-margin-0-0-0p5rem u-font-size-0p98rem">
                 Current Poll Results ({activeForm.poll_results.total_votes} {activeForm.poll_results.total_votes === 1 ? 'vote' : 'votes'})
               </h3>
               {Object.entries(activeForm.poll_results.tallies || {}).map(([key, counts]) => (
-                <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: '.45rem', marginBottom: '.85rem' }}>
-                  <h4 style={{ margin: 0, fontSize: '.9rem' }}>
+                <div key={key} className="u-display-flex u-flex-direction-column u-gap-0p45rem u-margin-bottom-0p85rem">
+                  <h4 className="u-margin-0 u-font-size-0p9rem">
                     {activeForm.poll_results.labels?.[key] || (activeForm.fields || []).find((f) => f.key === key)?.label || key}
                   </h4>
                   {Object.entries(counts).map(([opt, cnt]) => {
                     const tot = activeForm.poll_results.total_votes || 0;
                     const pct = tot > 0 ? Math.round((cnt / tot) * 100) : 0;
                     return (
-                      <div key={opt} style={{ fontSize: '.86rem' }}>
-                        <div className="between" style={{ marginBottom: 2 }}>
+                      <div key={opt} className="u-font-size-0p86rem">
+                        <div className="between u-margin-bottom-2px">
                           <span>{opt}</span>
                           <span className="muted">{cnt} ({pct}%)</span>
                         </div>
-                        <div style={{ height: 8, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden' }}>
-                          <div style={{ width: `${pct}%`, height: '100%', background: 'var(--cd-primary, #2563eb)' }} />
+                        <div className="u-height-8px u-background-slate-200 u-border-radius-4px u-overflow-hidden">
+                          <div className="u-height-100pct u-background-primary-3" style={{ width: `${pct}%` }} />
                         </div>
                       </div>
                     );

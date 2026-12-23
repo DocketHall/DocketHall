@@ -21,8 +21,8 @@ import { upfrontFeeCents } from '../permitFees.js';
 export function TypeAndUseSelects({ catalog, form, availableUses, selectedType }) {
   const { typeId, useId, setTypeId, setUseId } = form;
   return (
-    <div className="row" style={{ marginBottom: '.85rem' }}>
-      <div className="field" style={{ flex: 1, minWidth: '220px' }}>
+    <div className="row u-margin-bottom-0p85rem">
+      <div className="field u-flex-1 u-min-width-220px">
         <label htmlFor="permit-type-sel">Permit Type (required)</label>
         <select
           id="permit-type-sel"
@@ -41,7 +41,7 @@ export function TypeAndUseSelects({ catalog, form, availableUses, selectedType }
           ))}
         </select>
       </div>
-      <div className="field" style={{ flex: 2, minWidth: '260px' }}>
+      <div className="field u-flex-2 u-min-width-260px">
         <label htmlFor="permit-use-sel">Permit Application / Use (required)</label>
         <select id="permit-use-sel" required value={useId} disabled={!typeId} onChange={(e) => setUseId(e.target.value)}>
           <option value="">{typeId ? 'Choose what the permit is for…' : 'Choose a permit type first'}</option>
@@ -58,14 +58,14 @@ export function PermitNotices({ selectedType, selectedUse }) {
   return (
     <>
       {selectedType?.sold_by_spot && (
-        <div role="alert" style={{ marginBottom: '.85rem' }}>
+        <div role="alert" className="u-margin-bottom-0p85rem">
           This permit comes with a reserved spot, so there is no application here.{' '}
           <a href="/reserve">Choose your spot</a> to get it.
         </div>
       )}
 
       {selectedUse && (selectedUse.requires_coi || selectedUse.requires_plans || selectedUse.requires_survey) && (
-        <div className="muted" style={{ fontSize: '.86rem', marginBottom: '.85rem' }}>
+        <div className="muted u-font-size-0p86rem u-margin-bottom-0p85rem">
           <strong>Checklist for this permit:</strong>{' '}
           {[
             selectedUse.requires_coi && 'Certificate of Insurance',

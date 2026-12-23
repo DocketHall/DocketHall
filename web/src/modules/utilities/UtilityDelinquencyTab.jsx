@@ -101,14 +101,14 @@ export default function UtilityDelinquencyTab({ settings }) {
   };
 
   return (
-    <div style={{ display: 'grid', gap: '1rem' }}>
-      <h1 style={{ margin: 0 }}>{lateFeesOn ? 'Late Fees & Tax Roll' : 'Tax Roll'}</h1>
+    <div className="u-display-grid u-gap-1rem">
+      <h1 className="u-margin-0">{lateFeesOn ? 'Late Fees & Tax Roll' : 'Tax Roll'}</h1>
       {lateFeesOn && (
-        <div className="card" style={{ padding: '1rem' }}>
-          <div className="between" style={{ flexWrap: 'wrap', gap: '.75rem' }}>
+        <div className="card u-padding-1rem">
+          <div className="between u-flex-wrap-wrap u-gap-0p75rem">
             <div>
-              <h2 style={{ margin: 0 }}>Late-Fee Aging</h2>
-              <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.85rem' }}>
+              <h2 className="u-margin-0">Late-Fee Aging</h2>
+              <p className="muted u-margin-0p2rem-0-0 u-font-size-0p85rem">
                 City Rule: {settings ? lateFeeRule(settings) : '—'}
                 {Number(settings?.late_fee_grace_days || 0) > 0 ? ` (${settings.late_fee_grace_days}-day grace period)` : ''}.
               </p>
@@ -120,20 +120,20 @@ export default function UtilityDelinquencyTab({ settings }) {
         </div>
       )}
 
-      <div className="card" style={{ padding: '1rem' }}>
-        <div className="between" style={{ marginBottom: '.75rem', flexWrap: 'wrap', gap: '.75rem' }}>
+      <div className="card u-padding-1rem">
+        <div className="between u-margin-bottom-0p75rem u-flex-wrap-wrap u-gap-0p75rem">
           <div>
-            <h2 style={{ margin: 0 }}>Year-End Delinquent Utility Roll (Certify to Property Taxes)</h2>
-            <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.85rem' }}>
+            <h2 className="u-margin-0">Year-End Delinquent Utility Roll (Certify to Property Taxes)</h2>
+            <p className="muted u-margin-0p2rem-0-0 u-font-size-0p85rem">
               Unpaid utility balances over {settings ? `${formatMoney(Number(settings.tax_cert_min_balance || 0))}` : 'the minimum set by the city'}
               {settings?.tax_cert_county_name ? ` for ${settings.tax_cert_county_name}` : ''}.
               {Number(settings?.tax_cert_admin_fee || 0) > 0 ? ` Includes ${formatMoney(Number(settings.tax_cert_admin_fee))} admin fee per account.` : ''}
             </p>
           </div>
-          <div className="actions" style={{ alignItems: 'center' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '.35rem', fontSize: '.85rem' }}>
+          <div className="actions u-align-items-center">
+            <label className="u-display-flex u-align-items-center u-gap-0p35rem u-font-size-0p85rem">
               <span>Tax Year</span>
-              <input type="number" style={{ width: '90px' }} value={year} onChange={(e) => setYear(e.target.value)} />
+              <input type="number" className="u-width-90px" value={year} onChange={(e) => setYear(e.target.value)} />
             </label>
             <a className="btn sm" href={`/api/utilities/tax-certification.csv?year=${encodeURIComponent(year)}&roll=pending`} download>
               Export CSV
@@ -148,7 +148,7 @@ export default function UtilityDelinquencyTab({ settings }) {
         </div>
 
         {!loading && roll.certified_count > 0 && (
-          <p style={{ margin: '0 0 .75rem' }}>
+          <p className="u-margin-0-0-0p75rem">
             {roll.certified_count} account(s) totaling {formatMoney(Number(roll.certified_total || 0))} already certified for {year}:{' '}
             <a href={`/api/utilities/tax-certification.csv?year=${encodeURIComponent(year)}&roll=certified`} download>Certified roll CSV</a>
             {' · '}
@@ -167,7 +167,7 @@ export default function UtilityDelinquencyTab({ settings }) {
         ) : !roll.items?.length ? (
           <EmptyState>No unpaid utility accounts currently qualify for {year} property tax certification.</EmptyState>
         ) : (
-          <div role="region" aria-label="Delinquent utility accounts" tabIndex={0} style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label="Delinquent utility accounts" tabIndex={0} className="u-overflow-x-auto">
             <DataTable aria-label="Delinquent utility accounts">
               <thead>
                 <tr>

@@ -21,12 +21,11 @@ import { downloadBackupArchive } from '../api.js';
 
 export function SessionBanners({ headerHeight, sessionWarnMinutes, sessionExpired, extendingSession, handleExtendSession }) {
   return (
-    <div className="session-banners" style={{ position: 'sticky', top: headerHeight, zIndex: 40 }}>
+    <div className="session-banners u-position-sticky u-z-index-40" style={{ top: headerHeight }}>
     {sessionWarnMinutes !== null && (
       <div
-        className="banner show"
+        className="banner show u-background-amber-50 u-border-color-amber-500 u-color-amber-900 u-margin-bottom-1rem"
         role="alert"
-        style={{ background: '#fffbeb', borderColor: '#f59e0b', color: '#78350f', marginBottom: '1rem' }}
       >
         <span>
           <strong>Session Expiring Soon:</strong> Your session will expire in about {sessionWarnMinutes} minute{sessionWarnMinutes === 1 ? '' : 's'}. Extend your session to avoid losing unsaved work.
@@ -43,7 +42,7 @@ export function SessionBanners({ headerHeight, sessionWarnMinutes, sessionExpire
     )}
 
     {sessionExpired && (
-      <div className="banner show" role="alert" style={{ background: '#fffbeb', borderColor: '#f59e0b', color: '#78350f', marginBottom: '1rem' }}>
+      <div className="banner show u-background-amber-50 u-border-color-amber-500 u-color-amber-900 u-margin-bottom-1rem" role="alert">
         <span><strong>Your session has ended.</strong> Copy any unsaved text, then sign in again.</span>
         <a className="btn sm primary" href={`/?next=${encodeURIComponent(`${location.pathname}${location.search}`)}`}>Sign in</a>
       </div>
@@ -58,9 +57,8 @@ export function AccountBanners({ me, backupStatus, openPasswordDialog, refreshBa
     <>
       {me?.is_default_password && (
         <div
-          className="banner show"
+          className="banner show u-background-red-50 u-border-color-red-400 u-color-red-800 u-margin-bottom-1rem"
           role="alert"
-          style={{ background: '#fef2f2', borderColor: '#f87171', color: '#991b1b', marginBottom: '1rem' }}
         >
           <span>
             <strong>Security Warning:</strong> You are signed in with the default administrator password (<code>admin</code>). Please change your password immediately.
@@ -76,7 +74,7 @@ export function AccountBanners({ me, backupStatus, openPasswordDialog, refreshBa
       )}
 
       {backupStatus.overdue && me?.can_manage_infra && (
-        <div className="banner show" role="alert" style={{ background: '#fef2f2', borderColor: '#fca5a5', color: '#991b1b', marginBottom: '1rem' }}>
+        <div className="banner show u-background-red-50 u-border-color-red-300 u-color-red-800 u-margin-bottom-1rem" role="alert">
           <span>
             {backupStatus.last_backup_at
               ? `Backup reminder: Last backup was ${backupStatus.days_since_backup} day(s) ago (interval: every ${backupStatus.reminder_days} days).`

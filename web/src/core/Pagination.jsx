@@ -68,28 +68,20 @@ export default function Pagination({
 
   return (
     <div
-      className="between"
-      style={{
-        marginTop: '.75rem',
-        paddingTop: '.6rem',
-        borderTop: '1px solid #e2e8f0',
-        flexWrap: 'wrap',
-        gap: '.5rem',
-        fontSize: '.85rem',
-      }}
+      className="between u-margin-top-0p75rem u-padding-top-0p6rem u-border-top-1px-solid-slate-200 u-flex-wrap-wrap u-gap-0p5rem u-font-size-0p85rem"
     >
       <span className="muted">
         Showing {start}–{end} of {totalItems}
       </span>
-      <div className="actions" style={{ alignItems: 'center', gap: '.45rem', flexWrap: 'wrap' }}>
+      <div className="actions u-align-items-center u-gap-0p45rem u-flex-wrap-wrap">
         {onPageSizeChange && (
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem', margin: 0, fontSize: '.82rem' }}>
+          <label className="u-display-inline-flex u-align-items-center u-gap-0p35rem u-margin-0 u-font-size-0p82rem">
             <span className="muted">Rows:</span>
             <select
               aria-label="Rows per page"
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              style={{ width: 'auto', padding: '.22rem .4rem', fontSize: '.82rem' }}
+              className="u-width-auto u-padding-0p22rem-0p4rem u-font-size-0p82rem"
             >
               {pageSizeOptions.map((n) => (
                 <option key={n} value={n}>{n}</option>
@@ -106,7 +98,7 @@ export default function Pagination({
             >
               &laquo; Prev
             </BusyButton>
-            <span className="muted" style={{ minWidth: '5.5rem', textAlign: 'center' }}>
+            <span className="muted u-min-width-5p5rem u-text-align-center">
               Page {safePage} of {totalPages}
             </span>
             <BusyButton

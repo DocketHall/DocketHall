@@ -25,7 +25,7 @@ const BADGES = { fulfilled: 'active', open: 'disabled' };
 
 function ReplyTo({ r }) {
   return (
-    <div className="muted" style={{ fontSize: '.82rem', margin: '.2rem 0 .45rem' }}>
+    <div className="muted u-font-size-0p82rem u-margin-0p2rem-0-0p45rem">
       {r.requester_name || 'Anonymous'}{r.requester_email ? ` (${r.requester_email})` : ''}
       {r.requester_phone ? ` · Phone: ${r.requester_phone}` : ''}
       {!r.requester_email && !r.requester_phone ? ' · No way to reply' : ''} · SLA: {r.sla_target_days} business days
@@ -58,8 +58,8 @@ function RequestActions({ r, updateRequestStatus }) {
 
 function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }) {
   return (
-    <div style={{ padding: '.7rem .85rem', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' }}>
-      <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
+    <div className="u-padding-0p7rem-0p85rem u-border-1px-solid-var-border-e2e8f0 u-border-radius-8px">
+      <div className="between u-gap-0p5rem u-flex-wrap-wrap">
         <strong>{r.document_title}</strong>
         <span className={`badge ${BADGES[r.status] || 'draft'}`}>
           {r.status}
@@ -67,21 +67,21 @@ function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }) {
       </div>
       <ReplyTo r={r} />
       {r.document_url?.startsWith('/') && safeHttpUrl(r.document_url) && (
-        <p style={{ margin: '0 0 .45rem', fontSize: '.86rem' }}>
+        <p className="u-margin-0-0-0p45rem u-font-size-0p86rem">
           <a href={safeHttpUrl(r.document_url)} target="_blank" rel="noreferrer">
             Open the document<span className="sr-only"> {r.document_title} (opens in new tab)</span>
           </a>
         </p>
       )}
-      {r.notes && <p style={{ margin: '0 0 .45rem', fontSize: '.86rem' }}>{r.notes}</p>}
-      <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
+      {r.notes && <p className="u-margin-0-0-0p45rem u-font-size-0p86rem">{r.notes}</p>}
+      <div className="u-display-flex u-gap-0p4rem u-flex-wrap-wrap u-align-items-center">
         <input
           type="text"
           aria-label={`Resolution note for request ${r.id}`}
           placeholder="Resolution note (optional)"
           value={reqNoteById[r.id] ?? r.resolution_note ?? ''}
           onChange={(e) => { const { value } = e.target; setReqNoteById((prev) => ({ ...prev, [r.id]: value })); }}
-          style={{ flex: '1 1 200px', fontSize: '.82rem' }}
+          className="u-flex-1-1-200px u-font-size-0p82rem"
         />
         <RequestActions r={r} updateRequestStatus={updateRequestStatus} />
       </div>
@@ -103,7 +103,7 @@ function RequestList(props) {
     return loadingReqs ? null : <EmptyState>No accessibility remediation requests yet.</EmptyState>;
   }
   return (
-    <div style={{ display: 'grid', gap: '.65rem' }}>
+    <div className="u-display-grid u-gap-0p65rem">
       {requests.map((r) => <Request key={r.id} {...props} r={r} />)}
     </div>
   );
@@ -113,10 +113,10 @@ export default function RequestsTab(props) {
   const { requestsHeadingRef, loadRequests, loadingReqs } = props;
   return (
     <div className="card">
-      <div className="between" style={{ marginBottom: '.75rem', gap: '.5rem', flexWrap: 'wrap' }}>
+      <div className="between u-margin-bottom-0p75rem u-gap-0p5rem u-flex-wrap-wrap">
         <div>
-          <h2 ref={requestsHeadingRef} tabIndex={-1} style={{ margin: 0 }}>Accessibility Remediation Requests</h2>
-          <p className="muted" style={{ margin: '.2rem 0 0', fontSize: '.86rem' }}>
+          <h2 ref={requestsHeadingRef} tabIndex={-1} className="u-margin-0">Accessibility Remediation Requests</h2>
+          <p className="muted u-margin-0p2rem-0-0 u-font-size-0p86rem">
             Resident requests for accessible versions of PDFs, tracked against your SLA target.
           </p>
         </div>

@@ -21,7 +21,7 @@ import FormError from '../../../core/FormError.jsx';
 export default function ReinspectionForm({ selected, reinspForm, setReinspForm, onSubmit, busy, error }) {
   return (
     <form
-      style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
+      className="u-display-flex u-gap-6px u-flex-wrap-wrap u-align-items-center"
       onSubmit={onSubmit}
     >
       <input
@@ -29,15 +29,13 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
         title={reinspForm.outcome === 'extended' ? 'New compliance deadline (required)' : 'Inspect date'}
         type="date"
         required={reinspForm.outcome === 'extended'}
-        className="input"
-        style={{ width: 'auto' }}
+        className="input u-width-auto"
         data-field="inspect_date"
         value={reinspForm.inspect_date}
         onChange={(e) => setReinspForm({ ...reinspForm, inspect_date: e.target.value })}
       />
       <select aria-label="Outcome"
-        className="input"
-        style={{ width: 'auto' }}
+        className="input u-width-auto"
         data-field="outcome"
         value={reinspForm.outcome}
         onChange={(e) => setReinspForm({ ...reinspForm, outcome: e.target.value })}
@@ -48,15 +46,14 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
         <option value="extended">Deadline Extended</option>
       </select>
       <input aria-label="Field observations / notes"
-        className="input"
-        style={{ flex: '1 1 160px' }}
+        className="input u-flex-1-1-160px"
         placeholder="Field observations / notes..."
         data-field="notes"
         value={reinspForm.notes}
         onChange={(e) => setReinspForm({ ...reinspForm, notes: e.target.value })}
       />
       {reinspForm.outcome === 'in_compliance' && (
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
+        <label className="u-display-inline-flex u-align-items-center u-gap-4px u-font-size-12px">
           <input
             type="checkbox"
             checked={reinspForm.resolve_if_compliant}
@@ -66,7 +63,7 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
         </label>
       )}
       {reinspForm.outcome === 'extended' && (
-        <span className="muted" style={{ fontSize: 12 }}>
+        <span className="muted u-font-size-12px">
           The date is the new deadline (current: {selected.nov_compliance_deadline || selected.reinspection_date || 'none'}).
         </span>
       )}

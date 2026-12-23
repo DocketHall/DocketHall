@@ -289,10 +289,10 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
       const isOpen = hasChildren && (Boolean(search.trim()) || !!expandedAdminRows[s.id]);
       rows.push(
         <tr key={s.id}>
-          <td style={{ width: 32 }}>
+          <td className="u-width-32px">
             <input
               type="checkbox"
-              style={{ width: 'auto' }}
+              className="u-width-auto"
               aria-label={`Select section ${s.section_number}`}
               checked={selectedIds.has(s.id)}
               onChange={() => toggleSelectId(s.id)}
@@ -302,8 +302,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
             {hasChildren ? (
               <button
                 type="button"
-                className="link-btn"
-                style={{ marginRight: 6, textDecoration: 'none' }}
+                className="link-btn u-margin-right-6px u-text-decoration-none"
                 aria-expanded={isOpen}
                 aria-label={isOpen ? `Collapse ${s.section_number}` : `Expand ${s.section_number}`}
                 onClick={() => setExpandedAdminRows((prev) => ({ ...prev, [s.id]: !isOpen }))}
@@ -311,14 +310,14 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
                 <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
               </button>
             ) : depth > 0 ? (
-              <span className="muted" aria-hidden="true" style={{ marginRight: 6 }}>↳</span>
+              <span className="muted u-margin-right-6px" aria-hidden="true">↳</span>
             ) : null}
             <strong>{s.section_number}</strong>
-            {hasChildren && <span className="muted" style={{ fontSize: '.78rem', marginLeft: 5 }}>({children.length})</span>}
+            {hasChildren && <span className="muted u-font-size-0p78rem u-margin-left-5px">({children.length})</span>}
           </td>
           <td>{s.title}</td>
           <td><span className={`badge ${s.is_published ? 'active' : 'draft'}`}>{s.is_published ? 'Published' : 'Draft'}</span></td>
-          <td className="muted" style={{ fontSize: '.84rem' }}>
+          <td className="muted u-font-size-0p84rem">
             {s.has_uploaded_pdf ? 'Uploaded PDF' : (s.source_pdf_url ? 'External PDF' : (depth > 0 ? 'Sub-Section' : 'No PDF'))}
             {s.body ? ' · Has Text' : ''}
           </td>
@@ -359,8 +358,8 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
 
   return (
     <section ref={keepRef} id="section-codification-admin">
-      <div className="between" style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>City Code Editor</h1>
+      <div className="between u-margin-bottom-1rem">
+        <h1 className="u-margin-0">City Code Editor</h1>
         <a href="/code" target="_blank" rel="noreferrer" className="btn sm">Open Public Code Reader<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
@@ -374,13 +373,13 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
       </div>
 
       {loadErr && (
-        <div className="error-msg" role="alert" style={{ marginBottom: '1rem' }}>
+        <div className="error-msg u-margin-bottom-1rem" role="alert">
           The City Code could not be loaded. {loadErr}{' '}
           <button type="button" className="btn sm" onClick={loadCode}>Try again</button>
         </div>
       )}
       {editingId && !loading && !loadErr && (
-        <div className="error-msg" role="alert" style={{ marginBottom: '1rem' }}>
+        <div className="error-msg u-margin-bottom-1rem" role="alert">
           That section no longer exists. It may have been deleted.
         </div>
       )}
@@ -393,16 +392,15 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
       <>
       {/* SEARCH + MANUAL ADD */}
       <div className="card">
-        <div className="row" style={{ marginBottom: '.85rem', alignItems: 'flex-end' }}>
-          <div className="field" style={{ flex: 2, minWidth: '220px' }}>
+        <div className="row u-margin-bottom-0p85rem u-align-items-flex-end">
+          <div className="field u-flex-2 u-min-width-220px">
             <label htmlFor="code-admin-search">Search City Code</label>
             <input id="code-admin-search" type="search" placeholder="Search by section #, title, ordinance, or text..." value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
         </div>
 
         <form
-          className="row"
-          style={{ marginBottom: '.75rem', alignItems: 'flex-end' }}
+          className="row u-margin-bottom-0p75rem u-align-items-flex-end"
           onSubmit={async (e) => {
             e.preventDefault();
             setAddChapterError(null);
@@ -420,11 +418,11 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
           }}
         >
           <FormError error={addChapterError} />
-          <div className="field" style={{ minWidth: '110px' }}>
+          <div className="field u-min-width-110px">
             <label htmlFor="codificationadminpage-chapter-prefix">Chapter Prefix (required)</label>
             <input id="codificationadminpage-chapter-prefix" required placeholder="e.g. 10XX" name="code_prefix" value={newPrefix} onChange={(e) => setNewPrefix(e.target.value)} />
           </div>
-          <div className="field" style={{ flex: 2, minWidth: '200px' }}>
+          <div className="field u-flex-2 u-min-width-200px">
             <label htmlFor="codificationadminpage-new-chapter-title">New Chapter Title (required)</label>
             <input id="codificationadminpage-new-chapter-title" required placeholder="e.g. Environmental Regulations" name="title" value={newChapTitle} onChange={(e) => setNewChapTitle(e.target.value)} />
           </div>
@@ -432,8 +430,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
         </form>
 
         <form
-          className="row"
-          style={{ alignItems: 'flex-end' }}
+          className="row u-align-items-flex-end"
           onSubmit={async (e) => {
             e.preventDefault();
             setAddSectionError(null);
@@ -459,17 +456,17 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
         >
           <FormError error={addSectionError} />
           {addWarnings.length > 0 && (
-            <div role="status" className="code-lib-notice" style={{ flexBasis: '100%' }}>
+            <div role="status" className="code-lib-notice u-flex-basis-100pct">
               <strong>Saved, but check these:</strong> {addWarnings.join(' ')}
             </div>
           )}
-          <div className="field" style={{ minWidth: '175px' }}>
+          <div className="field u-min-width-175px">
             <label htmlFor="codificationadminpage-chapter">Chapter</label>
             <select id="codificationadminpage-chapter" name="chapter_id" value={newSecChapId} onChange={(e) => { setNewSecChapId(e.target.value); setNewSecParentId(''); }}>
               {allChapters.map(c => <option key={c.id} value={c.id}>{c.code_prefix} — {c.title}</option>)}
             </select>
           </div>
-          <div className="field" style={{ minWidth: '165px' }}>
+          <div className="field u-min-width-165px">
             <label htmlFor="codificationadminpage-parent-section-optional">Parent Section (optional)</label>
             <select id="codificationadminpage-parent-section-optional" name="parent_id" value={newSecParentId} onChange={(e) => setNewSecParentId(e.target.value)}>
               <option value="">Top-level section</option>
@@ -480,24 +477,24 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
               ))}
             </select>
           </div>
-          <div className="field" style={{ minWidth: '100px' }}>
+          <div className="field u-min-width-100px">
             <label htmlFor="codificationadminpage-section">Section # (required)</label>
             <input id="codificationadminpage-section" required placeholder="e.g. 101.010" name="section_number" value={newSecNum} onChange={(e) => setNewSecNum(e.target.value)} />
           </div>
-          <div className="field" style={{ flex: 2, minWidth: '180px' }}>
+          <div className="field u-flex-2 u-min-width-180px">
             <label htmlFor="codificationadminpage-new-section-title">New Section Title (required)</label>
             <input id="codificationadminpage-new-section-title" required placeholder="e.g. Stormwater Runoff" name="title" value={newSecTitle} onChange={(e) => setNewSecTitle(e.target.value)} />
           </div>
           <button type="submit" className="btn sm primary">Add Section</button>
         </form>
-        <p className="muted" style={{ margin: '.4rem 0 0', fontSize: '.84rem' }}>New sections start as drafts. Residents see them after you publish.</p>
+        <p className="muted u-margin-0p4rem-0-0 u-font-size-0p84rem">New sections start as drafts. Residents see them after you publish.</p>
       </div>
 
       {/* BULK ACTION BAR WHEN ROWS ARE SELECTED */}
       {selectedIds.size > 0 && (
         <div className="code-lib-bulk-bar" role="region" aria-label="Bulk City Code actions">
           <strong>{selectedIds.size} selected</strong>
-          <div className="actions" style={{ alignItems: 'center' }}>
+          <div className="actions u-align-items-center">
             <BusyButton aria-label="Publish selected sections" type="button" className="btn sm primary" busy={bulkActionBusy} onClick={() => runBulkTableAction('publish')}>
               Publish
             </BusyButton>
@@ -515,7 +512,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
             </BusyButton>
             <select
               aria-label="Move selected sections to chapter"
-              style={{ width: 'auto', padding: '.25rem .45rem', fontSize: '.82rem' }}
+              className="u-width-auto u-padding-0p25rem-0p45rem u-font-size-0p82rem"
               value={bulkMoveChapId}
               onChange={(e) => setBulkMoveChapId(e.target.value)}
             >
@@ -548,11 +545,11 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
         const panelId = `chapter-panel-${c.id}`;
         return (
           <div key={c.id} className="card">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.6rem', flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem', flexWrap: 'wrap' }}>
+            <div className="u-display-flex u-align-items-center u-justify-content-space-between u-gap-0p6rem u-flex-wrap-wrap">
+              <div className="u-display-flex u-align-items-center u-gap-0p6rem u-flex-wrap-wrap">
                 <input
                   type="checkbox"
-                  style={{ width: 'auto' }}
+                  className="u-width-auto"
                   aria-label={`Select all sections in ${c.code_prefix}`}
                   checked={chapAllSelected}
                   onChange={() => toggleSelectChapter(c)}
@@ -562,28 +559,13 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
                   aria-expanded={isChapOpen}
                   aria-controls={panelId}
                   onClick={() => setExpandedChapters((prev) => ({ ...prev, [c.id]: !isChapOpen }))}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: '.15rem 0',
-                    margin: 0,
-                    cursor: 'pointer',
-                    font: 'inherit',
-                    fontWeight: 700,
-                    fontSize: '1rem',
-                    color: 'inherit',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '.55rem',
-                    flexWrap: 'wrap',
-                    textAlign: 'left',
-                  }}
+                  className="u-background-none u-border-none u-padding-0p15rem-0 u-margin-0 u-cursor-pointer u-font-inherit u-font-weight-700 u-font-size-1rem u-color-inherit u-display-inline-flex u-align-items-center u-gap-0p55rem u-flex-wrap-wrap u-text-align-left"
                 >
-                  <span aria-hidden="true" style={{ width: '1rem', display: 'inline-block' }}>{isChapOpen ? '▾' : '▸'}</span>
+                  <span aria-hidden="true" className="u-width-1rem u-display-inline-block">{isChapOpen ? '▾' : '▸'}</span>
                   <span className="badge neutral">{c.code_prefix}</span>
                   <span>{c.title}</span>
                   <StatusBadge status={c.is_published !== false ? 'published' : 'hidden'} />
-                  <span className="muted" style={{ fontWeight: 400 }}>({(c.sections || []).length} top-level)</span>
+                  <span className="muted u-font-weight-400">({(c.sections || []).length} top-level)</span>
                 </button>
               </div>
               <div className="actions">
@@ -666,11 +648,11 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
                 role="region"
                 aria-label={`Sections in ${c.code_prefix} ${c.title}`}
                 tabIndex={0}
-                style={{ marginTop: '.85rem', overflowX: 'auto' }}
+                className="u-margin-top-0p85rem u-overflow-x-auto"
               >
                 <DataTable aria-label={`Sections in ${c.code_prefix} ${c.title}`}>
                   <thead>
-                    <tr><th scope="col" style={{ width: 32 }}><span className="sr-only">Select</span></th><th scope="col">Section</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">PDF / Text</th><th scope="col">Actions</th></tr>
+                    <tr><th scope="col" className="u-width-32px"><span className="sr-only">Select</span></th><th scope="col">Section</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">PDF / Text</th><th scope="col">Actions</th></tr>
                   </thead>
                   <tbody>
                     {renderAdminSectionRows(c.sections || [], 0)}
@@ -714,7 +696,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
                   setSavingChapter(false);
                 }
               }}
-              style={{ display: 'grid', gap: '.75rem' }}
+              className="u-display-grid u-gap-0p75rem"
             >
               <FormError error={chapterError} fields={{ code_prefix: 'chap-edit-prefix', title: 'chap-edit-title' }} />
               <div className="field">
@@ -725,7 +707,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
                 <label htmlFor="chap-edit-title">Chapter Title (required)</label>
                 <input id="chap-edit-title" required value={editingChapter.title} onChange={(e) => { const { value } = e.target; setEditingChapter((f) => ({ ...f, title: value })); }} />
               </div>
-              <div className="actions" style={{ justifyContent: 'flex-end' }}>
+              <div className="actions u-justify-content-flex-end">
                 <BusyButton type="button" className="btn" busy={savingChapter} onClick={() => setEditingChapter(null)}>Cancel</BusyButton>
                 <BusyButton type="submit" className="btn primary" busy={savingChapter}>{savingChapter ? 'Saving…' : 'Save Chapter'}</BusyButton>
               </div>

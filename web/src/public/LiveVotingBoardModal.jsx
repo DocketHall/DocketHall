@@ -22,11 +22,11 @@ import { publicRequest } from '../core/publicRequest.js';
 
 function voteStyle(vote) {
   const v = String(vote || '').toLowerCase();
-  if (v === 'aye') return { bg: '#dcfce7', color: '#166534', border: '#16a34a', label: 'AYE' };
-  if (v === 'nay') return { bg: '#fee2e2', color: '#991b1b', border: '#dc2626', label: 'NAY' };
-  if (v === 'abstain') return { bg: '#fef3c7', color: '#92400e', border: '#d97706', label: 'ABSTAIN' };
-  if (v === 'absent') return { bg: '#334155', color: '#f1f5f9', border: '#94a3b8', label: 'ABSENT' };
-  return { bg: '#1e293b', color: '#e2e8f0', border: '#94a3b8', label: 'PENDING' };
+  if (v === 'aye') return { bg: 'var(--c-green-100)', color: 'var(--c-green-800)', border: 'var(--c-green-600)', label: 'AYE' };
+  if (v === 'nay') return { bg: 'var(--c-red-100)', color: 'var(--c-red-800)', border: 'var(--c-red-600)', label: 'NAY' };
+  if (v === 'abstain') return { bg: 'var(--c-amber-100)', color: 'var(--c-amber-800)', border: 'var(--c-amber-600)', label: 'ABSTAIN' };
+  if (v === 'absent') return { bg: 'var(--c-slate-700)', color: 'var(--c-slate-100)', border: 'var(--c-slate-400)', label: 'ABSENT' };
+  return { bg: 'var(--c-slate-800)', color: 'var(--c-slate-200)', border: 'var(--c-slate-400)', label: 'PENDING' };
 }
 
 function snapshot(board) {
@@ -120,41 +120,30 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
       onClose={onClose}
     >
       <div
-        className="modal-card lg"
-        style={{
-          background: '#0f172a',
-          color: '#f8fafc',
-          border: '1px solid #475569',
-        }}
+        className="modal-card lg u-background-slate-900 u-color-slate-50 u-border-1px-solid-slate-600"
       >
       {/* Inside the dialog: regions outside an aria-modal dialog can be ignored. */}
       <div className="sr-only" role="status" data-testid="board-announcement">{announcement}</div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+      <div className="u-display-flex u-justify-content-space-between u-align-items-center u-gap-0p75rem u-margin-bottom-1rem u-flex-wrap-wrap">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
+          <div className="u-display-flex u-align-items-center u-gap-0p5rem">
             <span
-              style={{
-                display: 'inline-block',
-                width: 10,
-                height: 10,
-                borderRadius: '50%',
-                background: board?.live_board_active ? '#22c55e' : '#94a3b8',
-              }}
+              className="u-display-inline-block u-width-10px u-height-10px u-border-radius-50pct" style={{ background: board?.live_board_active ? 'var(--c-green-500)' : 'var(--c-slate-400)' }}
             />
-            <span style={{ fontSize: '.78rem', textTransform: 'uppercase', letterSpacing: '.06em', color: '#94a3b8' }}>
+            <span className="u-font-size-0p78rem u-text-transform-uppercase u-letter-spacing-0p06em u-color-slate-400">
               {board?.live_board_active ? 'Live Electronic Voting Board' : 'Meeting Board Preview'}
             </span>
           </div>
-          <h2 id="live-voting-board-title" style={{ margin: '.15rem 0 0', color: '#fff', fontSize: '1.35rem' }}>
+          <h2 id="live-voting-board-title" className="u-margin-0p15rem-0-0 u-color-white u-font-size-1p35rem">
             {board?.agenda_title || 'Council Meeting'}
           </h2>
           {(board?.meeting_date || board?.meeting_time) && (
-            <div style={{ color: '#94a3b8', fontSize: '.86rem' }}>
+            <div className="u-color-slate-400 u-font-size-0p86rem">
               {[board.meeting_date, board.meeting_time].filter(Boolean).join(' · ')}
             </div>
           )}
         </div>
-        <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
+        <div className="u-display-flex u-gap-0p5rem u-flex-wrap-wrap">
           <button
             type="button"
             className="btn sm"
@@ -169,49 +158,49 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
       </div>
 
       {error && (
-        <div role="alert" style={{ padding: '.6rem .8rem', background: '#450a0a', color: '#fecaca', borderRadius: 8, marginBottom: '.85rem' }}>
+        <div role="alert" className="u-padding-0p6rem-0p8rem u-background-red-950 u-color-red-200 u-border-radius-8px u-margin-bottom-0p85rem">
           {error}
         </div>
       )}
 
       {board && !board.live_board_active && !active?.minutes_vote && (
-        <p style={{ margin: '0 0 .85rem', color: '#cbd5e1', fontSize: '.9rem' }}>
+        <p className="u-margin-0-0-0p85rem u-color-slate-300 u-font-size-0p9rem">
           Votes appear here while the clerk is broadcasting the meeting.
         </p>
       )}
 
       {active && (
-        <div style={{ background: '#1e293b', borderRadius: '10px', padding: '1rem', marginBottom: '1rem', border: '1px solid #334155' }}>
-          <div style={{ fontSize: '.78rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '.05em' }}>
+        <div style={{ background: 'var(--c-slate-800)', borderRadius: '10px', padding: '1rem', marginBottom: '1rem', border: '1px solid var(--c-slate-700)' }}>
+          <div className="u-font-size-0p78rem u-color-slate-400 u-text-transform-uppercase u-letter-spacing-0p05em">
             Item {active.position}{active.section ? ` · ${active.section}` : ''}
           </div>
-          <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#fff', margin: '.2rem 0 0' }}>
+          <h3 className="u-font-size-1p2rem u-font-weight-700 u-color-white u-margin-0p2rem-0-0">
             {active.title}
           </h3>
           {active.recommended_motion && (
-            <div style={{ color: '#cbd5e1', fontSize: '.9rem', marginTop: '.35rem' }}>
+            <div className="u-color-slate-300 u-font-size-0p9rem u-margin-top-0p35rem">
               <strong>Motion:</strong> {active.recommended_motion}
             </div>
           )}
 
           {/* Large Tally Counters */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 92px), 1fr))', gap: '.75rem', marginTop: '.9rem' }}>
-            <div style={{ background: '#14532d', borderRadius: '8px', padding: '.65rem', textAlign: 'center', border: '1px solid #22c55e' }}>
-              <div style={{ fontSize: '.75rem', color: '#bbf7d0', fontWeight: 600 }}>AYE</div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>{tally.aye}</div>
+          <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-min-100pct-92px-1fr u-gap-0p75rem u-margin-top-0p9rem">
+            <div style={{ background: 'var(--c-green-900)', borderRadius: '8px', padding: '.65rem', textAlign: 'center', border: '1px solid var(--c-green-500)' }}>
+              <div className="u-font-size-0p75rem u-color-green-200 u-font-weight-600">AYE</div>
+              <div className="u-font-size-2rem u-font-weight-800 u-color-white">{tally.aye}</div>
             </div>
-            <div style={{ background: '#7f1d1d', borderRadius: '8px', padding: '.65rem', textAlign: 'center', border: '1px solid #ef4444' }}>
-              <div style={{ fontSize: '.75rem', color: '#fecaca', fontWeight: 600 }}>NAY</div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>{tally.nay}</div>
+            <div style={{ background: 'var(--c-red-900)', borderRadius: '8px', padding: '.65rem', textAlign: 'center', border: '1px solid var(--c-red-500)' }}>
+              <div className="u-font-size-0p75rem u-color-red-200 u-font-weight-600">NAY</div>
+              <div className="u-font-size-2rem u-font-weight-800 u-color-white">{tally.nay}</div>
             </div>
-            <div style={{ background: '#78350f', borderRadius: '8px', padding: '.65rem', textAlign: 'center', border: '1px solid #f59e0b' }}>
-              <div style={{ fontSize: '.75rem', color: '#fde68a', fontWeight: 600 }}>ABSTAIN</div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: '#fff' }}>{tally.abstain}</div>
+            <div style={{ background: 'var(--c-amber-900)', borderRadius: '8px', padding: '.65rem', textAlign: 'center', border: '1px solid var(--c-amber-500)' }}>
+              <div className="u-font-size-0p75rem u-color-amber-200 u-font-weight-600">ABSTAIN</div>
+              <div className="u-font-size-2rem u-font-weight-800 u-color-white">{tally.abstain}</div>
             </div>
           </div>
 
           {(active.minutes_action || active.minutes_vote || active.minutes_motion_by) && (
-            <div style={{ marginTop: '.75rem', fontSize: '.9rem', color: '#e2e8f0', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+            <div className="u-margin-top-0p75rem u-font-size-0p9rem u-color-slate-200 u-display-flex u-gap-1rem u-flex-wrap-wrap">
               {active.minutes_action && <span><strong>Action:</strong> {active.minutes_action}</span>}
               {active.minutes_vote && <span><strong>Vote:</strong> {active.minutes_vote}</span>}
               {active.minutes_motion_by && <span><strong>Motion:</strong> {active.minutes_motion_by}</span>}
@@ -220,24 +209,13 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
           )}
 
           {rollCall.length > 0 && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 170px), 1fr))', gap: '.5rem', marginTop: '.85rem' }}>
+            <div className="u-display-grid u-grid-template-columns-repeat-auto-fill-minmax-min-100pct-170px-1fr u-gap-0p5rem u-margin-top-0p85rem">
               {rollCall.map((rc, idx) => {
                 const st = voteStyle(rc.vote);
                 return (
                   <div
                     key={`${rc.member}-${idx}`}
-                    style={{
-                      background: st.bg,
-                      color: st.color,
-                      border: `1px solid ${st.border}`,
-                      borderRadius: '8px',
-                      padding: '.5rem .65rem',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      fontWeight: 600,
-                      fontSize: '.86rem',
-                    }}
+                    className="u-padding-0p5rem-0p65rem-2 u-display-flex u-justify-content-space-between u-align-items-center u-font-weight-600 u-font-size-0p86rem" style={{ background: st.bg, color: st.color, border: `1px solid ${st.border}`, borderRadius: '8px' }}
                   >
                     <span>{rc.member}</span>
                     <span>{st.label}</span>
@@ -250,24 +228,24 @@ export default function LiveVotingBoardModal({ agendaId, open, onClose }) {
       )}
 
       {/* Public Speaker Floor */}
-      <div style={{ background: '#1e293b', borderRadius: '10px', padding: '.85rem 1rem', border: '1px solid #334155' }}>
-        <div style={{ fontSize: '.78rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: '.45rem' }}>
+      <div style={{ background: 'var(--c-slate-800)', borderRadius: '10px', padding: '.85rem 1rem', border: '1px solid var(--c-slate-700)' }}>
+        <div className="u-font-size-0p78rem u-color-slate-400 u-text-transform-uppercase u-letter-spacing-0p05em u-margin-bottom-0p45rem">
           Public Comment Speaker Queue
         </div>
         {board?.active_speaker ? (
-          <div style={{ padding: '.55rem .75rem', background: '#1d4ed8', borderRadius: '8px', color: '#fff', marginBottom: '.5rem' }}>
+          <div className="u-padding-0p55rem-0p75rem u-background-blue-700 u-border-radius-8px u-color-white u-margin-bottom-0p5rem">
             <strong>Speaking Now:</strong> {board.active_speaker.speaker_name}
             {board.active_speaker.organization ? ` (${board.active_speaker.organization})` : ''}
             {board.active_speaker.item_title ? ` — ${board.active_speaker.item_title}` : ''}
           </div>
         ) : (
-          <div style={{ color: '#94a3b8', fontSize: '.86rem', marginBottom: '.4rem' }}>No speaker currently at the podium.</div>
+          <div className="u-color-slate-400 u-font-size-0p86rem u-margin-bottom-0p4rem">No speaker currently at the podium.</div>
         )}
         {(board?.waiting_speakers || []).length > 0 && (
-          <div style={{ display: 'flex', gap: '.45rem', flexWrap: 'wrap', fontSize: '.82rem', color: '#cbd5e1' }}>
-            <span style={{ color: '#94a3b8' }}>Up next:</span>
+          <div className="u-display-flex u-gap-0p45rem u-flex-wrap-wrap u-font-size-0p82rem u-color-slate-300">
+            <span className="u-color-slate-400">Up next:</span>
             {board.waiting_speakers.slice(0, 6).map((s, i) => (
-              <span key={s.id} style={{ background: '#0f172a', padding: '.2rem .5rem', borderRadius: '999px', border: '1px solid #334155' }}>
+              <span key={s.id} style={{ background: 'var(--c-slate-900)', padding: '.2rem .5rem', borderRadius: '999px', border: '1px solid var(--c-slate-700)' }}>
                 {i + 1}. {s.speaker_name}
               </span>
             ))}

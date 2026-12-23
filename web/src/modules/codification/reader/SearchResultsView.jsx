@@ -29,13 +29,13 @@ function SearchHit({ sec, q, openSection }) {
       onClick={() => openSection(sec)}
     >
       {pathPrefix && (
-        <div className="muted" style={{ fontSize: '.76rem', marginBottom: 2 }}>{pathPrefix}</div>
+        <div className="muted u-font-size-0p76rem u-margin-bottom-2px">{pathPrefix}</div>
       )}
-      <div style={{ fontWeight: 600 }}>
+      <div className="u-font-weight-600">
         Sec. <HighlightText text={sec.section_number} query={q} /> — <HighlightText text={sec.title} query={q} />
       </div>
       {snippet && (
-        <div className="muted" style={{ fontSize: '.85rem', marginTop: 3 }}>
+        <div className="muted u-font-size-0p85rem u-margin-top-3px">
           <HighlightText text={snippet} query={q} />
         </div>
       )}
@@ -61,7 +61,7 @@ export default function SearchResultsView({
       {!flatSearchHitsByChapter.length ? (
         <EmptyState>No code sections match “{q.trim()}”.</EmptyState>
       ) : (
-        <div style={{ display: 'grid', gap: '1rem' }}>
+        <div className="u-display-grid u-gap-1rem">
           {flatSearchHitsByChapter.map(({ chapter: ch, hits }) => (
             <div key={ch.id} className="code-lib-search-group">
               <div className="code-lib-search-chap">
@@ -69,7 +69,7 @@ export default function SearchResultsView({
                   {ch.code_prefix} — {ch.title}
                 </button>
               </div>
-              <div style={{ display: 'grid', gap: '.5rem', marginTop: '.45rem' }}>
+              <div className="u-display-grid u-gap-0p5rem u-margin-top-0p45rem">
                 {hits.map((sec) => (
                   <SearchHit key={sec.id} sec={sec} q={q} openSection={openSection} />
                 ))}

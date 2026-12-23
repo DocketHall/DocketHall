@@ -334,9 +334,9 @@ export default function RichTextEditor({
 
   return (
     <div className="field">
-      <div className="between" style={{ gap: '.5rem', marginBottom: '.2rem' }}>
+      <div className="between u-gap-0p5rem u-margin-bottom-0p2rem">
         {label ? <label htmlFor={fieldId}>{label}{required ? ' *' : ''}</label> : <span />}
-        <div className="actions" style={{ gap: '.3rem' }}>
+        <div className="actions u-gap-0p3rem">
           <button
             type="button"
             className={`btn sm${mode === 'write' ? ' primary' : ''}`}
@@ -377,7 +377,7 @@ export default function RichTextEditor({
                 aria-expanded={colorMenuOpen}
                 onClick={() => setColorMenuOpen((o) => !o)}
               >
-                <span style={{ borderBottom: `3px solid ${selectedColor}`, paddingBottom: '1px' }}>A</span>
+                <span className="u-padding-bottom-1px" style={{ borderBottom: `3px solid ${selectedColor}` }}>A</span>
                 <span aria-hidden="true">{' ▾'}</span>
               </button>
               {colorMenuOpen && (
@@ -397,13 +397,13 @@ export default function RichTextEditor({
                     ))}
                   </div>
                   <div className="rte-color-custom">
-                    <label htmlFor={`${fieldId}-custom-color`} style={{ fontSize: '.76rem', color: '#334e68', fontWeight: 600 }}>Custom:</label>
+                    <label htmlFor={`${fieldId}-custom-color`} className="u-font-size-0p76rem u-color-334e68 u-font-weight-600">Custom:</label>
                     <input
                       id={`${fieldId}-custom-color`}
                       type="color"
                       value={selectedColor}
                       onChange={(e) => setSelectedColor(e.target.value)}
-                      style={{ width: 28, height: 24, padding: 0, border: '1px solid #64748b', borderRadius: 4, cursor: 'pointer' }}
+                      className="u-width-28px u-height-24px u-padding-0 u-border-1px-solid-slate-500 u-border-radius-4px u-cursor-pointer"
                     />
                     <button type="button" className="rte-btn" onClick={() => applyTextColor(selectedColor)}>Apply</button>
                   </div>
@@ -425,7 +425,7 @@ export default function RichTextEditor({
                 Lang<span aria-hidden="true">{' ▾'}</span>
               </button>
               {langMenuOpen && (
-                <div className="rte-color-popover" data-escape-layer role="dialog" aria-label="Choose the language of the selected text" style={{ maxHeight: 240, overflow: 'auto' }}>
+                <div className="rte-color-popover u-max-height-240px u-overflow-auto" data-escape-layer role="dialog" aria-label="Choose the language of the selected text">
                   {LANGUAGES.map(([code, name]) => (
                     <button
                       key={code}
@@ -465,18 +465,18 @@ export default function RichTextEditor({
         <div className="rte-preview">
           {current.trim()
             ? <RichTextContent text={current} />
-            : <p className="muted" style={{ margin: 0 }}>Nothing to preview yet.</p>}
+            : <p className="muted u-margin-0">Nothing to preview yet.</p>}
         </div>
       )}
 
       {helpText && (
-        <div className="muted" style={{ fontSize: '.78rem', marginTop: '.2rem' }}>{helpText}</div>
+        <div className="muted u-font-size-0p78rem u-margin-top-0p2rem">{helpText}</div>
       )}
-      <div role="status" style={{ color: '#92400e', fontSize: '.82rem', marginTop: issues.length ? '.25rem' : 0 }}>
+      <div role="status" className="u-color-amber-800 u-font-size-0p82rem" style={{ marginTop: issues.length ? '.25rem' : 0 }}>
         {issues.length > 0 && (
           <>
             <strong>Check accessibility ({issues.length})</strong>
-            <ul style={{ margin: '.15rem 0 0', paddingLeft: '1.1rem' }}>
+            <ul className="u-margin-0p15rem-0-0 u-padding-left-1p1rem">
               {issues.map((issue) => <li key={issue}>{issue}</li>)}
             </ul>
           </>
@@ -485,13 +485,13 @@ export default function RichTextEditor({
 
       {linkModalOpen && (
         <ModalDialog className="modal-backdrop" ariaLabel="Insert Link" onClose={() => setLinkModalOpen(false)}>
-          <div className="modal-card" style={{ maxWidth: 460, width: '94vw' }}>
-            <div className="between" style={{ marginBottom: '.65rem' }}>
-              <h3 style={{ margin: 0 }}>Insert Link</h3>
+          <div className="modal-card u-max-width-460px u-width-94vw">
+            <div className="between u-margin-bottom-0p65rem">
+              <h3 className="u-margin-0">Insert Link</h3>
               <button type="button" className="btn sm" onClick={() => setLinkModalOpen(false)}>Close</button>
             </div>
             <form onSubmit={handleInsertLinkSubmit}>
-              <div className="field" style={{ marginBottom: '.65rem' }}>
+              <div className="field u-margin-bottom-0p65rem">
                 <label htmlFor={`${fieldId}-link-url`}>Link URL (https://..., /#..., or mailto:...) *</label>
                 <input aria-required="true"
                   id={`${fieldId}-link-url`}
@@ -501,7 +501,7 @@ export default function RichTextEditor({
                   required
                 />
               </div>
-              <div className="field" style={{ marginBottom: '.65rem' }}>
+              <div className="field u-margin-bottom-0p65rem">
                 <label htmlFor={`${fieldId}-link-text`}>Descriptive Link Text</label>
                 <input
                   id={`${fieldId}-link-text`}
@@ -511,8 +511,8 @@ export default function RichTextEditor({
                   onChange={(e) => setLinkText(e.target.value)}
                 />
               </div>
-              {linkErr && <div role="alert" className="error-msg" style={{ marginBottom: '.5rem' }}>{linkErr}</div>}
-              <div className="actions" style={{ justifyContent: 'flex-end' }}>
+              {linkErr && <div role="alert" className="error-msg u-margin-bottom-0p5rem">{linkErr}</div>}
+              <div className="actions u-justify-content-flex-end">
                 <button type="button" className="btn" onClick={() => setLinkModalOpen(false)}>Cancel</button>
                 <button type="submit" className="btn primary">Insert Link</button>
               </div>
@@ -523,13 +523,13 @@ export default function RichTextEditor({
 
       {imageUrlModalOpen && (
         <ModalDialog className="modal-backdrop" ariaLabel="Insert Image by URL" onClose={() => setImageUrlModalOpen(false)}>
-          <div className="modal-card" style={{ maxWidth: 460, width: '94vw' }}>
-            <div className="between" style={{ marginBottom: '.65rem' }}>
-              <h3 style={{ margin: 0 }}>Insert Image by URL</h3>
+          <div className="modal-card u-max-width-460px u-width-94vw">
+            <div className="between u-margin-bottom-0p65rem">
+              <h3 className="u-margin-0">Insert Image by URL</h3>
               <button type="button" className="btn sm" onClick={() => setImageUrlModalOpen(false)}>Close</button>
             </div>
             <form onSubmit={handleInsertImageUrlSubmit}>
-              <div className="field" style={{ marginBottom: '.65rem' }}>
+              <div className="field u-margin-bottom-0p65rem">
                 <label htmlFor={`${fieldId}-img-url`}>Image address on this site (/...) *</label>
                 <input aria-required="true"
                   id={`${fieldId}-img-url`}
@@ -539,7 +539,7 @@ export default function RichTextEditor({
                   required
                 />
               </div>
-              <div className="field" style={{ marginBottom: '.65rem' }}>
+              <div className="field u-margin-bottom-0p65rem">
                 <label htmlFor={`${fieldId}-img-alt`}>Alternative (Alt) Text *</label>
                 <input aria-required="true"
                   id={`${fieldId}-img-alt`}
@@ -550,8 +550,8 @@ export default function RichTextEditor({
                   required
                 />
               </div>
-              {imageUrlErr && <div role="alert" className="error-msg" style={{ marginBottom: '.5rem' }}>{imageUrlErr}</div>}
-              <div className="actions" style={{ justifyContent: 'flex-end' }}>
+              {imageUrlErr && <div role="alert" className="error-msg u-margin-bottom-0p5rem">{imageUrlErr}</div>}
+              <div className="actions u-justify-content-flex-end">
                 <button type="button" className="btn" onClick={() => setImageUrlModalOpen(false)}>Cancel</button>
                 <button type="submit" className="btn primary">Insert Image</button>
               </div>
@@ -562,9 +562,9 @@ export default function RichTextEditor({
 
       {pickerOpen && (
         <ModalDialog className="modal-backdrop" ariaLabel="Insert Photo from Gallery" onClose={() => setPickerOpen(false)}>
-          <div className="modal-card" style={{ maxWidth: 680, width: '94vw', maxHeight: '85vh', overflowY: 'auto' }}>
-            <div className="between" style={{ marginBottom: '.65rem' }}>
-              <h3 style={{ margin: 0 }}>Insert Picture</h3>
+          <div className="modal-card u-max-width-680px u-width-94vw u-max-height-85vh u-overflow-y-auto">
+            <div className="between u-margin-bottom-0p65rem">
+              <h3 className="u-margin-0">Insert Picture</h3>
               <button type="button" className="btn sm" onClick={() => setPickerOpen(false)}>Close</button>
             </div>
 
@@ -587,7 +587,7 @@ export default function RichTextEditor({
               </div>
             ) : (
               <>
-                <div className="field" style={{ marginBottom: '.65rem' }}>
+                <div className="field u-margin-bottom-0p65rem">
                   <label htmlFor={`${fieldId}-gal-search`}>Search Photo Gallery</label>
                   <input
                     id={`${fieldId}-gal-search`}
@@ -600,7 +600,7 @@ export default function RichTextEditor({
                 {pickerLoading ? (
                   <p className="muted">Loading gallery photos…</p>
                 ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '.5rem', marginBottom: '1rem' }}>
+                  <div className="u-display-grid u-grid-template-columns-repeat-auto-fill-minmax-150px-1fr u-gap-0p5rem u-margin-bottom-1rem">
                     {galleryPhotos
                       .filter((p) => {
                         const q = galleryQuery.trim().toLowerCase();
@@ -615,8 +615,7 @@ export default function RichTextEditor({
                         <button
                           key={p.id}
                           type="button"
-                          className="item-card"
-                          style={{ textAlign: 'left', padding: '.4rem', cursor: 'pointer' }}
+                          className="item-card u-text-align-left u-padding-0p4rem u-cursor-pointer"
                           onClick={() => {
                             insertImageMarkdown(p.image_url, p.alt_text, p.caption);
                             setPickerOpen(false);
@@ -625,20 +624,20 @@ export default function RichTextEditor({
                           <img
                             src={p.image_url}
                             alt={p.alt_text}
-                            style={{ width: '100%', height: 90, objectFit: 'cover', borderRadius: 4 }}
+                            className="u-width-100pct u-height-90px u-object-fit-cover u-border-radius-4px"
                           />
-                          <div style={{ fontWeight: 600, fontSize: '.82rem', marginTop: '.25rem' }}>{p.title}</div>
-                          <div className="muted" style={{ fontSize: '.74rem' }}>{p.album_title}</div>
+                          <div className="u-font-weight-600 u-font-size-0p82rem u-margin-top-0p25rem">{p.title}</div>
+                          <div className="muted u-font-size-0p74rem">{p.album_title}</div>
                         </button>
                       ))}
                   </div>
                 )}
 
                 {galleryAlbums.length > 0 && (
-                  <form onSubmit={handleQuickUpload} style={{ padding: '.75rem', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0' }}>
-                    <strong style={{ display: 'block', marginBottom: '.4rem', fontSize: '.9rem' }}>Or Upload a New Photo to Gallery</strong>
+                  <form onSubmit={handleQuickUpload} style={{ padding: '.75rem', background: 'var(--c-slate-50)', borderRadius: 6, border: '1px solid var(--c-slate-200)' }}>
+                    <strong className="u-display-block u-margin-bottom-0p4rem u-font-size-0p9rem">Or Upload a New Photo to Gallery</strong>
                     <div className="row">
-                      <div className="field" style={{ flex: 1 }}>
+                      <div className="field u-flex-1">
                         <label htmlFor={`${fieldId}-gal-alb`}>Album</label>
                         <select id={`${fieldId}-gal-alb`} value={quickAlbumId} onChange={(e) => setQuickAlbumId(e.target.value)}>
                           {galleryAlbums.map((a) => (
@@ -646,7 +645,7 @@ export default function RichTextEditor({
                           ))}
                         </select>
                       </div>
-                      <div className="field" style={{ flex: 1 }}>
+                      <div className="field u-flex-1">
                         <label htmlFor={`${fieldId}-gal-file`}>Image File</label>
                         <input
                           id={`${fieldId}-gal-file`}
@@ -665,7 +664,7 @@ export default function RichTextEditor({
                         onChange={(e) => setQuickAlt(e.target.value)}
                       />
                     </div>
-                    {quickErr && <div role="alert" style={{ color: '#b91c1c', fontSize: '.82rem', marginBottom: '.4rem' }}>{quickErr}</div>}
+                    {quickErr && <div role="alert" className="u-color-red-700 u-font-size-0p82rem u-margin-bottom-0p4rem">{quickErr}</div>}
                     <button type="submit" className="btn sm primary" disabled={quickBusy}>
                       {quickBusy ? 'Uploading…' : 'Upload & Insert'}
                     </button>

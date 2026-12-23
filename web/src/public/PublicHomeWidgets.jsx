@@ -60,9 +60,9 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
   };
 
   return (
-    <div className={heroMode ? '' : 'card'} style={{ marginBottom: 0 }}>
+    <div className={[heroMode ? '' : 'card', 'u-margin-bottom-0'].filter(Boolean).join(' ')}>
       <form onSubmit={runSearch} className={heroMode ? 'hero-search' : 'row'} style={heroMode ? undefined : { alignItems: 'center', gap: '.5rem' }}>
-        <div style={{ position: 'relative', flex: '1 1 180px', minWidth: 'min(200px, 100%)', maxWidth: '100%', display: 'flex', alignItems: 'center' }}>
+        <div className="u-position-relative u-flex-1-1-180px u-min-width-min-200px-100pct u-max-width-100pct u-display-flex u-align-items-center">
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
@@ -73,7 +73,7 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
             strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
-            style={{ position: 'absolute', left: '.7rem', pointerEvents: 'none' }}
+            className="u-position-absolute u-left-0p7rem u-pointer-events-none"
           >
             <circle cx="11" cy="11" r="7" />
             <path d="M21 21l-4.35-4.35" />
@@ -89,7 +89,7 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
               if (hint) setHint('');
               if (!e.target.value.trim()) setResults(null);
             }}
-            style={{ width: '100%', paddingLeft: '2.15rem' }}
+            className="u-width-100pct u-padding-left-2p15rem"
           />
         </div>
         <BusyButton type="submit" className="btn primary" busy={busy} style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
@@ -118,7 +118,7 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
       {/* Mounted before the text so that screen readers pick up changes. */}
       <div role="status">
         {hint && (
-          <p style={{ margin: '.45rem 0 0', fontSize: '.84rem', color: heroMode ? '#ffffff' : '#475569' }}>
+          <p className="u-margin-0p45rem-0-0 u-font-size-0p84rem" style={{ color: heroMode ? 'var(--c-white)' : 'var(--c-slate-600)' }}>
             {hint}
           </p>
         )}
@@ -126,19 +126,13 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
 
       {Array.isArray(results) && (
         <div
-          className={heroMode ? 'card' : ''}
-          style={{
-            marginTop: '.75rem',
-            borderTop: heroMode ? undefined : '1px solid #e2e8f0',
-            paddingTop: '.65rem',
-            textAlign: 'left',
-            color: '#0f172a',
-          }}
+          className={[heroMode ? 'card' : '', 'u-margin-top-0p75rem u-padding-top-0p65rem u-text-align-left u-color-slate-900'].filter(Boolean).join(' ')}
+          style={{ borderTop: heroMode ? undefined : '1px solid var(--c-slate-200)' }}
         >
           {results.length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>No matching public items found for &ldquo;{q}&rdquo;.</p>
+            <p className="muted u-margin-0">No matching public items found for &ldquo;{q}&rdquo;.</p>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '.4rem', maxHeight: 340, overflowY: 'auto' }}>
+            <div className="u-display-flex u-flex-direction-column u-gap-0p4rem u-max-height-340px u-overflow-y-auto">
               {results.map((item, idx) => (
                 <button
                   key={`${item.module_id}-${idx}`}
@@ -160,18 +154,18 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
                     padding: '.5rem .65rem',
                     borderRadius: 6,
                     border: '1px solid var(--cd-border-interactive, #64748b)',
-                    background: '#f8fafc',
+                    background: 'var(--c-slate-50)',
                     cursor: 'pointer',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem', minWidth: 0 }}>
+                  <div className="u-display-flex u-align-items-center u-gap-0p6rem u-min-width-0">
                     <ServiceIcon id={item.module_id} size={16} badge />
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 600, fontSize: '.92rem', color: '#0f172a' }}>{item.title}</div>
-                      {item.subtitle && <div className="muted" style={{ fontSize: '.8rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.subtitle}</div>}
+                    <div className="u-min-width-0">
+                      <div className="u-font-weight-600 u-font-size-0p92rem u-color-slate-900">{item.title}</div>
+                      {item.subtitle && <div className="muted u-font-size-0p8rem u-overflow-hidden u-text-overflow-ellipsis u-white-space-nowrap">{item.subtitle}</div>}
                     </div>
                   </div>
-                  <span className="badge neutral" style={{ flexShrink: 0 }}>{item.module_label}</span>
+                  <span className="badge neutral u-flex-shrink-0">{item.module_label}</span>
                 </button>
               ))}
             </div>
@@ -192,17 +186,17 @@ export function TransparencySnapshotBar({ onSelectTab }) {
   }, []);
   if (!metrics.length) return null;
   return (
-    <div className="card" style={{ marginBottom: 0 }}>
-      <div className="between card-band" style={{ flexWrap: 'wrap', gap: '.5rem' }}>
+    <div className="card u-margin-bottom-0">
+      <div className="between card-band u-flex-wrap-wrap u-gap-0p5rem">
         <div>
-          <h2 style={{ margin: 0, fontSize: '.95rem', display: 'inline' }}>City Transparency Snapshot</h2>
-          <span className="muted" style={{ fontSize: '.8rem', marginLeft: '.5rem' }}>Live public counts (YTD &amp; upcoming)</span>
+          <h2 className="u-margin-0 u-font-size-0p95rem u-display-inline">City Transparency Snapshot</h2>
+          <span className="muted u-font-size-0p8rem u-margin-left-0p5rem">Live public counts (YTD &amp; upcoming)</span>
         </div>
         <button type="button" className="btn sm" onClick={() => onSelectTab('transparency')}>
           Full Performance Dashboard <span aria-hidden="true">→</span>
         </button>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: '.6rem' }}>
+      <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-min-100pct-150px-1fr u-gap-0p6rem">
         {metrics.map((m) => (
           <button
             key={m.label}
@@ -213,12 +207,12 @@ export function TransparencySnapshotBar({ onSelectTab }) {
               padding: '.6rem .75rem',
               borderRadius: 8,
               border: '1px solid var(--cd-border-interactive, #64748b)',
-              background: '#f8fafc',
+              background: 'var(--c-slate-50)',
               cursor: 'pointer',
             }}
           >
-            <div style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--cd-primary)' }}>{m.value}</div>
-            <div className="muted" style={{ fontSize: '.78rem' }}>{m.label}</div>
+            <div className="u-font-size-1p35rem u-font-weight-700 u-color-primary">{m.value}</div>
+            <div className="muted u-font-size-0p78rem">{m.label}</div>
           </button>
         ))}
       </div>
@@ -278,23 +272,23 @@ export function NotifyMeCard({ t = (k) => k }) {
 
   return (
     <div className="card">
-      <div className="card-band" style={{ display: 'flex', alignItems: 'center', gap: '.65rem' }}>
+      <div className="card-band u-display-flex u-align-items-center u-gap-0p65rem">
         <ServiceIcon id="alerts" size={20} badge />
-        <h2 style={{ fontSize: '1.1rem' }}>{t('Public Email Alerts')}</h2>
+        <h2 className="u-font-size-1p1rem">{t('Public Email Alerts')}</h2>
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-        <div style={{ flex: 1, minWidth: 'min(100%, 260px)' }}>
-          <p className="muted" style={{ margin: '0 0 .75rem', fontSize: '.9rem' }}>
+      <div className="u-display-flex u-justify-content-space-between u-align-items-flex-start u-flex-wrap-wrap u-gap-1rem">
+        <div className="u-flex-1 u-min-width-min-100pct-260px">
+          <p className="muted u-margin-0-0-0p75rem u-font-size-0p9rem">
             {t('Subscribe to receive automatic email alerts whenever new city agendas, code updates, notices, or public records are published.')}
           </p>
-          <fieldset style={{ border: 0, padding: 0, margin: '0 0 .75rem' }}>
+          <fieldset className="u-border-0 u-padding-0 u-margin-0-0-0p75rem">
             <legend className="sr-only">{t('Alert topics')}</legend>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem 1.25rem' }}>
+            <div className="u-display-flex u-flex-wrap-wrap u-gap-0p5rem-1p25rem">
               {topics.map((tp) => (
-                <label key={tp.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', minHeight: 24, padding: '2px 0', fontSize: '.9rem', cursor: 'pointer' }}>
+                <label key={tp.id} className="u-display-inline-flex u-align-items-center u-gap-0p4rem u-min-height-24px u-padding-2px-0 u-font-size-0p9rem u-cursor-pointer">
                   <input
                     type="checkbox"
-                    style={{ width: 'auto' }}
+                    className="u-width-auto"
                     checked={selected.includes(tp.id)}
                     onChange={() => toggleTopic(tp.id)}
                   />
@@ -303,8 +297,8 @@ export function NotifyMeCard({ t = (k) => k }) {
               ))}
             </div>
           </fieldset>
-          <form onSubmit={handleSubscribe} style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem', alignItems: 'flex-end', maxWidth: 680 }}>
-            <div className="field" style={{ flex: 1, minWidth: 'min(100%, 200px)' }}>
+          <form onSubmit={handleSubscribe} className="u-display-flex u-flex-wrap-wrap u-gap-0p5rem u-align-items-flex-end u-max-width-680px">
+            <div className="field u-flex-1 u-min-width-min-100pct-200px">
               <label htmlFor="notify-me-email">{t('Email address')} *</label>
               <input
                 id="notify-me-email"
@@ -321,7 +315,7 @@ export function NotifyMeCard({ t = (k) => k }) {
             </BusyButton>
           </form>
           {msg.text && (
-            <div className={msg.isError ? 'error-msg' : 'ok-msg'} style={{ marginTop: '.6rem' }} role={msg.isError ? 'alert' : 'status'}>
+            <div className={[msg.isError ? 'error-msg' : 'ok-msg', 'u-margin-top-0p6rem'].filter(Boolean).join(' ')} role={msg.isError ? 'alert' : 'status'}>
               {msg.text}
             </div>
           )}
@@ -350,9 +344,9 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
   const sectionTitle = (heading || '').trim() || 'Latest from the Blog';
 
   return (
-    <div className="card" style={{ marginBottom: 0 }}>
+    <div className="card u-margin-bottom-0">
       <div className="between card-band">
-        <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
+        <h2 className="u-margin-0 u-display-flex u-align-items-center u-gap-10px">
           <ServiceIcon id="blog" size={18} badge />
           <span>{sectionTitle}</span>
         </h2>
@@ -362,16 +356,11 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
         </div>
       </div>
       {styleMode === 'full' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div className="u-display-flex u-flex-direction-column u-gap-1rem">
           {posts.map((p) => (
             <article
               key={p.id}
-              style={{
-                border: '1px solid #e2e8f0',
-                borderRadius: 8,
-                padding: '1rem 1.15rem',
-                background: '#f8fafc',
-              }}
+              className="u-border-1px-solid-slate-200 u-border-radius-8px u-padding-1rem-1p15rem u-background-slate-50"
             >
               {p.has_image && (
                 <img
@@ -381,42 +370,41 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
                   className="blog-cover-img"
                 />
               )}
-              <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '.35rem' }}>
+              <div className="u-display-flex u-gap-0p4rem u-flex-wrap-wrap u-align-items-center u-margin-bottom-0p35rem">
                 <span className="badge neutral">{p.category_name}</span>
                 {p.is_featured && (
                   <span className="badge neutral">Featured</span>
                 )}
-                <span className="muted" style={{ fontSize: '.82rem' }}>
+                <span className="muted u-font-size-0p82rem">
                   {formatDate(p.publish_at)}
                   {p.author_name ? ` · By ${p.author_name}` : ''}
                 </span>
               </div>
-              <h3 style={{ margin: '0 0 .45rem', fontSize: '1.22rem' }}>
+              <h3 className="u-margin-0-0-0p45rem u-font-size-1p22rem">
                 <a
                   href={`/blog/${encodeURIComponent(p.slug)}`}
                   onClick={(e) => {
                     e.preventDefault();
                     onOpenPost(p.slug);
                   }}
-                  style={{ color: '#0f172a', textDecoration: 'none' }}
+                  className="u-color-slate-900 u-text-decoration-none"
                 >
                   {p.title}
                 </a>
               </h3>
               {p.lead_in && (
-                <p className="muted" style={{ margin: '0 0 .65rem', fontSize: '.96rem', lineHeight: 1.5 }}>{p.lead_in}</p>
+                <p className="muted u-margin-0-0-0p65rem u-font-size-0p96rem u-line-height-1p5">{p.lead_in}</p>
               )}
               <RichTextContent text={p.body} />
               <div
-                className="between"
-                style={{ marginTop: '.85rem', paddingTop: '.6rem', borderTop: '1px solid #e2e8f0', gap: '.5rem' }}
+                className="between u-margin-top-0p85rem u-padding-top-0p6rem u-border-top-1px-solid-slate-200 u-gap-0p5rem"
               >
-                <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                <div className="u-display-flex u-gap-0p3rem u-flex-wrap-wrap u-align-items-center">
                   {Array.isArray(p.tags) && p.tags.map((t) => (
-                    <span key={t} className="badge neutral" style={{ fontSize: '.74rem' }}>#{t}</span>
+                    <span key={t} className="badge neutral u-font-size-0p74rem">#{t}</span>
                   ))}
                   {p.effective_comment_policy !== 'disabled' && (
-                    <span className="muted" style={{ fontSize: '.82rem' }}>
+                    <span className="muted u-font-size-0p82rem">
                       {p.approved_comment_count} comment{p.approved_comment_count === 1 ? '' : 's'}
                     </span>
                   )}
@@ -434,22 +422,11 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
           ))}
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '.75rem' }}>
+        <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-min-100pct-240px-1fr u-gap-0p75rem">
           {posts.map((p) => (
             <article
               key={p.id}
-              style={{
-                position: 'relative',
-                border: '1px solid #e2e8f0',
-                borderRadius: 8,
-                padding: '.75rem .9rem',
-                background: '#f8fafc',
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: '.45rem',
-              }}
+              className="u-position-relative u-border-1px-solid-slate-200 u-border-radius-8px u-padding-0p75rem-0p9rem u-background-slate-50 u-cursor-pointer u-display-flex u-flex-direction-column u-justify-content-space-between u-gap-0p45rem"
             >
               <div>
                 {p.has_image && (
@@ -457,28 +434,27 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
                     src={`${p.image_url}?v=${p.updated_at || ''}`}
                     alt={p.image_alt || ''}
                     aria-hidden={p.image_alt ? undefined : 'true'}
-                    style={{ width: '100%', height: 130, objectFit: 'cover', borderRadius: 6, marginBottom: '.55rem' }}
+                    className="u-width-100pct u-height-130px u-object-fit-cover u-border-radius-6px u-margin-bottom-0p55rem"
                   />
                 )}
-                <div style={{ display: 'flex', gap: '.35rem', flexWrap: 'wrap', marginBottom: '.3rem' }}>
+                <div className="u-display-flex u-gap-0p35rem u-flex-wrap-wrap u-margin-bottom-0p3rem">
                   <span className="badge neutral">{p.category_name}</span>
-                  <span className="muted" style={{ fontSize: '.78rem' }}>{formatDate(p.publish_at)}</span>
+                  <span className="muted u-font-size-0p78rem">{formatDate(p.publish_at)}</span>
                 </div>
-                <h3 style={{ margin: '0 0 .25rem', fontWeight: 600, fontSize: '.98rem', color: '#0f172a' }}>
+                <h3 className="u-margin-0-0-0p25rem u-font-weight-600 u-font-size-0p98rem u-color-slate-900">
                   <button
                     type="button"
-                    className="link-btn stretched-card-trigger"
+                    className="link-btn stretched-card-trigger u-color-inherit u-font-weight-inherit u-font-size-inherit u-text-decoration-none"
                     onClick={() => onOpenPost(p.slug)}
-                    style={{ color: 'inherit', fontWeight: 'inherit', fontSize: 'inherit', textDecoration: 'none' }}
                   >
                     {p.title}
                   </button>
                 </h3>
                 {p.lead_in && (
-                  <div className="muted" style={{ fontSize: '.84rem', lineHeight: 1.4 }}>{p.lead_in}</div>
+                  <div className="muted u-font-size-0p84rem u-line-height-1p4">{p.lead_in}</div>
                 )}
               </div>
-              <div style={{ fontSize: '.84rem', fontWeight: 600, color: 'var(--cd-primary)' }} aria-hidden="true">Read Article →</div>
+              <div className="u-font-size-0p84rem u-font-weight-600 u-color-primary" aria-hidden="true">Read Article →</div>
             </article>
           ))}
         </div>

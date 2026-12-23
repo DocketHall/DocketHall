@@ -20,16 +20,11 @@ import React from 'react';
 export default function LiveEditBar({ liveEdit, setLiveEdit, onNewPost }) {
   return (
     <div
-      className="card"
-      style={{
-        background: liveEdit ? '#fff7ed' : '#f8fafc',
-        borderColor: liveEdit ? '#fb923c' : '#cbd5e1',
-        padding: '.75rem 1rem',
-        marginBottom: 0,
-      }}
+      className="card u-padding-0p75rem-1rem u-margin-bottom-0"
+      style={{ background: liveEdit ? 'var(--c-orange-50)' : 'var(--c-slate-50)', borderColor: liveEdit ? 'var(--c-orange-400)' : 'var(--c-slate-300)' }}
     >
-      <div className="between" style={{ gap: '.65rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem', flexWrap: 'wrap' }}>
+      <div className="between u-gap-0p65rem">
+        <div className="u-display-flex u-align-items-center u-gap-0p65rem u-flex-wrap-wrap">
           <button
             type="button"
             aria-pressed={liveEdit}
@@ -38,7 +33,7 @@ export default function LiveEditBar({ liveEdit, setLiveEdit, onNewPost }) {
           >
             {liveEdit ? 'Live Edit: ON' : 'Live Edit: OFF'}
           </button>
-          <span className="muted" style={{ fontSize: '.85rem' }}>
+          <span className="muted u-font-size-0p85rem">
             {liveEdit
               ? 'Live Edit active — create posts, edit custom category headers, and publish directly on this page.'
               : 'Turn on Live Edit to add posts or customize page text right from this view.'}

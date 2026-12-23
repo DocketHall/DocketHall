@@ -33,18 +33,18 @@ function ChildItem({ node: chNode, parent: activeSection, openSection }) {
         })
       }
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-        <strong style={{ color: 'var(--cd-primary)' }}>
+      <div className="u-display-flex u-justify-content-space-between u-align-items-baseline u-gap-8px">
+        <strong className="u-color-primary">
           {formatNodePrefix(chNode)} — {chNode.title}
         </strong>
         {(chNode.children || []).length > 0 && (
-          <span className="muted" style={{ fontSize: '.78rem' }}>
+          <span className="muted u-font-size-0p78rem">
             {chNode.children.length} items
           </span>
         )}
       </div>
       {(chNode.summary || chNode.body) && (
-        <div className="muted" style={{ fontSize: '.84rem', marginTop: 3 }}>
+        <div className="muted u-font-size-0p84rem u-margin-top-3px">
           {(chNode.summary || chNode.body).replace(/\s+/g, ' ').slice(0, 150)}
           {(chNode.summary || chNode.body).length > 150 ? '…' : ''}
         </div>
@@ -67,8 +67,8 @@ export default function SectionChildren({
 }) {
   return (
     <div style={{ marginTop: activeSection.body ? '1.15rem' : 0 }}>
-      <div className="between" style={{ marginBottom: '.65rem' }}>
-        <h2 style={{ margin: 0, fontSize: '1.05rem' }}>
+      <div className="between u-margin-bottom-0p65rem">
+        <h2 className="u-margin-0 u-font-size-1p05rem">
           Subsections in {activeSection.section_number} ({activeSection.children.length})
         </h2>
         <button
@@ -88,7 +88,7 @@ export default function SectionChildren({
           ))}
         </div>
       ) : (
-        <div style={{ display: 'grid', gap: '1.35rem', marginTop: '.75rem' }}>
+        <div className="u-display-grid u-gap-1p35rem u-margin-top-0p75rem">
           {activeSection.children.map((chNode) =>
             renderContinuousSection(
               chNode,

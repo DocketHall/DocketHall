@@ -149,11 +149,11 @@ export default function PublicTabContent(props) {
     <Suspense fallback={
       <div className="card" role="status">
         <span className="sr-only">Loading…</span>
-        <div className="skeleton" style={{ height: 28, width: '40%', marginBottom: '.75rem' }} />
-        <div className="skeleton" style={{ height: 120 }} />
+        <div className="skeleton u-height-28px u-width-40pct u-margin-bottom-0p75rem" />
+        <div className="skeleton u-height-120px" />
       </div>
     }>
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div className="u-display-flex u-flex-direction-column u-gap-1rem">
       <div>
         <a
           href="/"
@@ -167,9 +167,9 @@ export default function PublicTabContent(props) {
         </a>
       </div>
       {activeTabHeading && !(activeTab === 'reserve' && activeItemSlug) && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem' }}>
+        <div className="u-display-flex u-align-items-center u-gap-0p65rem">
           <ServiceIcon id={activeTab} size={22} badge />
-          <h1 style={{ margin: 0, fontSize: '1.75rem' }}>{activeTabHeading}</h1>
+          <h1 className="u-margin-0 u-font-size-1p75rem">{activeTabHeading}</h1>
         </div>
       )}
         <CivicTabs {...props} />

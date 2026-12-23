@@ -54,13 +54,13 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
     }
   };
   return (
-    <div style={{ marginBottom: '1.25rem' }}>
-      <h2 style={{ marginBottom: '.5rem' }}>{sec.name} ({sec.rows.length})</h2>
+    <div className="u-margin-bottom-1p25rem">
+      <h2 className="u-margin-bottom-0p5rem">{sec.name} ({sec.rows.length})</h2>
       {!sec.rows.length ? (
-        <p className="muted" style={{ marginTop: 0 }}>No agendas in this category.</p>
+        <p className="muted u-margin-top-0">No agendas in this category.</p>
       ) : (
         <>
-          <div role="region" tabIndex={0} aria-label={sec.name} style={{ overflowX: 'auto' }}>
+          <div role="region" tabIndex={0} aria-label={sec.name} className="u-overflow-x-auto">
           <DataTable aria-label={sec.name}>
             <thead>
               <tr><th scope="col">Title</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Updated</th><th scope="col">Actions</th></tr>
@@ -85,8 +85,7 @@ function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, o
                       <div className="actions">
                         <button type="button" className="btn sm primary" aria-label={`Open agenda ${a.title}`} data-focus-key={`agenda-open-${a.id}`} onClick={() => onNavigate(`#agendas/${a.id}`)}>Open</button>
                         <select
-                          className="btn sm"
-                          style={{ width: 'auto' }}
+                          className="btn sm u-width-auto"
                           aria-label={`Category for ${a.title}`}
                           title="Saves when changed"
                           data-focus-key={`agenda-category-${a.id}`}
@@ -202,10 +201,10 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
   return (
     <tr>
       <td>
-        <div style={{ fontWeight: 600 }}>{sub.title}</div>
-        {meta.length > 0 && <div className="muted" style={{ fontSize: '.82rem' }}>{meta.join(' · ')}</div>}
+        <div className="u-font-weight-600">{sub.title}</div>
+        {meta.length > 0 && <div className="muted u-font-size-0p82rem">{meta.join(' · ')}</div>}
         {subDocs.length > 0 && (
-          <div className="muted" style={{ fontSize: '.82rem' }}>
+          <div className="muted u-font-size-0p82rem">
             Attachments: {subDocs.map(d => `${d.filename}${d.approval_status === 'pending' ? ' (pending approval)' : ''}`).join(', ')}
           </div>
         )}
@@ -221,15 +220,15 @@ function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSub
           </span>
         ) : (
           <>
-            <select aria-label={`Assign agenda for ${sub.title}`} style={{ width: '100%', minWidth: '200px' }} value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
+            <select aria-label={`Assign agenda for ${sub.title}`} className="u-width-100pct u-min-width-200px" value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
               {targetOptions.map(a => (
                 <option key={a.id} value={a.id}>{a.title}{a.meeting_date ? ` (${a.meeting_date})` : ''}</option>
               ))}
               <option value="__new__">+ Create new council agenda…</option>
             </select>
             {selAgenda === '__new__' && (
-              <div style={{ marginTop: '.4rem', display: 'flex', gap: '.35rem' }}>
-                <input aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} style={{ flex: 1 }} />
+              <div className="u-margin-top-0p4rem u-display-flex u-gap-0p35rem">
+                <input aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} className="u-flex-1" />
                 <input aria-label={`New agenda date for ${sub.title}`} type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
               </div>
             )}
@@ -519,8 +518,8 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
 
   return (
     <section id="section-agendas">
-      <div className="between" style={{ marginBottom: '.75rem' }}>
-        <h1 style={{ margin: 0 }}>{tab === 'queue' ? (backlogOn ? 'Submission Backlog' : queueLabel) : 'Manage Agendas'}</h1>
+      <div className="between u-margin-bottom-0p75rem">
+        <h1 className="u-margin-0">{tab === 'queue' ? (backlogOn ? 'Submission Backlog' : queueLabel) : 'Manage Agendas'}</h1>
         <div className="actions">
           <button type="button" className="btn sm" onClick={() => onNavigate('#preferences-agenda')}>
             Boards &amp; Templates
@@ -532,11 +531,11 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
       </div>
 
       {!quickStartDismissed && (
-        <div className="card" style={{ background: '#f8fafc', borderColor: '#bfdbfe' }}>
-          <div className="between" style={{ marginBottom: '.5rem' }}>
+        <div className="card u-background-slate-50 u-border-color-blue-200">
+          <div className="between u-margin-bottom-0p5rem">
             <div>
-              <strong style={{ fontSize: '1rem', color: '#1e3a8a' }}>Getting Started with Agenda Management</strong>
-              <div className="muted" style={{ fontSize: '.85rem' }}>
+              <strong className="u-font-size-1rem u-color-blue-900">Getting Started with Agenda Management</strong>
+              <div className="muted u-font-size-0p85rem">
                 Four quick steps to set up your boards, build packets, and publish to the public.
               </div>
             </div>
@@ -557,7 +556,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
               </button>
             </div>
           </div>
-          <ol style={{ margin: '.25rem 0 0', paddingLeft: '1.25rem', display: 'grid', gap: '.35rem', fontSize: '.9rem' }}>
+          <ol className="u-margin-0p25rem-0-0 u-padding-left-1p25rem u-display-grid u-gap-0p35rem u-font-size-0p9rem">
             <li>
               <strong>Configure Boards, Sections &amp; Notice Window:</strong> Set your governing bodies, default time, and 72-hour posting notice under{' '}
               <button type="button" className="link-btn" onClick={() => onNavigate('#preferences-agenda')}>Agenda Preferences</button>.
@@ -592,13 +591,12 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
         {queueOn && (
         <button role="tab" aria-selected={tab === 'queue'} tabIndex={tab === 'queue' ? 0 : -1}
           type="button"
-          className={`btn sm${tab === 'queue' ? ' active' : ''}`}
+          className={`btn sm${tab === 'queue' ? ' active' : ''} u-display-inline-flex u-align-items-center u-gap-0p4rem`}
           onClick={() => setTab('queue')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem' }}
         >
             <span>{queueLabel}</span>
           {(submissions.length + dueBacklogCount) > 0 && (
-            <span className="badge" style={{ background: '#fef3c7', color: '#92400e' }}>
+            <span className="badge u-background-amber-100 u-color-amber-800">
               {submissions.length + dueBacklogCount}
             </span>
           )}
@@ -619,9 +617,9 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
         <>
           {proposalsOn && (
           <div className="card">
-            <div className="between" style={{ marginBottom: '.65rem', flexWrap: 'wrap', gap: '.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
-                <h2 style={{ margin: 0 }}>Council &amp; Staff Proposals</h2>
+            <div className="between u-margin-bottom-0p65rem u-flex-wrap-wrap u-gap-0p5rem">
+              <div className="u-display-flex u-align-items-center u-gap-0p5rem">
+                <h2 className="u-margin-0">Council &amp; Staff Proposals</h2>
                 <span className="badge draft">{submissions.length} pending</span>
               </div>
               <button type="button" className="btn sm" onClick={() => onNavigate('#council')}>
@@ -633,7 +631,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
             ) : submissions.length === 0 ? (
               <EmptyState>No pending council or staff proposals.</EmptyState>
             ) : (
-              <div role="region" tabIndex={0} aria-label="Council & Staff Proposals" style={{ overflowX: 'auto' }}>
+              <div role="region" tabIndex={0} aria-label="Council & Staff Proposals" className="u-overflow-x-auto">
               <DataTable aria-label="Council & Staff Proposals">
                 <thead>
                   <tr><th scope="col">Submitted Item</th><th scope="col">From</th><th scope="col">Requested</th><th scope="col">Assign to Agenda</th><th scope="col">Actions</th></tr>
@@ -654,19 +652,19 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
 
       {loaded && tab === 'create' && (
       <div className="card">
-        <div className="between" style={{ marginBottom: '.65rem' }}>
-          <h2 style={{ margin: 0 }}>New Agenda</h2>
-          <button type="button" className="link-btn" style={{ fontSize: '.86rem' }} onClick={() => onNavigate('#preferences-agenda')}>
+        <div className="between u-margin-bottom-0p65rem">
+          <h2 className="u-margin-0">New Agenda</h2>
+          <button type="button" className="link-btn u-font-size-0p86rem" onClick={() => onNavigate('#preferences-agenda')}>
             Manage Boards &amp; Templates <span aria-hidden="true">&rarr;</span>
           </button>
         </div>
         <form onSubmit={handleCreate}>
           <div className="row">
-            <div className="field" style={{ flex: 2, minWidth: '200px' }}>
+            <div className="field u-flex-2 u-min-width-200px">
               <label htmlFor="agenda-title">Meeting Name (required)</label>
               <input id="agenda-title" required placeholder="e.g. Regular Meeting" value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: '170px' }}>
+            <div className="field u-flex-1 u-min-width-170px">
               <label htmlFor="agenda-body">Governing Body (required)</label>
               <select id="agenda-body" required value={body} onChange={(e) => setBody(e.target.value)}>
                 {bodies.map(b => <option key={b} value={b}>{b}</option>)}
@@ -680,7 +678,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
               <label htmlFor="agenda-time">Meeting Time</label>
               <input id="agenda-time" type="time" value={meetingTime} onChange={(e) => setMeetingTime(e.target.value)} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: '170px' }}>
+            <div className="field u-flex-1 u-min-width-170px">
               <label htmlFor="agenda-template">Start From Template</label>
               <select
                 id="agenda-template"
@@ -710,8 +708,8 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
 
       {loaded && tab === 'agendas' && (
       <div className="card">
-        <p className="muted" style={{ marginTop: 0, fontSize: '.84rem' }}>Changing an agenda&rsquo;s category saves at once.</p>
-        <div className="actions" role="group" aria-label="Agenda status filter" style={{ marginBottom: '.85rem', flexWrap: 'wrap' }}>
+        <p className="muted u-margin-top-0 u-font-size-0p84rem">Changing an agenda&rsquo;s category saves at once.</p>
+        <div className="actions u-margin-bottom-0p85rem u-flex-wrap-wrap" role="group" aria-label="Agenda status filter">
           <button type="button" aria-pressed={stageFilter === 'all'} className={`category-chip${stageFilter === 'all' ? ' active' : ''}`} onClick={() => setStageFilter('all')}>
             All ({agendas.length})
           </button>
@@ -732,12 +730,12 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
             Finalized ({agendas.filter(a => isAgendaFinalized(a, categories)).length})
           </button>
         </div>
-        <div className="row" style={{ marginBottom: '1rem', alignItems: 'flex-end' }}>
-          <div className="field" style={{ flex: 1, minWidth: '180px' }}>
+        <div className="row u-margin-bottom-1rem u-align-items-flex-end">
+          <div className="field u-flex-1 u-min-width-180px">
             <label htmlFor="filter-agenda-search">Search</label>
             <input id="filter-agenda-search" type="search" placeholder="Filter by title…" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
-          <div className="field" style={{ minWidth: '175px' }}>
+          <div className="field u-min-width-175px">
             <label>Body</label>
             <details
               className="multi-filter"
@@ -761,7 +759,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
               </div>
             </details>
           </div>
-          <div className="field" style={{ minWidth: '175px' }}>
+          <div className="field u-min-width-175px">
             <label>Category</label>
             <details
               className="multi-filter"

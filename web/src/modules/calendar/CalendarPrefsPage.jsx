@@ -116,8 +116,8 @@ export default function CalendarPrefsPage() {
 
       {rentalsOn && (
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Reservable Facilities</h2>
-        <p className="muted" style={{ marginTop: 0 }}>
+        <h2 className="u-margin-top-0">Reservable Facilities</h2>
+        <p className="muted u-margin-top-0">
           Configure which municipal spaces or facilities residents can request to reserve on the Public Portal and their daily rental fee.
         </p>
 
@@ -141,36 +141,36 @@ export default function CalendarPrefsPage() {
               setAdding(false);
             }
           }}
-          style={{ display: 'grid', gap: '.65rem', marginBottom: '1rem' }}
+          className="u-display-grid u-gap-0p65rem u-margin-bottom-1rem"
         >
           <div className="row">
-            <div className="field" style={{ flex: 2, minWidth: 200 }}>
+            <div className="field u-flex-2 u-min-width-200px">
               <label htmlFor="calendarprefspage-facility-name">Facility Name (required)</label>
               <input id="calendarprefspage-facility-name" required placeholder="e.g. Park Pavilion, Fire Hall" value={form.name} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, name: value })); }} />
             </div>
-            <div className="field" style={{ minWidth: 110 }}>
+            <div className="field u-min-width-110px">
               <label htmlFor="calendarprefspage-daily-fee">Daily Fee</label>
               <input id="calendarprefspage-daily-fee" placeholder="$75.00" value={form.daily_fee} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, daily_fee: value })); }} />
             </div>
-            <div className="field" style={{ minWidth: 110 }}>
+            <div className="field u-min-width-110px">
               <label htmlFor="calendarprefspage-hourly-fee-opt">Hourly Fee (opt.)</label>
               <input id="calendarprefspage-hourly-fee-opt" placeholder="$25.00" value={form.hourly_fee} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, hourly_fee: value })); }} />
             </div>
-            <div className="field" style={{ minWidth: 115 }}>
+            <div className="field u-min-width-115px">
               <label htmlFor="calendarprefspage-deposit-opt">Deposit (opt.)</label>
               <input id="calendarprefspage-deposit-opt" placeholder="$100.00" value={form.deposit_amount} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, deposit_amount: value })); }} />
             </div>
-            <div className="field" style={{ minWidth: 120 }}>
+            <div className="field u-min-width-120px">
               <label htmlFor="calendarprefspage-capacity-optional">Capacity (optional)</label>
               <input id="calendarprefspage-capacity-optional" placeholder="e.g. 60 people" value={form.capacity} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, capacity: value })); }} />
             </div>
           </div>
           <div className="row">
-            <div className="field" style={{ flex: 1, minWidth: 220 }}>
+            <div className="field u-flex-1 u-min-width-220px">
               <label htmlFor="calendarprefspage-description">Description</label>
               <input id="calendarprefspage-description" placeholder="Brief description shown on Public Portal" value={form.description} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, description: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 220 }}>
+            <div className="field u-flex-1 u-min-width-220px">
               <label htmlFor="calendarprefspage-rental-rules-notes">Rental Rules / Notes</label>
               <input id="calendarprefspage-rental-rules-notes" placeholder="e.g. Key pickup at City Hall" value={form.rules} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, rules: value })); }} />
             </div>
@@ -187,7 +187,7 @@ export default function CalendarPrefsPage() {
             <button type="button" className="btn sm" onClick={load}>Try Again</button>
           </div>
         )}
-        <div role="region" aria-label="Reservable facilities" tabIndex={0} style={{ overflowX: 'auto' }}>
+        <div role="region" aria-label="Reservable facilities" tabIndex={0} className="u-overflow-x-auto">
         <DataTable aria-label="Reservable facilities">
           <thead>
             <tr><th scope="col">Facility</th><th scope="col">Daily Fee</th><th scope="col">Hourly Fee</th><th scope="col">Deposit</th><th scope="col">Capacity</th><th scope="col">Status</th><th scope="col">Actions</th></tr>
@@ -197,7 +197,7 @@ export default function CalendarPrefsPage() {
               <tr key={fac.id}>
                 <td>
                   <strong>{fac.name}</strong>
-                  {fac.description && <div className="muted" style={{ fontSize: '.82rem' }}>{fac.description}</div>}
+                  {fac.description && <div className="muted u-font-size-0p82rem">{fac.description}</div>}
                 </td>
                 <td>
                   <input

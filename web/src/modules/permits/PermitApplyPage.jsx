@@ -94,11 +94,11 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
       <ApplyIntro form={form} settings={catalog.settings} forSomeoneElse={forSomeoneElse} isAnnualLicense={isAnnualLicense} />
 
       <div className="permit-apply-layout">
-      <div className="card" style={{ overflow: 'visible', marginBottom: 0 }}>
+      <div className="card u-overflow-visible u-margin-bottom-0">
         {!form.correcting && <ProjectFinder catalog={catalog} form={form} />}
         <form onSubmit={handleSubmit}>
           {form.correcting && (
-            <p style={{ marginTop: 0 }}>
+            <p className="u-margin-top-0">
               <strong>{form.correctingName}</strong>
               <span className="muted"> · To change the permit type, contact the city.</span>
             </p>

@@ -180,17 +180,17 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   const canPay = (reg) => stripeEnabled && reg?.id && reg.status === 'confirmed' && reg.payment_status === 'unpaid' && hasPayableFee(reg.fee_amount);
 
   return (
-    <div className="card" style={{ marginTop: '1rem' }}>
-      <h2 style={{ marginTop: 0 }}>{single ? 'Registration' : <>Parks &amp; Recreation Programs</>}</h2>
+    <div className="card u-margin-top-1rem">
+      <h2 className="u-margin-top-0">{single ? 'Registration' : <>Parks &amp; Recreation Programs</>}</h2>
       {!single && (
-        <p className="muted" style={{ marginTop: '-.25rem', fontSize: '.9rem' }}>
+        <p className="muted u-margin-top-n0p25rem u-font-size-0p9rem">
           Register online for classes, youth sports, camps, and community activities.
         </p>
       )}
 
       {toConfirm && (
-        <div style={{ marginBottom: '.75rem' }}>
-          <p style={{ margin: '0 0 .4rem' }}>Confirm your program registration to keep your spot.</p>
+        <div className="u-margin-bottom-0p75rem">
+          <p className="u-margin-0-0-0p4rem">Confirm your program registration to keep your spot.</p>
           <BusyButton className="btn primary" busy={confirming} onClick={confirmSpot}>
             {confirming ? 'Confirming…' : 'Confirm My Spot'}
           </BusyButton>
@@ -206,9 +206,9 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
             marginBottom: '.75rem',
             padding: '.65rem .85rem',
             borderRadius: '8px',
-            border: `1px solid ${regMsg.isError ? '#dc2626' : '#16a34a'}`,
-            background: regMsg.isError ? '#fef2f2' : '#f0fdf4',
-            color: regMsg.isError ? '#991b1b' : '#166534',
+            border: `1px solid ${regMsg.isError ? 'var(--c-red-600)' : 'var(--c-green-600)'}`,
+            background: regMsg.isError ? 'var(--c-red-50)' : 'var(--c-green-50)',
+            color: regMsg.isError ? 'var(--c-red-800)' : 'var(--c-green-800)',
             fontSize: '.9rem',
           }}
         >
@@ -216,8 +216,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
           {!regMsg.isError && canPay(lastReg) && (
             <button
               type="button"
-              className="btn sm primary"
-              style={{ marginTop: '.5rem' }}
+              className="btn sm primary u-margin-top-0p5rem"
               aria-disabled={paying || undefined}
               onClick={() => { if (!paying) startPayment(lastReg); }}
             >
@@ -234,7 +233,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '.75rem' }}>
+      <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-min-100pct-260px-1fr u-gap-0p75rem">
         {shown.map((p) => {
           const spotsText = p.capacity > 0
             ? (p.is_full ? 'Full (Waitlist open)' : `${p.spots_remaining} of ${p.capacity} spots left`)
@@ -242,34 +241,26 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
           return (
             <div
               key={p.id}
-              style={{
-                border: '1px solid var(--border, #e2e8f0)',
-                borderRadius: '8px',
-                padding: '.8rem',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: '.5rem',
-              }}
+              className="u-border-1px-solid-var-border-e2e8f0 u-border-radius-8px u-padding-0p8rem u-display-flex u-flex-direction-column u-justify-content-space-between u-gap-0p5rem"
             >
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.4rem', alignItems: 'flex-start' }}>
+                <div className="u-display-flex u-justify-content-space-between u-gap-0p4rem u-align-items-flex-start">
                   <strong>{single ? 'Details' : p.title}</strong>
                   <span className="badge">{p.category}</span>
                 </div>
-                <div className="muted" style={{ fontSize: '.82rem', marginTop: '.25rem' }}>
+                <div className="muted u-font-size-0p82rem u-margin-top-0p25rem">
                   {formatDateOnly(p.start_date)}{p.end_date ? ` – ${formatDateOnly(p.end_date)}` : ''}
                   {p.schedule_summary ? ` · ${p.schedule_summary}` : ''}
                 </div>
                 {(p.location || p.age_group || p.instructor) && (
-                  <div className="muted" style={{ fontSize: '.8rem', marginTop: '.2rem' }}>
+                  <div className="muted u-font-size-0p8rem u-margin-top-0p2rem">
                     {[p.age_group, p.location, p.instructor ? `Instructor: ${p.instructor}` : ''].filter(Boolean).join(' · ')}
                   </div>
                 )}
-                {!single && p.description && <p style={{ fontSize: '.85rem', margin: '.4rem 0 0' }}>{p.description}</p>}
+                {!single && p.description && <p className="u-font-size-0p85rem u-margin-0p4rem-0-0">{p.description}</p>}
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '.4rem', borderTop: '1px solid #f1f5f9' }}>
-                <div style={{ fontSize: '.82rem' }}>
+              <div className="u-display-flex u-justify-content-space-between u-align-items-center u-padding-top-0p4rem u-border-top-1px-solid-slate-100">
+                <div className="u-font-size-0p82rem">
                   <strong>{p.fee_amount}</strong> · <span className="muted">{spotsText}</span>
                 </div>
                 {p.status === 'open' ? (!(single && selectedProg) && (
@@ -297,24 +288,15 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       {selectedProg && (
         <form
           onSubmit={submitRegistration}
-          style={{
-            marginTop: '1rem',
-            padding: '.9rem',
-            border: '1px solid #cbd5e1',
-            borderRadius: '8px',
-            background: '#f8fafc',
-            display: 'grid',
-            gap: '.6rem',
-            maxWidth: 680,
-          }}
+          className="u-margin-top-1rem u-padding-0p9rem u-border-1px-solid-slate-300 u-border-radius-8px u-background-slate-50 u-display-grid u-gap-0p6rem u-max-width-680px"
         >
           <div className="between">
-            <h3 id="prog-reg-form-heading" tabIndex={-1} style={{ margin: 0, fontSize: '1rem' }}>
+            <h3 id="prog-reg-form-heading" tabIndex={-1} className="u-margin-0 u-font-size-1rem">
               {selectedProg.is_full ? 'Join Waitlist' : 'Register'}: {selectedProg.title} ({selectedProg.fee_amount})
             </h3>
             {!single && <button type="button" className="btn sm" onClick={() => setSelectedProg(null)}>Cancel</button>}
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '.55rem' }}>
+          <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-min-100pct-200px-1fr u-gap-0p55rem">
             <div>
               <label htmlFor="prog-part-name">Participant Name *</label>
               <input id="prog-part-name" autoComplete="name" required value={regForm.participant_name} onChange={(e) => { const { value } = e.target; setRegForm((f) => ({ ...f, participant_name: value })); }} />
@@ -356,11 +338,10 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         </form>
       )}
 
-      <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0', maxWidth: 680 }}>
-        <h3 style={{ fontSize: '.92rem', margin: '0 0 .4rem' }}>Check Program Registration Status</h3>
+      <div className="u-margin-top-1rem u-padding-top-0p85rem u-border-top-1px-solid-slate-200 u-max-width-680px">
+        <h3 className="u-font-size-0p92rem u-margin-0-0-0p4rem">Check Program Registration Status</h3>
         <form
-          className="row"
-          style={{ gap: '.5rem' }}
+          className="row u-gap-0p5rem"
           onSubmit={async (e) => {
             e.preventDefault();
             setLookupErr('');
@@ -385,19 +366,19 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
             placeholder="Registration # (required), e.g. REG-2026-0001"
             value={lookupNum}
             onChange={(e) => setLookupNum(e.target.value)}
-            style={{ flex: 1 }}
+            className="u-flex-1"
           />
           <BusyButton type="submit" className="btn sm" busy={lookupBusy}>{lookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
         </form>
-        {lookupErr && <div className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{lookupErr}</div>}
+        {lookupErr && <div className="error-msg u-margin-top-0p4rem" role="alert">{lookupErr}</div>}
         {lookupRes && (
-          <div role="status" aria-live="polite" style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid #cbd5e1', borderRadius: 6, background: '#f8fafc', fontSize: '.88rem' }}>
+          <div role="status" aria-live="polite" className="u-margin-top-0p5rem u-padding-0p6rem u-border-1px-solid-slate-300 u-border-radius-6px u-background-slate-50 u-font-size-0p88rem">
             <strong>{lookupRes.registration_number}</strong> — {lookupRes.program_title}{' '}
             <StatusBadge status={lookupRes.status} />{' '}
             <span className="badge">{lookupRes.payment_status} ({lookupRes.fee_amount || '$0'})</span>
-            {lookupRes.hold_expires_at && <div style={{ marginTop: '.35rem' }}>{holdText(lookupRes)}</div>}
+            {lookupRes.hold_expires_at && <div className="u-margin-top-0p35rem">{holdText(lookupRes)}</div>}
             {canPay(lookupRes) && (
-              <div style={{ marginTop: '.5rem' }}>
+              <div className="u-margin-top-0p5rem">
                 <button type="button" className="btn sm primary" aria-disabled={paying || undefined} onClick={() => { if (!paying) startPayment(lookupRes); }}>
                   {paying ? 'Redirecting…' : `Pay Registration Fee Online (${lookupRes.fee_amount})`}
                 </button>

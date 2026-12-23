@@ -18,8 +18,8 @@
 export default function CaseSummary({ selected, canViewPrivate, headingRef, onClose }) {
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
-        <h2 ref={headingRef} tabIndex={-1} style={{ margin: 0, minWidth: 0, overflowWrap: 'anywhere' }}>{selected.complaint_number}</h2>
+      <div className="u-display-flex u-justify-content-space-between u-align-items-flex-start u-gap-12px">
+        <h2 ref={headingRef} tabIndex={-1} className="u-margin-0 u-min-width-0 u-overflow-wrap-anywhere">{selected.complaint_number}</h2>
         <button
           type="button"
           className="btn sm"
@@ -30,13 +30,7 @@ export default function CaseSummary({ selected, canViewPrivate, headingRef, onCl
       </div>
 
       <div
-        style={{
-          background: '#fffbeb',
-          border: '1px solid #fcd34d',
-          borderRadius: 6,
-          padding: 10,
-          fontSize: 13,
-        }}
+        className="u-background-amber-50 u-border-1px-solid-amber-300 u-border-radius-6px u-padding-10px u-font-size-13px"
       >
         <strong>Confidential Complainant Data (Never in Public Log):</strong>
         {!canViewPrivate ? (
@@ -54,7 +48,7 @@ export default function CaseSummary({ selected, canViewPrivate, headingRef, onCl
         )}
       </div>
 
-      <div style={{ fontSize: 13 }}>
+      <div className="u-font-size-13px">
         <strong>Conduct Reported:</strong> {selected.conduct_description}
       </div>
     </>

@@ -32,15 +32,15 @@ export default function ApplyIntro({ form, settings, forSomeoneElse, isAnnualLic
   const [typeStep, detailStep, submitStep] = progressClasses(form, isAnnualLicense);
   return (
     <>
-      <div className="between" style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>
+      <div className="between u-margin-bottom-1rem">
+        <h1 className="u-margin-0">
           {correcting ? `Correct Application ${draftNumber}` : draftId ? `Resume Draft ${draftNumber}` : 'Apply for a Permit'}
         </h1>
         <a href="/permits" target="_blank" rel="noreferrer" className="btn sm">View Public Permits Page<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
       {forSomeoneElse && (
-        <div className="card" style={{ background: '#eff6ff', border: '1px solid #bfdbfe' }}>
+        <div className="card u-background-blue-50 u-border-1px-solid-blue-200">
           <strong>Entering an application for someone else.</strong>{' '}
           Use the applicant&rsquo;s own name, email and phone. If they have an account with that verified email, the permit
           appears under their My Permits. If not, it appears once they create an account and verify the address.
@@ -48,9 +48,9 @@ export default function ApplyIntro({ form, settings, forSomeoneElse, isAnnualLic
       )}
 
       {settings?.required_documents_note && (
-        <div className="card" style={{ background: '#f8fafc' }}>
-          <h2 style={{ marginBottom: '.45rem' }}>Required Documents &amp; Instructions</h2>
-          <pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: '.9rem', color: '#334e68' }}>
+        <div className="card u-background-slate-50">
+          <h2 className="u-margin-bottom-0p45rem">Required Documents &amp; Instructions</h2>
+          <pre className="u-margin-0 u-white-space-pre-wrap u-font-family-inherit u-font-size-0p9rem u-color-334e68">
             {settings.required_documents_note}
           </pre>
         </div>

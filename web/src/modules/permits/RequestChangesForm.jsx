@@ -31,7 +31,7 @@ export default function RequestChangesForm({ permit, step = null, onUpdated, onC
 
   return (
     <form
-      style={{ marginTop: '.6rem' }}
+      className="u-margin-top-0p6rem"
       onSubmit={async (e) => {
         e.preventDefault();
         const text = message.trim();
@@ -68,11 +68,11 @@ export default function RequestChangesForm({ permit, step = null, onUpdated, onC
           onChange={(e) => setMessage(e.target.value)}
           aria-describedby={`${id}-hint`}
         />
-        <span id={`${id}-hint`} className="muted" style={{ fontSize: '.8rem' }}>
+        <span id={`${id}-hint`} className="muted u-font-size-0p8rem">
           Emailed to the applicant and shown on their permit. It replaces the current review notes.
         </span>
       </div>
-      <div className="actions" style={{ marginTop: '.5rem' }}>
+      <div className="actions u-margin-top-0p5rem">
         <BusyButton type="submit" className="btn sm primary" busy={busy}>Send Request</BusyButton>
         <button type="button" className="btn sm" onClick={onClose}>Cancel</button>
       </div>

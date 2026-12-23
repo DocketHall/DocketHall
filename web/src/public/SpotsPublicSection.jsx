@@ -226,7 +226,7 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
             <strong>Reserved. Pay {formatCents(order.total_cents)} by {wallDay(order.pay_by)}</strong> or the spot goes back on sale.
           </p>
           <ul>{order.bookings.map((b) => <li key={b.id}>{b.map_name}, spot {b.spot_label}</li>)}</ul>
-          {form.pay_later_instructions && <p style={{ whiteSpace: 'pre-wrap' }}>{form.pay_later_instructions}</p>}
+          {form.pay_later_instructions && <p className="u-white-space-pre-wrap">{form.pay_later_instructions}</p>}
           <p>Reference number: <strong>{order.order_number}</strong></p>
           <div className="row">
             <button type="button" className="btn primary" onClick={reserveAnother}>Reserve another spot</button>
@@ -282,7 +282,7 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
           {form.pay_later_days > 0 && (
             <p className="muted">Paying later: bring or drop off payment within {form.pay_later_days} days to keep your spot.</p>
           )}
-          <div className="row" style={{ marginTop: '.75rem' }}>
+          <div className="row u-margin-top-0p75rem">
             {stripeEnabled && (
               <button type="submit" className="btn primary" disabled={busy} onClick={() => setPayLater(false)}>Pay {formatCents(order.total_cents)} now</button>
             )}

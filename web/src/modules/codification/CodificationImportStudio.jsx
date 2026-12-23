@@ -485,7 +485,7 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
 
   return (
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Bulk Import &amp; Codify Studio</h2>
+        <h2 className="u-margin-top-0">Bulk Import &amp; Codify Studio</h2>
 
         <div className="code-import-tabs" role="tablist" aria-label="Bulk import methods" onKeyDown={handleTabListKeyDown}>
           <button
@@ -521,9 +521,9 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
         </div>
 
         {/* Shared Parsing & Publishing Options */}
-        <div className="row" style={{ alignItems: 'flex-end', marginBottom: '.65rem' }}>
+        <div className="row u-align-items-flex-end u-margin-bottom-0p65rem">
           {studioTab !== 'sync' && (
-            <div className="field" style={{ flex: 1, minWidth: '210px' }}>
+            <div className="field u-flex-1 u-min-width-210px">
               <label htmlFor="codification-import-target">Target Chapter</label>
               <select id="codification-import-target" value={importTargetChapId} onChange={(e) => setImportTargetChapId(e.target.value)}>
                 <option value="">Auto-detect chapters from PDFs / filenames</option>
@@ -533,23 +533,23 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
               </select>
             </div>
           )}
-          <div style={{ display: 'flex', gap: '.95rem', flexWrap: 'wrap', alignItems: 'center', fontSize: '.85rem', paddingBottom: '.3rem' }}>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
-              <input type="checkbox" style={{ width: 'auto' }} checked={importSplitChildren} onChange={(e) => setImportSplitChildren(e.target.checked)} />
+          <div className="u-display-flex u-gap-0p95rem u-flex-wrap-wrap u-align-items-center u-font-size-0p85rem u-padding-bottom-0p3rem">
+            <label className="u-display-inline-flex u-align-items-center u-gap-0p35rem">
+              <input type="checkbox" className="u-width-auto" checked={importSplitChildren} onChange={(e) => setImportSplitChildren(e.target.checked)} />
               <span>Auto-split sub-sections (101 → 101.010…)</span>
             </label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
-              <input type="checkbox" style={{ width: 'auto' }} checked={importEnableOcr} onChange={(e) => setImportEnableOcr(e.target.checked)} />
+            <label className="u-display-inline-flex u-align-items-center u-gap-0p35rem">
+              <input type="checkbox" className="u-width-auto" checked={importEnableOcr} onChange={(e) => setImportEnableOcr(e.target.checked)} />
               <span>OCR fallback (scanned/corrupt fonts)</span>
             </label>
             {studioTab !== 'sync' && (
               <>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
-                  <input type="checkbox" style={{ width: 'auto' }} checked={importOverwrite} onChange={(e) => setImportOverwrite(e.target.checked)} />
+                <label className="u-display-inline-flex u-align-items-center u-gap-0p35rem">
+                  <input type="checkbox" className="u-width-auto" checked={importOverwrite} onChange={(e) => setImportOverwrite(e.target.checked)} />
                   <span>Overwrite existing</span>
                 </label>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
-                  <input type="checkbox" style={{ width: 'auto' }} checked={importPublishImmediately} onChange={(e) => setImportPublishImmediately(e.target.checked)} />
+                <label className="u-display-inline-flex u-align-items-center u-gap-0p35rem">
+                  <input type="checkbox" className="u-width-auto" checked={importPublishImmediately} onChange={(e) => setImportPublishImmediately(e.target.checked)} />
                   <span>Publish immediately</span>
                 </label>
               </>
@@ -557,13 +557,13 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
           </div>
         </div>
         {studioTab !== 'sync' && !importPublishImmediately && (
-          <p className="muted" style={{ margin: '0 0 .65rem', fontSize: '.85rem' }}>
+          <p className="muted u-margin-0-0-0p65rem u-font-size-0p85rem">
             New sections are saved as drafts. Sections that are already public are left unchanged and listed in the result.
           </p>
         )}
 
         {studioTab === 'upload' && me?.role === 'admin' && (
-          <div className="field" style={{ marginBottom: '.75rem' }}>
+          <div className="field u-margin-bottom-0p75rem">
             <label htmlFor="codification-override-reason">Reason for attaching PDFs that fail the accessibility policy (optional, kept in the audit log)</label>
             <input
               id="codification-override-reason"
@@ -597,10 +597,10 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
                 }
               }}
             >
-              <div style={{ fontWeight: 600, marginBottom: '.25rem' }}>
+              <div className="u-font-weight-600 u-margin-bottom-0p25rem">
                 Drag &amp; drop a folder of PDFs, a <code>.zip</code> archive, or an entire Code Book PDF here
               </div>
-              <div className="muted" style={{ fontSize: '.84rem', marginBottom: '.65rem' }}>
+              <div className="muted u-font-size-0p84rem u-margin-bottom-0p65rem">
                 Processes in streamed batches with live progress — ideal for migrating an entire municipality at once.
               </div>
               <input
@@ -620,7 +620,7 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
                 hidden
                 onChange={queueFromInput}
               />
-              <div className="actions" style={{ justifyContent: 'center' }}>
+              <div className="actions u-justify-content-center">
                 <BusyButton type="button" className="btn sm" busy={importBusy} onClick={() => document.getElementById('codification-bulk-files')?.click()}>
                   Select PDF / .zip Files
                 </BusyButton>
@@ -631,8 +631,8 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
             </div>
 
             {importFiles.length > 0 && (
-              <div className="between" style={{ marginBottom: '.75rem', padding: '.5rem .75rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6 }}>
-                <span style={{ fontSize: '.88rem' }}>
+              <div className="between u-margin-bottom-0p75rem u-padding-0p5rem-0p75rem u-background-slate-50 u-border-1px-solid-slate-200 u-border-radius-6px">
+                <span className="u-font-size-0p88rem">
                   Ready: <strong>{importFiles.length}</strong> file(s) ({totalSelectedMb} MB)
                   {importFiles.slice(0, 3).map((f) => ` · ${f.name}`).join('')}
                   {importFiles.length > 3 ? ` + ${importFiles.length - 3} more` : ''}
@@ -656,8 +656,8 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
         {/* TAB 2: WEBSITE CRAWLER & BULK URL IMPORT */}
         {studioTab === 'urls' && (
           <div>
-            <div className="row" style={{ alignItems: 'flex-end', marginBottom: '.65rem' }}>
-              <div className="field" style={{ flex: 2, minWidth: '240px' }}>
+            <div className="row u-align-items-flex-end u-margin-bottom-0p65rem">
+              <div className="field u-flex-2 u-min-width-240px">
                 <label htmlFor="crawl-page-url">Existing City Code Webpage URL</label>
                 <input
                   id="crawl-page-url"
@@ -677,18 +677,18 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
               </BusyButton>
             </div>
 
-            <details style={{ marginBottom: '.75rem' }}>
-              <summary style={{ cursor: 'pointer', fontSize: '.86rem', color: 'var(--cd-primary)', fontWeight: 600 }}>
+            <details className="u-margin-bottom-0p75rem">
+              <summary className="u-cursor-pointer u-font-size-0p86rem u-color-primary u-font-weight-600">
                 Or paste a list of direct PDF URLs (one per line)
               </summary>
-              <div style={{ marginTop: '.45rem' }}>
+              <div className="u-margin-top-0p45rem">
                 <textarea aria-label="Crawl Urls Text"
                   rows={4}
                   placeholder={'https://example.gov/code/Section-101.pdf\nhttps://example.gov/code/Section-102.pdf'}
                   value={crawlUrlsText}
                   onChange={(e) => setCrawlUrlsText(e.target.value)}
                 />
-                <div style={{ marginTop: '.35rem' }}>
+                <div className="u-margin-top-0p35rem">
                   <BusyButton
                     type="button"
                     className="btn sm"
@@ -704,18 +704,18 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
             <ImportProblems warnings={discoverWarnings} />
 
             {discoveredUrls.length > 0 && (
-              <div style={{ border: '1px solid #cbd5e1', borderRadius: 8, padding: '.75rem', background: '#f8fafc', marginBottom: '.75rem' }}>
-                <div className="between" style={{ marginBottom: '.5rem', gap: '.5rem', flexWrap: 'wrap' }}>
+              <div className="u-border-1px-solid-slate-300 u-border-radius-8px u-padding-0p75rem u-background-slate-50 u-margin-bottom-0p75rem">
+                <div className="between u-margin-bottom-0p5rem u-gap-0p5rem u-flex-wrap-wrap">
                   <div>
                     <strong>{discoveredUrls.length} PDF Link(s) Discovered</strong>
-                    {discoverPageTitle && <span className="muted" style={{ fontSize: '.82rem', marginLeft: 8 }}>({discoverPageTitle})</span>}
+                    {discoverPageTitle && <span className="muted u-font-size-0p82rem u-margin-left-8px">({discoverPageTitle})</span>}
                   </div>
                   <div className="actions">
                     <input
                       type="search"
                       aria-label="Filter discovered URLs"
                       placeholder="Filter PDFs…"
-                      style={{ width: '160px', padding: '.25rem .45rem', fontSize: '.82rem' }}
+                      className="u-width-160px u-padding-0p25rem-0p45rem u-font-size-0p82rem"
                       value={urlFilter}
                       onChange={(e) => setUrlFilter(e.target.value)}
                     />
@@ -733,10 +733,10 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
                     </BusyButton>
                   </div>
                 </div>
-                <div role="region" tabIndex={0} aria-label="City Code import preview" style={{ maxHeight: 260, overflowY: 'auto', overflowX: 'auto', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6 }}>
+                <div role="region" tabIndex={0} aria-label="City Code import preview" className="u-max-height-260px u-overflow-y-auto u-overflow-x-auto u-background-white u-border-1px-solid-slate-200 u-border-radius-6px">
                   <table aria-label="City Code import preview">
                     <thead>
-                      <tr><th scope="col" style={{ width: 32 }}><span className="sr-only">Select</span></th><th scope="col">Ch.</th><th scope="col">Sec.</th><th scope="col">Title / Link Label</th><th scope="col">Filename</th></tr>
+                      <tr><th scope="col" className="u-width-32px"><span className="sr-only">Select</span></th><th scope="col">Ch.</th><th scope="col">Sec.</th><th scope="col">Title / Link Label</th><th scope="col">Filename</th></tr>
                     </thead>
                     <tbody>
                       {filteredUrls.map((it) => (
@@ -744,7 +744,7 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
                           <td>
                             <input aria-label="Select city code import option"
                               type="checkbox"
-                              style={{ width: 'auto' }}
+                              className="u-width-auto"
                               checked={selectedUrls.has(it.url)}
                               onChange={() => {
                                 setSelectedUrls((prev) => {
@@ -759,7 +759,7 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
                           <td><span className="badge active">{it.chapter_prefix}</span></td>
                           <td><strong>{it.section_number || '—'}</strong></td>
                           <td>{it.title || it.link_text || '—'}</td>
-                          <td className="muted" style={{ fontSize: '.78rem' }}>{it.filename}</td>
+                          <td className="muted u-font-size-0p78rem">{it.filename}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -772,14 +772,14 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
 
         {/* TAB 3: SYNC EXISTING LINKED PDFS */}
         {studioTab === 'sync' && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.6rem', padding: '.4rem 0' }}>
-            <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center', fontSize: '.86rem' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
-                <input type="checkbox" style={{ width: 'auto' }} checked={bulkOnlyEmpty} onChange={(e) => setBulkOnlyEmpty(e.target.checked)} />
+          <div className="u-display-flex u-justify-content-space-between u-align-items-center u-flex-wrap-wrap u-gap-0p6rem u-padding-0p4rem-0">
+            <div className="u-display-flex u-gap-1rem u-flex-wrap-wrap u-align-items-center u-font-size-0p86rem">
+              <label className="u-display-inline-flex u-align-items-center u-gap-0p35rem">
+                <input type="checkbox" className="u-width-auto" checked={bulkOnlyEmpty} onChange={(e) => setBulkOnlyEmpty(e.target.checked)} />
                 <span>Only import sections missing body text</span>
               </label>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.35rem' }}>
-                <input type="checkbox" style={{ width: 'auto' }} checked={bulkReformat} onChange={(e) => setBulkReformat(e.target.checked)} />
+              <label className="u-display-inline-flex u-align-items-center u-gap-0p35rem">
+                <input type="checkbox" className="u-width-auto" checked={bulkReformat} onChange={(e) => setBulkReformat(e.target.checked)} />
                 <span>Split &amp; reformat existing sections</span>
               </label>
             </div>
@@ -792,7 +792,7 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
         {/* PROGRESS BAR */}
         {progressInfo && (
           <div className="code-progress-wrap" role="status">
-            <div className="between" style={{ fontSize: '.84rem' }}>
+            <div className="between u-font-size-0p84rem">
               <strong>{progressInfo.label}</strong>
               <span className="muted">{progressInfo.done} / {progressInfo.total}</span>
             </div>
@@ -807,8 +807,8 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
 
         {/* INTERACTIVE EDITABLE PREVIEW PANEL */}
         {importPreview && (
-          <div style={{ border: '1px solid #cbd5e1', borderRadius: 8, padding: '.85rem', background: '#f8fafc', marginTop: '.75rem' }}>
-            <div className="between" style={{ marginBottom: '.5rem', flexWrap: 'wrap', gap: '.5rem' }}>
+          <div className="u-border-1px-solid-slate-300 u-border-radius-8px u-padding-0p85rem u-background-slate-50 u-margin-top-0p75rem">
+            <div className="between u-margin-bottom-0p5rem u-flex-wrap-wrap u-gap-0p5rem">
               <strong>
                 Interactive Tree Preview: {importPreview.files_processed} PDF(s), {importPreview.total_nodes || importPreview.total_sections} node(s)
                 {importPreview.ocr_files ? ` · OCR used on ${importPreview.ocr_files} PDF(s) (${importPreview.ocr_pages} pages)` : ''}
@@ -821,14 +821,14 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
               </div>
             </div>
             <ImportProblems failed={importPreview.failed} warnings={importPreview.warnings} />
-            <div style={{ display: 'grid', gap: '.65rem', maxHeight: 400, overflowY: 'auto' }}>
+            <div className="u-display-grid u-gap-0p65rem u-max-height-400px u-overflow-y-auto">
               {importPreview.chapters.map((ch, cIdx) => (
-                <div key={cIdx} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem .8rem' }}>
-                  <div style={{ fontWeight: 700, marginBottom: '.4rem' }}>
-                    <span className="badge active" style={{ marginRight: 6 }}>{ch.code_prefix}</span>
+                <div key={cIdx} className="u-background-white u-border-1px-solid-slate-200 u-border-radius-6px u-padding-0p65rem-0p8rem">
+                  <div className="u-font-weight-700 u-margin-bottom-0p4rem">
+                    <span className="badge active u-margin-right-6px">{ch.code_prefix}</span>
                     {ch.title}
                   </div>
-                  <div style={{ display: 'grid', gap: '.5rem' }}>
+                  <div className="u-display-grid u-gap-0p5rem">
                     {ch.sections.map((sec, sIdx) => (
                       <PreviewTreeNode
                         key={sIdx}
@@ -848,7 +848,7 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
 
         {/* SUMMARY BANNERS */}
         {importSummary && (
-          <div className="ok-msg" role="status" style={{ marginTop: '.65rem' }}>
+          <div className="ok-msg u-margin-top-0p65rem" role="status">
             Bulk import completed: <strong>{importSummary.files_processed}</strong> PDF(s) processed,{' '}
             <strong>{importSummary.chapters_created}</strong> chapter(s) created,{' '}
             <strong>{importSummary.sections_created + (importSummary.children_created || 0)}</strong> section/sub-section(s) created,{' '}
@@ -861,7 +861,7 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
         )}
         {importSummary && <ImportProblems failed={importSummary.failed} warnings={importSummary.warnings} />}
         {bulkResult && (
-          <div className="ok-msg" role="status" style={{ marginTop: '.65rem' }}>
+          <div className="ok-msg u-margin-top-0p65rem" role="status">
             Linked PDF sync finished: <strong>{bulkResult.imported}</strong> imported,{' '}
             <strong>{bulkResult.children_created}</strong> child sub-sections created,{' '}
             <strong>{bulkResult.ocr_used_count}</strong> OCR-recovered,{' '}

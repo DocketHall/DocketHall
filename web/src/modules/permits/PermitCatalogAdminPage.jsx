@@ -122,13 +122,12 @@ function CustomFieldsEditor({ permitType, onSave }) {
   };
 
   return (
-    <div style={{ padding: '.6rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, marginTop: '.5rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.45rem', flexWrap: 'wrap', gap: '.4rem' }}>
-        <strong style={{ fontSize: '.82rem' }}>Custom Form Questions ({fields.length})</strong>
+    <div className="u-padding-0p6rem u-background-slate-50 u-border-1px-solid-slate-200 u-border-radius-6px u-margin-top-0p5rem">
+      <div className="u-display-flex u-justify-content-space-between u-align-items-center u-margin-bottom-0p45rem u-flex-wrap-wrap u-gap-0p4rem">
+        <strong className="u-font-size-0p82rem">Custom Form Questions ({fields.length})</strong>
         <button
           type="button"
-          className="btn sm"
-          style={{ fontSize: '.74rem', padding: '2px 8px' }}
+          className="btn sm u-font-size-0p74rem u-padding-2px-8px"
           onClick={async () => {
             if (fields.length && !(await confirmAction({ message: `Replace the ${fields.length} question(s) on this form with the variance template?`, confirmLabel: 'Replace Questions', danger: true }))) return;
             await onSave(VARIANCE_TEMPLATE_FIELDS);
@@ -138,21 +137,21 @@ function CustomFieldsEditor({ permitType, onSave }) {
         </button>
       </div>
       {fields.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '.3rem', marginBottom: '.6rem' }}>
+        <div className="u-display-flex u-flex-direction-column u-gap-0p3rem u-margin-bottom-0p6rem">
           {fields.map((f, idx) => (
-            <div key={`${f.key}-${idx}`} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 4, padding: '4px 8px', fontSize: '.78rem' }}>
+            <div key={`${f.key}-${idx}`} className="u-background-white u-border-1px-solid-slate-200 u-border-radius-4px u-padding-4px-8px u-font-size-0p78rem">
               {editIdx === idx && editDraft ? (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '.3rem', alignItems: 'center' }}>
+                <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-150px-1fr u-gap-0p3rem u-align-items-center">
                   <input aria-label="Section"
                     placeholder="Section"
                     value={editDraft.section || ''}
                     onChange={(e) => { const { value } = e.target; setEditDraft(d => ({ ...d, section: value })); }}
-                    style={{ fontSize: '.76rem', padding: '3px 6px' }}
+                    className="u-font-size-0p76rem u-padding-3px-6px"
                   />
                   <select aria-label="Field type"
                     value={editDraft.type || 'text'}
                     onChange={(e) => { const { value } = e.target; setEditDraft(d => ({ ...d, type: value })); }}
-                    style={{ fontSize: '.76rem', padding: '3px 6px' }}
+                    className="u-font-size-0p76rem u-padding-3px-6px"
                   >
                     <option value="text">Short Text</option>
                     <option value="textarea">Long Text</option>
@@ -165,22 +164,21 @@ function CustomFieldsEditor({ permitType, onSave }) {
                     placeholder="Question / Field Label"
                     value={editDraft.label || ''}
                     onChange={(e) => { const { value } = e.target; setEditDraft(d => ({ ...d, label: value })); }}
-                    style={{ fontSize: '.76rem', padding: '3px 6px', gridColumn: '1 / -1' }}
+                    className="u-font-size-0p76rem u-padding-3px-6px u-grid-column-1-n1"
                   />
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.25rem', fontSize: '.75rem' }}>
+                  <label className="u-display-inline-flex u-align-items-center u-gap-0p25rem u-font-size-0p75rem">
                     <input
                       type="checkbox"
-                      style={{ width: 'auto' }}
+                      className="u-width-auto"
                       checked={Boolean(editDraft.required)}
                       onChange={(e) => { const { checked } = e.target; setEditDraft(d => ({ ...d, required: checked })); }}
                     />
                     Required
                   </label>
-                  <div style={{ display: 'flex', gap: '.25rem', justifyContent: 'flex-end' }}>
+                  <div className="u-display-flex u-gap-0p25rem u-justify-content-flex-end">
                     <button
                       type="button"
-                      className="btn sm primary"
-                      style={{ fontSize: '.72rem', padding: '2px 7px' }}
+                      className="btn sm primary u-font-size-0p72rem u-padding-2px-7px"
                       onClick={async () => {
                         const next = fields.map((item, i) => (i === idx ? { ...item, ...editDraft } : item));
                         await onSave(next);
@@ -192,8 +190,7 @@ function CustomFieldsEditor({ permitType, onSave }) {
                     </button>
                     <button
                       type="button"
-                      className="btn sm"
-                      style={{ fontSize: '.72rem', padding: '2px 7px' }}
+                      className="btn sm u-font-size-0p72rem u-padding-2px-7px"
                       onClick={() => { setEditIdx(null); setEditDraft(null); }}
                     >
                       Cancel
@@ -201,27 +198,25 @@ function CustomFieldsEditor({ permitType, onSave }) {
                   </div>
                 </div>
               ) : (
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.4rem' }}>
+                <div className="u-display-flex u-justify-content-space-between u-align-items-center u-gap-0p4rem">
                   <div>
                     {f.section && <span className="muted">[{f.section}] </span>}
                     <strong>{f.label}</strong>{' '}
                     <span className="muted">({f.type}{f.required ? ', required' : ''})</span>
                   </div>
-                  <div style={{ display: 'flex', gap: '.25rem', flexShrink: 0 }}>
+                  <div className="u-display-flex u-gap-0p25rem u-flex-shrink-0">
                     <button
                       type="button"
-                      className="btn sm"
+                      className="btn sm u-font-size-0p72rem u-padding-1px-6px"
                       aria-label={`Edit custom field ${f.label}`}
-                      style={{ fontSize: '.72rem', padding: '1px 6px' }}
                       onClick={() => { setEditIdx(idx); setEditDraft({ ...f }); }}
                     >
                       Edit
                     </button>
                     <button
                       type="button"
-                      className="btn sm danger"
+                      className="btn sm danger u-font-size-0p72rem u-padding-1px-6px u-min-width-24px u-min-height-24px"
                       aria-label={`Remove custom question ${f.label || idx + 1}`}
-                      style={{ fontSize: '.72rem', padding: '1px 6px', minWidth: 24, minHeight: 24 }}
                       onClick={async () => {
                         if (!(await confirmAction({ message: `Remove the question "${f.label}"?`, confirmLabel: 'Remove', danger: true }))) return;
                         await onSave(fields.filter((_, i) => i !== idx));
@@ -236,14 +231,14 @@ function CustomFieldsEditor({ permitType, onSave }) {
           ))}
         </div>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '.3rem' }}>
+      <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-150px-1fr u-gap-0p3rem">
         <input aria-label="Section (e.g. G. City Code)"
           placeholder="Section (e.g. G. City Code)"
           value={section}
           onChange={(e) => setSection(e.target.value)}
-          style={{ fontSize: '.76rem', padding: '3px 6px' }}
+          className="u-font-size-0p76rem u-padding-3px-6px"
         />
-        <select aria-label="New question field type" value={ftype} onChange={(e) => setFtype(e.target.value)} style={{ fontSize: '.76rem', padding: '3px 6px' }}>
+        <select aria-label="New question field type" value={ftype} onChange={(e) => setFtype(e.target.value)} className="u-font-size-0p76rem u-padding-3px-6px">
           <option value="text">Short Text</option>
           <option value="textarea">Long Text</option>
           <option value="yes_no_explain">Yes / No + Explain</option>
@@ -256,13 +251,13 @@ function CustomFieldsEditor({ permitType, onSave }) {
           value={label}
           onChange={(e) => setLabel(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addField(); } }}
-          style={{ fontSize: '.76rem', padding: '3px 6px', gridColumn: '1 / -1' }}
+          className="u-font-size-0p76rem u-padding-3px-6px u-grid-column-1-n1"
         />
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.25rem', fontSize: '.76rem' }}>
-          <input type="checkbox" style={{ width: 'auto' }} checked={req} onChange={(e) => setReq(e.target.checked)} />
+        <label className="u-display-inline-flex u-align-items-center u-gap-0p25rem u-font-size-0p76rem">
+          <input type="checkbox" className="u-width-auto" checked={req} onChange={(e) => setReq(e.target.checked)} />
           Required
         </label>
-        <button type="button" className="btn sm primary" style={{ fontSize: '.75rem', padding: '2px 8px' }} onClick={addField}>
+        <button type="button" className="btn sm primary u-font-size-0p75rem u-padding-2px-8px" onClick={addField}>
           + Add Question
         </button>
       </div>
@@ -317,13 +312,12 @@ function WorkflowTemplateEditor({ permitType, onSave }) {
   };
 
   return (
-    <div ref={rootRef} style={{ marginTop: '.6rem', paddingTop: '.6rem', borderTop: '1px dashed #cbd5e1' }}>
-      <div className="between" style={{ marginBottom: '.35rem', gap: '.5rem', flexWrap: 'wrap' }}>
-        <div style={{ fontWeight: 600, fontSize: '.82rem' }}>Review Workflow Template</div>
+    <div ref={rootRef} className="u-margin-top-0p6rem u-padding-top-0p6rem u-border-top-1px-dashed-slate-300">
+      <div className="between u-margin-bottom-0p35rem u-gap-0p5rem u-flex-wrap-wrap">
+        <div className="u-font-weight-600 u-font-size-0p82rem">Review Workflow Template</div>
         <button
           type="button"
-          className="btn sm"
-          style={{ fontSize: '.72rem', padding: '1px 6px' }}
+          className="btn sm u-font-size-0p72rem u-padding-1px-6px"
           onClick={async () => {
             if (steps.length && !(await confirmAction({ message: `Replace the ${steps.length} step(s) in this workflow with the default steps?`, confirmLabel: 'Replace Steps', danger: true }))) return;
             await onSave(DEFAULT_WORKFLOW_STEPS);
@@ -333,27 +327,18 @@ function WorkflowTemplateEditor({ permitType, onSave }) {
         </button>
       </div>
       {steps.length > 0 && (
-        <div style={{ display: 'grid', gap: '.25rem', marginBottom: '.45rem' }}>
+        <div className="u-display-grid u-gap-0p25rem u-margin-bottom-0p45rem">
           {steps.map((s, idx) => (
             <div
               key={`${s.step_name}-${idx}`}
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                fontSize: '.8rem',
-                background: '#f8fafc',
-                padding: '.28rem .5rem',
-                borderRadius: 4,
-                gap: '.4rem',
-              }}
+              className="u-display-flex u-justify-content-space-between u-align-items-center u-font-size-0p8rem u-background-slate-50 u-padding-0p28rem-0p5rem u-border-radius-4px u-gap-0p4rem"
             >
               <div>
                 <strong>{idx + 1}. {s.step_name}</strong>
                 {s.department ? <span className="muted"> · {s.department}</span> : null}
                 {s.assigned_to ? <span className="muted"> · Assignee: {s.assigned_to}</span> : null}
               </div>
-              <div style={{ display: 'flex', gap: '.2rem', flexShrink: 0 }}>
+              <div className="u-display-flex u-gap-0p2rem u-flex-shrink-0">
                 <BusyButton
                   type="button"
                   className="btn sm"
@@ -378,9 +363,8 @@ function WorkflowTemplateEditor({ permitType, onSave }) {
                 </BusyButton>
                 <button
                   type="button"
-                  className="btn sm danger"
+                  className="btn sm danger u-min-width-24px u-min-height-24px u-font-size-0p78rem u-padding-2px-8px"
                   aria-label={`Remove workflow step ${idx + 1}`}
-                  style={{ minWidth: 24, minHeight: 24, fontSize: '.78rem', padding: '2px 8px' }}
                   onClick={() => onSave(steps.filter((_, i) => i !== idx))}
                 >
                   &times;
@@ -390,30 +374,30 @@ function WorkflowTemplateEditor({ permitType, onSave }) {
           ))}
         </div>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '.3rem' }}>
+      <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-140px-1fr u-gap-0p3rem">
         <input aria-label="Step (e.g. Zoning Tech Check)"
           placeholder="Step (e.g. Zoning Tech Check)"
           value={stepName}
           onChange={(e) => setStepName(e.target.value)}
-          style={{ fontSize: '.76rem', padding: '3px 6px' }}
+          className="u-font-size-0p76rem u-padding-3px-6px"
         />
         <input aria-label="Department (e.g. Zoning)"
           placeholder="Department (e.g. Zoning)"
           value={dept}
           onChange={(e) => setDept(e.target.value)}
-          style={{ fontSize: '.76rem', padding: '3px 6px' }}
+          className="u-font-size-0p76rem u-padding-3px-6px"
         />
         <input aria-label="Default Assignee (optional)"
           placeholder="Default Assignee (optional)"
           list={`workflow-staff-${permitType.id}`}
           value={assignee}
           onChange={(e) => setAssignee(e.target.value)}
-          style={{ fontSize: '.76rem', padding: '3px 6px' }}
+          className="u-font-size-0p76rem u-padding-3px-6px"
         />
         <datalist id={`workflow-staff-${permitType.id}`}>
           {staff.map((u) => <option key={u.id} value={u.username}>{u.title || u.username}</option>)}
         </datalist>
-        <button type="button" className="btn sm primary" style={{ fontSize: '.75rem', padding: '2px 8px' }} onClick={addStep}>
+        <button type="button" className="btn sm primary u-font-size-0p75rem u-padding-2px-8px" onClick={addStep}>
           + Add Step
         </button>
       </div>
@@ -513,46 +497,46 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
   };
 
   return (
-    <div style={{ border: '1px solid #cbd5e1', borderRadius: 8, padding: '.75rem .85rem', marginBottom: '.65rem', background: '#fff' }}>
-      <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap', marginBottom: expanded ? '.65rem' : 0 }}>
+    <div className="u-border-1px-solid-slate-300 u-border-radius-8px u-padding-0p75rem-0p85rem u-margin-bottom-0p65rem u-background-white">
+      <div className="between u-gap-0p5rem u-flex-wrap-wrap" style={{ marginBottom: expanded ? '.65rem' : 0 }}>
         <div
           role="button"
           tabIndex={0}
           aria-expanded={expanded}
           onClick={() => setExpanded(v => !v)}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(v => !v); } }}
-          style={{ cursor: 'pointer', flex: 1, minWidth: 240 }}
+          className="u-cursor-pointer u-flex-1 u-min-width-240px"
         >
-          <span aria-hidden="true" style={{ display: 'inline-block', width: '1.1rem', fontWeight: 700, color: '#475569' }}>
+          <span aria-hidden="true" className="u-display-inline-block u-width-1p1rem u-font-weight-700 u-color-slate-600">
             {expanded ? '▾' : '▸'}
           </span>
-          <strong style={{ fontSize: '1.02rem' }}>{permitType.name}</strong>
-          <span className="badge neutral" style={{ marginLeft: '.5rem' }}>
+          <strong className="u-font-size-1p02rem">{permitType.name}</strong>
+          <span className="badge neutral u-margin-left-0p5rem">
             {uses.length} {uses.length === 1 ? 'item' : 'items'}
           </span>
-          <span className="badge" style={{ marginLeft: '.35rem' }}>
+          <span className="badge u-margin-left-0p35rem">
             {permitType.kind === 'annual_license' ? 'Annual License' : 'Zoning / Construction'}
           </span>
           {permitType.expiration_rule && permitType.expiration_rule !== 'none' && (
-            <span className="badge" style={{ marginLeft: '.35rem' }}>
+            <span className="badge u-margin-left-0p35rem">
               {permitType.expiration_rule === 'calendar_year' ? 'Expires Dec 31' : 'Expires +365d'}
             </span>
           )}
           {permitType.pricing_mode && permitType.pricing_mode !== 'quote_required' && (
-            <span className="badge" style={{ marginLeft: '.35rem', background: '#ecfdf5', color: '#065f46' }}>
+            <span className="badge u-margin-left-0p35rem u-background-emerald-50 u-color-emerald-800">
               {permitType.pricing_mode === 'fixed_instant' ? 'Fixed Instant' : 'Base + Review'}
               {permitType.base_fee_cents != null ? ` (${formatMoney((permitType.base_fee_cents / 100))})` : ''}
             </span>
           )}
           {permitType.requires_as_built && (
-            <span className="badge" style={{ marginLeft: '.35rem', background: '#fef3c7', color: '#92400e' }}>
+            <span className="badge u-margin-left-0p35rem u-background-amber-100 u-color-amber-800">
               As-Built Required
             </span>
           )}
-          <span className="muted" style={{ marginLeft: '.5rem', fontSize: '.82rem' }}>
+          <span className="muted u-margin-left-0p5rem u-font-size-0p82rem">
             {(permitType.required_fields || []).length} required · {(permitType.custom_fields || []).length} custom · {(permitType.workflow_template || []).length} steps
           </span>
-          {permitType.description && <div className="muted" style={{ fontSize: '.84rem', marginTop: 2, marginLeft: '1.1rem' }}>{permitType.description}</div>}
+          {permitType.description && <div className="muted u-font-size-0p84rem u-margin-top-2px u-margin-left-1p1rem">{permitType.description}</div>}
         </div>
         <div className="actions">
           <button
@@ -593,22 +577,22 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
       </div>
 
       {expanded && editingCat && (
-        <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.75rem', marginBottom: '.75rem' }}>
+        <div className="u-background-slate-50 u-border-1px-solid-slate-200 u-border-radius-6px u-padding-0p75rem u-margin-bottom-0p75rem">
         <form onSubmit={saveCat}>
           <FormError error={categoryError} />
-          <div className="row" style={{ marginBottom: '.55rem' }}>
-            <div className="field" style={{ flex: 2, minWidth: 180 }}>
+          <div className="row u-margin-bottom-0p55rem">
+            <div className="field u-flex-2 u-min-width-180px">
               <label htmlFor="permitcatalogadminpage-category-name">Category Name (required)</label>
               <input id="permitcatalogadminpage-category-name" name="name" value={catName} onChange={(e) => setCatName(e.target.value)} required />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="field u-flex-1 u-min-width-160px">
               <label htmlFor="permitcatalogadminpage-form-style">Form Style</label>
               <select id="permitcatalogadminpage-form-style" name="kind" value={catKind} onChange={(e) => setCatKind(e.target.value)}>
                 <option value="construction">Zoning / Construction</option>
                 <option value="annual_license">Annual License / Permit</option>
               </select>
             </div>
-            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+            <div className="field u-flex-1 u-min-width-160px">
               <label htmlFor="permitcatalogadminpage-auto-expiration">Auto-Expiration</label>
               <select id="permitcatalogadminpage-auto-expiration" name="expiration_rule" value={catExp} onChange={(e) => setCatExp(e.target.value)}>
                 <option value="none">No Auto-Expiration</option>
@@ -617,12 +601,12 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
               </select>
             </div>
           </div>
-          <div className="field" style={{ marginBottom: '.55rem' }}>
+          <div className="field u-margin-bottom-0p55rem">
             <label htmlFor="permitcatalogadminpage-description-optional">Description (optional)</label>
             <input id="permitcatalogadminpage-description-optional" name="description" value={catDesc} onChange={(e) => setCatDesc(e.target.value)} />
           </div>
-          <div className="row" style={{ marginBottom: '.55rem', alignItems: 'flex-end' }}>
-            <div className="field" style={{ flex: 1, minWidth: 180 }}>
+          <div className="row u-margin-bottom-0p55rem u-align-items-flex-end">
+            <div className="field u-flex-1 u-min-width-180px">
               <label htmlFor="permitcatalogadminpage-pricing-mode">Pricing Mode</label>
               <select id="permitcatalogadminpage-pricing-mode" name="pricing_mode" value={catPricingMode} onChange={(e) => setCatPricingMode(e.target.value)}>
                 <option value="quote_required">Quote Required ($0 at submission)</option>
@@ -630,27 +614,27 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
                 <option value="base_plus_review">Base + Review (base upfront, extras later)</option>
               </select>
             </div>
-            <div className="field" style={{ width: 140 }}>
+            <div className="field u-width-140px">
               <label htmlFor="permitcatalogadminpage-base-fee">Base Fee ($)</label>
               <input id="permitcatalogadminpage-base-fee" type="number" step="0.01" min="0" placeholder="150.00" name="base_fee_cents" value={catBaseFee} onChange={(e) => setCatBaseFee(e.target.value)} />
             </div>
-            <div className="field" style={{ width: 150 }}>
+            <div className="field u-width-150px">
               <label htmlFor="permitcatalogadminpage-state-surcharge">State Surcharge ($)</label>
               <input id="permitcatalogadminpage-state-surcharge" type="number" step="0.01" min="0" placeholder="1.00" name="state_surcharge_cents" value={catSurcharge} onChange={(e) => setCatSurcharge(e.target.value)} />
             </div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontSize: '.84rem', paddingBottom: '.35rem' }}>
-              <input type="checkbox" style={{ width: 'auto' }} checked={catAutoIssue} onChange={(e) => setCatAutoIssue(e.target.checked)} />
+            <label className="u-display-flex u-align-items-center u-gap-0p4rem u-font-size-0p84rem u-padding-bottom-0p35rem">
+              <input type="checkbox" className="u-width-auto" checked={catAutoIssue} onChange={(e) => setCatAutoIssue(e.target.checked)} />
               <span>Auto-issue on payment</span>
             </label>
           </div>
-          <div style={{ border: '1px solid #e2e8f0', borderRadius: 6, padding: '.55rem .65rem', background: '#fff', marginBottom: '.55rem' }}>
-            <div className="row" style={{ alignItems: 'center', marginBottom: catRequiresAsBuilt ? '.45rem' : 0 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontSize: '.84rem', fontWeight: 600 }}>
-                <input type="checkbox" style={{ width: 'auto' }} checked={catRequiresAsBuilt} onChange={(e) => setCatRequiresAsBuilt(e.target.checked)} />
+          <div className="u-border-1px-solid-slate-200 u-border-radius-6px u-padding-0p55rem-0p65rem u-background-white u-margin-bottom-0p55rem">
+            <div className="row u-align-items-center" style={{ marginBottom: catRequiresAsBuilt ? '.45rem' : 0 }}>
+              <label className="u-display-flex u-align-items-center u-gap-0p4rem u-font-size-0p84rem u-font-weight-600">
+                <input type="checkbox" className="u-width-auto" checked={catRequiresAsBuilt} onChange={(e) => setCatRequiresAsBuilt(e.target.checked)} />
                 <span>Require approved As-Built drawing before closing</span>
               </label>
               {catRequiresAsBuilt && (
-                <div className="field" style={{ minWidth: 180, marginBottom: 0 }}>
+                <div className="field u-min-width-180px u-margin-bottom-0">
                   <label htmlFor="permitcatalogadminpage-approver-role">Approver Role</label>
                   <select id="permitcatalogadminpage-approver-role" value={catAsBuiltRole} onChange={(e) => setCatAsBuiltRole(e.target.value)}>
                     <option value="city_engineer">City Engineer</option>
@@ -662,7 +646,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
               )}
             </div>
             {catRequiresAsBuilt && (
-              <div className="field" style={{ marginBottom: 0 }}>
+              <div className="field u-margin-bottom-0">
                 <label htmlFor="permitcatalogadminpage-applicant-as-built-checklist">Applicant As-Built Checklist / Instructions</label>
                 <input id="permitcatalogadminpage-applicant-as-built-checklist"
                   placeholder="e.g. Submit final grade elevations, impervious surface totals, and culvert location"
@@ -672,16 +656,16 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
               </div>
             )}
           </div>
-          <div className="field" style={{ marginBottom: '.55rem' }}>
-            <span id={`required-fields-${permitType.id}`} style={{ fontWeight: 600, fontSize: '.86rem' }}>Required Standard Fields</span>
-            <div role="group" aria-labelledby={`required-fields-${permitType.id}`} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '.4rem .9rem', alignItems: 'start', padding: '.55rem .65rem', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 4 }}>
+          <div className="field u-margin-bottom-0p55rem">
+            <span id={`required-fields-${permitType.id}`} className="u-font-weight-600 u-font-size-0p86rem">Required Standard Fields</span>
+            <div role="group" aria-labelledby={`required-fields-${permitType.id}`} className="u-display-grid u-grid-template-columns-repeat-auto-fill-minmax-210px-1fr u-gap-0p4rem-0p9rem u-align-items-start u-padding-0p55rem-0p65rem u-background-white u-border-1px-solid-slate-200 u-border-radius-4px">
               {PERMIT_FIELD_OPTIONS.map(([fk, fl]) => {
                 const checked = catReqFields.includes(fk);
                 return (
-                  <label key={fk} style={{ display: 'flex', alignItems: 'flex-start', gap: '.4rem', fontSize: '.82rem', cursor: 'pointer', lineHeight: 1.3 }}>
+                  <label key={fk} className="u-display-flex u-align-items-flex-start u-gap-0p4rem u-font-size-0p82rem u-cursor-pointer u-line-height-1p3">
                     <input
                       type="checkbox"
-                      style={{ width: 'auto', margin: '0.15rem 0 0', flexShrink: 0 }}
+                      className="u-width-auto u-margin-0p15rem-0-0-2 u-flex-shrink-0"
                       checked={checked}
                       onChange={() => setCatReqFields(prev => (checked ? prev.filter(x => x !== fk) : [...prev, fk]))}
                     />
@@ -691,7 +675,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
               })}
             </div>
           </div>
-          <div className="actions" style={{ marginBottom: '.4rem' }}>
+          <div className="actions u-margin-bottom-0p4rem">
             <button type="submit" className="btn sm primary">Save Category Settings</button>
             <button type="button" className="btn sm" onClick={() => setEditingCat(false)}>Cancel</button>
           </div>
@@ -723,10 +707,10 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
 
       {expanded && (
         <>
-          <div role="region" aria-label={`Permit items in ${permitType.name}`} tabIndex={0} style={{ overflowX: 'auto' }}>
+          <div role="region" aria-label={`Permit items in ${permitType.name}`} tabIndex={0} className="u-overflow-x-auto">
           <DataTable aria-label={`Permit items in ${permitType.name}`}>
         <thead>
-          <tr><th scope="col">Permit Item / Use</th><th scope="col">Fee</th><th scope="col">GL Code</th><th scope="col">Required Attachments</th><th scope="col" style={{ width: 150 }}>Actions</th></tr>
+          <tr><th scope="col">Permit Item / Use</th><th scope="col">Fee</th><th scope="col">GL Code</th><th scope="col">Required Attachments</th><th scope="col" className="u-width-150px">Actions</th></tr>
         </thead>
         <tbody>
           {uses.length === 0 ? (
@@ -735,13 +719,13 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
             const isEditingUse = editingUseId === u.id && useDraft;
             if (isEditingUse) {
               return (
-                <tr key={`u-${u.id}`} style={{ background: '#f8fafc' }}>
+                <tr key={`u-${u.id}`} className="u-background-slate-50">
                   <td>
                     <input
                       aria-label="Item name"
                       value={useDraft.name}
                       onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, name: value })); }}
-                      style={{ fontSize: '.85rem', padding: '3px 6px' }}
+                      className="u-font-size-0p85rem u-padding-3px-6px"
                     />
                   </td>
                   <td>
@@ -750,26 +734,26 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
                       placeholder="$75"
                       value={useDraft.fee_amount}
                       onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, fee_amount: value })); }}
-                      style={{ fontSize: '.85rem', padding: '3px 6px', width: 95 }}
+                      className="u-font-size-0p85rem u-padding-3px-6px u-width-95px"
                     />
-                    <label style={{ display: 'block', fontSize: '.76rem', marginTop: 4 }}>
+                    <label className="u-display-block u-font-size-0p76rem u-margin-top-4px">
                       Charged on submission ($)
                       <input
                         inputMode="decimal"
                         placeholder="Category fee"
                         value={useDraft.upfront_fee}
                         onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, upfront_fee: value })); }}
-                        style={{ fontSize: '.85rem', padding: '3px 6px', width: 110, display: 'block' }}
+                        className="u-font-size-0p85rem u-padding-3px-6px u-width-110px u-display-block"
                       />
                     </label>
-                    <label style={{ display: 'block', fontSize: '.76rem', marginTop: 4 }}>
+                    <label className="u-display-block u-font-size-0p76rem u-margin-top-4px">
                       Refundable escrow ($)
                       <input
                         inputMode="decimal"
                         placeholder="None"
                         value={useDraft.escrow}
                         onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, escrow: value })); }}
-                        style={{ fontSize: '.85rem', padding: '3px 6px', width: 110, display: 'block' }}
+                        className="u-font-size-0p85rem u-padding-3px-6px u-width-110px u-display-block"
                       />
                     </label>
                   </td>
@@ -779,20 +763,20 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
                       placeholder="100-32100"
                       value={useDraft.gl_account_code || ''}
                       onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, gl_account_code: value })); }}
-                      style={{ fontSize: '.85rem', padding: '3px 6px', width: 100 }}
+                      className="u-font-size-0p85rem u-padding-3px-6px u-width-100px"
                     />
                   </td>
                   <td>
-                    <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', fontSize: '.82rem' }}>
+                    <div className="u-display-flex u-gap-0p5rem u-flex-wrap-wrap u-font-size-0p82rem">
                       {[
                         ['requires_coi', 'COI'],
                         ['requires_plans', 'Plans'],
                         ['requires_survey', 'Survey'],
                       ].map(([prop, lbl]) => (
-                        <label key={prop} style={{ display: 'inline-flex', alignItems: 'center', gap: '.25rem', cursor: 'pointer' }}>
+                        <label key={prop} className="u-display-inline-flex u-align-items-center u-gap-0p25rem u-cursor-pointer">
                           <input
                             type="checkbox"
-                            style={{ width: 'auto' }}
+                            className="u-width-auto"
                             checked={Boolean(useDraft[prop])}
                             onChange={(e) => { const { checked } = e.target; setUseDraft(d => ({ ...d, [prop]: checked })); }}
                           />
@@ -853,7 +837,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
                 <td>{u.name}</td>
                 <td>
                   {u.fee_amount || '—'}
-                  <div className="muted" style={{ fontSize: '.78rem' }}>
+                  <div className="muted u-font-size-0p78rem">
                     Charged on submission: {upfrontFeeCents(permitType, u) == null ? 'nothing; staff set the fee' : formatMoney(upfrontFeeCents(permitType, u) / 100)}
                     {u.escrow_cents > 0 && ` · Escrow: ${formatMoney(u.escrow_cents / 100)}`}
                   </div>
@@ -906,8 +890,7 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
       </div>
 
       <form
-        className="row"
-        style={{ marginTop: '.6rem', paddingTop: '.55rem', borderTop: '1px dashed #e2e8f0', alignItems: 'center', gap: '.5rem' }}
+        className="row u-margin-top-0p6rem u-padding-top-0p55rem u-border-top-1px-dashed-slate-200 u-align-items-center u-gap-0p5rem"
         onSubmit={async (e) => {
           e.preventDefault();
           if (!newItemName.trim()) return;
@@ -940,30 +923,30 @@ function PermitCategoryCard({ permitType, uses, onReload, showToast, expandSigna
           placeholder={`+ Add item under ${permitType.name}...`}
           name="name" value={newItemName}
           onChange={(e) => setNewItemName(e.target.value)}
-          style={{ flex: 2, minWidth: 180, fontSize: '.84rem', padding: '4px 8px' }}
+          className="u-flex-2 u-min-width-180px u-font-size-0p84rem u-padding-4px-8px"
         />
         <input aria-label="Fee (e.g. $75)"
           placeholder="Fee (e.g. $75)"
           value={newItemFee}
           onChange={(e) => setNewItemFee(e.target.value)}
-          style={{ width: 105, fontSize: '.84rem', padding: '4px 8px' }}
+          className="u-width-105px u-font-size-0p84rem u-padding-4px-8px"
         />
         <input aria-label="GL Code (optional)"
           placeholder="GL Code (optional)"
           value={newItemGl}
           onChange={(e) => setNewItemGl(e.target.value)}
-          style={{ width: 120, fontSize: '.84rem', padding: '4px 8px' }}
+          className="u-width-120px u-font-size-0p84rem u-padding-4px-8px"
         />
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.25rem', fontSize: '.8rem', cursor: 'pointer' }}>
-          <input type="checkbox" style={{ width: 'auto' }} checked={newItemCoi} onChange={(e) => setNewItemCoi(e.target.checked)} />
+        <label className="u-display-inline-flex u-align-items-center u-gap-0p25rem u-font-size-0p8rem u-cursor-pointer">
+          <input type="checkbox" className="u-width-auto" checked={newItemCoi} onChange={(e) => setNewItemCoi(e.target.checked)} />
           COI
         </label>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.25rem', fontSize: '.8rem', cursor: 'pointer' }}>
-          <input type="checkbox" style={{ width: 'auto' }} checked={newItemPlans} onChange={(e) => setNewItemPlans(e.target.checked)} />
+        <label className="u-display-inline-flex u-align-items-center u-gap-0p25rem u-font-size-0p8rem u-cursor-pointer">
+          <input type="checkbox" className="u-width-auto" checked={newItemPlans} onChange={(e) => setNewItemPlans(e.target.checked)} />
           Plans
         </label>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.25rem', fontSize: '.8rem', cursor: 'pointer' }}>
-          <input type="checkbox" style={{ width: 'auto' }} checked={newItemSurvey} onChange={(e) => setNewItemSurvey(e.target.checked)} />
+        <label className="u-display-inline-flex u-align-items-center u-gap-0p25rem u-font-size-0p8rem u-cursor-pointer">
+          <input type="checkbox" className="u-width-auto" checked={newItemSurvey} onChange={(e) => setNewItemSurvey(e.target.checked)} />
           Survey
         </label>
         <button type="submit" className="btn sm primary">Add Item</button>
@@ -1051,8 +1034,8 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
 
   return (
     <section ref={keepRef} id="section-permits-catalog-admin">
-      <div className="between" style={{ marginBottom: '1rem' }}>
-        <h1 style={{ margin: 0 }}>Permit Preferences</h1>
+      <div className="between u-margin-bottom-1rem">
+        <h1 className="u-margin-0">Permit Preferences</h1>
         <a href="/permits" target="_blank" rel="noreferrer" className="btn sm">Open Public Permits Page<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
@@ -1081,30 +1064,30 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
         <h2>Public Portal Instructions &amp; Payment Links</h2>
         <form onSubmit={handleSaveSettings}>
           <FormError error={settingsError} />
-          <div className="field" style={{ marginBottom: '.75rem' }}>
+          <div className="field u-margin-bottom-0p75rem">
             <label htmlFor="permitcatalogadminpage-general-instructions">General Instructions</label>
             <textarea id="permitcatalogadminpage-general-instructions" rows={3} value={settings.general_instructions} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, general_instructions: value })); }} />
           </div>
-          <div className="field" style={{ marginBottom: '.75rem' }}>
+          <div className="field u-margin-bottom-0p75rem">
             <label htmlFor="permitcatalogadminpage-required-documents-checklist">Required Documents Checklist</label>
             <textarea id="permitcatalogadminpage-required-documents-checklist" rows={3} value={settings.required_documents_note} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, required_documents_note: value })); }} />
           </div>
-          <div className="row" style={{ marginBottom: '.75rem' }}>
-            <div className="field" style={{ flex: 1, minWidth: '200px' }}>
+          <div className="row u-margin-bottom-0p75rem">
+            <div className="field u-flex-1 u-min-width-200px">
               <label htmlFor="permitcatalogadminpage-fee-schedule-link-label">Fee Schedule Link Label</label>
               <input id="permitcatalogadminpage-fee-schedule-link-label" value={settings.fee_schedule_label} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, fee_schedule_label: value })); }} />
             </div>
-            <div className="field" style={{ flex: 2, minWidth: '240px' }}>
+            <div className="field u-flex-2 u-min-width-240px">
               <label htmlFor="permitcatalogadminpage-fee-schedule-url-optional-pd">Fee Schedule URL (optional PDF or webpage)</label>
               <input id="permitcatalogadminpage-fee-schedule-url-optional-pd" placeholder="https://..." value={settings.fee_schedule_url} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, fee_schedule_url: value })); }} />
             </div>
           </div>
-          <div className="row" style={{ marginBottom: '.85rem' }}>
-            <div className="field" style={{ flex: 2, minWidth: '240px' }}>
+          <div className="row u-margin-bottom-0p85rem">
+            <div className="field u-flex-2 u-min-width-240px">
               <label htmlFor="permitcatalogadminpage-payment-instructions">Payment Instructions</label>
               <input id="permitcatalogadminpage-payment-instructions" value={settings.payment_instructions} onChange={(e) => { const { value } = e.target; setSettings(s => ({ ...s, payment_instructions: value })); }} />
             </div>
-            <div className="field" style={{ flex: 1, minWidth: '220px' }}>
+            <div className="field u-flex-1 u-min-width-220px">
               <label htmlFor="permitcatalogadminpage-external-payment-url-optiona">External Payment URL (optional)</label>
               <input id="permitcatalogadminpage-external-payment-url-optiona"
                 placeholder="https://secure.cpteller.com/terminal/portal/?op=..."
@@ -1123,8 +1106,8 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
       {tab === 'catalog' && !loadError && (
       <>
       <div className="card">
-        <div className="between" style={{ marginBottom: '.35rem' }}>
-          <h2 style={{ margin: 0 }}>Permit Categories &amp; Items</h2>
+        <div className="between u-margin-bottom-0p35rem">
+          <h2 className="u-margin-0">Permit Categories &amp; Items</h2>
           <div className="actions">
             <button type="button" className="btn sm" onClick={() => setExpandSignal({ open: true, v: Date.now() })}>
               Expand All
@@ -1134,14 +1117,13 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
             </button>
           </div>
         </div>
-        <p className="muted" style={{ marginTop: 0, marginBottom: '.85rem', fontSize: '.88rem' }}>
+        <p className="muted u-margin-top-0 u-margin-bottom-0p85rem u-font-size-0p88rem">
           Each <strong>Permit Category</strong> (e.g., Building Permit, Variance Application) defines the form fields and renewal rules.
           Inside each category, add specific <strong>Permit Items</strong> (e.g., Deck, New Home) with their fee and required attachments (COI, Plans, Survey).
         </p>
 
         <form
-          className="row"
-          style={{ marginBottom: '1.1rem', alignItems: 'flex-end', paddingBottom: '.9rem', borderBottom: '1px solid #e2e8f0' }}
+          className="row u-margin-bottom-1p1rem u-align-items-flex-end u-padding-bottom-0p9rem u-border-bottom-1px-solid-slate-200"
           onSubmit={async (e) => {
             e.preventDefault();
             if (!newTypeName.trim()) return;
@@ -1164,11 +1146,11 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
           }}
         >
           <FormError error={typeError} />
-          <div className="field" style={{ flex: 2, minWidth: '200px' }}>
+          <div className="field u-flex-2 u-min-width-200px">
             <label htmlFor="permitcatalogadminpage-new-permit-category">New Permit Category</label>
             <input id="permitcatalogadminpage-new-permit-category" placeholder="e.g. Small Craft Permits, Golf Cart Permits" name="name" value={newTypeName} onChange={(e) => setNewTypeName(e.target.value)} />
           </div>
-          <div className="field" style={{ minWidth: '170px' }}>
+          <div className="field u-min-width-170px">
             <label htmlFor="permitcatalogadminpage-form-style-2">Form Style</label>
             <select id="permitcatalogadminpage-form-style-2"
               name="kind" value={newTypeKind}
@@ -1182,7 +1164,7 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
               <option value="annual_license">Annual License / Permit</option>
             </select>
           </div>
-          <div className="field" style={{ minWidth: '180px' }}>
+          <div className="field u-min-width-180px">
             <label htmlFor="permitcatalogadminpage-auto-expiration-on-issue">Auto-Expiration on Issue</label>
             <select id="permitcatalogadminpage-auto-expiration-on-issue" name="expiration_rule" value={newTypeExpRule} onChange={(e) => setNewTypeExpRule(e.target.value)}>
               <option value="none">None</option>
@@ -1205,12 +1187,12 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
         ))}
       </div>
 
-      <div className="card" style={{ marginTop: '1rem' }}>
+      <div className="card u-margin-top-1rem">
         <form onSubmit={handleSaveBrackets}>
           <FormError error={settingsError} />
-          <div className="between" style={{ marginBottom: '.45rem', flexWrap: 'wrap', gap: '.5rem' }}>
+          <div className="between u-margin-bottom-0p45rem u-flex-wrap-wrap u-gap-0p5rem">
             <div>
-              <h2 style={{ margin: 0 }}>Building Permit Valuation Fee Brackets</h2>
+              <h2 className="u-margin-0">Building Permit Valuation Fee Brackets</h2>
               <small className="muted">Used by the Fee Calculator on Permit Detail pages. Leave Max Valuation blank for the top open-ended tier.</small>
             </div>
             <div className="actions">
@@ -1240,7 +1222,7 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
               </button>
             </div>
           </div>
-          <div className="table-scroll" role="region" aria-label="Valuation fee brackets" tabIndex={0} style={{ marginBottom: '.85rem' }}>
+          <div className="table-scroll u-margin-bottom-0p85rem" role="region" aria-label="Valuation fee brackets" tabIndex={0}>
             <table aria-label="Valuation fee brackets">
               <caption className="sr-only">Valuation fee brackets</caption>
               <thead>
@@ -1271,7 +1253,7 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
                           placeholder="And up"
                           value={b.max_valuation ?? ''}
                           onChange={(e) => updateRow({ max_valuation: e.target.value === '' ? null : Number(e.target.value) })}
-                          style={{ minWidth: 105 }}
+                          className="u-min-width-105px"
                         />
                       </td>
                       <td>
@@ -1282,7 +1264,7 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
                           aria-label={`Bracket ${idx + 1} base fee`}
                           value={b.base_fee ?? 0}
                           onChange={(e) => updateRow({ base_fee: Number(e.target.value) || 0 })}
-                          style={{ minWidth: 95 }}
+                          className="u-min-width-95px"
                         />
                       </td>
                       <td>
@@ -1293,7 +1275,7 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
                           aria-label={`Bracket ${idx + 1} excess over`}
                           value={b.excess_over ?? 0}
                           onChange={(e) => updateRow({ excess_over: Number(e.target.value) || 0 })}
-                          style={{ minWidth: 105 }}
+                          className="u-min-width-105px"
                         />
                       </td>
                       <td>
@@ -1304,7 +1286,7 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
                           aria-label={`Bracket ${idx + 1} rate per unit`}
                           value={b.rate_per_unit ?? 0}
                           onChange={(e) => updateRow({ rate_per_unit: Number(e.target.value) || 0 })}
-                          style={{ minWidth: 85 }}
+                          className="u-min-width-85px"
                         />
                       </td>
                       <td>
@@ -1315,10 +1297,10 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
                           aria-label={`Bracket ${idx + 1} unit size`}
                           value={b.unit_size ?? 1000}
                           onChange={(e) => updateRow({ unit_size: Math.max(1, Number(e.target.value) || 1000) })}
-                          style={{ minWidth: 85 }}
+                          className="u-min-width-85px"
                         />
                       </td>
-                      <td style={{ textAlign: 'center' }}>
+                      <td className="u-text-align-center">
                         <input
                           type="checkbox"
                           aria-label={`Bracket ${idx + 1} round up fraction`}

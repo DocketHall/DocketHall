@@ -34,8 +34,8 @@ function SectionMeta({ section: activeSection }) {
 
 function NoExtractedText({ section: activeSection, companionIds }) {
   return (
-    <div style={{ padding: '1rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
-      <p style={{ marginTop: 0 }}>
+    <div className="u-padding-1rem u-background-slate-50 u-border-1px-solid-slate-200 u-border-radius-8px">
+      <p className="u-margin-top-0">
         Full codified text has not been extracted into HTML yet for Section {activeSection.section_number}.
       </p>
       <div className="actions">

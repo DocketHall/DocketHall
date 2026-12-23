@@ -20,7 +20,7 @@ import DataTable from '../../../core/DataTable.jsx';
 
 export default function SavedParcelsTable({ rows, openParcel }) {
   return (
-    <div role="region" tabIndex={0} aria-label="Saved parcels" style={{ overflowX: 'auto' }}>
+    <div role="region" tabIndex={0} aria-label="Saved parcels" className="u-overflow-x-auto">
       <DataTable aria-label="Saved parcels" style={{ margin: 0 }}>
         <thead>
           <tr><th scope="col">Address</th><th scope="col">Parcel ID</th><th scope="col">Owner</th></tr>
@@ -30,7 +30,7 @@ export default function SavedParcelsTable({ rows, openParcel }) {
             <tr
               key={pr.id}
               onClick={() => openParcel(pr.parcel_id || '', pr.address || '')}
-              style={{ cursor: 'pointer' }}
+              className="u-cursor-pointer"
             >
               <td><button type="button" className="link-btn" onClick={(e) => { e.stopPropagation(); openParcel(pr.parcel_id || '', pr.address || ''); }}><strong>{pr.address || pr.parcel_id || 'View property'}</strong></button></td>
               <td><code>{pr.parcel_id}</code></td>

@@ -177,14 +177,14 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         <button type="button" className="btn sm" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
       </div>
       {reason && mode === 'login' && (
-        <p className="muted" style={{ marginTop: 0, fontSize: '.9rem' }}>{reason}</p>
+        <p className="muted u-margin-top-0 u-font-size-0p9rem">{reason}</p>
       )}
       {demoMode && mode === 'login' && (
-        <div style={{ marginBottom: '.9rem', paddingBottom: '.85rem', borderBottom: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: '.82rem', fontWeight: 700, color: '#334155', marginBottom: '.45rem' }}>
+        <div className="u-margin-bottom-0p9rem u-padding-bottom-0p85rem u-border-bottom-1px-solid-slate-200">
+          <div className="u-font-size-0p82rem u-font-weight-700 u-color-slate-700 u-margin-bottom-0p45rem">
             One-Click Demo Sign In
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.4rem' }}>
+          <div className="u-display-grid u-grid-template-columns-1fr-1fr u-gap-0p4rem">
             {[
               ['clerk', 'Try as City Clerk'],
               ['inspector', 'Try as Inspector'],
@@ -232,26 +232,10 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         </div>
       )}
       {o365Enabled && mode === 'login' && (
-        <div style={{ marginBottom: '.85rem', paddingBottom: '.75rem', borderBottom: '1px solid #e2e8f0' }}>
+        <div className="u-margin-bottom-0p85rem u-padding-bottom-0p75rem u-border-bottom-1px-solid-slate-200">
           <a
             href={`/api/auth/o365/login?next=${encodeURIComponent(safeNext)}`}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '12px',
-              width: '100%',
-              height: '41px',
-              padding: '0 12px',
-              background: '#ffffff',
-              color: '#5e5e5e',
-              border: '1px solid #8c8c8c',
-              borderRadius: '4px',
-              fontSize: '15px',
-              fontWeight: 600,
-              textDecoration: 'none',
-              boxSizing: 'border-box',
-            }}
+            className="u-display-flex u-align-items-center u-justify-content-center u-gap-12px u-width-100pct u-height-41px u-padding-0-12px u-background-white u-color-5e5e5e u-border-1px-solid-8c8c8c u-border-radius-4px u-font-size-15px u-font-weight-600 u-text-decoration-none u-box-sizing-border-box"
           >
             <svg width="21" height="21" viewBox="0 0 21 21" aria-hidden="true">
               <rect x="1" y="1" width="9" height="9" fill="#f25022" />
@@ -376,7 +360,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           }}
         />
         {info && <div className="ok-msg" role="status">{info}</div>}
-        <div className="dialog-actions" style={{ marginTop: '.75rem' }}>
+        <div className="dialog-actions u-margin-top-0p75rem">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <BusyButton type="submit" className="btn primary" busy={busy}>
             {busy
@@ -391,10 +375,10 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           </BusyButton>
         </div>
       </form>
-      <div style={{ marginTop: '.75rem', fontSize: '.82rem', color: '#475569' }}>
+      <div className="u-margin-top-0p75rem u-font-size-0p82rem u-color-slate-600">
         Fields marked with * are required.
       </div>
-      <div style={{ marginTop: '.6rem', textAlign: 'center', fontSize: '.88rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '.35rem' }}>
+      <div className="u-margin-top-0p6rem u-text-align-center u-font-size-0p88rem u-display-flex u-flex-direction-column u-align-items-center u-gap-0p35rem">
         {mode === 'login' && (
           <button
             type="button"

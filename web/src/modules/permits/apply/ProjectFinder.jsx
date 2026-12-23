@@ -52,12 +52,12 @@ export default function ProjectFinder({ catalog, form }) {
   };
 
   return (
-    <div style={{ marginBottom: '1rem', paddingBottom: '.9rem', borderBottom: '1px solid var(--cd-border)' }}>
-      <h2 style={{ margin: '0 0 .35rem', fontSize: '1.05rem' }}>What Are You Trying to Do?</h2>
-      <p className="muted" style={{ margin: '0 0 .65rem', fontSize: '.86rem' }}>
+    <div className="u-margin-bottom-1rem u-padding-bottom-0p9rem u-border-bottom-1px-solid-border">
+      <h2 className="u-margin-0-0-0p35rem u-font-size-1p05rem">What Are You Trying to Do?</h2>
+      <p className="muted u-margin-0-0-0p65rem u-font-size-0p86rem">
         Pick a project category or describe what you are building — we will show the permits that fit.
       </p>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '.55rem', marginBottom: '.65rem' }}>
+      <div className="u-display-grid u-grid-template-columns-repeat-auto-fit-minmax-200px-1fr u-gap-0p55rem u-margin-bottom-0p65rem">
         {PROJECT_CATEGORIES.map((b) => (
           <button
             key={b.id}
@@ -71,23 +71,23 @@ export default function ProjectFinder({ catalog, form }) {
               padding: '.6rem .75rem',
               borderRadius: 8,
               border: activeBucket === b.id ? '2px solid var(--cd-primary)' : '1px solid var(--cd-border-interactive, #64748b)',
-              background: activeBucket === b.id ? 'var(--cd-tint)' : '#f8fafc',
-              color: '#1f2933',
+              background: activeBucket === b.id ? 'var(--cd-tint)' : 'var(--c-slate-50)',
+              color: 'var(--c-1f2933)',
               cursor: 'pointer',
             }}
           >
-            <div style={{ fontWeight: 700, fontSize: '.88rem', marginBottom: '.2rem' }}>{b.title}</div>
-            <div className="muted" style={{ fontSize: '.8rem', lineHeight: 1.35 }}>{b.examples}</div>
+            <div className="u-font-weight-700 u-font-size-0p88rem u-margin-bottom-0p2rem">{b.title}</div>
+            <div className="muted u-font-size-0p8rem u-line-height-1p35">{b.examples}</div>
           </button>
         ))}
       </div>
-      <div className="row" style={{ gap: '.5rem', alignItems: 'center' }}>
+      <div className="row u-gap-0p5rem u-align-items-center">
         <input
           aria-label="Describe your project to find the right permit"
           placeholder="Not sure? Describe your project (e.g., Put up a 6-foot cedar fence along my back lot line)"
           value={projectGoal}
           onChange={(e) => setProjectGoal(e.target.value)}
-          style={{ flex: 1, minWidth: 220 }}
+          className="u-flex-1 u-min-width-220px"
         />
         <button
           type="button"
@@ -98,7 +98,7 @@ export default function ProjectFinder({ catalog, form }) {
         </button>
       </div>
       {bucketUses.length > 0 && (
-        <div role="group" aria-label="Matching permits" className="actions" style={{ marginTop: '.65rem' }}>
+        <div role="group" aria-label="Matching permits" className="actions u-margin-top-0p65rem">
           {bucketUses.map((u) => (
             <button
               key={u.id}
@@ -117,7 +117,7 @@ export default function ProjectFinder({ catalog, form }) {
         </div>
       )}
       {goalHint && (
-        <div className="muted" style={{ fontSize: '.82rem', marginTop: '.35rem' }} role="status">
+        <div className="muted u-font-size-0p82rem u-margin-top-0p35rem" role="status">
           {goalHint}
         </div>
       )}
