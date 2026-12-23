@@ -691,7 +691,7 @@ _AUDIT_ALLOWLIST = {
     ("integrations.py", "test_email_config"),
 }
 _STAFF_AUTH_RE = re.compile(
-    r"\b(?:require_admin|require_infra_admin|require_staff|_require_ai_user|require_billing_staff|require_utilities_staff|require_pdf_tools|require_document_staff)\b"
+    r"\b(?:require_admin|require_infra_admin|require_staff|require_ai_user|require_billing_staff|require_utilities_staff|require_pdf_tools|require_document_staff)\b"
     r"|require_permission\((?![\s'\"]*(?:permits|complaints)\.submit['\"\s]*\))"
 )
 
@@ -936,8 +936,8 @@ def check_demo_blocked_tools() -> list[str]:
 
 # 24. Public AI command audit-log suppression
 def check_public_ai_audit() -> list[str]:
-    if "if not public_mode:" not in _app_source("ai_assistant/routes.py"):
-        return ["api/app/ai_assistant/routes.py: _run_ai_command must guard record_audit with `if not public_mode:`"]
+    if "if not public_mode:" not in _app_source("ai_assistant/conversation.py"):
+        return ["api/app/ai_assistant/conversation.py: run_command must guard record_audit with `if not public_mode:`"]
     return []
 
 
@@ -1015,7 +1015,7 @@ def _checked_files() -> set[str]:
         | {rel for rel, _ in _PUT_OBJECT_ALLOWLIST | _AUDIT_ALLOWLIST}
         | {rel for rel, *_ in _JOB_CHECKS}
         | {rel for rel, _ in _ROW_LOCK_CHECKS}
-        | {"main.py", "rate_limit.py", "ai_assistant/providers.py", "ai_assistant/routes.py",
+        | {"main.py", "rate_limit.py", "ai_assistant/providers.py", "ai_assistant/conversation.py",
            "middleware/demo_mode.py"}
     )
     nginx_files = set(NGINX_CONFIGS) | set(_NGINX_INCLUDES.values())

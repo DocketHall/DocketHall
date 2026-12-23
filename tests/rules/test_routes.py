@@ -56,7 +56,7 @@ AUTH_DEP_NAMES = {
     "get_staff_user",
     "get_agenda_viewer_user",
     "get_council_or_staff_user",
-    "_require_ai_user",
+    "require_ai_user",
     "require_billing_staff",
     "_require_platform_token",
     "_require_sla_viewer",

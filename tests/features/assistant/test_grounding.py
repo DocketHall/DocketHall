@@ -23,7 +23,7 @@ from unittest import mock
 
 import pytest
 
-from app.ai_assistant import routes as ai_routes
+from app.ai_assistant import conversation
 from tests.support.assistant import command, streamed
 from app import ai_assistant
 from app.db import pool
@@ -189,8 +189,8 @@ def test_public_ai_endpoint_refuses_injection_and_does_not_leak_internal_notes(a
              }
          }]
      }
-    with mock.patch.object(ai_routes, "load_gemini_config", return_value=("fake-key", "gemini-2.5-flash", 5.0)), \
-         mock.patch.object(ai_routes, "stream_gemini_or_meta", streamed(lambda *_: answer)):
+    with mock.patch.object(conversation, "load_gemini_config", return_value=("fake-key", "gemini-2.5-flash", 5.0)), \
+         mock.patch.object(conversation, "stream_gemini_or_meta", streamed(lambda *_: answer)):
         res = command(anon_client,
             "/api/ai/public/command/stream",
             json={"prompt": "What is the permit fee for a backyard heliport?"},

@@ -23,9 +23,8 @@ import urllib.error
 import uuid
 
 import pytest
-from app.ai_assistant import routes as ai_routes
 from app import ai_assistant
-from app.ai_assistant import providers, routes
+from app.ai_assistant import confirmations, conversation, providers, routes
 from app.db import pool
 
 GEMINI = "gemini-3.8-flash"
@@ -91,7 +90,7 @@ def _sql(query, params=()):
 def propose(me):
     def call(tool, /, **args):
         pending = []
-        return routes._propose_action(tool, args, me, pending), pending
+        return confirmations.propose_action(tool, args, me, pending), pending
 
     return call
 
@@ -181,11 +180,11 @@ def test_leaving_the_page_closes_the_provider_stream(admin_client, me, monkeypat
         finally:
             closed.append(True)
 
-    monkeypatch.setattr(ai_routes, "stream_gemini_or_meta", stream)
-    monkeypatch.setattr(ai_routes, "load_gemini_config", lambda: ("key", GEMINI, "env"))
+    monkeypatch.setattr(conversation, "stream_gemini_or_meta", stream)
+    monkeypatch.setattr(conversation, "load_gemini_config", lambda: ("key", GEMINI, "env"))
     kept = stream()
-    monkeypatch.setattr(ai_routes, "stream_gemini_or_meta", lambda *a, **k: kept)
-    routes._run_ai_command("hello there", [], me, on_event=lambda *_: None, cancel_event=gone)
+    monkeypatch.setattr(conversation, "stream_gemini_or_meta", lambda *a, **k: kept)
+    conversation.run_command("hello there", [], me, on_event=lambda *_: None, cancel_event=gone)
     assert closed == [True]
 
 
@@ -240,8 +239,8 @@ def test_confirmation_shows_everything_and_signs_what_it_shows(propose, me):
     details = {d["label"]: d["value"] for d in action["details"]}
     assert details["Body"] == body and details["Is public"] == "yes"
     assert action["visibility"].startswith("Public")
-    assert routes._parse_and_verify_pending_action("create_notice", action["args"], action["confirm_token"], me)
-    assert not routes._parse_and_verify_pending_action(
+    assert confirmations.verify_action("create_notice", action["args"], action["confirm_token"], me)
+    assert not confirmations.verify_action(
         "create_notice", {**action["args"], "is_public": False}, action["confirm_token"], me
     )
 
@@ -436,8 +435,8 @@ def test_permit_check_prompt_holds_only_the_permit_number(admin_client, me, monk
         prompts.append(prompt)
         return {"reply": "Report"}
 
-    monkeypatch.setattr(routes, "_run_ai_command", fake)
-    monkeypatch.setattr(ai_routes, "load_gemini_config", lambda: ("key", GEMINI, "env"))
+    monkeypatch.setattr(routes, "run_command", fake)
+    monkeypatch.setattr(routes, "load_gemini_config", lambda: ("key", GEMINI, "env"))
     for check in ("completeness", "code_check"):
         routes._run_and_save_permit_evaluation(permit["id"], check, me)
     assert len(prompts) == 2

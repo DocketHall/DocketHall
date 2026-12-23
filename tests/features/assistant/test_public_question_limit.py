@@ -28,7 +28,7 @@ def public_assistant(api_client, monkeypatch):
 
     monkeypatch.setattr(routes, "is_module_enabled", lambda _module: True)
     monkeypatch.setattr(routes, "is_feature_enabled", lambda *_: True)
-    monkeypatch.setattr(routes, "_sse_ai_stream", lambda *_, **__: {"reply": "Hello"})
+    monkeypatch.setattr(routes, "stream_answer", lambda *_, **__: {"reply": "Hello"})
     rate_limiter.reset()
     yield
     rate_limiter.reset()

@@ -97,7 +97,7 @@ def test_refused_requests_are_reported_as_errors(run):
 
 
 def test_confirmation_lists_every_value_that_will_be_saved():
-    from app.ai_assistant.routes import describe_proposed_action
+    from app.ai_assistant import describe_proposed_action
 
     text = describe_proposed_action("update_user_role", {"username": "pat", "role": "admin"})
     assert "username: pat" in text and "role: admin" in text

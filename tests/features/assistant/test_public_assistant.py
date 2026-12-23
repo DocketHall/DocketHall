@@ -49,7 +49,7 @@ class PublicAssistantTests(unittest.TestCase):
             self.assertIsNone(check_tool_access("list_notices", public_user))
 
     def test_public_ai_command_does_not_write_audit_log(self):
-        from app.ai_assistant import routes as ai_routes
+        from app.ai_assistant import conversation, prompts
 
         class _CityConn:
             def execute(self, q, params=None):
@@ -63,19 +63,19 @@ class PublicAssistantTests(unittest.TestCase):
 
         fake_resp = {"candidates": [{"content": {"parts": [{"text": "City Hall opens at 8 AM."}]}}]}
         audit_mock = MagicMock()
-        with patch.object(ai_routes.pool, "connection", side_effect=_fake_pool), patch.object(
-            ai_routes, "load_gemini_config", return_value=("fake-key", "gemini-2.5-flash", 5.0)
+        with patch.object(prompts.pool, "connection", side_effect=_fake_pool), patch.object(
+            conversation, "load_gemini_config", return_value=("fake-key", "gemini-2.5-flash", 5.0)
         ), patch.object(
-            ai_routes, "allowed_tools_for_user", return_value=[{"name": "search_city_code"}]
+            conversation, "allowed_tools_for_user", return_value=[{"name": "search_city_code"}]
         ), patch.object(
-            ai_routes, "load_external_search_urls", return_value=[]
+            prompts, "load_external_search_urls", return_value=[]
         ), patch.object(
-            ai_routes, "call_gemini", return_value=fake_resp
+            conversation, "call_gemini", return_value=fake_resp
         ), patch.object(
-            ai_routes, "record_audit", audit_mock
+            conversation, "record_audit", audit_mock
         ):
-            ai_routes._run_ai_command("What are hours?", [], {"username": "public"}, public_mode=True)
+            conversation.run_command("What are hours?", [], {"username": "public"}, public_mode=True)
             audit_mock.assert_not_called()
 
-            ai_routes._run_ai_command("What are hours?", [], {"username": "clerk"}, public_mode=False)
+            conversation.run_command("What are hours?", [], {"username": "clerk"}, public_mode=False)
             audit_mock.assert_called_once()

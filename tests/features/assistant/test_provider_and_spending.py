@@ -51,22 +51,23 @@ class ProviderAndSpendingTests(unittest.TestCase):
                 list(providers._iter_sse_json(stream))
 
     def test_sse_ai_stream_enforces_concurrency_limit(self):
-        from app.ai_assistant import routes
+        from app.ai_assistant import streaming
         from fastapi import HTTPException
 
         zero_sem = threading.Semaphore(0)
-        with mock.patch.object(routes, "_PUBLIC_AI_STREAM_SEM", zero_sem):
+        with mock.patch.object(streaming, "PUBLIC_PLACES", zero_sem):
             with self.assertRaises(HTTPException) as ctx:
-                routes._sse_ai_stream("hello", [], {"username": "public"}, None, public_mode=True)
+                streaming.stream_answer("hello", [], {"username": "public"}, None, public_mode=True)
             self.assertEqual(ctx.exception.status_code, 429)
 
-        with mock.patch.object(routes, "_STAFF_AI_STREAM_SEM", zero_sem):
+        with mock.patch.object(streaming, "STAFF_PLACES", zero_sem):
             with self.assertRaises(HTTPException) as ctx:
-                routes._sse_ai_stream("hello", [], {"username": "staff"}, None, public_mode=False)
+                streaming.stream_answer("hello", [], {"username": "staff"}, None, public_mode=False)
             self.assertEqual(ctx.exception.status_code, 429)
 
     def test_ai_pydantic_models_enforce_bounds(self):
-        from app.ai_assistant.routes import AiConfigIn, AiPendingActionIn, PermitEvaluateIn
+        from app.ai_assistant.models import AiConfigIn, AiPendingActionIn
+        from app.ai_assistant.routes import PermitEvaluateIn
         from pydantic import ValidationError
 
         with self.assertRaises(ValidationError):
@@ -79,7 +80,8 @@ class ProviderAndSpendingTests(unittest.TestCase):
             PermitEvaluateIn(check_type="completeness" + ("x" * 30))
 
     def test_ai_history_and_intake_model_validation(self):
-        from app.ai_assistant.routes import _SAFE_PAGE_ROUTE_RE, AiHistoryMsg
+        from app.ai_assistant.models import AiHistoryMsg
+        from app.ai_assistant.prompts import _SAFE_PAGE_ROUTE_RE
         from app.complaints.models import PublicWorkOrderIn
         from app.notices import NoticeResponseIn
         from app.modules.citations.routes import ContestCitationIn

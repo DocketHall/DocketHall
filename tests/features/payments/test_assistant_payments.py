@@ -68,9 +68,9 @@ def test_a_payment_that_is_undone_leaves_no_audit_entry(admin_client):
 
 
 def test_the_assistants_answer_is_never_kept_by_browsers_or_proxies(admin_client, monkeypatch):
-    from app.ai_assistant import routes
+    from app.ai_assistant import streaming
 
-    monkeypatch.setattr(routes, "_run_ai_command", lambda *_a, **_k: {"reply": "Hi"})
+    monkeypatch.setattr(streaming, "run_command", lambda *_a, **_k: {"reply": "Hi"})
     res = admin_client.post("/api/ai/command/stream", json={"prompt": "Hello"})
     assert res.status_code == 200 and "Hi" in res.text
     assert "no-store" in res.headers["cache-control"] and "private" in res.headers["cache-control"]
