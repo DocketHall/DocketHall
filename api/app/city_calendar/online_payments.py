@@ -13,11 +13,10 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Paying online for a facility, a recreation program or reserved spots."""
+"""Paying online for a facility, or a recreation program."""
 from __future__ import annotations
 
 import hmac
-import time
 
 from fastapi import HTTPException
 
@@ -25,9 +24,8 @@ from ..auth.roles import has_permission
 from ..money import parse_fee_cents
 from ..payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_owner
 from ..registry import is_feature_enabled, is_module_enabled, is_public_card_enabled
-from ..reserve_links import registration_page, reservation_page, spot_order_page
+from ..reserve_links import registration_page, reservation_page
 from ..rows import Conn, Row
-from .spots import confirm_order, send_confirmation
 
 
 def _mark_reservation_paid(conn: Conn, item_id: int, _session_id: str, paid_amount_cents: int | None) -> int | None:
@@ -52,24 +50,6 @@ def _mark_reservation_paid(conn: Conn, item_id: int, _session_id: str, paid_amou
     return item_id if row else None
 
 
-def _mark_spot_order_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> int | None:
-    """Credit a spot order and confirm its spots."""
-    prev = conn.execute(
-        "SELECT total_cents FROM spot_orders WHERE id = %s AND payment_status = 'unpaid' "
-        "AND status IN ('held', 'awaiting_payment', 'expired') FOR UPDATE",
-        (item_id,),
-    ).fetchone()
-    if not prev:
-        return None
-    if paid_amount_cents is not None and paid_amount_cents < prev[0]:
-        raise HTTPException(status_code=400, detail="Paid amount does not match item balance")
-    if confirm_order(conn, item_id, method="stripe", reference=session_id, actor="stripe"):
-        send_confirmation(item_id, conn=conn)
-        return item_id
-    # Raised so nothing is kept and the money is held for staff.
-    raise HTTPException(status_code=400, detail="The held spots were taken before payment arrived")
-
-
 def _mark_program_registration_paid(conn: Conn, item_id: int, _session_id: str, paid_amount_cents: int | None) -> int | None:
     """Credit a program registration fee, which must be paid in full."""
     prev = conn.execute(
@@ -90,39 +70,6 @@ def _mark_program_registration_paid(conn: Conn, item_id: int, _session_id: str, 
         (item_id,),
     ).fetchone()
     return item_id if row else None
-
-
-def _spot_order_charge(conn: Conn, item_id: int, reference_number: str, _user: dict | None, base: str) -> Charge:
-    """A held spot order. Extends the hold past the life of the Stripe session."""
-    if not is_feature_enabled("reservations", "spot_reservations"):
-        raise HTTPException(status_code=404, detail="Spot reservations are disabled")
-    # The order number is the credential, so it must match along with the id.
-    row = conn.execute(
-        "SELECT order_number, total_cents, details_completed_at FROM spot_orders "
-        "WHERE id = %s AND status = 'held' AND payment_status = 'unpaid' AND hold_expires_at >= now() "
-        # Starting checkout again extends the hold, so it cannot go on forever.
-        "AND created_at > now() - interval '2 hours'",
-        (item_id,),
-    ).fetchone()
-    provided_ref = reference_number.strip().upper()
-    if not row or not provided_ref or not hmac.compare_digest(provided_ref, row["order_number"]):
-        raise HTTPException(status_code=404, detail="This hold has ended. Please choose your spots again.")
-    if row["details_completed_at"] is None:
-        raise HTTPException(status_code=400, detail="Complete the application details before paying")
-    cents = row["total_cents"]
-    # Stripe sessions live at least 30 minutes. Hold the spots longer than the session,
-    # so nobody pays for a spot that has gone back on sale.
-    extra_form = {"expires_at": str(int(time.time()) + 31 * 60)}
-    conn.execute(
-        "UPDATE spot_orders SET hold_expires_at = GREATEST(hold_expires_at, now() + interval '33 minutes') "
-        "WHERE id = %s",
-        (item_id,),
-    )
-    desc = f"Spot reservation {row['order_number']}"
-    page = f"{base}{spot_order_page(conn, item_id)}"
-    success_url = f"{page}?payment=success&session_id={{CHECKOUT_SESSION_ID}}"
-    cancel_url = f"{page}?payment=cancelled"
-    return Charge(cents, desc, success_url, cancel_url, extra_form)
 
 
 def _require_calendar_payer(
@@ -234,13 +181,6 @@ def _describe_program_registration(conn: Conn, item_id: int) -> PayableItem | No
     return PayableItem(row["registration_number"], row["payment_status"]) if row else None
 
 
-def _describe_spot_order(conn: Conn, item_id: int) -> PayableItem | None:
-    row = conn.execute("SELECT order_number, payment_status, status FROM spot_orders WHERE id = %s", (item_id,)).fetchone()
-    if not row:
-        return None
-    return PayableItem(row["order_number"], "cancelled" if row["status"] == "cancelled" else row["payment_status"])
-
-
 CALENDAR_PAYMENTS = [
     PayableKind(
         "reservation", charge=_reservation_charge, record_payment=_mark_reservation_paid, describe=_describe_reservation
@@ -250,8 +190,5 @@ CALENDAR_PAYMENTS = [
         charge=_program_registration_charge,
         record_payment=_mark_program_registration_paid,
         describe=_describe_program_registration,
-    ),
-    PayableKind(
-        "spot_order", charge=_spot_order_charge, record_payment=_mark_spot_order_paid, describe=_describe_spot_order
     ),
 ]

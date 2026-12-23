@@ -15,6 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { addsRentals } from '../moduleRentals.js';
+
 const TAB_DEFS = [
   {
     id: 'agendas',
@@ -116,8 +118,9 @@ export function isPublicTabAllowed(tabId, enabledList, publicFeatures = {}) {
     return list.includes('blog') || (list.includes('communications') && publicFeatures?.communications?.blog !== false);
   }
   if (tabId === 'reserve') {
-    return list.includes('reservations')
-      && ['reservations', 'programs', 'spot_reservations'].some((k) => publicFeatures?.reservations?.[k] !== false);
+    const cityRents = list.includes('reservations')
+      && ['reservations', 'programs'].some((k) => publicFeatures?.reservations?.[k] !== false);
+    return cityRents || list.some(addsRentals);
   }
   if (list.includes(tabId)) return true;
   if (['notices', 'directory', 'forms', 'pages'].includes(tabId) && list.includes('communications')) {

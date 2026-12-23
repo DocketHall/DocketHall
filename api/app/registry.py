@@ -96,6 +96,8 @@ class CivicModule:
     payables: list[PayableKind] = field(default_factory=list)
     # The permit types that residents can only get by buying something from this module.
     sold_permit_types: Callable[[Conn], set[int]] | None = None
+    # The permits it has sold, which are bought again and not renewed.
+    sold_permits: Callable[[Conn], set[int]] | None = None
     # Sections of the home page, by the name in the hidden-cards setting, that close with the module.
     public_cards: tuple[str, ...] = ()
     public_page: PublicPage | None = None
@@ -142,7 +144,7 @@ MODULE_PRESETS: dict[str, dict] = {
             },
             "records": {"foia_requests": True},
             "complaints": {"work_orders": True, "nov_enforcement": False},
-            "reservations": {"reservations": False, "programs": False, "spot_reservations": False},
+            "reservations": {"reservations": False, "programs": False},
             "communications": {"blog": True, "bids": True, "jobs": True, "resources": True},
             "citations": {"online_contest": True},
         },
@@ -241,11 +243,11 @@ def modules_of_city(conn: Conn) -> list[CivicModule]:
     return [m for m in _REGISTERED.values() if not m.city_only or m.id in given]
 
 
-def give_module(conn: Conn, module_id: str) -> bool:
-    """Give this city a city-only module, switched on. False if it has it already."""
+def give_module(conn: Conn, module_id: str, *, enabled: bool = True) -> bool:
+    """Give this city a city-only module. False if it has it already."""
     return conn.execute(
-        "INSERT INTO core_modules (module_id, enabled) VALUES (%s, TRUE) ON CONFLICT (module_id) DO NOTHING",
-        (module_id,),
+        "INSERT INTO core_modules (module_id, enabled) VALUES (%s, %s) ON CONFLICT (module_id) DO NOTHING",
+        (module_id, enabled),
     ).rowcount == 1
 
 
@@ -271,6 +273,11 @@ def find_payable_kind(item_type: str) -> PayableKind | None:
 def permit_types_sold_by_modules(conn: Conn) -> set[int]:
     """Permit types that come with a purchase from another module, so residents cannot apply for them."""
     return {t for mod in _REGISTERED.values() if mod.sold_permit_types for t in mod.sold_permit_types(conn)}
+
+
+def permits_sold_by_modules(conn: Conn) -> set[int]:
+    """The permits that came with such a purchase."""
+    return {p for mod in _REGISTERED.values() if mod.sold_permits for p in mod.sold_permits(conn)}
 
 
 def module_migrations() -> list[migrations.Migration]:

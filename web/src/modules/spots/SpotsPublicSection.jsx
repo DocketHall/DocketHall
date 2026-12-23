@@ -16,11 +16,11 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import SpotDiagram, { formatCents } from '../core/SpotDiagram.jsx';
-import { ApiError, formatApiError } from '../core/api.js';
-import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
-import { publicJson, startCheckout } from './publicJson.js';
-import { publicRequest } from '../core/publicRequest.js';
+import SpotDiagram, { formatCents } from './SpotDiagram.jsx';
+import { ApiError, formatApiError } from '../../core/api.js';
+import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
+import { publicJson, startCheckout } from '../../public/publicJson.js';
+import { publicRequest } from '../../core/publicRequest.js';
 
 const STORAGE_KEY = 'dockethall_spot_order';
 const BASE = '/api/calendar/spots/public';

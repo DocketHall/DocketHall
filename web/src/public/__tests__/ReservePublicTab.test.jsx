@@ -7,6 +7,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubFetch } from '../../test/fetch.js';
+import { isPublicTabAllowed } from '../home/tabs.js';
 import ReservePublicTab from '../ReservePublicTab.jsx';
 
 const period = (id, name, onSale) => ({
@@ -33,7 +34,7 @@ describe('reservation pages', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  const show = (props) => render(<ReservePublicTab features={{}} onSelect={() => {}} {...props} />);
+  const show = (props) => render(<ReservePublicTab features={{}} modules={['spots']} onSelect={() => {}} {...props} />);
 
   it('lists everything the city rents, each with its own address', async () => {
     const onSelect = vi.fn();
@@ -48,9 +49,16 @@ describe('reservation pages', () => {
   });
 
   it('leaves out kinds that are switched off', async () => {
-    show({ features: { reservations: false, spot_reservations: false, programs: false } });
+    show({ features: { reservations: false, programs: false }, modules: ['permits'] });
     expect(await screen.findByText('There is nothing to reserve online right now.')).toBeInTheDocument();
     expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/payments/config']);
+  });
+
+  it('offers what a module rents when the city rents nothing else', async () => {
+    show({ features: { reservations: false, programs: false } });
+    expect(await screen.findByRole('link', { name: 'Lockers now' })).toBeInTheDocument();
+    expect(isPublicTabAllowed('reserve', ['spots'])).toBe(true);
+    expect(isPublicTabAllowed('reserve', ['permits'])).toBe(false);
   });
 
   it('shows one facility by its id, whatever its name has become', async () => {

@@ -32,26 +32,27 @@ from psycopg.errors import DeadlockDetected, ExclusionViolation, UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
-from ..paging import Limit, Offset, cut_page
-from ..env import settings as env_settings
-from ..audit import record_audit
-from ..auth.config import require_not_demo_mode
-from ..auth.sessions import require_permission
-from ..blog_utils import validate_optional_email
-from ..bounded_types import EmailStr, NameStr, ShortStr, TextStr
-from ..civic_time import city_timezone, city_today
-from ..db import pool
-from ..registry import require_feature_enabled, require_public_card_enabled
-from ..reserve_links import LINK_NAME_MAX, is_link_name, new_link_name, period_link_name, spot_order_page
-from ..mail import send_direct_email, send_notification_email
-from ..permits.sold_permits import revoke_sold_permit
-from .spots import UNPAID_STATES, confirm_order, expire_holds
-from ..storage import get_object_or_404, get_storage_client, read_object_limited, staged_object, validate_document_upload
-from .. import tenancy
-from .. import stripe_api
-from ..rate_limit import check_public_confirm_email_rate_limit
+from ...paging import Limit, Offset, cut_page
+from ...env import settings as env_settings
+from ...audit import record_audit
+from ...auth.config import require_not_demo_mode
+from ...auth.sessions import require_permission
+from ...blog_utils import validate_optional_email
+from ...bounded_types import EmailStr, NameStr, ShortStr, TextStr
+from ...civic_time import city_timezone, city_today
+from ...db import pool
+from ...registry import get_hidden_home_cards
+from ...reserve_links import LINK_NAME_MAX, is_link_name
+from ...mail import send_direct_email, send_notification_email
+from ...permits.sold_permits import revoke_sold_permit
+from .links import new_link_name, period_link_name, spot_order_page
+from .orders import PERMIT_SOURCE, UNPAID_STATES, confirm_order, expire_holds
+from ...storage import get_object_or_404, get_storage_client, read_object_limited, staged_object, validate_document_upload
+from ... import tenancy
+from ... import stripe_api
+from ...rate_limit import check_public_confirm_email_rate_limit
 from .answers import PublicSpotMapOut, PublicSpotOrderOut, ReleasedOut, SpotPeriodsOut
-from ..rows import Conn, Row, returned_row
+from ...rows import Conn, Row, returned_row
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/calendar/spots", tags=["spots"])
@@ -61,10 +62,13 @@ MAX_ACTIVE_HOLDS_PER_EMAIL = 3
 MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
 ATTACHMENT_EXTS = frozenset({".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic"})
 
-_PUBLIC = [
-    Depends(require_public_card_enabled("reservations")),
-    Depends(require_feature_enabled("reservations", "spot_reservations")),
-]
+def _require_shown() -> None:
+    """The public side is part of Reservations & Rentals, so it is hidden with that card."""
+    if "reservations" in get_hidden_home_cards():
+        raise HTTPException(status_code=404, detail="Reservations are not shown on this site")
+
+
+_PUBLIC = [Depends(_require_shown)]
 
 
 def _bucket() -> str:
@@ -617,7 +621,7 @@ def promise_to_pay(order_number: str, request: Request):
             "calendar_reservation_requested",
             f"[DocketHall] Spot reservation awaiting payment: {result['order_number']}",
             f"{spots}\n{owed} is due by {due_day}.",
-            link_path="/app#calendar-manage/spots",
+            link_path="/app#spots",
             request=request,
             conn=conn,
         )
@@ -1141,7 +1145,8 @@ def cancel_booking(booking_id: int, body: CancelIn, user: dict = Depends(require
             "UPDATE spot_bookings SET status = 'cancelled', refunded_cents = %s WHERE id = %s", (refunded, booking_id)
         )
         revoke_sold_permit(
-            conn, permit_id, actor=user["username"], refund_cents=refunded, method=method, reference=ref
+            conn, permit_id, actor=user["username"], refund_cents=refunded, method=method, reference=ref,
+            source=PERMIT_SOURCE,
         )
         found = returned_row(conn.execute(
             "SELECT COUNT(*) FILTER (WHERE b.status = 'confirmed') AS still_booked, SUM(b.refunded_cents) AS refunded, "

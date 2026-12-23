@@ -542,7 +542,7 @@ def bootstrap() -> None:  # noqa: C901
             # Seed an example annual non-zoning permit type if not already present
             conn.execute(
                 "INSERT INTO permit_types (name, description, sort_order, kind, expiration_rule, required_fields) "
-                "VALUES ('Small Craft Permits', 'Annual beach kayak/canoe rack & small craft permits.', %s, 'annual_license', 'calendar_year', '[\"applicant_email\", \"applicant_phone\"]'::jsonb) "
+                "VALUES ('Small Craft Permits', 'Annual boat rack and small craft permits.', %s, 'annual_license', 'calendar_year', '[\"applicant_email\", \"applicant_phone\"]'::jsonb) "
                 "ON CONFLICT (name) DO NOTHING",
                 (len(_SEED_CATALOG) + 1,),
             )
@@ -552,7 +552,7 @@ def bootstrap() -> None:  # noqa: C901
             conn.execute(
                 "INSERT INTO permit_uses "
                 "(permit_type_id, name, fee_amount, requires_plans, requires_coi, requires_survey, sort_order) "
-                "VALUES (%s, 'Kayak / Canoe Beach Rack (Annual)', '$50.00', FALSE, FALSE, FALSE, 1) "
+                "VALUES (%s, 'Beach Rack (Annual)', '$50.00', FALSE, FALSE, FALSE, 1) "
                 "ON CONFLICT (permit_type_id, name) DO NOTHING",
                 (sc_id,),
             )

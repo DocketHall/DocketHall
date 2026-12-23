@@ -15,13 +15,13 @@
 
 """Software user documentation.
 
-Built-in guides are the Markdown files in `help_docs/`, so they change with each release. The
+Built-in guides are the Markdown files in `help_docs/`, here and in a module's own folder, so they change with each release. The
 database holds only what a city writes itself: its own guides, and its versions of built-in ones.
 A row whose slug matches a built-in replaces it until it is reverted.
 """
 import hashlib
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -91,6 +91,8 @@ class BuiltinGuide:
     routes: tuple[str, ...]
     # Modules, or `module.feature`, without which the guide is no use.
     needs: tuple[str, ...] = ()
+    # The module whose folder it is in.
+    module: str = ""
 
     @property
     def digest(self) -> str:
@@ -130,6 +132,10 @@ def parse_guide(text: str) -> BuiltinGuide:
 @lru_cache(maxsize=1)
 def builtin_guides() -> dict[str, BuiltinGuide]:
     guides = [parse_guide(path.read_text(encoding="utf-8")) for path in sorted(BUILTIN_DIR.glob("*.md"))]
+    guides += [
+        replace(parse_guide(path.read_text(encoding="utf-8")), module=path.parent.parent.name)
+        for path in sorted(Path(__file__).parent.glob("modules/*/help_docs/*.md"))
+    ]
     return {guide.slug: guide for guide in guides}
 
 
@@ -187,7 +193,9 @@ def _all_guides() -> list[dict]:
     """Built-in guides with the city's versions laid over them, then the city's own."""
     with pool.connection() as conn:
         rows = conn.execute(f"SELECT {_COLUMNS} FROM core_help_guides").fetchall()
-    builtins = builtin_guides()
+        had = {module.id for module in registry.modules_of_city(conn)}
+    # A guide to a module that this city was not given is not shown to anyone, even to edit.
+    builtins = {slug: guide for slug, guide in builtin_guides().items() if not guide.module or guide.module in had}
     merged = {slug: _builtin_guide(guide) for slug, guide in builtins.items()}
     for row in rows:
         merged[row["slug"]] = _city_guide(row, builtins.get(row["slug"]))
@@ -215,6 +223,8 @@ def _in_use(guides: list[dict]) -> list[dict]:
 
     def useful(guide: dict) -> bool:
         builtin = builtin_guides().get(guide["slug"])
+        if builtin and builtin.module and not on(builtin.module):
+            return False
         if builtin and not all(on(*need.split(".", 1)) for need in builtin.needs):
             return False
         # A screen outside every module is always there.

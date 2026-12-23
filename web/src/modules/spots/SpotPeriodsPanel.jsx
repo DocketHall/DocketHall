@@ -18,7 +18,7 @@
 import React, { useState } from 'react';
 import DataTable from '../../core/DataTable.jsx';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import { formatCents } from '../../core/SpotDiagram.jsx';
+import { formatCents } from './SpotDiagram.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import PageLinks from '../../core/PageLinks.jsx';

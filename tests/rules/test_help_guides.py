@@ -49,13 +49,13 @@ def _ui_text() -> str:
         for path in (ROOT / "web/src").rglob("*.js*")
         if "__tests__" not in path.parts and "test" not in path.parts and not path.name.startswith("HelpDocs")
     ]
-    files += (ROOT / "api/app/modules").glob("*.py")
+    files += (ROOT / "api/app/modules").rglob("*.py")
     text = "\n".join(path.read_text(encoding="utf-8") for path in files)
     return text.replace("&amp;", "&").replace("&rsquo;", "’")
 
 
 def test_every_guide_file_is_named_for_its_slug_and_has_valid_front_matter():
-    files = sorted(docs.BUILTIN_DIR.glob("*.md"))
+    files = [*docs.BUILTIN_DIR.glob("*.md"), *(ROOT / "api/app/modules").glob("*/help_docs/*.md")]
     assert sorted(GUIDES) == sorted(path.stem for path in files)
     for guide in GUIDES.values():
         assert docs._SLUG_RE.match(guide.slug), guide.slug

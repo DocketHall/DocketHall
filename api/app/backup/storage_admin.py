@@ -128,10 +128,6 @@ _KEY_REF_SPECS: list[tuple[str, str]] = [
         "Accessible HTML companion: {label}",
     ),
     (
-        "SELECT attachment_key AS key, order_number AS label FROM spot_orders WHERE attachment_key <> ''",
-        "Spot reservation {label}",
-    ),
-    (
         "SELECT object_key AS key, source_type || ':' || source_id::text AS label "
         "FROM pdf_original_versions WHERE object_key <> ''",
         "Original file kept before an accessibility update: {label}",

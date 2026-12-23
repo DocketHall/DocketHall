@@ -21,7 +21,8 @@ import uuid
 
 import pytest
 
-from app.reserve_links import default_link_name, facility_path, is_link_name, program_path
+from app.modules.spots.links import default_link_name
+from app.reserve_links import facility_path, is_link_name, program_path
 from tests.support.payments import sql
 
 

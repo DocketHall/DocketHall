@@ -1,0 +1,119 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""What the public pages of this module answer, for the generated API description."""
+from __future__ import annotations
+
+from ...answers import PublicAnswer
+
+
+
+class SpotSaleMapOut(PublicAnswer):
+    id: int
+    name: str
+    description: str
+
+
+class SpotFieldOut(PublicAnswer):
+    """One question a spot application asks."""
+
+    key: str | None = None
+    label: str | None = None
+    type: str | None = None
+    options: list[str] | None = None
+    required: bool | None = None
+
+
+class SpotPeriodOut(PublicAnswer):
+    """A sale period. ``maps`` is only in the list of periods."""
+
+    id: int
+    name: str
+    sales_open_at: str
+    starts_at: str
+    ends_at: str
+    price_cents: int
+    hold_minutes: int
+    fields: list[SpotFieldOut]
+    waiver_text: str
+    address_required: bool
+    attachment_required: bool
+    attachment_label: str
+    is_active: bool
+    pay_later_days: int
+    pay_later_instructions: str
+    link_name: str
+    on_sale: bool
+    maps: list[SpotSaleMapOut] | None = None
+    map_ids: list[int] | None = None
+
+
+class SpotPeriodsOut(PublicAnswer):
+    periods: list[SpotPeriodOut]
+
+
+class PublicSpotOut(PublicAnswer):
+    id: int
+    label: str
+    row: int
+    col: int
+    price_cents: int
+    state: str
+
+
+class PublicSpotGroupOut(PublicAnswer):
+    id: int
+    label: str
+    pos_row: int
+    pos_col: int
+    spots: list[PublicSpotOut]
+
+
+class PublicSpotMapOut(PublicAnswer):
+    id: int
+    name: str
+    description: str
+    scene_above: str
+    scene_below: str
+    group_style: str
+    groups: list[PublicSpotGroupOut]
+
+
+class PublicSpotBookingOut(PublicAnswer):
+    id: int
+    spot_id: int
+    spot_label: str
+    map_name: str
+    price_cents: int
+    status: str
+    tag_number: str
+
+
+class PublicSpotOrderOut(PublicAnswer):
+    id: int
+    order_number: str
+    status: str
+    payment_status: str
+    total_cents: int
+    hold_expires_at: str
+    details_complete: bool
+    buyer_name: str
+    pay_by: str
+    period: SpotPeriodOut
+    bookings: list[PublicSpotBookingOut]
+
+
+class ReleasedOut(PublicAnswer):
+    released: bool

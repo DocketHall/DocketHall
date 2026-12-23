@@ -5,14 +5,14 @@ category: Calendar & Reservations
 audience: staff
 type: howto
 sort_order: 770
-routes: [calendar-manage/reservations]
+routes: [spots]
 ---
 
 Record paper applications, take payments for numbered spots, and cancel or refund them.
 
 ## Who can do this
 
-Staff with the **Manage City Calendar, Events & Reservations** permission. The reservations and rentals module must be turned on under [**Manage Modules**](/app/modules), with the **Pick-a-Spot Reservations** feature.
+Staff with the **Manage City Calendar, Events & Reservations** permission. The **Pick-a-Spot Reservations** module must be turned on under [**Manage Modules**](/app/modules).
 
 ## Before you start
 
@@ -20,7 +20,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The r
 
 ## Steps
 
-1. Open [**Reservations & Rentals**](/app/calendar-manage/reservations), select the **Pick-a-Spot** tab, then **Reservations**. Choose **Season or show** and **Map**.
+1. Open [**Pick-a-Spot**](/app/spots) and select **Reservations**. Choose **Season or show** and **Map**.
 2. To record a paper application, select the open spots. Fill in **Applicant name** and contact details, choose **Paid by** and enter the check or receipt number. Check **The signed application and the payment are both in hand**, then select the **Record** button.
 3. For online buyers who chose to pay later, find them under **Awaiting payment**. Choose **Paid by**, enter the number and select **Record payment**. Select **Release** to put unpaid spots back on sale.
 4. In the reservations table, type a **Sticker / ticket #** if you issue one. It saves when you leave the box.

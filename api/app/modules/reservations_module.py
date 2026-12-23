@@ -14,9 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Reservations & Rentals module definition: facilities, programs and pick-a-spot."""
-from ..city_calendar import routes as calendar_routes, spot_routes
+from ..city_calendar import routes as calendar_routes
 from ..city_calendar.online_payments import CALENDAR_PAYMENTS
-from ..city_calendar.spots import spot_sold_permit_types
 from ..registry import CivicModule
 
 RESERVATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
@@ -62,48 +61,6 @@ RESERVATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
         set(),
         True,
     ),
-    (
-        "spot_maps",
-        ["id", "name", "description", "permit_type_id", "is_active", "sort_order", "created_at", "scene_above", "scene_below", "group_style"],
-        set(),
-        True,
-    ),
-    (
-        "spot_groups",
-        ["id", "map_id", "label", "pos_row", "pos_col", "price_cents"],
-        set(),
-        True,
-    ),
-    (
-        "spots",
-        ["id", "map_id", "group_id", "label", "row_num", "col_num", "is_blocked"],
-        set(),
-        True,
-    ),
-    (
-        "spot_periods",
-        ["id", "name", "sales_open_at", "starts_at", "ends_at", "price_cents", "hold_minutes", "fields", "waiver_text", "address_required", "attachment_required", "attachment_label", "is_active", "created_at", "pay_later_days", "pay_later_instructions", "link_name"],
-        {"fields"},
-        True,
-    ),
-    (
-        "spot_period_maps",
-        ["id", "period_id", "map_id"],
-        set(),
-        True,
-    ),
-    (
-        "spot_orders",
-        ["id", "order_number", "period_id", "buyer_name", "buyer_email", "buyer_phone", "buyer_address", "total_cents", "status", "payment_status", "payment_method", "payment_ref", "hold_expires_at", "attachment_key", "attachment_name", "waiver_text", "waiver_accepted_at", "details_completed_at", "created_by", "created_at", "paid_at"],
-        set(),
-        True,
-    ),
-    (
-        "spot_bookings",
-        ["id", "order_id", "spot_id", "starts_at", "ends_at", "answers", "price_cents", "refunded_cents", "status", "tag_number", "permit_id", "created_at"],
-        {"answers"},
-        True,
-    ),
 ]
 
 MODULE = CivicModule(
@@ -111,13 +68,12 @@ MODULE = CivicModule(
     position=80,
     public_cards=("reservations",),
     name="Reservations & Rentals",
-    description="Residents reserve what the city rents: halls, pavilions, numbered spots and recreation programs.",
-    routers=[calendar_routes.rentals_router, spot_routes.router],
+    description="Residents reserve what the city rents: halls, pavilions and recreation programs.",
+    routers=[calendar_routes.rentals_router],
     permissions=[],
     features=[
         {"key": "reservations", "label": "Municipal Facility Reservations", "description": "Allow residents to book pavilions/halls online with optional fee collection.", "default": True, "routes": [r"^/api/calendar/(reservations|facilities)(/|$)"]},
         {"key": "programs", "new_install": False, "label": "Recreation Programs & Activities", "description": "Publish classes and activities and take registrations.", "default": True, "routes": [r"^/api/calendar/programs(/|$)"]},
-        {"key": "spot_reservations", "new_install": False, "label": "Pick-a-Spot Reservations", "description": "Sell numbered spots from a diagram, such as storage racks, pavilions or seats.", "default": True, "routes": [r"^/api/calendar/spots(/|$)"]},
     ],
     nav_groups=[
         {
@@ -132,5 +88,4 @@ MODULE = CivicModule(
     ],
     backup_tables=RESERVATIONS_BACKUP_TABLES,
     payables=CALENDAR_PAYMENTS,
-    sold_permit_types=spot_sold_permit_types,
 )

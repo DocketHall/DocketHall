@@ -81,12 +81,16 @@ def api_client(api_app):
 @pytest.fixture(scope="session")
 def _baseline(api_client):
     """The database as the app leaves it after first start."""
+    from app import registry
     from app.db import pool
     from tests.support.database import Baseline
 
-    # A new city starts with the optional programs off; the tests start with everything on.
+    # A new city starts with the optional programs off and no city's own modules; the tests start with everything on.
     with pool.connection() as conn:
         conn.execute("UPDATE core_modules SET features = '{}'::jsonb")
+        for module in registry.get_all_registered_modules():
+            if module.city_only:
+                registry.give_module(conn, module.id)
     baseline = Baseline()
     yield baseline
     # So a run on the same database later does not take the last test's rows for the installed state.

@@ -47,7 +47,6 @@ from ..mail_server import get_smtp_config
 from .events import delete_event, insert_event, update_event
 from . import rentals
 from .programs import PROGRAM_SCHEMA, router as _programs_router
-from .spots import SPOT_SCHEMA
 from ..locks import AdvisoryLock
 from ..paging import cut_page
 from .. import migrations
@@ -128,7 +127,7 @@ CREATE INDEX IF NOT EXISTS calendar_events_date_idx ON calendar_events(event_dat
 def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.CALENDAR_SCHEMA,))
-        migrations.run_baseline(conn, SCHEMA, PROGRAM_SCHEMA, SPOT_SCHEMA)
+        migrations.run_baseline(conn, SCHEMA, PROGRAM_SCHEMA)
 
 
 def _row_to_facility(r) -> dict:

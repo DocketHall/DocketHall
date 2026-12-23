@@ -25,7 +25,6 @@ import BrowseRentalsCard from './calendar/BrowseRentalsCard.jsx';
 import PaymentNotice from './calendar/PaymentNotice.jsx';
 import { useCheckoutReturn } from './useCheckoutReturn.js';
 import ProgramsPublicSection from './ProgramsPublicSection.jsx';
-import SpotsPublicSection from './SpotsPublicSection.jsx';
 
 /**
  * mode "all" is the calendar with everything that can be reserved; "calendar" is the calendar alone,
@@ -37,7 +36,7 @@ export default function CalendarPublicTab({
 }) {
   const single = mode === 'facility';
   const [busy, setBusy] = useState(false);
-  const { paymentsEnabled, paymentChecks, payMsg } = useCheckoutReturn(!single);
+  const { paymentsEnabled, payMsg } = useCheckoutReturn(!single);
   const calendar = useCalendarData({ single, facilityId });
   const lookup = useReservationLookup(setBusy);
   const request = useReservationForm({ me, calendar, busy, setBusy, paymentsEnabled, setResLookupNum: lookup.setResLookupNum });
@@ -61,7 +60,6 @@ export default function CalendarPublicTab({
         <FacilityReservationCard single={single} calendar={calendar} request={request} lookup={lookup} paymentsEnabled={paymentsEnabled} busy={busy} />
       )}
 
-      {mode === 'all' && features.spot_reservations !== false && <SpotsPublicSection me={me} stripeEnabled={paymentsEnabled} paymentChecks={paymentChecks} />}
       {mode === 'all' && features.programs !== false && <ProgramsPublicSection me={me} stripeEnabled={paymentsEnabled} />}
     </div>
   );

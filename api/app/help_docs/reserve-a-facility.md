@@ -47,5 +47,4 @@ You cannot change or cancel a facility request online. Contact City Hall.
 
 ## Related
 
-- [Reserve a spot from a diagram](reserve-a-spot.md)
 - [Register for a program](register-for-a-program.md)

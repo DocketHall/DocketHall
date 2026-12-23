@@ -69,7 +69,7 @@ export default function ProjectDetails({ form, isReq, isAnnualLicense, selectedT
           id="perm-desc"
           rows={3}
           required={isReq('project_description')}
-          placeholder={isAnnualLicense ? 'e.g., 12ft blue kayak, rack #4...' : 'e.g., 183 Wildwood Ave — Replace 12x16 rear cedar deck, 10 ft from back lot line'}
+          placeholder={isAnnualLicense ? 'e.g., 12 ft blue rowboat, registration number…' : 'e.g., 183 Wildwood Ave — Replace 12x16 rear cedar deck, 10 ft from back lot line'}
           value={projectDesc}
           onChange={(e) => setProjectDesc(e.target.value)}
         />

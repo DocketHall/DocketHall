@@ -118,6 +118,14 @@ class Migration:
     version: str
     name: str
     up: str | Callable
+    # Also run after restoring a backup made before this migration, because it changes the data and not only the tables.
+    repeat_on_restore: bool = False
+
+    def apply(self, conn: Conn) -> None:
+        if callable(self.up):
+            self.up(conn)
+        else:
+            conn.execute(self.up)
 
 
 MIGRATIONS: tuple[Migration, ...] = (
@@ -219,10 +227,7 @@ def apply_migrations(conn: Conn, of_modules: Iterable[Migration] = ()) -> list[s
     for mig in (*MIGRATIONS, *of_modules):
         if mig.version in applied:
             continue
-        if callable(mig.up):
-            mig.up(conn)
-        else:
-            conn.execute(mig.up)
+        mig.apply(conn)
         conn.execute(
             "INSERT INTO schema_migrations (version, name) VALUES (%s, %s) ON CONFLICT (version) DO NOTHING",
             (mig.version, mig.name),

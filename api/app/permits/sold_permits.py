@@ -45,6 +45,8 @@ class SoldPermit(NamedTuple):
     price_cents: int
     payment_method: str
     payment_ref: str
+    # What was bought, such as "Spot reservation". It is kept on the fee entries and the permit's history.
+    source: str
     expires_on: date
 
 
@@ -79,25 +81,25 @@ def issue_sold_permit(conn: Conn, sold: SoldPermit, *, actor: str) -> int | None
     conn.execute(
         "INSERT INTO permit_fee_entries "
         "(permit_id, entry_type, description, amount_cents, recorded_by, status, paid_at) "
-        "VALUES (%s, 'fee', 'Spot reservation fee', %s, %s, 'paid', now())",
-        (permit_id, sold.price_cents, actor),
+        "VALUES (%s, 'fee', %s, %s, %s, 'paid', now())",
+        (permit_id, f"{sold.source} fee", sold.price_cents, actor),
     )
     conn.execute(
         "INSERT INTO permit_fee_entries "
         "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
-        "VALUES (%s, 'payment', 'Spot reservation payment', %s, %s, %s, %s, 'paid', now())",
-        (permit_id, sold.price_cents, sold.payment_method, sold.payment_ref, actor),
+        "VALUES (%s, 'payment', %s, %s, %s, %s, %s, 'paid', now())",
+        (permit_id, f"{sold.source} payment", sold.price_cents, sold.payment_method, sold.payment_ref, actor),
     )
     conn.execute(
         "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'Issued', %s, 'Issued for a paid spot reservation.')",
-        (permit_id, actor),
+        "VALUES (%s, 'Issued', %s, %s)",
+        (permit_id, actor, f"Issued for a paid {sold.source.lower()}."),
     )
     return permit_id
 
 
 def revoke_sold_permit(
-    conn: Conn, permit_id: int | None, *, actor: str, refund_cents: int, method: str, reference: str
+    conn: Conn, permit_id: int | None, *, actor: str, refund_cents: int, method: str, reference: str, source: str
 ) -> None:
     """Revoke the permit of a cancelled purchase and record its refund. Does nothing when there is no permit."""
     if not permit_id:
@@ -111,11 +113,11 @@ def revoke_sold_permit(
         conn.execute(
             "INSERT INTO permit_fee_entries "
             "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
-            "VALUES (%s, 'refund', 'Spot reservation refund', %s, %s, %s, %s, 'paid', now())",
-            (permit_id, refund_cents, method, reference, actor),
+            "VALUES (%s, 'refund', %s, %s, %s, %s, %s, 'paid', now())",
+            (permit_id, f"{source} refund", refund_cents, method, reference, actor),
         )
     conn.execute(
         "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'Revoked', %s, 'The spot reservation was cancelled.')",
-        (permit_id, actor),
+        "VALUES (%s, 'Revoked', %s, %s)",
+        (permit_id, actor, f"The {source.lower()} was cancelled."),
     )
