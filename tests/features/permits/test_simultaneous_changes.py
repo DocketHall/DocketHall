@@ -32,11 +32,11 @@ def fee_entry(admin, permit):
 
 @pytest.mark.parametrize("kind", ["inspections", "messages", "links", "documents"])
 def test_two_requests_cannot_both_take_the_last_place(admin_client, applicant_client, monkeypatch, kind):
-    from app.permits import documents, inspections, messages, routes
+    from app.permits import documents, inspections, link_routes, messages
 
     monkeypatch.setattr(inspections, "_MAX_INSPECTIONS_PER_PERMIT", 1)
     monkeypatch.setattr(messages, "_MAX_MESSAGES_PER_PERMIT", 1)
-    monkeypatch.setattr(routes, "_MAX_LINKS_PER_PERMIT", 1)
+    monkeypatch.setattr(link_routes, "_MAX_LINKS_PER_PERMIT", 1)
     monkeypatch.setattr(documents, "MAX_DOCS_PER_PERMIT", 1)
     permit = permit_with_status(admin_client, applicant_client, "issued")
     others = iter([make_permit(admin_client, applicant_client)["id"] for _ in range(2)])
