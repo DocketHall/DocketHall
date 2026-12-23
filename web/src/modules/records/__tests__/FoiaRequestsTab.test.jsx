@@ -1,0 +1,109 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useState } from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import FoiaRequestsTab from '../FoiaRequestsTab.jsx';
+import { api } from '../../../core/api.js';
+import { downloadCsv } from '../../../core/csv.js';
+
+vi.mock('../../../core/api.js', async (importOriginal) => ({ ...(await importOriginal()), api: vi.fn() }));
+vi.mock('../../../core/csv.js', async (importOriginal) => ({ ...(await importOriginal()), downloadCsv: vi.fn() }));
+
+const REQUEST = {
+  id: 3, request_number: 'PRR-3', requester_name: 'Pat', requester_email: 'pat@example.com',
+  subject: 'Road contracts', status: 'submitted', assigned_to: '', due_date: '',
+};
+
+function Tab({ canManage = true, initial = [REQUEST], showToast = vi.fn(), setEditingFoia = vi.fn() }) {
+  const [items, setItems] = useState(initial);
+  const list = { items, setItems, hasMore: false, loading: false, error: '', reload: vi.fn(), loadMore: vi.fn() };
+  return <FoiaRequestsTab list={list} canManage={canManage} showToast={showToast} setEditingFoia={setEditingFoia} />;
+}
+
+beforeEach(() => {
+  vi.mocked(api).mockReset();
+  vi.mocked(downloadCsv).mockReset();
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe('FoiaRequestsTab', () => {
+  it('lets someone without permission read but not change requests', () => {
+    render(<Tab canManage={false} />);
+    expect(screen.getByRole('combobox', { name: 'Status for FOIA request PRR-3' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Edit FOIA request PRR-3' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete FOIA request PRR-3' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Upload Packet')).not.toBeInTheDocument();
+  });
+
+  it('saves a status as soon as it is chosen', async () => {
+    vi.mocked(api).mockResolvedValue({ ...REQUEST, status: 'fulfilled' });
+    const showToast = vi.fn();
+    render(<Tab showToast={showToast} />);
+    const status = screen.getByRole('combobox', { name: 'Status for FOIA request PRR-3' });
+    fireEvent.change(status, { target: { value: 'fulfilled' } });
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('FOIA request updated', 'ok'));
+    expect(api).toHaveBeenCalledWith('/api/records/requests/3', { method: 'PATCH', body: '{"status":"fulfilled"}' });
+    expect(status).toHaveValue('fulfilled');
+  });
+
+  it('uploads a fulfillment packet and links to it', async () => {
+    vi.mocked(api).mockResolvedValue({ ...REQUEST, fulfillment_filename: 'packet.pdf' });
+    render(<Tab />);
+    const file = new File(['%PDF-1.7'], 'packet.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText('Upload Packet'), { target: { files: [file] } });
+    expect(await screen.findByRole('link', { name: 'packet.pdf (opens in new tab)' }))
+      .toHaveAttribute('href', '/api/records/requests/3/fulfillment-file');
+    const [path, opts] = vi.mocked(api).mock.calls[0];
+    expect(path).toBe('/api/records/requests/3/fulfillment-file');
+    expect(opts.body.get('file').name).toBe('packet.pdf');
+  });
+
+  it('deletes only after the question is answered yes', async () => {
+    vi.mocked(api).mockResolvedValue({});
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<Tab />);
+    const remove = screen.getByRole('button', { name: 'Delete FOIA request PRR-3' });
+    fireEvent.click(remove);
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(api).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
+    fireEvent.click(remove);
+    expect(await screen.findByText('No FOIA / public data requests submitted yet.')).toBeInTheDocument();
+    expect(api).toHaveBeenCalledWith('/api/records/requests/3', { method: 'DELETE' });
+  });
+
+  it('exports every request the server has, not only those on screen', async () => {
+    vi.mocked(api).mockResolvedValue([REQUEST, { ...REQUEST, id: 4, request_number: 'PRR-4' }]);
+    render(<Tab />);
+    fireEvent.click(screen.getByRole('button', { name: 'Export FOIA CSV' }));
+    await waitFor(() => expect(downloadCsv).toHaveBeenCalledTimes(1));
+    const [filename, rows] = vi.mocked(downloadCsv).mock.calls[0];
+    expect(filename).toBe('foia-requests.csv');
+    expect(rows.map((row) => row[0])).toEqual(['Request #', 'PRR-3', 'PRR-4']);
+  });
+
+  it('says when an export fails', async () => {
+    vi.mocked(api).mockRejectedValue(new Error('Server busy'));
+    const showToast = vi.fn();
+    render(<Tab showToast={showToast} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Export FOIA CSV' }));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Server busy', 'error'));
+    expect(downloadCsv).not.toHaveBeenCalled();
+  });
+});
