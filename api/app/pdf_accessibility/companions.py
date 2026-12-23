@@ -490,6 +490,7 @@ def enforce_pdf_upload_policy(
             source_type,
             str(source_id),
             f"Admin override uploading non-compliant PDF '{filename}': {res['override_reason']}",
+            conn=conn,
         )
     return {"policy": res["policy"], "reason": res["reason"], "compliant": passing, "score": report.get("score", 0)}
 
@@ -538,6 +539,7 @@ def enforce_document_upload_policy(
             source_type,
             str(source_id),
             f"Admin override uploading non-compliant document '{filename}': {res['override_reason']}",
+            conn=conn,
         )
     return {"policy": res["policy"], "reason": res["reason"], "compliant": bool(report["compliant"])}
 

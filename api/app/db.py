@@ -16,10 +16,13 @@
 """Postgres connection pool with schema-per-tenant search_path isolation."""
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
+from contextvars import ContextVar
+from dataclasses import dataclass
 import hashlib
 import hmac
 import logging
 import os
+import threading
 import time
 
 import psycopg
@@ -176,11 +179,54 @@ def advisory_lock(lock_id: int) -> Iterator[bool]:
         yield bool(row and row[0])
 
 
+@dataclass
+class _Held:
+    """A connection in use. A background job copies this record from the request that starts it, but has its own thread."""
+
+    conn: Conn
+    schema: str
+    thread: int
+    in_use: bool = True
+
+
+_held: ContextVar[_Held | None] = ContextVar("held_connection", default=None)
+
+
 class _TenantAwarePool:
     """Drop-in wrapper around ConnectionPool that applies the active tenant schema."""
 
     @contextmanager
+    def reading(self) -> Iterator[Conn]:
+        """For a short read that may run inside a ``with pool.connection()``: that connection, or else one of its own.
+
+        Never wait for a second connection while holding one. When every connection is held by a request that
+        does, none can finish, and all of them fail when the wait runs out.
+        """
+        held = _held.get()
+        if (
+            held and held.in_use and held.thread == threading.get_ident() and held.schema == get_current_tenant_schema()
+            and not held.conn.closed and held.conn.info.transaction_status != psycopg.pq.TransactionStatus.INERROR
+        ):
+            yield held.conn
+        else:
+            with self.connection() as conn:
+                yield conn
+
+    @contextmanager
     def connection(self) -> Iterator[Conn]:
+        """A connection for one piece of work. Do not call this while holding another: pass that one on, or see ``reading``."""
+        with self._checked_out() as conn:
+            before = _held.get()
+            held = _Held(conn, get_current_tenant_schema(), threading.get_ident())
+            _held.set(held)
+            try:
+                yield conn
+            finally:
+                held.in_use = False
+                _held.set(before)
+
+    @contextmanager
+    def _checked_out(self) -> Iterator[Conn]:
         schema = get_current_tenant_schema()
         with _raw_pool.connection() as conn:
             conn.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(schema)))

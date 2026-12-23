@@ -38,6 +38,7 @@ Each city has its own PostgreSQL schema. The default city uses `public`; others 
 
 - `tenancy.tenant_context(slug, schema)` sets the current city.
 - `db.pool.connection()` sets `search_path` to that schema, so queries do not name it.
+- A request holds one database connection at a time. Pass `conn` on, or use `db.pool.reading()` for a short read that may run inside someone else's `with`. Requests that hold one and wait for another stop each other when many come at once. The tests fail on it.
 - `db.raw_connection()` stays on `public`. Use it only for data shared by all cities.
 - `storage.get_storage_client()` prefixes file keys with `tenants/<slug>/` for every city but the default. Always use it for files.
 - Work that runs outside a request, including background threads, must enter a tenant context itself.
