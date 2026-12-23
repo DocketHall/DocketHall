@@ -119,12 +119,12 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
                     border: '1px solid var(--cd-border-interactive)',
                     borderRadius: 8,
                     padding: '.75rem',
-                    background: '#f8fafc',
+                    background: 'var(--cd-slate-50)',
                     textDecoration: 'none',
                     color: 'inherit',
                   }}
                 >
-                  <strong style={{ color: 'var(--cd-primary, #2563eb)' }}>{l.label} <span aria-hidden="true">&rarr;</span></strong>
+                  <strong style={{ color: 'var(--cd-primary)' }}>{l.label} <span aria-hidden="true">&rarr;</span></strong>
                   {l.description && <div className="muted" style={{ fontSize: '.83rem', marginTop: 3 }}>{l.description}</div>}
                   {isExternal && <span className="sr-only"> (opens in new tab)</span>}
                 </a>
@@ -186,7 +186,7 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
                   key={p.id}
                   id={`pub-page-card-${p.id}`}
                   tabIndex={isOpen ? -1 : undefined}
-                  style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '.85rem 1rem', background: '#fff', scrollMarginTop: '1rem' }}
+                  style={{ border: '1px solid var(--cd-slate-200)', borderRadius: 8, padding: '.85rem 1rem', background: 'var(--cd-white)', scrollMarginTop: '1rem' }}
                 >
                   <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
                     <div>
@@ -209,7 +209,7 @@ export function PagesPublicTab({ initialItemId = '', onItemChange }) {
                   </div>
                   {p.summary && <p className="muted" style={{ margin: '.35rem 0 0', fontSize: '.9rem' }}>{p.summary}</p>}
                   {isOpen && p.body && (
-                    <div style={{ marginTop: '.65rem', paddingTop: '.65rem', borderTop: '1px solid #e2e8f0' }}>
+                    <div style={{ marginTop: '.65rem', paddingTop: '.65rem', borderTop: '1px solid var(--cd-slate-200)' }}>
                       <RichTextContent text={p.body} />
                     </div>
                   )}
@@ -328,10 +328,10 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
               <div
                 key={frm.id}
                 style={{
-                  border: activeFormId === frm.id ? '2px solid var(--cd-primary)' : '1px solid #e2e8f0',
+                  border: activeFormId === frm.id ? '2px solid var(--cd-primary)' : '1px solid var(--cd-slate-200)',
                   borderRadius: 8,
                   padding: '.85rem',
-                  background: '#fff',
+                  background: 'var(--cd-white)',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
@@ -419,7 +419,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
           )}
 
           {activeForm.form_kind === 'poll' && activeForm.show_poll_results && activeForm.poll_results && (
-            <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
+            <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid var(--cd-slate-200)' }}>
               <h3 style={{ margin: '0 0 .5rem', fontSize: '.98rem' }}>
                 Current Poll Results ({activeForm.poll_results.total_votes} {activeForm.poll_results.total_votes === 1 ? 'vote' : 'votes'})
               </h3>
@@ -437,8 +437,8 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }) 
                           <span>{opt}</span>
                           <span className="muted">{cnt} ({pct}%)</span>
                         </div>
-                        <div style={{ height: 8, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden' }}>
-                          <div style={{ width: `${pct}%`, height: '100%', background: 'var(--cd-primary, #2563eb)' }} />
+                        <div style={{ height: 8, background: 'var(--cd-slate-200)', borderRadius: 4, overflow: 'hidden' }}>
+                          <div style={{ width: `${pct}%`, height: '100%', background: 'var(--cd-primary)' }} />
                         </div>
                       </div>
                     );

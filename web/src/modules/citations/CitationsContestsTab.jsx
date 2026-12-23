@@ -213,7 +213,7 @@ export default function CitationsContestsTab() {
       </div>
 
       {reviewing && (
-        <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem', border: '1px solid var(--border-strong, #cbd5e1)' }}>
+        <div className="card" style={{ padding: '1rem', display: 'grid', gap: '.75rem', border: '1px solid var(--cd-slate-300)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h2 ref={reviewHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.17em' }}>
               Hearing Review: {reviewing.reference_number} ({reviewing.payer_name})

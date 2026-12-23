@@ -233,9 +233,9 @@ function SignaturePad({ value, onChange }) {
           width: '100%',
           maxWidth: 480,
           height: 130,
-          border: '1px solid #64748b',
+          border: '1px solid var(--cd-slate-500)',
           borderRadius: 6,
-          background: '#fff',
+          background: 'var(--cd-white)',
           touchAction: 'none',
           display: 'block',
         }}
@@ -768,15 +768,15 @@ export default function FieldInspectorPage({ me, initialTab = '', initialInspect
                   <p id="route-map-summary" className="sr-only">
                     Map showing {pts.length} scheduled inspection stop{pts.length === 1 ? '' : 's'}. Use the list below for keyboard selection.
                   </p>
-                  <svg role="group" aria-label="Scheduled inspections route map" aria-describedby="route-map-summary" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: '#f8fafc', border: '1px solid #64748b', borderRadius: 8 }}>
+                  <svg role="group" aria-label="Scheduled inspections route map" aria-describedby="route-map-summary" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-500)', borderRadius: 8 }}>
                     <title>Scheduled inspections route map ({pts.length} stop{pts.length === 1 ? '' : 's'})</title>
-                    <line aria-hidden="true" x1="20" y1="150" x2="580" y2="150" stroke="#e2e8f0" strokeDasharray="4 4" />
-                    <line aria-hidden="true" x1="300" y1="20" x2="300" y2="280" stroke="#e2e8f0" strokeDasharray="4 4" />
+                    <line aria-hidden="true" x1="20" y1="150" x2="580" y2="150" stroke="var(--cd-slate-200)" strokeDasharray="4 4" />
+                    <line aria-hidden="true" x1="300" y1="20" x2="300" y2="280" stroke="var(--cd-slate-200)" strokeDasharray="4 4" />
                     {pts.length > 1 && (
                       <polyline
                         aria-hidden="true"
                         fill="none"
-                        stroke="#1d4ed8"
+                        stroke="var(--cd-blue-700)"
                         strokeWidth="2"
                         strokeDasharray="5 4"
                         points={pts.map((pt) => `${pt.x},${pt.y}`).join(' ')}
@@ -798,8 +798,8 @@ export default function FieldInspectorPage({ me, initialTab = '', initialInspect
                           }
                         }}
                       >
-                        <circle aria-hidden="true" cx={pt.x} cy={pt.y} r="13" fill="#1d4ed8" stroke="#ffffff" strokeWidth="2" />
-                        <text aria-hidden="true" x={pt.x} y={pt.y + 4} textAnchor="middle" fill="#ffffff" fontSize="11" fontWeight="700">
+                        <circle aria-hidden="true" cx={pt.x} cy={pt.y} r="13" fill="var(--cd-blue-700)" stroke="var(--cd-white)" strokeWidth="2" />
+                        <text aria-hidden="true" x={pt.x} y={pt.y + 4} textAnchor="middle" fill="var(--cd-white)" fontSize="11" fontWeight="700">
                           {pt.idx}
                         </text>
                       </g>
@@ -815,7 +815,7 @@ export default function FieldInspectorPage({ me, initialTab = '', initialInspect
                         key={ins.id}
                         className="between"
                         onClick={() => openInspection(ins)}
-                        style={{ padding: '.55rem .75rem', border: '1px solid #64748b', borderRadius: 6, cursor: 'pointer' }}
+                        style={{ padding: '.55rem .75rem', border: '1px solid var(--cd-slate-500)', borderRadius: 6, cursor: 'pointer' }}
                       >
                         <div>
                           <strong>{m ? `#${m.idx} ` : ''}{ins.inspection_type}</strong> — {ins.property_address || ins.permit_number}
@@ -852,10 +852,10 @@ export default function FieldInspectorPage({ me, initialTab = '', initialInspect
                     onClick={() => openInspection(ins)}
                     style={{
                       padding: '.85rem',
-                      border: '1px solid #64748b',
+                      border: '1px solid var(--cd-slate-500)',
                       borderRadius: 8,
                       cursor: 'pointer',
-                      background: hasDraft ? '#fffbeb' : '#fff',
+                      background: hasDraft ? 'var(--cd-amber-50)' : 'var(--cd-white)',
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
@@ -920,9 +920,9 @@ export default function FieldInspectorPage({ me, initialTab = '', initialInspect
                     key={idx}
                     style={{
                       padding: '.65rem .75rem',
-                      border: '1px solid #e2e8f0',
+                      border: '1px solid var(--cd-slate-200)',
                       borderRadius: 8,
-                      background: '#f8fafc',
+                      background: 'var(--cd-slate-50)',
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
@@ -933,9 +933,9 @@ export default function FieldInspectorPage({ me, initialTab = '', initialInspect
                     <span style={{ fontWeight: 500, flex: '1 1 220px' }}>{item.item || item.label}</span>
                     <div style={{ display: 'flex', gap: '.35rem' }}>
                       {[
-                        ['pass', 'Pass', '#15803d'],
-                        ['fail', 'Fail', '#b91c1c'],
-                        ['na', 'N/A', '#475569'],
+                        ['pass', 'Pass', 'var(--cd-green-700)'],
+                        ['fail', 'Fail', 'var(--cd-red-700)'],
+                        ['na', 'N/A', 'var(--cd-slate-600)'],
                       ].map(([st, lbl, color]) => {
                         const active = item.status === st;
                         return (
@@ -950,8 +950,8 @@ export default function FieldInspectorPage({ me, initialTab = '', initialInspect
                               minWidth: 56,
                               minHeight: 36,
                               fontWeight: 600,
-                              background: active ? color : '#fff',
-                              color: active ? '#fff' : '#334155',
+                              background: active ? color : 'var(--cd-white)',
+                              color: active ? 'var(--cd-white)' : 'var(--cd-slate-700)',
                               borderColor: active ? color : 'var(--cd-border-interactive)',
                             }}
                           >
@@ -1033,7 +1033,7 @@ export default function FieldInspectorPage({ me, initialTab = '', initialInspect
           </div>
 
           <FormError error={formError} />
-          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '.85rem' }}>
+          <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid var(--cd-slate-200)', paddingTop: '.85rem' }}>
             <select
               aria-label="Inspection result"
               value={result}

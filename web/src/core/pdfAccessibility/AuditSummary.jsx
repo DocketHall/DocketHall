@@ -18,7 +18,7 @@
 
 import React from 'react';
 
-const CARD = { padding: '.6rem .75rem', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' };
+const CARD = { padding: '.6rem .75rem', border: '1px solid var(--cd-slate-200)', borderRadius: '8px' };
 const VALUE = { fontWeight: 700, fontSize: '1.1rem' };
 
 function Total({ label, color = undefined, children }) {
@@ -38,8 +38,8 @@ export default function AuditSummary({ auditSummary }) {
           padding: '.5rem .75rem',
           marginBottom: '.75rem',
           borderRadius: '6px',
-          background: '#f8fafc',
-          border: '1px solid var(--border, #e2e8f0)',
+          background: 'var(--cd-slate-50)',
+          border: '1px solid var(--cd-slate-200)',
           fontSize: '.85rem',
         }}
       >
@@ -60,8 +60,8 @@ export default function AuditSummary({ auditSummary }) {
         <Total label="PDFs Scanned">{auditSummary.total}</Total>
         <Total label="Average automatic score">{auditSummary.average_score}%</Total>
         <Total label="Needs human review">{auditSummary.needs_review}</Total>
-        <Total label="Needs Attention" color="#b45309">{auditSummary.needs_attention}</Total>
-        <Total label="Non-Compliant" color={auditSummary.non_compliant ? '#991b1b' : 'inherit'}>{auditSummary.non_compliant}</Total>
+        <Total label="Needs Attention" color="var(--cd-amber-700)">{auditSummary.needs_attention}</Total>
+        <Total label="Non-Compliant" color={auditSummary.non_compliant ? 'var(--cd-red-800)' : 'inherit'}>{auditSummary.non_compliant}</Total>
       </div>
     </>
   );

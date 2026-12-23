@@ -60,7 +60,7 @@ function AdminGroup({ grp, idx, menuFilter, uiMode, activeSection, openSubmenus,
   return (
     <div
       id={idx === 0 ? 'menu-admin' : `menu-${grp.id}`}
-      style={idx === 0 ? { borderTop: '1px solid #e2e8f0', paddingTop: '.55rem', marginTop: '.4rem' } : { marginTop: '.2rem' }}
+      style={idx === 0 ? { borderTop: '1px solid var(--cd-slate-200)', paddingTop: '.55rem', marginTop: '.4rem' } : { marginTop: '.2rem' }}
     >
       <button
         type="button"
@@ -68,7 +68,7 @@ function AdminGroup({ grp, idx, menuFilter, uiMode, activeSection, openSubmenus,
         aria-expanded={grpOpen}
         aria-controls={grpOpen ? `submenu-${grp.id}` : undefined}
         onClick={() => setOpenSubmenus(prev => ({ ...prev, [grp.id]: !grpOpen }))}
-        style={{ fontWeight: 700, fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.05em', color: '#475569' }}
+        style={{ fontWeight: 700, fontSize: '.76rem', textTransform: 'uppercase', letterSpacing: '.05em', color: 'var(--cd-slate-600)' }}
       >
         <span>{grp.label}</span>
         <span className="nav-arrow" aria-hidden="true">{grpOpen ? '▾' : '▸'}</span>

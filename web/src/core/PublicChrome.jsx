@@ -24,9 +24,9 @@ import { safeHttpUrl } from './safeUrl.js';
 import { publicRequest } from './publicRequest.js';
 
 const ALERT_THEMES = {
-  danger: { bg: '#fef2f2', border: '#ef4444', color: '#991b1b' },
-  warning: { bg: '#fffbeb', border: '#f59e0b', color: '#92400e' },
-  info: { bg: '#eff6ff', border: '#3b82f6', color: '#1e40af' },
+  danger: { bg: 'var(--cd-red-50)', border: 'var(--cd-red-500)', color: 'var(--cd-red-800)' },
+  warning: { bg: 'var(--cd-amber-50)', border: 'var(--cd-amber-500)', color: 'var(--cd-amber-800)' },
+  info: { bg: 'var(--cd-blue-50)', border: 'var(--cd-blue-500)', color: 'var(--cd-blue-800)' },
 };
 
 export function UrgentAlertBanner({ branding }) {
@@ -88,22 +88,22 @@ export function PoweredByDocketHall() {
         display: 'inline-flex',
         alignItems: 'center',
         gap: '.4rem',
-        color: '#475569',
+        color: 'var(--cd-slate-600)',
         fontSize: '.82rem',
         fontWeight: 500,
         textDecoration: 'none',
         padding: '.25rem .6rem',
         borderRadius: '999px',
         border: '1px solid var(--cd-border-interactive)',
-        background: '#f8fafc',
+        background: 'var(--cd-slate-50)',
         whiteSpace: 'nowrap',
       }}
     >
       <DocketHallLogo size={16} />
       <span>
-        Powered by <strong style={{ color: '#0f172a', fontWeight: 700 }}>DocketHall</strong>
+        Powered by <strong style={{ color: 'var(--cd-slate-900)', fontWeight: 700 }}>DocketHall</strong>
       </span>
-      <span aria-hidden="true" style={{ color: 'var(--cd-primary, #1d4ed8)', fontWeight: 700 }}>&rarr;</span>
+      <span aria-hidden="true" style={{ color: 'var(--cd-primary)', fontWeight: 700 }}>&rarr;</span>
       <span className="sr-only"> (opens in new tab)</span>
     </a>
   );
@@ -452,9 +452,9 @@ export function DemoBanner({ demoMode }) {
     <div
       role="status"
       style={{
-        background: '#0f2942',
-        color: '#f8fafc',
-        borderBottom: '2px solid #f59e0b',
+        background: 'var(--cd-navy)',
+        color: 'var(--cd-slate-50)',
+        borderBottom: '2px solid var(--cd-amber-500)',
         padding: '.45rem 1.25rem',
         fontSize: '.85rem',
         textAlign: 'center',
@@ -467,7 +467,7 @@ export function DemoBanner({ demoMode }) {
         href="https://www.dockethall.com/"
         target="_blank"
         rel="noreferrer"
-        style={{ color: '#fcd34d', fontWeight: 600, textDecoration: 'underline' }}
+        style={{ color: 'var(--cd-amber-300)', fontWeight: 600, textDecoration: 'underline' }}
       >
         Managed hosting &amp; pricing at www.dockethall.com <span aria-hidden="true">&rarr;</span>
         <span className="sr-only"> (opens in new tab)</span>

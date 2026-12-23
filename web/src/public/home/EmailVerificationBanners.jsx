@@ -34,9 +34,9 @@ export default function EmailVerificationBanners({ verification, me, setAuthModa
             justifyContent: 'space-between',
             alignItems: 'center',
             gap: '.75rem',
-            background: '#eff6ff',
-            color: '#1e3a8a',
-            border: '1px solid #93c5fd',
+            background: 'var(--cd-blue-50)',
+            color: 'var(--cd-blue-900)',
+            border: '1px solid var(--cd-blue-300)',
           }}
         >
           <span>
@@ -80,9 +80,9 @@ export default function EmailVerificationBanners({ verification, me, setAuthModa
             justifyContent: 'space-between',
             alignItems: 'center',
             gap: '.75rem',
-            background: verifyBanner.ok ? '#dcfce7' : '#fee2e2',
-            color: verifyBanner.ok ? '#166534' : '#991b1b',
-            border: `1px solid ${verifyBanner.ok ? '#86efac' : '#fca5a5'}`,
+            background: verifyBanner.ok ? 'var(--cd-green-100)' : 'var(--cd-red-100)',
+            color: verifyBanner.ok ? 'var(--cd-green-800)' : 'var(--cd-red-800)',
+            border: `1px solid ${verifyBanner.ok ? 'var(--cd-green-300)' : 'var(--cd-red-300)'}`,
           }}
         >
           <span>{verifyBanner.text}</span>

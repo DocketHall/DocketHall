@@ -12,7 +12,7 @@ export function computeImperviousChange(existingVal, proposedVal) {
 function RequiredMark({ spoken = false }) {
   return (
     <>
-      <span aria-hidden="true" style={{ color: '#dc2626', marginLeft: 4 }}>*</span>
+      <span aria-hidden="true" style={{ color: 'var(--cd-red-600)', marginLeft: 4 }}>*</span>
       {spoken && <span className="sr-only"> (required)</span>}
     </>
   );
@@ -53,16 +53,16 @@ export default function CustomFieldsRenderer({
         <div
           key={sec.title}
           style={{
-            border: '1px solid #e2e8f0',
+            border: '1px solid var(--cd-slate-200)',
             borderRadius: 8,
-            background: '#f8fafc',
+            background: 'var(--cd-slate-50)',
             padding: '.85rem',
             display: 'flex',
             flexDirection: 'column',
             gap: '.75rem',
           }}
         >
-          <h3 style={{ margin: 0, fontSize: '.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: '#475569', borderBottom: '1px solid #e2e8f0', paddingBottom: '.35rem' }}>
+          <h3 style={{ margin: 0, fontSize: '.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--cd-slate-600)', borderBottom: '1px solid var(--cd-slate-200)', paddingBottom: '.35rem' }}>
             {sec.title}
           </h3>
           {sec.items.map((f) => {
@@ -77,7 +77,7 @@ export default function CustomFieldsRenderer({
               const answer = obj.answer || '';
               const explanation = obj.explanation || '';
               return (
-                <fieldset key={key} aria-describedby={helpId} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '.45rem' }}>
+                <fieldset key={key} aria-describedby={helpId} style={{ background: 'var(--cd-white)', border: '1px solid var(--cd-slate-200)', borderRadius: 6, padding: '.65rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '.45rem' }}>
                   <legend style={{ fontSize: '.9rem', fontWeight: 600, padding: '0 .25rem' }}>
                     {f.label}
                     {f.required && <RequiredMark spoken />}
@@ -118,7 +118,7 @@ export default function CustomFieldsRenderer({
             if (ftype === 'radio') {
               const opts = Array.isArray(f.options) ? f.options : [];
               return (
-                <fieldset key={key} aria-describedby={helpId} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '.4rem' }}>
+                <fieldset key={key} aria-describedby={helpId} style={{ background: 'var(--cd-white)', border: '1px solid var(--cd-slate-200)', borderRadius: 6, padding: '.65rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '.4rem' }}>
                   <legend style={{ fontSize: '.9rem', fontWeight: 600, padding: '0 .25rem' }}>
                     {f.label}
                     {f.required && <RequiredMark spoken />}
@@ -198,7 +198,7 @@ export default function CustomFieldsRenderer({
               };
 
               return (
-                <div key={key} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem' }}>
+                <div key={key} style={{ background: 'var(--cd-white)', border: '1px solid var(--cd-slate-200)', borderRadius: 6, padding: '.65rem' }}>
                   <div style={{ fontSize: '.9rem', fontWeight: 600, marginBottom: '.25rem' }}>
                     {f.label}
                     {f.required && <RequiredMark spoken />}

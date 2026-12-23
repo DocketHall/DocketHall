@@ -20,7 +20,7 @@ import { applicationFeeText } from '../permitFees.js';
 
 export default function ApplicationSummary({ selectedType, selectedUse, queuedDocs }) {
   return (
-    <aside className="card permit-summary-card" aria-label="Application Summary" style={{ background: '#f8fafc', marginBottom: 0 }}>
+    <aside className="card permit-summary-card" aria-label="Application Summary" style={{ background: 'var(--cd-slate-50)', marginBottom: 0 }}>
       <h2 style={{ margin: '0 0 .75rem', fontSize: '1.02rem' }}>Application Summary</h2>
       <dl style={{ margin: 0, display: 'grid', gap: '.6rem', fontSize: '.9rem' }}>
         <div>

@@ -79,7 +79,7 @@ export default function PermitNextStep({ permit, onUpdated, onOpenFees }) {
   }[next.kind];
 
   return (
-    <section className="card" aria-label="Next step" style={{ marginBottom: '.75rem', background: '#eff6ff', border: '1px solid #bfdbfe' }}>
+    <section className="card" aria-label="Next step" style={{ marginBottom: '.75rem', background: 'var(--cd-blue-50)', border: '1px solid var(--cd-blue-200)' }}>
       <div className="between" style={{ flexWrap: 'wrap', gap: '.6rem' }}>
         <div><strong>Next step:</strong> {text}</div>
         <div className="actions">

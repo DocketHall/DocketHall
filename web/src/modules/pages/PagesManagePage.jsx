@@ -24,6 +24,7 @@ import { changedFields, formPayload } from '../../core/formFields.js';
 import { getLinkTextWarnings, scrollBehavior, handleTabListKeyDown } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import { useEditAddress } from '../../core/useEditAddress.js';
 
 const PAGES_TABS = ['pages', 'links'];
 import RichTextEditor from '../../core/RichTextEditor.jsx';
@@ -96,6 +97,17 @@ export default function PagesManagePage({ initialTab = '' }) {
     window.addEventListener('dockethall:ai-action', onAiAction);
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [loadAll]);
+
+  const openPage = (row) => { openedRef.current.page = row; setEditPageId(row.id); setPageForm({ ...row }); window.scrollTo?.({ top: 0, behavior: scrollBehavior() }); };
+  useEditAddress('page', {
+    rows: pages, editingId: editPageId, open: openPage,
+    close: () => { setEditPageId(null); setPageForm({ ...EMPTY_PAGE }); },
+  });
+  const openLink = (row) => { openedRef.current.link = row; setEditLinkId(row.id); setLinkForm({ ...row }); };
+  useEditAddress('link', {
+    rows: links, editingId: editLinkId, open: openLink,
+    close: () => { setEditLinkId(null); setLinkForm({ ...EMPTY_LINK }); },
+  });
 
   const savePage = async (e) => {
     e.preventDefault();
@@ -268,7 +280,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                     <td><span className={`badge ${p.is_public ? 'active' : 'disabled'}`}>{p.is_public ? 'Public' : 'Hidden'}</span></td>
                     <td>
                       <RowActions label={`More actions for page ${p.title}`}>
-                        <button type="button" className="btn sm" aria-label={`Edit page ${p.title}`} onClick={() => { openedRef.current.page = p; setEditPageId(p.id); setPageForm({ ...p }); window.scrollTo({ top: 0, behavior: scrollBehavior() }); }}>Edit</button>
+                        <button type="button" className="btn sm" aria-label={`Edit page ${p.title}`} onClick={() => openPage(p)}>Edit</button>
                         <button
                           type="button"
                           className="btn sm danger"
@@ -304,7 +316,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                     <label htmlFor="ql-lbl">Button Label (required)</label>
                     <input id="ql-lbl" required placeholder="e.g. Pay Water Bill, Report Streetlight Outage" value={linkForm.label} onChange={(e) => { const { value } = e.target; setLinkForm((f) => ({ ...f, label: value })); }} />
                     {getLinkTextWarnings(linkForm.label, { isStandaloneLabel: true }).map((w) => (
-                      <div key={w} className="muted" role="status" style={{ color: '#92400e', fontSize: '.82rem', marginTop: '.25rem' }}>{w}</div>
+                      <div key={w} className="muted" role="status" style={{ color: 'var(--cd-amber-800)', fontSize: '.82rem', marginTop: '.25rem' }}>{w}</div>
                     ))}
                   </div>
                   <div className="field" style={{ flex: 2, minWidth: 220 }}>
@@ -356,7 +368,7 @@ export default function PagesManagePage({ initialTab = '' }) {
                     <td><span className={`badge ${l.is_public ? 'active' : 'disabled'}`}>{l.is_public ? 'Public' : 'Hidden'}</span></td>
                     <td>
                       <RowActions label={`More actions for quick link ${l.label}`}>
-                        <button type="button" className="btn sm" aria-label={`Edit quick link ${l.label}`} onClick={() => { openedRef.current.link = l; setEditLinkId(l.id); setLinkForm({ ...l }); }}>Edit</button>
+                        <button type="button" className="btn sm" aria-label={`Edit quick link ${l.label}`} onClick={() => openLink(l)}>Edit</button>
                         <button
                           type="button"
                           className="btn sm danger"

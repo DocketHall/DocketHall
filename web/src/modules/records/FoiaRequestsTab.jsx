@@ -75,7 +75,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
             <div role="region" tabIndex={0} aria-label="Public Records / FOIA Requests" style={{ overflowX: 'auto' }}>
             <DataTable aria-label="Public Records / FOIA Requests" className="border-collapse">
               <thead>
-                <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
+                <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--cd-gray-200)' }}>
                   <th scope="col" style={{ padding: 6 }}>Request #</th>
                   <th scope="col" style={{ padding: 6 }}>Requester</th>
                   <th scope="col" style={{ padding: 6 }}>Subject</th>
@@ -86,7 +86,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
               </thead>
               <tbody>
                 {pg.pageItems.map((fr) => (
-                  <tr key={fr.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
+                  <tr key={fr.id} style={{ borderBottom: '1px solid var(--cd-gray-100)' }}>
                     <td style={{ padding: 6 }}><strong>{fr.request_number}</strong></td>
                     <td style={{ padding: 6 }}>{fr.requester_name}<div className="muted" style={{ fontSize: 11 }}>{fr.requester_email || fr.requester_phone}</div></td>
                     <td style={{ padding: 6 }}>{fr.subject}{fr.description && <div className="muted" style={{ fontSize: 11 }}>{fr.description}</div>}</td>

@@ -434,7 +434,7 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
               </div>
             </div>
             {previewMode ? (
-              <div style={{ border: '1px solid #cbd5e1', borderRadius: 6, padding: '1rem 1.25rem', background: '#fff', minHeight: 220 }}>
+              <div style={{ border: '1px solid var(--cd-slate-300)', borderRadius: 6, padding: '1rem 1.25rem', background: 'var(--cd-white)', minHeight: 220 }}>
                 {body.trim() ? (
                   <StructuredCodeBody
                     text={body}
@@ -483,7 +483,7 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
                     onChange={(e) => setImgCaption(e.target.value)}
                   />
                 </div>
-                <div style={{ padding: '.75rem', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0', marginBottom: '.75rem' }}>
+                <div style={{ padding: '.75rem', background: 'var(--cd-slate-50)', borderRadius: 6, border: '1px solid var(--cd-slate-200)', marginBottom: '.75rem' }}>
                   <strong style={{ display: 'block', marginBottom: '.4rem', fontSize: '.9rem' }}>Upload Image File (PNG, JPEG, GIF, WEBP)</strong>
                   <div className="row" style={{ alignItems: 'center' }}>
                     <input
@@ -498,7 +498,7 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
                     </BusyButton>
                   </div>
                 </div>
-                <div style={{ padding: '.75rem', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0' }}>
+                <div style={{ padding: '.75rem', background: 'var(--cd-slate-50)', borderRadius: 6, border: '1px solid var(--cd-slate-200)' }}>
                   <strong style={{ display: 'block', marginBottom: '.4rem', fontSize: '.9rem' }}>Or Use an Image Already on This Site</strong>
                   <div className="row" style={{ alignItems: 'center' }}>
                     <label className="labelled-field">
@@ -629,8 +629,8 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
                     <div>{r.change_summary}</div>
                     {(r.previous_body || r.new_body) && (
                       <details style={{ marginTop: '.25rem', fontSize: '.82rem' }}>
-                        <summary style={{ cursor: 'pointer', color: '#1d4ed8' }}>View Snapshot</summary>
-                        <div style={{ whiteSpace: 'pre-wrap', background: '#f8fafc', padding: '.45rem', borderRadius: '4px', marginTop: '.25rem', maxHeight: '180px', overflowY: 'auto' }}>
+                        <summary style={{ cursor: 'pointer', color: 'var(--cd-blue-700)' }}>View Snapshot</summary>
+                        <div style={{ whiteSpace: 'pre-wrap', background: 'var(--cd-slate-50)', padding: '.45rem', borderRadius: '4px', marginTop: '.25rem', maxHeight: '180px', overflowY: 'auto' }}>
                           {r.new_body || r.previous_body}
                         </div>
                       </details>
@@ -658,7 +658,7 @@ export function PreviewTreeNode({
 }) {
   const children = node.children || [];
   return (
-    <div style={{ borderLeft: path.length > 2 ? '2px solid #cbd5e1' : 'none', paddingLeft: path.length > 2 ? '.65rem' : 0, marginTop: '.3rem' }}>
+    <div style={{ borderLeft: path.length > 2 ? '2px solid var(--cd-slate-300)' : 'none', paddingLeft: path.length > 2 ? '.65rem' : 0, marginTop: '.3rem' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem', flexWrap: 'wrap', fontSize: '.85rem' }}>
         <input
           aria-label="Preview section number"
@@ -688,7 +688,7 @@ export function PreviewTreeNode({
         )}
       </div>
       {node.body_preview && !children.length && (
-        <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: '.78rem', margin: '.25rem 0', background: '#f8fafc', padding: '.35rem .5rem', borderRadius: 4, maxHeight: 110, overflowY: 'auto' }}>
+        <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: '.78rem', margin: '.25rem 0', background: 'var(--cd-slate-50)', padding: '.35rem .5rem', borderRadius: 4, maxHeight: 110, overflowY: 'auto' }}>
           {node.body_preview}
         </pre>
       )}

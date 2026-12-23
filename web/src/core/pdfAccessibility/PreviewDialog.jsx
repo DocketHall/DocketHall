@@ -49,10 +49,10 @@ function PreviewNotices({ htmlPreview, companion, previewTarget, riskTokens }) {
       </p>
 
       {riskTokens.length > 0 && (
-        <div style={{ marginBottom: '.65rem', padding: '.45rem .65rem', borderRadius: '6px', background: '#fffbeb', border: '1px solid #fde68a', fontSize: '.8rem' }}>
+        <div style={{ marginBottom: '.65rem', padding: '.45rem .65rem', borderRadius: '6px', background: 'var(--cd-amber-50)', border: '1px solid var(--cd-amber-200)', fontSize: '.8rem' }}>
           <strong>Verify risky values (amounts/dates):</strong>{' '}
           {riskTokens.map((tok, i) => (
-            <code key={i} style={{ marginRight: '.35rem', background: '#fef3c7', padding: '.05rem .25rem', borderRadius: '4px' }}>{tok}</code>
+            <code key={i} style={{ marginRight: '.35rem', background: 'var(--cd-amber-100)', padding: '.05rem .25rem', borderRadius: '4px' }}>{tok}</code>
           ))}
         </div>
       )}

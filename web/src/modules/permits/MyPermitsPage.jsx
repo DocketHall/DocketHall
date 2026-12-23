@@ -115,7 +115,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
       </div>
 
       {paymentInfo.instructions && (
-        <div className="card" style={{ background: '#f8fafc' }}>
+        <div className="card" style={{ background: 'var(--cd-slate-50)' }}>
           <div className="between">
             <div>
               <strong>Payment Information:</strong>{' '}

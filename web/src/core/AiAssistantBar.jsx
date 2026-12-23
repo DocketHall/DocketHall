@@ -393,10 +393,10 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
         zIndex: 950,
         display: 'flex',
         flexDirection: 'column',
-        background: '#ffffff',
-        border: '1px solid #cbd5e1',
+        background: 'var(--cd-white)',
+        border: '1px solid var(--cd-slate-300)',
         borderRadius: '10px',
-        boxShadow: '0 14px 36px rgba(15, 23, 42, 0.22)',
+        boxShadow: '0 14px 36px var(--cd-shade-strong)',
         overflow: 'hidden',
       }}
     >
@@ -408,8 +408,8 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
           justifyContent: 'space-between',
           gap: '.5rem',
           padding: '.55rem .8rem',
-          background: '#0f2942',
-          color: '#ffffff',
+          background: 'var(--cd-navy)',
+          color: 'var(--cd-white)',
           cursor: dragging ? 'grabbing' : 'grab',
           userSelect: 'none',
           touchAction: 'none',
@@ -476,10 +476,10 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
         <div
           style={{
             padding: '.6rem .75rem',
-            background: '#fffbeb',
-            borderBottom: '1px solid #fde68a',
+            background: 'var(--cd-amber-50)',
+            borderBottom: '1px solid var(--cd-amber-200)',
             fontSize: '.8rem',
-            color: '#92400e',
+            color: 'var(--cd-amber-800)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -512,7 +512,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
           display: 'flex',
           flexDirection: 'column',
           gap: '.55rem',
-          background: '#f8fafc',
+          background: 'var(--cd-slate-50)',
         }}
       >
         {messages.length === 0 ? (
@@ -535,9 +535,9 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
                 borderRadius: '8px',
                 fontSize: '.84rem',
                 lineHeight: 1.4,
-                background: m.role === 'user' ? '#0f2942' : (m.isError ? '#fef2f2' : '#ffffff'),
-                color: m.role === 'user' ? '#ffffff' : (m.isError ? '#991b1b' : '#0f172a'),
-                border: m.role === 'user' ? 'none' : `1px solid ${m.isError ? '#fecaca' : '#e2e8f0'}`,
+                background: m.role === 'user' ? 'var(--cd-navy)' : (m.isError ? 'var(--cd-red-50)' : 'var(--cd-white)'),
+                color: m.role === 'user' ? 'var(--cd-white)' : (m.isError ? 'var(--cd-red-800)' : 'var(--cd-slate-900)'),
+                border: m.role === 'user' ? 'none' : `1px solid ${m.isError ? 'var(--cd-red-200)' : 'var(--cd-slate-200)'}`,
               }}
             >
               <span className="sr-only">{m.role === 'user' ? 'You said: ' : 'Assistant said: '}</span>
@@ -553,15 +553,15 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
                   style={{
                     marginTop: '.45rem',
                     padding: '.45rem .55rem',
-                    background: '#f8fafc',
-                    border: '1px solid #cbd5e1',
+                    background: 'var(--cd-slate-50)',
+                    border: '1px solid var(--cd-slate-300)',
                     borderRadius: '6px',
                   }}
                 >
-                  <div style={{ fontSize: '.75rem', fontWeight: 700, color: '#334155', marginBottom: '.25rem' }}>
+                  <div style={{ fontSize: '.75rem', fontWeight: 700, color: 'var(--cd-slate-700)', marginBottom: '.25rem' }}>
                     Proposed Changes:
                   </div>
-                  <ul style={{ margin: '0 0 .45rem 1.05rem', padding: 0, fontSize: '.78rem', color: '#1e293b' }}>
+                  <ul style={{ margin: '0 0 .45rem 1.05rem', padding: 0, fontSize: '.78rem', color: 'var(--cd-slate-800)' }}>
                     {m.pendingActions.map((pa, j) => (
                       <li key={j} style={{ marginBottom: '.35rem' }}>
                         <ProposedAction action={pa} />
@@ -635,8 +635,8 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }) {
           display: 'flex',
           gap: '.45rem',
           padding: '.6rem .75rem',
-          borderTop: '1px solid #e2e8f0',
-          background: '#ffffff',
+          borderTop: '1px solid var(--cd-slate-200)',
+          background: 'var(--cd-white)',
         }}
       >
         <input

@@ -21,7 +21,7 @@ import ReinspectionForm from './ReinspectionForm.jsx';
 export default function CaseReinspections({ selected, reinspForm, setReinspForm, error, actions }) {
   const { savingReinsp, handleLogReinspection, handleRemoveReinspection } = actions;
   return (
-    <details open={(selected.reinspections || []).length > 0} style={{ borderTop: '1px solid #e5e7eb', paddingTop: 10 }}>
+    <details open={(selected.reinspections || []).length > 0} style={{ borderTop: '1px solid var(--cd-gray-200)', paddingTop: 10 }}>
       <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 13, marginBottom: 8 }}>
         Field Inspections &amp; Reinspections ({(selected.reinspections || []).length})
       </summary>
@@ -37,7 +37,7 @@ export default function CaseReinspections({ selected, reinspForm, setReinspForm,
       {(selected.reinspections || []).length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {selected.reinspections.map((ri) => (
-            <div key={ri.id} style={{ fontSize: 12, padding: '4px 8px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 4, display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+            <div key={ri.id} style={{ fontSize: 12, padding: '4px 8px', background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-200)', borderRadius: 4, display: 'flex', justifyContent: 'space-between', gap: 8 }}>
               <span>
                 <strong>{ri.outcome === 'extended' ? 'New deadline ' : ''}{formatDateOnly(ri.inspect_date, 'TBD')}</strong> · <span className="badge draft">{ri.outcome.replace('_', ' ')}</span> ({ri.inspector})
                 {ri.notes ? ` — ${ri.notes}` : ''}

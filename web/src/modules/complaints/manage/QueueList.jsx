@@ -38,7 +38,7 @@ export default function QueueList({ queue, pg, selected, openCase }) {
         <div role="region" aria-label="Complaints and code enforcement cases (scrollable)" tabIndex={0} style={{ overflowX: 'auto' }}>
         <DataTable aria-label="Complaints and code enforcement cases" style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
-            <tr style={{ textAlign: 'left', borderBottom: '1px solid #e5e7eb' }}>
+            <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--cd-gray-200)' }}>
               <th scope="col" style={{ padding: '8px 6px' }}>#</th>
               {!selected && <th scope="col" style={{ padding: '8px 6px' }}>Received</th>}
               <th scope="col" style={{ padding: '8px 6px' }}>Property</th>
@@ -53,8 +53,8 @@ export default function QueueList({ queue, pg, selected, openCase }) {
                 onClick={() => openCase(c)}
                 style={{
                   cursor: 'pointer',
-                  borderBottom: '1px solid #f3f4f6',
-                  background: selected?.id === c.id ? '#eff6ff' : 'transparent',
+                  borderBottom: '1px solid var(--cd-gray-100)',
+                  background: selected?.id === c.id ? 'var(--cd-blue-50)' : 'transparent',
                 }}
               >
                 <td style={{ padding: '8px 6px', whiteSpace: 'nowrap', fontWeight: 500 }}>

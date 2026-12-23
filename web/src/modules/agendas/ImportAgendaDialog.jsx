@@ -138,7 +138,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
         {err && <p role="alert" className="error-msg">{err}</p>}
         {source && !(source.items || []).length && <p className="muted">This agenda has no items.</p>}
         {sections.map(({ secName, secItems }) => (
-          <div key={secName || '__none__'} style={{ border: '1px solid #d9e2ec', borderRadius: '8px', padding: '.65rem .8rem', background: '#f8fafc' }}>
+          <div key={secName || '__none__'} style={{ border: '1px solid var(--cd-steel-line)', borderRadius: '8px', padding: '.65rem .8rem', background: 'var(--cd-slate-50)' }}>
             {secName && (
               <div className="between" style={{ marginBottom: '.45rem' }}>
                 <strong>Section: {secName} ({secItems.length})</strong>
@@ -160,7 +160,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
               </div>
             )}
             {secItems.map(it => (
-              <div key={it.id} className="between" style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '.4rem .6rem', marginTop: '.35rem', gap: '.5rem' }}>
+              <div key={it.id} className="between" style={{ background: 'var(--cd-white)', border: '1px solid var(--cd-slate-200)', borderRadius: '6px', padding: '.4rem .6rem', marginTop: '.35rem', gap: '.5rem' }}>
                 <span>{it.position}. {it.title}</span>
                 <div className="actions">
                   {[false, true].map(copy => (

@@ -69,7 +69,7 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
             width="16"
             height="16"
             fill="none"
-            stroke="#64748b"
+            stroke="var(--cd-slate-500)"
             strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -118,7 +118,7 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
       {/* Mounted before the text so that screen readers pick up changes. */}
       <div role="status">
         {hint && (
-          <p style={{ margin: '.45rem 0 0', fontSize: '.84rem', color: heroMode ? '#ffffff' : '#475569' }}>
+          <p style={{ margin: '.45rem 0 0', fontSize: '.84rem', color: heroMode ? 'var(--cd-white)' : 'var(--cd-slate-600)' }}>
             {hint}
           </p>
         )}
@@ -129,10 +129,10 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
           className={heroMode ? 'card' : ''}
           style={{
             marginTop: '.75rem',
-            borderTop: heroMode ? undefined : '1px solid #e2e8f0',
+            borderTop: heroMode ? undefined : '1px solid var(--cd-slate-200)',
             paddingTop: '.65rem',
             textAlign: 'left',
-            color: '#0f172a',
+            color: 'var(--cd-slate-900)',
           }}
         >
           {results.length === 0 ? (
@@ -159,15 +159,15 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
                     textAlign: 'left',
                     padding: '.5rem .65rem',
                     borderRadius: 6,
-                    border: '1px solid var(--cd-border-interactive, #64748b)',
-                    background: '#f8fafc',
+                    border: '1px solid var(--cd-border-interactive)',
+                    background: 'var(--cd-slate-50)',
                     cursor: 'pointer',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem', minWidth: 0 }}>
                     <ServiceIcon id={item.module_id} size={16} badge />
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 600, fontSize: '.92rem', color: '#0f172a' }}>{item.title}</div>
+                      <div style={{ fontWeight: 600, fontSize: '.92rem', color: 'var(--cd-slate-900)' }}>{item.title}</div>
                       {item.subtitle && <div className="muted" style={{ fontSize: '.8rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.subtitle}</div>}
                     </div>
                   </div>
@@ -219,8 +219,8 @@ export function TransparencySnapshotBar({ onSelectTab }) {
               textAlign: 'left',
               padding: '.6rem .75rem',
               borderRadius: 8,
-              border: '1px solid var(--cd-border-interactive, #64748b)',
-              background: '#f8fafc',
+              border: '1px solid var(--cd-border-interactive)',
+              background: 'var(--cd-slate-50)',
               cursor: 'pointer',
             }}
           >
@@ -386,10 +386,10 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
             <article
               key={p.id}
               style={{
-                border: '1px solid #e2e8f0',
+                border: '1px solid var(--cd-slate-200)',
                 borderRadius: 8,
                 padding: '1rem 1.15rem',
-                background: '#f8fafc',
+                background: 'var(--cd-slate-50)',
               }}
             >
               {p.has_image && (
@@ -417,7 +417,7 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
                     e.preventDefault();
                     onOpenPost(p.slug);
                   }}
-                  style={{ color: '#0f172a', textDecoration: 'none' }}
+                  style={{ color: 'var(--cd-slate-900)', textDecoration: 'none' }}
                 >
                   {p.title}
                 </a>
@@ -428,7 +428,7 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
               <RichTextContent text={p.body} />
               <div
                 className="between"
-                style={{ marginTop: '.85rem', paddingTop: '.6rem', borderTop: '1px solid #e2e8f0', gap: '.5rem' }}
+                style={{ marginTop: '.85rem', paddingTop: '.6rem', borderTop: '1px solid var(--cd-slate-200)', gap: '.5rem' }}
               >
                 <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap', alignItems: 'center' }}>
                   {Array.isArray(p.tags) && p.tags.map((t) => (
@@ -459,10 +459,10 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
               key={p.id}
               style={{
                 position: 'relative',
-                border: '1px solid #e2e8f0',
+                border: '1px solid var(--cd-slate-200)',
                 borderRadius: 8,
                 padding: '.75rem .9rem',
-                background: '#f8fafc',
+                background: 'var(--cd-slate-50)',
                 cursor: 'pointer',
                 display: 'flex',
                 flexDirection: 'column',
@@ -483,7 +483,7 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
                   <span className="badge neutral">{p.category_name}</span>
                   <span className="muted" style={{ fontSize: '.78rem' }}>{formatDate(p.publish_at)}</span>
                 </div>
-                <h3 style={{ margin: '0 0 .25rem', fontWeight: 600, fontSize: '.98rem', color: '#0f172a' }}>
+                <h3 style={{ margin: '0 0 .25rem', fontWeight: 600, fontSize: '.98rem', color: 'var(--cd-slate-900)' }}>
                   <button
                     type="button"
                     className="link-btn stretched-card-trigger"

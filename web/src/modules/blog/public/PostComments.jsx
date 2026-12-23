@@ -27,7 +27,7 @@ const COMMENT_POLICY_LABELS = {
 
 export default function PostComments({ detail, commentForm }) {
   return (
-    <div style={{ marginTop: '1.5rem', paddingTop: '1rem', borderTop: '1px solid #e2e8f0' }}>
+    <div style={{ marginTop: '1.5rem', paddingTop: '1rem', borderTop: '1px solid var(--cd-slate-200)' }}>
       <div className="between" style={{ marginBottom: '.65rem' }}>
         <h2 style={{ margin: 0, fontSize: '1.1rem' }}>
           Resident Comments ({detail.comments?.length || 0})
@@ -49,8 +49,8 @@ export default function PostComments({ detail, commentForm }) {
                   style={{
                     padding: '.75rem .9rem',
                     borderRadius: 8,
-                    background: '#f8fafc',
-                    border: '1px solid #e2e8f0',
+                    background: 'var(--cd-slate-50)',
+                    border: '1px solid var(--cd-slate-200)',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.5rem', marginBottom: '.25rem' }}>

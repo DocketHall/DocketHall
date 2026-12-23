@@ -91,7 +91,7 @@ export default function SignOff(props) {
     || (companion.gaps || []).some((g) => !resolvedGaps.includes(g.id))
     || (publication === 'alongside' && keepReason.trim().length < 8);
   return (
-    <div style={{ marginTop: '.75rem', padding: '.7rem .85rem', borderRadius: '8px', border: '1px solid var(--border, #e2e8f0)', background: '#f8fafc' }}>
+    <div style={{ marginTop: '.75rem', padding: '.7rem .85rem', borderRadius: '8px', border: '1px solid var(--cd-slate-200)', background: 'var(--cd-slate-50)' }}>
       <strong style={{ display: 'block', fontSize: '.88rem', marginBottom: '.4rem' }}>
         Human QA Sign-Off Checklist (required before publishing)
       </strong>

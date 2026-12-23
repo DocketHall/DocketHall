@@ -289,14 +289,14 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                 <h2 style={{ margin: '0 0 .5rem' }}>{item.position}. {item.title}</h2>
                 {item.presenter && <p style={{ margin: '0 0 .35rem' }}><strong>Presenter:</strong> {item.presenter}</p>}
                 {item.recommended_motion && (
-                  <p style={{ margin: '0 0 .35rem', background: '#f8fafc', padding: '.5rem .65rem', borderRadius: 6, border: '1px solid #e2e8f0' }}>
+                  <p style={{ margin: '0 0 .35rem', background: 'var(--cd-slate-50)', padding: '.5rem .65rem', borderRadius: 6, border: '1px solid var(--cd-slate-200)' }}>
                     <strong>Recommended Motion:</strong> {item.recommended_motion}
                   </p>
                 )}
                 {item.fiscal_impact && <p style={{ margin: '0 0 .35rem' }}><strong>Fiscal Impact:</strong> {item.fiscal_impact}</p>}
                 {item.description && <p className="muted" style={{ margin: '.4rem 0 0', whiteSpace: 'pre-wrap' }}>{item.description}</p>}
                 {(item.documents || []).length > 0 && (
-                  <div style={{ marginTop: '.65rem', paddingTop: '.55rem', borderTop: '1px solid #e2e8f0' }}>
+                  <div style={{ marginTop: '.65rem', paddingTop: '.55rem', borderTop: '1px solid var(--cd-slate-200)' }}>
                     <strong style={{ fontSize: '.85rem' }}>Attachments ({item.documents.length}):</strong>
                     <ul style={{ margin: '.3rem 0 0', paddingLeft: '1.15rem', fontSize: '.86rem' }}>
                       {item.documents.map((d) => (
@@ -335,8 +335,8 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                   fontVariantNumeric: 'tabular-nums',
                   padding: '.35rem .85rem',
                   borderRadius: 8,
-                  background: remainingSec === 0 ? '#fee2e2' : (remainingSec <= 30 ? '#fef3c7' : '#f1f5f9'),
-                  color: remainingSec === 0 ? '#b91c1c' : (remainingSec <= 30 ? '#92400e' : '#0f172a'),
+                  background: remainingSec === 0 ? 'var(--cd-red-100)' : (remainingSec <= 30 ? 'var(--cd-amber-100)' : 'var(--cd-slate-100)'),
+                  color: remainingSec === 0 ? 'var(--cd-red-700)' : (remainingSec <= 30 ? 'var(--cd-amber-800)' : 'var(--cd-slate-900)'),
                 }}
               >
                 {formatClock(remainingSec)}
@@ -435,7 +435,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
                 <div style={{ fontWeight: 600, fontSize: '.86rem', marginBottom: '.35rem' }}>Roll-Call Vote</div>
                 <div style={{ display: 'grid', gap: '.35rem' }}>
                   {rollCall.map((rc) => (
-                    <div key={rc.member} className="between" style={{ padding: '.3rem .5rem', border: '1px solid #e2e8f0', borderRadius: 6, gap: '.4rem' }}>
+                    <div key={rc.member} className="between" style={{ padding: '.3rem .5rem', border: '1px solid var(--cd-slate-200)', borderRadius: 6, gap: '.4rem' }}>
                       <strong style={{ fontSize: '.88rem' }}>{rc.member}</strong>
                       <div style={{ display: 'flex', gap: '.25rem' }}>
                         {['aye', 'nay', 'abstain', 'absent'].map((vk) => (

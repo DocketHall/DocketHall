@@ -633,7 +633,7 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
             </div>
 
             {importFiles.length > 0 && (
-              <div className="between" style={{ marginBottom: '.75rem', padding: '.5rem .75rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6 }}>
+              <div className="between" style={{ marginBottom: '.75rem', padding: '.5rem .75rem', background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-200)', borderRadius: 6 }}>
                 <span style={{ fontSize: '.88rem' }}>
                   Ready: <strong>{importFiles.length}</strong> file(s) ({totalSelectedMb} MB)
                   {importFiles.slice(0, 3).map((f) => ` · ${f.name}`).join('')}
@@ -706,7 +706,7 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
             <ImportProblems warnings={discoverWarnings} />
 
             {discoveredUrls.length > 0 && (
-              <div style={{ border: '1px solid #cbd5e1', borderRadius: 8, padding: '.75rem', background: '#f8fafc', marginBottom: '.75rem' }}>
+              <div style={{ border: '1px solid var(--cd-slate-300)', borderRadius: 8, padding: '.75rem', background: 'var(--cd-slate-50)', marginBottom: '.75rem' }}>
                 <div className="between" style={{ marginBottom: '.5rem', gap: '.5rem', flexWrap: 'wrap' }}>
                   <div>
                     <strong>{discoveredUrls.length} PDF Link(s) Discovered</strong>
@@ -735,7 +735,7 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
                     </BusyButton>
                   </div>
                 </div>
-                <div role="region" tabIndex={0} aria-label="City Code import preview" style={{ maxHeight: 260, overflowY: 'auto', overflowX: 'auto', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6 }}>
+                <div role="region" tabIndex={0} aria-label="City Code import preview" style={{ maxHeight: 260, overflowY: 'auto', overflowX: 'auto', background: 'var(--cd-white)', border: '1px solid var(--cd-slate-200)', borderRadius: 6 }}>
                   <table aria-label="City Code import preview">
                     <thead>
                       <tr><th scope="col" style={{ width: 32 }}><span className="sr-only">Select</span></th><th scope="col">Ch.</th><th scope="col">Sec.</th><th scope="col">Title / Link Label</th><th scope="col">Filename</th></tr>
@@ -809,7 +809,7 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
 
         {/* INTERACTIVE EDITABLE PREVIEW PANEL */}
         {importPreview && (
-          <div style={{ border: '1px solid #cbd5e1', borderRadius: 8, padding: '.85rem', background: '#f8fafc', marginTop: '.75rem' }}>
+          <div style={{ border: '1px solid var(--cd-slate-300)', borderRadius: 8, padding: '.85rem', background: 'var(--cd-slate-50)', marginTop: '.75rem' }}>
             <div className="between" style={{ marginBottom: '.5rem', flexWrap: 'wrap', gap: '.5rem' }}>
               <strong>
                 Interactive Tree Preview: {importPreview.files_processed} PDF(s), {importPreview.total_nodes || importPreview.total_sections} node(s)
@@ -825,7 +825,7 @@ export default function CodificationImportStudio({ me, chapters, onRefresh }) {
             <ImportProblems failed={importPreview.failed} warnings={importPreview.warnings} />
             <div style={{ display: 'grid', gap: '.65rem', maxHeight: 400, overflowY: 'auto' }}>
               {importPreview.chapters.map((ch, cIdx) => (
-                <div key={cIdx} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.65rem .8rem' }}>
+                <div key={cIdx} style={{ background: 'var(--cd-white)', border: '1px solid var(--cd-slate-200)', borderRadius: 6, padding: '.65rem .8rem' }}>
                   <div style={{ fontWeight: 700, marginBottom: '.4rem' }}>
                     <span className="badge active" style={{ marginRight: 6 }}>{ch.code_prefix}</span>
                     {ch.title}

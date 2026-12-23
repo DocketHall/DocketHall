@@ -106,7 +106,7 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
           </div>
         </div>
 
-        <div style={{ marginBottom: '.65rem', padding: '.6rem', border: '1px solid #e2e8f0', borderRadius: 6, background: '#f8fafc' }}>
+        <div style={{ marginBottom: '.65rem', padding: '.6rem', border: '1px solid var(--cd-slate-200)', borderRadius: 6, background: 'var(--cd-slate-50)' }}>
           <div className="between" style={{ marginBottom: '.4rem', flexWrap: 'wrap', gap: '.4rem' }}>
             <strong style={{ fontSize: '.86rem' }}>Roll-Call Votes</strong>
             <div style={{ display: 'flex', gap: '.35rem' }}>
@@ -132,10 +132,10 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
                   <span style={{ fontSize: '.88rem', fontWeight: 500 }}>{rc.member}</span>
                   <div style={{ display: 'flex', gap: '.25rem' }}>
                     {[
-                      ['aye', 'Aye', '#15803d'],
-                      ['nay', 'Nay', '#b91c1c'],
-                      ['abstain', 'Abstain', '#b45309'],
-                      ['absent', 'Absent', '#475569'],
+                      ['aye', 'Aye', 'var(--cd-green-700)'],
+                      ['nay', 'Nay', 'var(--cd-red-700)'],
+                      ['abstain', 'Abstain', 'var(--cd-amber-700)'],
+                      ['absent', 'Absent', 'var(--cd-slate-600)'],
                     ].map(([vk, lbl, clr]) => {
                       const active = rc.vote === vk;
                       return (
@@ -147,9 +147,9 @@ function ItemMinutesCard({ agendaId, item, rosterMembers, onSaved }) {
                           aria-label={`${lbl}: ${rc.member}, item ${item.position}`}
                           onClick={() => setValues(voteChange(values, rollCall, rc.member, vk, { fillOutcome: true }))}
                           style={{
-                            background: active ? clr : '#fff',
-                            color: active ? '#fff' : '#334155',
-                            borderColor: active ? clr : '#64748b',
+                            background: active ? clr : 'var(--cd-white)',
+                            color: active ? 'var(--cd-white)' : 'var(--cd-slate-700)',
+                            borderColor: active ? clr : 'var(--cd-slate-500)',
                           }}
                         >
                           {lbl}
@@ -603,7 +603,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
         return (
           <React.Fragment key={item.id}>
             {showSec && (
-              <div style={{ fontSize: '.82rem', fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', color: '#1e3a8a', margin: '1rem 0 .4rem', paddingLeft: '.25rem', borderLeft: '3px solid #1d4ed8' }}>
+              <div style={{ fontSize: '.82rem', fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', color: 'var(--cd-blue-900)', margin: '1rem 0 .4rem', paddingLeft: '.25rem', borderLeft: '3px solid var(--cd-blue-700)' }}>
                 {sec}
               </div>
             )}

@@ -61,7 +61,7 @@ export function HighlightText({ text, query }) {
     <>
       {parts.map((part, idx) =>
         part.toLowerCase() === ql ? (
-          <mark key={idx} style={{ background: '#fef08a', padding: '0 2px', borderRadius: 2 }}>
+          <mark key={idx} style={{ background: 'var(--cd-yellow-200)', padding: '0 2px', borderRadius: 2 }}>
             {part}
           </mark>
         ) : (
@@ -349,7 +349,7 @@ function LinkedCodeBody({ text, sectionMap, currentSectionId, onSelectSection, q
               key={`img-${idx}`}
               src={m[2].trim()}
               alt={m[1].trim()}
-              style={{ maxWidth: '100%', maxHeight: '480px', borderRadius: 6, border: '1px solid #cbd5e1', display: 'block', margin: '0.5rem 0' }}
+              style={{ maxWidth: '100%', maxHeight: '480px', borderRadius: 6, border: '1px solid var(--cd-slate-300)', display: 'block', margin: '0.5rem 0' }}
             />
           );
         }
@@ -449,10 +449,10 @@ export function StructuredCodeBody({
               <img
                 src={blk.url}
                 alt={blk.alt || ''}
-                style={{ maxWidth: '100%', maxHeight: '520px', borderRadius: 6, border: '1px solid #cbd5e1' }}
+                style={{ maxWidth: '100%', maxHeight: '520px', borderRadius: 6, border: '1px solid var(--cd-slate-300)' }}
               />
               {blk.caption && (
-                <figcaption style={{ fontSize: '.84rem', color: '#475569', fontStyle: 'italic', marginTop: '.35rem' }}>
+                <figcaption style={{ fontSize: '.84rem', color: 'var(--cd-slate-600)', fontStyle: 'italic', marginTop: '.35rem' }}>
                   {blk.caption}
                 </figcaption>
               )}
@@ -475,21 +475,21 @@ export function StructuredCodeBody({
                   width: '100%',
                   borderCollapse: 'collapse',
                   fontSize: '0.88rem',
-                  border: '1px solid #cbd5e1',
-                  background: '#ffffff',
+                  border: '1px solid var(--cd-slate-300)',
+                  background: 'var(--cd-white)',
                 }}
               >
                 <thead>
-                  <tr style={{ background: 'var(--cd-tint, #f1f5f9)' }}>
+                  <tr style={{ background: 'var(--cd-tint)' }}>
                     {blk.headers.map((h, hIdx) => (
                       <th scope="col"
                         key={hIdx}
                         style={{
                           textAlign: 'left',
                           padding: '0.55rem 0.7rem',
-                          border: '1px solid #cbd5e1',
+                          border: '1px solid var(--cd-slate-300)',
                           fontWeight: 700,
-                          color: '#0f172a',
+                          color: 'var(--cd-slate-900)',
                           verticalAlign: 'bottom',
                         }}
                       >
@@ -502,16 +502,16 @@ export function StructuredCodeBody({
                   {blk.rows.map((row, rIdx) => (
                     <tr
                       key={rIdx}
-                      style={{ background: rIdx % 2 === 1 ? '#f8fafc' : '#ffffff' }}
+                      style={{ background: rIdx % 2 === 1 ? 'var(--cd-slate-50)' : 'var(--cd-white)' }}
                     >
                       {row.map((cell, cIdx) => (
                         <td
                           key={cIdx}
                           style={{
                             padding: '0.5rem 0.7rem',
-                            border: '1px solid #cbd5e1',
+                            border: '1px solid var(--cd-slate-300)',
                             verticalAlign: 'top',
-                            color: '#1e293b',
+                            color: 'var(--cd-slate-800)',
                           }}
                         >
                           <LinkedCodeBody

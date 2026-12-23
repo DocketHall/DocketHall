@@ -32,7 +32,7 @@ export default function ChapterView({
 }) {
   return (
     <div>
-      <div className="between" style={{ alignItems: 'flex-start', borderBottom: '2px solid #cbd5e1', paddingBottom: '.75rem', marginBottom: '1rem' }}>
+      <div className="between" style={{ alignItems: 'flex-start', borderBottom: '2px solid var(--cd-slate-300)', paddingBottom: '.75rem', marginBottom: '1rem' }}>
         <div>
           <div className="muted" style={{ fontSize: '.85rem', textTransform: 'uppercase', letterSpacing: '.04em' }}>
             Chapter {activeChapter.code_prefix}

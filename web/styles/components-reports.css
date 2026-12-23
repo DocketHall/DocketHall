@@ -1,0 +1,69 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+/* Report dashboards: headline figures, small charts, ledgers and their filters. */
+
+.figure-grid, .chart-grid, .summary-grid { display: grid; gap: 1rem; }
+.figure-grid { grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.chart-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); margin-bottom: 1rem; }
+.summary-grid { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+/* The grid spaces these cards. */
+.figure-grid > .card, .chart-grid > .card, .summary-grid > .card { margin: 0; }
+
+.figure-label.muted { font-size: .8rem; }
+.figure-value { font-size: 1.6rem; font-weight: 700; }
+.figure-detail.muted { font-size: .78rem; }
+.in-good-standing { color: var(--cd-green-700); }
+.needs-attention { color: var(--cd-amber-700); }
+.past-due { color: var(--cd-red-700); }
+
+.summary-grid .card h2 { font-size: 1.17em; }
+.summary-grid .card .btn { margin-top: .5rem; }
+.tally-list { font-size: .9rem; line-height: 1.7; }
+
+.volume-bars { display: flex; flex-direction: column; gap: .45rem; }
+.volume-row { display: flex; align-items: center; gap: .6rem; font-size: .85rem; }
+.volume-period { width: 70px; font-variant-numeric: tabular-nums; }
+.volume-track { flex: 1; height: 18px; overflow: hidden; background: var(--cd-slate-100); border-radius: 4px; }
+/* The width is the row's share of the busiest period, set where it is drawn. */
+.volume-fill { height: 100%; background: var(--cd-blue-600); }
+.volume-count { width: 28px; text-align: right; }
+
+.between.report-heading { gap: .5rem; }
+.report-heading p { margin: .2rem 0 0; }
+
+.report-card { margin-top: 1rem; }
+.report-card .card-heading { margin-bottom: .65rem; }
+.report-card .card-heading h2 { font-size: 1.08rem; }
+.report-card .card-heading p { margin: .2rem 0 0; font-size: .84rem; }
+.report-period { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.report-period select { width: auto; margin: 0; }
+.report-settings-fields {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem; margin-bottom: .75rem;
+}
+.report-settings-fields label { display: flex; flex-direction: column; gap: .25rem; font-size: .84rem; }
+.report-settings-columns { display: flex; flex-wrap: wrap; gap: .9rem; margin-bottom: .75rem; font-size: .84rem; }
+.report-settings-columns label { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; }
+.report-filters { margin-bottom: .75rem; }
+.report-filters .field { min-width: 140px; }
+.report-filters .field.field-roomy { min-width: 160px; }
+table.ledger-table { font-size: .84rem; }
+th.number-column, td.number-column { text-align: right; }
+th.mark-column, td.mark-column { text-align: center; }
+.count-column { font-weight: 600; }
+.totals-row { font-weight: 700; background: var(--cd-slate-50); }
+.grand-total-row { font-weight: 700; background: var(--cd-indigo-50); }
+.truncated-note.muted { margin-top: .4rem; font-size: .82rem; }

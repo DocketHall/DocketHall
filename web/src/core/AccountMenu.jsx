@@ -127,8 +127,8 @@ export default function AccountMenu({
 
       {open && (
         <div id={panelId} role="dialog" aria-label="Account menu" className="account-menu-popover">
-          <div style={{ padding: '.35rem .5rem .65rem', borderBottom: '1px solid #e2e8f0', marginBottom: '.45rem' }}>
-            <div style={{ fontWeight: 700, fontSize: '.92rem', color: '#0f172a' }}>{displayName}</div>
+          <div style={{ padding: '.35rem .5rem .65rem', borderBottom: '1px solid var(--cd-slate-200)', marginBottom: '.45rem' }}>
+            <div style={{ fontWeight: 700, fontSize: '.92rem', color: 'var(--cd-slate-900)' }}>{displayName}</div>
             {roleLabel && <div className="muted" style={{ fontSize: '.78rem' }}>{roleLabel}</div>}
           </div>
 

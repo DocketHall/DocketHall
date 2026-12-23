@@ -258,7 +258,7 @@ export default function HelpDocsPage({ me }) {
             <p className="muted" style={{ margin: 0 }}>No matching guides.</p>
           ) : grouped.map(([cat, list]) => (
             <div key={cat} style={{ marginBottom: '.85rem' }}>
-              <div style={{ fontSize: '.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: '#616e7c', marginBottom: '.35rem' }}>
+              <div style={{ fontSize: '.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.05em', color: 'var(--cd-ink-muted)', marginBottom: '.35rem' }}>
                 {cat}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '.25rem' }}>
@@ -277,7 +277,7 @@ export default function HelpDocsPage({ me }) {
                         padding: '.45rem .6rem',
                         cursor: 'pointer',
                         background: active ? 'var(--cd-tint)' : 'transparent',
-                        color: active ? '#1e293b' : '#1f2933',
+                        color: active ? 'var(--cd-slate-800)' : 'var(--cd-ink)',
                         fontWeight: active ? 600 : 400,
                         fontSize: '.9rem',
                       }}
@@ -380,10 +380,10 @@ export default function HelpDocsPage({ me }) {
                 <div>
                   <h2 ref={headingRef} style={{ margin: '0 0 .35rem', fontSize: '1.2rem' }}>{selectedDoc.title}</h2>
                   <div className="actions">
-                    <span className="badge" style={{ background: 'var(--cd-tint)', color: '#1e293b' }}>
+                    <span className="badge" style={{ background: 'var(--cd-tint)', color: 'var(--cd-slate-800)' }}>
                       {selectedDoc.category}
                     </span>
-                    <span className="badge" style={{ background: '#f1f5f9', color: '#334155' }}>
+                    <span className="badge" style={{ background: 'var(--cd-slate-100)', color: 'var(--cd-slate-700)' }}>
                       {AUDIENCE_LABELS[selectedDoc.audience] || selectedDoc.audience}
                     </span>
                     {!selectedDoc.is_published && <span className="badge draft">Draft</span>}

@@ -25,6 +25,7 @@ import { api, todayIso, formatDateOnly } from '../../core/api.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import { useEditAddress } from '../../core/useEditAddress.js';
 import { changedRecordFields } from '../../core/recordForm.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
@@ -180,6 +181,17 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
     window.addEventListener('dockethall:ai-action', onAiAction);
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [load]);
+
+  const openProgram = (p) => {
+    setEditId(p.id);
+    setOriginal(p);
+    setTab('add');
+    setForm(Object.fromEntries(Object.keys(EMPTY_FORM).map((k) => [k, p[k] ?? EMPTY_FORM[k]])));
+  };
+  useEditAddress('program', {
+    rows: items, editingId: editId, open: openProgram, replace: true,
+    close: () => { setEditId(null); setForm({ ...EMPTY_FORM }); },
+  });
 
   const save = async (e) => {
     e.preventDefault();
@@ -450,12 +462,7 @@ export default function ComplianceProgramsPage({ initialTab = '' }) {
                         type="button"
                         className="btn sm"
                         aria-label={`Edit compliance program for ${p.property_address}`}
-                        onClick={() => {
-                          setEditId(p.id);
-                          setOriginal(p);
-                          setTab('add');
-                          setForm(Object.fromEntries(Object.keys(EMPTY_FORM).map((k) => [k, p[k] ?? EMPTY_FORM[k]])));
-                        }}
+                        onClick={() => openProgram(p)}
                       >
                         Edit
                       </button>

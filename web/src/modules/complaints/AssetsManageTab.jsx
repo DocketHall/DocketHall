@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useEditAddress } from '../../core/useEditAddress.js';
 import { useFeature } from '../../core/features.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
@@ -141,6 +142,11 @@ export default function AssetsManageTab() {
     setForm(assetToForm(a));
   }
 
+  useEditAddress('asset', {
+    rows: assets, editingId, open: startEdit,
+    close: () => { setEditingId(null); setForm(EMPTY_ASSET); setSaveErr(null); },
+  });
+
   async function deleteAsset(a) {
     const restore = holdFocus();
     if (!(await confirmAction(`Delete asset ${a.asset_tag} (${a.name})?`))) return;
@@ -202,17 +208,17 @@ export default function AssetsManageTab() {
           </div>
           <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
             <div className="muted" style={{ fontSize: 12 }}>Operational</div>
-            <div style={{ fontSize: '1.3rem', fontWeight: 700, color: '#166534' }}>{summary.operational}</div>
+            <div style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--cd-green-800)' }}>{summary.operational}</div>
           </div>
           <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
             <div className="muted" style={{ fontSize: 12 }}>Needs Attention</div>
-            <div style={{ fontSize: '1.3rem', fontWeight: 700, color: summary.needs_attention ? '#b45309' : 'inherit' }}>
+            <div style={{ fontSize: '1.3rem', fontWeight: 700, color: summary.needs_attention ? 'var(--cd-amber-700)' : 'inherit' }}>
               {summary.needs_attention}
             </div>
           </div>
           <div className="card" style={{ margin: 0, padding: '.75rem 1rem' }}>
             <div className="muted" style={{ fontSize: 12 }}>PM Due / Overdue</div>
-            <div style={{ fontSize: '1.3rem', fontWeight: 700, color: summary.pm_due ? '#991b1b' : 'inherit' }}>
+            <div style={{ fontSize: '1.3rem', fontWeight: 700, color: summary.pm_due ? 'var(--cd-red-800)' : 'inherit' }}>
               {summary.pm_due}
             </div>
           </div>
@@ -367,7 +373,7 @@ export default function AssetsManageTab() {
                         <div>
                           Every {a.maintenance_interval_days}d
                           {a.next_maintenance_due && (
-                            <div style={{ color: a.is_pm_due ? '#991b1b' : 'inherit', fontWeight: a.is_pm_due ? 700 : 400 }}>
+                            <div style={{ color: a.is_pm_due ? 'var(--cd-red-800)' : 'inherit', fontWeight: a.is_pm_due ? 700 : 400 }}>
                               Due: {a.next_maintenance_due}{a.is_pm_due ? ' (OVERDUE)' : ''}
                             </div>
                           )}

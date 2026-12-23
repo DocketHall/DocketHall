@@ -297,8 +297,8 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                 <div
                   style={{
                     width: '100%', height: 170, borderRadius: 6,
-                    background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    color: '#475569', fontSize: '.9rem',
+                    background: 'var(--cd-slate-100)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    color: 'var(--cd-slate-600)', fontSize: '.9rem',
                   }}
                 >
                   No Cover Photo
@@ -340,7 +340,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
                 Close (Esc)
               </button>
             </div>
-            <div style={{ textAlign: 'center', background: '#0f172a', borderRadius: 8, padding: '.5rem', marginBottom: '.65rem' }}>
+            <div style={{ textAlign: 'center', background: 'var(--cd-slate-900)', borderRadius: 8, padding: '.5rem', marginBottom: '.65rem' }}>
               <img
                 src={activePhoto.image_url}
                 alt={activePhoto.alt_text}

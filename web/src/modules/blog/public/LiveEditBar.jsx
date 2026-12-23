@@ -22,8 +22,8 @@ export default function LiveEditBar({ liveEdit, setLiveEdit, onNewPost }) {
     <div
       className="card"
       style={{
-        background: liveEdit ? '#fff7ed' : '#f8fafc',
-        borderColor: liveEdit ? '#fb923c' : '#cbd5e1',
+        background: liveEdit ? 'var(--cd-orange-50)' : 'var(--cd-slate-50)',
+        borderColor: liveEdit ? 'var(--cd-orange-400)' : 'var(--cd-slate-300)',
         padding: '.75rem 1rem',
         marginBottom: 0,
       }}

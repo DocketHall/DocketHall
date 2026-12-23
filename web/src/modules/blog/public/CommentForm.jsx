@@ -37,8 +37,8 @@ export default function CommentForm({
     <form
       onSubmit={handleCommentSubmit}
       style={{
-        background: '#f8fafc',
-        border: '1px solid #cbd5e1',
+        background: 'var(--cd-slate-50)',
+        border: '1px solid var(--cd-slate-300)',
         borderRadius: 8,
         padding: '.9rem 1rem',
       }}

@@ -23,8 +23,8 @@ export default function SubscribeForm({ handleSubscribe, subEmail, setSubEmail, 
     <form
       onSubmit={handleSubscribe}
       style={{
-        background: '#f8fafc',
-        border: '1px solid #cbd5e1',
+        background: 'var(--cd-slate-50)',
+        border: '1px solid var(--cd-slate-300)',
         borderRadius: 8,
         padding: '.75rem .9rem',
         marginBottom: '.75rem',

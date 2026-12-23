@@ -268,10 +268,10 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
         >
           <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Request a City Service (311)</h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '.6rem' }}>
-            <div style={{ padding: '.55rem .75rem', borderRadius: 10, background: '#f8fafc', border: '1px solid #cbd5e1', fontSize: '.82rem' }}>
+            <div style={{ padding: '.55rem .75rem', borderRadius: 10, background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-300)', fontSize: '.82rem' }}>
               <strong>City Service (311):</strong> Potholes, streetlights, park or trail maintenance, and city infrastructure.
             </div>
-            <div style={{ padding: '.55rem .75rem', borderRadius: 10, background: '#f8fafc', border: '1px solid #cbd5e1', fontSize: '.82rem' }}>
+            <div style={{ padding: '.55rem .75rem', borderRadius: 10, background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-300)', fontSize: '.82rem' }}>
               <strong>Code Complaint:</strong> Zoning, property maintenance, nuisance, noise, or ordinance violations.
             </div>
           </div>
@@ -344,11 +344,11 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
           </div>
           <div className="actions"><BusyButton type="submit" className="btn primary" busy={woSubmitting}>{woSubmitting ? 'Submitting…' : 'Submit 311 Request'}</BusyButton></div>
           {woDone && (
-            <div role="status" style={{ padding: '.6rem .8rem', background: '#dcfce7', borderRadius: 6, fontSize: '.9rem' }}>
+            <div role="status" style={{ padding: '.6rem .8rem', background: 'var(--cd-green-100)', borderRadius: 6, fontSize: '.9rem' }}>
               Submitted Work Order <strong>{woDone.work_order_number}</strong> ({woDone.category}).
             </div>
           )}
-          <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '.65rem', display: 'flex', gap: '.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <div style={{ borderTop: '1px solid var(--cd-slate-200)', paddingTop: '.65rem', display: 'flex', gap: '.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
             <div className="field" style={{ margin: 0, flex: '1 1 200px', minWidth: 0, maxWidth: '100%' }}>
               <label htmlFor="pub-311-track">Track 311 Work Order #</label>
               <input id="pub-311-track" placeholder="e.g. WO-2026-0001" value={woLookupNum} onChange={(e) => setWoLookupNum(e.target.value)} />
@@ -397,7 +397,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               </span>
             )}
           </div>
-          <fieldset style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: 12, margin: 0, display: 'grid', gap: 8 }}>
+          <fieldset style={{ background: 'var(--cd-blue-50)', border: '1px solid var(--cd-blue-200)', borderRadius: 8, padding: 12, margin: 0, display: 'grid', gap: 8 }}>
             <legend style={{ fontWeight: 700, padding: '0 .25rem' }}>Complainant Privacy &amp; Contact (Confidential — Never in Public Log)</legend>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
               <input type="checkbox" style={{ width: 'auto', flexShrink: 0 }} checked={isAnonymous} onChange={(e) => setIsAnonymous(e.target.checked)} />
@@ -524,7 +524,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                 setTrackErr(err.message || 'Complaint not found');
               }
             }}
-            style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: '.85rem', paddingBottom: '.75rem', borderBottom: '1px solid #e5e7eb' }}
+            style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: '.85rem', paddingBottom: '.75rem', borderBottom: '1px solid var(--cd-gray-200)' }}
           >
             <label htmlFor="pub-track-num" style={{ fontSize: '.9rem', fontWeight: 700, margin: 0 }}>Track complaint by number</label>
             <input id="pub-track-num" name="trackNum" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. CMP-2026-0001" style={{ maxWidth: 200 }} />
@@ -554,10 +554,10 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                       <article
                         key={c.id}
                         style={{
-                          border: isSel ? '2px solid var(--cd-primary, #1e40af)' : '1px solid var(--cd-border, #e2e8f0)',
+                          border: isSel ? '2px solid var(--cd-primary)' : '1px solid var(--cd-border)',
                           borderRadius: 12,
                           padding: '.95rem 1.05rem',
-                          background: isSel ? '#eff6ff' : '#fff',
+                          background: isSel ? 'var(--cd-blue-50)' : 'var(--cd-white)',
                           display: 'flex',
                           flexDirection: 'column',
                           justifyContent: 'space-between',
@@ -590,7 +590,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                             {c.ordinance_section && <span>· {c.ordinance_section}</span>}
                           </div>
                         </div>
-                        <div style={{ fontSize: '.85rem', paddingTop: '.45rem', borderTop: '1px solid #f1f5f9', overflowWrap: 'anywhere' }}>
+                        <div style={{ fontSize: '.85rem', paddingTop: '.45rem', borderTop: '1px solid var(--cd-slate-100)', overflowWrap: 'anywhere' }}>
                           {c.final_resolution
                             ? `${c.final_resolution.slice(0, 90)}${c.final_resolution.length > 90 ? '…' : ''}`
                             : <span className="muted">Pending resolution</span>}
@@ -612,7 +612,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
               )}
             </div>
             {selected && (
-              <div style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 12, display: 'grid', gap: 8 }}>
+              <div style={{ border: '1px solid var(--cd-gray-200)', borderRadius: 8, padding: 12, display: 'grid', gap: 8 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <h2 ref={detailHeadingRef} tabIndex={-1} style={{ margin: 0, fontSize: '1.1rem' }}>{selected.complaint_number}</h2>
                   <button type="button" className="btn sm" onClick={() => { setSelected(null); onItemChange?.(''); }}>Close</button>
@@ -622,12 +622,12 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                 <div><strong>Ordinance:</strong> {selected.ordinance_section || '—'}</div>
                 <div><strong>Conduct:</strong> {selected.conduct_description}</div>
                 {selected.investigation_report && (
-                  <div style={{ background: '#f8fafc', padding: 8, borderRadius: 6 }}>
+                  <div style={{ background: 'var(--cd-slate-50)', padding: 8, borderRadius: 6 }}>
                     <strong>Investigation Report:</strong> {selected.investigation_report}
                   </div>
                 )}
                 {selected.final_resolution && (
-                  <div style={{ background: '#f0fdf4', padding: 8, borderRadius: 6 }}>
+                  <div style={{ background: 'var(--cd-green-50)', padding: 8, borderRadius: 6 }}>
                     <strong>Final Resolution:</strong> {selected.final_resolution}
                   </div>
                 )}
@@ -636,7 +636,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
                     <strong>Updates:</strong>
                     <div style={{ display: 'grid', gap: 6, marginTop: 4 }}>
                       {selected.messages.map((m) => (
-                        <div key={m.id} style={{ background: '#f8fafc', padding: 8, borderRadius: 6, fontSize: 13 }}>
+                        <div key={m.id} style={{ background: 'var(--cd-slate-50)', padding: 8, borderRadius: 6, fontSize: 13 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
                             <strong>{m.sender_username || 'City Staff'}</strong>
                             <span className="muted" style={{ fontSize: 11 }}>{formatDate(m.created_at)}</span>

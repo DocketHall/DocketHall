@@ -125,7 +125,7 @@ export function BlogCategoriesTab({
                       <img
                         src={`${editingCatObj.image_url}?v=${editingCatObj.updated_at || ''}`}
                         alt={editingCatObj.name}
-                        style={{ height: 52, width: 96, objectFit: 'cover', borderRadius: 4, border: '1px solid #cbd5e1' }}
+                        style={{ height: 52, width: 96, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--cd-slate-300)' }}
                       />
                       <button
                         type="button"

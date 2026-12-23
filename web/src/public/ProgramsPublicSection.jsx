@@ -207,9 +207,9 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
             marginBottom: '.75rem',
             padding: '.65rem .85rem',
             borderRadius: '8px',
-            border: `1px solid ${regMsg.isError ? '#dc2626' : '#16a34a'}`,
-            background: regMsg.isError ? '#fef2f2' : '#f0fdf4',
-            color: regMsg.isError ? '#991b1b' : '#166534',
+            border: `1px solid ${regMsg.isError ? 'var(--cd-red-600)' : 'var(--cd-green-600)'}`,
+            background: regMsg.isError ? 'var(--cd-red-50)' : 'var(--cd-green-50)',
+            color: regMsg.isError ? 'var(--cd-red-800)' : 'var(--cd-green-800)',
             fontSize: '.9rem',
           }}
         >
@@ -244,7 +244,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
             <div
               key={p.id}
               style={{
-                border: '1px solid var(--border, #e2e8f0)',
+                border: '1px solid var(--cd-slate-200)',
                 borderRadius: '8px',
                 padding: '.8rem',
                 display: 'flex',
@@ -269,7 +269,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
                 )}
                 {!single && p.description && <p style={{ fontSize: '.85rem', margin: '.4rem 0 0' }}>{p.description}</p>}
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '.4rem', borderTop: '1px solid #f1f5f9' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '.4rem', borderTop: '1px solid var(--cd-slate-100)' }}>
                 <div style={{ fontSize: '.82rem' }}>
                   <strong>{p.fee_amount}</strong> · <span className="muted">{spotsText}</span>
                 </div>
@@ -301,9 +301,9 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
           style={{
             marginTop: '1rem',
             padding: '.9rem',
-            border: '1px solid #cbd5e1',
+            border: '1px solid var(--cd-slate-300)',
             borderRadius: '8px',
-            background: '#f8fafc',
+            background: 'var(--cd-slate-50)',
             display: 'grid',
             gap: '.6rem',
             maxWidth: 680,
@@ -357,7 +357,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         </form>
       )}
 
-      <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0', maxWidth: 680 }}>
+      <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid var(--cd-slate-200)', maxWidth: 680 }}>
         <h3 style={{ fontSize: '.92rem', margin: '0 0 .4rem' }}>Check Program Registration Status</h3>
         <form
           className="row"
@@ -394,7 +394,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         </form>
         {lookupErr && <div className="error-msg" role="alert" style={{ marginTop: '.4rem' }}>{lookupErr}</div>}
         {lookupRes && (
-          <div role="status" aria-live="polite" style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid #cbd5e1', borderRadius: 6, background: '#f8fafc', fontSize: '.88rem' }}>
+          <div role="status" aria-live="polite" style={{ marginTop: '.5rem', padding: '.6rem', border: '1px solid var(--cd-slate-300)', borderRadius: 6, background: 'var(--cd-slate-50)', fontSize: '.88rem' }}>
             <strong>{lookupRes.registration_number}</strong> — {lookupRes.program_title}{' '}
             <StatusBadge status={lookupRes.status} />{' '}
             <span className="badge">{lookupRes.payment_status} ({lookupRes.fee_amount || '$0'})</span>

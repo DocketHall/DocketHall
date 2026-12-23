@@ -181,8 +181,8 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         <p className="muted" style={{ marginTop: 0, fontSize: '.9rem' }}>{reason}</p>
       )}
       {demoMode && mode === 'login' && (
-        <div style={{ marginBottom: '.9rem', paddingBottom: '.85rem', borderBottom: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: '.82rem', fontWeight: 700, color: '#334155', marginBottom: '.45rem' }}>
+        <div style={{ marginBottom: '.9rem', paddingBottom: '.85rem', borderBottom: '1px solid var(--cd-slate-200)' }}>
+          <div style={{ fontSize: '.82rem', fontWeight: 700, color: 'var(--cd-slate-700)', marginBottom: '.45rem' }}>
             One-Click Demo Sign In
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.4rem' }}>
@@ -233,7 +233,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         </div>
       )}
       {o365Enabled && mode === 'login' && (
-        <div style={{ marginBottom: '.85rem', paddingBottom: '.75rem', borderBottom: '1px solid #e2e8f0' }}>
+        <div style={{ marginBottom: '.85rem', paddingBottom: '.75rem', borderBottom: '1px solid var(--cd-slate-200)' }}>
           <a
             href={`/api/auth/o365/login?next=${encodeURIComponent(safeNext)}`}
             style={{
@@ -244,9 +244,9 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
               width: '100%',
               height: '41px',
               padding: '0 12px',
-              background: '#ffffff',
-              color: '#5e5e5e',
-              border: '1px solid #8c8c8c',
+              background: 'var(--cd-white)',
+              color: 'var(--cd-ink-gray)',
+              border: '1px solid var(--cd-paper-muted)',
               borderRadius: '4px',
               fontSize: '15px',
               fontWeight: 600,
@@ -392,7 +392,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           </BusyButton>
         </div>
       </form>
-      <div style={{ marginTop: '.75rem', fontSize: '.82rem', color: '#475569' }}>
+      <div style={{ marginTop: '.75rem', fontSize: '.82rem', color: 'var(--cd-slate-600)' }}>
         Fields marked with * are required.
       </div>
       <div style={{ marginTop: '.6rem', textAlign: 'center', fontSize: '.88rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '.35rem' }}>

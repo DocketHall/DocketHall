@@ -24,6 +24,7 @@ import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, formatDateOnly } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import { useEditAddress } from '../../core/useEditAddress.js';
 import { changedRecordFields } from '../../core/recordForm.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
@@ -111,6 +112,33 @@ export default function ContractorsManagePage({ initialTab = '' }) {
     window.addEventListener('dockethall:ai-action', onAiAction);
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [load]);
+
+  const openContractor = (c) => {
+    setEditId(c.id);
+    setOriginal(c);
+    setTab('add');
+    setForm({
+      license_number: c.license_number || '',
+      business_name: c.business_name || '',
+      license_type: c.license_type || 'General Contractor',
+      contact_name: c.contact_name || '',
+      email: c.email || '',
+      phone: c.phone || '',
+      address: c.address || '',
+      license_expires_at: c.license_expires_at || '',
+      insurance_carrier: c.insurance_carrier || '',
+      insurance_policy_no: c.insurance_policy_no || '',
+      insurance_expires_at: c.insurance_expires_at || '',
+      bond_amount: c.bond_amount || '',
+      bond_expires_at: c.bond_expires_at || '',
+      status: c.status || 'active',
+      notes: c.notes || '',
+    });
+  };
+  useEditAddress('contractor', {
+    rows: items, editingId: editId, open: openContractor, replace: true,
+    close: () => { setEditId(null); setForm({ ...EMPTY_FORM }); },
+  });
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -391,7 +419,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
           </div>
         </form>
         {editingContractor && (
-          <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid #e2e8f0' }}>
+          <div style={{ marginTop: '1rem', paddingTop: '.85rem', borderTop: '1px solid var(--cd-slate-200)' }}>
             <h3 style={{ margin: '0 0 .45rem', fontSize: '.95rem' }}>Attached Documents &amp; Certificates</h3>
             {!(editingContractor.documents || []).length && (
               <p className="muted" style={{ margin: '0 0 .4rem', fontSize: '.84rem' }}>No documents uploaded yet.</p>
@@ -469,7 +497,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                     ) : (
                       <div>
                         <span className="badge disabled">Blocked</span>
-                        <div style={{ fontSize: '.78rem', color: '#b91c1c', marginTop: 3 }}>
+                        <div style={{ fontSize: '.78rem', color: 'var(--cd-red-700)', marginTop: 3 }}>
                           {c.compliance_issues.join('; ')}
                         </div>
                       </div>
@@ -505,28 +533,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                         type="button"
                         className="btn sm"
                         aria-label={`Edit contractor ${c.business_name || c.license_number}`}
-                        onClick={() => {
-                          setEditId(c.id);
-                          setOriginal(c);
-                          setTab('add');
-                          setForm({
-                            license_number: c.license_number || '',
-                            business_name: c.business_name || '',
-                            license_type: c.license_type || 'General Contractor',
-                            contact_name: c.contact_name || '',
-                            email: c.email || '',
-                            phone: c.phone || '',
-                            address: c.address || '',
-                            license_expires_at: c.license_expires_at || '',
-                            insurance_carrier: c.insurance_carrier || '',
-                            insurance_policy_no: c.insurance_policy_no || '',
-                            insurance_expires_at: c.insurance_expires_at || '',
-                            bond_amount: c.bond_amount || '',
-                            bond_expires_at: c.bond_expires_at || '',
-                            status: c.status || 'active',
-                            notes: c.notes || '',
-                          });
-                        }}
+                        onClick={() => openContractor(c)}
                       >
                         Edit
                       </button>
@@ -547,7 +554,7 @@ export default function ContractorsManagePage({ initialTab = '' }) {
                 </tr>
                 {openPermitsId === c.id && (
                   <tr>
-                    <td colSpan={5} style={{ background: '#f8fafc', padding: '.6rem .85rem' }}>
+                    <td colSpan={5} style={{ background: 'var(--cd-slate-50)', padding: '.6rem .85rem' }}>
                       <strong style={{ fontSize: '.84rem', display: 'block', marginBottom: '.35rem' }}>
                         Linked Permits for {c.business_name}
                       </strong>

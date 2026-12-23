@@ -25,8 +25,8 @@ function EmailSummary({ emailCfg }) {
   return (
     <div
       style={{
-        background: '#f8fafc',
-        border: '1px solid #e2e8f0',
+        background: 'var(--cd-slate-50)',
+        border: '1px solid var(--cd-slate-200)',
         borderRadius: 6,
         padding: '.75rem',
         marginBottom: '1rem',

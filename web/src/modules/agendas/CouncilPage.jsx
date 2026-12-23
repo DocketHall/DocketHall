@@ -354,7 +354,7 @@ export default function CouncilPage({ onNavigate }) {
               return (
                 <tr
                   key={s.id}
-                  style={dragRowId === s.id ? { background: '#eff6ff' } : undefined}
+                  style={dragRowId === s.id ? { background: 'var(--cd-blue-50)' } : undefined}
                   onDragOver={(e) => {
                     if (s.status !== 'declined' && Array.from(e.dataTransfer?.types || []).includes('Files')) {
                       e.preventDefault();

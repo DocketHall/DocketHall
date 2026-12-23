@@ -26,7 +26,7 @@ export default function SurveyForm({ survey }) {
   } = survey;
   return (
     <form
-      style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '.75rem', marginBottom: '.85rem' }}
+      style={{ background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-200)', borderRadius: 6, padding: '.75rem', marginBottom: '.85rem' }}
       onSubmit={uploadSurvey}
     >
       <FormError error={surveyError} />

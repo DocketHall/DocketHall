@@ -78,9 +78,9 @@ export default function LocationFields({ form, isReq, isAnnualLicense, surveyNot
         <div
           role="status"
           style={{
-            background: '#eff6ff',
-            border: '1px solid #93c5fd',
-            color: '#1e3a8a',
+            background: 'var(--cd-blue-50)',
+            border: '1px solid var(--cd-blue-300)',
+            color: 'var(--cd-blue-900)',
             borderRadius: 6,
             padding: '.55rem .75rem',
             fontSize: '.86rem',

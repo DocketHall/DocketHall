@@ -538,10 +538,10 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
       </div>
 
       {!quickStartDismissed && (
-        <div className="card" style={{ background: '#f8fafc', borderColor: '#bfdbfe' }}>
+        <div className="card" style={{ background: 'var(--cd-slate-50)', borderColor: 'var(--cd-blue-200)' }}>
           <div className="between" style={{ marginBottom: '.5rem' }}>
             <div>
-              <strong style={{ fontSize: '1rem', color: '#1e3a8a' }}>Getting Started with Agenda Management</strong>
+              <strong style={{ fontSize: '1rem', color: 'var(--cd-blue-900)' }}>Getting Started with Agenda Management</strong>
               <div className="muted" style={{ fontSize: '.85rem' }}>
                 Four quick steps to set up your boards, build packets, and publish to the public.
               </div>
@@ -604,7 +604,7 @@ export default function AgendasListPage({ onNavigate, onBacklogCount, initialTab
         >
             <span>{queueLabel}</span>
           {(submissions.length + dueBacklogCount) > 0 && (
-            <span className="badge" style={{ background: '#fef3c7', color: '#92400e' }}>
+            <span className="badge" style={{ background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }}>
               {submissions.length + dueBacklogCount}
             </span>
           )}

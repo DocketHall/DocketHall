@@ -154,27 +154,27 @@ export default function StorageFilesPanel() {
               marginBottom: '.85rem',
             }}
           >
-            <div style={{ padding: '.65rem .75rem', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' }}>
+            <div style={{ padding: '.65rem .75rem', border: '1px solid var(--cd-slate-200)', borderRadius: '8px' }}>
               <div className="muted" style={{ fontSize: '.78rem' }}>Total Stored</div>
               <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>
                 {summary.total_count} files · {formatBytes(summary.total_bytes)}
               </div>
             </div>
-            <div style={{ padding: '.65rem .75rem', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' }}>
+            <div style={{ padding: '.65rem .75rem', border: '1px solid var(--cd-slate-200)', borderRadius: '8px' }}>
               <div className="muted" style={{ fontSize: '.78rem' }}>Referenced</div>
-              <div style={{ fontWeight: 700, fontSize: '1.05rem', color: '#166534' }}>
+              <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--cd-green-800)' }}>
                 {summary.referenced_count} files · {formatBytes(summary.referenced_bytes)}
               </div>
             </div>
-            <div style={{ padding: '.65rem .75rem', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' }}>
+            <div style={{ padding: '.65rem .75rem', border: '1px solid var(--cd-slate-200)', borderRadius: '8px' }}>
               <div className="muted" style={{ fontSize: '.78rem' }}>Orphaned</div>
-              <div style={{ fontWeight: 700, fontSize: '1.05rem', color: summary.orphaned_count ? '#991b1b' : 'inherit' }}>
+              <div style={{ fontWeight: 700, fontSize: '1.05rem', color: summary.orphaned_count ? 'var(--cd-red-800)' : 'inherit' }}>
                 {summary.orphaned_count} files · {formatBytes(summary.orphaned_bytes)}
               </div>
             </div>
-            <div style={{ padding: '.65rem .75rem', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' }}>
+            <div style={{ padding: '.65rem .75rem', border: '1px solid var(--cd-slate-200)', borderRadius: '8px' }}>
               <div className="muted" style={{ fontSize: '.78rem' }}>Recent Unreferenced</div>
-              <div style={{ fontWeight: 700, fontSize: '1.05rem', color: '#1e40af' }}>
+              <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--cd-blue-800)' }}>
                 {summary.recent_count} files · {formatBytes(summary.recent_bytes)}
               </div>
             </div>
@@ -213,7 +213,7 @@ export default function StorageFilesPanel() {
         </div>
 
         {error && (
-          <div role="alert" style={{ color: '#991b1b', marginBottom: '.75rem', fontSize: '.9rem' }}>
+          <div role="alert" style={{ color: 'var(--cd-red-800)', marginBottom: '.75rem', fontSize: '.9rem' }}>
             {error}
           </div>
         )}

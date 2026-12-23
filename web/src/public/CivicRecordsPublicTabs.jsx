@@ -253,10 +253,10 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
                 <article
                   key={u.id}
                   style={{
-                    border: '1px solid var(--cd-border-interactive, #64748b)',
+                    border: '1px solid var(--cd-border-interactive)',
                     borderRadius: 16,
                     padding: '1.15rem 1.25rem',
-                    background: '#fff',
+                    background: 'var(--cd-white)',
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
@@ -279,8 +279,8 @@ export function PermitsPublicTab({ me, onRequireAuth }) {
                       <strong>Bring:</strong> {reqDocs.length ? reqDocs.join(', ') : 'Application form only'}
                     </p>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.5rem', flexWrap: 'wrap', paddingTop: '.55rem', borderTop: '1px solid #f1f5f9' }}>
-                    <span style={{ fontSize: '.86rem', fontWeight: 600, color: '#1e293b' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.5rem', flexWrap: 'wrap', paddingTop: '.55rem', borderTop: '1px solid var(--cd-slate-100)' }}>
+                    <span style={{ fontSize: '.86rem', fontWeight: 600, color: 'var(--cd-slate-800)' }}>
                       {u.fee_amount || 'Fee assessed on review'}
                     </span>
                     <button
@@ -401,7 +401,7 @@ export function RecordsPublicTab({ me = null, features = {} }) {
       </div>
 
       {features.foia_requests !== false && showFoia && (
-        <div style={{ marginBottom: '1rem', padding: '1rem', border: '1px solid var(--cd-border-interactive, #64748b)', borderRadius: 12, background: '#f8fafc' }}>
+        <div style={{ marginBottom: '1rem', padding: '1rem', border: '1px solid var(--cd-border-interactive)', borderRadius: 12, background: 'var(--cd-slate-50)' }}>
           <h2 style={{ marginTop: 0, fontSize: '1.08rem' }}>Submit or Track a Public Records (FOIA / Data Practices) Request</h2>
           <p className="muted" style={{ margin: '0 0 .65rem', fontSize: '.82rem' }}>Fields marked with * are required.</p>
           <form
@@ -455,7 +455,7 @@ export function RecordsPublicTab({ me = null, features = {} }) {
             <BusyButton type="submit" className="btn sm primary" busy={foiaSubmitting}>{foiaSubmitting ? 'Submitting…' : 'Submit Request'}</BusyButton>
           </form>
           {foiaResult && (
-            <div role="status" style={{ padding: '.5rem .75rem', background: '#dcfce7', borderRadius: 6, marginBottom: '.65rem', fontSize: '.9rem' }}>
+            <div role="status" style={{ padding: '.5rem .75rem', background: 'var(--cd-green-100)', borderRadius: 6, marginBottom: '.65rem', fontSize: '.9rem' }}>
               Submitted <strong>{foiaResult.request_number}</strong> — Target Response Date: <strong>{formatDateOnly(foiaResult.due_date)}</strong>
             </div>
           )}
@@ -511,10 +511,10 @@ export function RecordsPublicTab({ me = null, features = {} }) {
             <article
               key={r.id}
               style={{
-                border: '1px solid var(--cd-border, #e2e8f0)',
+                border: '1px solid var(--cd-border)',
                 borderRadius: 12,
                 padding: '1rem 1.1rem',
-                background: '#fff',
+                background: 'var(--cd-white)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
@@ -541,7 +541,7 @@ export function RecordsPublicTab({ me = null, features = {} }) {
                 )}
               </div>
               {(r.files || []).length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem', paddingTop: '.55rem', borderTop: '1px solid #f1f5f9' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem', paddingTop: '.55rem', borderTop: '1px solid var(--cd-slate-100)' }}>
                   {r.files.map((f) => (
                     <div key={f.id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '.5rem' }}>
                       {f.web_page_url && (
@@ -628,19 +628,19 @@ export function TransparencyPublicTab() {
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '.75rem' }}>
-          <div style={{ padding: '.8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#f8fafc' }}>
+          <div style={{ padding: '.8rem', border: '1px solid var(--cd-slate-200)', borderRadius: 8, background: 'var(--cd-slate-50)' }}>
             <div className="muted" style={{ fontSize: '.8rem' }}>311 / Code Avg Resolution</div>
             <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--cd-primary)' }}>
               {s.complaints_avg_resolution_days != null ? `${s.complaints_avg_resolution_days} days` : '—'}
             </div>
           </div>
-          <div style={{ padding: '.8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#f8fafc' }}>
+          <div style={{ padding: '.8rem', border: '1px solid var(--cd-slate-200)', borderRadius: 8, background: 'var(--cd-slate-50)' }}>
             <div className="muted" style={{ fontSize: '.8rem' }}>Permit Avg Turnaround</div>
             <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--cd-primary)' }}>
               {s.permits_avg_turnaround_days != null ? `${s.permits_avg_turnaround_days} days` : '—'}
             </div>
           </div>
-          <div style={{ padding: '.8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#f8fafc' }}>
+          <div style={{ padding: '.8rem', border: '1px solid var(--cd-slate-200)', borderRadius: 8, background: 'var(--cd-slate-50)' }}>
             <div className="muted" style={{ fontSize: '.8rem' }}>FOIA On-Time Compliance</div>
             <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--cd-primary)' }}>
               {foia.compliance_rate_pct != null ? `${foia.compliance_rate_pct}%` : '—'}
@@ -649,7 +649,7 @@ export function TransparencyPublicTab() {
               {foia.on_time_count || 0} of {foia.fulfilled_count || 0} fulfilled on time
             </div>
           </div>
-          <div style={{ padding: '.8rem', border: '1px solid #e2e8f0', borderRadius: 8, background: '#f8fafc' }}>
+          <div style={{ padding: '.8rem', border: '1px solid var(--cd-slate-200)', borderRadius: 8, background: 'var(--cd-slate-50)' }}>
             <div className="muted" style={{ fontSize: '.8rem' }}>FOIA Avg Fulfillment</div>
             <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--cd-primary)' }}>
               {foia.avg_fulfillment_days != null ? `${foia.avg_fulfillment_days} days` : '—'}
@@ -677,7 +677,7 @@ export function TransparencyPublicTab() {
                   <td style={{ minWidth: 180 }}>
                     {c.avg_resolution_days != null ? (
                       <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
-                        <div style={{ flex: 1, height: 8, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden' }}>
+                        <div style={{ flex: 1, height: 8, background: 'var(--cd-slate-200)', borderRadius: 4, overflow: 'hidden' }}>
                           <div style={{ width: `${Math.min(100, (c.avg_resolution_days / maxCompDays) * 100)}%`, height: '100%', background: 'var(--cd-primary)' }} />
                         </div>
                         <span style={{ fontSize: '.85rem', fontWeight: 600 }}>{c.avg_resolution_days}d</span>
@@ -711,7 +711,7 @@ export function TransparencyPublicTab() {
                   <td style={{ minWidth: 180 }}>
                     {p.avg_turnaround_days != null ? (
                       <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
-                        <div style={{ flex: 1, height: 8, background: '#e2e8f0', borderRadius: 4, overflow: 'hidden' }}>
+                        <div style={{ flex: 1, height: 8, background: 'var(--cd-slate-200)', borderRadius: 4, overflow: 'hidden' }}>
                           <div style={{ width: `${Math.min(100, (p.avg_turnaround_days / maxPermDays) * 100)}%`, height: '100%', background: 'var(--cd-primary)' }} />
                         </div>
                         <span style={{ fontSize: '.85rem', fontWeight: 600 }}>{p.avg_turnaround_days}d</span>

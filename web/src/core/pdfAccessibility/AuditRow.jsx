@@ -79,7 +79,7 @@ function FindingsCells({ it }) {
           <span className="muted">No problems found by automatic checks</span>
         ) : (
           issues.map((c) => (
-            <div key={c.id} style={{ color: c.status === 'fail' ? '#991b1b' : '#92400e' }}>
+            <div key={c.id} style={{ color: c.status === 'fail' ? 'var(--cd-red-800)' : 'var(--cd-amber-800)' }}>
               • {c.label}
             </div>
           ))

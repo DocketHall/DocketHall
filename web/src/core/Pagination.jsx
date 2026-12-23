@@ -72,7 +72,7 @@ export default function Pagination({
       style={{
         marginTop: '.75rem',
         paddingTop: '.6rem',
-        borderTop: '1px solid #e2e8f0',
+        borderTop: '1px solid var(--cd-slate-200)',
         flexWrap: 'wrap',
         gap: '.5rem',
         fontSize: '.85rem',

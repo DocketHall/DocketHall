@@ -505,7 +505,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
                         </span>
                         <span className="badge neutral">{recurrenceLabel(it)}</span>
                         {it.target_body && <span className="badge text">{it.target_body}</span>}
-                        <span className="badge" style={{ background: '#f1f5f9', color: '#334155', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <span className="badge" style={{ background: 'var(--cd-slate-100)', color: 'var(--cd-slate-700)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                           <span>Folder:</span>
                           <InlineEditable
                             value={it.folder || ''}
@@ -671,7 +671,7 @@ export default function BacklogPage({ onNavigate, onBacklogCount, embedded = fal
 
                   <div className="drop-zone">
                     Drag &amp; drop files here or{' '}
-                    <label style={{ color: '#1d4ed8', cursor: 'pointer', textDecoration: 'underline' }}>
+                    <label style={{ color: 'var(--cd-blue-700)', cursor: 'pointer', textDecoration: 'underline' }}>
                       browse
                       <input
                         type="file"

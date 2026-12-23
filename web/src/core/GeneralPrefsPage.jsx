@@ -254,7 +254,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                 </p>
                 <div className="settings-section-row">
                   <div className="settings-section-meta">
-                    <h2 style={{ margin: '0 0 .25rem', fontSize: '.96rem', fontWeight: 600, color: '#0f172a' }}>City Title</h2>
+                    <h2 style={{ margin: '0 0 .25rem', fontSize: '.96rem', fontWeight: 600, color: 'var(--cd-slate-900)' }}>City Title</h2>
                     <p>Appears before DocketHall in page headers and browser titles.</p>
                   </div>
                   <div className="field" style={{ marginBottom: 0 }}>
@@ -269,7 +269,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                 </div>
                 <div className="settings-section-row">
                   <div className="settings-section-meta">
-                    <h2 style={{ margin: '0 0 .25rem', fontSize: '.96rem', fontWeight: 600, color: '#0f172a' }}>Time Zone</h2>
+                    <h2 style={{ margin: '0 0 .25rem', fontSize: '.96rem', fontWeight: 600, color: 'var(--cd-slate-900)' }}>Time Zone</h2>
                     <p>Decides what counts as &quot;today&quot; for deadlines, due dates, and public postings.</p>
                   </div>
                   <div className="field" style={{ marginBottom: 0 }}>
@@ -284,7 +284,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                 </div>
                 <div className="settings-section-row">
                   <div className="settings-section-meta">
-                    <h2 style={{ margin: '0 0 .25rem', fontSize: '.96rem', fontWeight: 600, color: '#0f172a' }}>City Logo</h2>
+                    <h2 style={{ margin: '0 0 .25rem', fontSize: '.96rem', fontWeight: 600, color: 'var(--cd-slate-900)' }}>City Logo</h2>
                     <p>Prints on the public portal header, Agenda packets, and Permit PDFs.</p>
                   </div>
                   <div className="field" style={{ marginBottom: 0 }}>
@@ -296,7 +296,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                         alt="City Logo"
                         src={`/api/branding/logo?t=${logoVer}`}
                         onError={() => setLogoLoadErr(true)}
-                        style={{ maxHeight: '72px', maxWidth: '220px', border: '1px solid #cbd2d9', borderRadius: '4px', padding: '4px', background: '#fff' }}
+                        style={{ maxHeight: '72px', maxWidth: '220px', border: '1px solid var(--cd-steel-line-strong)', borderRadius: '4px', padding: '4px', background: 'var(--cd-white)' }}
                       />
                     )}
                     {hasLogo && logoLoadErr && (
@@ -347,7 +347,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                         alt="Public Portal Hero Banner"
                         src={`/api/branding/hero?t=${heroVer}`}
                         onError={() => setHeroLoadErr(true)}
-                        style={{ maxHeight: '90px', maxWidth: '280px', objectFit: 'cover', border: '1px solid #cbd2d9', borderRadius: '6px' }}
+                        style={{ maxHeight: '90px', maxWidth: '280px', objectFit: 'cover', border: '1px solid var(--cd-steel-line-strong)', borderRadius: '6px' }}
                       />
                     )}
                     {hasHero && heroLoadErr && (
@@ -616,9 +616,9 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
                       className="banner show"
                       role="alert"
                       style={{
-                        background: '#fffbeb',
-                        borderColor: '#f59e0b',
-                        color: '#92400e',
+                        background: 'var(--cd-amber-50)',
+                        borderColor: 'var(--cd-amber-500)',
+                        color: 'var(--cd-amber-800)',
                         flexDirection: 'column',
                         alignItems: 'flex-start',
                         gap: '.35rem',
@@ -636,7 +636,7 @@ export default function GeneralPrefsPage({ onBrandingChange, initialTab = '', us
               </>
             )}
 
-            <hr style={{ border: 0, borderTop: '1px solid #e2e8f0', margin: '1rem 0' }} />
+            <hr style={{ border: 0, borderTop: '1px solid var(--cd-slate-200)', margin: '1rem 0' }} />
             {(() => {
               const serviceCards = [
                 ['agendas', 'Meeting Agendas & Minutes'],
@@ -802,7 +802,7 @@ function SystemUpdatesCard() {
             <div><strong>Latest on GitHub:</strong> <code>{info.latest_commit}</code></div>
             <div>
               {info.update_available ? (
-                <span className="badge" style={{ background: '#fef3c7', color: '#92400e' }}>Update Available</span>
+                <span className="badge" style={{ background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }}>Update Available</span>
               ) : info.current_commit !== 'unknown' && info.latest_commit !== 'unknown' ? (
                 <span className="badge active">Up to Date</span>
               ) : null}
@@ -814,7 +814,7 @@ function SystemUpdatesCard() {
           )}
 
           {info.upgrade_status && info.upgrade_status.state && info.upgrade_status.state !== 'idle' && (
-            <div style={{ padding: '.55rem .75rem', borderRadius: 6, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '.84rem' }}>
+            <div style={{ padding: '.55rem .75rem', borderRadius: 6, background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-200)', fontSize: '.84rem' }}>
               <strong>Upgrade Status:</strong> {info.upgrade_status.state}
               {info.upgrade_status.message ? ` — ${info.upgrade_status.message}` : ''}
             </div>
@@ -822,8 +822,8 @@ function SystemUpdatesCard() {
 
           {info.upgrade_log && (
             <details>
-              <summary style={{ cursor: 'pointer', fontSize: '.82rem', color: '#2563eb' }}>View Upgrade Log</summary>
-              <pre tabIndex={0} aria-label="Upgrade log" style={{ marginTop: '.4rem', padding: '.6rem', background: '#0f172a', color: '#e2e8f0', borderRadius: 6, fontSize: '.76rem', overflowX: 'auto', maxHeight: 240 }}>
+              <summary style={{ cursor: 'pointer', fontSize: '.82rem', color: 'var(--cd-blue-600)' }}>View Upgrade Log</summary>
+              <pre tabIndex={0} aria-label="Upgrade log" style={{ marginTop: '.4rem', padding: '.6rem', background: 'var(--cd-slate-900)', color: 'var(--cd-slate-200)', borderRadius: 6, fontSize: '.76rem', overflowX: 'auto', maxHeight: 240 }}>
                 {info.upgrade_log}
               </pre>
             </details>
@@ -831,7 +831,7 @@ function SystemUpdatesCard() {
 
           {Array.isArray(info.recent_commits) && info.recent_commits.length > 0 && (
             <details style={{ marginTop: '.25rem' }}>
-              <summary style={{ cursor: 'pointer', fontSize: '.84rem', color: '#2563eb' }}>
+              <summary style={{ cursor: 'pointer', fontSize: '.84rem', color: 'var(--cd-blue-600)' }}>
                 Recent GitHub Commits ({info.repo})
               </summary>
               <ul style={{ margin: '.4rem 0 0 1.1rem', padding: 0, fontSize: '.82rem', lineHeight: 1.55 }}>

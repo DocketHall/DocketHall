@@ -40,7 +40,7 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
   const filtered = filteredParcels;
   const showTable = showSavedList || Boolean(parcelFilter.trim());
   return (
-    <div style={{ marginTop: '.75rem', borderTop: '1px solid #e2e8f0', paddingTop: '.65rem' }}>
+    <div style={{ marginTop: '.75rem', borderTop: '1px solid var(--cd-slate-200)', paddingTop: '.65rem' }}>
       <div className="between" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
           <button
@@ -68,7 +68,7 @@ export default function SavedParcels({ allParcels, parcelId, address, openParcel
       </div>
       {showTable && (
         <>
-          <div style={{ marginTop: '.55rem', maxHeight: 280, overflow: 'auto', border: '1px solid #e2e8f0', borderRadius: 6 }}>
+          <div style={{ marginTop: '.55rem', maxHeight: 280, overflow: 'auto', border: '1px solid var(--cd-slate-200)', borderRadius: 6 }}>
             {filtered.length === 0 ? (
               <div className="muted" style={{ padding: '.6rem .75rem', fontSize: '.85rem' }}>
                 No saved parcels match &ldquo;{q}&rdquo;.

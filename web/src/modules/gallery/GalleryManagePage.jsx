@@ -491,7 +491,7 @@ export default function GalleryManagePage({ initialAlbumId = null }) {
       {selectedAlbum && (
         <div className="card">
           <h2 ref={photosHeadingRef} tabIndex={-1} style={{ marginTop: 0 }}>Photos in &ldquo;{selectedAlbum.title}&rdquo;</h2>
-          <form onSubmit={uploadPhoto} style={{ padding: '.85rem', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0', marginBottom: '1rem' }}>
+          <form onSubmit={uploadPhoto} style={{ padding: '.85rem', background: 'var(--cd-slate-50)', borderRadius: 8, border: '1px solid var(--cd-slate-200)', marginBottom: '1rem' }}>
             <FormError error={uploadError} fields={{ title: 'gal-photo-title', alt_text: 'gal-photo-alt', caption: 'gal-photo-caption', credit: 'gal-photo-credit', publish_at: 'gal-photo-start', expires_at: 'gal-photo-stop', file: 'gal-photo-file' }} />
             <h3 style={{ margin: '0 0 .55rem', fontSize: '1rem' }}>Upload Picture</h3>
             <div className="row">
@@ -591,7 +591,7 @@ export default function GalleryManagePage({ initialAlbumId = null }) {
           </form>
 
           {editingPhoto && (
-            <form onSubmit={savePhotoEdit} style={{ padding: '.85rem', background: '#eff6ff', borderRadius: 8, border: '1px solid var(--cd-primary)', marginBottom: '1rem' }}>
+            <form onSubmit={savePhotoEdit} style={{ padding: '.85rem', background: 'var(--cd-blue-50)', borderRadius: 8, border: '1px solid var(--cd-primary)', marginBottom: '1rem' }}>
               <FormError error={photoError} fields={{ title: 'edit-photo-title', credit: 'edit-photo-credit', alt_text: 'edit-photo-alt', caption: 'edit-photo-caption', publish_at: 'edit-photo-start', expires_at: 'edit-photo-stop' }} />
               <h3 ref={photoHeadingRef} tabIndex={-1} style={{ margin: '0 0 .5rem', fontSize: '1rem' }}>Edit Photo: {editingPhoto.title}</h3>
               <div className="row">

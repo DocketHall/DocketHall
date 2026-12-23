@@ -23,8 +23,8 @@ export default function ShellFooter() {
     <footer
       style={{
         marginTop: '2rem',
-        borderTop: '1px solid #e2e8f0',
-        background: '#fff',
+        borderTop: '1px solid var(--cd-slate-200)',
+        background: 'var(--cd-white)',
         padding: '.85rem 1.25rem',
       }}
     >

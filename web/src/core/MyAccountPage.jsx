@@ -278,8 +278,8 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                 <span
                   className="badge"
                   style={user.email_verified
-                    ? { background: '#dcfce7', color: '#166534' }
-                    : { background: '#fef3c7', color: '#92400e' }}
+                    ? { background: 'var(--cd-green-100)', color: 'var(--cd-green-800)' }
+                    : { background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }}
                 >
                   {user.email_verified ? 'Verified' : 'Unverified'}
                 </span>
@@ -292,12 +292,12 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
             )}
           </div>
           {!user.email && (
-            <div style={{ marginTop: '.4rem', fontSize: '.85rem', color: '#92400e', background: '#fef3c7', padding: '.35rem .6rem', borderRadius: '6px', display: 'inline-block' }}>
+            <div style={{ marginTop: '.4rem', fontSize: '.85rem', color: 'var(--cd-amber-800)', background: 'var(--cd-amber-100)', padding: '.35rem .6rem', borderRadius: '6px', display: 'inline-block' }}>
               Add your email address to automatically link your {[rentalsOn && 'facility reservations', foiaOn && 'FOIA requests', 'form submissions'].filter(Boolean).join(', ')}, and alert subscriptions.
             </div>
           )}
           {Boolean(user.email) && !user.email_verified && (
-            <div style={{ marginTop: '.4rem', fontSize: '.85rem', color: '#92400e', background: '#fef3c7', padding: '.35rem .6rem', borderRadius: '6px', display: 'inline-block' }}>
+            <div style={{ marginTop: '.4rem', fontSize: '.85rem', color: 'var(--cd-amber-800)', background: 'var(--cd-amber-100)', padding: '.35rem .6rem', borderRadius: '6px', display: 'inline-block' }}>
               Verify <strong>{user.email}</strong> to link {['utility bills', rentalsOn && 'facility reservations', foiaOn && 'FOIA requests', 'form submissions'].filter(Boolean).join(', ')}, and Microsoft 365 SSO.
             </div>
           )}
@@ -365,9 +365,9 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
         </div>
 
       {unpaidItems.length > 0 && (
-        <div className="card" style={{ borderLeft: '4px solid #d97706', background: '#fffbeb' }}>
+        <div className="card" style={{ borderLeft: '4px solid var(--cd-amber-600)', background: 'var(--cd-amber-50)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '.5rem', marginBottom: '.5rem' }}>
-            <h2 style={{ margin: 0, color: '#92400e' }}>Action Required: Unpaid Fees ({unpaidItems.length})</h2>
+            <h2 style={{ margin: 0, color: 'var(--cd-amber-800)' }}>Action Required: Unpaid Fees ({unpaidItems.length})</h2>
           </div>
           <div style={{ display: 'grid', gap: '.5rem' }}>
             {unpaidItems.map(item => (
@@ -379,10 +379,10 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }) {
                   alignItems: 'center',
                   flexWrap: 'wrap',
                   gap: '.5rem',
-                  background: '#fff',
+                  background: 'var(--cd-white)',
                   padding: '.6rem .8rem',
                   borderRadius: '6px',
-                  border: '1px solid #fde68a',
+                  border: '1px solid var(--cd-amber-200)',
                 }}
               >
                 <div>

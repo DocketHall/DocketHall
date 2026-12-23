@@ -19,13 +19,13 @@
 import React from 'react';
 import { summaryBadge } from './badges.jsx';
 
-const EDGE = { fail: '#dc2626', warn: '#d97706' };
-const TINT = { fail: '#fef2f2', warn: '#fffbeb' };
+const EDGE = { fail: 'var(--cd-red-600)', warn: 'var(--cd-amber-600)' };
+const TINT = { fail: 'var(--cd-red-50)', warn: 'var(--cd-amber-50)' };
 
 export default function UploadResult({ uploadResult, downloadRemediated }) {
   const untagged = uploadResult.remediation_scope === 'metadata_ocr_only' && !uploadResult.is_tagged;
   return (
-    <div style={{ marginTop: '1.1rem', paddingTop: '1rem', borderTop: '1px solid var(--border, #e2e8f0)' }}>
+    <div style={{ marginTop: '1.1rem', paddingTop: '1rem', borderTop: '1px solid var(--cd-slate-200)' }}>
       <div className="between" style={{ flexWrap: 'wrap', gap: '.6rem', marginBottom: '.75rem' }}>
         <div style={{ display: 'flex', gap: '.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
           <strong>Before:</strong> {summaryBadge(uploadResult.before?.summary)}
@@ -46,8 +46,8 @@ export default function UploadResult({ uploadResult, downloadRemediated }) {
             marginBottom: '.75rem',
             padding: '.55rem .75rem',
             borderRadius: '6px',
-            background: '#fffbeb',
-            borderLeft: '4px solid #d97706',
+            background: 'var(--cd-amber-50)',
+            borderLeft: '4px solid var(--cd-amber-600)',
             fontSize: '.84rem',
           }}
         >
@@ -69,8 +69,8 @@ export default function UploadResult({ uploadResult, downloadRemediated }) {
             style={{
               padding: '.45rem .65rem',
               borderRadius: '6px',
-              borderLeft: `4px solid ${EDGE[c.status] || '#16a34a'}`,
-              background: TINT[c.status] || '#f8fafc',
+              borderLeft: `4px solid ${EDGE[c.status] || 'var(--cd-green-600)'}`,
+              background: TINT[c.status] || 'var(--cd-slate-50)',
               fontSize: '.84rem',
             }}
           >

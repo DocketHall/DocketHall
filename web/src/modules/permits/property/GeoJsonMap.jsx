@@ -24,7 +24,7 @@ export default function GeoJsonMap({ geojsonFeatures, mapParcels, proj, openParc
     <p id="parcel-map-summary" className="sr-only">
       GeoJSON parcel map displaying {geojsonFeatures.length} parcel feature{geojsonFeatures.length === 1 ? '' : 's'}.
     </p>
-    <svg role="group" aria-label="GeoJSON parcel map" aria-describedby="parcel-map-summary" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: '#f8fafc', border: '1px solid #64748b', borderRadius: 8 }}>
+    <svg role="group" aria-label="GeoJSON parcel map" aria-describedby="parcel-map-summary" viewBox="0 0 600 300" style={{ width: '100%', maxHeight: 320, background: 'var(--cd-slate-50)', border: '1px solid var(--cd-slate-500)', borderRadius: 8 }}>
       <title>GeoJSON parcel map ({geojsonFeatures.length} parcel{geojsonFeatures.length === 1 ? '' : 's'})</title>
       {geojsonFeatures.map((f, idx) => {
         const rings = f.geometry?.type === 'Polygon' ? f.geometry.coordinates : (f.geometry?.type === 'MultiPolygon' ? f.geometry.coordinates.flat() : []);
@@ -45,8 +45,8 @@ export default function GeoJsonMap({ geojsonFeatures, mapParcels, proj, openParc
               tabIndex={0}
               aria-label={`Select parcel ${fPid || fAddr || `#${idx + 1}`}`}
               points={pts}
-              fill="#dbeafe"
-              stroke="#1d4ed8"
+              fill="var(--cd-blue-100)"
+              stroke="var(--cd-blue-700)"
               strokeWidth="1.2"
               style={{ cursor: 'pointer' }}
               onClick={selectFeature}
@@ -66,7 +66,7 @@ export default function GeoJsonMap({ geojsonFeatures, mapParcels, proj, openParc
         const [cx, cy] = (mp.longitude != null && mp.latitude != null)
           ? proj(Number(mp.longitude), Number(mp.latitude))
           : [55 + (idx % 8) * 68, 48 + Math.floor(idx / 8) * 58];
-        const fill = mp.open_code_cases > 0 ? '#dc2626' : (mp.active_permits > 0 ? '#1d4ed8' : '#15803d');
+        const fill = mp.open_code_cases > 0 ? 'var(--cd-red-600)' : (mp.active_permits > 0 ? 'var(--cd-blue-700)' : 'var(--cd-green-700)');
         const selectParcel = () => openParcel(mp.parcel_id || '', mp.address || '');
         return (
           <g
@@ -83,11 +83,11 @@ export default function GeoJsonMap({ geojsonFeatures, mapParcels, proj, openParc
               }
             }}
           >
-            <circle aria-hidden="true" cx={cx} cy={cy} r="9" fill={fill} stroke="#fff" strokeWidth="2" />
-            <text aria-hidden="true" x={cx} y={cy + 4} textAnchor="middle" fontSize="11" fontWeight="700" fill="#fff">
+            <circle aria-hidden="true" cx={cx} cy={cy} r="9" fill={fill} stroke="var(--cd-white)" strokeWidth="2" />
+            <text aria-hidden="true" x={cx} y={cy + 4} textAnchor="middle" fontSize="11" fontWeight="700" fill="var(--cd-white)">
               {parcelStatus(mp).glyph}
             </text>
-            <text aria-hidden="true" x={cx} y={cy + 20} textAnchor="middle" fontSize="9" fill="#334155">
+            <text aria-hidden="true" x={cx} y={cy + 20} textAnchor="middle" fontSize="9" fill="var(--cd-slate-700)">
               {mp.parcel_id}
             </text>
             <title>{`${mp.parcel_id} — ${mp.address} (Permits: ${mp.active_permits}, Code: ${mp.open_code_cases})`}</title>

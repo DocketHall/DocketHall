@@ -153,13 +153,13 @@ export default function ContractorProfileCard({ userEmail = '' }) {
       </div>
 
       {contractor && contractor.status === 'pending' && (
-        <div style={{ marginBottom: '.85rem', padding: '.55rem .75rem', borderRadius: '6px', background: '#fffbeb', border: '1px solid #f59e0b', fontSize: '.86rem', color: '#92400e' }}>
+        <div style={{ marginBottom: '.85rem', padding: '.55rem .75rem', borderRadius: '6px', background: 'var(--cd-amber-50)', border: '1px solid var(--cd-amber-500)', fontSize: '.86rem', color: 'var(--cd-amber-800)' }}>
           Your registration or compliance update is pending staff review.
         </div>
       )}
 
       {contractor && contractor.compliance_issues?.length > 0 && (
-        <div role="alert" style={{ marginBottom: '.85rem', padding: '.55rem .75rem', borderRadius: '6px', background: '#fef2f2', border: '1px solid #fecaca', fontSize: '.86rem', color: '#991b1b' }}>
+        <div role="alert" style={{ marginBottom: '.85rem', padding: '.55rem .75rem', borderRadius: '6px', background: 'var(--cd-red-50)', border: '1px solid var(--cd-red-200)', fontSize: '.86rem', color: 'var(--cd-red-800)' }}>
           <strong>Compliance Notice:</strong> {contractor.compliance_issues.join('; ')}
         </div>
       )}

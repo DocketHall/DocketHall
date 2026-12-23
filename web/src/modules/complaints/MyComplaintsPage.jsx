@@ -60,7 +60,7 @@ export default function MyComplaintsPage({ onNavigate }) {
             {items.map((c) => (
               <div
                 key={c.id}
-                style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 12, display: 'grid', gap: 6 }}
+                style={{ border: '1px solid var(--cd-gray-200)', borderRadius: 8, padding: 12, display: 'grid', gap: 6 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <strong>{c.complaint_number} — {c.subject_property_address || c.ordinance_section || 'Complaint'}</strong>
@@ -71,19 +71,19 @@ export default function MyComplaintsPage({ onNavigate }) {
                 </div>
                 <div>{c.conduct_description}</div>
                 {c.investigation_report && (
-                  <div style={{ background: '#f8fafc', padding: 8, borderRadius: 6, fontSize: 13 }}>
+                  <div style={{ background: 'var(--cd-slate-50)', padding: 8, borderRadius: 6, fontSize: 13 }}>
                     <strong>Investigation Report:</strong> {c.investigation_report}
                   </div>
                 )}
                 {c.final_resolution && (
-                  <div style={{ background: '#f0fdf4', padding: 8, borderRadius: 6, fontSize: 13 }}>
+                  <div style={{ background: 'var(--cd-green-50)', padding: 8, borderRadius: 6, fontSize: 13 }}>
                     <strong>Final Resolution:</strong> {c.final_resolution}
                   </div>
                 )}
-                <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: 8, display: 'grid', gap: 6 }}>
+                <div style={{ borderTop: '1px solid var(--cd-slate-100)', paddingTop: 8, display: 'grid', gap: 6 }}>
                   <strong style={{ fontSize: 12 }}>Messages ({(c.messages || []).length})</strong>
                   {(c.messages || []).map((m) => (
-                    <div key={m.id} style={{ background: '#f8fafc', padding: '6px 8px', borderRadius: 6, fontSize: 13 }}>
+                    <div key={m.id} style={{ background: 'var(--cd-slate-50)', padding: '6px 8px', borderRadius: 6, fontSize: 13 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
                         <strong>{m.sender_username || 'City Staff'}</strong>
                         <span className="muted" style={{ fontSize: 11 }}>{formatDate(m.created_at)}</span>

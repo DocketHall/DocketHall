@@ -18,7 +18,7 @@
 
 import React from 'react';
 
-const FRAME = { width: '100%', height: '55vh', border: '1px solid var(--border, #e2e8f0)', borderRadius: '8px' };
+const FRAME = { width: '100%', height: '55vh', border: '1px solid var(--cd-slate-200)', borderRadius: '8px' };
 
 function ConvertedText({ pages }) {
   return (
@@ -30,9 +30,9 @@ function ConvertedText({ pages }) {
         maxHeight: '55vh',
         overflowY: 'auto',
         padding: '.85rem',
-        border: '1px solid var(--border, #e2e8f0)',
+        border: '1px solid var(--cd-slate-200)',
         borderRadius: '8px',
-        background: '#fff',
+        background: 'var(--cd-white)',
         lineHeight: 1.55,
       }}
     >
@@ -66,7 +66,7 @@ export default function PreviewPanes({ htmlPreview, splitView, sourceUrl, upload
           title={htmlPreview.saved ? 'Saved accessible version' : 'Preview of the unsaved version'}
           sandbox=""
           srcDoc={htmlPreview.html}
-          style={{ ...FRAME, background: '#fff' }}
+          style={{ ...FRAME, background: 'var(--cd-white)' }}
         />
       ) : <ConvertedText pages={htmlPreview.pages} />}
     </div>

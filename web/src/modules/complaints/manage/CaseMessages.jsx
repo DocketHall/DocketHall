@@ -22,7 +22,7 @@ import { formatDate } from '../../../core/api.js';
 export default function CaseMessages({ selected, msgText, setMsgText, msgInternal, setMsgInternal, error, actions }) {
   const { sendingMsg, handleSendMessage } = actions;
   return (
-    <details open={(selected.messages || []).length > 0} style={{ borderTop: '1px solid #e5e7eb', paddingTop: 10 }}>
+    <details open={(selected.messages || []).length > 0} style={{ borderTop: '1px solid var(--cd-gray-200)', paddingTop: 10 }}>
       <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 13, marginBottom: 8 }}>
         Messages &amp; Resident Updates ({(selected.messages || []).length})
       </summary>
@@ -31,8 +31,8 @@ export default function CaseMessages({ selected, msgText, setMsgText, msgInterna
         <div
           key={m.id}
           style={{
-            background: m.is_internal ? '#fef3c7' : '#f8fafc',
-            border: '1px solid #e2e8f0',
+            background: m.is_internal ? 'var(--cd-amber-100)' : 'var(--cd-slate-50)',
+            border: '1px solid var(--cd-slate-200)',
             borderRadius: 6,
             padding: '6px 10px',
             fontSize: 13,

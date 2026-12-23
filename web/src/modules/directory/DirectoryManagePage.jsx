@@ -26,6 +26,7 @@ import { changedFields, formPayload } from '../../core/formFields.js';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
+import { useEditAddress } from '../../core/useEditAddress.js';
 import { useFeature } from '../../core/features.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
@@ -204,6 +205,32 @@ export default function DirectoryManagePage({ initialTab = '' }) {
     window.addEventListener('dockethall:ai-action', onAiAction);
     return () => window.removeEventListener('dockethall:ai-action', onAiAction);
   }, [loadAll]);
+
+  const openContact = (row) => { openedRef.current.contact = row; setEditContactId(row.id); setContactForm({ ...row }); };
+  useEditAddress('contact', {
+    rows: contacts, editingId: editContactId, open: openContact,
+    close: () => { setEditContactId(null); setContactForm({ ...EMPTY_CONTACT }); },
+  });
+  const openResource = (row) => { openedRef.current.resource = row; setEditResourceId(row.id); setResourceForm({ ...row }); };
+  useEditAddress('resource', {
+    rows: resources, editingId: editResourceId, open: openResource,
+    close: () => { setEditResourceId(null); setResourceForm({ ...EMPTY_RESOURCE }); },
+  });
+  const openBoard = (row) => { openedRef.current.board = row; setEditBoardId(row.id); setBoardForm({ ...row }); };
+  useEditAddress('board', {
+    rows: boards, editingId: editBoardId, open: openBoard,
+    close: () => { setEditBoardId(null); setBoardForm({ ...EMPTY_BOARD }); },
+  });
+  const openFaq = (row) => { openedRef.current.faq = row; setEditFaqId(row.id); setFaqForm({ ...row }); };
+  useEditAddress('faq', {
+    rows: faqs, editingId: editFaqId, open: openFaq,
+    close: () => { setEditFaqId(null); setFaqForm({ ...EMPTY_FAQ }); },
+  });
+  const openLocation = (row) => { openedRef.current.location = row; setEditLocId(row.id); setLocForm({ ...row }); };
+  useEditAddress('location', {
+    rows: locations, editingId: editLocId, open: openLocation,
+    close: () => { setEditLocId(null); setLocForm({ ...EMPTY_LOCATION }); },
+  });
 
   const saveContact = async (e) => {
     e.preventDefault();
@@ -408,7 +435,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                       <td><span className={`badge ${c.is_public ? 'active' : 'disabled'}`}>{c.is_public ? 'Public' : 'Hidden'}</span></td>
                       <td>
                         <RowActions label={`More actions for contact ${c.name}`}>
-                          <button type="button" className="btn sm" aria-label={`Edit contact ${c.name}`} onClick={() => { openedRef.current.contact = c; setEditContactId(c.id); setContactForm({ ...c }); }}>Edit</button>
+                          <button type="button" className="btn sm" aria-label={`Edit contact ${c.name}`} onClick={() => openContact(c)}>Edit</button>
                           <button
                             type="button"
                             className="btn sm danger"
@@ -538,7 +565,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                       <td><span className={`badge ${r.is_public ? 'active' : 'disabled'}`}>{r.is_public ? 'Public' : 'Hidden'}</span></td>
                       <td>
                         <RowActions label={`More actions for resource ${r.name}`}>
-                          <button type="button" className="btn sm" aria-label={`Edit resource ${r.name}`} onClick={() => { openedRef.current.resource = r; setEditResourceId(r.id); setResourceForm({ ...r }); }}>Edit</button>
+                          <button type="button" className="btn sm" aria-label={`Edit resource ${r.name}`} onClick={() => openResource(r)}>Edit</button>
                           <button
                             type="button"
                             className="btn sm danger"
@@ -660,7 +687,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                     <td style={{ fontSize: '.83rem' }}>{formatDateOnly(b.term_start, '—')} &rarr; {formatDateOnly(b.term_end, '—')}</td>
                     <td>
                       <RowActions label={`More actions for ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`}>
-                        <button type="button" className="btn sm" aria-label={`Edit ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={() => { openedRef.current.board = b; setEditBoardId(b.id); setBoardForm({ ...b }); }}>Edit</button>
+                        <button type="button" className="btn sm" aria-label={`Edit ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={() => openBoard(b)}>Edit</button>
                         <button type="button" className="btn sm danger" aria-label={`Delete ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={async () => { if (!(await confirmAction(`Delete ${b.board_name} seat "${b.seat_name || b.member_name || 'member'}"?`))) return; await api(`/api/directory/boards/${b.id}`, { method: 'DELETE' }); await loadAll(); }}>Delete</button>
                       </RowActions>
                     </td>
@@ -737,7 +764,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                       <td><span className={`badge ${fq.is_public ? 'active' : 'disabled'}`}>{fq.is_public ? 'Public' : 'Hidden'}</span></td>
                       <td>
                         <RowActions label={`More actions for FAQ ${fq.question}`}>
-                          <button type="button" className="btn sm" aria-label={`Edit FAQ ${fq.question}`} onClick={() => { openedRef.current.faq = fq; setEditFaqId(fq.id); setFaqForm({ ...fq }); }}>Edit</button>
+                          <button type="button" className="btn sm" aria-label={`Edit FAQ ${fq.question}`} onClick={() => openFaq(fq)}>Edit</button>
                           <button
                             type="button"
                             className="btn sm danger"
@@ -899,7 +926,7 @@ export default function DirectoryManagePage({ initialTab = '' }) {
                       <td><span className={`badge ${loc.is_public ? 'active' : 'disabled'}`}>{loc.is_public ? 'Public' : 'Hidden'}</span></td>
                       <td>
                         <RowActions label={`More actions for location ${loc.name}`}>
-                          <button type="button" className="btn sm" aria-label={`Edit location ${loc.name}`} onClick={() => { openedRef.current.location = loc; setEditLocId(loc.id); setLocForm({ ...loc }); }}>Edit</button>
+                          <button type="button" className="btn sm" aria-label={`Edit location ${loc.name}`} onClick={() => openLocation(loc)}>Edit</button>
                           <button
                             type="button"
                             className="btn sm danger"
