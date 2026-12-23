@@ -142,7 +142,10 @@ jobs:
             -e POSTGRES_DB=civicdesk -e POSTGRES_USER=civicdesk -e POSTGRES_PASSWORD=testpassword \
             mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
           for i in $(seq 1 30); do docker exec db pg_isready -U civicdesk >/dev/null 2>&1 && break; sleep 1; done
+          e2e/fake-stripe/start.sh ci-net civicdesk-api:ci "$RUNNER_TEMP/certs"
           docker run -d --name api --network ci-net \
+            -v "$RUNNER_TEMP/certs:/certs:ro" -e SSL_CERT_FILE=/certs/stripe.pem \
+            -e APP_BASE_URL=http://localhost:8080 \
             -e POSTGRES_HOST=db -e POSTGRES_PORT=5432 -e POSTGRES_DB=civicdesk \
             -e POSTGRES_USER=civicdesk -e POSTGRES_PASSWORD=testpassword \
             -e STORAGE_BACKEND=local -e COOKIE_SECURE=false \
@@ -154,6 +157,7 @@ jobs:
         working-directory: e2e
         env:
           CIVICDESK_LIVE_URL: http://localhost:8080
+          FAKE_STRIPE_URL: http://localhost:8090
           A11Y_EVIDENCE_DIR: test-results/a11y
         run: |
           npm ci

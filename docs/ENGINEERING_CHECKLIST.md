@@ -204,7 +204,7 @@ Do this before the large refactors, so that finished work stays finished.
 
 - [x] Add direct tests for the larger untested files: `BlogSecondaryTabs`, `ProgramsPublicSection`, `ComplaintsSecondaryTabs`, `SpeakerSignupSection`, `FoiaRequestsTab`, `ReauthDialog`, `ActionMenu`, `rollCall.js`. **[Check]**
 - [ ] Put money, permission, tenancy and restore code first when raising coverage.
-- [x] Add a small set of browser tests for the main money and record paths: pay a permit, pay a bill, register for a program, publish an agenda, restore a backup. Payments are those staff record; online checkout has no browser test.
+- [x] Add a small set of browser tests for the main money and record paths: pay a permit, pay a bill, register for a program, publish an agenda, restore a backup. Payments are those staff record; online checkout has its own test, `e2e/specs/09b-online-checkout.spec.js`, against a stand-in for Stripe (`e2e/fake-stripe/`).
 - [x] Remove the waits in tests (19 `time.sleep` calls), or replace them with a wait for the event.
 - [x] Rename tests that carry audit numbers (`..._round15_endpoints`) for what they check, as `tests/README.md` asks.
 - [x] Move backend rules out of `tests/rules/test_frontend.py`. It checks Python star imports and nginx settings.
