@@ -23,7 +23,7 @@ from fastapi import HTTPException, Request
 from ..payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_owner
 from ..registry import is_module_enabled, is_public_card_enabled
 from ..rows import Conn, Row
-from .account_balances import lock_utility_accounts, sync_utility_account_balance
+from .account_balances import follow_bill, lock_utility_accounts
 from .bill_queries import BILL_TYPE_MODULES
 from .bills import bill_types_allowed_for, load_verified_public_bill
 
@@ -32,7 +32,7 @@ def _mark_bill_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents
     """Credit a bill, fully or partly, and bring a utility account up to date."""
     lock_utility_accounts(conn, bill_id=item_id)
     prev = conn.execute(
-        "SELECT amount_due_cents, amount_paid_cents FROM municipal_bills "
+        "SELECT bill_type, payment_status, account_number, amount_due_cents, amount_paid_cents FROM municipal_bills "
         "WHERE id = %s AND payment_status NOT IN ('paid', 'waived', 'refunded', 'rolled_over', 'certified_to_tax') "
         "FOR UPDATE",
         (item_id,),
@@ -52,7 +52,7 @@ def _mark_bill_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents
         "paid_at = CASE WHEN %s = 'paid' THEN COALESCE(paid_at, now()) ELSE paid_at END, "
         "payment_method = 'stripe', payment_ref = %s, updated_at = now() "
         "WHERE id = %s AND payment_status NOT IN ('paid', 'waived', 'refunded', 'rolled_over', 'certified_to_tax') "
-        "RETURNING reference_number, bill_type, account_number",
+        "RETURNING bill_type, payment_status, account_number, amount_due_cents, amount_paid_cents",
         (next_status, new_paid_cents, next_status, session_id, item_id),
     ).fetchone()
     if row:
@@ -62,8 +62,7 @@ def _mark_bill_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents
                 "VALUES (%s, 'payment', %s, 'stripe', %s, 'stripe')",
                 (item_id, recorded_cents, session_id),
             )
-        if row["bill_type"] == "utility" and row["account_number"]:
-            sync_utility_account_balance(conn, row["account_number"])
+        follow_bill(conn, prev, row)
     return bool(row)
 
 

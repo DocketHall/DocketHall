@@ -96,6 +96,16 @@ def test_part_and_full_payments_are_added_up_in_the_ledger(admin_client, anon_cl
     )
 
 
+@pytest.mark.parametrize("due_now, status", [("115", "partial"), ("80", "paid")])
+def test_a_bill_changed_during_checkout_is_credited_with_what_was_collected(admin_client, anon_client, due_now, status):
+    bill = make_bill(admin_client)
+    ok(admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"amount_due": due_now}))
+    pay(anon_client, "bill", bill["id"], 10000)
+    assert bill_state(bill) == (status, 10000)
+    [row] = ok(admin_client.get(f"/api/payments/bills/{bill['id']}/transactions"))
+    assert (row["kind"], row["amount_cents"]) == ("payment", 10000)
+
+
 def test_two_payments_at_the_same_moment_both_count(admin_client, anon_client):
     from app.db import pool
 

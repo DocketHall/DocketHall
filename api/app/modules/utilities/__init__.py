@@ -98,7 +98,6 @@ MODULE = CivicModule(
         bill_type="utility",
         lock=balances.lock_utility_accounts,
         carry_forward=balances.carry_charge_forward,
-        sync=balances.sync_utility_account_balance,
     ),
     rate_limits=[
         ("POST", "/api/utilities/accounts/apply", 15, 300),
