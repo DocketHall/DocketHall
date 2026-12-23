@@ -16,8 +16,11 @@
 """Agenda, item and council submission queries, shared by the staff screens and the assistant."""
 from __future__ import annotations
 
-from ..writes import insert_row, update_row
+from psycopg.types.json import Jsonb
+
+from ..writes import NOW, insert_row, update_row
 from ..rows import Conn, Row, returned_row
+from .helpers import _COUNCIL_FINALIZED_WHERE
 
 _ANY_AGENDA = object()
 
@@ -28,6 +31,154 @@ def _item_where(item_id: int, agenda_id) -> dict:
 
 def insert_agenda(conn: Conn, values: dict, returning: str = "id") -> Row:
     return insert_row(conn, "agendas", values, returning)
+
+
+def lock_agenda(conn: Conn, agenda_id: int) -> Row | None:
+    """The agenda's own columns, locked until the transaction ends."""
+    return conn.execute(
+        "SELECT title, body, meeting_date, meeting_time, status, finalized_at, minutes_status, "
+        "       uploaded_packet_key, uploaded_minutes_key "
+        "FROM agendas WHERE id = %s FOR UPDATE",
+        (agenda_id,),
+    ).fetchone()
+
+
+def agenda_details(conn: Conn, agenda_id: int) -> Row | None:
+    return conn.execute(
+        "SELECT title, body, meeting_date, meeting_time FROM agendas WHERE id = %s", (agenda_id,)
+    ).fetchone()
+
+
+def update_agenda(conn: Conn, agenda_id: int, changes: dict, returning: str = "id") -> Row | None:
+    return update_row(conn, "agendas", {**changes, "updated_at": NOW}, {"id": agenda_id}, returning)
+
+
+def stamp_finalized(conn: Conn, agenda_id: int) -> None:
+    """Record when an agenda that is already in a finalized category was published, and end its schedule."""
+    update_row(conn, "agendas", {"finalized_at": NOW, "scheduled_publish_at": None}, {"id": agenda_id})
+
+
+def delete_agenda(conn: Conn, agenda_id: int) -> None:
+    conn.execute("DELETE FROM agendas WHERE id = %s", (agenda_id,))
+
+
+def lock_agendas_to_publish(conn: Conn) -> list[int]:
+    """Agendas whose scheduled time has come, without those another process is publishing."""
+    rows = conn.execute(
+        "SELECT id FROM agendas WHERE scheduled_publish_at IS NOT NULL AND scheduled_publish_at <= now() "
+        "AND finalized_at IS NULL ORDER BY id FOR UPDATE SKIP LOCKED"
+    ).fetchall()
+    return [r["id"] for r in rows]
+
+
+def staff_agenda_list(conn: Conn, status: str | None, limit: int, offset: int) -> list[Row]:
+    return conn.execute(
+        "SELECT a.id, a.title, a.body, a.meeting_date, a.meeting_time, a.status, a.finalized_at, "
+        "       a.created_at, a.updated_at, a.media_url, a.media_type, a.minutes_status, a.amended_at, "
+        "       COUNT(DISTINCT i.id) AS item_count, "
+        "       COUNT(d.id) AS doc_count "
+        "FROM agendas a "
+        "LEFT JOIN agenda_items i ON i.agenda_id = a.id "
+        "LEFT JOIN agenda_documents d ON d.agenda_item_id = i.id "
+        "WHERE (%(status)s::text IS NULL OR a.status = %(status)s) "
+        "GROUP BY a.id ORDER BY a.updated_at DESC, a.id DESC LIMIT %(limit)s OFFSET %(offset)s",
+        {"status": status or None, "limit": limit, "offset": offset},
+    ).fetchall()
+
+
+def finalized_agenda_list(conn: Conn, limit: int, offset: int) -> list[Row]:
+    return conn.execute(
+        "SELECT a.id, a.title, a.body, a.meeting_date, a.meeting_time, a.status, "
+        "       a.finalized_at, a.created_at, a.updated_at, a.media_url, a.media_type, a.minutes_status, a.amended_at, "
+        "       COUNT(DISTINCT i.id) AS item_count, "
+        "       COUNT(d.id) AS doc_count, "
+        "       a.media_captions_confirmed AND a.media_transcript <> '' AS has_transcript, "
+        "       a.media_captions_confirmed AND a.media_captions_vtt <> '' AS has_captions "
+        "FROM agendas a "
+        "LEFT JOIN agenda_items i ON i.agenda_id = a.id "
+        "LEFT JOIN agenda_documents d ON d.agenda_item_id = i.id "
+        f"WHERE {_COUNCIL_FINALIZED_WHERE} "
+        "GROUP BY a.id ORDER BY a.meeting_date DESC NULLS LAST, a.updated_at DESC, a.id DESC LIMIT %s OFFSET %s",
+        (limit, offset),
+    ).fetchall()
+
+
+def council_usernames(conn: Conn) -> list[str]:
+    rows = conn.execute(
+        "SELECT username FROM users WHERE is_active = TRUE AND role = 'council_member' ORDER BY username"
+    ).fetchall()
+    return [r["username"] for r in rows]
+
+
+def recent_roll_calls(conn: Conn) -> list:
+    rows = conn.execute(
+        "SELECT minutes_roll_call FROM agenda_items WHERE jsonb_array_length(minutes_roll_call) > 0 ORDER BY id DESC LIMIT 50"
+    ).fetchall()
+    return [r["minutes_roll_call"] for r in rows]
+
+
+def ordinance_items(conn: Conn, limit: int, offset: int) -> list[Row]:
+    """Items about an ordinance or a resolution, with the meeting each was on."""
+    return conn.execute(
+        "SELECT i.id AS item_id, i.ordinance_number, i.title, i.minutes_action, i.minutes_motion_by, "
+        "       i.minutes_second_by, i.minutes_vote, i.minutes_roll_call, "
+        "       a.id AS agenda_id, a.title AS agenda_title, a.body, a.meeting_date "
+        "FROM agenda_items i "
+        "JOIN agendas a ON a.id = i.agenda_id "
+        "WHERE i.ordinance_number <> '' OR i.title ILIKE '%%ordinance%%' OR i.title ILIKE '%%resolution%%' "
+        "ORDER BY a.meeting_date DESC NULLS LAST, i.id DESC "
+        "LIMIT %s OFFSET %s",
+        (limit, offset),
+    ).fetchall()
+
+
+def template(conn: Conn, template_id: int) -> Row | None:
+    return conn.execute("SELECT name, items FROM agenda_templates WHERE id = %s", (template_id,)).fetchone()
+
+
+def insert_template(conn: Conn, *, name: str, body: str, meeting_time: str, items: list[dict]) -> int:
+    values = {"name": name, "body": body, "meeting_time": meeting_time, "items": Jsonb(items)}
+    return insert_row(conn, "agenda_templates", values)["id"]
+
+
+def agenda_items(conn: Conn, agenda_id: int) -> list[Row]:
+    """What staff typed about each item, in the order of the meeting."""
+    return conn.execute(
+        "SELECT id, position, title, description, section, presenter, recommended_motion, fiscal_impact, source_item_id "
+        "FROM agenda_items WHERE agenda_id = %s ORDER BY position, id",
+        (agenda_id,),
+    ).fetchall()
+
+
+def item_is_elsewhere(conn: Conn, agenda_id: int, item: Row) -> bool:
+    """Whether the backlog or another agenda has the item's source, one made from it, or one with the same text."""
+    return conn.execute(
+        "SELECT 1 FROM agenda_items "
+        "WHERE (agenda_id IS NULL OR agenda_id <> %s) "
+        "  AND (id = %s OR source_item_id = %s "
+        "       OR (lower(trim(title)) = lower(trim(%s)) AND trim(description) = trim(%s))) LIMIT 1",
+        (agenda_id, item["source_item_id"], item["id"], item["title"], item["description"]),
+    ).fetchone() is not None
+
+
+def move_item_to_folder(conn: Conn, item_id: int, *, position: int, folder: str, target_body: str) -> None:
+    """Put an item of a deleted meeting in the backlog."""
+    conn.execute(
+        "UPDATE agenda_items SET "
+        "agenda_id = NULL, "
+        "position = %s, "
+        "folder = %s, "
+        "target_body = CASE WHEN target_body = '' THEN %s ELSE target_body END, "
+        "todo_status = CASE WHEN todo_status = '' THEN 'open' ELSE todo_status END, "
+        "source_agenda_id = NULL "
+        "WHERE id = %s",
+        (position, folder, target_body, item_id),
+    )
+
+
+def document_object_keys(conn: Conn, item_ids: list[int]) -> list[str]:
+    rows = conn.execute("SELECT object_key FROM agenda_documents WHERE agenda_item_id = ANY(%s)", (item_ids,)).fetchall()
+    return [r["object_key"] for r in rows]
 
 
 def insert_item(conn: Conn, values: dict) -> int:

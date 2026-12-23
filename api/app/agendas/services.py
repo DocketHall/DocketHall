@@ -44,3 +44,11 @@ def remove_item(conn: Conn, agenda_id: int, item_id: int) -> tuple[str, list[str
     helpers.renumber_items(conn, agenda_id)
     helpers.touch_agenda(conn, agenda_id)
     return row["title"], keys
+
+
+def loaded_agenda(conn: Conn, agenda_id: int) -> dict:
+    """An agenda with its items, documents and log, or a 404 answer."""
+    agenda = helpers.load_agenda(conn, agenda_id)
+    if agenda is None:
+        raise HTTPException(status_code=404, detail="Agenda not found")
+    return agenda

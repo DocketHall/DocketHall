@@ -35,10 +35,10 @@ from tests.support.paths import REPO
 @pytest.fixture()
 def notices(monkeypatch):
     from app import webhooks
-    from app.agendas import routes
+    from app.agendas import publishing
 
     sent = []
-    monkeypatch.setattr(routes, "notify_topic_subscribers", lambda topic, *a, **k: sent.append(topic))
+    monkeypatch.setattr(publishing, "notify_topic_subscribers", lambda topic, *a, **k: sent.append(topic))
     monkeypatch.setattr(webhooks, "dispatch_webhook_event", lambda event, data, **_: sent.append(event))
     return sent
 
@@ -127,7 +127,7 @@ def test_finalizing_through_rest_notifies_once(admin_client, notices):
 
 
 def test_finalize_service_matches_rest(admin_client, notices):
-    from app.agendas.routes import finalize_agenda, notify_agenda_finalized
+    from app.agendas.publishing import finalize_agenda, notify_agenda_finalized
     from app.db import pool
 
     user = {"username": "clerk", "role": "admin"}
@@ -405,7 +405,7 @@ def test_packets_include_long_csv_attachments_and_say_when_rows_are_cut():
 
 
 def test_scheduled_publishing_finalizes_like_staff_do(admin_client, notices):
-    from app.agendas.routes import run_scheduled_publishing
+    from app.agendas.publishing import run_scheduled_publishing
     from app.db import pool
 
     agenda = make_agenda(admin_client, "Budget")

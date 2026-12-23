@@ -1,0 +1,266 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""What staff change on an agenda itself: its details, category, publishing time, recording and minutes.
+
+Once an agenda is final the public has seen it, so a change to its details is marked and logged, and only an
+administrator can reopen it. Only an administrator changes minutes that are approved.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from typing import NamedTuple
+
+from fastapi import HTTPException, Request
+
+from . import queries
+from .helpers import (
+    load_preferences, log_agenda_event, media_row, media_text_problem, require_image_descriptions, validate_media,
+)
+from .models import AgendaPatch
+from .publishing import finalize_agenda, named_finalized, notify_agenda_finalized
+from .services import loaded_agenda, require_configured_body
+from ..audit import record_audit
+from ..db import pool
+from ..rows import Conn, Row, require_row
+from ..writes import NOW
+
+
+@dataclass(frozen=True)
+class EditedAgenda:
+    agenda: dict
+    reopened: bool
+    minutes_approved: bool
+    minutes_reverted: bool
+
+
+@dataclass(frozen=True)
+class _CategoryChange:
+    """`status` is None when the category was not sent, and "" for no category."""
+    status: str | None
+    was_final: bool
+    is_final: bool
+
+    @property
+    def finalizes(self) -> bool:
+        return self.is_final and not self.was_final
+
+    @property
+    def reopens(self) -> bool:
+        return self.was_final and self.status is not None and not self.is_final
+
+    @property
+    def stays_final(self) -> bool:
+        return self.was_final and not self.reopens
+
+
+class _Recording(NamedTuple):
+    url: str
+    kind: str
+    transcript: str
+    confirmed: bool
+
+    @property
+    def problem(self) -> str:
+        """Why it is not ready for the public, or ""."""
+        return media_text_problem(*self)
+
+
+class _Details(NamedTuple):
+    """What is printed at the top of the agenda and the minutes."""
+    title: str
+    body: str
+    meeting_date: date | None
+    meeting_time: str
+
+
+_DETAIL_LABELS = ("title", "governing body", "meeting date", "meeting time")  # In the order of _Details.
+
+
+def _stripped(text: str | None) -> str | None:
+    return None if text is None else text.strip()
+
+
+def _sent(**columns) -> dict:
+    """The columns whose value was in the request."""
+    return {column: value for column, value in columns.items() if value is not None}
+
+
+def _check_category(conn: Conn, prev: Row, body: AgendaPatch) -> _CategoryChange:
+    """Refuse a governing body or category that the city has not set up, and say what the change of category means."""
+    # The settings are read only when one of the two was sent; otherwise only the name tells whether a category is final.
+    prefs = load_preferences(conn) if (body.body is not None or body.status is not None) else {"categories": []}
+    governing_body, status = _stripped(body.body), _stripped(body.status)
+    # An agenda may keep a body that has since been removed from the preferences.
+    if governing_body is not None and governing_body != prev["body"]:
+        require_configured_body(prefs, governing_body)
+    marked_final = {c["name"]: c["warn_on_leave"] for c in prefs["categories"]}
+    if status and status not in marked_final:
+        raise HTTPException(status_code=400, detail="Category must be one of the configured agenda categories")
+
+    def is_final(name: str | None) -> bool:
+        return bool(name and (marked_final.get(name) or named_finalized(name)))
+
+    return _CategoryChange(
+        status, was_final=prev["finalized_at"] is not None or is_final(prev["status"]), is_final=is_final(status)
+    )
+
+
+def _require_approved_minutes_unchanged(body: AgendaPatch) -> None:
+    if body.minutes_status is not None and body.minutes_status != "approved":
+        raise HTTPException(status_code=403, detail="Only an administrator can revert approved minutes")
+    if body.minutes_notes is not None or body.minutes_attendance is not None:
+        raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
+
+
+def _recording_changes(body: AgendaPatch, before: _Recording, url: str | None, kind: str | None) -> dict:
+    changes = _sent(
+        media_url=url, media_type=kind, media_transcript=_stripped(body.media_transcript),
+        media_captions_confirmed=body.media_captions_confirmed,
+    )
+    if url is not None and url != before.url:
+        changes.setdefault("media_captions_confirmed", False)  # A confirmation covers one recording only.
+        if before.url:
+            # Caption timings belong to the old recording.
+            changes.update(media_captions_vtt="", media_captions_name="")
+    return changes
+
+
+def _minutes_changes(body: AgendaPatch) -> dict:
+    return _sent(
+        minutes_attendance=_stripped(body.minutes_attendance), minutes_notes=_stripped(body.minutes_notes),
+        minutes_status=body.minutes_status,
+    )
+
+
+def _publish_time(text: str) -> datetime | None:
+    """The time in a request, in UTC unless it says otherwise. Blank text cancels the schedule."""
+    if not text.strip():
+        return None
+    try:
+        when = datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="scheduled_publish_at must be an ISO-8601 date/time") from None
+    return when.replace(tzinfo=UTC) if when.tzinfo is None else when
+
+
+def _schedule_changes(conn: Conn, agenda_id: int, body: AgendaPatch) -> dict:
+    if body.scheduled_publish_at is None:
+        return {}
+    when = _publish_time(body.scheduled_publish_at)
+    if when is not None:
+        require_image_descriptions(conn, agenda_id)
+    return {"scheduled_publish_at": when}
+
+
+def _new_details(before: _Details, body: AgendaPatch) -> _Details:
+    """The details as they will be. A blank title keeps the old one."""
+    governing_body, meeting_time = _stripped(body.body), _stripped(body.meeting_time)
+    return _Details(
+        title=_stripped(body.title) or before.title,
+        body=before.body if governing_body is None else governing_body,
+        meeting_date=body.meeting_date or before.meeting_date,
+        meeting_time=before.meeting_time if meeting_time is None else meeting_time,
+    )
+
+
+def _amendments(before: _Details, after: _Details) -> str:
+    """Each changed detail with its old and new value, for the log."""
+    return "; ".join(
+        f"{label}: {old or '(none)'} → {new or '(none)'}"
+        for label, old, new in zip(_DETAIL_LABELS, before, after, strict=True)
+        if new != old
+    )
+
+
+def _category_columns(change: _CategoryChange, amended: str) -> dict:
+    """The status is left out when `finalize_agenda` is going to set it."""
+    if change.reopens:
+        return {"status": change.status, "finalized_at": None, "amended_at": None}
+    columns: dict = {"amended_at": NOW} if amended else {}
+    if change.status is not None and not change.finalizes:
+        columns["status"] = change.status
+    return columns
+
+
+def _require_public_recording_ready(conn: Conn, agenda_id: int, before: _Recording, *, scheduling: bool) -> None:
+    """For an agenda that is public or about to be: a new recording needs its text alternative now, and a
+    ready one cannot be made unready. Recordings published before this rule stay editable."""
+    now = _Recording(*media_row(conn, agenda_id))
+    changed = (now.url, now.kind) != (before.url, before.kind)
+    if now.problem and (changed or scheduling or not before.problem):
+        raise HTTPException(status_code=400, detail=now.problem)
+
+
+def _record_amendment(conn: Conn, agenda_id: int, amended: str, username: str) -> None:
+    log_agenda_event(conn, agenda_id, "details_amended", username, amended)
+    record_audit(
+        username, "agenda.details_amended", "agendas", agenda_id,
+        f"Amended finalized agenda #{agenda_id}: {amended}", conn=conn,
+    )
+
+
+def _move(conn: Conn, agenda_id: int, prev_status: str, change: _CategoryChange, user: dict, request: Request) -> dict:
+    """Publish the agenda or log its new category, and return it as it now is."""
+    if change.finalizes:
+        agenda, _ = finalize_agenda(conn, agenda_id, user, status=change.status)
+        notify_agenda_finalized(agenda, user, request, conn=conn)
+        return agenda
+    if change.status is not None and change.status != prev_status:
+        action = f"moved to {change.status}" if change.status else f"removed from {prev_status}"
+        log_agenda_event(conn, agenda_id, action, user["username"])
+    return loaded_agenda(conn, agenda_id)
+
+
+def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict, request: Request) -> EditedAgenda:
+    """Save what was sent and leave the rest. Publishing and its messages are saved in the same transaction."""
+    with pool.connection() as conn, conn.transaction():
+        prev = queries.lock_agenda(conn, agenda_id)
+        if not prev:
+            raise HTTPException(status_code=404, detail="Agenda not found")
+        category = _check_category(conn, prev, body)
+        is_admin = user.get("role") == "admin"
+        if category.reopens and not is_admin:
+            raise HTTPException(status_code=403, detail="Only an administrator can un-finalize a finalized agenda")
+        minutes_locked = prev["minutes_status"] == "approved" and not is_admin
+        if minutes_locked:
+            _require_approved_minutes_unchanged(body)
+        url, kind = validate_media(body.media_url, body.media_type)
+        recording = _Recording(*media_row(conn, agenda_id))
+        schedule = _schedule_changes(conn, agenda_id, body)
+        before = _Details(prev["title"], prev["body"], prev["meeting_date"], prev["meeting_time"])
+        details = _new_details(before, body)
+        if minutes_locked and details != before:
+            # These details are printed at the top of the approved minutes.
+            raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
+        amended = _amendments(before, details) if category.stays_final else ""
+        changes = {
+            **details._asdict(), **_recording_changes(body, recording, url, kind), **_minutes_changes(body),
+            **schedule, **_category_columns(category, amended),
+        }
+        saved = require_row(queries.update_agenda(conn, agenda_id, changes, "scheduled_publish_at"))
+        if category.stays_final or saved["scheduled_publish_at"] is not None:
+            _require_public_recording_ready(conn, agenda_id, recording, scheduling=bool(schedule))
+        if amended:
+            _record_amendment(conn, agenda_id, amended, user["username"])
+        agenda = _move(conn, agenda_id, prev["status"], category, user, request)
+    minutes_changed = body.minutes_status is not None and body.minutes_status != prev["minutes_status"]
+    return EditedAgenda(
+        agenda,
+        reopened=category.reopens,
+        minutes_approved=minutes_changed and body.minutes_status == "approved",
+        minutes_reverted=minutes_changed and prev["minutes_status"] == "approved",
+    )
