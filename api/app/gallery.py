@@ -500,10 +500,15 @@ def list_photos(
     q: str = Query("", max_length=120),
     limit: int = Query(500, ge=1, le=500),
     offset: int = Query(0, ge=0),
-    _: dict = Depends(require_permission("gallery.manage", "blog.manage", "pages.manage", "notices.manage")),
+    user: dict = Depends(require_permission("gallery.manage", "blog.manage", "pages.manage", "notices.manage")),
 ):
     """List gallery photos for management and for picking images inside Blog Posts / City Pages."""
     clauses = ["1=1"]
+    if not has_permission(user, "gallery.manage"):  # a picture residents cannot see would not show in a post
+        clauses.append(
+            "a.is_public AND p.is_published AND (p.publish_at IS NULL OR p.publish_at <= now()) "
+            f"AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})"
+        )
     params: list = []
     if album_id is not None:
         clauses.append("p.album_id = %s")

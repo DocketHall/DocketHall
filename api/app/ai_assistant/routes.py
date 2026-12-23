@@ -695,6 +695,7 @@ def _execute_confirmed_actions(pending: list[AiPendingActionIn], user: dict) -> 
     return {"reply": "\n".join(parts) or "No changes made.", "actions": actions}
 
 
+PUBLIC_BUSY = "The assistant is not available right now. Please try again later, or contact City Hall."
 _PUBLIC_AI_STREAM_SEM = threading.Semaphore(4)
 _STAFF_AI_STREAM_SEM = threading.Semaphore(8)
 _MAX_SSE_QUEUE_ITEMS = 256
@@ -750,7 +751,9 @@ def _sse_ai_stream(  # noqa: C901, PLR0915
                 _safe_put(("done", res))
         except HTTPException as exc:
             if not cancel_ev.is_set():
-                _safe_put(("error", {"detail": exc.detail, "status_code": exc.status_code}))
+                # The full message names the city's spending limit, which is for staff.
+                detail = PUBLIC_BUSY if public_mode and exc.status_code == 429 else exc.detail
+                _safe_put(("error", {"detail": detail, "status_code": exc.status_code}))
         except Exception:
             logger.exception("AI streaming request failed (public_mode=%s)", public_mode)
             if not cancel_ev.is_set():

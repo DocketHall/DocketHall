@@ -431,7 +431,7 @@ def add_post(body: PostIn, user: dict, *, request: Request | None = None) -> dic
                 body.lead_in.strip(),
                 body.body.strip(),
                 Jsonb(tags),
-                body.author_name.strip() or user["username"],
+                body.author_name.strip(),
                 body.is_featured,
                 body.is_published,
                 pub_dt,

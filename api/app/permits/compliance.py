@@ -447,7 +447,7 @@ def get_property_profile(  # noqa: C901
                 sql.SQL(_COMP_COLS), sql.SQL(" OR ").join(comp_clauses)
             ),
             comp_params,
-        ).fetchall() if comp_clauses else []
+        ).fetchall() if comp_clauses and is_feature_enabled("licensing", "compliance_programs") else []
 
         code_cases: list[dict] = []
         if eff_addr_re and is_module_enabled("complaints") and has_permission(user, "complaints.manage"):

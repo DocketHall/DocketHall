@@ -20,6 +20,7 @@ from app.city_calendar import online_payments as calendar_payments
 from app.payments import bill_checkout
 from app.permits import online_payments as permit_payments
 from fastapi import HTTPException
+from tests.support.payments import clerk, make_bill
 from tests.support.rows import row
 
 VERIFIED = {"id": 5, "email": "Pat@Example.com", "email_verified": True, "permissions": []}
@@ -73,7 +74,7 @@ def test_an_open_bill_can_be_paid(payment_status):
 
 
 @pytest.mark.parametrize("bill_type", ["utility", "citation"])
-def test_anyone_with_the_number_may_pay_a_public_bill(public_cards, bill_type):
+def test_a_public_bill_accepts_its_own_number(public_cards, bill_type):
     bill_checkout._require_bill_payer(None, _bill(bill_type), " cit-1 ")
 
 
@@ -100,6 +101,50 @@ def test_an_unverified_address_does_not_make_someone_the_owner(public_cards):
     public_cards(False)
     user = {**VERIFIED, "email_verified": False}
     assert _status(lambda: bill_checkout._require_bill_payer(user, _bill("utility"), "")) == 404
+
+
+@pytest.fixture()
+def pay(monkeypatch):
+    """Start a checkout, and return its status and what the checkout page was sent."""
+    from app import stripe_api
+
+    forms = []
+    monkeypatch.setenv("APP_BASE_URL", "https://city.example")
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
+    monkeypatch.setattr(stripe_api, "stripe_request", lambda *_a, form_data=None, **_kw: forms.append(form_data) or {
+        "id": "cs_test_1", "url": "https://checkout.stripe.com/c/1"})
+
+    def start(client, bill, **over):
+        forms.clear()
+        res = client.post("/api/payments/checkout", json={
+            "item_type": "bill", "item_id": bill["id"], "reference_number": bill["reference_number"], **over})
+        return res.status_code, str(forms) + res.text
+
+    return start
+
+
+def test_the_public_needs_a_second_detail_to_start_a_checkout(admin_client, anon_client, pay):
+    bill = make_bill(admin_client, bill_type="utility", account_number="ACCT-9", service_address="12 Oak St", amount_due="$83.17")
+    for proof in ({}, {"verify": "ACCT-8"}):
+        status, shown = pay(anon_client, bill, **proof)
+        assert status == 404 and "8317" not in shown and "83.17" not in shown
+    assert pay(anon_client, bill, verify="ACCT-9")[0] == 200
+
+
+def test_a_settled_bill_is_not_described_without_the_second_detail(admin_client, anon_client, pay):
+    from tests.support.payments import sql
+
+    bill = make_bill(admin_client)
+    sql("UPDATE municipal_bills SET payment_status = 'waived' WHERE id = %s", bill["id"])
+    assert pay(anon_client, bill)[0] == 404
+    assert pay(anon_client, bill, verify="Payer")[0] == 400
+
+
+def test_billing_staff_start_a_checkout_only_for_their_own_bills(admin_client, pay):
+    citation = make_bill(admin_client, description="Noise citation")
+    status, shown = pay(clerk("utilities.manage"), citation, reference_number="")
+    assert status == 404 and "Noise citation" not in shown
+    assert pay(clerk("citations.manage"), citation, reference_number="")[0] == 200
 
 
 def _calendar(user, row, number):

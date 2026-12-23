@@ -123,7 +123,7 @@ export default function PayBillsPublicTab({ billType = '', publicFeatures = /** 
     try {
       const r = await publicRequest('/api/payments/checkout', {
         method: 'POST',
-        json: { item_type: 'bill', item_id: bill.id, reference_number: bill.reference_number || '' },
+        json: { item_type: 'bill', item_id: bill.id, reference_number: bill.reference_number || '', verify: proofFor(bill) },
       });
       const d = await r.json().catch(() => ({}));
       const safeUrl = safeHttpUrl(d?.checkout_url);

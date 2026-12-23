@@ -99,7 +99,7 @@ _SPEAKER_SELECT = (
     "s.email, s.phone, s.stance, s.topic_note, s.queue_order, s.status, "
     "s.speaking_seconds, s.created_at, COALESCE(i.title, '') AS item_title, i.position AS item_position "
     "FROM agenda_speakers s "
-    "LEFT JOIN agenda_items i ON i.id = s.agenda_item_id "
+    "LEFT JOIN agenda_items i ON i.id = s.agenda_item_id AND i.agenda_id = s.agenda_id "
 )
 
 

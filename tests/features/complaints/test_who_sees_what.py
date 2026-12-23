@@ -1,0 +1,79 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+"""What a case shows to residents, and to staff who may not open confidential files."""
+
+import json
+
+import pytest
+from tests.support.accounts import make_user, sign_in
+from tests.support.assistant import run, staff
+from tests.support.payments import ok, sql
+from tests.support.permits import sign_up
+
+URL = "/api/complaints"
+
+
+@pytest.fixture()
+def case(admin_client, api_app):
+    """A resident and the complaint they filed, with a reply from staff."""
+    resident = sign_up(api_app)
+    made = ok(resident.post(f"{URL}/public", json={
+        "conduct_description": "Tall grass", "subject_property_address": "2 Elm St", "person_involved": "Sam Neighbor"}))
+    ok(admin_client.post(f"{URL}/{made['id']}/messages", json={"body": "We will look"}), 201)
+    return resident, made
+
+
+def test_a_new_complaint_stays_out_of_the_public_log_until_staff_act(admin_client, anon_client, case):
+    _, made = case
+
+    def listed():
+        shown = [i["id"] for i in ok(anon_client.get(f"{URL}/public-log"))["items"]]
+        asked = [i["id"] for i in ok(anon_client.get(f"{URL}/public-log?status=submitted"))["items"]]
+        assert asked == []
+        return shown
+
+    assert listed() == []
+    ok(admin_client.patch(f"{URL}/{made['id']}", json={"status": "investigating"}))
+    assert listed() == [made["id"]]
+
+
+def test_residents_do_not_see_staff_sign_in_names(case):
+    resident, made = case
+    posted = ok(resident.post(f"{URL}/{made['id']}/messages", json={"body": "Thank you"}), 201)["messages"]
+    listed = ok(resident.get(f"{URL}/mine"))["items"][0]["messages"]
+    for messages in (posted, listed):
+        assert {m["body"]: m["sender_username"] for m in messages} == {
+            "We will look": "City Staff", "Thank you": resident.user["username"]}
+
+
+def test_a_reply_does_not_name_confidential_files(admin_client, case):
+    _, made = case
+    ok(admin_client.post(f"{URL}/{made['id']}/documents", files={"file": ("witness.txt", b"hello", "text/plain")},
+                         data={"is_confidential": "true", "title": "Witness Jane"}))
+    officer = sign_in(make_user("admin_staff")["username"])
+    res = officer.post(f"{URL}/{made['id']}/messages", json={"body": "Noted"})
+    assert res.status_code == 201 and res.json()["restricted_document_count"] == 1
+    assert "witness.txt" not in res.text and "Witness Jane" not in res.text
+
+
+def test_the_assistant_tells_only_case_staff_who_is_assigned(case):
+    resident, made = case
+    sql("UPDATE complaints SET assigned_to = 'inspector_bob' WHERE id = %s", made["id"])
+    owner = {**staff("complaints.log"), "id": resident.user["id"], "username": resident.user["username"]}
+    for user, named in ((owner, False), (staff("complaints.manage"), True)):
+        answer = run("get_complaint_details", user, complaint_number=made["complaint_number"])
+        assert answer["ok"] and ("inspector_bob" in json.dumps(answer, default=str)) == named

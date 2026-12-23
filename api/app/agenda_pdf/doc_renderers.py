@@ -24,6 +24,7 @@ import logging
 import re
 import zipfile
 
+from defusedxml import ElementTree as ET
 from openpyxl import load_workbook
 from PIL import Image as PILImage
 
@@ -367,6 +368,41 @@ def _render_table_html(
     return "".join(parts)
 
 
+def _hidden_rows_and_columns(zf: zipfile.ZipFile, part: str) -> tuple[set[int], set[int]]:
+    """Row and column numbers hidden on a worksheet. openpyxl does not give them when it reads row by row."""
+    rows: set[int] = set()
+    columns: set[int] = set()
+    number = 0
+    with zf.open(part) as fh:
+        for event, el in ET.iterparse(fh, events=("start", "end")):
+            name = el.tag.rsplit("}", 1)[-1]
+            if event == "end":
+                el.clear()
+                continue
+            if name not in ("row", "col"):
+                continue
+            hidden = (el.get("hidden") or "").lower() in ("1", "true")
+            if name == "col" and hidden:
+                columns.update(range(int(el.get("min") or 1), min(int(el.get("max") or 1), _MAX_TABLE_COLS) + 1))
+            elif name == "row":
+                number = int(el.get("r") or number + 1)
+                if number > _MAX_SCANNED_ROWS + 1:
+                    break
+                if hidden:
+                    rows.add(number)
+    return rows, columns
+
+
+def _visible_cells(rows: Iterable[tuple], hidden_rows: set[int], hidden_columns: set[int]) -> Iterable[Iterable]:
+    for number, row in enumerate(rows, start=1):
+        if number in hidden_rows:
+            yield ()
+        elif hidden_columns:
+            yield [c for i, c in enumerate(row, start=1) if i not in hidden_columns]
+        else:
+            yield row
+
+
 def render_xlsx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
     tag = heading_tag if heading_tag in ("h2", "h3", "h4") else "h2"
     parts: list[str] = []
@@ -381,15 +417,18 @@ def render_xlsx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
             )
         wb = load_workbook(io.BytesIO(data), data_only=True, read_only=True)
         try:
-            sheet_names = list(wb.sheetnames)
+            sheet_names = [ws.title for ws in wb.worksheets if ws.sheet_state == "visible"]
             sheets_truncated = len(sheet_names) > _MAX_SPREADSHEET_SHEETS
             for sheet_name in sheet_names[:_MAX_SPREADSHEET_SHEETS]:
                 parts.append(f"<{tag}>{escape_html(sheet_name)}</{tag}>")
                 ws = wb[sheet_name]
                 # Without these limits openpyxl fills in every missing row and column of a sparse sheet
-                rows, rows_truncated = _collect_table_rows(
-                    ws.iter_rows(max_row=_MAX_SCANNED_ROWS + 1, max_col=_MAX_TABLE_COLS, values_only=True)
-                )
+                with zipfile.ZipFile(io.BytesIO(data)) as zf:
+                    hidden_rows, hidden_columns = _hidden_rows_and_columns(zf, ws._worksheet_path)
+                rows, rows_truncated = _collect_table_rows(_visible_cells(
+                    ws.iter_rows(max_row=_MAX_SCANNED_ROWS + 1, max_col=_MAX_TABLE_COLS, values_only=True),
+                    hidden_rows, hidden_columns,
+                ))
                 wider = (ws.max_column or 0) > _MAX_TABLE_COLS
                 parts.append(_render_table_html(rows, "(Empty sheet)", truncated=rows_truncated, wider=wider))
             if sheets_truncated:

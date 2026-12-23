@@ -33,11 +33,28 @@ def _document_agenda_is_finalized(conn: Conn, document_id: int) -> bool:
     return agenda_id is not None and is_council_finalized(conn, agenda_id)
 
 
+def _document_is_public(conn: Conn, document_id: int) -> bool:
+    """An uploaded packet replaces the assembled one and may leave attachments out, so then none is public."""
+    agenda_id = _agenda_of_document(conn, document_id)
+    if agenda_id is None or not is_council_finalized(conn, agenda_id):
+        return False
+    row = conn.execute("SELECT uploaded_packet_key FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
+    return bool(row and not (row["uploaded_packet_key"] or "").strip())
+
+
+def _packet_is_public(conn: Conn, agenda_id: int) -> bool:
+    """The web version is of the uploaded packet, so it goes when that is removed."""
+    if not is_council_finalized(conn, agenda_id):
+        return False
+    row = conn.execute("SELECT uploaded_packet_key FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
+    return bool(row and (row["uploaded_packet_key"] or "").strip())
+
+
 def _minutes_are_public(conn: Conn, agenda_id: int) -> bool:
     if not is_council_finalized(conn, agenda_id):
         return False
-    row = conn.execute("SELECT minutes_status FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
-    return bool(row and (row["minutes_status"] or "draft") == "approved")
+    row = conn.execute("SELECT minutes_status, uploaded_minutes_key FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
+    return bool(row and (row["minutes_status"] or "draft") == "approved" and (row["uploaded_minutes_key"] or "").strip())
 
 
 def _require_agenda_unlocked(conn: Conn, agenda_id: int) -> None:
@@ -57,13 +74,13 @@ def _require_document_unlocked(conn: Conn, document_id: int) -> None:
 STORED_PDFS = [
     StoredPdfKind(
         "agenda_document", "agendas",
-        is_public=_document_agenda_is_finalized,
+        is_public=_document_is_public,
         is_locked=_document_agenda_is_finalized,
         require_unlocked=_require_document_unlocked,
     ),
     StoredPdfKind(
         "agenda_packet", "agendas",
-        is_public=is_council_finalized,
+        is_public=_packet_is_public,
         is_locked=is_council_finalized,
         require_unlocked=_require_agenda_unlocked,
     ),

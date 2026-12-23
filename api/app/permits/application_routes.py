@@ -105,7 +105,7 @@ def update_draft_permit(  # noqa: C901
         next_email = body.applicant_email.strip() if body.applicant_email is not None else None
         email_changed = next_email is not None and next_email != (cur.get("applicant_email") or "")
 
-        next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur)
+        next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur, user)
         next_custom = clean_custom_data(body.custom_data) if body.custom_data is not None else cur.get("custom_data") or {}
         conn.execute(
             "UPDATE permits SET "

@@ -28,6 +28,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from pydantic import ValidationError
+from tests.support.complaints import start_work
 from tests.support.rows import row
 
 SECRET = "Private sentence from the complainant"
@@ -44,6 +45,7 @@ def _case(admin_client, cid):
     return res.json()
 
 def _public_json(anon_client, number):
+    start_work()
     log = anon_client.get("/api/complaints/public-log", params={"q": number})
     lookup = anon_client.get("/api/complaints/public-lookup", params={"number": number})
     assert log.status_code == lookup.status_code == 200

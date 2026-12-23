@@ -812,8 +812,8 @@ def is_notice_public(conn: Conn, notice_id: int) -> bool:
     """Whether residents can see this notice now."""
     row = conn.execute(
         "SELECT 1 FROM city_notices WHERE id = %s AND is_published = TRUE "
-        "AND publish_at <= now() "
+        "AND publish_at <= now() AND NOT category = ANY(%s) "
         f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL})",
-        (notice_id,),
+        (notice_id, off_notice_categories()),
     ).fetchone()
     return row is not None

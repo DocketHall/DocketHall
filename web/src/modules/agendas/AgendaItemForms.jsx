@@ -338,7 +338,9 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
   const [counterparty, setCounterparty] = useState('');
   const [effectiveDate, setEffectiveDate] = useState(agenda.meeting_date || '');
   const [expirationDate, setExpirationDate] = useState('');
-  const [isPublic, setIsPublic] = useState(true);
+  const finalized = Boolean(agenda.finalized_at) || String(agenda.status || '').toLowerCase().startsWith('finalized');
+  const [publishChoice, setIsPublic] = useState(true);
+  const isPublic = finalized && publishChoice;
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [err, setErr] = useState('');
@@ -412,9 +414,19 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
       </div>
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: '.5rem' }}>
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontSize: '.85rem', cursor: 'pointer' }}>
-          <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} style={{ width: 'auto' }} />
+          <input
+            type="checkbox"
+            checked={isPublic}
+            disabled={!finalized}
+            aria-describedby={finalized ? undefined : `agendaitemforms-publish-hint-${item.id}`}
+            onChange={(e) => setIsPublic(e.target.checked)}
+            style={{ width: 'auto' }}
+          />
           <span>Publish to Public Records portal</span>
         </label>
+        {!finalized && (
+          <span id={`agendaitemforms-publish-hint-${item.id}`} className="muted" style={{ fontSize: '.8rem' }}>Items can be published once the agenda is finalized.</span>
+        )}
         <BusyButton type="submit" className="btn sm primary" busy={busy}>
           {busy ? 'Archiving…' : 'Archive to Public Records'}
         </BusyButton>

@@ -22,7 +22,7 @@ Staff with the **Manage Blog Categories, Posts & Comments** permission. The webs
 ## Steps
 
 1. Open [**Blog & Articles**](/app/blog-manage) and select **+ New Post**.
-2. Enter **Post Title** and choose **Blog Category**. Add **Author / Department Byline** and **Lead-In Summary** if you like.
+2. Enter **Post Title** and choose **Blog Category**. Add **Author / Department Byline** and **Lead-In Summary** if you like. Without a byline, the public sees "City Staff".
 3. Write the article in **Full Post Content (Rich Custom Formatting)**.
 4. To post later, set **Start Display Date / Time**. To take it down on a date, set **Stop Display Date (optional)**.
 5. For a picture, choose a file under **Featured Cover Image**. Then choose **Describe this image** and write the description, or **Decorative (adds no information)**.

@@ -18,7 +18,7 @@
 
 import pytest
 
-from tests.support.complaints import attach, count_queries, file_complaint, say
+from tests.support.complaints import attach, count_queries, file_complaint, say, start_work
 from tests.support.payments import ok, sql
 
 URL = "/api/complaints"
@@ -29,6 +29,7 @@ def busy_case(admin, resident):
     made = file_complaint(resident)
     ok(say(admin, made, f"About {made['complaint_number']}"), 201)
     ok(attach(admin, made, name=f"{made['id']}.txt"))
+    start_work()
     ok(admin.post(f"{URL}/{made['id']}/reinspections", json={"outcome": "scheduled", "notes": f"Visit {made['id']}"}), 201)
     return made
 
@@ -76,6 +77,7 @@ def test_my_complaints_stop_at_two_hundred(applicant_client):
 
 def test_the_public_log_comes_in_pages(anon_client):
     ids = [file_complaint(anon_client)["id"] for _ in range(3)][::-1]
+    start_work()
 
     def page(**params):
         return anon_client.get(f"{URL}/public-log", params=params)
@@ -90,6 +92,7 @@ def test_the_public_log_leaves_out_confidential_files_and_staff_notes(admin_clie
     ok(attach(admin_client, made, name="open.txt"))
     ok(attach(admin_client, made, name="closed.txt", is_confidential="true"))
     ok(say(admin_client, made, "Between us", is_internal=True), 201)
+    start_work()
     (item,) = ok(anon_client.get(f"{URL}/public-log"))["items"]
     assert [d["filename"] for d in item["documents"]] == ["open.txt"]
     assert [a["action"] for a in item["activity"]] == ["document_uploaded", "submitted"]

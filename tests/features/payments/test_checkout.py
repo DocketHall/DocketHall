@@ -37,9 +37,9 @@ def stripe(monkeypatch):
     return forms
 
 
-def checkout(client, item_type, item_id, reference=""):
+def checkout(client, item_type, item_id, reference="", **over):
     return client.post(
-        "/api/payments/checkout", json={"item_type": item_type, "item_id": item_id, "reference_number": reference}
+        "/api/payments/checkout", json={"item_type": item_type, "item_id": item_id, "reference_number": reference, **over}
     )
 
 
@@ -60,7 +60,7 @@ def disable(monkeypatch, *modules):
 def test_checkout_charges_only_what_is_still_owed(admin_client, anon_client, stripe):
     bill = make_bill(admin_client)
     ok(admin_client.post(f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": "30.00", "payment_method": "cash"}))
-    assert ok(checkout(anon_client, "bill", bill["id"], bill["reference_number"]))["session_id"] == "cs_test_1"
+    assert ok(checkout(anon_client, "bill", bill["id"], bill["reference_number"], verify="Payer"))["session_id"] == "cs_test_1"
     form = stripe[0]
     assert form["line_items[0][price_data][unit_amount]"] == "7000"
     assert form["line_items[0][price_data][currency]"] == "usd"
@@ -91,7 +91,7 @@ def test_a_stranger_needs_the_reference_number(admin_client, anon_client, applic
         refused(checkout(client, make, item["id"]), 404, "not found")
         refused(checkout(client, make, item["id"], "WRONG-1"), 404, "not found")
     assert not stripe
-    ok(checkout(anon_client, make, item["id"], number.lower()))
+    ok(checkout(anon_client, make, item["id"], number.lower(), verify="Payer"))
 
 
 def test_the_verified_owner_needs_no_reference_number(applicant_client, stripe):

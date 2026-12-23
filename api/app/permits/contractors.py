@@ -18,6 +18,7 @@ from datetime import date, timedelta
 from fastapi import HTTPException
 from psycopg import sql
 
+from ..auth.roles import has_permission
 from ..civic_time import city_today
 from ..rows import Conn
 
@@ -156,16 +157,27 @@ def resolve_contractor_link(
     contractor_id: int | None,
     contractor_name: str,
     contractor_license: str,
+    *,
+    chosen_by: dict | None = None,
 ) -> tuple[int | None, str, str]:
     """Resolve contractor_id. A matched registration supplies the name and license, so a permit always
-    shows the contractor whose license and insurance are checked."""
+    shows the contractor whose license and insurance are checked.
+
+    `chosen_by` is who picked the id. Ids are easy to count through, so an applicant can only pick an
+    active registration or their own.
+    """
     name = (contractor_name or "").strip()
     lic = (contractor_license or "").strip()
     if contractor_id is not None:
         row = conn.execute(
-            "SELECT id, business_name, license_number FROM contractor_licenses WHERE id = %s",
+            "SELECT id, business_name, license_number, status, user_id FROM contractor_licenses WHERE id = %s",
             (contractor_id,),
         ).fetchone()
+        if (
+            row and chosen_by is not None and not has_permission(chosen_by, "permits.manage")
+            and (row["status"] or "").lower() != "active" and row["user_id"] != chosen_by["id"]
+        ):
+            row = None
         if not row:
             raise HTTPException(status_code=400, detail="Selected contractor registration not found")
         return row["id"], (row["business_name"] or "").strip() or name, (row["license_number"] or "").strip() or lic
@@ -179,7 +191,7 @@ def resolve_contractor_link(
     return None, name, lic
 
 
-def next_contractor_link(conn: Conn, body, cur: dict) -> tuple[int | None, str, str]:
+def next_contractor_link(conn: Conn, body, cur: dict, user: dict) -> tuple[int | None, str, str]:
     """Contractor link after an edit that may send any of contractor_id, _name, and _license.
 
     A contractor_id of 0 or null unlinks; changing only the license looks the contractor up again.
@@ -193,7 +205,7 @@ def next_contractor_link(conn: Conn, body, cur: dict) -> tuple[int | None, str, 
         if body.contractor_id is None:
             return resolve_contractor_link(conn, None, name or "", lic or "")
         if body.contractor_id != cur_link[0]:
-            return resolve_contractor_link(conn, body.contractor_id, name or "", lic or "")
+            return resolve_contractor_link(conn, body.contractor_id, name or "", lic or "", chosen_by=user)
     elif name is None and lic is None:
         return cur_link
     elif name == "" and lic == "":

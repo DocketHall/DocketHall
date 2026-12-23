@@ -21,6 +21,7 @@ from .auth.passwords import _PRIVILEGED_ROLES
 from .rows import Conn, returned_row
 
 ANONYMOUS_NAME = "Resident"
+STAFF_BYLINE = "City Staff"
 MAX_PUBLIC_NAME = 80
 
 _HONORIFICS = {"mr", "mrs", "ms", "miss", "mx", "dr"}
@@ -42,6 +43,14 @@ def public_author_name(name: str | None) -> str:
     clean = " ".join((name or "").split())
     if not clean or "@" in unicodedata.normalize("NFKC", clean):
         return ANONYMOUS_NAME
+    return clean
+
+
+def public_byline(author_name: str | None, created_by: str | None) -> str:
+    """Who a post is by. Posts saved without a byline kept the writer's sign-in name, which is not published."""
+    clean = " ".join((author_name or "").split())
+    if clean.casefold() == (created_by or "").strip().casefold() or public_author_name(clean) != clean:
+        return STAFF_BYLINE
     return clean
 
 

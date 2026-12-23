@@ -28,8 +28,9 @@ from ..auth.config import require_not_demo_mode, is_demo_mode
 from ..auth.sessions import require_permission
 from ..db import pool
 from ..payments.bill_queries import insert_bill_if_new
+from ..payments.bills import bill_types_allowed_for
 from ..mail import send_direct_email, send_notification_email
-from ..registry import is_module_enabled, permit_types_sold_by_modules, permits_sold_by_modules
+from ..registry import is_feature_enabled, is_module_enabled, permit_types_sold_by_modules, permits_sold_by_modules
 from .sold_permits import refuse_if_sold_by_module
 from .notices import (
     applicant_notice_allowed,
@@ -349,6 +350,17 @@ def _collect_upcoming_renewals(conn: Conn, days_ahead: int = 60) -> list[dict]:
     return items
 
 
+def _visible_renewals(items: list[dict], user: dict) -> list[dict]:
+    """Renewals of the licensing features that are on, with bill details only for whoever may read those bills."""
+    features = {"compliance_program": "compliance_programs", "contractor": "contractors"}
+    bill_types = bill_types_allowed_for(user)
+    return [
+        it if it["bill_type"] in bill_types else {**it, "payment_status": "", "bill_amount": ""}
+        for it in items
+        if it["category"] not in features or is_feature_enabled("licensing", features[it["category"]])
+    ]
+
+
 def run_recurring_renewals(
     days_ahead: int = 60,
     *,
@@ -442,10 +454,10 @@ def run_recurring_renewals(
 @router.get("/renewals/upcoming")
 def list_upcoming_renewals(
     days: int = Query(60, ge=1, le=365),
-    _: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_permission("permits.manage")),
 ):
     with pool.connection() as conn:
-        items = _collect_upcoming_renewals(conn, days_ahead=days)
+        items = _visible_renewals(_collect_upcoming_renewals(conn, days_ahead=days), user)
     return {
         "days_ahead": days,
         "summary": {
@@ -481,4 +493,4 @@ def generate_recurring_renewals(
         "recurring",
         f"days={body.days_ahead}, created_bills={res['created_bills']}, emailed={res['emailed']}",
     )
-    return res
+    return {**res, "items": _visible_renewals(res["items"], user)}

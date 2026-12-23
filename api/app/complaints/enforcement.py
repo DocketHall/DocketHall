@@ -547,7 +547,7 @@ def post_complaint_message(  # noqa: C901
             )
             can_priv = can_view_private or row["complainant_user_id"] == user["id"]
             if is_mgr:
-                case = load_staff_case(conn, complaint_id, can_priv, row=row)
+                case = load_staff_case(conn, complaint_id, can_view_private, row=row)
             else:
                 case = serialize_private(
                     row,
@@ -556,7 +556,10 @@ def post_complaint_message(  # noqa: C901
                         include_pending=can_priv, own_uploader=user["username"],
                     ),
                     activity=fetch_activity(conn, complaint_id, include_internal=False),
-                    messages=fetch_messages(conn, complaint_id, include_internal=False),
+                    messages=fetch_messages(
+                        conn, complaint_id, include_internal=False, include_sender=False,
+                        complainant_username=row["complainant_username"] or "",
+                    ),
                     include_internal=False,
                     include_complainant_private=can_priv,
                 )

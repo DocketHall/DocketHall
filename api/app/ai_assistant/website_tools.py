@@ -37,7 +37,8 @@ from ..tool_call import ToolCall, ToolHandler, ToolResult
 from .. import audit
 from ..auth import config as auth_config, roles as auth_roles
 from ..blog_utils import validate_optional_email
-from ..registry import get_enabled_modules, is_public_card_enabled
+from ..notice_categories import off_notice_categories
+from ..registry import get_enabled_modules, is_feature_enabled, is_public_card_enabled
 from ..slugs import slugify
 from ..dates import parse_optional_date
 from ..forms import FormPatch, clean_fields, normalize_forward_emails
@@ -48,8 +49,8 @@ def _list_notices(call: ToolCall) -> ToolResult:
     lim = max(1, min(int(args.get("limit") or 10), 25))
     q = str(args.get("search") or "").strip()
     st = str(args.get("status") or "all").strip().lower()
-    clauses = [sql.SQL("1=1")]
-    params: list = []
+    clauses = [sql.SQL("NOT category = ANY(%s)")]
+    params: list = [off_notice_categories()]
     if not has_permission(user, "notices.manage"):
         clauses.append(
             sql.SQL(
@@ -193,10 +194,10 @@ def _search_portal_info(call: ToolCall) -> ToolResult:
         notices = []
     else:
         notices = conn.execute(
-            sql.SQL("SELECT id, title, summary, body FROM city_notices WHERE ({}){} ORDER BY id DESC LIMIT 5").format(
+            sql.SQL("SELECT id, title, summary, body FROM city_notices WHERE ({}){} AND NOT category = ANY(%s) ORDER BY id DESC LIMIT 5").format(
                 like_clauses_notices, notices_pub
             ),
-            tuple(p_params),
+            (*p_params, off_notice_categories()),
         ).fetchall()
     like_clauses_blog = sql.SQL(" OR ").join(sql.SQL("(title ILIKE %s OR lead_in ILIKE %s OR body ILIKE %s)") for _ in terms)
     blog_pub = (
@@ -204,7 +205,7 @@ def _search_portal_info(call: ToolCall) -> ToolResult:
         if has_permission(user, "blog.manage")
         else sql.SQL(f" AND is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) AND category_id IN (SELECT id FROM blog_categories WHERE is_public = TRUE)")
     )
-    if is_public_user and not is_public_card_enabled("blog"):
+    if not is_feature_enabled("communications", "blog") or (is_public_user and not is_public_card_enabled("blog")):
         posts = []
     else:
         posts = conn.execute(

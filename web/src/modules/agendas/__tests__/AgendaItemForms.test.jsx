@@ -192,9 +192,9 @@ describe('adopting an ordinance into the code', () => {
 
 describe('archiving to public records', () => {
   const PATH = `${ITEM}/archive-to-records`;
-  const open = () => {
+  const open = (fields = { status: 'Finalized Agendas' }) => {
     const onArchived = vi.fn();
-    render(<ArchiveToRecordsForm agenda={agenda} item={item} onArchived={onArchived} />);
+    render(<ArchiveToRecordsForm agenda={{ ...agenda, ...fields }} item={item} onArchived={onArchived} />);
     fill('Record Category', 'Contract');
     fill('Counterparty / Vendor (optional)', ' Oakridge Paving ');
     fill('Expiration Date (optional)', '2031-06-04');
@@ -212,6 +212,16 @@ describe('archiving to public records', () => {
       effective_date: '2030-06-04', expiration_date: '2031-06-04', is_public: false,
     }]);
     await waitFor(() => expect(onArchived).toHaveBeenCalledWith(agenda));
+  });
+
+  it('does not publish an item of a draft agenda', async () => {
+    open({ status: 'Draft Agendas' });
+    expect(screen.getByLabelText('Publish to Public Records portal')).toBeDisabled();
+    expect(screen.getByText('Items can be published once the agenda is finalized.')).toBeInTheDocument();
+    routes[`POST ${PATH}`] = { record_id: 9, title: 'Elm St paving', category: 'Contract', copied_files: 0 };
+    click('Archive to Public Records');
+    await screen.findByRole('status');
+    expect(sentBodies(mockApi, 'POST', PATH)[0].is_public).toBe(false);
   });
 
   it('keeps the form and shows a refusal', async () => {

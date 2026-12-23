@@ -18,7 +18,7 @@ Anyone. You can file without an account. Sign in first if you want to follow it 
 
 Know the facts: where, when and what you saw.
 
-What is public: complaints appear in the public log as soon as you file. That includes the address, the person named, the code section and your description. Your name and contact details are never shown. Do not put anything in the description that identifies you.
+What is public: a complaint appears in the public log once staff start work on it or close it. That includes the address, the person named, the code section and your description. Your name and contact details are never shown. Do not put anything in the description that identifies you.
 
 ## Steps
 

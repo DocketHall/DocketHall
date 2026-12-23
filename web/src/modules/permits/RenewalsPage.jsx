@@ -199,7 +199,7 @@ export default function RenewalsPage() {
                   <td>
                     {it.bill_exists ? (
                       <span className={`badge ${it.payment_status === 'paid' ? 'final' : ''}`}>
-                        {it.bill_reference} ({it.payment_status || 'unpaid'})
+                        {it.bill_reference}{it.payment_status ? ` (${it.payment_status})` : ''}
                       </span>
                     ) : (
                       <span className="muted" style={{ fontSize: '.82rem' }}>Not generated</span>

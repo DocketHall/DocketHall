@@ -149,7 +149,8 @@ def public_complaint_log(
     """Public Complaint Log Book (Section 618.025).
     Complainant names, contact info, internal notes, and confidential files are stripped.
     """
-    clauses = [sql.SQL("1=1")]
+    # A new complaint names someone before anyone at the city has read it, so it waits for staff to move it on.
+    clauses = [sql.SQL("status <> 'submitted'")]
     params: list = []
     if q.strip():
         like = f"%{q.strip()}%"
@@ -262,7 +263,9 @@ def my_complaints(
         ids = [r["id"] for r in rows]
         docs_by_cid = batch_fetch_docs(conn, ids, include_confidential=False, include_pending=True, own_uploader=user["username"])
         act_by_cid = batch_fetch_activity(conn, ids, include_internal=False)
-        msgs_by_cid = batch_fetch_messages(conn, ids, include_internal=False, include_sender=True)
+        msgs_by_cid = batch_fetch_messages(conn, ids, include_internal=False, include_sender=False,
+            complainant_usernames={r["id"]: r["complainant_username"] or "" for r in rows},
+        )
         items = [
             serialize_private(
                 r,

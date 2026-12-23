@@ -48,10 +48,12 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
           <label htmlFor="blog-post-author">Author / Department Byline</label>
           <input
             id="blog-post-author"
+            aria-describedby="blog-post-author-hint"
             placeholder="e.g. City Administrator"
             value={postForm.author_name}
             onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, author_name: value })); }}
           />
+          <span id="blog-post-author-hint" className="muted" style={{ fontSize: '.8rem' }}>Shown as City Staff if left blank.</span>
         </div>
       </div>
 

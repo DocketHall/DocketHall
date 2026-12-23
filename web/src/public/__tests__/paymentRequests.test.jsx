@@ -52,6 +52,26 @@ it('a bill is paid with its reference number', async () => {
   expect(await sent()).toMatchObject({ item_id: 1, reference_number: 'UTIL-1' });
 });
 
+it('a bill found by its number is paid with the second detail that was entered', async () => {
+  answers['/api/payments/bills/public-lookup'] = [BILL];
+  render(<PayBillsPublicTab />);
+  fireEvent.change(screen.getByLabelText(/Account # or Reference/), { target: { value: 'UTIL-1' } });
+  fireEvent.change(screen.getByLabelText('Second detail from your bill'), { target: { value: '100.00' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Pay Online for bill UTIL-1' }));
+  expect(await sent()).toMatchObject({ reference_number: 'UTIL-1', verify: '100.00' });
+});
+
+it('a bill found by its account is paid with that account', async () => {
+  answers['/api/payments/bills/public-lookup'] = [BILL];
+  render(<PayBillsPublicTab />);
+  fireEvent.change(screen.getByLabelText(/Account # or Reference/), { target: { value: 'A-1' } });
+  fireEvent.change(screen.getByLabelText('Second detail from your bill'), { target: { value: 'UTIL-1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Pay Online for bill UTIL-1' }));
+  expect(await sent()).toMatchObject({ reference_number: 'UTIL-1', verify: 'A-1' });
+});
+
 it('a program is paid with its registration number', async () => {
   answers['/api/calendar/programs/registrations/public-lookup'] = { id: 6, registration_number: 'REG-6', program_title: 'Camp', status: 'confirmed', payment_status: 'unpaid', fee_amount: '$20.00' };
   render(<CalendarPublicTab />);

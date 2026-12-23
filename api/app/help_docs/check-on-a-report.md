@@ -44,7 +44,7 @@ Nothing to undo. A reply cannot be taken back once sent.
 
 ## If something goes wrong
 
-- Your complaint is not under **My Reports**: it was anonymous or filed while signed out. Use the public log.
+- Your complaint is not under **My Reports**: it was anonymous or filed while signed out. Look it up by its number. It joins the public log once staff start work on it or close it.
 - "Cannot post messages on a closed complaint": contact City Hall.
 - "Complaint not found": check the number.
 

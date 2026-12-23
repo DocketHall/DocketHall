@@ -277,6 +277,7 @@ TOOLS: list[AssistantTool] = [
         name="list_council_submissions",
         description="List council/staff agenda item submissions (pending, accepted, or declined).",
         handler=agenda_tools.TOOLS["list_council_submissions"],
+        features=("council_submissions",),
         permissions=("agendas.manage", "agendas.submit"),
         parameters={
             "type": "OBJECT",
@@ -291,6 +292,7 @@ TOOLS: list[AssistantTool] = [
         name="propose_agenda_item",
         description="Submit a NEW agenda item proposal (council submission) for clerk/staff review. To revise an existing pending proposal, use update_council_submission instead.",
         handler=agenda_tools.TOOLS["propose_agenda_item"],
+        features=("council_submissions",),
         permissions=("agendas.submit", "agendas.manage"),
         parameters={
             "type": "OBJECT",
@@ -312,6 +314,7 @@ TOOLS: list[AssistantTool] = [
         name="update_council_submission",
         description="Revise or update an existing pending agenda item proposal (council submission) in place instead of creating a duplicate.",
         handler=agenda_tools.TOOLS["update_council_submission"],
+        features=("council_submissions",),
         permissions=("agendas.submit", "agendas.manage"),
         parameters={
             "type": "OBJECT",

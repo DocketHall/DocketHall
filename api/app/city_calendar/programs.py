@@ -397,9 +397,21 @@ _MAX_UNLIMITED_PROGRAM_REGISTRATIONS = 5000
 _MAX_REGISTRATIONS_PER_CONTACT = 10
 
 
+_ALREADY_REGISTERED = "This participant is already registered for this program"
+
+
 def _confirm_registration(program_id: int, token: str) -> dict:
     """Keep the spot of the registration an emailed link was sent for."""
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
+        conn.execute("SELECT 1 FROM recreation_programs WHERE id = %s FOR UPDATE", (program_id,))
+        if conn.execute(
+            "SELECT 1 FROM program_registrations r JOIN program_registrations o ON o.program_id = r.program_id AND o.id <> r.id "
+            "AND LOWER(o.participant_name) = LOWER(r.participant_name) AND LOWER(o.contact_email) = LOWER(r.contact_email) "
+            "WHERE r.program_id = %s AND r.confirm_token_hash = %s AND r.confirmed_at IS NULL "
+            "AND o.status = 'confirmed' AND (o.confirmed_at IS NOT NULL OR o.payment_status = 'paid')",
+            (program_id, _hash_token(token)),
+        ).fetchone():
+            raise HTTPException(status_code=409, detail=_ALREADY_REGISTERED)
         row = conn.execute(
             "UPDATE program_registrations r SET confirmed_at = COALESCE(r.confirmed_at, now()), hold_expires_at = NULL, "
             "updated_at = now() FROM recreation_programs p "
@@ -453,9 +465,6 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
             "AND ((%s <> '' AND LOWER(contact_email) = LOWER(%s)) OR (%s = '' AND contact_phone = %s))",
             (program_id, participant_name, contact_email, contact_email, contact_email, body.contact_phone.strip()),
         ).fetchone()
-        if dup:
-            raise HTTPException(status_code=409, detail="This participant is already registered for this program")
-
         contact_phone = body.contact_phone.strip()
         contact_cnt = returned_row(conn.execute(
             "SELECT COUNT(*) FROM program_registrations "
@@ -491,6 +500,10 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
         email_proven = bool(
             contact_email and user.get("email_verified") and (user.get("email") or "").strip().lower() == contact_email.lower()
         )
+        # Saying so to anyone else would tell them who is enrolled. They get a hold like any other, the
+        # email says they are already registered, and its link does not keep a second spot.
+        if dup and email_proven:
+            raise HTTPException(status_code=409, detail=_ALREADY_REGISTERED)
         confirmed_now = is_free and email_proven
         held = reg_status == "confirmed" and not confirmed_now
         token = secrets.token_urlsafe(24) if held and is_free and contact_email else ""
@@ -546,6 +559,8 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
                 status_note = "Your spot is confirmed."
             else:
                 status_note = "The program is currently at capacity, so you have been placed on the waitlist."
+            if dup:
+                status_note += "\n\nThis participant already has a registration for this program with this email address. You need only one."
             emailed = send_direct_email(
                 to_emails=[body.contact_email.strip()],
                 subject=f"Program Registration {reg_num} — {prog['title']}",
@@ -573,7 +588,8 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
         send_notification_email(
             "calendar_program_registration",
             f"[DocketHall] New Program Registration: {reg_num} — {prog['title']}",
-            f"Participant: {participant_name}\nStatus: {reg_status.title()}\nContact: {body.contact_email.strip() or body.contact_phone.strip()}",
+            f"Participant: {participant_name}\nStatus: {reg_status.title()}\nContact: {body.contact_email.strip() or body.contact_phone.strip()}"
+            + ("\nPossible duplicate: this name and contact are already registered." if dup else ""),
             link_path="/app#calendar-manage/programs",
             request=request,
             conn=conn,

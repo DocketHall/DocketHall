@@ -54,6 +54,7 @@ from .helpers import (
     touch_agenda,
     validate_doc,
     get_staff_user,
+    is_council_finalized,
 )
 from .models import (
     AdoptToCodeIn,
@@ -441,7 +442,7 @@ class ArchiveToRecordsIn(BaseModel):
     counterparty: str = Field(default="", max_length=500)
     effective_date: str = Field(default="", max_length=64)
     expiration_date: str = Field(default="", max_length=64)
-    is_public: bool = True
+    is_public: bool | None = None  # left out: public once the agenda is finalized
     notes: str = Field(default="", max_length=20000)
 
 
@@ -468,6 +469,13 @@ def archive_agenda_item_to_records(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Agenda item not found")
+        finalized = is_council_finalized(conn, agenda_id)
+        is_public = finalized if body.is_public is None else body.is_public
+        if is_public and not finalized:
+            raise HTTPException(
+                status_code=409,
+                detail="Items on a draft agenda cannot be published. Finalize the agenda first, or archive the item without publishing it.",
+            )
         doc_rows = conn.execute(
             "SELECT id, title, filename, content_type, size_bytes, sha256, object_key "
             "FROM agenda_documents WHERE agenda_item_id = %s ORDER BY position, id",
@@ -518,7 +526,7 @@ def archive_agenda_item_to_records(
                 "expiration_date": body.expiration_date.strip(),
                 "status": "active",
                 "notes": notes,
-                "is_public": body.is_public,
+                "is_public": is_public,
                 "created_by": user["username"],
             })
 

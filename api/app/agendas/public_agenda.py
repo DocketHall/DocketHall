@@ -44,7 +44,7 @@ def get_public_agenda_detail(agenda_id: int, response: Response):
         c_rows = conn.execute(
             "SELECT c.id, c.agenda_item_id, i.position, i.title, c.author_name, c.body, c.created_at "
             "FROM agenda_public_comments c "
-            "LEFT JOIN agenda_items i ON i.id = c.agenda_item_id "
+            "LEFT JOIN agenda_items i ON i.id = c.agenda_item_id AND i.agenda_id = c.agenda_id "
             "WHERE c.agenda_id = %s AND c.status = 'approved' "
             "ORDER BY c.id DESC LIMIT 200",
             (agenda_id,),

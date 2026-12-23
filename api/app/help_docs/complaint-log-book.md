@@ -16,7 +16,7 @@ Signed-in users can open it in the app, and the public can read it on the city w
 
 ## Before you start
 
-Nothing to do. Complaints appear in the log as soon as they are filed, including ones not yet investigated.
+Nothing to do. A new complaint stays out of the log while its status is Submitted. It appears once staff change the status, including to Dismissed.
 
 ## Steps
 

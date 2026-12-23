@@ -81,7 +81,7 @@ def _accessibility_items(bell: Bell) -> list[dict]:
         return []
     items: list[dict] = []
     if table_exists(bell.cur, "accessible_html_companions"):
-        items += stale_companion_items(bell.cur)
+        items += stale_companion_items(bell.cur, bell.user)
     if table_exists(bell.cur, "pdf_remediation_requests"):
         items += remediation_request_items(bell.cur)
     return items

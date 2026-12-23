@@ -261,7 +261,7 @@ def apply_for_permit(  # noqa: C901, PLR0912, PLR0915
 
         project_name = body.project_name.strip()
         resolved_cid, resolved_cname, resolved_clicense = resolve_contractor_link(
-            conn, body.contractor_id, body.contractor_name, body.contractor_license
+            conn, body.contractor_id, body.contractor_name, body.contractor_license, chosen_by=user
         )
         for ref_id in (body.prerequisite_permit_id, body.related_permit_id):
             if ref_id is not None:
