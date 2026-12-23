@@ -37,17 +37,17 @@ if ! echo "$resp" | grep -q '"status":"ok"'; then
   exit 1
 fi
 
-# 2. Swarm services convergence (api, web, db, plus seaweedfs if scaled > 0)
-for svc in api web db seaweedfs; do
+# 2. Swarm services convergence (api, web, db, plus seaweedfs and worker if scaled > 0)
+for svc in api web db seaweedfs worker; do
   replicas="$(docker service ls --filter "label=com.docker.stack.namespace=${STACK_NAME}" --format '{{.Name}} {{.Replicas}}' | awk -v s="${STACK_NAME}_${svc}" '$1==s {print $2; exit}')"
   if [ -z "$replicas" ]; then
-    [ "$svc" = "seaweedfs" ] && continue
+    { [ "$svc" = "seaweedfs" ] || [ "$svc" = "worker" ]; } && continue
     echo "FAIL: service ${STACK_NAME}_${svc} not found" >&2
     exit 1
   fi
   cur="${replicas%%/*}"
   des="${replicas##*/}"
-  if [ "$svc" = "seaweedfs" ] && [ "$des" = "0" ]; then
+  if { [ "$svc" = "seaweedfs" ] || [ "$svc" = "worker" ]; } && [ "$des" = "0" ]; then
     continue
   fi
   if [ "$cur" != "$des" ] || [ "$cur" = "0" ]; then

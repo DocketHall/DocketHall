@@ -12,6 +12,7 @@ The product is DocketHall. `civicdesk` is its old name and is still used in sett
 | --- | --- | --- |
 | Web | `web/` | React and Vite, served by nginx, which also forwards `/api/` to the API |
 | API | `api/app/` | FastAPI, run as one `uvicorn` process |
+| Worker | `api/app/worker.py` | Optional second process from the API's image, for [background work](#background-work) |
 | Database | PostgreSQL | Reached with `psycopg`; there is no ORM |
 | Files | `api/app/storage.py` | S3-compatible storage (SeaweedFS in the stack file) or a local folder |
 
@@ -68,15 +69,18 @@ At startup, and when a city is created, each core feature and module runs its ow
 
 ## Background work
 
-It all runs inside the API process.
+The API process does it, unless a worker is running (`python -m app.worker`, the `worker` service in `docker-stack.yml`). `background.py` has the loops.
 
 | Work | How often | Where |
 | --- | --- | --- |
-| Publish scheduled notices, agendas and blog posts | Every minute | `main.py` |
-| Daily jobs: digests, late fees, renewals, off-site backup, retention | Checked every 10 minutes; each runs at most once a day per city | `main.py`, `job_runs.py` |
+| Publish scheduled notices, agendas and blog posts | Every minute | `background.py` |
+| Daily jobs: digests, late fees, renewals, off-site backup, retention | Checked every 10 minutes; each runs at most once a day per city | `background.py`, `job_runs.py` |
 | Send saved email, text and webhook messages | Continuously | `outbox.py` |
+| Log basic numbers | Every five minutes | `metrics.py` |
 
-The first two take a database lock, so only one replica runs them. They are off under test, and `DAILY_DIGEST_ENABLED` turns both on or off. Daily jobs are skipped in demo mode. `OUTBOX_DISPATCH_ENABLED` controls sending.
+The first two take a database lock, so only one process runs them at a time. A worker records a heartbeat in `core_job_runs`, and the API leaves its work alone while that is fresh; if the worker stops, the API takes the work back after about 90 seconds (scheduled jobs at their next check).
+
+PDFs that a request asks for (accessibility checks and fixes, rendering on first download, warming after staff finalize an agenda) are still made in the API process. Only the rendering that scheduled publishing and daily jobs start moves with them to the worker. They are off under test, and `DAILY_DIGEST_ENABLED` turns both on or off. Daily jobs are skipped in demo mode. `OUTBOX_DISPATCH_ENABLED` controls sending.
 
 To send a message, add it to the outbox on the same connection as the change that causes it, so both are saved or neither is.
 

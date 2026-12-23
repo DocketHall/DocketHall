@@ -164,6 +164,11 @@ def list_active_tenants() -> list[tuple[str, str]]:
     return [(r[0], r[1]) for r in rows]
 
 
+def all_cities() -> list[tuple[str, str]]:
+    """The cities that work outside a request is done for."""
+    return list_active_tenants() if is_multi_tenant() else [("default", "public")]
+
+
 def resolve_active_tenant_by_slug(slug: str) -> tuple[str, str] | None:
     """Resolve an active tenant (slug, schema_name) by slug, or None if unknown/inactive."""
     clean = (slug or "").strip().lower().replace("-", "_")

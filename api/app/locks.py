@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Central registry of PostgreSQL transaction advisory lock keys (pg_advisory_xact_lock)."""
+"""Central registry of PostgreSQL advisory lock keys."""
 from enum import IntEnum
 
 
@@ -47,3 +47,4 @@ class AdvisoryLock(IntEnum):
     AI_CONFIG_WRITE = 424390
     SCHEDULED_PUBLISH = 88001
     DAILY_JOBS = 88002
+    STARTUP = 88003

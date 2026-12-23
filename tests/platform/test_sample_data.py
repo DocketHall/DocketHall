@@ -27,9 +27,9 @@ SAMPLE_TABLES = (
 
 
 def restart():
-    from app.main import _bootstrap_tenant_schema
+    from app.startup import bootstrap_tenant_schema
 
-    _bootstrap_tenant_schema("default", "public")
+    bootstrap_tenant_schema("default", "public")
 
 
 def counts():

@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Postgres connection pool with schema-per-tenant search_path isolation."""
+from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 import hashlib
 import hmac
@@ -158,6 +159,17 @@ def raw_connection():
         if not conn.autocommit:
             conn.commit()
         yield conn
+
+
+@contextmanager
+def advisory_lock(lock_id: int) -> Iterator[bool]:
+    """Try for a Postgres lock that only one process can hold, and say whether this one got it.
+
+    It has its own connection, so holding it takes none from the pool, and closing that releases it.
+    """
+    with psycopg.connect(_pool_conninfo(), autocommit=True) as conn:
+        row = conn.execute("SELECT pg_try_advisory_lock(%s)", (lock_id,)).fetchone()
+        yield bool(row and row[0])
 
 
 class _TenantAwarePool:

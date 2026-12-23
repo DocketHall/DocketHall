@@ -59,10 +59,10 @@ def rows() -> int:
 
 
 def test_a_waiting_message_survives_a_restart(mail):
-    from app.main import _bootstrap_tenant_schema
+    from app.startup import bootstrap_tenant_schema
 
     queue()
-    _bootstrap_tenant_schema("default", "public")  # what a starting process does to the saved city
+    bootstrap_tenant_schema("default", "public")  # what a starting process does to the saved city
     assert rows() == 1 and mail == []
     assert deliver() == 1
     assert [subject for _, subject, _ in mail] == ["Hello"]

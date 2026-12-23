@@ -38,6 +38,7 @@ services:
           cpus: "0.50"
     restart: unless-stopped
 
+  # No worker service: the demo runs no daily jobs and sends nothing, and the api does the rest.
   api:
     build:
       context: ./api

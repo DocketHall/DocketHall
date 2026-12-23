@@ -82,7 +82,7 @@ Check service status:
 docker stack services civicdesk
 ```
 
-View logs for a service (`api` or `web`):
+View logs for a service (`api`, `web` or `worker`):
 ```bash
 docker service logs -f civicdesk_api
 ```
@@ -121,10 +121,25 @@ Stop and remove the stack **and** delete all volumes, secrets, and configs:
 | `PLATFORM_SUPPORT_TOTP_SECRET` | *(empty)* | Base32 authenticator key. When set, the platform-support account needs a code to sign in |
 | `STORAGE_BACKEND` | `s3` | Object storage backend (`s3` for SeaweedFS or `local` for `/data/records`) |
 | `S3_REPLICAS` | `1` | SeaweedFS service replicas (`0` when using `STORAGE_BACKEND=local`) |
+| `WORKER_REPLICAS` | `0` | `1` runs a [worker](#running-a-worker) |
 | `COOKIE_SECURE` | `false` | Set to `true` when serving over HTTPS |
 | `APP_BASE_URL` | *(from request)* | Optional override for base URL used in notification emails and PDF verification links |
 
 Secrets are created once and are never overwritten by subsequent `./scripts/deploy.sh` runs.
+
+### Running a worker
+
+By default the `api` service also publishes scheduled content, runs the daily jobs and sends email, text messages and webhooks. To move that work to its own container, so it does not slow page requests:
+
+```bash
+WORKER_REPLICAS=1 ./scripts/deploy.sh
+```
+
+On a server set up by the installer, add `WORKER_REPLICAS=1` to `/etc/civicdesk/upgrade.env` (for a city added with `scripts/provision-city.sh`, to its file in `/etc/civicdesk/stacks/`) so upgrades keep it. The worker may use up to 1 GB of memory more; run no more than one.
+
+The `api` service notices the worker by itself and takes the work back if the worker stops. To stop using it, set `WORKER_REPLICAS=0` and deploy again. `scripts/health-check.sh` fails while a wanted worker is not running.
+
+Without Docker Swarm, run `python -m app.worker` from the API image with the same settings, secrets and records volume as the API.
 
 ### Application settings
 
