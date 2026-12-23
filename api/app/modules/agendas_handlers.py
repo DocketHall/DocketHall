@@ -21,11 +21,10 @@ import secrets
 from datetime import date
 
 from fastapi import HTTPException
-from psycopg import sql
 
 from .. import agendas as _agendas
 from .. import audit, db, registry, storage
-from ..agendas import helpers, queries
+from ..agendas import helpers, queries, text_search
 from ..agendas.backlog import assign_backlog_item_to_agenda
 from ..agendas.council_submissions import (
     AcceptSubmissionIn,
@@ -49,7 +48,7 @@ from ..record_queries import insert_record, number_record
 from ..records import (
     RecordCreateIn,
 )
-from ..rows import Conn, returned_row
+from ..rows import Conn
 from ..tool_call import ToolCall, ToolResult
 from ..tool_helpers import (
     extract_search_terms,
@@ -66,20 +65,13 @@ def add_agenda_item_attachment_tool(args: dict, user: dict) -> tuple[dict, dict 
 
     ag_id = int(args["agenda_id"])
     with db.pool.connection() as conn:
-        ag_row = conn.execute("SELECT id, title FROM agendas WHERE id = %s", (ag_id,)).fetchone()
+        ag_row = queries.agenda_details(conn, ag_id)
         if not ag_row:
             return {"ok": False, "error": f"Agenda #{ag_id} not found"}, None
         if args.get("item_id") is not None:
-            item_id = int(args["item_id"])
-            it_row = conn.execute(
-                "SELECT id, title FROM agenda_items WHERE id = %s AND agenda_id = %s",
-                (item_id, ag_id),
-            ).fetchone()
+            it_row = queries.agenda_item(conn, ag_id, int(args["item_id"]))
         else:
-            it_row = conn.execute(
-                "SELECT id, title FROM agenda_items WHERE agenda_id = %s ORDER BY id DESC LIMIT 1",
-                (ag_id,),
-            ).fetchone()
+            it_row = queries.newest_item(conn, ag_id)
         if not it_row:
             return {"ok": False, "error": f"No agenda item found on agenda #{ag_id}. Add an agenda item first."}, None
     item_id = it_row["id"]
@@ -126,10 +118,7 @@ def create_agenda_tool(call: ToolCall) -> ToolResult:
 def add_agenda_item_tool(call: ToolCall) -> ToolResult:
     conn, name, args, user = call.conn, call.name, call.args, call.user
     ag_id = int(args["agenda_id"])
-    ag_exists = conn.execute(
-        "SELECT id, title, status, finalized_at FROM agendas WHERE id = %s",
-        (ag_id,),
-    ).fetchone()
+    ag_exists = queries.agenda_details(conn, ag_id)
     if not ag_exists:
         return {"ok": False, "error": f"Agenda #{ag_id} not found"}, None
     final_cats = set(helpers.final_category_names(conn))
@@ -145,19 +134,13 @@ def add_agenda_item_tool(call: ToolCall) -> ToolResult:
     desc = str(args.get("description") or "").strip()
     require_text(title, "Item title is required")
     require_screen_limits(ItemIn, title=title, section=section_name, description=desc)
-    sec_match = conn.execute(
-        "SELECT section, MAX(position) AS last_position FROM agenda_items "
-        "WHERE agenda_id = %s AND LOWER(trim(section)) = LOWER(trim(%s)) "
-        "GROUP BY section ORDER BY MAX(position) DESC LIMIT 1",
-        (ag_id, section_name),
-    ).fetchone()
+    sec_match = queries.section_end(conn, ag_id, section_name)
     if sec_match:
         section_name = sec_match["section"]
         insert_pos = int(sec_match["last_position"]) + 1
         queries.shift_items_down(conn, ag_id, insert_pos)
     else:
-        max_pos = returned_row(conn.execute("SELECT COALESCE(MAX(position), 0) FROM agenda_items WHERE agenda_id = %s", (ag_id,)))[0]
-        insert_pos = int(max_pos) + 1
+        insert_pos = queries.last_item_position(conn, ag_id) + 1
     item_id = queries.insert_item(
         conn, {"agenda_id": ag_id, "position": insert_pos, "title": title, "section": section_name, "description": desc}
     )
@@ -172,10 +155,7 @@ def update_agenda_item_tool(call: ToolCall) -> ToolResult:
     conn, name, args, user = call.conn, call.name, call.args, call.user
     ag_id = int(args["agenda_id"])
     item_id = int(args["item_id"])
-    ag_exists = conn.execute(
-        "SELECT id, title, status, finalized_at FROM agendas WHERE id = %s",
-        (ag_id,),
-    ).fetchone()
+    ag_exists = queries.agenda_details(conn, ag_id)
     if not ag_exists:
         return {"ok": False, "error": f"Agenda #{ag_id} not found"}, None
     final_cats = set(helpers.final_category_names(conn))
@@ -186,10 +166,7 @@ def update_agenda_item_tool(call: ToolCall) -> ToolResult:
             "error": f"Agenda #{ag_id} ('{ag_exists['title']}') is finalized and cannot be modified.",
         }, None
     require_minutes_editable(conn, ag_id, user)
-    it_row = conn.execute(
-        "SELECT id, title FROM agenda_items WHERE id = %s AND agenda_id = %s",
-        (item_id, ag_id),
-    ).fetchone()
+    it_row = queries.agenda_item(conn, ag_id, item_id)
     if not it_row:
         return {"ok": False, "error": f"Agenda item #{item_id} not found on agenda #{ag_id}"}, None
     col_map = {
@@ -234,11 +211,7 @@ def create_todo_tool(call: ToolCall) -> ToolResult:
 def list_agendas_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     lim = max(1, min(int(args.get("limit") or 8), 20))
-    where_sql = sql.SQL("") if has_permission(user, "agendas.manage") else sql.SQL("WHERE (finalized_at IS NOT NULL OR STARTS_WITH(LOWER(status), 'finalized')) ")
-    rows = conn.execute(
-        sql.SQL("SELECT id, title, body, meeting_date, meeting_time, status FROM agendas {}ORDER BY meeting_date DESC NULLS LAST, id DESC LIMIT %s").format(where_sql),
-        (lim,),
-    ).fetchall()
+    rows = queries.latest_agendas(conn, lim, published_only=not has_permission(user, "agendas.manage"))
     return (
         {
             "ok": True,
@@ -264,54 +237,9 @@ def search_agendas_tool(call: ToolCall) -> ToolResult:
     lim = max(1, min(int(args.get("limit") or 6), 15))
     if not q:
         return ({"ok": False, "error": "query is required"}, None)
-    can_see_drafts = has_permission(user, "agendas.manage")
-    vis_clause = sql.SQL("TRUE") if can_see_drafts else sql.SQL("(a.finalized_at IS NOT NULL OR STARTS_WITH(LOWER(a.status), 'finalized'))")
-    min_vis_clause = sql.SQL("TRUE") if can_see_drafts else sql.SQL("COALESCE(a.minutes_status, 'draft') = 'approved'")
+    published_only = not has_permission(user, "agendas.manage")
     terms = extract_search_terms(q) or [q]
-    like_q = f"%{q}%"
-    term_likes = [f"%{t}%" for t in terms]
-    term_conds_a = sql.SQL(" AND ").join(
-        sql.SQL(
-            "(a.title ILIKE %s OR a.body ILIKE %s OR a.uploaded_packet_text ILIKE %s "
-            "OR ({} AND a.uploaded_minutes_text ILIKE %s))"
-        ).format(min_vis_clause)
-        for _ in term_likes
-    )
-    term_params_a = [p for lk in term_likes for p in (lk, lk, lk, lk)]
-    term_conds_ai = sql.SQL(" AND ").join(
-        sql.SQL(
-            "(ai.title ILIKE %s OR ai.description ILIKE %s OR ai.recommended_motion ILIKE %s "
-            "OR ({} AND ai.minutes_notes ILIKE %s))"
-        ).format(min_vis_clause)
-        for _ in term_likes
-    )
-    term_params_ai = [p for lk in term_likes for p in (lk, lk, lk, lk)]
-    rows = conn.execute(
-        sql.SQL(
-            "SELECT a.id, a.title, a.body, a.meeting_date, a.status, "
-            "  a.uploaded_packet_name, "
-            "  CASE WHEN {} THEN a.uploaded_minutes_name ELSE '' END AS uploaded_minutes_name, "
-            "  CASE WHEN a.uploaded_packet_text != '' THEN "
-            "    ts_headline('english', a.uploaded_packet_text, websearch_to_tsquery('english', %s), "
-            "                'MaxWords=45, MinWords=15, StartSel=**, StopSel=**, MaxFragments=2, FragmentDelimiter= ... ') "
-            "  ELSE '' END AS packet_snip, "
-            "  CASE WHEN {} AND a.uploaded_minutes_text != '' THEN "
-            "    ts_headline('english', a.uploaded_minutes_text, websearch_to_tsquery('english', %s), "
-            "                'MaxWords=45, MinWords=15, StartSel=**, StopSel=**, MaxFragments=2, FragmentDelimiter= ... ') "
-            "  ELSE '' END AS minutes_snip, "
-            "  a.uploaded_packet_text, "
-            "  CASE WHEN {} THEN a.uploaded_minutes_text ELSE '' END AS uploaded_minutes_text "
-            "FROM agendas a "
-            "WHERE {} AND ( "
-            "  a.title ILIKE %s OR a.body ILIKE %s "
-            "  OR to_tsvector('english', coalesce(a.title, '') || ' ' || coalesce(a.body, '') || ' ' || coalesce(a.uploaded_packet_text, '') || ' ' || (CASE WHEN {} THEN coalesce(a.uploaded_minutes_text, '') ELSE '' END)) @@ websearch_to_tsquery('english', %s) "
-            "  OR ({}) "
-            "  OR EXISTS (SELECT 1 FROM agenda_items ai WHERE ai.agenda_id = a.id AND ({})) "
-            ") "
-            "ORDER BY a.meeting_date DESC NULLS LAST, a.id DESC LIMIT %s"
-        ).format(min_vis_clause, min_vis_clause, min_vis_clause, vis_clause, min_vis_clause, term_conds_a, term_conds_ai),
-        (q, q, like_q, like_q, q, *term_params_a, *term_params_ai, lim),
-    ).fetchall()
+    rows = text_search.search_agendas(conn, q, terms, lim, published_only=published_only)
 
     def _fallback_excerpt(full_text: str) -> str:
         if not full_text:
@@ -327,20 +255,11 @@ def search_agendas_tool(call: ToolCall) -> ToolResult:
 
     agendas_out = []
     for r in rows:
-        ag_id = r["id"]
-        item_rows = conn.execute(
-            sql.SQL(
-                "SELECT ai.title, ai.section, ai.description FROM agenda_items ai "
-                "JOIN agendas a ON a.id = ai.agenda_id "
-                "WHERE ai.agenda_id = %s AND ({}) "
-                "ORDER BY ai.position ASC, ai.id ASC LIMIT 4"
-            ).format(term_conds_ai),
-            (ag_id, *term_params_ai),
-        ).fetchall()
+        item_rows = text_search.matching_items(conn, r["id"], terms, 4, published_only=published_only)
         p_snip = " ".join((r["packet_snip"] or "").split()) or _fallback_excerpt(r["uploaded_packet_text"] or "")
         m_snip = " ".join((r["minutes_snip"] or "").split()) or _fallback_excerpt(r["uploaded_minutes_text"] or "")
         agendas_out.append({
-            "id": ag_id,
+            "id": r["id"],
             "title": r["title"],
             "body": r["body"],
             "meeting_date": r["meeting_date"].isoformat() if r["meeting_date"] else None,
@@ -360,19 +279,10 @@ def search_agendas_tool(call: ToolCall) -> ToolResult:
 def get_agenda_details_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     ag_id = int(args["agenda_id"])
-    fin_and = "" if has_permission(user, "agendas.manage") else " AND (finalized_at IS NOT NULL OR STARTS_WITH(LOWER(status), 'finalized'))"
-    ag = conn.execute(
-        "SELECT id, title, body, meeting_date, meeting_time, status, finalized_at, minutes_status "
-        f"FROM agendas WHERE id = %s{fin_and}",
-        (ag_id,),
-    ).fetchone()
+    ag = queries.agenda_details(conn, ag_id, published_only=not has_permission(user, "agendas.manage"))
     if not ag:
         return {"ok": False, "error": f"Agenda #{ag_id} not found"}, None
-    items = conn.execute(
-        "SELECT id, position, section, title, description, presenter, recommended_motion "
-        "FROM agenda_items WHERE agenda_id = %s ORDER BY position, id",
-        (ag_id,),
-    ).fetchall()
+    items = queries.agenda_items(conn, ag_id)
     return (
         {
             "ok": True,
@@ -399,14 +309,7 @@ def list_backlog_todos_tool(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     q = str(args.get("query") or "").strip()
     st_f = str(args.get("status") or "").strip().lower()
-    like = f"%{q}%"
-    rows = conn.execute(
-        "SELECT id, title, description, target_body, target_date, todo_status, assigned_to "
-        "FROM agenda_items WHERE agenda_id IS NULL "
-        "AND (%s = '' OR title ILIKE %s OR description ILIKE %s) "
-        "AND (%s = '' OR LOWER(todo_status) = %s) ORDER BY id DESC LIMIT 20",
-        (q, like, like, st_f, st_f),
-    ).fetchall()
+    rows = queries.find_backlog_items(conn, q, st_f, 20)
     return (
         {
             "ok": True,
@@ -453,13 +356,7 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
         deleted_title, keys = removed
         keys = [k for k in keys if k]
         if keys:
-            still_referenced = {
-                r["object_key"]
-                for r in conn.execute(
-                    "SELECT object_key FROM agenda_documents WHERE object_key = ANY(%s)",
-                    (keys,),
-                ).fetchall()
-            }
+            still_referenced = queries.object_keys_in_use(conn, keys)
             keys = [k for k in keys if k not in still_referenced]
         audit.record_audit(
             user["username"],
@@ -489,8 +386,8 @@ def merge_agenda_items_tool(call: ToolCall) -> ToolResult:
     rem_id = int(args["remove_item_id"])
     if keep_id == rem_id:
         return {"ok": False, "error": "keep_item_id and remove_item_id must be different"}, None
-    keep_row = conn.execute("SELECT id, title FROM agenda_items WHERE id = %s AND agenda_id = %s", (keep_id, ag_id)).fetchone()
-    rem_row = conn.execute("SELECT id, title FROM agenda_items WHERE id = %s AND agenda_id = %s", (rem_id, ag_id)).fetchone()
+    keep_row = queries.agenda_item(conn, ag_id, keep_id)
+    rem_row = queries.agenda_item(conn, ag_id, rem_id)
     if not keep_row or not rem_row:
         return {"ok": False, "error": f"Both items (#{keep_id}, #{rem_id}) must exist on agenda #{ag_id}"}, None
     new_title = str(args["title"]).strip()
@@ -546,24 +443,7 @@ def list_council_submissions_tool(call: ToolCall) -> ToolResult:
     conn, args, user = call.conn, call.args, call.user
     lim = max(1, min(int(args.get("limit") or 12), 25))
     st = str(args.get("status") or "").strip().lower()
-    is_mgr = auth_roles.has_permission(user, "agendas.manage")
-    clauses: list[sql.Composable] = []
-    params: list = []
-    if not is_mgr:
-        clauses.append(sql.SQL("submitted_by = %s"))
-        params.append(user["id"])
-    if st:
-        clauses.append(sql.SQL("status = %s"))
-        params.append(st)
-    where_sql = (sql.SQL("WHERE ") + sql.SQL(" AND ").join(clauses) + sql.SQL(" ")) if clauses else sql.SQL("")
-    params.append(lim)
-    rows = conn.execute(
-        sql.SQL(
-            "SELECT id, title, section, submitted_username, status, target_date, description "
-            "FROM council_submissions {}ORDER BY id DESC LIMIT %s"
-        ).format(where_sql),
-        tuple(params),
-    ).fetchall()
+    rows = queries.newest_submissions(conn, user["id"], st, lim, everyones=has_permission(user, "agendas.manage"))
     return (
         {"ok": True, "submissions": [{"id": r["id"], "title": r["title"], "section": r["section"], "submitted_by": r["submitted_username"], "status": r["status"], "target_date": r["target_date"].isoformat() if r["target_date"] else None, "description": (r["description"] or "")[:500]} for r in rows]},
         None,
@@ -581,12 +461,7 @@ def propose_agenda_item_tool(call: ToolCall) -> ToolResult:
     fiscal = str(args.get("fiscal_impact") or "").strip()
     tdate = date.fromisoformat(str(args["target_date"]).strip()) if args.get("target_date") else None
     tnote = str(args.get("target_note") or "").strip()
-    existing = conn.execute(
-        "SELECT id FROM council_submissions "
-        "WHERE submitted_by = %s AND status = 'pending' AND LOWER(title) = LOWER(%s) "
-        "ORDER BY id DESC LIMIT 1",
-        (user["id"], title),
-    ).fetchone()
+    existing = queries.pending_submission_titled(conn, user["id"], title)
     if existing:
         return {
             "ok": False,
@@ -609,10 +484,7 @@ def propose_agenda_item_tool(call: ToolCall) -> ToolResult:
 def update_council_submission_tool(call: ToolCall) -> ToolResult:
     conn, name, args, user = call.conn, call.name, call.args, call.user
     sid = int(args["submission_id"])
-    sub = conn.execute(
-        "SELECT id, submitted_by, status, title FROM council_submissions WHERE id = %s FOR UPDATE",
-        (sid,),
-    ).fetchone()
+    sub = queries.lock_submission(conn, sid)
     if not sub:
         return {"ok": False, "error": f"Submission #{sid} not found"}, None
     if not ("agendas.manage" in (user.get("permissions") or []) or "*" in (user.get("permissions") or []) or user.get("role") == "admin") and sub["submitted_by"] != user.get("id"):
@@ -697,7 +569,7 @@ def assign_todo_to_agenda_tool(args: dict, user: dict) -> tuple[dict, dict | Non
     section = str(args.get("section_name") or "").strip() or "New Business"
     with pool.connection() as conn, conn.transaction():
         item_id = assign_backlog_item_to_agenda(conn, int(args["todo_id"]), agenda_id, user, section=section)
-        title = returned_row(conn.execute("SELECT title FROM agenda_items WHERE id = %s", (item_id,)))["title"]
+        title = queries.item_title(conn, item_id)
     return (
         {"ok": True, "item_id": item_id, "agenda_id": agenda_id, "title": title},
         {"summary": f"Assigned '{title}' to agenda #{agenda_id}", "route": f"/app/agendas/{agenda_id}"},

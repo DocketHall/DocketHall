@@ -15,6 +15,7 @@
 
 
 """What agendas add to the shared pages: search, transparency figures and the bell."""
+from ..agendas.helpers import AGENDA_IS_FINALIZED, MINUTES_ARE_APPROVED
 from ..agendas.notifications import council_proposal_items, missing_packet_items, public_comment_items, speaker_items
 from ..auth.roles import has_permission
 from ..civic_time import CITY_TODAY_SQL
@@ -33,27 +34,27 @@ def search(conn: Conn, like: str) -> list[dict]:
         "  CASE WHEN a.uploaded_packet_text ILIKE %s THEN "
         "    ts_headline('english', a.uploaded_packet_text, websearch_to_tsquery('english', %s), "
         "                'MaxWords=18, MinWords=6, StartSel=, StopSel=, MaxFragments=1') "
-        "  WHEN COALESCE(a.minutes_status, 'draft') = 'approved' AND a.uploaded_minutes_text ILIKE %s THEN "
+        f"  WHEN {MINUTES_ARE_APPROVED} AND a.uploaded_minutes_text ILIKE %s THEN "
         "    ts_headline('english', a.uploaded_minutes_text, websearch_to_tsquery('english', %s), "
         "                'MaxWords=18, MinWords=6, StartSel=, StopSel=, MaxFragments=1') "
         "  ELSE COALESCE(( "
         "    SELECT ai.title FROM agenda_items ai "
         "    WHERE ai.agenda_id = a.id "
         "      AND (ai.title ILIKE %s OR ai.description ILIKE %s OR ai.recommended_motion ILIKE %s "
-        "           OR (COALESCE(a.minutes_status, 'draft') = 'approved' AND ai.minutes_notes ILIKE %s)) "
+        f"           OR ({MINUTES_ARE_APPROVED} AND ai.minutes_notes ILIKE %s)) "
         "    ORDER BY ai.position ASC, ai.id ASC LIMIT 1 "
         "  ), '') END AS snippet "
         "FROM agendas a "
-        "WHERE (a.finalized_at IS NOT NULL OR STARTS_WITH(LOWER(a.status), 'finalized')) "
+        f"WHERE {AGENDA_IS_FINALIZED} "
         "AND ( "
         "  a.title ILIKE %s OR a.body ILIKE %s "
         "  OR a.uploaded_packet_text ILIKE %s "
-        "  OR (COALESCE(a.minutes_status, 'draft') = 'approved' AND a.uploaded_minutes_text ILIKE %s) "
-        "  OR to_tsvector('english', coalesce(a.title, '') || ' ' || coalesce(a.body, '') || ' ' || coalesce(a.uploaded_packet_text, '') || ' ' || (CASE WHEN COALESCE(a.minutes_status, 'draft') = 'approved' THEN coalesce(a.uploaded_minutes_text, '') ELSE '' END)) @@ websearch_to_tsquery('english', %s) "
+        f"  OR ({MINUTES_ARE_APPROVED} AND a.uploaded_minutes_text ILIKE %s) "
+        f"  OR to_tsvector('english', coalesce(a.title, '') || ' ' || coalesce(a.body, '') || ' ' || coalesce(a.uploaded_packet_text, '') || ' ' || (CASE WHEN {MINUTES_ARE_APPROVED} THEN coalesce(a.uploaded_minutes_text, '') ELSE '' END)) @@ websearch_to_tsquery('english', %s) "
         "  OR EXISTS ( "
         "    SELECT 1 FROM agenda_items ai WHERE ai.agenda_id = a.id "
         "    AND (ai.title ILIKE %s OR ai.description ILIKE %s OR ai.recommended_motion ILIKE %s "
-        "         OR (COALESCE(a.minutes_status, 'draft') = 'approved' AND ai.minutes_notes ILIKE %s)) "
+        f"         OR ({MINUTES_ARE_APPROVED} AND ai.minutes_notes ILIKE %s)) "
         "  ) "
         ") "
         "ORDER BY a.meeting_date DESC NULLS LAST, a.id DESC LIMIT 6",
@@ -82,9 +83,9 @@ def search(conn: Conn, like: str) -> list[dict]:
 def public_figures(conn: Conn) -> list[dict]:
     """Counts for the public transparency page. They name nobody."""
     ag = returned_row(conn.execute(
-        "SELECT COUNT(*) FROM agendas "
-        "WHERE (finalized_at IS NOT NULL OR LOWER(status) LIKE 'finalized%') "
-        f"AND meeting_date >= {CITY_TODAY_SQL}"
+        "SELECT COUNT(*) FROM agendas a "
+        f"WHERE {AGENDA_IS_FINALIZED} "
+        f"AND a.meeting_date >= {CITY_TODAY_SQL}"
     ))[0]
     return [{"label": "Upcoming Finalized Meetings", "value": int(ag), "tab": "agendas"}]
 
@@ -112,8 +113,8 @@ def preview_agenda(conn: Conn, key: str) -> LinkPreview | None:
     if not key.isdigit():
         return None
     r = conn.execute(
-        "SELECT title, body, meeting_date FROM agendas "
-        "WHERE id = %s AND (finalized_at IS NOT NULL OR LOWER(status) LIKE 'finalized%%') LIMIT 1",
+        "SELECT a.title, a.body, a.meeting_date FROM agendas a "
+        f"WHERE a.id = %s AND {AGENDA_IS_FINALIZED} LIMIT 1",
         (int(key),),
     ).fetchone()
     return LinkPreview(

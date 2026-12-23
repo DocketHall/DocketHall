@@ -73,14 +73,16 @@ def get_council_or_staff_user(request: Request) -> dict:
     return user
 
 
-_COUNCIL_FINALIZED_WHERE = "(a.finalized_at IS NOT NULL OR LOWER(a.status) LIKE 'finalized%%')"
+# What people who do not manage agendas may see. Both name the agendas table "a".
+AGENDA_IS_FINALIZED = "(a.finalized_at IS NOT NULL OR STARTS_WITH(LOWER(a.status), 'finalized'))"
+MINUTES_ARE_APPROVED = "COALESCE(a.minutes_status, 'draft') = 'approved'"
 
 
 def is_council_finalized(conn: Conn, agenda_id: int) -> bool:
     """Return True if agenda_id is a finalized agenda."""
     row = conn.execute(
         sql.SQL("SELECT 1 FROM agendas a WHERE a.id = %s AND {}").format(
-            sql.SQL(_COUNCIL_FINALIZED_WHERE)
+            sql.SQL(AGENDA_IS_FINALIZED)
         ),
         (agenda_id,),
     ).fetchone()
