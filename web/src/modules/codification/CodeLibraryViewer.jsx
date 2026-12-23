@@ -60,6 +60,7 @@ function neighbours(ordered, activeSection) {
   return { prevSection, nextSection };
 }
 
+/** @param {{ branding?: { city_title?: string }, standalone?: boolean, initialSection?: string }} props */
 export default function CodeLibraryViewer({ branding = {}, standalone = false, initialSection = '' }) {
   const ReaderHeading = standalone ? 'h1' : 'h2';
   const [sidebarOpen, setSidebarOpen] = useState(() => (

@@ -19,13 +19,31 @@ import { api } from '../../core/api.js';
 
 const COUNTS = ['imported', 'children_created', 'children_updated', 'ocr_used_count', 'reformatted', 'skipped'];
 
+/**
+ * @typedef {object} SyncResult
+ * @property {number} imported
+ * @property {number} children_created
+ * @property {number} children_updated
+ * @property {number} ocr_used_count
+ * @property {number} reformatted
+ * @property {number} skipped
+ * @property {any[]} failed
+ * @property {any[]} warnings
+ */
+
+/** @returns {SyncResult} */
 export function emptySyncResult() {
-  return { ...Object.fromEntries(COUNTS.map((k) => [k, 0])), failed: [], warnings: [] };
+  const counts = /** @type {Omit<SyncResult, 'failed' | 'warnings'>} */ (Object.fromEntries(COUNTS.map((k) => [k, 0])));
+  return { ...counts, failed: [], warnings: [] };
 }
 
 /**
  * Import every linked PDF in one chapter. The server handles a limited number per request,
  * so this follows `next_offset` to the end, adding each page's counts to `result`.
+ *
+ * @param {Record<string, any>} options
+ * @param {SyncResult} [result]
+ * @param {(done: number, total: number) => void} [onProgress]
  */
 export async function syncLinkedPdfs(options, result = emptySyncResult(), onProgress = () => {}) {
   let offset = 0;

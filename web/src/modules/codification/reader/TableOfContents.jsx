@@ -89,6 +89,10 @@ function TocChapter({
   );
 }
 
+/**
+ * @param {{ fullChapters: any[], tocChapters: any[], loading: boolean, loadFailed: any, openOverview: () => void }
+ *   & Omit<Parameters<typeof TocChapter>[0], 'chapter'>} props
+ */
 export default function TableOfContents({
   fullChapters,
   tocChapters,

@@ -20,7 +20,11 @@ export function formatNodePrefix(sec) {
   return `§ ${sec?.section_number || ''}`;
 }
 
-/** Hide a chapter code from screen readers when the title already starts with it. */
+/**
+ * Hide a chapter code from screen readers when the title already starts with it.
+ * @param {{ title?: string, code_prefix?: string }} ch
+ * @returns {'true' | undefined}
+ */
 export function redundantCodeHidden(ch) {
   return String(ch.title || '').trim().toLowerCase().startsWith(String(ch.code_prefix || '').trim().toLowerCase()) ? 'true' : undefined;
 }

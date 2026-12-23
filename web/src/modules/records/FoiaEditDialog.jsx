@@ -1,0 +1,82 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import ModalHeader from '../../core/ModalHeader.jsx';
+import ModalDialog from '../../core/ModalDialog.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
+import { api } from '../../core/api.js';
+import { editedFields } from '../../core/recordForm.js';
+
+export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia, setSavingFoia, foiaItems, setFoiaItems, showToast }) {
+  return (
+    <ModalDialog
+      ariaLabelledBy="edit-foia-title"
+      onClose={() => { if (!savingFoia) setEditingFoia(null); }}
+      className="modal-backdrop"
+    >
+      <div className="modal-card md">
+        <ModalHeader id="edit-foia-title" onClose={() => { if (!savingFoia) setEditingFoia(null); }}>Edit FOIA Request — {editingFoia.request_number}</ModalHeader>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setSavingFoia(true);
+            try {
+              const { id, request_number: _number, ...form } = editingFoia;
+              const row = foiaItems.find((x) => x.id === id) || {};
+              const base = Object.fromEntries(Object.keys(form).map((k) => [k, row[k] || '']));
+              const updated = await api(`/api/records/requests/${id}`, {
+                method: 'PATCH',
+                body: JSON.stringify(editedFields(base, form)),
+              });
+              setFoiaItems((prev) => prev.map((x) => (x.id === editingFoia.id ? updated : x)));
+              setEditingFoia(null);
+              showToast('FOIA details saved', 'ok');
+            } catch (err) {
+              showToast(err.message || 'Failed to save FOIA details', 'error');
+            } finally {
+              setSavingFoia(false);
+            }
+          }}
+          style={{ display: 'grid', gap: '.75rem' }}
+        >
+          <div className="row">
+            <div className="field" style={{ flex: 1, minWidth: 160 }}>
+              <label htmlFor="foia-edit-assigned">Assigned To</label>
+              <input id="foia-edit-assigned" value={editingFoia.assigned_to} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, assigned_to: value })); }} />
+            </div>
+            <div className="field" style={{ minWidth: 150 }}>
+              <label htmlFor="foia-edit-due">Due Date</label>
+              <input id="foia-edit-due" type="date" value={editingFoia.due_date} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, due_date: value })); }} />
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="foia-edit-fee">Fee Estimate</label>
+            <input id="foia-edit-fee" value={editingFoia.fee_estimate} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, fee_estimate: value })); }} placeholder="e.g. $25.00" />
+          </div>
+          <div className="field">
+            <label htmlFor="foia-edit-notes">Response Notes</label>
+            <textarea id="foia-edit-notes" rows={3} value={editingFoia.response_notes} onChange={(e) => { const { value } = e.target; setEditingFoia((f) => ({ ...f, response_notes: value })); }} />
+          </div>
+          <div className="actions" style={{ justifyContent: 'flex-end' }}>
+            <BusyButton type="button" className="btn" busy={savingFoia} onClick={() => setEditingFoia(null)}>Cancel</BusyButton>
+            <BusyButton type="submit" className="btn primary" busy={savingFoia}>{savingFoia ? 'Saving…' : 'Save Details'}</BusyButton>
+          </div>
+        </form>
+      </div>
+    </ModalDialog>
+  );
+}

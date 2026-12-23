@@ -1,0 +1,203 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useState } from 'react';
+import { confirmAction } from '../../../core/ConfirmDialog.jsx';
+import { api, formatDateOnly } from '../../../core/api.js';
+import { useToast } from '../../../core/toast.jsx';
+import BusyButton from '../../../core/BusyButton.jsx';
+import { holdFocus } from '../../../core/holdFocus.js';
+import RowActions from '../../../core/RowActions.jsx';
+import { isAgendaFinalized } from '../backlog/agendaRules.js';
+
+/** The agenda a proposal is offered first: the requested one, else one on the requested date. */
+function defaultAssignment(sub, targetOptions) {
+  // The requested agenda may have been finalized since; then it is no longer in the list.
+  if (targetOptions.some(a => a.id === sub.target_agenda_id)) return String(sub.target_agenda_id);
+  const dated = sub.target_date ? targetOptions.find(a => a.meeting_date === sub.target_date) : null;
+  if (dated) return String(dated.id);
+  return targetOptions.length ? String(targetOptions[0].id) : '__new__';
+}
+
+/** What the submitter asked for, in words. */
+function requestedText(sub) {
+  if (sub.target_agenda_title) {
+    return sub.target_agenda_date ? `${sub.target_agenda_title} (${formatDateOnly(sub.target_agenda_date)})` : sub.target_agenda_title;
+  }
+  const wishes = [sub.target_date, sub.target_note].filter(Boolean);
+  return wishes.length ? `Some future agenda · ${wishes.join(' · ')}` : 'Some future agenda';
+}
+
+export default function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSubs }) {
+  const showToast = useToast();
+  const editableAgendas = agendas.filter(a => !isAgendaFinalized(a, categories));
+  const councilAgendas = editableAgendas.filter(a => (a.body || '').toLowerCase().includes('council'));
+  const targetOptions = councilAgendas.length ? councilAgendas : editableAgendas;
+
+  const defaultSel = defaultAssignment(sub, targetOptions);
+
+  const [chosenAgenda, setSelAgenda] = useState(defaultSel);
+  const selAgenda = chosenAgenda === '__new__' || targetOptions.some(a => String(a.id) === chosenAgenda) ? chosenAgenda : defaultSel;
+  const [newTitle, setNewTitle] = useState('Regular Meeting');
+  const [newDate, setNewDate] = useState(sub.target_date || '');
+  const [busy, setBusy] = useState(false);
+
+  /** Accept or decline removes the pressed button (often the whole row). */
+  const runSubmission = async (action) => {
+    const restore = holdFocus();
+    setBusy(true);
+    try {
+      await action();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setBusy(false);
+      restore();
+    }
+  };
+
+  const subDocs = Array.isArray(sub.documents) ? sub.documents : [];
+  const meta = [
+    sub.section,
+    sub.description,
+    sub.recommended_motion && `Motion: ${sub.recommended_motion}`,
+    sub.fiscal_impact && `Fiscal: ${sub.fiscal_impact}`,
+  ].filter(Boolean);
+
+  const targetText = requestedText(sub);
+
+  return (
+    <tr>
+      <td>
+        <div style={{ fontWeight: 600 }}>{sub.title}</div>
+        {meta.length > 0 && <div className="muted" style={{ fontSize: '.82rem' }}>{meta.join(' · ')}</div>}
+        {subDocs.length > 0 && (
+          <div className="muted" style={{ fontSize: '.82rem' }}>
+            Attachments: {subDocs.map(d => `${d.filename}${d.approval_status === 'pending' ? ' (pending approval)' : ''}`).join(', ')}
+          </div>
+        )}
+      </td>
+      <td className="muted">{sub.submitted_username || '—'}</td>
+      <td className="muted">{targetText}</td>
+      <td>
+        {sub.status === 'accepted' ? (
+          <span className="muted">
+            {sub.accepted_agenda_title
+              ? `On ${sub.accepted_agenda_title}${sub.accepted_agenda_date ? ` (${formatDateOnly(sub.accepted_agenda_date)})` : ''}`
+              : 'Already on agenda'}
+          </span>
+        ) : (
+          <>
+            <select aria-label={`Assign agenda for ${sub.title}`} style={{ width: '100%', minWidth: '200px' }} value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
+              {targetOptions.map(a => (
+                <option key={a.id} value={a.id}>{a.title}{a.meeting_date ? ` (${a.meeting_date})` : ''}</option>
+              ))}
+              <option value="__new__">+ Create new council agenda…</option>
+            </select>
+            {selAgenda === '__new__' && (
+              <div style={{ marginTop: '.4rem', display: 'flex', gap: '.35rem' }}>
+                <label className="labelled-field">
+                  <span>New agenda title</span>
+                  <input aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
+                </label>
+                <input aria-label={`New agenda date for ${sub.title}`} type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
+              </div>
+            )}
+          </>
+        )}
+      </td>
+      <td>
+        <RowActions label={`More actions for proposal ${sub.title}`} focusGroup="submission-action">
+          {sub.status === 'accepted' ? (
+            subDocs.filter(d => d.approval_status === 'pending').map(d => (
+              <React.Fragment key={d.id}>
+                <BusyButton
+                  type="button"
+                  className="btn sm primary"
+                  busy={busy}
+                  data-focus-group="submission-action"
+                  onClick={() => runSubmission(async () => {
+                    await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/approve`, { method: 'POST' });
+                    showToast(`Approved "${d.filename}"`, 'ok');
+                    await onReloadAll();
+                  })}
+                >
+                  Approve {d.filename}
+                </BusyButton>
+                <BusyButton
+                  type="button"
+                  className="btn sm danger"
+                  busy={busy}
+                  data-focus-group="submission-decline"
+                  onClick={() => runSubmission(async () => {
+                    if (!(await confirmAction({ message: `Decline the attachment "${d.filename}"?`, confirmLabel: 'Decline', danger: true }))) return;
+                    await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/decline`, { method: 'POST' });
+                    showToast(`Declined "${d.filename}"`, 'ok');
+                    await onReloadSubs();
+                  })}
+                >
+                  Decline {d.filename}
+                </BusyButton>
+              </React.Fragment>
+            ))
+          ) : (
+            <>
+              <BusyButton
+                type="button"
+                className="btn sm primary"
+                aria-label={`Accept & Add: ${sub.title}`}
+                busy={busy}
+                data-focus-group="submission-action"
+                onClick={() => runSubmission(async () => {
+                  const payload = selAgenda === '__new__'
+                    ? { new_agenda_title: newTitle.trim(), new_agenda_date: newDate || null }
+                    : { agenda_id: Number(selAgenda) };
+                  await api(`/api/agendas/council/submissions/${sub.id}/accept`, {
+                    method: 'POST',
+                    body: JSON.stringify(payload),
+                  });
+                  showToast(`Added "${sub.title}" to agenda`, 'ok');
+                  await onReloadAll();
+                })}
+              >
+                Accept &amp; Add
+              </BusyButton>
+              <BusyButton
+                type="button"
+                className="btn sm danger"
+                aria-label={`Decline ${sub.title}`}
+                busy={busy}
+                data-focus-group="submission-decline"
+                onClick={() => runSubmission(async () => {
+                  if (!(await confirmAction({ message: `Decline the proposal "${sub.title}"?`, confirmLabel: 'Decline', danger: true }))) return;
+                  await api(`/api/agendas/council/submissions/${sub.id}/decline`, {
+                    method: 'POST',
+                    body: JSON.stringify({ review_note: '' }),
+                  });
+                  showToast(`Declined "${sub.title}"`, 'ok');
+                  await onReloadSubs();
+                })}
+              >
+                Decline
+              </BusyButton>
+            </>
+          )}
+        </RowActions>
+      </td>
+    </tr>
+  );
+}

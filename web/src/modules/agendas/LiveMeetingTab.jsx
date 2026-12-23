@@ -52,7 +52,10 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab })
 
   // Current item minutes state
   const item = items[idx] || null;
-  const { values, changed, dirtyIds, setValues, markSaved } = useRecordEdits(item?.id ?? 'none', itemMinutes(item));
+  const saved = itemMinutes(item);
+  const edits = useRecordEdits(item?.id ?? 'none', saved);
+  const { changed, dirtyIds, setValues, markSaved } = edits;
+  const values = /** @type {typeof saved} */ (edits.values);
   const rollCall = rollCallRows(values.minutes_roll_call, roster);
   const [saving, setSaving] = useState(false);
   const [working, setWorking] = useState(false);
