@@ -23,7 +23,7 @@ import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from app import images
-from app.blog import routes as blog_routes
+from app.blog import pictures
 from fastapi import HTTPException
 
 
@@ -54,9 +54,9 @@ class ImagesTests(unittest.TestCase):
         fake_file = MagicMock(filename="bad.png")
         fake_file.read = AsyncMock(return_value=b"\x89PNG\r\n\x1a\ncorrupt-payload")
         with (
-            patch.object(blog_routes, "run_in_threadpool", side_effect=ValueError("Invalid or unsupported image file")) as tp_mock,
+            patch.object(pictures, "run_in_threadpool", side_effect=ValueError("Invalid or unsupported image file")) as tp_mock,
             self.assertRaises(HTTPException) as ctx,
         ):
-            asyncio.run(blog_routes._upload_validated_image(fake_file, "blog/posts/1"))
+            asyncio.run(pictures.read_picture(fake_file, "blog/posts/1"))
         self.assertEqual(ctx.exception.status_code, 400)
         tp_mock.assert_called_once()

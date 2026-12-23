@@ -170,7 +170,7 @@ class DocumentUploadsTests(unittest.TestCase):
         from app import notices
         from app.modules.records import files as record_files, request_routes
         from app.site_settings import images
-        from app.blog import routes as blog_routes
+        from app.blog import pictures as blog_pictures, routes as blog_routes
         from app.permits import documents as permit_docs
         from fastapi import HTTPException
 
@@ -232,9 +232,9 @@ class DocumentUploadsTests(unittest.TestCase):
         blog_storage = MagicMock()
         blog_storage.remove_object.side_effect = lambda bkt, key: removed_blog.append(key)
         with patch.object(blog_routes, "require_not_demo_mode"), patch.object(
-            blog_routes.pool, "connection", side_effect=lambda: _pool_of(_VanishedBlogConn())
-        ), patch.object(blog_routes, "document_storage", return_value=blog_storage), patch.object(
-            blog_routes, "document_bucket", return_value="bkt"
+            blog_pictures.pool, "connection", side_effect=lambda: _pool_of(_VanishedBlogConn())
+        ), patch.object(blog_pictures, "document_storage", return_value=blog_storage), patch.object(
+            blog_pictures, "document_bucket", return_value="bkt"
         ):
             with self.assertRaises(HTTPException) as ctx:
                 asyncio.run(

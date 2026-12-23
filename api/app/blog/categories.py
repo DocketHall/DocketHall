@@ -1,0 +1,67 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Blog categories: each has its own header, comment policy and place in the RSS feed."""
+from __future__ import annotations
+
+from fastapi import HTTPException
+
+from . import queries
+from .helpers import CategoryIn, CategoryPatch, row_to_category
+from ..db import pool
+from ..storage import remove_storage_objects
+
+
+def _typed(body: CategoryIn | CategoryPatch) -> dict:
+    """What was sent, without spaces around it. The fields have the names of the columns."""
+    return {field: value.strip() if isinstance(value, str) else value for field, value in body if value is not None}
+
+
+def all_categories() -> list[dict]:
+    with pool.connection() as conn:
+        rows = queries.all_categories(conn)
+    return [row_to_category(r, post_count=int(r["post_count"] or 0), published_count=int(r["published_count"] or 0)) for r in rows]
+
+
+def add_category(body: CategoryIn) -> dict:
+    values = _typed(body)
+    if not values["name"]:
+        raise HTTPException(status_code=400, detail="Category name is required")
+    with pool.connection() as conn:
+        values["slug"] = queries.unique_slug(conn, "blog_categories", body.slug or values["name"], "category")
+        return row_to_category(queries.insert_category(conn, values))
+
+
+def change_category(category_id: int, body: CategoryPatch) -> dict:
+    changes = _typed(body)
+    if changes.get("name") == "":
+        raise HTTPException(status_code=400, detail="Category name cannot be empty")
+    with pool.connection() as conn:
+        row = queries.update_category(conn, category_id, changes)
+        if not row:
+            raise HTTPException(status_code=404, detail="Blog category not found")
+    return row_to_category(row)
+
+
+def remove_category(category_id: int) -> str:
+    """Remove a category with its posts, their comments and all their pictures. Returns its name."""
+    with pool.connection() as conn, conn.transaction():
+        category = queries.lock_category(conn, category_id)
+        if not category:
+            raise HTTPException(status_code=404, detail="Blog category not found")
+        pictures = [category["image_key"], *queries.post_image_keys(conn, category_id)]
+        queries.delete_category(conn, category_id)
+    remove_storage_objects([key for key in pictures if key])
+    return category["name"]
