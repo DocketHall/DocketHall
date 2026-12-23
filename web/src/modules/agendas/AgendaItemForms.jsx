@@ -425,7 +425,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }) {
           <span>Publish to Public Records portal</span>
         </label>
         {!finalized && (
-          <span id={`agendaitemforms-publish-hint-${item.id}`} className="muted" style={{ fontSize: '.8rem' }}>Items can be published once the agenda is finalized.</span>
+          <span id={`agendaitemforms-publish-hint-${item.id}`} className="muted fine-print">Items can be published once the agenda is finalized.</span>
         )}
         <BusyButton type="submit" className="btn sm primary" busy={busy}>
           {busy ? 'Archiving…' : 'Archive to Public Records'}

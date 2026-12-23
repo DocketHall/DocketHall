@@ -53,7 +53,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
             value={postForm.author_name}
             onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, author_name: value })); }}
           />
-          <span id="blog-post-author-hint" className="muted" style={{ fontSize: '.8rem' }}>Shown as City Staff if left blank.</span>
+          <span id="blog-post-author-hint" className="muted fine-print">Shown as City Staff if left blank.</span>
         </div>
       </div>
 
