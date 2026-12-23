@@ -140,6 +140,7 @@ export default function SpotMapsPanel({ maps, permitTypes, onChange }) {
             <p className="muted">Select a spot to block it from sale, or to open it again.</p>
             <SpotDiagram
               groups={current.groups}
+              description={current.description}
               describe={(s) => ({ text: s.is_blocked ? 'blocked' : 'open', kind: s.is_blocked ? 'unavailable' : 'open', disabled: busy })}
               onPick={(s) => run(() => api(`${BASE}/spots/${s.id}`, { method: 'PATCH', body: { is_blocked: !s.is_blocked } }))}
               groupActions={(g) => {

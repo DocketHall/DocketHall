@@ -23,7 +23,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The r
 
 1. Open [**Reservations & Rentals**](/app/calendar-manage/reservations), select the **Pick-a-Spot** tab, then **Maps & Layout**.
 2. Enter **New map name** and select **Add map**.
-3. Under **Add a group of spots**, set the name, **Rows**, **Spots per row**, **First number**, any **Number prefix** and the diagram position. Select **Add spots**. A group with the word rack in its name is drawn as a rack.
+3. Under **Add a group of spots**, set the name, **Rows**, **Spots per row**, **First number**, any **Number prefix** and the diagram position. Select **Add spots**. A group with the word rack in its name is drawn as a rack. A map description that says the lake is at the top adds a picture of the shore.
 4. Check the diagram. Select a spot to block it from sale.
 5. Choose **Shown to the public**. If each spot needs a permit, choose it under **Issue this permit with each spot**.
 6. Select **Seasons & Sales**. Fill in **Name**, **Sales open**, **Starts**, **Ends** and **Price per spot ($)**.
