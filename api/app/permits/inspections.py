@@ -102,13 +102,8 @@ def list_inspection_queue(
 _MAX_INSPECTIONS_PER_PERMIT = env_settings.max_inspections_per_permit
 
 
-@router.post("/{permit_id}/inspections", status_code=201)
-def add_inspection(
-    permit_id: int,
-    body: InspectionIn,
-    request: Request,
-    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
-):
+def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, request: Request | None = None) -> dict:
+    """Add an inspection. An applicant may only ask for one on their own approved or issued permit."""
     _require_inspections_enabled()
     if not body.inspection_type.strip():
         raise HTTPException(status_code=400, detail="Inspection type is required")
@@ -185,14 +180,20 @@ def add_inspection(
     return updated
 
 
-@router.patch("/{permit_id}/inspections/{insp_id}")
-def update_inspection(
+@router.post("/{permit_id}/inspections", status_code=201)
+def add_inspection(
     permit_id: int,
-    insp_id: int,
-    body: InspectionPatch,
+    body: InspectionIn,
     request: Request,
-    user: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
+    return schedule_inspection(permit_id, body, user, request=request)
+
+
+def edit_inspection(
+    permit_id: int, insp_id: int, body: InspectionPatch, user: dict, *, request: Request | None = None
+) -> dict:
+    """Change an inspection, and tell the applicant when its outcome or time changes."""
     _require_inspections_enabled()
     if body.result is not None and body.result not in INSPECTION_RESULTS:
         raise HTTPException(status_code=400, detail="Invalid inspection result")
@@ -268,6 +269,17 @@ def update_inspection(
                 conn=conn,
             )
     return updated
+
+
+@router.patch("/{permit_id}/inspections/{insp_id}")
+def update_inspection(
+    permit_id: int,
+    insp_id: int,
+    body: InspectionPatch,
+    request: Request,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    return edit_inspection(permit_id, insp_id, body, user, request=request)
 
 
 @router.delete("/{permit_id}/inspections/{insp_id}")

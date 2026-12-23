@@ -79,7 +79,7 @@ Each module or package directly under `api/app/` is in one layer, and may import
 
 Only some features have a separate service or query layer (files named `queries.py`, `*_queries.py` or `services.py`, and `city_calendar/events.py` and `rentals.py`; `writes.py` builds their one-row statements). Most route files check the request, apply the rules and run SQL in the same function. In new and refactored code, keep routes (request and permission), rules and SQL apart; see Phase 4 of the [engineering checklist](ENGINEERING_CHECKLIST.md).
 
-The AI assistant (`ai_assistant/`, one `*_tools.py` file for each subject) can change data. Many of its actions call the screens' routes (`ai_assistant/rest_actions.py`); the rest call the query and service functions the screens call, and run no `INSERT`, `UPDATE` or `DELETE` of their own. New ones should do the same.
+The AI assistant (`ai_assistant/`, one `*_tools.py` file for each subject) can change data. Its actions call the functions the screens' routes call, and run no `INSERT`, `UPDATE` or `DELETE` of their own. New ones should do the same. A route cannot be imported by another feature: put its work in a function beside it, as `create_notice` does with `add_notice` in `notices.py` (`tests/rules/test_import_boundaries.py` checks it).
 
 ## Database changes
 

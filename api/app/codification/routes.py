@@ -788,8 +788,8 @@ def get_admin_code(q: str = "", _: dict = Depends(require_permission("codificati
         return {"chapters": _load_tree(conn, published_only=False, q=q)}
 
 
-@router.post("/chapters", status_code=201)
-def create_chapter(body: ChapterIn, user: dict = Depends(require_permission("codification.manage"))):
+def add_chapter(body: ChapterIn, user: dict) -> dict:
+    """Add a chapter to the City Code."""
     require_not_demo_mode("Creating code chapters")
     prefix = body.code_prefix.strip()
     title = body.title.strip()
@@ -807,6 +807,11 @@ def create_chapter(body: ChapterIn, user: dict = Depends(require_permission("cod
             raise HTTPException(status_code=409, detail=f"Chapter prefix '{prefix}' already exists") from None
     record_audit(user["username"], "codification.chapter_created", "code_chapters", row["id"], f"Created chapter {row['code_prefix']}: {row['title']}")
     return {"id": row["id"], "code_prefix": row["code_prefix"], "title": row["title"], "description": row["description"], "sort_order": row["sort_order"], "is_published": bool(row["is_published"])}
+
+
+@router.post("/chapters", status_code=201)
+def create_chapter(body: ChapterIn, user: dict = Depends(require_permission("codification.manage"))):
+    return add_chapter(body, user)
 
 
 @router.patch("/chapters/{chapter_id}")
@@ -901,8 +906,8 @@ def validate_parent_ref(conn: Conn, chapter_id: int, section_id: int | None, par
         cur_pid = prow["parent_id"]
 
 
-@router.post("/sections", status_code=201)
-def create_section(body: SectionIn, request: Request, user: dict = Depends(require_permission("codification.manage"))):
+def add_section(body: SectionIn, user: dict, *, request: Request | None = None) -> dict:
+    """Add a section to the City Code, and tell subscribers if residents can see it."""
     require_not_demo_mode("Creating code sections")
     sec_num = body.section_number.strip()
     title = body.title.strip()
@@ -946,6 +951,11 @@ def create_section(body: SectionIn, request: Request, user: dict = Depends(requi
     return {"id": row["id"], "section_number": sec_num, "title": title, "parent_id": body.parent_id, "node_type": ntype,
             "is_published": body.is_published, "updated_at": row["updated_at"].isoformat(),
             "warnings": _image_alt_warnings(body.body)}
+
+
+@router.post("/sections", status_code=201)
+def create_section(body: SectionIn, request: Request, user: dict = Depends(require_permission("codification.manage"))):
+    return add_section(body, user, request=request)
 
 
 _SECTION_COLS = (
@@ -1075,8 +1085,8 @@ def announce_section_update(section: dict, request: Request | None = None, *, co
     )
 
 
-@router.patch("/sections/{section_id}")
-def update_section(section_id: int, body: SectionPatch, request: Request, user: dict = Depends(require_permission("codification.manage"))):
+def edit_section(section_id: int, body: SectionPatch, user: dict, *, request: Request | None = None) -> dict:
+    """Save an edit to a code section, tell subscribers, and record it."""
     require_not_demo_mode("Updating code sections")
     changes = body.model_dump(include=body.model_fields_set)
     try:
@@ -1093,6 +1103,11 @@ def update_section(section_id: int, body: SectionPatch, request: Request, user: 
     result = {k: v for k, v in section.items() if k != "announce"}
     result["warnings"] = _image_alt_warnings(result.get("body"))
     return result
+
+
+@router.patch("/sections/{section_id}")
+def update_section(section_id: int, body: SectionPatch, request: Request, user: dict = Depends(require_permission("codification.manage"))):
+    return edit_section(section_id, body, user, request=request)
 
 
 @router.delete("/sections/{section_id}")

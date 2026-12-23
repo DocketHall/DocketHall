@@ -604,8 +604,8 @@ def list_work_orders(
     return [_row_to_wo(r) for r in rows]
 
 
-@router.post("/work-orders", status_code=201)
-def create_work_order_staff(body: WorkOrderIn, user: dict = Depends(require_permission("complaints.manage"))):
+def add_work_order(body: WorkOrderIn, user: dict) -> dict:
+    """Add a work order for staff."""
     with pool.connection() as conn:
         wo = create_work_order_row(conn, body)
         record_audit(
@@ -619,8 +619,13 @@ def create_work_order_staff(body: WorkOrderIn, user: dict = Depends(require_perm
     return wo
 
 
-@router.patch("/work-orders/{wo_id}")
-def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(require_permission("complaints.manage"))):
+@router.post("/work-orders", status_code=201)
+def create_work_order_staff(body: WorkOrderIn, user: dict = Depends(require_permission("complaints.manage"))):
+    return add_work_order(body, user)
+
+
+def edit_work_order(wo_id: int, body: WorkOrderPatch, user: dict) -> dict:
+    """Change a work order, and tell the person who reported it when work starts or ends."""
     next_status = body.status.strip().lower() if body.status is not None else None
     next_priority = body.priority.strip().lower() if body.priority is not None else None
     if next_status is not None and next_status not in WO_STATUSES:
@@ -694,6 +699,11 @@ def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(req
                 conn=conn,
             )
     return _row_to_wo(row)
+
+
+@router.patch("/work-orders/{wo_id}")
+def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(require_permission("complaints.manage"))):
+    return edit_work_order(wo_id, body, user)
 
 
 @router.delete("/work-orders/{wo_id}")

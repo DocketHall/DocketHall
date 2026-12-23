@@ -449,8 +449,8 @@ def list_contractor_permits(
     ]
 
 
-@router.post("/contractors", status_code=201)
-def create_contractor(body: ContractorIn, user: dict = Depends(require_permission("permits.manage"))):
+def add_contractor(body: ContractorIn, user: dict) -> dict:
+    """Add a contractor license to the registry."""
     lic = body.license_number.strip()
     biz = body.business_name.strip()
     if not lic or not biz:
@@ -501,12 +501,13 @@ def create_contractor(body: ContractorIn, user: dict = Depends(require_permissio
     return row_to_contractor(row, city_today())
 
 
-@router.patch("/contractors/{contractor_id}")
-def update_contractor(
-    contractor_id: int,
-    body: ContractorPatch,
-    user: dict = Depends(require_permission("permits.manage")),
-):
+@router.post("/contractors", status_code=201)
+def create_contractor(body: ContractorIn, user: dict = Depends(require_permission("permits.manage"))):
+    return add_contractor(body, user)
+
+
+def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> dict:
+    """Change a contractor license. Fields left as None stay."""
     if body.status is not None and body.status.strip().lower() not in CONTRACTOR_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid contractor status")
     with pool.connection() as conn, conn.transaction():
@@ -563,6 +564,15 @@ def update_contractor(
             raise HTTPException(status_code=409, detail="Contractor license number already exists") from None
         record_audit(user["username"], "permits.contractor_update", "contractor_licenses", str(contractor_id), f"Updated contractor #{contractor_id}", conn=conn)
     return row_to_contractor(row, city_today())
+
+
+@router.patch("/contractors/{contractor_id}")
+def update_contractor(
+    contractor_id: int,
+    body: ContractorPatch,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    return edit_contractor(contractor_id, body, user)
 
 
 @router.delete("/contractors/{contractor_id}")

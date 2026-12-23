@@ -1055,13 +1055,8 @@ def list_reservations(
     return [_row_to_reservation(r) for r in rows]
 
 
-@rentals_router.patch("/reservations/{res_id}")
-def update_reservation(
-    res_id: int,
-    body: ReservationPatch,
-    request: Request,
-    user: dict = Depends(require_permission("calendar.manage")),
-):
+def edit_reservation(res_id: int, body: ReservationPatch, user: dict, *, request: Request | None = None) -> dict:
+    """Change a facility reservation, and tell the requester of a new status."""
     require_not_demo_mode("Updating reservations")
     with pool.connection() as conn, conn.transaction():
         if body.status == "approved":
@@ -1150,6 +1145,16 @@ def update_reservation(
         f"Updated reservation {updated['reservation_number']} (status={updated['status']}, payment={updated['payment_status']})",
     )
     return updated
+
+
+@rentals_router.patch("/reservations/{res_id}")
+def update_reservation(
+    res_id: int,
+    body: ReservationPatch,
+    request: Request,
+    user: dict = Depends(require_permission("calendar.manage")),
+):
+    return edit_reservation(res_id, body, user, request=request)
 
 
 @rentals_router.delete("/reservations/{res_id}")

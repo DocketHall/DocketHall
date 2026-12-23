@@ -535,11 +535,14 @@ def decline_council_submission_document(
     return {"status": "declined"}
 
 
-@router.post("/council/submissions/{sub_id}/accept")
-def accept_council_submission(  # noqa: C901, PLR0912, PLR0915
-    sub_id: int, body: AcceptSubmissionIn, request: Request, user: dict = Depends(get_staff_user)
-):
-    """Accept a pending council submission onto an existing or newly created agenda."""
+def accept_submission(  # noqa: C901, PLR0912, PLR0915
+    sub_id: int,
+    body: AcceptSubmissionIn,
+    user: dict,
+    *,
+    request: Request | None = None,
+) -> dict:
+    """Put a pending submission on an agenda."""
     with pool.connection() as conn:
         sub_pre = conn.execute(
             "SELECT status FROM council_submissions WHERE id = %s",
@@ -667,11 +670,16 @@ def accept_council_submission(  # noqa: C901, PLR0912, PLR0915
     return {"status": "accepted", "agenda_id": agenda_id, "item_id": item_id}
 
 
-@router.post("/council/submissions/{sub_id}/decline")
-def decline_council_submission(
-    sub_id: int, body: DeclineSubmissionIn, request: Request, user: dict = Depends(get_staff_user)
+@router.post("/council/submissions/{sub_id}/accept")
+def accept_council_submission(
+    sub_id: int, body: AcceptSubmissionIn, request: Request, user: dict = Depends(get_staff_user)
 ):
-    """Decline a pending council submission."""
+    """Accept a pending council submission onto an existing or newly created agenda."""
+    return accept_submission(sub_id, body, user, request=request)
+
+
+def decline_submission(sub_id: int, body: DeclineSubmissionIn, user: dict, *, request: Request | None = None) -> dict:
+    """Decline a pending submission and tell its author."""
     with pool.connection() as conn, conn.transaction():
         sub = conn.execute(
             "SELECT status, title, submitted_by FROM council_submissions WHERE id = %s FOR UPDATE", (sub_id,)
@@ -713,6 +721,14 @@ def decline_council_submission(
                 conn=conn,
             )
     return {"status": "declined"}
+
+
+@router.post("/council/submissions/{sub_id}/decline")
+def decline_council_submission(
+    sub_id: int, body: DeclineSubmissionIn, request: Request, user: dict = Depends(get_staff_user)
+):
+    """Decline a pending council submission."""
+    return decline_submission(sub_id, body, user, request=request)
 
 
 @router.patch("/council/submissions/{sub_id}")

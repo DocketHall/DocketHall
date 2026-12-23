@@ -72,8 +72,8 @@ def list_parcels(
     ]
 
 
-@router.post("/parcels", status_code=201)
-def create_or_update_parcel(body: ParcelIn, user: dict = Depends(require_permission("permits.manage"))):
+def save_parcel(body: ParcelIn, user: dict) -> dict:
+    """Add a parcel, or change the sent fields of the one with this parcel ID."""
     pid = body.parcel_id.strip()
     if not pid:
         raise HTTPException(status_code=400, detail="Parcel ID is required")
@@ -101,6 +101,11 @@ def create_or_update_parcel(body: ParcelIn, user: dict = Depends(require_permiss
         "section": row["section"], "notes": row["notes"], "zoning_district": row["zoning_district"] or "",
         "latitude": row["latitude"], "longitude": row["longitude"],
     }
+
+
+@router.post("/parcels", status_code=201)
+def create_or_update_parcel(body: ParcelIn, user: dict = Depends(require_permission("permits.manage"))):
+    return save_parcel(body, user)
 
 
 @router.delete("/parcels/{parcel_pk}")

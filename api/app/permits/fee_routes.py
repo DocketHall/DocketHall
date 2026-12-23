@@ -59,13 +59,14 @@ def _require_mutable_fee_entry(entry_type: str, payment_method: str, *, action: 
         raise HTTPException(status_code=409, detail=f"Cannot {action} a paid payment ledger entry. Record a refund to correct it.")
 
 
-@router.post("/{permit_id}/fees", status_code=201)
-def add_fee_entry(  # noqa: C901
+def record_fee_entry(  # noqa: C901
     permit_id: int,
     body: FeeEntryIn,
-    request: Request,
-    user: dict = Depends(require_permission("permits.manage")),
-):
+    user: dict,
+    *,
+    request: Request | None = None,
+) -> dict:
+    """Add a fee, payment, refund, waiver or adjustment to a permit, and tell staff and the applicant."""
     etype = body.entry_type.strip().lower()
     if etype not in FEE_ENTRY_TYPES:
         raise HTTPException(status_code=400, detail="Invalid fee entry type")
@@ -165,6 +166,16 @@ def add_fee_entry(  # noqa: C901
                 conn=conn,
             )
     return updated
+
+
+@router.post("/{permit_id}/fees", status_code=201)
+def add_fee_entry(
+    permit_id: int,
+    body: FeeEntryIn,
+    request: Request,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    return record_fee_entry(permit_id, body, user, request=request)
 
 
 @router.patch("/{permit_id}/fees/{entry_id}")
