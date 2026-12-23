@@ -20,7 +20,7 @@ import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
-import { LoadMore } from '../../modules/records/shared/ListStatus.jsx';
+import { LoadMore } from '../../core/LoadMore.jsx';
 import NoticeCard from './NoticeCard.jsx';
 import { useNoticeList } from './useNoticeList.js';
 import { useNoticeResponse } from './useNoticeResponse.js';

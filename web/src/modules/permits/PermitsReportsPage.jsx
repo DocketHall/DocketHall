@@ -18,7 +18,7 @@
 import { api } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { usePermitReports } from './reports/usePermitReports.js';
 import SummaryCards from './reports/SummaryCards.jsx';
 import InspectorFeeReport from './reports/InspectorFeeReport.jsx';

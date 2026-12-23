@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import BusyButton from '../../../core/BusyButton.jsx';
+import BusyButton from './BusyButton.jsx';
 
 /** Says that the server cut the list off, and offers the next page. */
 export function LoadMore({ list, noun }) {

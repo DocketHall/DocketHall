@@ -21,7 +21,7 @@ import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { useToast } from '../../core/toast.jsx';
 import LoadError from '../../core/LoadError.jsx';
-import { usePagedList } from '../records/shared/usePagedList.js';
+import { usePagedList } from '../../core/usePagedList.js';
 import { ComplaintStatusBadge } from './constants.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';

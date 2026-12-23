@@ -16,8 +16,8 @@
  */
 
 import { useCallback } from 'react';
-import { api } from '../../../core/api.js';
-import { useConfirmDialog } from '../../../core/ConfirmDialog.jsx';
+import { api } from './api.js';
+import { useConfirmDialog } from './ConfirmDialog.jsx';
 
 const POLICY_BLOCK = /PDF accessibility policy/i;
 const MIN_REASON = 5;

@@ -21,7 +21,7 @@ import EmptyState from '../../core/EmptyState.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { useResultAnnouncement, countFound } from '../useResultAnnouncement.js';
-import { LoadMore } from '../../modules/records/shared/ListStatus.jsx';
+import { LoadMore } from '../../core/LoadMore.jsx';
 import RecordFilters from './RecordFilters.jsx';
 import FoiaPanel from './FoiaPanel.jsx';
 import RecordCard from './RecordCard.jsx';

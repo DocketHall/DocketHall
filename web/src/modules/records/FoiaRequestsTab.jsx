@@ -24,7 +24,7 @@ import { api, formatDateOnly } from '../../core/api.js';
 import { downloadCsv } from '../../core/csv.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import LoadError from '../../core/LoadError.jsx';
-import { LoadMore } from './shared/ListStatus.jsx';
+import { LoadMore } from '../../core/LoadMore.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import RowActions from '../../core/RowActions.jsx';

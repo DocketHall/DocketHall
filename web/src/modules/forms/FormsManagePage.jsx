@@ -20,7 +20,7 @@ import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { pushAppUrl } from '../../core/useUrlTab.js';
-import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { FORM_NOTIFICATION_EVENTS } from './manage/constants.js';
 import { useFormsData } from './manage/useFormsData.js';
 import { useFormsEditor } from './manage/useFormsEditor.js';

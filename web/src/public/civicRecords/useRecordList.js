@@ -17,8 +17,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { publicData } from '../../core/publicRequest.js';
-import { publicFetch } from '../../modules/records/shared/publicFetch.js';
-import { usePagedList } from '../../modules/records/shared/usePagedList.js';
+import { publicFetch } from '../../core/publicFetch.js';
+import { usePagedList } from '../../core/usePagedList.js';
 
 const RECORDS_PAGE_SIZE = 200;
 

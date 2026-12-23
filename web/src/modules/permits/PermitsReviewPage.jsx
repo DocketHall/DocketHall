@@ -28,7 +28,7 @@ import { permitExpiryInfo } from './MyPermitsPage.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import FormError from '../../core/FormError.jsx';
 import RowActions from '../../core/RowActions.jsx';

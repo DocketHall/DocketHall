@@ -21,7 +21,7 @@ import LoadError from '../../../core/LoadError.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import Pagination from '../../../core/Pagination.jsx';
 import { formatLocalDate } from '../../../core/api.js';
-import { LoadMore } from '../../records/shared/ListStatus.jsx';
+import { LoadMore } from '../../../core/LoadMore.jsx';
 import { ComplaintStatusBadge } from '../constants.jsx';
 
 export default function QueueList({ queue, pg, selected, openCase }) {

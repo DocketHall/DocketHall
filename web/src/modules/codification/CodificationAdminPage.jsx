@@ -24,7 +24,7 @@ import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 
 import { SectionEditor } from './SectionEditor.jsx';
 import CodificationImportStudio from './CodificationImportStudio.jsx';
-import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { onLocationChange } from '../../core/router.js';

@@ -19,7 +19,7 @@ import { api } from '../../core/api.js';
 import { scrollBehavior, handleTabListKeyDown } from '../../core/a11y.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { pushAppUrl } from '../../core/useUrlTab.js';
-import { useDetailFromUrl } from '../records/shared/useDetailFromUrl.js';
+import { useDetailFromUrl } from '../../core/useDetailFromUrl.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { noticeToForm, NOTICE_NOTIFICATION_EVENTS } from './manage/constants.js';
 import { useNoticesState } from './manage/useNoticesState.js';

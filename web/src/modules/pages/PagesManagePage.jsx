@@ -29,7 +29,7 @@ import { useEditAddress } from '../../core/useEditAddress.js';
 const PAGES_TABS = ['pages', 'links'];
 import RichTextEditor from '../../core/RichTextEditor.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import { useKeepFocus } from '../../core/useKeepFocus.js';
 import FormError from '../../core/FormError.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';

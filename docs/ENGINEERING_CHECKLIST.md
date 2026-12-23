@@ -107,7 +107,7 @@ Do this before the large refactors, so that finished work stays finished.
 - [x] Sign-in check: `my_account.py:35` repeats `auth.require_authenticated`.
 - [x] PDF helpers: the restricted URL fetcher and the page-list formatter each have two copies. The fetcher is a security control, so keep exactly one.
 - [x] Frontend: one `LoadError` (three versions), `changedFields` (three, with different comparisons), `fetchAllPages`, `isSafeImageUrl`, `StatusBadge` and `hasPayableFee` (two each).
-- [x] Public pages: replace raw `fetch(` calls with one public request helper. `api.js`, `publicJson.js` and `records/shared/publicFetch.js` already overlap.
+- [x] Public pages: replace raw `fetch(` calls with one public request helper. `api.js`, `publicJson.js` and `publicFetch.js` already overlap.
 - [x] Combine the shared parts of `web/nginx.conf` and `web/nginx.demo.conf`, so a security header cannot be added to only one. Done: they include `nginx_http_common.conf` and `nginx_server_common.conf`. The two `security_headers*.conf` files stay separate, because the demo allows analytics.
 
 ## Phase 4: Backend structure
@@ -140,7 +140,7 @@ Move each feature a city can turn off into `api/app/modules/<name>/`, as `module
 - [ ] Permits, with Licensing. The largest. `payments/`, `stripe_api.py`, `sla.py` and `sign_in/` read its tables or call it.
 - [ ] Citations. Its bills and contests are in `payments/`; decide which part is shared.
 
-On the web, `modules/records/shared/` is used by most features and belongs in `core/`. The older public pages in `web/src/public/` belong in their modules.
+On the web, the older public pages in `web/src/public/` belong in their modules.
 
 A module that is off still has its tables, so that every city's database has the same shape, and the server still loads its code, because another city on the same server may use it.
 
@@ -227,7 +227,7 @@ Site settings and the starting schema get much harder to change once there is li
   - [x] `IntegrationsPage` (1,104 lines, 41 state values): one card per provider
   - [x] `BlogPublicTab` (1,000), `PermitApplyPage` (966), `PropertyProfilePage` (963), `PublicHomePage` in `home.jsx` (957), `CodeLibraryViewer` (956)
   - [ ] The remaining components over 500 lines, whenever a change touches them
-- [x] Use one data-loading hook for loading, error, retry and cancel. `core/useLoad.js` covers loading, error and retry for loads that keep what is on screen, with `quiet` for screens that show a placeholder only the first time. Loads that drop late answers, page through a list, report partial failures or are also refreshed silently still write their own, because the hook would change what they do. `records/shared/` keeps its public-page hooks.
+- [x] Use one data-loading hook for loading, error, retry and cancel. `core/useLoad.js` covers loading, error and retry for loads that keep what is on screen, with `quiet` for screens that show a placeholder only the first time. Loads that drop late answers, page through a list, report partial failures or are also refreshed silently still write their own, because the hook would change what they do. `core/usePublicResource.js` and `core/usePagedList.js` serve public pages and paged lists.
 - [x] Use one form approach for "send only what changed" and unsaved-change warnings. `core/recordForm.js` replaces `useRecordForm.js`, `useRecordEdits.js` and `editDiff.js`; every save compares through `changedFields`, and `core/unsavedChanges.js` alone warns before leaving.
 - [ ] Use one router. `home.jsx`, `CoreShell.jsx`, `useUrlTab.js` and several pages each listen for address changes. Every tab and record should have an address that survives refresh and Back. Done: only `core/router.js` listens for address changes or writes the address bar. Record views (permit tabs, field inspections, gallery albums, spot views, import tabs, public complaint and directory sections) now have addresses. Rows edited in place now have `?edit=<kind>-<id>` (`core/useEditAddress.js`): events, programs, directory entries, resources, boards, FAQs, locations, pages, quick links, contractors, compliance programs and assets. Still open: the other in-place forms, such as blog posts and categories, gallery albums and photos, council submissions, spot periods, records and the permit catalog.
 - [x] Keep `core/` independent of features. `CoreShell`, `MyAccountPage` and `fieldWork.js` import from `modules/`; the registry should be the only link. Done: the links are the `core/registry*.js` files, and ESLint refuses others.

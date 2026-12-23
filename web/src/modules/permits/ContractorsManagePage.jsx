@@ -17,7 +17,7 @@
 
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
-import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useContractors } from './contractors/useContractors.js';
 import ContractorForm from './contractors/ContractorForm.jsx';

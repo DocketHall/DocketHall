@@ -18,7 +18,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useToast } from '../../core/toast.jsx';
-import { usePdfUpload } from '../records/shared/usePdfUpload.js';
+import { usePdfUpload } from '../../core/usePdfUpload.js';
 import CodifiedText from './editor/CodifiedText.jsx';
 import ImageDialog from './editor/ImageDialog.jsx';
 import RevisionHistory from './editor/RevisionHistory.jsx';

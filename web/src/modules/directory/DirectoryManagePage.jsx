@@ -18,7 +18,7 @@
 import { useMemo } from 'react';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import { useFeature } from '../../core/features.js';
-import { useKeepFocus } from '../records/shared/useKeepFocus.js';
+import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { DIRECTORY_TABS } from './manage/constants.js';
 import { useDirectoryData } from './manage/useDirectoryData.js';

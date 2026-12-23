@@ -20,8 +20,8 @@ import { usePagination } from '../../core/Pagination.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { useResultAnnouncement, countFound } from '../useResultAnnouncement.js';
-import { publicFetch } from '../../modules/records/shared/publicFetch.js';
-import { usePagedList } from '../../modules/records/shared/usePagedList.js';
+import { publicFetch } from '../../core/publicFetch.js';
+import { usePagedList } from '../../core/usePagedList.js';
 
 const LOG_PAGE_SIZE = 100;
 
