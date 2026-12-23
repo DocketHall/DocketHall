@@ -22,7 +22,7 @@ import MapParcelList from './MapParcelList.jsx';
 import MapToolbar from './MapToolbar.jsx';
 import ParcelTileMap from './ParcelTileMap.jsx';
 
-export default function ParcelMapCard({ map, mapParcels, mapRegion, setMapRegion, openParcel }) {
+export default function ParcelMapCard({ map, mapParcels, mapRegion, setMapRegion, openParcel, mapError, onRetry }) {
   const {
     mapView, setMapView, mapZoom, setMapZoom, setSelectedMapParcelId,
     geoCache, geojsonFeatures, setGeojsonFeatures, activeMapParcel, activeMapQuery,
@@ -53,6 +53,13 @@ export default function ParcelMapCard({ map, mapParcels, mapRegion, setMapRegion
         googleOpenUrl={googleOpenUrl}
         setGeojsonFeatures={setGeojsonFeatures}
       />
+
+      {mapError && (
+        <div role="alert" className="error-msg">
+          Mapped parcels could not be loaded, so the map may be incomplete: {mapError}{' '}
+          <button type="button" className="btn sm" onClick={onRetry}>Try Again</button>
+        </div>
+      )}
 
       {mapView === 'map' ? (
         <div className="parcel-map-layout">

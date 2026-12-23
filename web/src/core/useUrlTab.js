@@ -4,9 +4,10 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { APP_NAVIGATED_EVENT, announceNavigation, onLocationChange, pushUrl, replaceUrl } from './router.js';
 import { guardNavigation, rememberUrl } from './unsavedChanges.js';
 
-export const APP_NAVIGATED_EVENT = 'dockethall:navigated';
+export { APP_NAVIGATED_EVENT };
 
 /**
  * Change the workspace URL and tell CoreShell. `history.pushState` fires no event, so
@@ -14,9 +15,9 @@ export const APP_NAVIGATED_EVENT = 'dockethall:navigated';
  */
 export function pushAppUrl(url, { replace = false } = {}) {
   if (typeof history === 'undefined') return;
-  history[replace ? 'replaceState' : 'pushState'](null, '', url);
+  (replace ? replaceUrl : pushUrl)(url);
   rememberUrl();
-  window.dispatchEvent(new CustomEvent(APP_NAVIGATED_EVENT));
+  announceNavigation();
 }
 
 /**
@@ -42,9 +43,7 @@ export function useUrlTab(baseSection, validTabs, defaultTab, initialTab = '') {
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
-    const onPop = () => setTabState(resolveTab());
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    return onLocationChange(() => setTabState(resolveTab()));
   }, [resolveTab]);
 
   const setTab = useCallback(
@@ -98,9 +97,7 @@ export function useUrlItemId(baseSection, initialId = null) {
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
-    const onPop = () => setSelectedIdState(resolveId());
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    return onLocationChange(() => setSelectedIdState(resolveId()));
   }, [resolveId]);
 
   const setSelectedId = useCallback(

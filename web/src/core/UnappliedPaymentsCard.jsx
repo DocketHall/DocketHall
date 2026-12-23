@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { api, formatDate } from './api.js';
 import DataTable from './DataTable.jsx';
 import { postPayment } from './billPayments.js';
@@ -23,6 +23,7 @@ import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
 import RequiredMark from './RequiredMark.jsx';
 import FormError from './FormError.jsx';
+import { useLoad } from './useLoad.js';
 
 const ITEM_LABELS = {
   bill: 'Bill',
@@ -36,23 +37,16 @@ const ITEM_LABELS = {
 export default function UnappliedPaymentsCard({ onResolved }) {
   const showToast = useToast();
   const [payments, setPayments] = useState([]);
-  const [loadError, setLoadError] = useState('');
   const [resolving, setResolving] = useState(null);
   const [form, setForm] = useState({ action: 'apply_to_bill', reference_number: '', note: '' });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const load = useCallback(async () => {
-    try {
-      const data = await api('/api/payments/unapplied');
-      setPayments(Array.isArray(data) ? data : []);
-      setLoadError('');
-    } catch (err) {
-      setLoadError(err.message || 'Could not check for payments that need attention.');
-    }
+  const fetchPayments = useCallback(async () => {
+    const data = await api('/api/payments/unapplied');
+    setPayments(Array.isArray(data) ? data : []);
   }, []);
-
-  useEffect(() => { load(); }, [load]);
+  const { loadError, reload: load } = useLoad(fetchPayments, 'Could not check for payments that need attention.');
 
   const submit = async (e) => {
     e.preventDefault();

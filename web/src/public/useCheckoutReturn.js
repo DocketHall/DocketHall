@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { publicJson } from './publicJson.js';
 import { publicData } from '../core/publicRequest.js';
+import { replaceUrl } from '../core/router.js';
 
 /**
  * Whether card payments are on, and, on a return from checkout, what happened to the payment.
@@ -28,7 +29,7 @@ export function useCheckoutReturn(verify = true) {
           setPayMsg(res?.paid
             ? { text: 'Payment received! Thank you.', isError: false }
             : { text: 'Your payment is still being processed. Check the status again in a few minutes.', isError: false });
-          window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+          replaceUrl(window.location.pathname + window.location.hash, {});
         })
         .catch(() => setPayMsg({
           text: 'We could not confirm your payment yet. Reload this page to check again before paying a second time.',

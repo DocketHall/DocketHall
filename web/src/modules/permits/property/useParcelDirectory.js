@@ -23,6 +23,7 @@ export function useParcelDirectory() {
   const [parcels, setParcels] = useState([]);
   const [mapParcels, setMapParcels] = useState([]);
   const [parcelsError, setParcelsError] = useState('');
+  const [mapError, setMapError] = useState('');
   const [mapRegion, setMapRegion] = useState(() => {
     try { return localStorage.getItem('dockethall.mapRegion') || ''; } catch { return ''; }
   });
@@ -35,8 +36,11 @@ export function useParcelDirectory() {
       })
       .catch((err) => setParcelsError(err.message || 'Saved parcels could not be loaded.'));
     api('/api/permits/parcels/map')
-      .then((rows) => setMapParcels(Array.isArray(rows) ? rows : []))
-      .catch(() => {});
+      .then((rows) => {
+        setMapParcels(Array.isArray(rows) ? rows : []);
+        setMapError('');
+      })
+      .catch((err) => setMapError(err.message || 'Request failed.'));
   }, []);
 
   useEffect(() => {
@@ -49,7 +53,7 @@ export function useParcelDirectory() {
           return t;
         });
       })
-      .catch(() => {});
+      .catch(() => {}); // only suggests a region for address lookups, which can be typed
   }, [loadParcels]);
 
   useEffect(() => {
@@ -64,5 +68,5 @@ export function useParcelDirectory() {
     } catch { /* ignore */ }
   }, [mapRegion]);
 
-  return { parcels, mapParcels, parcelsError, loadParcels, mapRegion, setMapRegion };
+  return { parcels, mapParcels, parcelsError, mapError, loadParcels, mapRegion, setMapRegion };
 }

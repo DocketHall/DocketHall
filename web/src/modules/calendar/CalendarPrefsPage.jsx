@@ -28,6 +28,7 @@ import FormError, { errorFields } from '../../core/FormError.jsx';
 import { holdFocus } from '../../core/holdFocus.js';
 import PageLinks from '../../core/PageLinks.jsx';
 import { facilitySlug, reservePath } from '../../core/reservePaths.js';
+import { useLoad } from '../../core/useLoad.js';
 
 const CALENDAR_NOTIFICATION_EVENTS = [
   {
@@ -54,24 +55,17 @@ export default function CalendarPrefsPage() {
   const [facilities, setFacilities] = useState([]);
   const [form, setForm] = useState(EMPTY_FACILITY);
 
-  const [loadError, setLoadError] = useState('');
   const [adding, setAdding] = useState(false);
   const [addErr, setAddErr] = useState(null);
   // Refused fees in the table, by input id.
   const [feeErrors, setFeeErrors] = useState({});
 
-  const load = useCallback(async () => {
+  const fetchFacilities = useCallback(async () => {
     if (!rentalsOn) return;
-    try {
-      const list = await api('/api/calendar/facilities');
-      setFacilities(Array.isArray(list) ? list : []);
-      setLoadError('');
-    } catch (err) {
-      setLoadError(err.message || 'Facilities could not be loaded');
-    }
+    const list = await api('/api/calendar/facilities');
+    setFacilities(Array.isArray(list) ? list : []);
   }, [rentalsOn]);
-
-  useEffect(() => { load(); }, [load]);
+  const { loadError, reload: load } = useLoad(fetchFacilities, 'Facilities could not be loaded');
 
   useEffect(() => {
     const onAiAction = () => load();

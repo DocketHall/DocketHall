@@ -22,13 +22,15 @@ import { useCallback, useEffect, useState } from 'react';
  * and what was loaded before stays in place while it reloads or if a reload fails.
  * @param {() => Promise<void>} load Fetches and stores the data. Memoized; a new identity loads again.
  * @param {string} fallback Shown when the failure has no message.
+ * @param {{ quiet?: boolean }} [options] `quiet`: only the first load is `loading`, for screens that
+ *   swap their content for a placeholder and must not do so each time they refresh.
  */
-export function useLoad(load, fallback) {
+export function useLoad(load, fallback, { quiet = false } = {}) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
   const reload = useCallback(async () => {
-    setLoading(true);
+    if (!quiet) setLoading(true);
     try {
       await load();
       setLoadError('');
@@ -37,7 +39,7 @@ export function useLoad(load, fallback) {
     } finally {
       setLoading(false);
     }
-  }, [load, fallback]);
+  }, [load, fallback, quiet]);
 
   useEffect(() => {
     reload();

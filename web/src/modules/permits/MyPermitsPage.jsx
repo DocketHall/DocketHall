@@ -28,6 +28,7 @@ import { buildPermitPaymentUrl, payableAmount } from '../../core/paymentUrl.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
+import { useLoad } from '../../core/useLoad.js';
 
 export function permitExpiryInfo(expiresAt) {
   if (!expiresAt) return null;
@@ -48,8 +49,6 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
   const [permits, setPermits] = useState([]);
   const pg = usePagination(permits, 25);
   const [selectedId, setSelectedId] = useState(initialId || null);
-  const [loadError, setLoadError] = useState('');
-  const [loaded, setLoaded] = useState(false);
   const [renewingId, setRenewingId] = useState(null);
   const [paymentInfo, setPaymentInfo] = useState({ instructions: '', url: '' });
   const showToast = useToast();
@@ -75,19 +74,10 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
     });
   }, []);
 
-  const refresh = useCallback(async () => {
-    try {
-      await loadPermits();
-      setLoadError('');
-    } catch (err) {
-      setLoadError(err.message || 'Your permits could not be loaded.');
-    } finally {
-      setLoaded(true);
-    }
-  }, [loadPermits]);
+  const { loading, loadError, reload: refresh } = useLoad(loadPermits, 'Your permits could not be loaded.', { quiet: true });
+  const loaded = !loading;
 
   useEffect(() => {
-    refresh();
     window.addEventListener('dockethall:payment-verified', refresh);
     return () => window.removeEventListener('dockethall:payment-verified', refresh);
   }, [refresh]);

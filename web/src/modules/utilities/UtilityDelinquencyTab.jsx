@@ -7,7 +7,7 @@
  * License, or (at your option) any later version.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { useFeature } from '../../core/features.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
@@ -18,6 +18,7 @@ import { api, formatMoney } from '../../core/api.js';
 import { centsToAmount } from '../../core/billPayments.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
+import { useLoad } from '../../core/useLoad.js';
 
 function lateFeeRule(settings) {
   const flat = `${formatMoney(Number(settings.late_fee_flat || 0))}`;
@@ -31,28 +32,19 @@ export default function UtilityDelinquencyTab({ settings }) {
   const showToast = useToast();
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [roll, setRoll] = useState({ items: [], count: 0, total_certified: 0 });
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
   const [applyingLate, setApplyingLate] = useState(false);
   const [certifying, setCertifying] = useState(false);
 
-  const loadRoll = useCallback(async () => {
-    setLoading(true);
+  const fetchRoll = useCallback(async () => {
     try {
       const data = await api(`/api/utilities/tax-certification?year=${encodeURIComponent(year)}`);
       setRoll(data || { items: [], count: 0, total_certified: 0 });
-      setLoadError('');
     } catch (err) {
-      setRoll({ items: [], count: 0, total_certified: 0 });
-      setLoadError(err.message || 'Could not load tax certification roll');
-    } finally {
-      setLoading(false);
+      setRoll({ items: [], count: 0, total_certified: 0 }); // never show another year's roll
+      throw err;
     }
   }, [year]);
-
-  useEffect(() => {
-    loadRoll();
-  }, [loadRoll]);
+  const { loading, loadError, reload: loadRoll } = useLoad(fetchRoll, 'Could not load tax certification roll');
 
   const handleApplyLateFees = async () => {
     setApplyingLate(true);

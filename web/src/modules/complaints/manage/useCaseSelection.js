@@ -16,7 +16,7 @@
  */
 
 import { useCallback, useRef, useState } from 'react';
-import { rebaseEdit } from '../../records/shared/editDiff.js';
+import { rebaseEdit } from '../../../core/recordForm.js';
 import { caseToForm } from './caseForms.js';
 
 /** The open case and its form. */

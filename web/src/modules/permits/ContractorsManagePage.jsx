@@ -24,7 +24,7 @@ import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api, formatDateOnly } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
-import { changedRecordFields } from './useRecordForm.js';
+import { changedRecordFields } from '../../core/recordForm.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../records/shared/useKeepFocus.js';
 import FormError from '../../core/FormError.jsx';

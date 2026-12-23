@@ -25,7 +25,7 @@ import NovForm from './NovForm.jsx';
 /** The open case panel beside the queue. Its drafts and busy flags live in the page. */
 export default function CaseDetail({
   selection, drafts, caseActions, documentActions, entryActions,
-  codeSections, novOn, workOrdersOn, canViewPrivate, headingRef, onClose,
+  codeSections, codeSectionsFailed, novOn, workOrdersOn, canViewPrivate, headingRef, onClose,
 }) {
   const { selected, editForm, setEditForm } = selection;
   const { showNov, setShowNov, errors } = drafts;
@@ -38,6 +38,7 @@ export default function CaseDetail({
         editForm={editForm}
         setEditForm={setEditForm}
         codeSections={codeSections}
+        codeSectionsFailed={codeSectionsFailed}
         error={errors.case}
         novOn={novOn}
         workOrdersOn={workOrdersOn}

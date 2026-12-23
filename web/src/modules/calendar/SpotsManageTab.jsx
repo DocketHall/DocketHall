@@ -15,12 +15,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { api } from '../../core/api.js';
 import SpotMapsPanel from './SpotMapsPanel.jsx';
 import SpotOrdersPanel from './SpotOrdersPanel.jsx';
 import SpotPeriodsPanel from './SpotPeriodsPanel.jsx';
+import { useLoad } from '../../core/useLoad.js';
 
 const BASE = '/api/calendar/spots';
 const VIEWS = [['orders', 'Reservations'], ['maps', 'Maps & Layout'], ['periods', 'Seasons & Sales']];
@@ -30,24 +31,14 @@ export default function SpotsManageTab() {
   const [maps, setMaps] = useState([]);
   const [periods, setPeriods] = useState([]);
   const [permitTypes, setPermitTypes] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
 
-  const reload = useCallback(async () => {
-    try {
-      const [m, p, t] = await Promise.all([api(`${BASE}/maps`), api(`${BASE}/periods`), api(`${BASE}/permit-types`)]);
-      setMaps(m);
-      setPeriods(p);
-      setPermitTypes(t);
-      setError('');
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
+  const fetchAll = useCallback(async () => {
+    const [m, p, t] = await Promise.all([api(`${BASE}/maps`), api(`${BASE}/periods`), api(`${BASE}/permit-types`)]);
+    setMaps(m);
+    setPeriods(p);
+    setPermitTypes(t);
   }, []);
-
-  useEffect(() => { reload(); }, [reload]);
+  const { loading, loadError: error, reload } = useLoad(fetchAll, 'Spot sales could not be loaded.', { quiet: true });
 
   return (
     <div>

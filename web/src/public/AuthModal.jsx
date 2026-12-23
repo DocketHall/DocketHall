@@ -22,6 +22,7 @@ import { ApiError, clearClientSessionCaches, formatApiError } from '../core/api.
 import BusyButton from '../core/BusyButton.jsx';
 import FormError from '../core/FormError.jsx';
 import { publicData, publicRequest } from '../core/publicRequest.js';
+import { replaceUrl } from '../core/router.js';
 
 const MARK = <span aria-hidden="true"> *</span>;
 
@@ -61,7 +62,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         if (sp.has('reset')) {
           sp.delete('reset');
           const qs = sp.toString();
-          history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash || ''}`);
+          replaceUrl(`${location.pathname}${qs ? `?${qs}` : ''}${location.hash || ''}`);
         }
       }
     } else {
@@ -114,7 +115,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           return;
         }
         if (location.search.includes('reset=')) {
-          history.replaceState(null, '', location.pathname + (location.hash || ''));
+          replaceUrl(location.pathname + (location.hash || ''));
         }
         setUsername(data.username || '');
         setPassword('');

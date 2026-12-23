@@ -7,7 +7,7 @@
  * License, or (at your option) any later version.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { api, formatMoney } from '../../core/api.js';
 import PageHeader from '../../core/PageHeader.jsx';
 import DataTable from '../../core/DataTable.jsx';
@@ -17,6 +17,7 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
+import { useLoad } from '../../core/useLoad.js';
 
 const EMPTY_ACCT = {
   account_number: '',
@@ -35,8 +36,6 @@ const EMPTY_ACCT = {
 export default function UtilityAccountsTab() {
   const showToast = useToast();
   const [accounts, setAccounts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [q, setQ] = useState('');
   const [showNew, setShowNew] = useState(false);
@@ -54,22 +53,11 @@ export default function UtilityAccountsTab() {
   });
   const [transferring, setTransferring] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const list = await api('/api/utilities/accounts');
-      setAccounts(Array.isArray(list) ? list : []);
-      setLoadError('');
-    } catch (err) {
-      setLoadError(err.message || 'Could not load utility accounts');
-    } finally {
-      setLoading(false);
-    }
+  const fetchAccounts = useCallback(async () => {
+    const list = await api('/api/utilities/accounts');
+    setAccounts(Array.isArray(list) ? list : []);
   }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const { loading, loadError, reload: load } = useLoad(fetchAccounts, 'Could not load utility accounts');
 
   const filtered = useMemo(() => {
     const ql = q.trim().toLowerCase();

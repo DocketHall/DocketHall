@@ -19,7 +19,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { useToast } from '../../core/toast.jsx';
-import { useRecordForm } from './useRecordForm.js';
+import { useRecordForm } from '../../core/recordForm.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 

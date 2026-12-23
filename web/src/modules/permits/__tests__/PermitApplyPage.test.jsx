@@ -491,3 +491,20 @@ describe('filling in an application', () => {
     });
   });
 });
+
+describe('lookups that fail', () => {
+  beforeEach(() => {
+    mockApi.mockReset();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('says that no permit can be linked', async () => {
+    serveApi(mockApi, {
+      'GET /api/permits/catalog': { settings: {}, types: [], uses: [] },
+      'GET /api/permits/link-candidates': new Error('Server error'),
+    });
+    render(<ToastProvider><PermitApplyPage onNavigate={vi.fn()} /></ToastProvider>);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your permits could not be loaded, so none can be linked: Server error');
+  });
+});

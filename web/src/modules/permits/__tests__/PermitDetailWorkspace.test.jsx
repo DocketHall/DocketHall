@@ -727,3 +727,12 @@ describe('across the workspace', () => {
     expect(screen.getByText('Expires:').parentElement).toHaveTextContent(/Expired/i);
   });
 });
+
+describe('lookups that fail', () => {
+  it('names what could not be loaded', async () => {
+    serve({ 'GET /api/permits/staff-users': fail(500, 'Server error'), 'GET /api/permits/link-candidates': fail(500, 'Server error') });
+    render(<PermitDetailWorkspace permit={permit} isManager onUpdated={vi.fn()} onBack={vi.fn()} />);
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/the staff list/));
+    expect(screen.getByRole('alert')).toHaveTextContent(/permits that can be linked/);
+  });
+});

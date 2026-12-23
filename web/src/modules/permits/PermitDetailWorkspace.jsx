@@ -81,6 +81,12 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
         showToast={showToast}
       />
 
+      {data.lookupFailures.length > 0 && (
+        <div role="alert" className="error-msg">
+          Could not load {data.lookupFailures.join(', ')}. Some choices may be missing; reload the page to try again.
+        </div>
+      )}
+
       <FeeStrip
         permit={permit}
         paymentsEnabled={data.paymentsEnabled}

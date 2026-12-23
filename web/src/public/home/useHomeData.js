@@ -20,6 +20,7 @@ import { fetchBrandingWithRetry, loadCachedBranding } from '../../core/theme.js'
 import { expireFieldWork } from '../../core/fieldWork.js';
 import { saveKnownContact } from '../../core/contactPrefill.js';
 import { safeAppRedirectPath } from '../../core/safeUrl.js';
+import { onLocationChange, replaceUrl } from '../../core/router.js';
 import { publicData, publicRequest } from '../../core/publicRequest.js';
 import { RESERVATIONS_OFF } from '../../core/features.js';
 import { cardOf, isPublicTabAllowed, parsePublicLocation } from './tabs.js';
@@ -46,7 +47,7 @@ function takeVerifyToken(params, setVerifyToken) {
     const nextParams = new URLSearchParams(location.search);
     nextParams.delete('verify_email');
     const qs = nextParams.toString();
-    history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash || ''}`);
+    replaceUrl(`${location.pathname}${qs ? `?${qs}` : ''}${location.hash || ''}`);
     setVerifyToken(verifyTok);
   }
 }
@@ -66,7 +67,7 @@ function openStartingPage(list, feats, { setActiveTab, setActiveItemSlug, setNot
         ? '/'
         : (parsed.slug ? `/${parsed.tab}/${encodeURIComponent(parsed.slug)}` : `/${parsed.tab}`);
       // Keep the query string: Stripe returns with ?payment=success&session_id=…
-      history.replaceState(null, '', `${cleanUrl}${location.search || ''}`);
+      replaceUrl(`${cleanUrl}${location.search || ''}`);
     }
   } else {
     setActiveTab('overview');
@@ -136,12 +137,7 @@ export default function useHomeData(params, setVerifyToken) {
         setActiveItemSlug(parsed.slug || '');
       }
     };
-    window.addEventListener('popstate', onRoute);
-    window.addEventListener('hashchange', onRoute);
-    return () => {
-      window.removeEventListener('popstate', onRoute);
-      window.removeEventListener('hashchange', onRoute);
-    };
+    return onLocationChange(onRoute, { hash: true });
   }, [enabledModules, publicFeatures]);
 
   const hiddenCards = useMemo(

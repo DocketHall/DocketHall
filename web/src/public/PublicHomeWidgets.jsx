@@ -24,7 +24,7 @@ import { loadKnownContact, saveKnownContact } from '../core/contactPrefill.js';
 import RichTextContent from '../core/RichTextContent.jsx';
 import { isExternalHttpUrl, safeHttpUrl } from '../core/safeUrl.js';
 import ServiceIcon from '../core/ServiceIcon.jsx';
-import { publicData, publicRequest } from '../core/publicRequest.js';
+import { publicOptionalData, publicRequest } from '../core/publicRequest.js';
 
 export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
   const [q, setQ] = useState('');
@@ -183,13 +183,20 @@ export function GlobalSearchBar({ onSelectTab, heroMode = false }) {
 }
 
 
+/** Says that a part of the home page is missing, rather than leaving it out without a word. */
+function MissingPart({ children }) {
+  return <p role="status" className="muted">{children} Reload the page to try again.</p>;
+}
+
 export function TransparencySnapshotBar({ onSelectTab }) {
   const [metrics, setMetrics] = useState([]);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    publicData('/api/public/transparency', { metrics: [] })
+    publicOptionalData('/api/public/transparency', { metrics: [] })
       .then((d) => setMetrics(Array.isArray(d.metrics) ? d.metrics : []))
-      .catch(() => {});
+      .catch(() => setFailed(true));
   }, []);
+  if (failed) return <MissingPart>City statistics could not be loaded.</MissingPart>;
   if (!metrics.length) return null;
   return (
     <div className="card" style={{ marginBottom: 0 }}>
@@ -234,15 +241,19 @@ export function NotifyMeCard({ t = (k) => k }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState({ text: '', isError: false });
 
+  const [failed, setFailed] = useState(false);
+
   useEffect(() => {
-    publicData('/api/subscriptions/topics', { topics: [] })
+    publicOptionalData('/api/subscriptions/topics', { topics: [] })
       .then((d) => {
         const list = Array.isArray(d.topics) ? d.topics : [];
         setTopics(list);
         setSelected(list.map((t) => t.id));
       })
-      .catch(() => {});
+      .catch(() => setFailed(true));
   }, []);
+
+  if (failed) return <MissingPart>Email alert sign-up could not be loaded.</MissingPart>;
 
   if (!topics.length) return null;
 
@@ -334,6 +345,7 @@ export function NotifyMeCard({ t = (k) => k }) {
 
 export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards', heading = '', onOpenPost, onViewAll }) {
   const [posts, setPosts] = useState([]);
+  const [failed, setFailed] = useState(false);
   const safeLimit = Math.max(1, Math.min(20, Number(limit) || 3));
 
   useEffect(() => {
@@ -341,11 +353,18 @@ export function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 'cards',
       setPosts([]);
       return;
     }
-    publicData(`/api/blog/public?home_only=true&limit=${safeLimit}`, { posts: [] })
-      .then((d) => setPosts(Array.isArray(d?.posts) ? d.posts : []))
-      .catch(() => setPosts([]));
+    publicOptionalData(`/api/blog/public?home_only=true&limit=${safeLimit}`, { posts: [] })
+      .then((d) => {
+        setPosts(Array.isArray(d?.posts) ? d.posts : []);
+        setFailed(false);
+      })
+      .catch(() => {
+        setPosts([]);
+        setFailed(true);
+      });
   }, [enabled, safeLimit]);
 
+  if (enabled && failed) return <MissingPart>Recent blog posts could not be loaded.</MissingPart>;
   if (!enabled || posts.length === 0) return null;
   const sectionTitle = (heading || '').trim() || 'Latest from the Blog';
 

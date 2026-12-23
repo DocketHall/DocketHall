@@ -16,13 +16,29 @@
  */
 
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../../core/api.js';
 
 const AI_OFF = { enabled: false, configured: false, checks: { completeness: true, code_check: true }, reviews: [], up_to_date: { completeness: false, code_check: false } };
 
+/**
+ * The lookups that last failed, by what they would have shown. A later success takes its name off.
+ * Returns the names and `watch(name, request)`.
+ */
+function useLookupFailures() {
+  const [failures, setFailures] = useState([]);
+  const watch = useCallback((name, request) => {
+    const mark = (failed) => setFailures((prev) => {
+      if (prev.includes(name) === failed) return prev;
+      return failed ? [...prev, name] : prev.filter((n) => n !== name);
+    });
+    request.then(() => mark(false), () => mark(true));
+  }, []);
+  return [failures, watch];
+}
+
 /** Staff list and AI reviews for managers; how to pay for applicants. */
-function useRoleData(permit, isManager) {
+function useRoleData(permit, isManager, watch) {
   const [staffUsers, setStaffUsers] = useState([]);
   const [paymentsEnabled, setPaymentsEnabled] = useState(false);
   const [externalPayUrl, setExternalPayUrl] = useState('');
@@ -32,9 +48,9 @@ function useRoleData(permit, isManager) {
   useEffect(() => {
     setAiError('');
     if (isManager) {
-      api('/api/permits/staff-users')
+      watch('the staff list', api('/api/permits/staff-users')
         .then((u) => setStaffUsers(Array.isArray(u) ? u : []))
-        .catch(() => setStaffUsers([]));
+        .catch((err) => { setStaffUsers([]); throw err; }));
       api(`/api/ai/permits/${permit.id}/reviews`)
         .then((d) => setAiState({
           enabled: !!d?.enabled,
@@ -43,24 +59,22 @@ function useRoleData(permit, isManager) {
           reviews: Array.isArray(d?.reviews) ? d.reviews : [],
           up_to_date: d?.up_to_date || { completeness: false, code_check: false },
         }))
-        .catch(() => setAiState(AI_OFF));
+        .catch(() => setAiState(AI_OFF)); // AI review is an extra: without an answer it stays hidden
     }
     if (!isManager) {
-      api('/api/permits/public/catalog')
+      watch('the payment link', api('/api/permits/public/catalog')
         .then((cat) => {
           if (cat?.settings?.payment_url) setExternalPayUrl(cat.settings.payment_url);
-        })
-        .catch(() => {});
-      api('/api/payments/config')
+        }));
+      watch('payment options', api('/api/payments/config')
         .then((cfg) => {
           setPaymentsEnabled(Boolean(cfg?.enabled));
           if (cfg?.external_payment_url) {
             setExternalPayUrl((prev) => prev || cfg.external_payment_url);
           }
-        })
-        .catch(() => {});
+        }));
     }
-  }, [isManager, permit]);
+  }, [isManager, permit, watch]);
 
   return { staffUsers, paymentsEnabled, setPaymentsEnabled, externalPayUrl, aiState, setAiState, aiError, setAiError };
 }
@@ -85,7 +99,7 @@ function useDecisionState(permit) {
 }
 
 /** The linked contractor's standing, and the contractors a manager can choose from. */
-function useContractorData(permit, isManager, contractorsOn) {
+function useContractorData(permit, isManager, contractorsOn, watch) {
   const [contractorCheck, setContractorCheck] = useState(null);
   const [registeredContractors, setRegisteredContractors] = useState([]);
 
@@ -99,63 +113,60 @@ function useContractorData(permit, isManager, contractorsOn) {
     if (qs && contractorsOn) {
       api(`/api/permits/contractors/check?${qs}`)
         .then((res) => { if (active) setContractorCheck(res); })
-        .catch(() => {});
+        .catch(() => {}); // only adds a standing badge; the license itself is still shown
     }
     return () => { active = false; };
   }, [permit.contractor_id, permit.contractor_license, contractorsOn]);
 
   useEffect(() => {
     if (!isManager || !contractorsOn) return;
-    api('/api/permits/contractors/registered')
-      .then((rows) => setRegisteredContractors(Array.isArray(rows) ? rows : []))
-      .catch(() => {});
-  }, [isManager, contractorsOn]);
+    watch('registered contractors', api('/api/permits/contractors/registered')
+      .then((rows) => setRegisteredContractors(Array.isArray(rows) ? rows : [])));
+  }, [isManager, contractorsOn, watch]);
 
   return { contractorCheck, registeredContractors };
 }
 
 /** The permit type's extra fields and the permits that can be linked. */
-function useCatalogData(permit, setPaymentsEnabled) {
+function useCatalogData(permit, setPaymentsEnabled, watch) {
   const [customFieldDefs, setCustomFieldDefs] = useState([]);
   const [linkCandidates, setLinkCandidates] = useState([]);
 
   useEffect(() => {
-    api('/api/permits/public/catalog')
+    watch('the extra application fields', api('/api/permits/public/catalog')
       .then((cat) => {
         const t = (cat.types || []).find((x) => x.id === permit.permit_type_id);
         setCustomFieldDefs(Array.isArray(t?.custom_fields) ? t.custom_fields : []);
-      })
-      .catch(() => {});
-    api('/api/permits/link-candidates')
+      }));
+    watch('permits that can be linked', api('/api/permits/link-candidates')
       .then((rows) => {
         setLinkCandidates((Array.isArray(rows) ? rows : []).filter((r) => r.id !== permit.id));
-      })
-      .catch(() => {});
-    api('/api/payments/config')
-      .then((cfg) => setPaymentsEnabled(Boolean(cfg?.enabled)))
-      .catch(() => {});
-  }, [permit.id, permit.permit_type_id, setPaymentsEnabled]);
+      }));
+    watch('payment options', api('/api/payments/config')
+      .then((cfg) => setPaymentsEnabled(Boolean(cfg?.enabled))));
+  }, [permit.id, permit.permit_type_id, setPaymentsEnabled, watch]);
 
   return { customFieldDefs, linkCandidates };
 }
 
 // The app shell confirms online payments; show the result here.
-function usePaymentRefresh(permitId, onUpdated) {
+function usePaymentRefresh(permitId, onUpdated, watch) {
   useEffect(() => {
     const refresh = () => {
-      api(`/api/permits/${permitId}`).then((u) => onUpdated?.(u)).catch(() => {});
+      watch('the latest payment status', api(`/api/permits/${permitId}`).then((u) => onUpdated?.(u)));
     };
     window.addEventListener('dockethall:payment-verified', refresh);
     return () => window.removeEventListener('dockethall:payment-verified', refresh);
-  }, [permitId, onUpdated]);
+  }, [permitId, onUpdated, watch]);
 }
 
 /** Everything the workspace loads beside the permit itself. Effects run in the order written. */
 export function usePermitData({ permit, isManager, contractorsOn, onUpdated }) {
-  const role = useRoleData(permit, isManager);
+  const [lookupFailures, watch] = useLookupFailures();
+  const role = useRoleData(permit, isManager, watch);
   const decisions = useDecisionState(permit);
-  const contractor = useContractorData(permit, isManager, contractorsOn);
-  const catalog = useCatalogData(permit, role.setPaymentsEnabled);
-  usePaymentRefresh(permit.id, onUpdated);
-  return { ...role, ...decisions, ...contractor, ...catalog };
+  const contractor = useContractorData(permit, isManager, contractorsOn, watch);
+  const catalog = useCatalogData(permit, role.setPaymentsEnabled, watch);
+  usePaymentRefresh(permit.id, onUpdated, watch);
+  return { ...role, ...decisions, ...contractor, ...catalog, lookupFailures };
 }

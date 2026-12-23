@@ -28,7 +28,7 @@ import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { downloadCsv } from '../../core/csv.js';
-import { editedFields } from '../records/shared/editDiff.js';
+import { editedFields } from '../../core/recordForm.js';
 import LoadError from '../../core/LoadError.jsx';
 import { LoadMore } from '../records/shared/ListStatus.jsx';
 import { useDetailFromUrl } from '../records/shared/useDetailFromUrl.js';

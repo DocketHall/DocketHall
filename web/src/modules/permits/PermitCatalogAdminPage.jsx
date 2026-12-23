@@ -29,6 +29,7 @@ import { centsFromInput, upfrontFeeCents } from './permitFees.js';
 import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { announce } from '../../core/announce.js';
+import { useLoad } from '../../core/useLoad.js';
 
 const PERMIT_ADMIN_TABS = ['catalog', 'portal', 'notifications'];
 
@@ -280,8 +281,11 @@ function WorkflowTemplateEditor({ permitType, onSave }) {
   const [dept, setDept] = useState('');
   const [assignee, setAssignee] = useState('');
   const [staff, setStaff] = useState([]);
+  const [staffError, setStaffError] = useState('');
   useEffect(() => {
-    api('/api/permits/staff-users').then((rows) => setStaff(Array.isArray(rows) ? rows : [])).catch(() => {});
+    api('/api/permits/staff-users')
+      .then((rows) => setStaff(Array.isArray(rows) ? rows : []))
+      .catch((e) => setStaffError(e.message || 'Request failed.'));
   }, []);
 
   const addStep = async () => {
@@ -413,6 +417,7 @@ function WorkflowTemplateEditor({ permitType, onSave }) {
         <datalist id={`workflow-staff-${permitType.id}`}>
           {staff.map((u) => <option key={u.id} value={u.username}>{u.title || u.username}</option>)}
         </datalist>
+        {staffError && <div role="alert" className="error-msg">Staff names could not be suggested: {staffError} Type the username instead.</div>}
         <button type="button" className="btn sm primary" style={{ fontSize: '.75rem', padding: '2px 8px' }} onClick={addStep}>
           + Add Step
         </button>
@@ -996,7 +1001,6 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
   const showToast = useToast();
 
   const settingsLoadedRef = useRef(false);
-  const [loadError, setLoadError] = useState('');
 
   const loadCatalog = useCallback(async () => {
     const data = await api('/api/permits/admin/catalog');
@@ -1010,11 +1014,7 @@ export default function PermitCatalogAdminPage({ initialTab = '' }) {
     setUses(Array.isArray(data.uses) ? data.uses : []);
   }, []);
 
-  const loadFirst = useCallback(() => (
-    loadCatalog().then(() => setLoadError('')).catch((e) => setLoadError(e.message || 'The permit settings could not be loaded.'))
-  ), [loadCatalog]);
-
-  useEffect(() => { loadFirst(); }, [loadFirst]);
+  const { loadError, reload: loadFirst } = useLoad(loadCatalog, 'The permit settings could not be loaded.');
 
   const [typeError, setTypeError] = useState(null);
   const [settingsError, setSettingsError] = useState(null);

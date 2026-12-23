@@ -16,6 +16,7 @@
  */
 
 import { flattenTreeSections } from '../codeHelpers.jsx';
+import { pushUrl } from '../../../core/router.js';
 
 /** The section (or chapter) number the address bar names, lower-cased. */
 export function readTarget(standalone, initialSection, params) {
@@ -64,7 +65,7 @@ export function pushCodeUrl(standalone, mode, chPrefix, secNum, anchorId = '') {
     }
     const current = window.location.pathname + window.location.hash;
     if (current !== target) {
-      window.history.pushState(null, '', target);
+      pushUrl(target);
     }
     return;
   }
@@ -81,6 +82,6 @@ export function pushCodeUrl(standalone, mode, chPrefix, secNum, anchorId = '') {
   const nextUrl = url.pathname + url.search + url.hash;
   const currentUrl = window.location.pathname + window.location.search + window.location.hash;
   if (currentUrl !== nextUrl) {
-    window.history.pushState(null, '', nextUrl);
+    pushUrl(nextUrl);
   }
 }

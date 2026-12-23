@@ -34,7 +34,7 @@ import LiveMeetingTab from './LiveMeetingTab.jsx';
 import ImportAgendaDialog from './ImportAgendaDialog.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { confirmCategoryChange } from './agendaStatus.js';
-import { useRecordEdits } from './useRecordEdits.js';
+import { useRecordEdits } from '../../core/recordForm.js';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';

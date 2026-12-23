@@ -42,3 +42,17 @@ export async function publicData(url, fallback, opts) {
   const r = await publicRequest(url, opts);
   return r.ok ? r.json() : fallback;
 }
+
+/**
+ * Like `publicData` with no options, for content a city may turn off: a refusal answers `fallback`,
+ * but a server fault rejects along with a network failure, so the screen can say it is missing.
+ * @param {string} url
+ * @param {any} fallback
+ * @returns {Promise<any>}
+ */
+export async function publicOptionalData(url, fallback) {
+  const r = await publicRequest(url);
+  if (r.ok) return r.json();
+  if (r.status >= 500) throw new Error(`The server answered ${r.status}.`);
+  return fallback;
+}

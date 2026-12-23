@@ -22,6 +22,7 @@ import { focusElement } from '../core/useViewFocus.js';
 import HelpFeedback from '../core/HelpFeedback.jsx';
 import { useRecordMiss } from '../core/helpFeedback.js';
 import { publicRequest } from '../core/publicRequest.js';
+import { onLocationChange, pushUrl } from '../core/router.js';
 
 const slugInUrl = () => window.location.pathname.match(/^\/help\/([a-z0-9-]+)/)?.[1] || null;
 
@@ -44,9 +45,7 @@ export default function HelpPublicTab() {
   useEffect(load, []);
 
   useEffect(() => {
-    const onPop = () => setSlug(slugInUrl());
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    return onLocationChange(() => setSlug(slugInUrl()));
   }, []);
 
   const found = useMemo(() => searchGuides(guides || [], query), [guides, query]);
@@ -67,7 +66,7 @@ export default function HelpPublicTab() {
   }, [shown, opened]);
 
   const open = (next, anchor) => {
-    window.history.pushState(null, '', next ? `/help/${next}${anchor ? `#${anchor}` : ''}` : '/help');
+    pushUrl(next ? `/help/${next}${anchor ? `#${anchor}` : ''}` : '/help');
     setSlug(next);
     setOpened({ anchor });
   };

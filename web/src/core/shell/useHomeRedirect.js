@@ -16,6 +16,7 @@
  */
 
 import { useEffect } from 'react';
+import { replaceUrl } from '../router.js';
 import { rememberUrl } from '../unsavedChanges.js';
 
 export function useHomeRedirect({ me, resolved, startup, hash, homeSection, setHash }) {
@@ -24,7 +25,7 @@ export function useHomeRedirect({ me, resolved, startup, hash, homeSection, setH
   useEffect(() => {
     if (!me || resolved || startup !== 'ready' || hash.split('?')[0] || !homeSection) return;
     const target = `${homeSection}${location.search || ''}`;
-    history.replaceState(null, '', `/app/${target}`);
+    replaceUrl(`/app/${target}`);
     rememberUrl();
     setHash(target);
   }, [me, resolved, startup, hash, homeSection, setHash]);
