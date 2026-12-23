@@ -191,7 +191,7 @@ def test_public_ai_endpoint_refuses_injection_and_does_not_leak_internal_notes(a
          }]
      }
     with mock.patch.object(ai_assistant, "_load_gemini_config", return_value=("fake-key", "gemini-2.5-flash", 5.0)), \
-         mock.patch.object(ai_assistant, "_stream_gemini_or_meta", streamed(lambda *_: answer)):
+         mock.patch.object(ai_assistant, "_stream_gemini_or_meta", streamed(lambda *_: answer), create=True):
         res = command(anon_client,
             "/api/ai/public/command/stream",
             json={"prompt": "What is the permit fee for a backyard heliport?"},
