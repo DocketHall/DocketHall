@@ -67,6 +67,10 @@ For production VPS deployment (automatic Caddy HTTPS, `ufw` + `fail2ban`, `unatt
 - `docs/` — [Feature Tour](docs/FEATURES.md), [Self-Hosting Guide](docs/SELF_HOSTING.md), and screenshots
 - `docker-stack.yml` — Docker Swarm stack definition
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and how to send a change, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code fits together. `civicdesk`, which appears in settings and paths, is the project's old name.
+
 ## License
 
 Licensed under the [GNU Affero General Public License v3.0](LICENSE).

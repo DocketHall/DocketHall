@@ -10,6 +10,4 @@
 - [ ] **Negative Tests:** Added tests beside the feature in `tests/features/` covering 401/403, cross-tenant isolation, and demo-mode guards where applicable.
 
 ## Verification
-- [ ] `./scripts/test-docker.sh`
-- [ ] `cd web && npm run lint && npm run typecheck && npm test && npm run build`
-- [ ] `python3 scripts/security_guard.py && ruff check api/app tests/ scripts/`
+- [ ] CI passes on this pull request

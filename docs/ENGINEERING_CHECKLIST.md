@@ -212,19 +212,34 @@ Do this before the large refactors, so that finished work stays finished.
 
 ## Phase 7: Docs and housekeeping
 
-- [ ] Write `docs/ARCHITECTURE.md`: request flow, tenancy, modules, layers, background jobs, and where new code goes. None exists.
-- [ ] Add short decision notes for choices people will question, such as plain SQL, one web process, and per-city schemas.
-- [ ] Add `CONTRIBUTING.md` with setup, checks and naming rules, and link it from the README.
-- [ ] Correct stale instructions:
-  - [ ] `AGENTS.md` names `api/app/ai_assistant.py`, which is now a package.
-  - [ ] `tests/README.md` describes `test_source_checks.py` files, and none remain.
-  - [ ] `.github/dependabot.yml` holds back jsdom because of "Node 20 CI"; CI uses Node 26.
-- [ ] Clear out finished and archived reviews: `UI_REVIEW.md`, `docs/BUG_CHECKLIST.md`, `docs/CODE_REVIEW_CHECKLIST.md`, `docs/CIVIC_STOREFRONT_UI_AND_WCAG_CHECKLIST.md`, `docs/SECURITY_CHECKLIST.md` and `docs/SECURITY_ROUND57_CHECKLIST.md`. Move anything still open to GitHub issues first; the security list has two open items.
+- [x] Write `docs/ARCHITECTURE.md`: request flow, tenancy, modules, layers, background jobs, and where new code goes. None exists.
+- [x] Add short decision notes for choices people will question, such as plain SQL, one web process, and per-city schemas.
+- [x] Add `CONTRIBUTING.md` with setup, checks and naming rules, and link it from the README.
+- [x] Correct stale instructions:
+  - [x] `AGENTS.md` names `api/app/ai_assistant.py`, which is now a package.
+  - [x] `tests/README.md` describes `test_source_checks.py` files, and none remain.
+  - [x] `.github/dependabot.yml` holds back jsdom because of "Node 20 CI"; CI uses Node 26.
+- [x] Clear out finished and archived reviews: `UI_REVIEW.md`, `docs/BUG_CHECKLIST.md`, `docs/CODE_REVIEW_CHECKLIST.md`, `docs/CIVIC_STOREFRONT_UI_AND_WCAG_CHECKLIST.md`, `docs/SECURITY_CHECKLIST.md` and `docs/SECURITY_ROUND57_CHECKLIST.md`. Done 2026-12-22: all six are deleted. The security list's two open items are fixed in the code, and what was still open elsewhere is under "Carried over from earlier reviews".
 - [ ] Decide what to do with the untracked 2026-12-21 and 2026-12-22 review files in the working folder. They may hold open bugs that are not repeated here.
-- [ ] Say in `docs/ARCHITECTURE.md` that `civicdesk` is the old name and still used in settings. Do not rename those settings without a compatibility plan, because installed cities use them.
+- [x] Say in `docs/ARCHITECTURE.md` that `civicdesk` is the old name and still used in settings. Do not rename those settings without a compatibility plan, because installed cities use them.
 - [ ] Remove the one-time `civicdesk_permit_prefill` browser cleanup once old sessions have expired. **[Check]**
 - [ ] Split `scripts/security_guard.py` (783 lines) into one function per rule, and drop rules Ruff already covers. **[Check]**
-- [ ] Set review dates for temporary exceptions, such as the ignored Pillow advisory in `ci.yml`.
+- [x] Set review dates for temporary exceptions, such as the ignored Pillow advisory in `ci.yml`.
+
+---
+
+## Carried over from earlier reviews
+
+From `UI_REVIEW.md` and the archived storefront checklist, deleted on 2026-12-22. Checked then by reading and searching the code, not on screen.
+
+- [ ] Show one button per list row and put the other actions in a menu. Only some lists do. **[Check]**
+- [ ] Open the create form from a button in Notices and Forms, which still use a "+ Create" tab.
+- [ ] On phones, stop Permit Preferences and the public calendar scrolling sideways inside their cards. **[Check]**
+- [ ] Offer a public language choice or remove the partial translations: `lang` is fixed to `en` in `home.jsx` beside `PUBLIC_I18N`.
+- [ ] Give the remaining "Loading…" messages a status role, so screen readers hear them (for example `ContractorsManagePage`, `CodeLibraryViewer`, `AgendaDetailPage`). **[Check]**
+- [ ] Recheck by hand: heading levels, fields labelled only by placeholder, border contrast, and the live voting board at 320px. **[Check]**
+- [ ] Decide on the unbuilt storefront ideas: fees, turnaround and requirements on every service card; a "help me choose" permit finder; facility comparison; sticky action bars on long pages; one top bar for the public site and workspace. **[Check]**
+- [ ] Review what the UI review never covered: Stripe checkout, email, live meetings, offline inspection, custom color themes, hero image layout, Safari and Firefox, real devices and screen readers.
 
 ---
 

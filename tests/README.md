@@ -30,5 +30,3 @@ Tests run in random order. The seed is printed first; repeat an order with `-p r
 - Test what the app does: send a request or call the function, then check the result. Do not check that some text appears in the source.
 - The database and stored files return to their just-installed state before every test, so create what you need and do not clean up.
 - Put a permission or security test beside the feature it protects.
-
-`test_source_checks.py` files hold older tests that only look for text in the source. They are being replaced with behavior tests. Do not add to them; delete one only after its replacement has been seen to fail with the protection removed.

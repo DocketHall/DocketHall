@@ -1,0 +1,93 @@
+# Architecture
+
+How DocketHall is put together and where new code goes. Paths are from the repository root.
+
+## Names
+
+The product is DocketHall. `civicdesk` is its old name and is still used in settings: environment variables such as `CIVICDESK_PORT`, folders such as `/etc/civicdesk` and `/opt/civicdesk`, the Docker stack and image names, and the default database name and user. Installed cities depend on these. Do not rename one without a plan that keeps existing installs working.
+
+## Parts
+
+| Part | Where | What it is |
+| --- | --- | --- |
+| Web | `web/` | React and Vite, served by nginx, which also forwards `/api/` to the API |
+| API | `api/app/` | FastAPI, run as one `uvicorn` process |
+| Database | PostgreSQL | Reached with `psycopg`; there is no ORM |
+| Files | `api/app/storage.py` | S3-compatible storage (SeaweedFS in the stack file) or a local folder |
+
+`docker-stack.yml` describes a production install. `docker-compose.demo.yml` describes the public demo.
+
+## A request
+
+nginx serves three HTML entry points: `web/index.html` (public site, `home.jsx`), `web/code.html` (City Code reader, `code.jsx`) and `web/app.html` (signed-in workspace, `main.jsx` and `core/CoreShell.jsx`). It asks the API whether there is a session before it serves the workspace.
+
+An API request then passes, in this order (`api/app/main.py`):
+
+1. **Tenant:** the city is chosen and stays current for the rest of the request. `/api/health` and `/api/platform/` skip this.
+2. **Rate limit, logging and security headers.**
+3. **Origin check** for requests that change something.
+4. **Demo guard**, which refuses infrastructure changes in demo mode.
+5. **Body limits** (`body_guard.py`).
+6. **Feature switches** (`feature_gate.py`), then, for a module's routes, a check that the module is on.
+7. **The route**, which states who may call it, usually with `Depends(require_permission(...))`.
+
+## Tenancy
+
+Each city has its own PostgreSQL schema. The default city uses `public`; others use `tenant_<slug>` and are listed in `public.platform_tenants`. With `MULTI_TENANT` off there is only the default city. With it on, the city comes from the host name (a custom domain, or a subdomain of `TENANT_BASE_DOMAIN`).
+
+- `tenancy.tenant_context(slug, schema)` sets the current city.
+- `db.pool.connection()` sets `search_path` to that schema, so queries do not name it.
+- `db.raw_connection()` stays on `public`. Use it only for data shared by all cities.
+- `storage.get_storage_client()` prefixes file keys with `tenants/<slug>/` for every city but the default. Always use it for files.
+- Work that runs outside a request, including background threads, must enter a tenant context itself.
+
+## Modules
+
+A module is a feature a city can turn off. `api/app/modules/<name>_module.py` defines each one as a `CivicModule` (`registry.py`): its routers, table setup, permissions, feature switches, menu entries and backup tables. `modules/__init__.py` registers them.
+
+In the web app, `web/src/core/registry.js` loads `web/src/modules/<name>/index.jsx` for each enabled module. That file lists the module's routes and the permission each needs.
+
+Code every city needs, such as sign-in, users, payments and backups, is not a module. It is included directly in `main.py`.
+
+## Layers
+
+There is no separate service or query layer yet. Most route files check the request, apply the rules and run SQL in the same function. In new and refactored code, keep routes (request and permission), rules and SQL apart; see Phase 4 of the [engineering checklist](ENGINEERING_CHECKLIST.md).
+
+The AI assistant (`ai_assistant/`, `ai_tools_ext/`) can change data. Many of its actions call the same functions as the screens (`ai_assistant/rest_actions.py`), and some still run their own SQL. New ones should call the screen's function.
+
+## Database changes
+
+At startup, and when a city is created, each core feature and module runs its own idempotent setup SQL (`bootstrap()`) in the city's schema. Then `migrations.py` applies the versioned changes not yet recorded in `schema_migrations`. Put a new schema change in `migrations.py`, and add a new table to the module's `*_BACKUP_TABLES` (`tests/rules/test_database.py` checks this).
+
+## Background work
+
+It all runs inside the API process.
+
+| Work | How often | Where |
+| --- | --- | --- |
+| Publish scheduled notices, agendas and blog posts | Every minute | `main.py` |
+| Daily jobs: digests, late fees, renewals, off-site backup, retention | Checked every 10 minutes; each runs at most once a day per city | `main.py`, `job_runs.py` |
+| Send saved email, text and webhook messages | Continuously | `outbox.py` |
+
+The first two take a database lock, so only one replica runs them. They are off under test, and `DAILY_DIGEST_ENABLED` turns both on or off. Daily jobs are skipped in demo mode. `OUTBOX_DISPATCH_ENABLED` controls sending.
+
+To send a message, add it to the outbox on the same connection as the change that causes it, so both are saved or neither is.
+
+## Where new code goes
+
+| You are adding | Put it in |
+| --- | --- |
+| A route for an existing feature | That feature's package or file in `api/app/`; its router is already registered |
+| A new optional feature | A package in `api/app/`, a `*_module.py` in `api/app/modules/`, and `web/src/modules/<name>/` with an entry in `core/registry.js` |
+| A staff screen | `web/src/modules/<name>/`, listed in its `index.jsx` |
+| A public page | `web/src/public/`, reached from `home.jsx` |
+| A shared component or helper | `web/src/core/`, which should not import features |
+| A schema change | `api/app/migrations.py` |
+| A change to a screen | Also its guide in `api/app/help_docs/` |
+| A test | See [`tests/README.md`](../tests/README.md) and [`web/src/test/README.md`](../web/src/test/README.md) |
+
+## Decisions
+
+- [Plain SQL](decisions/0001-plain-sql.md)
+- [One web process](decisions/0002-one-web-process.md)
+- [A schema for each city](decisions/0003-schema-per-city.md)
