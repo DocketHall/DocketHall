@@ -45,6 +45,7 @@ function GavelIcon({ active }) {
   );
 }
 
+/** @param {{me: any, onNavigate?: (route: string) => void}} props */
 export default function ActionGavel({ me, onNavigate }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);

@@ -90,7 +90,7 @@ function ItemHeader({ name, description, price }) {
   );
 }
 
-export default function ReservePublicTab({ me = null, features = {}, slug = '', onSelect, onTitle }) {
+export default function ReservePublicTab({ me = null, features = /** @type {Record<string, boolean>} */ ({}), slug = '', onSelect, onTitle }) {
   const { paymentsEnabled, paymentChecks, payMsg } = useCheckoutReturn();
   const facilities = useOffered(features.reservations !== false, '/api/calendar/facilities/public', pickFacilities);
   const spots = useOffered(features.spot_reservations !== false, '/api/calendar/spots/public', pickPeriods);
@@ -119,6 +119,7 @@ export default function ReservePublicTab({ me = null, features = {}, slug = '', 
   const indexLink = (label) => (
     <a href="/reserve" onClick={(e) => { e.preventDefault(); onSelect(''); }}>{label}</a>
   );
+  /** @type {import('react').CSSProperties} */
   const column = { display: 'flex', flexDirection: 'column', gap: '1rem' };
 
   if (!slug) {

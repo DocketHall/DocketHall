@@ -1,0 +1,94 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { useCallback, useEffect, useState } from 'react';
+import { api } from '../api.js';
+import { useToast } from '../toast.jsx';
+import { DEFAULT_POLICY, NUMBER_FIELDS, RETENTION_FIELDS } from './policy.js';
+
+/**
+ * The offsite and retention settings, which share one record on the server.
+ * @param {object} options
+ * @param {boolean} options.isManagedLocked
+ * @param {(form: string, error: any) => void} options.setFormError
+ */
+export function useBackupPolicy({ isManagedLocked, setFormError }) {
+  const showToast = useToast();
+  const [policy, setPolicy] = useState(DEFAULT_POLICY);
+  // What the server has. Only fields that differ from it are sent, so the two forms cannot undo each other.
+  const [savedPolicy, setSavedPolicy] = useState(null);
+  const [policyError, setPolicyError] = useState('');
+  const [snapshots, setSnapshots] = useState([]);
+  const [savingPolicy, setSavingPolicy] = useState(false);
+
+  const loadPolicy = useCallback(async () => {
+    if (isManagedLocked) return;
+    try {
+      const d = await api('/api/backup/policy');
+      const loaded = { ...(d?.policy || {}), s3_secret_key: '' };
+      setPolicy((prev) => ({ ...prev, ...loaded }));
+      setSavedPolicy(loaded);
+      setSnapshots(d?.snapshots || []);
+      setPolicyError('');
+    } catch (err) {
+      setPolicyError(err.message || 'Request failed.');
+    }
+  }, [isManagedLocked]);
+
+  useEffect(() => { loadPolicy(); }, [loadPolicy]);
+
+  async function savePolicy(e, fields) {
+    e.preventDefault();
+    const payload = {};
+    for (const key of fields) {
+      const value = NUMBER_FIELDS.has(key) ? Number(policy[key]) : policy[key];
+      if (value !== savedPolicy[key]) payload[key] = value;
+    }
+    if (!Object.keys(payload).length) {
+      showToast('No changes to save.', 'ok');
+      return;
+    }
+    setSavingPolicy(true);
+    const form = fields === RETENTION_FIELDS ? 'retention' : 'offsite';
+    setFormError(form, null);
+    try {
+      await api('/api/backup/policy', { method: 'PUT', body: JSON.stringify(payload) });
+      showToast(fields === RETENTION_FIELDS ? 'Retention policy saved' : 'Offsite backup policy saved', 'ok');
+      setSavedPolicy((prev) => ({ ...prev, ...payload, s3_secret_key: '' }));
+      setPolicy((prev) => ({
+        ...prev,
+        ...(payload.s3_secret_key ? { has_s3_secret: true, s3_secret_key: '' } : {}),
+      }));
+    } catch (err) {
+      setFormError(form, err);
+    } finally {
+      setSavingPolicy(false);
+    }
+  }
+
+  // Refresh status and snapshots after a job without discarding unsaved edits in either form.
+  async function refreshAfterJob() {
+    try {
+      const d = await api('/api/backup/policy');
+      const status = Object.fromEntries(Object.entries(d?.policy || {}).filter(([k]) => k.startsWith('last_')));
+      setPolicy((prev) => ({ ...prev, ...status }));
+      setSnapshots(d?.snapshots || []);
+    } catch { /* the job itself already reported its result */ }
+  }
+
+  return { policy, setPolicy, savedPolicy, policyError, loadPolicy, snapshots, savingPolicy, savePolicy, refreshAfterJob };
+}

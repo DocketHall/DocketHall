@@ -1,0 +1,67 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import TimezoneSelect from '../TimezoneSelect.jsx';
+import FooterFields from './FooterFields.jsx';
+import HeroField from './HeroField.jsx';
+import LogoField from './LogoField.jsx';
+
+export default function IdentityTab({ form, setField, timezoneInUse, images }) {
+  return (
+    <>
+      <h2 className="sr-only">City Identity</h2>
+      <p className="muted" style={{ marginTop: 0 }}>
+        Site-wide city branding, logo, and public portal footer links.
+      </p>
+      <div className="settings-section-row">
+        <div className="settings-section-meta">
+          <h2 style={{ margin: '0 0 .25rem', fontSize: '.96rem', fontWeight: 600, color: 'var(--cd-slate-900)' }}>City Title</h2>
+          <p>Appears before DocketHall in page headers and browser titles.</p>
+        </div>
+        <div className="field" style={{ marginBottom: 0 }}>
+          <label htmlFor="pref-city-title">City Title (appears before DocketHall at the top of each page)</label>
+          <input
+            id="pref-city-title"
+            placeholder="e.g. City of Northfield"
+            value={form.city_title}
+            onChange={(e) => setField('city_title', e.target.value)}
+          />
+        </div>
+      </div>
+      <div className="settings-section-row">
+        <div className="settings-section-meta">
+          <h2 style={{ margin: '0 0 .25rem', fontSize: '.96rem', fontWeight: 600, color: 'var(--cd-slate-900)' }}>Time Zone</h2>
+          <p>Decides what counts as &quot;today&quot; for deadlines, due dates, and public postings.</p>
+        </div>
+        <div className="field" style={{ marginBottom: 0 }}>
+          <label htmlFor="pref-city-timezone">City Time Zone</label>
+          <TimezoneSelect
+            id="pref-city-timezone"
+            value={form.city_timezone}
+            effective={timezoneInUse}
+            onChange={(v) => setField('city_timezone', v)}
+          />
+        </div>
+      </div>
+      <LogoField images={images} />
+      <HeroField images={images} />
+
+      <FooterFields form={form} setField={setField} />
+    </>
+  );
+}

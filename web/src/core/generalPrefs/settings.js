@@ -1,0 +1,56 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { DEFAULT_THEME } from '../theme.js';
+import { changedFields } from '../formFields.js';
+
+export const COLOR_FIELDS = [
+  { key: 'theme_primary', label: 'Primary Accent (buttons, links, active tabs)' },
+  { key: 'theme_secondary', label: 'Secondary Accent (borders, focus rings)' },
+  { key: 'theme_tint', label: 'Soft Highlight (active sidebar item)' },
+  { key: 'theme_bg', label: 'Page Background' },
+  { key: 'theme_surface', label: 'Card & Sidebar Surface' },
+  { key: 'theme_header_bg', label: 'Header Background' },
+  { key: 'theme_footer_bg', label: 'Footer Background (blank matches the primary accent)' },
+];
+
+const THEME_KEYS = COLOR_FIELDS.map((f) => f.key);
+const TEXT_KEYS = [
+  'city_title', 'city_timezone', 'alert_title', 'alert_message', 'alert_link_url', 'alert_link_label', 'footer_text', 'footer_important_numbers',
+  'city_website_url', 'city_website_label', 'directory_url', 'directory_label', 'home_heading', 'home_intro_body',
+];
+
+export const themeOf = (form) => Object.fromEntries(THEME_KEYS.map((k) => [k, form[k] || DEFAULT_THEME[k]]));
+
+/** @returns {Record<string, any>} the saved fields, by their API names */
+export function formFromBranding(b) {
+  return {
+    ...Object.fromEntries(TEXT_KEYS.map((k) => [k, b?.[k] || ''])),
+    alert_enabled: !!b?.alert_enabled,
+    alert_level: b?.alert_level || 'danger',
+    home_hidden_cards: Array.isArray(b?.home_hidden_cards) ? b.home_hidden_cards : [],
+    ...themeOf(b || {}),
+  };
+}
+
+export const BLANK_FORM = formFromBranding(null);
+
+/** What differs from the saved settings, with the text settings trimmed as they will be sent. */
+export function changedSettings(before, after) {
+  const trimmed = Object.entries(after).map(([key, value]) => [key, TEXT_KEYS.includes(key) ? value.trim() : value]);
+  return changedFields(Object.fromEntries(trimmed), before);
+}

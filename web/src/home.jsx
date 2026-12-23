@@ -94,7 +94,11 @@ const PUBLIC_I18N = {
   },
 };
 
-/** Whether and how the sign-in dialog opens from the address the visitor came in on. */
+/**
+ * Whether and how the sign-in dialog opens from the address the visitor came in on.
+ *
+ * @returns {{ open: boolean, register: boolean, nextUrl: string, reason: string, resetToken?: string }}
+ */
 function initialAuthModal(params) {
   const rawNext = params.get('next') || '/app';
   const nextQs = new URLSearchParams(rawNext.includes('?') ? rawNext.split('?')[1] : '');

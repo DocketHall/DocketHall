@@ -1,0 +1,37 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+
+export default function BillPayerFields({ form, setForm }) {
+  return (
+    <div className="row" style={{ marginBottom: '.75rem' }}>
+      <div className="field" style={{ flex: 1, minWidth: 160 }}>
+        <label htmlFor="bill-name">Payer Name</label>
+        <input id="bill-name" value={form.payer_name} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, payer_name: value })); }} />
+      </div>
+      <div className="field" style={{ flex: 1, minWidth: 180 }}>
+        <label htmlFor="bill-email">Payer Email (links to My Account)</label>
+        <input id="bill-email" type="email" autoComplete="email" value={form.payer_email} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, payer_email: value })); }} />
+      </div>
+      <div className="field" style={{ flex: 1, minWidth: 180 }}>
+        <label htmlFor="bill-addr">Service / Property Address</label>
+        <input id="bill-addr" value={form.service_address} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, service_address: value })); }} />
+      </div>
+    </div>
+  );
+}
