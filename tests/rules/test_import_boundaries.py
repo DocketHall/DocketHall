@@ -50,7 +50,7 @@ LAYERS = {
         utilities utility_balances
     """,
     "app": """
-        ai_assistant audit_routes background backup main main_models middleware modules
+        ai_assistant audit_routes background backup city_modules main main_models middleware modules
         my_account notifications search search_models sign_in sso sso_models startup updates users worker
     """,
 }

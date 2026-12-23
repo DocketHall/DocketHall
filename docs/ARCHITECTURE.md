@@ -51,6 +51,8 @@ A module is a feature a city can turn off. Each is a `CivicModule` (`registry.py
 - `modules/<name>/` is a module with everything it needs on the server in its own folder. Its `__init__.py` has `MODULE`. Use this for a new one. It may import features and shared code, but nothing outside the folder may import from it.
 - `modules/<name>_module.py` describes a feature whose code is elsewhere under `api/app/`.
 
+A module with `city_only=True` is made for particular cities. No other city has it or sees it on its Modules screen; `python -m app.city_modules give <module> --city <slug>` hands it out ([how](SELF_HOSTING.md#modules-made-for-one-city)). A city has it when `core_modules` has a row for it, so the choice is in the city's backups. Its tables exist in every city, empty where it is not used, so that every city's database has the same shape.
+
 In the web app, `web/src/core/registry.js` finds `web/src/modules/<name>/index.jsx` the same way and loads it when the server lists that module. The file has the module's routes and the permission each needs. `core/` imports a feature only through the `registry*.js` files; ESLint enforces it.
 
 Shared code asks every module for what it supplies and does not name one. `tests/rules/module_names.txt` lists where it still does; the list only gets shorter. `tests/fixtures/modules/garden_plots/` is a small made-up module that the tests add and use without a change to shared code.
