@@ -16,8 +16,8 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { publicData } from '../publicRequest.js';
-import { PUBLIC_TABS } from '../siteParts.js';
+import { publicData } from '../../core/publicRequest.js';
+import { PUBLIC_TABS } from '../../core/siteParts.js';
 
 const SERVICE_CARDS = [
   ...PUBLIC_TABS.map((tab) => [tab.card || tab.id, tab.label]),

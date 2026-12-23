@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { DEFAULT_THEME, applyTheme, footerColor } from '../theme.js';
+import { DEFAULT_THEME, applyTheme, footerColor } from '../../core/theme.js';
 import { themeOf } from './settings.js';
 
 /** A picker and a hex field for one theme color, previewed as it changes. */

@@ -15,8 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { DEFAULT_THEME } from '../theme.js';
-import { changedFields } from '../formFields.js';
+import { DEFAULT_THEME } from '../../core/theme.js';
+import { changedFields } from '../../core/formFields.js';
 
 export const COLOR_FIELDS = [
   { key: 'theme_primary', label: 'Primary Accent (buttons, links, active tabs)' },

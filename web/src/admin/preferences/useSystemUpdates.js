@@ -16,8 +16,8 @@
  */
 
 import { useEffect, useState } from 'react';
-import { confirmAction } from '../ConfirmDialog.jsx';
-import { api } from '../api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { api } from '../../core/api.js';
 
 /** The installed release, what GitHub has, and the one-click upgrade. */
 export function useSystemUpdates() {

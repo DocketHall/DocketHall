@@ -16,17 +16,17 @@
  */
 
 import React from 'react';
-import { tabPanelAttrs } from './a11y.js';
-import { useUrlTab } from './useUrlTab.js';
-import BusyButton from './BusyButton.jsx';
-import { usePageTitle } from './pageTitle.js';
-import HomeServiceCards from './generalPrefs/HomeServiceCards.jsx';
-import HomepageTab from './generalPrefs/HomepageTab.jsx';
-import PrefsTabs from './generalPrefs/PrefsTabs.jsx';
-import IdentityTab from './generalPrefs/IdentityTab.jsx';
-import SystemUpdatesCard from './generalPrefs/SystemUpdatesCard.jsx';
-import ThemeTab from './generalPrefs/ThemeTab.jsx';
-import { useBrandingForm } from './generalPrefs/useBrandingForm.js';
+import { tabPanelAttrs } from '../../core/a11y.js';
+import { useUrlTab } from '../../core/useUrlTab.js';
+import BusyButton from '../../core/BusyButton.jsx';
+import { usePageTitle } from '../../core/pageTitle.js';
+import HomeServiceCards from './HomeServiceCards.jsx';
+import HomepageTab from './HomepageTab.jsx';
+import PrefsTabs from './PrefsTabs.jsx';
+import IdentityTab from './IdentityTab.jsx';
+import SystemUpdatesCard from './SystemUpdatesCard.jsx';
+import ThemeTab from './ThemeTab.jsx';
+import { useBrandingForm } from './useBrandingForm.js';
 
 const GENERAL_TABS = ['identity', 'homepage', 'theme'];
 const GENERAL_TABS_WITH_UPDATES = [...GENERAL_TABS, 'updates'];

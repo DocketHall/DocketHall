@@ -23,7 +23,7 @@ const UsersPage = React.lazy(() => import('./users/UsersPage.jsx'));
 const ModulesPage = React.lazy(() => import('../core/ModulesPage.jsx'));
 const IntegrationsPage = React.lazy(() => import('./integrations/IntegrationsPage.jsx'));
 const AuditLogPage = React.lazy(() => import('../core/AuditLogPage.jsx'));
-const GeneralPrefsPage = React.lazy(() => import('../core/GeneralPrefsPage.jsx'));
+const GeneralPrefsPage = React.lazy(() => import('./preferences/GeneralPrefsPage.jsx'));
 const BackupRestorePage = React.lazy(() => import('./backup/BackupRestorePage.jsx'));
 const SlaEscalationPage = React.lazy(() => import('../core/SlaEscalationPage.jsx'));
 const PdfAccessibilityPage = React.lazy(() => import('../core/PdfAccessibilityPage.jsx'));

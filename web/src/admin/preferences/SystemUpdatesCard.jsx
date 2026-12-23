@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import BusyButton from '../BusyButton.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
 import UpdateDetails from './UpdateDetails.jsx';
 import { useSystemUpdates } from './useSystemUpdates.js';
 

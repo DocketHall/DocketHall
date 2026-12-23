@@ -16,8 +16,8 @@
  */
 
 import { useState } from 'react';
-import { confirmAction } from '../ConfirmDialog.jsx';
-import { api } from '../api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { api } from '../../core/api.js';
 
 /** The city logo and hero banner, which are saved as soon as they are chosen. */
 export function useBrandingImages({ cityTitle, setMsg, onBrandingChange }) {
