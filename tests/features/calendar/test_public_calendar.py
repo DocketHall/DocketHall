@@ -16,6 +16,8 @@
 
 """The public month: meetings, events and bookings together, and what staff do to events."""
 
+from datetime import date
+
 import pytest
 
 from tests.support.agendas import finalize, make_agenda
@@ -185,3 +187,21 @@ def test_the_staff_list_comes_in_pages(admin_client):
     first = admin_client.get(f"{URL}/events", params={"limit": 1})
     assert [e["id"] for e in ok(first)] == [early]
     assert [e["id"] for e in ok(admin_client.get(f"{URL}/events", params={"limit": 1, "offset": 1}))] == [late]
+
+
+def test_searching_events_hides_private_ones_from_residents(admin_client):
+    from app.city_calendar.events import search_events
+    from app.db import pool
+
+    hidden = add_event(admin_client, title="Staff picnic", is_public=False, event_date="2030-01-01")["id"]
+    shown = add_event(admin_client, title="Picnic", location="Park")["id"]
+    add_event(admin_client, title="Parade")
+    with pool.connection() as conn:
+        def found(*args, **kwargs):
+            return [r["id"] for r in search_events(conn, *args, **kwargs)]
+
+        assert found("picnic", public_only=True) == found("park", public_only=True) == [shown]
+        assert found("picnic", public_only=False) == [hidden, shown]
+        assert found("picnic", date(2030, 1, 2), public_only=False) == [shown]
+        assert len(found("", public_only=False)) == 3
+        assert found("", public_only=False, limit=1) == [hidden]

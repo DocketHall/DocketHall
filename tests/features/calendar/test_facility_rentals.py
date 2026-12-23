@@ -273,3 +273,22 @@ def test_the_bell_shows_requests_that_wait(admin_client):
     items = [i for i in ok(admin_client.get("/api/notifications/pending"))["items"] if i["key"].startswith("reservation-")]
     assert [(i["key"], i["title"], i["detail"], i["route"]) for i in items] == [
         (f"reservation-{made['id']}", f"{made['number']} · Hall ({date.today()})", "Requested by Pat", "#calendar-manage/reservations")]
+
+
+def test_a_search_hides_what_the_list_hides(admin_client):
+    from app.city_calendar.rentals import search_reservations
+    from app.db import pool
+
+    made = {status: make_reservation(status=status) for status in ("approved", "pending", "unconfirmed")}
+    sql("UPDATE facility_reservations SET confirm_expires_at = now() + interval '1 hour' WHERE status = 'unconfirmed'")
+
+    def found(*args):
+        with pool.connection() as conn:
+            return [r["id"] for r in search_reservations(conn, *args)]
+
+    assert found("", "") == [made["pending"]["id"], made["approved"]["id"]]
+    assert found("pat", "approved") == found(made["approved"]["number"].lower(), "") == [made["approved"]["id"]]
+    assert found("nobody", "") == []
+    assert found("", "unconfirmed") == [made["unconfirmed"]["id"]]
+    sql("UPDATE facility_reservations SET confirm_expires_at = now() - interval '1 hour' WHERE status = 'unconfirmed'")
+    assert found("", "unconfirmed") == []

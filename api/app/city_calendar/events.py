@@ -52,6 +52,23 @@ def all_events(conn: Conn, limit: int, offset: int) -> list[Row]:
     ).fetchall()
 
 
+def search_events(conn: Conn, text: str, start: date | None = None, *, public_only: bool, limit: int = 20) -> list[Row]:
+    """Events with these words in the title, place or description, or any when empty, from ``start`` on.
+
+    Pass ``public_only=False`` only for someone who may manage the calendar.
+    """
+    like = f"%{text}%"
+    return conn.execute(
+        sql.SQL(
+            "SELECT {} FROM calendar_events "
+            "WHERE (%s = '' OR title ILIKE %s OR location ILIKE %s OR description ILIKE %s) "
+            "AND (%s::date IS NULL OR event_date >= %s) AND (is_public OR NOT %s) "
+            "ORDER BY event_date ASC, id ASC LIMIT %s"
+        ).format(EVENT_COLS),
+        (text, like, like, like, start, start, public_only, limit),
+    ).fetchall()
+
+
 def insert_event(conn: Conn, values: dict) -> Row:
     """Add an event and return its row, in ``EVENT_COLS`` order."""
     query = sql.SQL("INSERT INTO calendar_events ({}) VALUES ({}) RETURNING {}").format(
