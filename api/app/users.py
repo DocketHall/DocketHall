@@ -32,6 +32,7 @@ from .auth.sessions import (
     require_admin_recent_reauth,
 )
 from .auth.passwords import hash_password
+from .auth.session_queries import drop_verification_tokens
 from .auth.platform_support import is_reserved_platform_username
 from .auth.config import require_not_demo_mode
 from .blog_utils import checked_email
@@ -291,7 +292,7 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
                 "COALESCE(last_name, '') AS last_name",
             )
             if email_changed or body.is_active is False:
-                conn.execute("DELETE FROM email_verification_tokens WHERE user_id = %s AND used_at IS NULL", (user_id,))
+                drop_verification_tokens(conn, user_id)
                 user_queries.drop_reset_tokens(conn, user_id)
             if body.is_active is False:
                 user_queries.end_sessions(conn, user_id)

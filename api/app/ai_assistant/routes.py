@@ -80,6 +80,8 @@ from .executor import execute_tool
 from .proposals import action_details, resolve_action
 from .models import PublicAiStatusOut
 from ..crypto import encrypt_secret
+from ..integration_queries import delete_provider, forget_provider_key, save_provider
+from ..writes import NOW
 from ..locks import AdvisoryLock
 from ..bounded_types import validate_jsonb_payload
 from .. import tenancy
@@ -260,23 +262,15 @@ def save_ai_config(  # noqa: C901
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AI_CONFIG_WRITE,))
         conn.execute("SELECT 1 FROM core_integrations WHERE provider IN ('gemini_ai', 'meta_ai') FOR UPDATE")
-        conn.execute(
-            "INSERT INTO core_integrations (provider, enabled, api_key, config, validated_at, last_status, updated_by, updated_at) "
-            "VALUES ('gemini_ai', TRUE, %s, %s, now(), 'ok', %s, now()) "
-            "ON CONFLICT (provider) DO UPDATE SET "
-            "enabled = TRUE, api_key = EXCLUDED.api_key, config = EXCLUDED.config, "
-            "validated_at = now(), last_status = 'ok', updated_by = EXCLUDED.updated_by, updated_at = now()",
-            (store_g_key, cfg_json, user["username"]),
-        )
+        save_provider(conn, "gemini_ai", {
+            "enabled": True, "api_key": store_g_key, "config": cfg_json,
+            "validated_at": NOW, "last_status": "ok", "updated_by": user["username"],
+        })
         if store_m_key:
-            conn.execute(
-                "INSERT INTO core_integrations (provider, enabled, api_key, config, validated_at, last_status, updated_by, updated_at) "
-                "VALUES ('meta_ai', TRUE, %s, %s, now(), 'ok', %s, now()) "
-                "ON CONFLICT (provider) DO UPDATE SET "
-                "enabled = TRUE, api_key = EXCLUDED.api_key, config = EXCLUDED.config, "
-                "validated_at = now(), last_status = 'ok', updated_by = EXCLUDED.updated_by, updated_at = now()",
-                (store_m_key, Jsonb({"model": DEFAULT_MUSE_MODEL}), user["username"]),
-            )
+            save_provider(conn, "meta_ai", {
+                "enabled": True, "api_key": store_m_key, "config": Jsonb({"model": DEFAULT_MUSE_MODEL}),
+                "validated_at": NOW, "last_status": "ok", "updated_by": user["username"],
+            })
     record_audit(user["username"], "ai.configure", "ai_config", model, f"Configured AI Assistant ({model}, cap=${limit:.2f}/day, {len(ext_urls)} external sites)")
     active_source = (
         ("integrations" if new_m_key else m_src)
@@ -310,9 +304,9 @@ def delete_ai_config(
         conn.execute("SELECT 1 FROM core_integrations WHERE provider IN ('gemini_ai', 'meta_ai') FOR UPDATE")
         # The gemini_ai row also holds the model, spend cap and external websites, which stay.
         if provider != "gemini":
-            conn.execute("DELETE FROM core_integrations WHERE provider = 'meta_ai'")
+            delete_provider(conn, "meta_ai")
         if provider != "meta":
-            conn.execute("UPDATE core_integrations SET api_key = '' WHERE provider = 'gemini_ai'")
+            forget_provider_key(conn, "gemini_ai")
     record_audit(user["username"], "ai.clear_config", "ai_config", provider or "all", f"Removed AI Assistant key ({provider or 'all'})")
     g_key, g_src, m_key, m_src, model, _ = load_provider_keys()
     muse = is_muse_model(model)

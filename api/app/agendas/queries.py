@@ -57,6 +57,11 @@ def next_backlog_position(conn: Conn) -> int:
     return returned_row(conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id IS NULL"))[0]
 
 
+def add_backlog_item(conn: Conn, values: dict) -> int:
+    """Add an item at the end of the backlog, on no agenda."""
+    return insert_item(conn, {**values, "agenda_id": None, "position": next_backlog_position(conn)})
+
+
 def lock_item_object_keys(conn: Conn, item_id: int) -> list[str]:
     rows = conn.execute(
         "SELECT object_key FROM agenda_documents WHERE agenda_item_id = %s FOR UPDATE", (item_id,)

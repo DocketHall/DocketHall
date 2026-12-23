@@ -29,3 +29,19 @@ def number_record(conn: Conn, doc_id: int, year: int) -> str:
     number = f"REC-{year}-{doc_id:04d}"
     update_row(conn, "repository_documents", {"doc_number": number}, {"id": doc_id})
     return number
+
+
+def insert_record_file(conn: Conn, values: dict) -> int:
+    return insert_row(conn, "repository_files", values)["id"]
+
+
+def delete_old_requests(conn: Conn, years: int) -> tuple[int, list[str]]:
+    """Delete finished records requests older than this. Returns how many, and the stored files to remove afterwards."""
+    rows = conn.execute(
+        "DELETE FROM public_records_requests "
+        "WHERE status IN ('fulfilled', 'closed', 'denied') "
+        "AND updated_at < now() - make_interval(years => %s) "
+        "RETURNING fulfillment_object_key",
+        (years,),
+    ).fetchall()
+    return len(rows), [r[0] for r in rows if r[0]]

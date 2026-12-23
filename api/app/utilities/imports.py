@@ -17,7 +17,6 @@
 
 import csv
 import io
-import json
 import math
 import uuid
 from itertools import islice
@@ -27,6 +26,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from psycopg import sql
+from psycopg.types.json import Jsonb
 
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
@@ -34,12 +34,13 @@ from ..blog_utils import checked_email
 from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..payments import _BILL_COLS, row_to_bill
+from ..payments.bill_queries import insert_bill, roll_over_earlier_statements
 from ..payments.schema import normalize_date
 from ..utility_balances import lock_utility_accounts
 from .common import _BAD_EMAIL, _SETTINGS_COLS, require_utilities_staff, row_to_settings
 from .rates import late_fee_label, calculate_utility_charges
 from ..money import read_cents
-from ..rows import Conn, returned_row
+from ..rows import Conn
 
 
 router = APIRouter()
@@ -275,36 +276,27 @@ def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: di
 
     ref = f"UTIL-{uuid.uuid4().hex[:8].upper()}"
     desc = f"Utility Statement ({service_period})" if service_period else "Utility Statement"
-    br = returned_row(conn.execute(
-        sql.SQL(
-            "INSERT INTO municipal_bills "
-            "(reference_number, bill_type, account_number, payer_name, payer_email, service_address, "
-            "description, amount_due_cents, due_date, line_items, gl_account_code, statement_meta, created_by) "
-            "VALUES (%s, 'utility', %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s::jsonb, %s) "
-            "RETURNING {}"
-        ).format(sql.SQL(_BILL_COLS)),
-        (
-            ref,
-            account_number,
-            customer_name,
-            customer_email,
-            service_addr,
-            desc,
-            read_cents(calc["total_due_display"]),
-            due_date,
-            json.dumps(calc["line_items"]),
-            settings["gl_account_code"],
-            json.dumps(statement_meta),
-            username,
-        ),
-    ))
-    bill = row_to_bill(br, include_private=True)
-    conn.execute(
-        "UPDATE municipal_bills SET payment_status = 'rolled_over', updated_at = now() "
-        "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
-        "AND id <> %s AND payment_status IN ('unpaid', 'partial')",
-        (account_number, br["id"]),
+    br = insert_bill(
+        conn,
+        {
+            "reference_number": ref,
+            "bill_type": "utility",
+            "account_number": account_number,
+            "payer_name": customer_name,
+            "payer_email": customer_email,
+            "service_address": service_addr,
+            "description": desc,
+            "amount_due_cents": read_cents(calc["total_due_display"]),
+            "due_date": due_date,
+            "line_items": Jsonb(calc["line_items"]),
+            "gl_account_code": settings["gl_account_code"],
+            "statement_meta": Jsonb(statement_meta),
+            "created_by": username,
+        },
+        _BILL_COLS,
     )
+    bill = row_to_bill(br, include_private=True)
+    roll_over_earlier_statements(conn, account_number, br["id"])
     return bill
 
 

@@ -36,6 +36,8 @@ from ..auth.sessions import current_user, require_admin, require_admin_recent_re
 from ..auth.config import require_not_demo_mode
 from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
+from ..integration_queries import save_provider
+from ..writes import NOW
 from ..registry import find_payable_kind
 from ..mail import get_app_base_url
 from ..tenancy import get_current_tenant_slug, is_multi_tenant, resolve_active_tenant_by_slug, tenant_context
@@ -144,26 +146,15 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
     new_cfg = {"webhook_secret": encrypt_secret(new_wh), "currency": new_cur, "external_payment_url": new_ext_url}
     enc_sk = encrypt_secret(new_sk)
     with pool.connection() as conn:
-        if validated_now:
-            conn.execute(
-                "INSERT INTO core_integrations (provider, enabled, api_key, project_id, config, validated_at, last_status, updated_by, updated_at) "
-                "VALUES ('stripe', %s, %s, %s, %s, now(), %s, %s, now()) "
-                "ON CONFLICT (provider) DO UPDATE SET "
-                "enabled = EXCLUDED.enabled, api_key = EXCLUDED.api_key, project_id = EXCLUDED.project_id, "
-                "config = EXCLUDED.config, validated_at = now(), last_status = EXCLUDED.last_status, "
-                "updated_by = EXCLUDED.updated_by, updated_at = now()",
-                (new_enabled, enc_sk, new_pk, Jsonb(new_cfg), new_status, admin["username"]),
-            )
-        else:
-            conn.execute(
-                "INSERT INTO core_integrations (provider, enabled, api_key, project_id, config, validated_at, last_status, updated_by, updated_at) "
-                "VALUES ('stripe', %s, %s, %s, %s, %s, %s, %s, now()) "
-                "ON CONFLICT (provider) DO UPDATE SET "
-                "enabled = EXCLUDED.enabled, api_key = EXCLUDED.api_key, project_id = EXCLUDED.project_id, "
-                "config = EXCLUDED.config, validated_at = EXCLUDED.validated_at, last_status = EXCLUDED.last_status, "
-                "updated_by = EXCLUDED.updated_by, updated_at = now()",
-                (new_enabled, enc_sk, new_pk, Jsonb(new_cfg), cur_val_at, new_status, admin["username"]),
-            )
+        save_provider(conn, "stripe", {
+            "enabled": new_enabled,
+            "api_key": enc_sk,
+            "project_id": new_pk,
+            "config": Jsonb(new_cfg),
+            "validated_at": NOW if validated_now else cur_val_at,
+            "last_status": new_status,
+            "updated_by": admin["username"],
+        })
         record_audit(admin["username"], "integrations.stripe_update", "integration", "stripe", f"Updated Stripe configuration (enabled={new_enabled})", conn=conn)
         return load_stripe_row(conn)
 

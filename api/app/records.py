@@ -272,15 +272,6 @@ def _is_publicly_visible(rec: dict, today: date | None = None) -> bool:
 
 
 # ------------------------------------------------------------------ public endpoints
-def _delete_originals(conn: Conn, file_ids: list[int]) -> list[str]:
-    """Forget the kept earlier versions of deleted files and return their storage keys."""
-    rows = conn.execute(
-        "DELETE FROM pdf_original_versions WHERE source_type = 'record' AND source_id = ANY(%s) RETURNING object_key",
-        (file_ids,),
-    ).fetchall()
-    return [r["object_key"] for r in rows]
-
-
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("records"))], response_model=list[RecordOut], response_model_exclude_unset=True)
 def list_public_records(
     response: Response,
@@ -872,7 +863,7 @@ def delete_record(doc_id: int, user: dict = Depends(require_permission("records.
             for r in conn.execute("SELECT object_key FROM repository_files WHERE document_id = %s", (doc_id,)).fetchall()
         ]
         file_ids = [r["id"] for r in conn.execute("SELECT id FROM repository_files WHERE document_id = %s", (doc_id,)).fetchall()]
-        keys += _delete_originals(conn, file_ids)
+        keys += pdf_companions.forget_originals(conn, "record", file_ids)
         conn.execute("DELETE FROM repository_documents WHERE id = %s", (doc_id,))
         record_audit(user["username"], "records.deleted", "repository_documents", doc_id, f"Deleted record {parent['doc_number']}: {parent['title']}", conn=conn)
     remove_storage_objects(keys)
@@ -1017,7 +1008,7 @@ def delete_record_file(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="File not found")
-        originals = _delete_originals(conn, [file_id])
+        originals = pdf_companions.forget_originals(conn, "record", [file_id])
         record_audit(user["username"], "records.file_deleted", "repository_documents", doc_id, f"Deleted file '{row['filename']}' from record #{doc_id}", conn=conn)
         rec = _get_record_or_404(conn, doc_id)
     remove_storage_objects([row["object_key"]])

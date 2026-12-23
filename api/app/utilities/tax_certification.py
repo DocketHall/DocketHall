@@ -23,6 +23,7 @@ from fastapi.responses import Response
 from psycopg import sql
 
 from ..audit import record_audit
+from ..payments.bill_queries import certify_open_statements
 from ..auth.config import require_not_demo_mode
 from ..civic_time import city_today
 from ..csv_utils import safe_csv_writer
@@ -259,12 +260,7 @@ def mark_tax_certification_applied(
                     it["status"], round(it["utility_balance"] * 100), round(it["admin_fee"] * 100), user["username"],
                 ),
             )
-            conn.execute(
-                "UPDATE municipal_bills SET payment_status = 'certified_to_tax', updated_at = now() "
-                "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
-                "AND payment_status IN ('unpaid', 'partial')",
-                (it["account_number"],),
-            )
+            certify_open_statements(conn, it["account_number"])
             certified_count += 1
     record_audit(user["username"], "utilities.certify_tax_roll", "tax_year", str(yr), f"Certified {certified_count} delinquent utility account(s) to {yr} property taxes")
     return {"year": yr, "certified_count": certified_count}

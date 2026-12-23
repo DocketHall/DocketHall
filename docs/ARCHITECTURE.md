@@ -71,7 +71,9 @@ Each module or package directly under `api/app/` is in one layer, and may import
 | Services | What features share: `auth/`, `registry.py`, `site_settings/` (city name, logo, colors, home page text), email, the outbox, webhooks, rate limits |
 | Core | What everything uses, such as `db.py`, `tenancy.py`, `storage.py`, `audit.py` and `money.py` |
 
-`tests/rules/test_import_boundaries.py` lists every name by layer and fails on an import that goes up or makes a loop. A new module needs a line there. There are no exceptions: move the shared code down a layer, or have the feature register what the other code needs, as `StoredPdfKind` and `PayableKind` do. The rule covers Python imports only, not one feature reading another's tables in SQL.
+`tests/rules/test_import_boundaries.py` lists every name by layer and fails on an import that goes up or makes a loop. A new module needs a line there. There are no exceptions: move the shared code down a layer, or have the feature register what the other code needs, as `StoredPdfKind` and `PayableKind` do. That rule covers Python imports only.
+
+**Tables:** a feature may read another feature's tables, but only the owner writes to them. The owner is whichever one creates the table. To change another feature's data, call one of its functions and pass your connection, so that both changes are saved together: `payments/bill_queries.py`, `permits/sold_permits.py`, `codification/adoption.py`, `record_queries.py`, `integration_queries.py` (settings of outside services) and `auth/session_queries.py` are examples. `tests/rules/test_table_owners.py` checks it; `table_writes.txt` lists the few writes that still break the rule.
 
 ### Inside a feature
 

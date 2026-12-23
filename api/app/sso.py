@@ -24,15 +24,19 @@ from pydantic import BaseModel, Field
 from . import http_client
 from .audit import record_audit
 from .auth.platform_support import is_reserved_platform_username
-from .auth.config import COOKIE_SECURE, SESSION_COOKIE, SESSION_TTL, session_token_hash, require_not_demo_mode
+from .auth.config import COOKIE_SECURE, SESSION_COOKIE, SESSION_TTL, require_not_demo_mode
 from .auth.sessions import REAUTH_TTL_SECONDS, require_admin, require_admin_recent_reauth, require_authenticated
 from .auth.passwords import hash_password
+from .auth.session_queries import save_oidc_state, start_session, take_oidc_state
+from .integration_queries import delete_provider, save_provider
+from .user_queries import end_sessions
 from .crypto import decrypt_secret, encrypt_secret
 from .db import pool
 from .mail import get_app_base_url
 from .sso_models import SsoProvidersOut
 from .rows import Conn, Row, returned_row
 from psycopg.errors import UniqueViolation
+from psycopg.types.json import Jsonb
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["sso"])
@@ -159,24 +163,18 @@ def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depen
         secret = body.client_secret.strip() or existing["client_secret"]
         if body.enabled and not secret:
             raise HTTPException(status_code=400, detail="Client Secret is required when enabling Microsoft 365 SSO")
-        cfg_json = json.dumps({
-            "client_id": cid,
-            "allowed_domains": body.allowed_domains.strip().lower(),
-            "auto_provision": body.auto_provision,
-            "default_role": body.default_role,
+        save_provider(conn, _PROVIDER_KEY, {
+            "enabled": body.enabled,
+            "api_key": encrypt_secret(secret),
+            "project_id": tid,
+            "config": Jsonb({
+                "client_id": cid,
+                "allowed_domains": body.allowed_domains.strip().lower(),
+                "auto_provision": body.auto_provision,
+                "default_role": body.default_role,
+            }),
+            "updated_by": admin["username"],
         })
-        conn.execute(
-            "INSERT INTO core_integrations (provider, enabled, api_key, project_id, config, updated_by, updated_at) "
-            "VALUES (%s, %s, %s, %s, %s::jsonb, %s, now()) "
-            "ON CONFLICT (provider) DO UPDATE SET "
-            "enabled = EXCLUDED.enabled, "
-            "api_key = EXCLUDED.api_key, "
-            "project_id = EXCLUDED.project_id, "
-            "config = EXCLUDED.config, "
-            "updated_by = EXCLUDED.updated_by, "
-            "updated_at = now()",
-            (_PROVIDER_KEY, body.enabled, encrypt_secret(secret), tid, cfg_json, admin["username"]),
-        )
     record_audit(admin["username"], "integrations.o365_update", "integration", _PROVIDER_KEY, f"Updated M365 SSO (enabled={body.enabled})")
     return get_o365_config(request, admin)
 
@@ -185,7 +183,7 @@ def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depen
 def delete_o365_config(admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Removing Microsoft 365 SSO configuration")
     with pool.connection() as conn:
-        conn.execute("DELETE FROM core_integrations WHERE provider = %s", (_PROVIDER_KEY,))
+        delete_provider(conn, _PROVIDER_KEY)
     record_audit(admin["username"], "integrations.o365_delete", "integration", _PROVIDER_KEY, "Removed Microsoft 365 SSO configuration")
     return {"deleted": True}
 
@@ -365,11 +363,7 @@ def o365_login_start(request: Request, next: str = Query("/app", max_length=512)
     safe_next = _sanitize_next_url(next)
 
     with pool.connection() as conn:
-        conn.execute("DELETE FROM oidc_states WHERE created_at < now() - (%s || ' seconds')::interval", (str(_STATE_TTL_SEC),))
-        conn.execute(
-            "INSERT INTO oidc_states (state, nonce, verifier, next_url) VALUES (%s, %s, %s, %s)",
-            (state, nonce, verifier, safe_next),
-        )
+        save_oidc_state(conn, state, nonce, verifier, safe_next, _STATE_TTL_SEC)
 
     oidc_params = {
         "client_id": cfg["client_id"],
@@ -423,12 +417,7 @@ def _consume_o365_state(request: Request, code: str, state: str) -> dict:
         raise HTTPException(status_code=400, detail="Invalid or missing OIDC state")
 
     with pool.connection() as conn:
-        row = conn.execute(
-            "DELETE FROM oidc_states WHERE state = %s "
-            "AND created_at >= now() - (%s || ' seconds')::interval "
-            "RETURNING nonce, verifier, next_url",
-            (state, str(_STATE_TTL_SEC)),
-        ).fetchone()
+        row = take_oidc_state(conn, state, _STATE_TTL_SEC)
     if not row:
         raise HTTPException(status_code=400, detail="Expired OIDC state")
     return {"nonce": row["nonce"], "verifier": row["verifier"], "next": row["next_url"]}
@@ -543,7 +532,7 @@ def _link_o365_user_by_email(conn: Conn, who: _O365Identity) -> Row | None:
             (hash_password(secrets.token_urlsafe(32)), row["id"]),
         ).fetchone()
         if replaced:
-            conn.execute("DELETE FROM sessions WHERE user_id = %s", (row["id"],))
+            end_sessions(conn, row["id"])
     return row
 
 
@@ -615,20 +604,8 @@ def _is_fresh_o365_auth(claims: dict) -> bool:
 
 
 def _start_o365_session(conn: Conn, user_id: int, claims: dict) -> str:
-    session_token = secrets.token_urlsafe(32)
-    if _is_fresh_o365_auth(claims):
-        conn.execute(
-            "INSERT INTO sessions (token_hash, user_id, expires_at, reauthenticated_at) "
-            "VALUES (%s, %s, now() + %s, now())",
-            (session_token_hash(session_token), user_id, SESSION_TTL),
-        )
-    else:
-        conn.execute(
-            "INSERT INTO sessions (token_hash, user_id, expires_at, reauthenticated_at) "
-            "VALUES (%s, %s, now() + %s, now() - (%s || ' seconds')::interval)",
-            (session_token_hash(session_token), user_id, SESSION_TTL, str(REAUTH_TTL_SECONDS + 60)),
-        )
-    return session_token
+    """A session that counts as just signed in only if Microsoft asked for the password just now."""
+    return start_session(conn, user_id, signed_in_ago=0 if _is_fresh_o365_auth(claims) else REAUTH_TTL_SECONDS + 60)
 
 
 @router.get("/api/auth/o365/callback")

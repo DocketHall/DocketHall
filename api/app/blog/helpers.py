@@ -32,7 +32,7 @@ from ..blog_utils import (
 )
 from ..public_names import public_author_name
 from ..slugs import slugify
-from ..rows import Conn
+from ..rows import Conn, returned_row
 
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -137,6 +137,14 @@ def unique_slug(conn: Conn, table: str, raw: str, fallback: str, exclude_id: int
         suffix = f"-{n}"
         candidate = f"{base[: max(1, 64 - len(suffix))].rstrip('-')}{suffix}"
         n += 1
+
+
+def first_category_id(conn: Conn) -> int:
+    """The category for a post whose author did not choose one. Makes "City News" when there are none."""
+    row = conn.execute("SELECT id FROM blog_categories ORDER BY id ASC LIMIT 1").fetchone()
+    return (row or returned_row(conn.execute(
+        "INSERT INTO blog_categories (name, slug) VALUES ('City News', 'city-news') RETURNING id"
+    )))["id"]
 
 
 def parse_publish_at(raw: str | None) -> datetime | None:
