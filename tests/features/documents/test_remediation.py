@@ -33,7 +33,7 @@ from unittest.mock import MagicMock, patch
 import pymupdf
 import pytest
 from app.pdf_accessibility import companions as pdf_companions, remediate as pdf_remediate
-from app.codification_parser import ocr_and_clean
+from app.pdf import ocr
 from app.db import pool
 from fastapi import HTTPException
 from PIL import Image, ImageDraw, ImageFont
@@ -578,5 +578,5 @@ class RemediationTests(unittest.TestCase):
             patch.dict(sys.modules, {"pypdf": fake_pypdf}),
             self.assertRaises(ValueError) as ctx,
         ):
-            ocr_and_clean.extract_pdf_document(b"%PDF-1.4", enable_ocr=False)
+            ocr.extract_pdf_document(b"%PDF-1.4", enable_ocr=False)
         self.assertIn("1000", str(ctx.exception))

@@ -27,7 +27,7 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "api/app/**/__init__.py" = ["F401"]
 "api/app/sign_in/routes.py" = ["S105"]
-"api/app/codification_parser/ocr_and_clean.py" = ["S603", "S607"]
+"api/app/pdf/ocr.py" = ["S603", "S607"]
 "scripts/**" = ["S603", "S607", "DTZ005", "DTZ011"]
 # Nested ifs here follow the shape of the syntax tree being walked.
 "scripts/security_guard.py" = ["SIM102"]

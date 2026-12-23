@@ -28,7 +28,8 @@ from unittest.mock import MagicMock, patch
 import pymupdf
 import pytest
 from app.pdf_accessibility import remediate as pdf_remediate
-from app.codification_parser import clean_pdf_pages, extract_pdf_document, ocr_and_clean, parse_code_pdf
+from app.codification_parser import clean_pdf_pages, extract_pdf_document, parse_code_pdf
+from app.pdf import ocr
 from app.tenancy import tenant_context
 from PIL import Image, ImageDraw, ImageFont
 
@@ -67,7 +68,7 @@ def test_every_scanned_page_is_read():
 
 
 def test_ocr_workers_run_as_the_requesting_tenant(monkeypatch):
-    monkeypatch.setattr(ocr_and_clean, "_tesseract_available", lambda: True)
+    monkeypatch.setattr(ocr, "_tesseract_available", lambda: True)
     seen = []
 
     def fake_ocr(_path, timeout=45):
@@ -76,17 +77,17 @@ def test_ocr_workers_run_as_the_requesting_tenant(monkeypatch):
         seen.append(get_current_tenant_slug())
         return "Readable text"
 
-    monkeypatch.setattr(ocr_and_clean, "_ocr_single_image", fake_ocr)
+    monkeypatch.setattr(ocr, "_ocr_single_image", fake_ocr)
     with tenant_context("oakridge", "tenant_oakridge"):
         extract_pdf_document(scanned_pdf("One", "Two"))
     assert seen == ["oakridge", "oakridge"]
 
 
 def test_unread_pages_are_named(monkeypatch):
-    monkeypatch.setattr(ocr_and_clean, "_tesseract_available", lambda: True)
+    monkeypatch.setattr(ocr, "_tesseract_available", lambda: True)
     pdf = scanned_pdf("One", "Two", "Three", "Four")
-    monkeypatch.setattr(ocr_and_clean, "MAX_OCR_PAGES", 2)
-    monkeypatch.setattr(ocr_and_clean, "_ocr_single_image", lambda path, timeout=45: "" if "page_1" in path else "Words")
+    monkeypatch.setattr(ocr, "MAX_OCR_PAGES", 2)
+    monkeypatch.setattr(ocr, "_ocr_single_image", lambda path, timeout=45: "" if "page_1" in path else "Words")
     out = extract_pdf_document(pdf)
     assert out["ocr_pages"] == [1]
     assert out["unread_pages"] == [2, 3, 4]
@@ -97,10 +98,10 @@ def test_unread_pages_are_named(monkeypatch):
 
 
 def test_busy_ocr_service_is_reported_and_slot_is_returned(monkeypatch):
-    monkeypatch.setattr(ocr_and_clean, "_tesseract_available", lambda: True)
+    monkeypatch.setattr(ocr, "_tesseract_available", lambda: True)
     pdf = scanned_pdf("One", "Two")
-    monkeypatch.setattr(ocr_and_clean, "OCR_SLOT_WAIT_SECONDS", 0.0)
-    monkeypatch.setattr(ocr_and_clean, "_ocr_single_image", lambda path, timeout=45: "Words")
+    monkeypatch.setattr(ocr, "OCR_SLOT_WAIT_SECONDS", 0.0)
+    monkeypatch.setattr(ocr, "_ocr_single_image", lambda path, timeout=45: "Words")
     assert pdf_remediate._TENANT_OCR_LIMITER.acquire("default")
     try:
         out = extract_pdf_document(pdf)
@@ -178,20 +179,20 @@ def test_cleaning_keeps_markdown_tables():
 class ScannedPdfsTests(unittest.TestCase):
     def test_compute_ocr_scale_bounds_oversized_and_rejects_degenerate_pages(self):
         # Standard US Letter (612 x 792 pt) -> 200 DPI scale (~2.7778)
-        s_letter = ocr_and_clean._compute_ocr_scale(612.0, 792.0)
+        s_letter = ocr._compute_ocr_scale(612.0, 792.0)
         self.assertIsNotNone(s_letter)
         self.assertAlmostEqual(s_letter, 200.0 / 72.0, places=4)
 
         # Oversized page (e.g., 20,000 x 20,000 pt) -> bounded by 3500 px side & 12M px area
-        s_huge = ocr_and_clean._compute_ocr_scale(20_000.0, 20_000.0)
+        s_huge = ocr._compute_ocr_scale(20_000.0, 20_000.0)
         self.assertIsNotNone(s_huge)
-        self.assertLessEqual(20_000.0 * s_huge, ocr_and_clean._MAX_OCR_PIXEL_SIDE + 1e-6)
-        self.assertLessEqual((20_000.0 * s_huge) ** 2, ocr_and_clean._MAX_OCR_PIXEL_AREA + 1.0)
+        self.assertLessEqual(20_000.0 * s_huge, ocr._MAX_OCR_PIXEL_SIDE + 1e-6)
+        self.assertLessEqual((20_000.0 * s_huge) ** 2, ocr._MAX_OCR_PIXEL_AREA + 1.0)
 
         # Degenerate dimensions
-        self.assertIsNone(ocr_and_clean._compute_ocr_scale(0.0, 792.0))
-        self.assertIsNone(ocr_and_clean._compute_ocr_scale(-100.0, 792.0))
-        self.assertIsNone(ocr_and_clean._compute_ocr_scale(float("nan"), 792.0))
+        self.assertIsNone(ocr._compute_ocr_scale(0.0, 792.0))
+        self.assertIsNone(ocr._compute_ocr_scale(-100.0, 792.0))
+        self.assertIsNone(ocr._compute_ocr_scale(float("nan"), 792.0))
 
     def test_ocr_single_image_uses_minimal_allowlisted_env(self):
         captured_env = {}
@@ -202,9 +203,9 @@ class ScannedPdfsTests(unittest.TestCase):
 
         with (
             patch.dict(os.environ, {"DATABASE_URL": "postgres://secret", "SESSION_SECRET": "topsecret", "LANG": "C.UTF-8"}, clear=False),
-            patch.object(ocr_and_clean.subprocess, "run", side_effect=_fake_run),
+            patch.object(ocr.subprocess, "run", side_effect=_fake_run),
         ):
-            out = ocr_and_clean._ocr_single_image("/tmp/fake.png")
+            out = ocr._ocr_single_image("/tmp/fake.png")
 
         self.assertEqual(out, "extracted")
         self.assertEqual(captured_env.get("OMP_THREAD_LIMIT"), "1")
@@ -246,12 +247,12 @@ class ScannedPdfsTests(unittest.TestCase):
 
         with (
             patch.dict(sys.modules, {"pymupdf": fake_fitz}),
-            patch.object(ocr_and_clean, "_tesseract_available", return_value=True),
-            patch.object(ocr_and_clean, "_ocr_single_image", side_effect=_fake_ocr) as ocr_mock,
-            patch.object(ocr_and_clean, "MAX_OCR_SECONDS", 10.0),
-            patch.object(ocr_and_clean.time, "monotonic", side_effect=lambda: clock[0]),
+            patch.object(ocr, "_tesseract_available", return_value=True),
+            patch.object(ocr, "_ocr_single_image", side_effect=_fake_ocr) as ocr_mock,
+            patch.object(ocr, "MAX_OCR_SECONDS", 10.0),
+            patch.object(ocr.time, "monotonic", side_effect=lambda: clock[0]),
         ):
-            res = ocr_and_clean.extract_pdf_document(b"%PDF-1.4", enable_ocr=True)
+            res = ocr.extract_pdf_document(b"%PDF-1.4", enable_ocr=True)
 
         self.assertGreaterEqual(ocr_mock.call_count, 1)
         self.assertLess(ocr_mock.call_count, 3)

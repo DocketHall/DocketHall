@@ -81,13 +81,13 @@ _ENGLISH_WORD_RE = re.compile(r"\b[A-Za-z]{3,25}\b")
 
 
 
+from ..pdf.ocr import extract_pdf_document
 from .ocr_and_clean import (
     chapter_prefix_for_section,
     smart_title,
     clean_pdf_pages,
     count_subsections,
     extract_ordinance_metadata,
-    extract_pdf_document,
     infer_section_info_from_filename,
 )
 
