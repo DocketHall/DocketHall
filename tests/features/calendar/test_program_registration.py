@@ -236,6 +236,16 @@ def test_someone_leaving_the_waitlist_moves_nobody_up(admin_client, anon_client)
     assert status(third) == "waitlisted"
 
 
+def test_nobody_moves_up_in_a_cancelled_program(admin_client, anon_client, mail):
+    pid = program(admin_client)
+    first, second = (ok(join(anon_client, pid, name, f"{name}@example.com".lower()), 201) for name in ("Ann", "Bo"))
+    ok(admin_client.patch(f"{URL}/{pid}", json={"status": "cancelled"}))
+    before = len(mail())
+    changed = ok(admin_client.patch(f"{URL}/registrations/{first['id']}", json={"status": "cancelled"}))
+    assert "promoted_registration_number" not in changed
+    assert (status(first), status(second), len(mail())) == ("cancelled", "waitlisted", before)
+
+
 def test_staff_cannot_confirm_more_than_there_are_places(admin_client, anon_client):
     pid = program(admin_client)
     first, second = (ok(join(anon_client, pid, name), 201) for name in ("Ann", "Bo"))
