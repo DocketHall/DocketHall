@@ -16,9 +16,9 @@
 """City Permitting module: public catalog, applications, documents, review, and Permit PDFs."""
 """Permits database schema, constants, and seed bootstrap."""
 from datetime import timedelta
-import os
 from typing import Any
 
+from ..env import settings as env_settings
 from ..civic_time import city_today
 from ..db import pool
 from ..locks import AdvisoryLock
@@ -400,8 +400,8 @@ _DEFAULT_PORTAL_SETTINGS = {
         "2. Design Plans: Provide before and after design plans when appropriate.\n"
         "3. Land surveys or photos may be needed for some permit types."
     ),
-    "fee_schedule_url": os.environ.get("DEFAULT_FEE_SCHEDULE_URL", ""),
-    "fee_schedule_label": os.environ.get("DEFAULT_FEE_SCHEDULE_LABEL", ""),
+    "fee_schedule_url": env_settings.default_fee_schedule_url,
+    "fee_schedule_label": env_settings.default_fee_schedule_label,
     "payment_instructions": (
         "Payment may be made online via the City website payment portal or at City Hall once "
         "your application is reviewed and fees are assessed."

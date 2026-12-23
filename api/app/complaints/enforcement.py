@@ -17,7 +17,7 @@
 data protection (MN Stat. 13.44), public complaint log book, investigation reports,
 Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 """
-import contextlib
+import logging
 import hashlib
 import hmac
 import io
@@ -61,6 +61,8 @@ from .helpers import (
 from .schema import MAX_COMPLAINT_DOC_BYTES, VALID_DOC_CATEGORIES, _SAFE_FILENAME_RE, _load_complaint_settings
 from ..registry import is_public_card_enabled
 from .. import mail, storage
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -580,7 +582,9 @@ def delete_complaint(complaint_id: int, user: dict = Depends(require_permission(
     mc = _storage()
     bkt = _bucket()
     for k in keys:
-        with contextlib.suppress(Exception):
+        try:
             mc.remove_object(bkt, k)
+        except Exception:
+            logger.warning("Could not delete a stored complaint file", exc_info=True)
     record_audit(user["username"], "complaint.deleted", "complaints", row[1], f"Deleted complaint {row[1]}")
     return {"deleted": True, "id": complaint_id}

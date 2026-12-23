@@ -20,6 +20,7 @@ Callers check the archive budget (``_validate_zip_archive_budget``) before openi
 """
 from __future__ import annotations
 
+import logging
 import html
 import posixpath
 import zipfile
@@ -28,6 +29,8 @@ from collections.abc import Callable
 from defusedxml import ElementTree as ET
 
 from ..pdf_ua import is_placeholder_alt
+
+logger = logging.getLogger(__name__)
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
@@ -142,7 +145,7 @@ class _Package:
             try:
                 b64 = self._to_png_b64(self.zf.read(target))
             except Exception:  # EMF/WMF and other formats Pillow cannot draw
-                pass
+                logger.debug("Skipped a picture that cannot be drawn", exc_info=True)
             else:
                 self.budget.image_chars -= len(b64)
                 self.images_shown += 1

@@ -15,15 +15,15 @@
 
 """Municipal Codification module: recursive City Code tree, revisions, OCR/PDF/URL/ZIP bulk import, & reader."""
 """Codification database schema, constants, and seed bootstrap."""
-import os
 import re
 
+from ..env import settings as env_settings
 from ..db import pool
 from ..locks import AdvisoryLock
 
-MAX_CODE_PDF_BYTES = int(os.environ.get("MAX_CODE_PDF_BYTES", str(50 * 1024 * 1024)))
-MAX_ZIP_FILES = int(os.environ.get("MAX_CODIFICATION_ZIP_FILES", "250"))
-MAX_ZIP_UNCOMPRESSED_BYTES = int(os.environ.get("MAX_CODIFICATION_ZIP_BYTES", str(250 * 1024 * 1024)))
+MAX_CODE_PDF_BYTES = env_settings.max_code_pdf_bytes
+MAX_ZIP_FILES = env_settings.max_codification_zip_files
+MAX_ZIP_UNCOMPRESSED_BYTES = env_settings.max_codification_zip_bytes
 MAX_HTML_BYTES = 5 * 1024 * 1024
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _ALLOWED_NODE_TYPES = {"article", "division", "series", "section"}
@@ -178,7 +178,7 @@ def bootstrap() -> None:
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.CODIFICATION_SCHEMA,))
         conn.execute(SCHEMA)
-        if os.environ.get("SEED_SAMPLE_CODE", "").strip().lower() != "true":
+        if not env_settings.seed_sample_code:
             return
         if conn.execute("SELECT COUNT(*) FROM code_chapters").fetchone()[0] > 0:
             return

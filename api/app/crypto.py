@@ -17,10 +17,10 @@
 import base64
 import hashlib
 import logging
-import os
 
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 
+from .env import settings as env_settings
 from .db import _read_secret
 
 logger = logging.getLogger(__name__)
@@ -34,7 +34,7 @@ def _normalize_fernet_key(raw_key: str) -> bytes:
     try:
         Fernet(cleaned.encode("ascii"))
         return cleaned.encode("ascii")
-    except Exception:
+    except ValueError:
         digest = hashlib.sha256(cleaned.encode("utf-8")).digest()
         return base64.urlsafe_b64encode(digest)
 
@@ -52,15 +52,15 @@ def _get_multi_fernet() -> MultiFernet:
         return MultiFernet([Fernet(base64.urlsafe_b64encode(derived))])
 
     is_prod = (
-        os.environ.get("ENVIRONMENT", "").strip().lower() in ("production", "prod")
-        or os.environ.get("MANAGED_HOSTING", "").strip().lower() in ("1", "true", "yes")
+        env_settings.environment.strip().lower() in ("production", "prod")
+        or env_settings.managed_hosting
     )
     allow_dev_key = (
-        os.environ.get("ALLOW_DEV_ENCRYPTION_KEY", "").strip().lower() in ("1", "true", "yes")
-        or os.environ.get("DEMO_MODE", "").strip().lower() in ("1", "true", "yes")
-        or os.environ.get("CIVICDESK_TEST_PG", "").strip() == "1"
+        env_settings.allow_dev_encryption_key
+        or env_settings.demo_mode
+        or env_settings.civicdesk_test_pg.strip() == "1"
         # A plain-HTTP or unset address means a development machine.
-        or not os.environ.get("APP_BASE_URL", "").strip().lower().startswith("https://")
+        or not env_settings.app_base_url.strip().lower().startswith("https://")
     )
     if is_prod or not allow_dev_key:
         raise RuntimeError("SECRETS_ENCRYPTION_KEY or SECRETS_ENCRYPTION_KEY_FILE must be configured in production")

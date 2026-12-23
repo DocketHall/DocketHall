@@ -18,13 +18,13 @@
 from datetime import timedelta
 import json
 import logging
-import os
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
 
+from ..env import settings as env_settings
 from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..auth.config import is_demo_mode, require_not_demo_mode
@@ -41,7 +41,7 @@ from .models import (
     FeeEntryPatch,
 )
 
-MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
+MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from .fees import QUOTED_FEE_DESCRIPTION, _compute_valuation_fee, _ensure_quoted_fee_entry, _sync_permit_fee_totals

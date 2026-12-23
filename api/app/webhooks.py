@@ -19,7 +19,6 @@ import hashlib
 import hmac
 import json
 import logging
-import os
 import secrets
 import time
 import urllib.error
@@ -36,10 +35,10 @@ from .crypto import decrypt_secret, encrypt_secret
 
 from .audit import record_audit
 from .auth.config import is_demo_mode, require_not_demo_mode
-from .env import is_managed_hosting
+from .env import is_managed_hosting, settings as env_settings
 from .auth.sessions import require_admin, require_infra_admin, require_recent_reauth
 from .db import pool
-from . import external_search, outbox
+from . import external_search, http_client, outbox
 from .tenancy import get_current_tenant_slug
 
 logger = logging.getLogger(__name__)
@@ -114,7 +113,7 @@ def _minimize_delivery_payload(envelope: dict) -> dict:
 
 
 def _is_allowed_webhook_scheme(url: str) -> bool:
-    allow_http = os.environ.get("ALLOW_INSECURE_HTTP_WEBHOOKS", "").strip().lower() in ("1", "true", "yes")
+    allow_http = env_settings.allow_insecure_http_webhooks
     scheme = (urlparse(url).scheme or "").lower()
     return scheme == "https" or (allow_http and scheme == "http")
 
@@ -136,7 +135,7 @@ def _validate_webhook_events(raw_events: list[str] | None, *, default_wildcard: 
 def _validate_target_url(raw: str) -> str:
     url = (raw or "").strip()
     parsed = urlparse(url)
-    allow_http = os.environ.get("ALLOW_INSECURE_HTTP_WEBHOOKS", "").strip().lower() in ("1", "true", "yes")
+    allow_http = env_settings.allow_insecure_http_webhooks
     allowed_schemes = ("http", "https") if allow_http else ("https",)
     if parsed.scheme not in allowed_schemes or not parsed.netloc:
         detail = "Webhook URL must start with http:// or https://" if allow_http else "Webhook URL must use https://"
@@ -221,7 +220,7 @@ def _send_single_delivery(
     else:
         req = urllib.request.Request(target_url, data=raw_body, headers=headers, method="POST")
         try:
-            with external_search.ssrf_safe_urlopen(req, timeout=5, max_redirects=0) as resp:
+            with http_client.public_urlopen(http_client.WEBHOOK, req) as resp:
                 status_code = int(getattr(resp, "status", 200) or 200)
                 resp_text = resp.read(_MAX_DELIVERY_RESP_CHARS).decode("utf-8", errors="replace")
                 success = 200 <= status_code < 300
@@ -230,6 +229,7 @@ def _send_single_delivery(
             try:
                 resp_text = exc.read(_MAX_DELIVERY_RESP_CHARS).decode("utf-8", errors="replace")
             except Exception:
+                logger.debug("Could not read the answer of a failed delivery", exc_info=True)
                 resp_text = ""
             err_msg = f"HTTP {exc.code}"
         except Exception:

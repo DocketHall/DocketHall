@@ -17,6 +17,7 @@
 data protection (MN Stat. 13.44), public complaint log book, investigation reports,
 Notice of Violation (<=60-day deadline), Council referral, and final resolution.
 """
+import logging
 import hashlib
 import secrets
 
@@ -36,6 +37,8 @@ from .schema import (
     VALID_CHANNELS,
 )
 from .. import webhooks
+
+logger = logging.getLogger(__name__)
 
 def _iso(v) -> str:
     return v.isoformat() if v else ""
@@ -351,6 +354,7 @@ def _batch_fetch_linked_code_sections(conn, section_ids: list[int]) -> dict[int,
             for r in rows
         }
     except Exception:
+        logger.warning("Could not load code section names", exc_info=True)
         return {}
 
 
@@ -386,6 +390,7 @@ def _fetch_linked_code_section(conn, code_section_id: int | None) -> dict | None
                 (code_section_id,),
             ).fetchone()
     except Exception:
+        logger.warning("Could not load a code section", exc_info=True)
         return None
     if not row:
         return None

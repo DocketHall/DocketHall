@@ -19,7 +19,6 @@ from datetime import date, datetime
 import io
 import json
 import logging
-import os
 import re
 from typing import Any, Literal
 
@@ -28,6 +27,7 @@ from fastapi.responses import Response
 from psycopg import sql
 from pydantic import BaseModel, Field
 
+from ..env import settings as env_settings
 from ..money import parse_estimate_dollars
 from ..dates import parse_optional_date
 from ..audit import record_audit
@@ -38,7 +38,7 @@ from ..csv_utils import safe_csv_writer
 from ..db import pool
 from ..registry import is_module_enabled
 
-MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
+MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from .fees import _with_quoted_fee, compute_permit_ledger_cents
@@ -175,6 +175,7 @@ def _load_ledger_config(conn) -> dict:
         row = conn.execute("SELECT ledger_config FROM permit_portal_settings WHERE id = 1").fetchone()
         return _normalize_ledger_config(row[0] if row else None)
     except Exception:
+        logger.warning("Could not read the ledger settings; using the defaults", exc_info=True)
         return dict(DEFAULT_LEDGER_CONFIG)
 
 

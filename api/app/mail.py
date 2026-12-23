@@ -15,11 +15,11 @@
 
 """Queueing email: recipients, links and the send helpers features call."""
 import logging
-import os
 from datetime import timedelta
 from fastapi import Request
 from urllib.parse import urlparse
 
+from .env import settings as env_settings
 from . import mail_server, outbox, tenancy
 from .db import pool
 
@@ -82,7 +82,7 @@ def _resolve_event_recipients(conn, event_key: str) -> list[str]:
 
 def _is_allowed_host(netloc: str) -> bool:
     """Validate host header against ALLOWED_HOSTS env var (fail-closed when unset)."""
-    raw = os.environ.get("ALLOWED_HOSTS", "").strip()
+    raw = env_settings.allowed_hosts.strip()
     if not raw:
         return False
     clean_netloc = (netloc or "").strip()
@@ -109,7 +109,7 @@ def get_app_base_url(request: Request | None = None, *, require_configured: bool
             return tenant_url
         if (tenancy.get_current_tenant_slug() or "default").lower() != "default":
             return ""
-    env_url = os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
+    env_url = env_settings.app_base_url.strip().rstrip("/")
     if env_url:
         return env_url
     if require_configured:
@@ -121,7 +121,7 @@ def get_app_base_url(request: Request | None = None, *, require_configured: bool
                 return ""
             host = raw_host.split(":", 1)[0].strip().lower()
             allowed_local = ("localhost", "127.0.0.1")
-            if os.environ.get("CIVICDESK_TEST_PG", "").strip() == "1":
+            if env_settings.civicdesk_test_pg.strip() == "1":
                 allowed_local = ("localhost", "127.0.0.1", "testserver")
             if host in allowed_local:
                 return f"http://{raw_host}"

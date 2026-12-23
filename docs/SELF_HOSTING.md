@@ -126,6 +126,108 @@ Stop and remove the stack **and** delete all volumes, secrets, and configs:
 
 Secrets are created once and are never overwritten by subsequent `./scripts/deploy.sh` runs.
 
+### Application settings
+
+Every variable the API reads. `docker-stack.yml` passes the common ones to the container; add any other
+to the `api` service's `environment`. The API checks them when it starts and refuses to run with a
+number that is not a number, or a true-or-false setting that holds another word. A secret can be given
+as a file instead, by naming it in the same variable with `_FILE` added.
+
+<!-- settings:start -->
+| Variable | Default | Description |
+| --- | --- | --- |
+| `APP_BASE_URL` | *(empty)* | Public address, used in email links, PDF links and request checks |
+| `ALLOWED_HOSTS` | *(empty)* | Comma-separated host names accepted when `APP_BASE_URL` is unset |
+| `COOKIE_SECURE` | *(empty)* | Send cookies over HTTPS only. Unset follows `APP_BASE_URL` |
+| `TRUSTED_PROXIES` | *(empty)* | Proxies whose forwarded client address is believed |
+| `ENVIRONMENT` | *(empty)* | `production` turns on stricter checks |
+| `MANAGED_HOSTING` | *(empty)* | The host manages email, storage and API keys |
+| `DEMO_MODE` | *(empty)* | Public demo: changes to infrastructure and outgoing messages are blocked |
+| `MULTI_TENANT` | `false` | Serve several cities from one stack |
+| `TENANT_BASE_DOMAIN` | *(empty)* | Domain whose subdomains name a city |
+| `ALLOW_TENANT_HEADER` | `false` | Accept the `X-Tenant-Slug` header. For testing only |
+| `CITY_TIMEZONE` | *(empty)* | Time zone for a city that has not chosen one |
+| `ENABLED_MODULES` | *(unset)* | Comma-separated modules a new city starts with. Unset means all |
+| `SEED_SAMPLE_CODE` | `false` | Load a sample municipal code into an empty library |
+| `DEFAULT_FEE_SCHEDULE_URL` | *(empty)* | Fee schedule link a new permit portal starts with |
+| `DEFAULT_FEE_SCHEDULE_LABEL` | *(empty)* | Text of that link |
+| `SESSION_SECRET` | *(empty)* | Signs sessions and links. Or `SESSION_SECRET_FILE` |
+| `SESSION_TTL_HOURS` | `8` | Hours a session lasts without use |
+| `SESSION_MAX_HOURS` | `24` | Hours after which a session ends however often it is used |
+| `SECRETS_ENCRYPTION_KEY` | *(empty)* | Encrypts saved passwords and API keys. Or `SECRETS_ENCRYPTION_KEY_FILE` |
+| `ALLOW_DEV_ENCRYPTION_KEY` | *(empty)* | Allow the built-in encryption key. For development only |
+| `ADMIN_INITIAL_PASSWORD` | *(empty)* | First password of the `admin` account. Or `ADMIN_INITIAL_PASSWORD_FILE` |
+| `ALLOW_DEFAULT_ADMIN_PASSWORD` | *(empty)* | Allow the built-in first password. For development only |
+| `PLATFORM_ADMIN_TOKEN` | *(empty)* | Token for the platform administration API. Or `PLATFORM_ADMIN_TOKEN_FILE` |
+| `PLATFORM_SUPPORT_USERNAME` | *(empty)* | Name of the platform-support account. Or `PLATFORM_SUPPORT_USERNAME_FILE` |
+| `PLATFORM_SUPPORT_PASSWORD` | *(empty)* | Password of the platform-support account. Or `PLATFORM_SUPPORT_PASSWORD_FILE` |
+| `PLATFORM_SUPPORT_TOTP_SECRET` | *(empty)* | Base32 authenticator key for platform support. Or `PLATFORM_SUPPORT_TOTP_SECRET_FILE` |
+| `POSTGRES_HOST` | `db` | Database server |
+| `POSTGRES_PORT` | `5432` | Database port |
+| `POSTGRES_DB` | `civicdesk` | Database name |
+| `POSTGRES_USER` | `civicdesk` | Database administrator login |
+| `POSTGRES_PASSWORD` | *(empty)* | Password of that login. Or `POSTGRES_PASSWORD_FILE` |
+| `POSTGRES_USE_APP_ROLE` | `true` | Work as the restricted `dockethall_app` login |
+| `DB_POOL_MIN_SIZE` | `1` | Fewest database connections kept open |
+| `DB_POOL_MAX_SIZE` | `10` | Most database connections open at once |
+| `DB_POOL_TIMEOUT` | `10` | Seconds to wait for a free connection |
+| `DB_STATEMENT_TIMEOUT_MS` | `30000` | Longest a database statement may run |
+| `STORAGE_BACKEND` | `s3` | `s3` or `local` |
+| `S3_ENDPOINT` | *(empty)* | Object storage server; `seaweedfs:8333` when empty |
+| `S3_BUCKET` | *(unset)* | Bucket for stored files; `records` when unset |
+| `S3_REGION` | `us-east-1` | Object storage region |
+| `S3_SECURE` | `false` | Use HTTPS to reach object storage |
+| `S3_USE_IAM_ROLE` | *(empty)* | Use the server's cloud role instead of keys |
+| `S3_ACCESS_KEY` | *(empty)* | Object storage access key. Or `S3_ACCESS_KEY_FILE` |
+| `S3_SECRET_KEY` | *(empty)* | Object storage secret key. Or `S3_SECRET_KEY_FILE` |
+| `LOCAL_RECORDS_DIR` | *(unset)* | Folder for stored files with `local` storage; `/data/records` when unset |
+| `BACKUP_SPOOL_DIR` | *(empty)* | Folder where backups are built |
+| `TMPDIR` | *(empty)* | Folder for uploads in progress |
+| `ALLOW_PRIVATE_S3_ENDPOINT` | *(empty)* | Allow an off-site backup server on a private address |
+| `SMTP_SENDER_EMAIL` | *(empty)* | Address email is sent from; with a password, sets up email at startup |
+| `SMTP_PASSWORD` | *(empty)* | Mail server password. Or `SMTP_PASSWORD_FILE` |
+| `SMTP_USERNAME` | *(empty)* | Mail server user, if not the sender address |
+| `SMTP_HOST` | `smtp.gmail.com` | Mail server |
+| `SMTP_PORT` | `587` | Mail server port |
+| `ALLOW_PRIVATE_SMTP_HOST` | *(empty)* | Allow a mail server on a private address |
+| `SMS_WEBHOOK_URL` | *(empty)* | Where text messages are posted |
+| `ALLOW_INSECURE_HTTP_WEBHOOKS` | *(empty)* | Allow webhooks over plain HTTP |
+| `PRINT_MAIL_WEBHOOK_SECRET` | *(empty)* | Verifies status reports from the print-and-mail service. Or `PRINT_MAIL_WEBHOOK_SECRET_FILE` |
+| `ERROR_ALERT_WEBHOOK_URL` | *(empty)* | Where server errors are reported |
+| `DAILY_DIGEST_ENABLED` | *(empty)* | Run daily and scheduled jobs. Unset means yes |
+| `OUTBOX_DISPATCH_ENABLED` | *(empty)* | Send waiting messages. Unset means yes |
+| `API_REPLICAS` | `1` | Number of API containers |
+| `RATE_LIMIT_ENABLED` | *(empty)* | Limit repeated requests. Unset means yes |
+| `SHARED_RATE_LIMIT` | *(empty)* | Keep limits in the database. Unset means yes with two or more replicas |
+| `LOG_FORMAT` | *(empty)* | `json` for one JSON object per line |
+| `MAX_REPO_FILE_BYTES` | `52428800` | Largest file in the document repository |
+| `MAX_PERMIT_DOC_BYTES` | `52428800` | Largest permit document |
+| `MAX_DOCS_PER_PERMIT` | `50` | Most documents on one permit |
+| `MAX_LINKS_PER_PERMIT` | `25` | Most links on one permit |
+| `MAX_INSPECTIONS_PER_PERMIT` | `25` | Most inspections on one permit |
+| `MAX_MESSAGES_PER_PERMIT` | `100` | Most messages on one permit |
+| `MAX_PERMIT_DRAFTS_PER_USER` | `20` | Most unfinished applications for one person |
+| `MAX_ACTIVE_PERMITS_PER_USER` | `50` | Most open permits for one person |
+| `MAX_CODE_PDF_BYTES` | `52428800` | Largest municipal code PDF |
+| `MAX_CODIFICATION_ZIP_FILES` | `250` | Most files in a code import archive |
+| `MAX_CODIFICATION_ZIP_BYTES` | `262144000` | Largest unpacked size of that archive |
+| `CODIFICATION_ALLOWED_PDF_HOSTS` | *(empty)* | Extra hosts code PDFs may be fetched from |
+| `MAX_OCR_PAGES` | `60` | Most pages read by text recognition |
+| `MAX_OCR_SECONDS` | `120` | Longest one text recognition may run |
+| `OCR_SLOT_WAIT_SECONDS` | `30` | Longest to wait for text recognition to be free |
+| `VERAPDF_BIN` | *(empty)* | Path to the veraPDF checker |
+| `GEMINI_API_KEY` | *(empty)* | Google Gemini key. Or `GEMINI_API_KEY_FILE` |
+| `GEMINI_MODEL` | *(empty)* | Gemini model, when none is saved in the app |
+| `META_API_KEY` | *(empty)* | Meta AI key. Or `META_API_KEY_FILE` |
+| `META_AI_API_KEY` | *(empty)* | Another name for `META_API_KEY`. Or `META_AI_API_KEY_FILE` |
+| `META_AI_API_URL` | *(empty)* | Address of the Meta AI service; its public API when empty |
+| `AI_DAILY_SPEND_LIMIT_USD` | *(empty)* | Most to spend on AI in a day, in US dollars |
+| `CIVICDESK_UPGRADE_DIR` | `/upgrade` | Folder shared with the host updater |
+| `CIVICDESK_GITHUB_REPO` | `DocketHall/DocketHall` | Repository checked for updates |
+| `CIVICDESK_COMMIT` | `unknown` | Commit the image was built from; set by the build |
+| `CIVICDESK_TEST_PG` | *(empty)* | Set to 1 by the test suite; relaxes several safety checks |
+<!-- settings:end -->
+
 ### Database login
 
 The API creates a restricted login, `dockethall_app`, each time it starts, gives it ownership of the

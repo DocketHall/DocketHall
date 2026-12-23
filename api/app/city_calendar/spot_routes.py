@@ -32,6 +32,7 @@ from psycopg.errors import DeadlockDetected, ExclusionViolation, UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
+from ..env import settings as env_settings
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
@@ -62,7 +63,7 @@ _PUBLIC = [
 
 
 def _bucket() -> str:
-    return os.environ.get("S3_BUCKET", "records")
+    return ("records" if env_settings.s3_bucket is None else env_settings.s3_bucket)
 
 
 # ------------------------------------------------------------------ models

@@ -7,11 +7,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, UTC
 import json
 import logging
-import os
 import threading
 import time
 import urllib.request
-from . import external_search
+from .env import settings as env_settings
+from . import http_client
 
 _ALERT_LOCK = threading.Lock()
 _ALERT_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="obs-alert")
@@ -41,7 +41,7 @@ class JsonLogFormatter(logging.Formatter):
 
 def configure_structured_logging() -> None:
     """Enable JSON structured logging on the root logger when LOG_FORMAT=json."""
-    fmt = os.environ.get("LOG_FORMAT", "").strip().lower()
+    fmt = env_settings.log_format.strip().lower()
     if fmt != "json":
         return
     root = logging.getLogger()
@@ -55,11 +55,11 @@ def configure_structured_logging() -> None:
 
 def send_error_alert(exc_type: str, path: str = "", request_id: str = "") -> None:
     """Send a rate-limited webhook alert on unhandled 500 errors if ERROR_ALERT_WEBHOOK_URL is set."""
-    webhook_url = (os.environ.get("ERROR_ALERT_WEBHOOK_URL") or "").strip()
+    webhook_url = env_settings.error_alert_webhook_url.strip()
     is_prod = (
-        os.environ.get("ENVIRONMENT", "").strip().lower() == "production"
-        or os.environ.get("MANAGED_HOSTING", "").strip().lower() in ("1", "true", "yes")
-        or os.environ.get("COOKIE_SECURE", "").strip().lower() in ("1", "true", "yes")
+        env_settings.environment.strip().lower() == "production"
+        or env_settings.managed_hosting
+        or env_settings.cookie_secure is True
     )
     allowed_schemes = ("https://",) if is_prod else ("http://", "https://")
     if not webhook_url or not webhook_url.lower().startswith(allowed_schemes):
@@ -97,10 +97,10 @@ def send_error_alert(exc_type: str, path: str = "", request_id: str = "") -> Non
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            with external_search.ssrf_safe_urlopen(req, timeout=5, max_redirects=0):
+            with http_client.public_urlopen(http_client.ALERT, req):
                 pass
-        except Exception:
-            pass
+        except Exception as exc:
+            logging.getLogger(__name__).warning("Could not send the error alert (%s)", type(exc).__name__)
 
     _ALERT_EXECUTOR.submit(_post)
 

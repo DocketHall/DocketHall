@@ -61,7 +61,7 @@ def current_user(request: Request) -> dict | None:
         support_user, _ = _platform_support_creds()
         try:
             exp_iso = datetime.fromtimestamp(int(token.split(".")[2]), tz=UTC).isoformat()
-        except Exception:
+        except (IndexError, ValueError, OverflowError, OSError):
             exp_iso = None
         return {
             "id": 0,

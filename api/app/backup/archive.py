@@ -35,6 +35,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 from starlette.background import BackgroundTask
 
+from ..env import settings as env_settings
 from ..agendas import _bucket, _storage
 from ..auth.sessions import require_admin, require_infra_admin, require_recent_reauth
 from ..auth.config import require_not_demo_mode
@@ -59,8 +60,8 @@ def _spool_dir() -> str | None:
     /tmp is memory-backed in the container, so a large archive there counts against the
     API's memory limit. The records volume is real disk.
     """
-    configured = os.environ.get("BACKUP_SPOOL_DIR", "").strip()
-    records_dir = os.environ.get("LOCAL_RECORDS_DIR", "").strip()
+    configured = env_settings.backup_spool_dir.strip()
+    records_dir = (env_settings.local_records_dir or "").strip()
     candidates = [configured] if configured else []
     if records_dir and os.path.isdir(records_dir):
         # A sibling of the storage bucket directories, so it is never listed as a stored file.
@@ -742,6 +743,7 @@ def _write_stored_files(
             zf.writestr(arc_path, raw, compress_type=compress)
             file_checksums[arc_path] = hashlib.sha256(raw).hexdigest()
         except Exception as exc:
+            logger.warning("A stored file could not be added to the backup", exc_info=True)
             warnings.append(f"Missing storage object {key}: {exc}")
     return file_checksums, warnings
 
@@ -911,6 +913,7 @@ def _has_unsafe_imported_url(tname: str, row: dict) -> bool:  # noqa: C901, PLR0
         try:
             _validate_target_url(url)
         except Exception:
+            logger.debug("Address refused", exc_info=True)
             return True
         return False
 
@@ -923,6 +926,7 @@ def _has_unsafe_imported_url(tname: str, row: dict) -> bool:  # noqa: C901, PLR0
             try:
                 _resolve_s3_endpoint_target(s3_ep, require_https=False)
             except Exception:
+                logger.debug("Address refused", exc_info=True)
                 return True
         for key in ("api_url", "webhook_url", "endpoint", "url"):
             u = str(cfg.get(key) or "").strip()
@@ -930,6 +934,7 @@ def _has_unsafe_imported_url(tname: str, row: dict) -> bool:  # noqa: C901, PLR0
                 try:
                     external_search.validate_public_url(u)
                 except Exception:
+                    logger.debug("Address refused", exc_info=True)
                     return True
         ext_urls = cfg.get("external_search_urls")
         if isinstance(ext_urls, list):
@@ -939,6 +944,7 @@ def _has_unsafe_imported_url(tname: str, row: dict) -> bool:  # noqa: C901, PLR0
                     try:
                         external_search.validate_public_url(su)
                     except Exception:
+                        logger.debug("Address refused", exc_info=True)
                         return True
     return False
 

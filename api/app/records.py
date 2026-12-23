@@ -18,7 +18,6 @@ from datetime import date, timedelta
 import hashlib
 import io
 import logging
-import os
 import re
 import secrets
 import uuid
@@ -29,6 +28,7 @@ from fastapi.responses import RedirectResponse, Response
 from psycopg import sql
 from pydantic import BaseModel, Field, field_validator
 
+from .env import settings as env_settings
 from .agendas import _bucket, _storage, _remove_storage_objects
 from .audit import record_audit
 from .blog_utils import validate_email_field
@@ -57,7 +57,7 @@ from .pdf_companions import enforce_document_upload_policy, public_file_states, 
 from .sla import get_sla_target_days
 from . import mail, pdf_check, pdf_companions, tenancy
 
-MAX_REPO_FILE_BYTES = int(os.environ.get("MAX_REPO_FILE_BYTES", str(50 * 1024 * 1024)))
+MAX_REPO_FILE_BYTES = env_settings.max_repo_file_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 RECORD_STATUSES = ("active", "pending", "expired", "archived", "superseded")
 

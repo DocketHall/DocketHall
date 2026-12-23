@@ -16,6 +16,7 @@
 """SSRF-safe external municipal website search helpers for the AI Assistant."""
 from __future__ import annotations
 
+import logging
 import html
 import http.client
 import ipaddress
@@ -27,6 +28,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+logger = logging.getLogger(__name__)
 
 _MAX_SITES = 10
 _MAX_FETCH_BYTES = 262144  # 256 KB per page
@@ -372,7 +375,7 @@ def search_external_websites(query: str, configured_urls: list[str], site_filter
                     if u and not _is_skippable_asset_url(u) and u not in candidate_urls:
                         candidate_urls.append(u)
         except Exception:
-            pass
+            logger.debug("Site search API not usable", exc_info=True)
 
         # 1b. WordPress / standard HTML site search (/?s=...)
         if time.monotonic() < deadline:
@@ -398,7 +401,7 @@ def search_external_websites(query: str, configured_urls: list[str], site_filter
                         if len(candidate_urls) >= 5:
                             break
             except Exception:
-                pass
+                logger.debug("Could not read links from the site", exc_info=True)
 
         # 1c. Sitemap discovery (/wp-sitemap-posts-page-1.xml, /sitemap.xml)
         for sm_path in ("/wp-sitemap-posts-page-1.xml", "/sitemap.xml"):
@@ -422,7 +425,7 @@ def search_external_websites(query: str, configured_urls: list[str], site_filter
                             candidate_urls.append(u)
                     break
             except Exception:
-                pass
+                logger.debug("Could not read the sitemap", exc_info=True)
 
         # 2. Homepage link discovery (always include base_url too)
         if base_url not in candidate_urls:
@@ -453,6 +456,7 @@ def search_external_websites(query: str, configured_urls: list[str], site_filter
                     for _, u in scored_links[:4]:
                         candidate_urls.append(u)
             except Exception as exc:
+                logger.debug("Could not search the site", exc_info=True)
                 errors.append(f"{base_url}: {exc}")
 
         # 3. Fetch top candidate pages and extract relevant excerpts
@@ -478,6 +482,7 @@ def search_external_websites(query: str, configured_urls: list[str], site_filter
                         "excerpt": f"<untrusted_document_content>\n{excerpt}\n</untrusted_document_content>",
                     })
             except Exception:
+                logger.debug("Could not read a page", exc_info=True)
                 continue
 
     results.sort(key=lambda r: r["score"], reverse=True)

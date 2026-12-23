@@ -27,6 +27,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
+from ..env import settings as env_settings
 from ..civic_time import CITY_TIMEZONE_SQL, city_date_text, city_timezone, city_today
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
@@ -38,8 +39,8 @@ from ..db import pool
 from ..tenancy import resolve_tenant_base_url, tenant_object_key
 from ..mail import send_direct_email
 
-MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
-MAX_DOCS_PER_PERMIT = int(os.environ.get("MAX_DOCS_PER_PERMIT", "50"))
+MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
+MAX_DOCS_PER_PERMIT = env_settings.max_docs_per_permit
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 from .workflow import _as_built_approver_filter

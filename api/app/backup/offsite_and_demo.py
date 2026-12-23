@@ -23,6 +23,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from psycopg.types.json import Jsonb
 
+from ..env import settings as env_settings
 from ..civic_time import CITY_TODAY_SQL
 from ..agendas import _bucket, _remove_storage_objects, _storage
 from ..audit import record_audit
@@ -111,7 +112,7 @@ def _get_offsite_s3_client(cfg: dict, secret: str) -> tuple[object, str, str]:
             raise ValueError("S3-compatible offsite backups require a non-empty s3_endpoint")
         raw_bucket = (cfg.get("s3_bucket") or "").strip()
         bucket = _validate_s3_bucket(raw_bucket) if raw_bucket else _bucket()
-        allow_private = os.environ.get("ALLOW_PRIVATE_S3_ENDPOINT", "").strip().lower() in ("1", "true", "yes")
+        allow_private = env_settings.allow_private_s3_endpoint
         secure = bool(cfg.get("s3_secure", True))
         if not secure and not allow_private:
             raise ValueError("Public S3-compatible backups require TLS (s3_secure=true)")
@@ -232,7 +233,7 @@ def update_backup_policy(
     freq = body.schedule_frequency if body.schedule_frequency in ("daily", "weekly") else "daily"
     ttype = body.target_type if body.target_type in ("local_s3", "s3_compatible") else "local_s3"
     s3_ep = body.s3_endpoint.strip()
-    allow_private = os.environ.get("ALLOW_PRIVATE_S3_ENDPOINT", "").strip().lower() in ("1", "true", "yes")
+    allow_private = env_settings.allow_private_s3_endpoint
     if ttype == "s3_compatible" and not body.s3_secure and not allow_private:
         raise HTTPException(status_code=400, detail="Public S3-compatible backups require TLS (s3_secure=true)")
     if s3_ep and sent & {"target_type", "s3_endpoint", "s3_secure"}:
@@ -540,6 +541,7 @@ def get_launch_readiness(_: dict = Depends(require_permission("settings.manage")
                 with conn.transaction():
                     return int(conn.execute(sql).fetchone()[0] or 0)
             except Exception:
+                logger.warning("Could not count rows", exc_info=True)
                 return 0
 
         counts = {

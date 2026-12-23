@@ -14,13 +14,13 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Reading the catalog, settings and permits with their related records."""
-import os
 import re
 from datetime import date, timedelta
 from fastapi import HTTPException
 from psycopg import sql
 from typing import Any
 
+from ..env import settings as env_settings
 from ..auth.roles import has_permission
 from ..civic_time import city_today
 from .contractors import _contractors_with_insurance
@@ -28,7 +28,7 @@ from .fees import _normalize_valuation_brackets, _with_quoted_fee, compute_permi
 from .schema import _DEFAULT_PORTAL_SETTINGS
 from .workflow import _effective_workflow_template
 
-MAX_PERMIT_DOC_BYTES = int(os.environ.get("MAX_PERMIT_DOC_BYTES", str(50 * 1024 * 1024)))
+MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
