@@ -706,7 +706,7 @@ def check_structural_invariants() -> list[str]:  # noqa: C901, PLR0912
 
     # 25. Scheduled/background jobs must check is_demo_mode() (and is_module_enabled() when module-scoped)
     _JOB_CHECKS = (
-        ("payments/bills.py", "run_daily_late_fees_and_delinquency", True, True),
+        ("payments/late_fees.py", "run_daily_late_fees_and_delinquency", True, True),
         ("permits/compliance.py", "run_daily_compliance_digest", True, True),
         ("permits/fees_and_renewals.py", "run_recurring_renewals", True, True),
         ("notices.py", "run_scheduled_publishing", True, True),
@@ -737,7 +737,7 @@ def check_structural_invariants() -> list[str]:  # noqa: C901, PLR0912
     # 27. Row-locking invariants on critical payment & user mutations
     _ROW_LOCK_CHECKS = (
         ("payments/stripe_routes.py", "_settle_checkout_session"),
-        ("payments/bills.py", "_apply_late_fees_impl"),
+        ("payments/late_fees.py", "_apply_late_fees_impl"),
         ("payments/bills.py", "delete_bill"),
         ("users.py", "update_user"),
         ("users.py", "delete_user"),

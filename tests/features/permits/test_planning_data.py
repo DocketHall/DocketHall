@@ -108,11 +108,11 @@ class PlanningDataTests(unittest.TestCase):
         from app.ai_assistant.routes import AiConfigIn
         from app.complaints.helpers import ComplaintCreateIn
         from app.directory import LocationIn
-        from app.payments.bills import LateFeeIn
+        from app.payments.late_fees import LateFeeIn
         from app.permits.fees_and_renewals import FeeCalculateIn
         from app.permits.models import FeeEntryIn, ParcelIn
         from app.permits.reports import LedgerConfigIn
-        from app.utilities import UtilitySettingsIn
+        from app.utilities.rates import UtilitySettingsIn
 
         for bad in (float("nan"), float("inf"), float("-inf")):
             with self.assertRaises(ValidationError):

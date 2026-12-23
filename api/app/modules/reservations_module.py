@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Reservations & Rentals module definition: facilities, programs and pick-a-spot."""
-from .. import calendar_mod, spots_routes
+from ..city_calendar import routes as calendar_routes, spot_routes
 from ..registry import CivicModule
 
 RESERVATIONS_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
@@ -108,7 +108,7 @@ MODULE = CivicModule(
     id="reservations",
     name="Reservations & Rentals",
     description="Residents reserve what the city rents: halls, pavilions, numbered spots and recreation programs.",
-    routers=[calendar_mod.rentals_router, spots_routes.router],
+    routers=[calendar_routes.rentals_router, spot_routes.router],
     permissions=[],
     features=[
         {"key": "reservations", "label": "Municipal Facility Reservations", "description": "Allow residents to book pavilions/halls online with optional fee collection.", "default": True},

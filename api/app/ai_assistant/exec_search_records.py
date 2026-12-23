@@ -39,7 +39,7 @@ from .tool_helpers import (
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult, dispatch
 from .. import agendas, db, storage
-from ..calendar_mod import _compute_reservation_fee, _find_reservation_conflict, _parse_hhmm_minutes
+from ..city_calendar.routes import _compute_reservation_fee, _find_reservation_conflict, _parse_hhmm_minutes
 
 
 logger = logging.getLogger(__name__)

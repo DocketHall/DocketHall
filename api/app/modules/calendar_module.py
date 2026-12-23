@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City Calendar module definition."""
-from .. import calendar_mod
+from ..city_calendar import routes as calendar_routes
 from ..registry import CivicModule
 
 CALENDAR_BACKUP_TABLES: list[tuple[str, list[str], set[str], bool]] = [
@@ -30,8 +30,8 @@ MODULE = CivicModule(
     id="calendar",
     name="City Calendar",
     description="Public community calendar of city events and closures, synced with council meetings.",
-    routers=[calendar_mod.router],
-    bootstrap=calendar_mod.bootstrap,
+    routers=[calendar_routes.router],
+    bootstrap=calendar_routes.bootstrap,
     permissions=[
         {"key": "calendar.manage", "label": "Manage City Calendar, Events & Reservations"},
     ],

@@ -1,0 +1,253 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Refunds, reopened bills and payments that could not be applied."""
+
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from psycopg import sql
+from pydantic import BaseModel, Field, field_validator
+
+from ..audit import record_audit
+from ..auth import has_permission
+from ..db import pool
+from ..money import parse_fee_cents
+from ..utility_balances import lock_utility_accounts, sync_utility_account_balance
+from .bills import _BILL_COLS, _allowed_bill_types, _open_status, _require_bill_type_permission, _require_billing_staff, _row_to_bill, _validate_bill_amount, apply_bill_payment
+from .schema import _load_stripe_row
+
+
+router = APIRouter()
+
+class RefundIn(BaseModel):
+    refund_amount: str = Field(..., max_length=32)
+    refund_method: str = Field(default="check", max_length=64)
+    refund_ref: str = Field(default="", max_length=128)
+    reason: str = Field(default="", max_length=500)
+    cancel_debt: bool = Field(default=False, description="Close the bill as refunded instead of reopening the debt")
+
+
+@router.post("/bills/{bill_id}/refund")
+def record_bill_refund(
+    bill_id: int,
+    body: RefundIn,
+    user: dict = Depends(_require_billing_staff),
+):
+    clean_refund = _validate_bill_amount(body.refund_amount, field_name="refund_amount", allow_zero=False)
+    refund_cents = parse_fee_cents(clean_refund)
+    method = body.refund_method.strip() or "check"
+    ref = body.refund_ref.strip()
+    reason = body.reason.strip()
+    with pool.connection() as conn, conn.transaction():
+        lock_utility_accounts(conn, bill_id=bill_id)
+        r = conn.execute(
+            sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s FOR UPDATE").format(sql.SQL(_BILL_COLS)),
+            (bill_id,),
+        ).fetchone()
+        if not r:
+            raise HTTPException(status_code=404, detail="Bill not found")
+        _require_bill_type_permission(user, r[2])
+        cur_status = (r[10] or "").strip().lower()
+        if cur_status == "certified_to_tax":
+            raise HTTPException(status_code=409, detail="Cannot refund a bill certified to county property taxes")
+        if cur_status == "rolled_over":
+            raise HTTPException(status_code=409, detail="Cannot refund a rolled-over bill")
+        due_cents = parse_fee_cents(r[8])
+        prev_paid = parse_fee_cents(r[19] if len(r) > 19 else "")
+        if prev_paid <= 0:
+            raise HTTPException(status_code=400, detail="No recorded payments to refund")
+        if refund_cents > prev_paid:
+            raise HTTPException(status_code=400, detail="Refund amount exceeds amount paid")
+        new_paid = prev_paid - refund_cents
+        if body.cancel_debt and new_paid > 0:
+            raise HTTPException(status_code=400, detail="Only a full refund can also cancel the bill")
+        if cur_status == "waived":
+            next_status = "waived"
+        elif body.cancel_debt:
+            next_status = "refunded"
+        else:
+            next_status = _open_status(due_cents, new_paid)
+        row = conn.execute(
+            sql.SQL(
+                "UPDATE municipal_bills SET "
+                "amount_paid = %s, payment_status = %s, "
+                "paid_at = CASE WHEN %s = 'paid' THEN paid_at ELSE NULL END, "
+                "updated_at = now() WHERE id = %s RETURNING {}"
+            ).format(sql.SQL(_BILL_COLS)),
+            (
+                f"${new_paid / 100:.2f}",
+                next_status,
+                next_status,
+                bill_id,
+            ),
+        ).fetchone()
+        conn.execute(
+            "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, reason, recorded_by) "
+            "VALUES (%s, 'refund', %s, %s, %s, %s, %s)",
+            (bill_id, refund_cents, method, ref, reason, user["username"]),
+        )
+        if row[2] == "utility" and row[3]:
+            sync_utility_account_balance(conn, row[3])
+    record_audit(user["username"], "bill.refund_recorded", "municipal_bills", str(bill_id), f"{row[1]}: -${refund_cents / 100:.2f} via {method} ({reason or 'refund'}); bill is now {next_status}")
+    return _row_to_bill(row, include_private=True)
+
+
+class ReopenIn(BaseModel):
+    reason: str = Field(..., min_length=1, max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def _clean_reason(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Enter a reason for reopening this bill")
+        return v.strip()
+
+
+@router.post("/bills/{bill_id}/reopen")
+def reopen_bill(bill_id: int, body: ReopenIn, user: dict = Depends(_require_billing_staff)):
+    """Undo a mistaken paid, waived or refunded status. The last manual payment on a paid bill is voided."""
+    with pool.connection() as conn, conn.transaction():
+        lock_utility_accounts(conn, bill_id=bill_id)
+        r = conn.execute(
+            sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s FOR UPDATE").format(sql.SQL(_BILL_COLS)),
+            (bill_id,),
+        ).fetchone()
+        if not r:
+            raise HTTPException(status_code=404, detail="Bill not found")
+        _require_bill_type_permission(user, r[2])
+        cur_status = (r[10] or "").strip().lower()
+        if cur_status not in ("paid", "waived", "refunded"):
+            raise HTTPException(status_code=409, detail=f"Cannot reopen a {cur_status} bill")
+        due_cents = parse_fee_cents(r[8])
+        paid_cents = parse_fee_cents(r[19])
+        void_cents = 0
+        if cur_status == "paid" and paid_cents > 0:
+            last = conn.execute(
+                "SELECT amount_cents, payment_method, payment_ref FROM bill_transactions "
+                "WHERE bill_id = %s AND kind = 'payment' ORDER BY id DESC LIMIT 1",
+                (bill_id,),
+            ).fetchone()
+            if last and last[1] == "stripe":
+                raise HTTPException(status_code=409, detail="This bill was paid online. Record a refund instead of reopening it.")
+            # Bills settled before payments were recorded have no ledger entry to void.
+            void_cents = min(last[0], paid_cents) if last else paid_cents
+            paid_cents -= void_cents
+            conn.execute(
+                "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, reason, recorded_by) "
+                "VALUES (%s, 'void', %s, %s, %s, %s, %s)",
+                (bill_id, void_cents, last[1] if last else "", last[2] if last else "", body.reason, user["username"]),
+            )
+            if _open_status(due_cents, paid_cents) == "paid":
+                raise HTTPException(status_code=409, detail="Earlier payments still cover this bill. Record a refund instead.")
+        next_status = _open_status(due_cents, paid_cents)
+        row = conn.execute(
+            sql.SQL(
+                "UPDATE municipal_bills SET payment_status = %s, amount_paid = %s, "
+                "paid_at = CASE WHEN %s = 'paid' THEN paid_at ELSE NULL END, updated_at = now() "
+                "WHERE id = %s RETURNING {}"
+            ).format(sql.SQL(_BILL_COLS)),
+            (next_status, f"${paid_cents / 100:.2f}" if paid_cents or r[19] else "", next_status, bill_id),
+        ).fetchone()
+        if row[2] == "utility" and row[3]:
+            sync_utility_account_balance(conn, row[3])
+        record_audit(
+            user["username"], "bill.reopened", "municipal_bills", str(bill_id),
+            f"{row[1]}: {cur_status} -> {next_status}, voided ${void_cents / 100:.2f} ({body.reason})", conn=conn,
+        )
+    return _row_to_bill(row, include_private=True)
+
+
+def _can_see_unapplied(user: dict, item_type: str, bill_type: str) -> bool:
+    if has_permission(user, "settings.manage"):
+        return True
+    return item_type == "bill" and bill_type in _allowed_bill_types(user)
+
+
+@router.get("/unapplied")
+def list_unapplied_payments(user: dict = Depends(_require_billing_staff)):
+    """Online payments that were captured but could not be credited, waiting for staff."""
+    with pool.connection() as conn:
+        rows = conn.execute(
+            "SELECT id, session_id, item_type, item_id, bill_type, reference_number, amount_cents, currency, reason, created_at "
+            "FROM unapplied_payments WHERE status = 'open' ORDER BY id ASC"
+        ).fetchall()
+    return [
+        {
+            "id": r[0],
+            "session_id": r[1],
+            "item_type": r[2],
+            "item_id": r[3],
+            "bill_type": r[4],
+            "reference_number": r[5],
+            "amount": f"${r[6] / 100:.2f}",
+            "amount_cents": r[6],
+            "currency": r[7],
+            "reason": r[8],
+            "created_at": r[9].isoformat() if r[9] else None,
+        }
+        for r in rows
+        if _can_see_unapplied(user, r[2], r[4])
+    ]
+
+
+class ResolveUnappliedIn(BaseModel):
+    action: Literal["apply_to_bill", "refunded", "other"]
+    reference_number: str = Field(default="", max_length=64)
+    note: str = Field(default="", max_length=500)
+    allow_overpayment: bool = False
+
+
+@router.post("/unapplied/{payment_id}/resolve")
+def resolve_unapplied_payment(
+    payment_id: int, body: ResolveUnappliedIn, user: dict = Depends(_require_billing_staff)
+):
+    """Credit a held payment to a bill, or record how it was settled outside DocketHall."""
+    note = body.note.strip()
+    if body.action == "other" and not note:
+        raise HTTPException(status_code=400, detail="Enter a note explaining how this payment was handled")
+    with pool.connection() as conn, conn.transaction():
+        held = conn.execute(
+            "SELECT status, item_type, bill_type, amount_cents, session_id, currency FROM unapplied_payments WHERE id = %s FOR UPDATE",
+            (payment_id,),
+        ).fetchone()
+        if not held or not _can_see_unapplied(user, held[1], held[2]):
+            raise HTTPException(status_code=404, detail="Payment not found")
+        if held[0] != "open":
+            raise HTTPException(status_code=409, detail="This payment has already been handled")
+        if body.action == "apply_to_bill":
+            if held[5] and held[5] != _load_stripe_row(conn)["currency"]:
+                raise HTTPException(status_code=409, detail=f"This payment was made in {held[5].upper()}. Refund it in Stripe.")
+            bill = conn.execute(
+                "SELECT id, bill_type, reference_number FROM municipal_bills WHERE UPPER(reference_number) = UPPER(%s)",
+                (body.reference_number.strip(),),
+            ).fetchone()
+            if not bill:
+                raise HTTPException(status_code=404, detail="No bill has that reference number")
+            _require_bill_type_permission(user, bill[1])
+            apply_bill_payment(
+                conn, bill[0], held[3], "stripe", held[4], user["username"], allow_overpayment=body.allow_overpayment
+            )
+            note = f"Applied to {bill[2]}. {note}".strip()
+        conn.execute(
+            "UPDATE unapplied_payments SET status = 'resolved', resolution = %s, resolution_note = %s, "
+            "resolved_by = %s, resolved_at = now() WHERE id = %s",
+            (body.action, note, user["username"], payment_id),
+        )
+        record_audit(
+            user["username"], "payment.unapplied_resolved", "unapplied_payments", str(payment_id),
+            f"${held[3] / 100:.2f}: {body.action} {note}".strip(), conn=conn,
+        )
+    return {"ok": True}

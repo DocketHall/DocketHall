@@ -186,11 +186,11 @@ class RequestHandlingTests(unittest.TestCase):
     def test_bounded_models_and_email_validation(self):
         from app.auth import DemoLoginIn
         from app.backup.offsite_and_demo import BackupPolicyIn
-        from app.calendar_mod import PublicReservationIn
+        from app.city_calendar.routes import PublicReservationIn
         from app.codification.url_discovery import DiscoverUrlsIn
         from app.my_account import ProfileUpdateIn
         from app.pages import PageIn
-        from app.payments.bills import BillingAutomationIn
+        from app.payments.late_fees import BillingAutomationIn
 
         with self.assertRaises(ValidationError):
             DemoLoginIn(role="x" * 33)

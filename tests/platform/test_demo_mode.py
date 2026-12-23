@@ -64,7 +64,7 @@ class DemoModeTests(unittest.TestCase):
         from app import notices as notices_mod
         from app.agendas import routes as agendas_routes
         from app.backup import offsite_and_demo as backup_mod
-        from app.payments import bills as bills_mod
+        from app.payments import late_fees
         from app.permits import compliance as comp_mod
         from app.permits import fees_and_renewals as ren_mod
 
@@ -84,11 +84,11 @@ class DemoModeTests(unittest.TestCase):
             res = ren_mod.run_recurring_renewals()
             self.assertEqual(res["created_bills"], 0)
 
-        with patch.object(bills_mod, "is_demo_mode", return_value=True), patch.object(bills_mod.pool, "connection", side_effect=_boom):
-            self.assertFalse(bills_mod.run_daily_late_fees_and_delinquency()["enabled"])
+        with patch.object(late_fees, "is_demo_mode", return_value=True), patch.object(late_fees.pool, "connection", side_effect=_boom):
+            self.assertFalse(late_fees.run_daily_late_fees_and_delinquency()["enabled"])
 
-        with patch.object(bills_mod, "is_demo_mode", return_value=False), patch.object(bills_mod, "is_module_enabled", return_value=False), patch.object(bills_mod.pool, "connection", side_effect=_boom):
-            self.assertFalse(bills_mod.run_daily_late_fees_and_delinquency()["enabled"])
+        with patch.object(late_fees, "is_demo_mode", return_value=False), patch.object(late_fees, "is_module_enabled", return_value=False), patch.object(late_fees.pool, "connection", side_effect=_boom):
+            self.assertFalse(late_fees.run_daily_late_fees_and_delinquency()["enabled"])
 
         with patch.object(backup_mod, "is_demo_mode", return_value=True), patch.object(backup_mod.pool, "connection", side_effect=_boom):
             self.assertEqual(backup_mod.run_scheduled_offsite_backup()["reason"], "demo_mode")

@@ -25,8 +25,8 @@ import uuid
 from fastapi import HTTPException
 from psycopg.errors import ExclusionViolation
 
-from .civic_time import city_timezone, city_today
-from .reserve_links import spot_order_page
+from ..civic_time import city_timezone, city_today
+from ..reserve_links import spot_order_page
 import json
 
 SPOT_SCHEMA = """
@@ -133,7 +133,7 @@ UNPAID_STATES = ("held", "awaiting_payment")
 
 def spot_sold_permit_types(conn) -> set[int]:
     """Permit types that are only issued by buying a spot on a map."""
-    from .registry import is_feature_enabled
+    from ..registry import is_feature_enabled
 
     if not is_feature_enabled("reservations", "spot_reservations"):
         return set()
@@ -170,7 +170,7 @@ def expire_holds(conn) -> None:
 
 def _issue_permit(conn, booking_id: int, actor: str) -> None:
     """Issue the permit a map asks for. It expires when the booked period ends."""
-    from .registry import is_module_enabled
+    from ..registry import is_module_enabled
 
     row = conn.execute(
         "SELECT m.permit_type_id, m.name, s.label, o.buyer_name, o.buyer_email, o.buyer_phone, "
@@ -302,7 +302,7 @@ def order_email(conn, order_id: int) -> tuple[str, str, str]:
 
 def send_confirmation(order_id: int, *, conn) -> None:
     """Queue mail to the buyer and staff after an order is paid online, in the payment's transaction."""
-    from .integrations import send_direct_email, send_notification_email
+    from ..integrations import send_direct_email, send_notification_email
 
     email, number, summary = order_email(conn, order_id)
     page = spot_order_page(conn, order_id)

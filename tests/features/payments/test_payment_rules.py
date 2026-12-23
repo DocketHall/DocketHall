@@ -24,7 +24,7 @@ import time
 import uuid
 
 import pytest
-from app import calendar_programs
+from app.city_calendar import programs as calendar_programs
 from app.db import pool
 from app.payments import bills as bills_mod
 from app.payments import stripe_routes
@@ -101,7 +101,7 @@ def sent(monkeypatch):
         mails.append({"to": to_emails, "subject": subject, "body": body, **kwargs})
         return len(to_emails)
 
-    for mod in ("permits.routes", "permits.helpers", "calendar_programs"):
+    for mod in ("permits.routes", "permits.helpers", "city_calendar.programs"):
         monkeypatch.setattr(f"app.{mod}.send_direct_email", capture)
     return mails
 

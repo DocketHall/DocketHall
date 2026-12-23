@@ -84,9 +84,9 @@ def test_account_balances_follow_the_imported_bills(admin_client):
 
 
 def test_an_import_over_the_row_limit_saves_nothing(admin_client, monkeypatch):
-    from app.payments import bills
+    from app.payments import bill_imports
 
-    monkeypatch.setattr(bills, "MAX_BILLS_CSV_ROWS", 2)
+    monkeypatch.setattr(bill_imports, "MAX_BILLS_CSV_ROWS", 2)
     res = upload(admin_client, URL, COLUMNS + "".join(f"IMP-{n},citation,,Pat,,5.00,\n" for n in range(3)))
     assert res.status_code == 400 and "maximum of 2 rows" in res.json()["detail"]
     assert bill("IMP-0") is None
@@ -97,9 +97,9 @@ def test_a_file_over_the_size_limit_is_refused(admin_client):
 
 
 def test_one_import_sends_a_limited_number_of_emails(admin_client, monkeypatch, sent):
-    from app.payments import bills
+    from app.payments import bill_imports
 
-    monkeypatch.setattr(bills, "MAX_BILLS_CSV_EMAILS", 2)
+    monkeypatch.setattr(bill_imports, "MAX_BILLS_CSV_EMAILS", 2)
     rows = COLUMNS + "".join(f"IMP-{n},citation,,Pat,pat{n}@example.com,5.00,\n" for n in range(4))
     data = ok(upload(admin_client, URL, rows, send_emails="true"))
     assert (data["created"], data["emailed"]) == (4, 2)
