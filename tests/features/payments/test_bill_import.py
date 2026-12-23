@@ -272,3 +272,12 @@ def test_a_numbered_bill_is_emailed_under_its_final_reference(admin_client, monk
 def test_nobody_is_emailed_unless_asked(admin_client, sent):
     assert ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,,Pat,pat@example.com,5,\n"))["emailed"] == 0
     assert sent == []
+
+
+@pytest.mark.parametrize("opening", [75, -20])
+def test_an_import_keeps_a_balance_that_has_no_bill_behind_it(admin_client, opening):
+    made = make_account(admin_client, "A-1", previous_balance=opening)
+    ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,utility,a-1,,,10,\nIMP-2,utility,A-1,,,5,\n"))
+    assert account(made["id"])["previous_balance"] == opening + 15
+    ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,utility,A-1,,,12,\n"))
+    assert account(made["id"])["previous_balance"] == opening + 17
