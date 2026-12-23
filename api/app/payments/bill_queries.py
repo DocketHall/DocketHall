@@ -40,8 +40,8 @@ def insert_bill_if_new(conn: Conn, values: dict) -> Row | None:
     return insert_row_if_new(conn, "municipal_bills", "reference_number", values)
 
 
-def upsert_open_bill(conn: Conn, values: dict) -> bool:
-    """Add the bill, or change the one with this reference number. False if that one is already settled.
+def upsert_open_bill(conn: Conn, values: dict) -> Row | None:
+    """Add the bill, or change the one with this reference number. None if that one is already settled.
 
     The amount changes only while nothing has been paid.
     """
@@ -58,9 +58,9 @@ def upsert_open_bill(conn: Conn, values: dict) -> bool:
         "amount_due_cents = CASE WHEN municipal_bills.payment_status = 'unpaid' THEN EXCLUDED.amount_due_cents ELSE municipal_bills.amount_due_cents END, "
         "due_date = EXCLUDED.due_date, updated_at = now() "
         "WHERE municipal_bills.payment_status NOT IN ('paid', 'certified_to_tax', 'rolled_over') "
-        "RETURNING id",
+        "RETURNING amount_due_cents",
         values,
-    ).fetchone() is not None
+    ).fetchone()
 
 
 def bill_by_reference(conn: Conn, reference_number: str) -> Row | None:

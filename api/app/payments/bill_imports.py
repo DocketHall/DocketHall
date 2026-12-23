@@ -28,7 +28,7 @@ from fastapi import HTTPException, Request
 from .. import mail
 from ..blog_utils import validate_optional_email
 from ..db import pool
-from ..money import read_cents
+from ..money import format_cents, read_cents
 from ..registry import is_feature_enabled
 from ..rows import Conn
 from ..utility_balances import carry_charge_forward, lock_utility_accounts, open_utility_cents
@@ -64,6 +64,7 @@ class _ImportRow(NamedTuple):
 class _Saved(NamedTuple):
     reference_number: str
     is_new: bool
+    amount_due_cents: int  # what was saved, which a partly paid bill keeps
 
 
 def _text(row: dict, column: str) -> str:
@@ -113,32 +114,34 @@ def _bill_values(bill: _ImportRow, username: str) -> dict:
     return values
 
 
-def _add_numbered(conn: Conn, bill: _ImportRow, username: str) -> str:
-    """Add a bill that came without a reference number. Returns the one it was given."""
+def _add_numbered(conn: Conn, bill: _ImportRow, username: str) -> _Saved:
+    """Add a bill that came without a reference number."""
     prefix = bill.bill_type[:4].upper()
     values = {**_bill_values(bill, username), "reference_number": f"{prefix}-TMP-{uuid.uuid4().hex[:8].upper()}"}
     added = insert_numbered_bill(conn, values, lambda bill_id: f"{prefix}-{bill_id:05d}-{secrets.token_hex(4).upper()}")
-    return added["reference_number"]
+    return _Saved(added["reference_number"], True, values["amount_due_cents"])
 
 
 def _save_row(conn: Conn, bill: _ImportRow, user: dict) -> _Saved:
     if not bill.reference_number:
-        return _Saved(_add_numbered(conn, bill, user["username"]), True)
+        return _add_numbered(conn, bill, user["username"])
     existing = bill_by_reference(conn, bill.reference_number)
     if existing:
         require_bill_type_permission(user, existing["bill_type"])
         if (existing["payment_status"] or "").strip().lower() in _TERMINAL_BILL_STATUSES:
             raise _RowProblem(f"Bill is already {existing['payment_status']} and was not changed")
-    if not upsert_open_bill(conn, _bill_values(bill, user["username"])):
+    kept = upsert_open_bill(conn, _bill_values(bill, user["username"]))
+    if not kept:
         raise _RowProblem("Bill is already settled and was not changed")
-    return _Saved(bill.reference_number, not existing)
+    return _Saved(bill.reference_number, not existing, kept["amount_due_cents"])
 
 
-def _email_text(bill: _ImportRow, reference_number: str) -> tuple[str, str]:
+def _email_text(bill: _ImportRow, saved: _Saved) -> tuple[str, str]:
     """The subject and body that tell the customer about the bill."""
+    reference_number = saved.reference_number
     subject = f"[DocketHall] New {bill.bill_type.title()} Statement — {reference_number}"
     body = (
-        f"Hello {bill.payer_name or 'Resident'},\n\nA municipal statement ({reference_number}) for {bill.amount_due} "
+        f"Hello {bill.payer_name or 'Resident'},\n\nA municipal statement ({reference_number}) for {format_cents(saved.amount_due_cents)} "
         f"has been issued ({bill.description or bill.bill_type}). Due date: {bill.due_date or 'Upon receipt'}.\n\n"
         f"{lookup_hint(bill.bill_type, reference_number)}"
     )
@@ -182,10 +185,10 @@ def import_bills(raw: bytes, user: dict, *, send_emails: bool, request: Request)
                 label = _text(row, "reference_number").upper() or (row.get("account_number") or row.get("payer_name") or "").strip()
                 errors.append({"row": row_number, "reference_number": label, "error": str(problem)})
         _update_balances(conn, accounts, owed_before)
-        to_email = [(bill, done.reference_number) for bill, done in saved if send_emails and bill.payer_email][:MAX_BILLS_CSV_EMAILS]
-        for bill, reference_number in to_email:
-            subject, body = _email_text(bill, reference_number)
-            mail.send_direct_email([bill.payer_email], subject, body, link_path=pay_link(reference_number), request=request, conn=conn)
+        to_email = [(bill, done) for bill, done in saved if send_emails and bill.payer_email][:MAX_BILLS_CSV_EMAILS]
+        for bill, done in to_email:
+            subject, body = _email_text(bill, done)
+            mail.send_direct_email([bill.payer_email], subject, body, link_path=pay_link(done.reference_number), request=request, conn=conn)
     created = sum(done.is_new for _, done in saved)
     return {
         "created": created, "updated": len(saved) - created, "skipped": len(errors),
