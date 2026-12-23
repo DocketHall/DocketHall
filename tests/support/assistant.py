@@ -19,9 +19,12 @@
 import io
 import json
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from unittest.mock import MagicMock
 
 import httpx
 
+from tests.support.rows import row
 from tests.support.waiting import blocked_sessions, wait_until
 
 ADMIN = {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
@@ -93,6 +96,14 @@ def while_uncommitted(query, params, action, meanwhile=lambda: None):
             wait_until(lambda: blocked_sessions() or job.done(), timeout=3, required=False)
             meanwhile()
         return job.result(timeout=15)
+
+
+@contextmanager
+def fake_connection():
+    """A database that knows only the city's name, for tests of the conversation that need nothing else."""
+    conn = MagicMock()
+    conn.execute.return_value.fetchone.return_value = row(title="Oakridge")
+    yield conn
 
 
 def streamed(call):
