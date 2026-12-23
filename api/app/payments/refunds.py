@@ -25,7 +25,7 @@ from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..db import pool
 from ..money import parse_fee_cents
-from .account_balances import lock_utility_accounts, sync_utility_account_balance
+from .account_balances import follow_bill, lock_utility_accounts
 from .bills import _BILL_COLS, bill_types_allowed_for, open_status, require_bill_type_permission, require_billing_staff, row_to_bill, validate_bill_amount, apply_bill_payment
 from ..stripe_api import load_stripe_row
 from .models import BillOut, OkOut, UnappliedPaymentOut
@@ -101,8 +101,7 @@ def record_bill_refund(
             "VALUES (%s, 'refund', %s, %s, %s, %s, %s)",
             (bill_id, refund_cents, method, ref, reason, user["username"]),
         )
-        if row["bill_type"] == "utility" and row["account_number"]:
-            sync_utility_account_balance(conn, row["account_number"])
+        follow_bill(conn, r, row)
     record_audit(user["username"], "bill.refund_recorded", "municipal_bills", str(bill_id), f"{row['reference_number']}: -${refund_cents / 100:.2f} via {method} ({reason or 'refund'}); bill is now {next_status}")
     return row_to_bill(row, include_private=True)
 
@@ -163,8 +162,7 @@ def reopen_bill(bill_id: int, body: ReopenIn, user: dict = Depends(require_billi
             ).format(sql.SQL(_BILL_COLS)),
             (next_status, paid_cents if paid_cents or r["amount_paid_cents"] is not None else None, next_status, bill_id),
         ))
-        if row["bill_type"] == "utility" and row["account_number"]:
-            sync_utility_account_balance(conn, row["account_number"])
+        follow_bill(conn, r, row)
         record_audit(
             user["username"], "bill.reopened", "municipal_bills", str(bill_id),
             f"{row['reference_number']}: {cur_status} -> {next_status}, voided ${void_cents / 100:.2f} ({body.reason})", conn=conn,

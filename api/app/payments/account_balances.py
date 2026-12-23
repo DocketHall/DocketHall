@@ -21,7 +21,7 @@ from collections.abc import Iterable
 from decimal import Decimal
 
 from ..registry import find_billed_accounts
-from ..rows import Conn
+from ..rows import Conn, Row
 
 
 def lock_utility_accounts(conn: Conn, account_numbers: Iterable[str | None] = (), *, bill_id: int | None = None) -> None:
@@ -31,12 +31,29 @@ def lock_utility_accounts(conn: Conn, account_numbers: Iterable[str | None] = ()
 
 
 def carry_charge_forward(conn: Conn, account_number: str, amount: Decimal) -> None:
-    """Add a new bill to the account's balance, so the next statement carries the charge."""
+    """Add an amount to the account's balance, so the next statement carries it."""
     if accounts := find_billed_accounts("utility"):
         accounts.carry_forward(conn, account_number, amount)
 
 
-def sync_utility_account_balance(conn: Conn, account_number: str) -> float | None:
-    """Work out the account's balance again from its open bills."""
-    accounts = find_billed_accounts("utility")
-    return accounts.sync(conn, account_number) if accounts else None
+def _owed_cents(bill: Row) -> int:
+    """What a bill adds to its account's balance: the part still owed, while the bill is open."""
+    if bill["bill_type"] != "utility" or bill["payment_status"] not in ("unpaid", "partial"):
+        return 0
+    return max(0, (bill["amount_due_cents"] or 0) - (bill["amount_paid_cents"] or 0))
+
+
+def follow_bill(conn: Conn, before: Row, after: Row | None) -> None:
+    """Change the balance by what a change to one bill added or took off. No ``after`` means the bill was deleted.
+
+    The balance is not worked out again from the open bills: it may include an opening balance or a credit that no
+    bill shows. Both rows need the bill's type, status, account number and amounts, read while the bill is locked.
+    """
+    changes: dict[str, int] = {}
+    for bill, cents in ((before, -_owed_cents(before)), (after, _owed_cents(after) if after else 0)):
+        if bill and cents:
+            number = (bill["account_number"] or "").strip().upper()
+            changes[number] = changes.get(number, 0) + cents
+    for number, cents in sorted(changes.items()):
+        if number and cents:
+            carry_charge_forward(conn, number, Decimal(cents) / 100)

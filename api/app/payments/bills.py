@@ -41,7 +41,7 @@ from ..money import format_cents, parse_fee_cents, read_cents
 from .bill_queries import insert_bill, insert_numbered_bill
 from ..rate_limit import LoginAttemptTracker, get_client_ip, is_rate_limiting_enabled
 from ..registry import is_public_card_enabled, require_public_card_enabled
-from .account_balances import carry_charge_forward, lock_utility_accounts, sync_utility_account_balance
+from .account_balances import carry_charge_forward, follow_bill, lock_utility_accounts
 from .schema import normalize_date
 from ..paging import cut_page
 from .models import BillOut, DeletedOut, PublicBillOut
@@ -658,11 +658,7 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:  # noqa: C90
                     user["username"],
                 ),
             )
-        accounts = {(existing["account_number"] or "").strip().upper()} if existing["bill_type"] == "utility" else set()
-        if row["bill_type"] == "utility":
-            accounts.add((row["account_number"] or "").strip().upper())
-        for acct in sorted(accounts - {""}):
-            sync_utility_account_balance(conn, acct)
+        follow_bill(conn, existing, row)
     record_audit(user["username"], "bill.updated", "municipal_bills", bill_id, f"Updated bill {row['reference_number']}")
     return row_to_bill(row, include_private=True)
 
@@ -682,7 +678,7 @@ def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
     with pool.connection() as conn, conn.transaction():
         lock_utility_accounts(conn, bill_id=bill_id)
         existing = conn.execute(
-            "SELECT reference_number, bill_type, account_number, payment_status, amount_paid_cents, "
+            "SELECT reference_number, bill_type, account_number, payment_status, amount_due_cents, amount_paid_cents, "
             "EXISTS (SELECT 1 FROM bill_transactions t WHERE t.bill_id = municipal_bills.id) AS has_transactions "
             "FROM municipal_bills WHERE id = %s FOR UPDATE",
             (bill_id,),
@@ -698,8 +694,7 @@ def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
                 detail="This bill has payment history that must be kept. Waive it, or refund it and cancel the debt, instead of deleting it.",
             )
         conn.execute("DELETE FROM municipal_bills WHERE id = %s", (bill_id,))
-        if existing["bill_type"] == "utility" and existing["account_number"]:
-            sync_utility_account_balance(conn, existing["account_number"])
+        follow_bill(conn, existing, None)
     record_audit(user["username"], "bill.deleted", "municipal_bills", bill_id, f"Deleted bill {existing['reference_number']}")
     return {"deleted": True}
 
@@ -863,8 +858,7 @@ def apply_bill_payment(
         "VALUES (%s, 'payment', %s, %s, %s, %s)",
         (bill_id, pay_cents, method, payment_ref, actor_username),
     )
-    if row["bill_type"] == "utility" and row["account_number"]:
-        sync_utility_account_balance(conn, row["account_number"])
+    follow_bill(conn, r, row)
     record_audit(actor_username, "bill.payment_recorded", "municipal_bills", str(bill_id), f"{row['reference_number']}: +${pay_cents / 100:.2f} via {method}", conn=conn)
     return row
 

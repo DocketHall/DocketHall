@@ -31,7 +31,7 @@ from ..civic_time import city_today
 from ..db import pool
 from ..money import format_cents, parse_fee_cents, read_cents
 from ..registry import is_feature_enabled, is_module_enabled
-from .account_balances import lock_utility_accounts, sync_utility_account_balance
+from .account_balances import carry_charge_forward, lock_utility_accounts
 from .bills import BillType, _BILL_COLS, bill_types_allowed_for, pay_link, require_bill_type_permission, require_billing_staff, validate_bill_amount
 from .models import BillingAutomationOut, LateFeesOut
 from ..rows import Conn
@@ -119,7 +119,7 @@ def apply_late_fees_impl(  # noqa: C901, PLR0912, PLR0915
             if not updated:
                 continue
             if r["bill_type"] == "utility" and r["account_number"]:
-                sync_utility_account_balance(conn, r["account_number"])
+                carry_charge_forward(conn, r["account_number"].strip(), Decimal(fee_cents) / 100)
             applied += 1
             if send_emails and r["payer_email"] and "@" in r["payer_email"]:
                 pending_emails.append((r["payer_email"], r["reference_number"], r["payer_name"], r["due_date"], fee_cents, new_amt))

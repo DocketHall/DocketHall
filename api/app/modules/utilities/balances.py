@@ -41,7 +41,7 @@ def lock_utility_accounts(conn: Conn, account_numbers=(), *, bill_id: int | None
 
 
 def carry_charge_forward(conn: Conn, account_number: str, amount: Decimal) -> None:
-    """Add a new bill to the account's balance, so the next statement carries the charge.
+    """Add an amount to the account's balance, so the next statement carries it. A payment is below zero.
 
     Added rather than recomputed, so that an opening balance with no bill behind it is kept.
     """
@@ -50,30 +50,3 @@ def carry_charge_forward(conn: Conn, account_number: str, amount: Decimal) -> No
         "WHERE UPPER(account_number) = UPPER(%s)",
         (amount, account_number),
     )
-
-
-def sync_utility_account_balance(conn: Conn, account_number: str) -> float | None:
-    """Recompute utility_accounts.previous_balance from open unpaid/partial utility bills."""
-    acct = (account_number or "").strip().upper()
-    if not acct:
-        return None
-    # Serialize per account: concurrent payments on two of its bills must not each miss the other.
-    conn.execute("SELECT id FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s) FOR UPDATE", (acct,))
-    rows = conn.execute(
-        "SELECT amount_due_cents, amount_paid_cents FROM municipal_bills "
-        "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
-        "AND payment_status IN ('unpaid', 'partial')",
-        (acct,),
-    ).fetchall()
-    total_cents = 0
-    for r in rows:
-        due_c = r["amount_due_cents"] or 0
-        paid_c = r["amount_paid_cents"] or 0
-        total_cents += max(0, due_c - paid_c)
-    bal = round(total_cents / 100.0, 2)
-    conn.execute(
-        "UPDATE utility_accounts SET previous_balance = %s, updated_at = now() "
-        "WHERE UPPER(account_number) = UPPER(%s)",
-        (bal, acct),
-    )
-    return bal
