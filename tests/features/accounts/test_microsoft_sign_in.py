@@ -31,6 +31,7 @@ from app import sso as sso_mod
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from fastapi import HTTPException
+from tests.support.rows import row
 
 
 def _b64u(raw: bytes) -> str:
@@ -289,7 +290,7 @@ class MicrosoftSignInTests(unittest.TestCase):
             "auto_provision": True,
             "default_role": "admin_staff",
         }
-        conn = _FakeConn([[("n", "v", "/")]])
+        conn = _FakeConn([[row(nonce="n", verifier="v", next_url="/")]])
 
         @contextmanager
         def _fake_conn_ctx():

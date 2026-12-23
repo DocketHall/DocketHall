@@ -35,6 +35,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 from starlette.background import BackgroundTask
 
+from ..rows import Row
 from ..env import settings as env_settings
 from ..agendas import document_bucket, document_storage
 from ..auth.sessions import require_admin, require_infra_admin, require_recent_reauth
@@ -430,8 +431,8 @@ def load_backup_status(conn) -> dict:
     row = conn.execute(
         "SELECT backup_reminder_days, last_backup_at FROM agenda_preferences WHERE id = 1"
     ).fetchone()
-    days = int(row[0]) if row and row[0] is not None else 0
-    last_at = row[1] if row else None
+    days = int(row["backup_reminder_days"]) if row and row["backup_reminder_days"] is not None else 0
+    last_at = row["last_backup_at"] if row else None
     now = datetime.now(UTC)
     days_since = None
     overdue = False
@@ -581,7 +582,7 @@ def _write_tables(zf: zipfile.ZipFile, include_users: bool) -> dict:
     with pool.connection() as conn, conn.transaction():
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         user_names = {
-            str(r[0]): r[1] for r in conn.execute("SELECT id, username FROM users").fetchall()
+            str(r["id"]): r["username"] for r in conn.execute("SELECT id, username FROM users").fetchall()
         }
         for tname, cols, _, _ in get_export_tables():
             if tname == "users" and not include_users:
@@ -953,7 +954,7 @@ def _has_unsafe_imported_url(tname: str, row: dict) -> bool:  # noqa: C901, PLR0
 _USER_ID_COLUMNS = frozenset({"created_by", "uploaded_by", "submitted_by", "reviewed_by"})
 
 
-def _map_archived_user_ids(manifest: dict, current_users: list[tuple]) -> dict[int, int]:
+def _map_archived_user_ids(manifest: dict, current_users: list[Row]) -> dict[int, int]:
     """Map user ids in an archive without users to the same people's ids on this site.
 
     Ids are reassigned when a site is rebuilt, so accounts are matched by username. Older
@@ -962,7 +963,7 @@ def _map_archived_user_ids(manifest: dict, current_users: list[tuple]) -> dict[i
     """
     names = manifest.get("user_names")
     if isinstance(names, dict):
-        by_name = {str(u[1]).strip().lower(): u[0] for u in current_users}
+        by_name = {str(u["username"]).strip().lower(): u["id"] for u in current_users}
         mapped: dict[int, int] = {}
         for old_id, name in names.items():
             new_id = by_name.get(str(name).strip().lower())
@@ -975,7 +976,7 @@ def _map_archived_user_ids(manifest: dict, current_users: list[tuple]) -> dict[i
         return {}
     if exported_at.tzinfo is None:
         exported_at = exported_at.replace(tzinfo=UTC)
-    return {u[0]: u[0] for u in current_users if u[2] and u[2] <= exported_at}
+    return {u["id"]: u["id"] for u in current_users if u["created_at"] and u["created_at"] <= exported_at}
 
 
 def _read_manifest(zf: zipfile.ZipFile) -> tuple[dict, set[str], int]:

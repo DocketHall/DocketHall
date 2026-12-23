@@ -99,14 +99,14 @@ def _query_reconciliation_rows(  # noqa: C901, PLR0912, PLR0915
         cols = _RECONCILIATION_TOTAL_COLS if totals else _RECONCILIATION_BILL_COLS
         col_sql = sql.SQL(", ").join(sql.Identifier(c) for c in cols)
         query = (
-            sql.SQL("SELECT {cols}, COUNT(*) FROM municipal_bills WHERE {where} GROUP BY {cols}")
+            sql.SQL("SELECT {cols}, COUNT(*) AS count FROM municipal_bills WHERE {where} GROUP BY {cols}")
             if totals
-            else sql.SQL("SELECT {cols}, 1 FROM municipal_bills WHERE {where} ORDER BY id DESC")
+            else sql.SQL("SELECT {cols}, 1 AS count FROM municipal_bills WHERE {where} ORDER BY id DESC")
         ).format(cols=col_sql, where=where)
         with pool.connection() as conn:
             rows = conn.execute(query, tuple(params)).fetchall()
         for r in rows:
-            item = {**dict(zip(cols, r, strict=False)), "count": r[-1]}
+            item = {**{c: r[c] for c in cols}, "count": r["count"]}
             if item.get("paid_at"):
                 item["paid_at"] = item["paid_at"].isoformat()
             items.append(item)
@@ -128,11 +128,12 @@ def _query_reconciliation_rows(  # noqa: C901, PLR0912, PLR0915
             )
             p_params.append(clean_to)
         select_sql, tail_sql = (
-            ("'', gl_code, '', '', '', '', fee_amount, payment_status, NULL::timestamptz, ledger_paid_cents, COUNT(*) ",
+            ("'' AS permit_number, gl_code, '' AS parcel_id, '' AS applicant_name, '' AS property_address, '' AS descr, "
+             "fee_amount, payment_status, NULL::timestamptz AS paid_ts, ledger_paid_cents, COUNT(*) AS count ",
              "GROUP BY gl_code, fee_amount, payment_status, ledger_paid_cents")
             if totals
             else ("permit_number, gl_code, parcel_id, applicant_name, property_address, descr, "
-                  "fee_amount, payment_status, paid_ts, ledger_paid_cents, 1 ",
+                  "fee_amount, payment_status, paid_ts, ledger_paid_cents, 1 AS count ",
                   "ORDER BY p.id DESC")
         )
         with pool.connection() as conn:
@@ -155,23 +156,23 @@ def _query_reconciliation_rows(  # noqa: C901, PLR0912, PLR0915
                 tuple(p_params),
             ).fetchall()
         for r in prows:
-            ledger_c = int(r[9] or 0)
-            paid_val = f"${ledger_c / 100:.2f}" if ledger_c > 0 else (r[6] if r[7] == "paid" else "")
+            ledger_c = int(r["ledger_paid_cents"] or 0)
+            paid_val = f"${ledger_c / 100:.2f}" if ledger_c > 0 else (r["fee_amount"] if r["payment_status"] == "paid" else "")
             items.append({
-                "reference_number": r[0],
+                "reference_number": r["permit_number"],
                 "bill_type": "permit",
-                "gl_account_code": r[1] or "",
-                "account_number": r[2] or "",
-                "payer_name": r[3] or "",
-                "service_address": r[4] or "",
-                "description": r[5] or "Permit Fee",
-                "amount_due": r[6] or "",
+                "gl_account_code": r["gl_code"] or "",
+                "account_number": r["parcel_id"] or "",
+                "payer_name": r["applicant_name"] or "",
+                "service_address": r["property_address"] or "",
+                "description": r["descr"] or "Permit Fee",
+                "amount_due": r["fee_amount"] or "",
                 "amount_paid": paid_val,
-                "payment_status": r[7] or "unpaid",
-                "paid_at": r[8].isoformat() if r[8] else None,
+                "payment_status": r["payment_status"] or "unpaid",
+                "paid_at": r["paid_ts"].isoformat() if r["paid_ts"] else None,
                 "payment_method": "permit",
-                "payment_ref": r[0],
-                "count": r[10],
+                "payment_ref": r["permit_number"],
+                "count": r["count"],
             })
     return items
 

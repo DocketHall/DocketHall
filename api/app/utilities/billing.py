@@ -230,7 +230,7 @@ def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(require_uti
                     "UPDATE municipal_bills SET payment_status = 'rolled_over', updated_at = now() "
                     "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
                     "AND id <> %s AND payment_status IN ('unpaid', 'partial')",
-                    (account_number, br[0]),
+                    (account_number, br["id"]),
                 )
                 last_mr = meter_rows[-1] if meter_rows else {}
                 conn.execute(
@@ -263,12 +263,12 @@ def list_utility_batches(_: dict = Depends(require_utilities_staff)):
         ).fetchall()
     return [
         {
-            "batch_id": r[0],
-            "bill_count": r[1],
-            "paid_count": r[2],
-            "created_at": r[3].isoformat() if r[3] else None,
-            "billing_date": r[4] or "",
-            "pdf_url": f"/api/utilities/batches/{r[0]}/statements.pdf",
+            "batch_id": r["batch_id"],
+            "bill_count": r["bill_count"],
+            "paid_count": r["paid_count"],
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+            "billing_date": r["billing_date"] or "",
+            "pdf_url": f"/api/utilities/batches/{r['batch_id']}/statements.pdf",
         }
         for r in rows
     ]

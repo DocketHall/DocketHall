@@ -52,10 +52,10 @@ def load_backup_policy(conn) -> tuple[dict, str]:
     cfg = dict(_DEFAULT_BACKUP_POLICY)
     secret = ""
     if row:
-        cfg["enabled"] = bool(row[0])
-        secret = decrypt_secret((row[1] or "").strip())
-        if isinstance(row[2], dict):
-            cfg.update(row[2])
+        cfg["enabled"] = bool(row["enabled"])
+        secret = decrypt_secret((row["api_key"] or "").strip())
+        if isinstance(row["config"], dict):
+            cfg.update(row["config"])
     cfg["has_s3_secret"] = bool(secret)
     return cfg, secret
 

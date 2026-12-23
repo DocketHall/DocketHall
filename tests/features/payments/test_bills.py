@@ -27,6 +27,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from tests.support.payments import account, make_account, make_bill, ok, sql
+from tests.support.rows import row
 
 
 def _uid() -> str:
@@ -59,8 +60,11 @@ def _create_bill(client, **over) -> dict:
     ],
 )
 def test_account_lookup_proof(name, address, proof, accepted):
-    row = (1, "UTIL-1", "utility", "ACCT-1", name, "", address, "", "$84.17")
-    assert bills_mod._matches_bill_verify(row, proof) is accepted
+    bill = row(
+        id=1, reference_number="UTIL-1", bill_type="utility", account_number="ACCT-1", payer_name=name,
+        payer_email="", service_address=address, description="", amount_due="$84.17", line_items=None, amount_paid="",
+    )
+    assert bills_mod._matches_bill_verify(bill, proof) is accepted
 
 
 def test_my_account_shows_what_is_still_owed(anon_client, admin_client):
@@ -164,19 +168,19 @@ class BillsTests(unittest.TestCase):
     def test_row_to_bill_public_uses_strict_meta_allowlist(self):
         from app.payments.bills import row_to_bill
 
-        fake_row = (
-            1, "UTL-2026-0001", "utility", "ACCT-99", "Resident", "res@example.com",
-            "100 Oak Ave", "Water Q1", 100.0, "2026-06-01", "unpaid", None,
-            "", "", "Private staff note", "clerk", None, None,
-            [], 0.0, 0.0, "none", "", "",
-            {
+        columns = dict.fromkeys(bills_mod._BILL_COLS.split(", "))
+        fake_row = row(**{
+            **columns,
+            "id": 1,
+            "reference_number": "UTL-2026-0001",
+            "bill_type": "utility",
+            "statement_meta": {
                 "billing_period": "2026-Q1",
                 "meter_number": "MTR-42",
                 "internal_audit_note": "staff-only",
                 "private_staff_flag": "hidden",
             },
-            "", "", "", None,
-        )
+        })
         pub = row_to_bill(fake_row, include_private=False)
         self.assertEqual(pub["statement_meta"].get("billing_period"), "2026-Q1")
         self.assertEqual(pub["statement_meta"].get("meter_number"), "MTR-42")
@@ -187,7 +191,11 @@ class BillsTests(unittest.TestCase):
         self.assertEqual(priv["statement_meta"].get("internal_audit_note"), "staff-only")
 
     def test_bill_verify_token_matching(self) -> None:
-        fake_row = (1, "UTIL-2026-1234", "utility", "ACCT-1001", "Jane Doe", "", "412 Oak St, Millbrook, MN 55001", "", "$84.17")
+        fake_row = row(
+            id=1, reference_number="UTIL-2026-1234", bill_type="utility", account_number="ACCT-1001",
+            payer_name="Jane Doe", payer_email="", service_address="412 Oak St, Millbrook, MN 55001",
+            description="", amount_due="$84.17", line_items=None, amount_paid="",
+        )
         self.assertTrue(bills_mod._matches_bill_verify(fake_row, "412"))
         self.assertTrue(bills_mod._matches_bill_verify(fake_row, "ACCT-1001"))
         self.assertTrue(bills_mod._matches_bill_verify(fake_row, "$84.17"))

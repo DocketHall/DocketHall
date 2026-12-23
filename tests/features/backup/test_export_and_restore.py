@@ -32,6 +32,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from app.backup import archive, offsite
 from app.db import pool
+from tests.support.rows import row as db_row
 
 
 class _FakeResult:
@@ -771,7 +772,7 @@ class ExportAndRestoreTests(unittest.TestCase):
                         raise RuntimeError("transient connection failure")
                     raise UndefinedTable("relation permit_documents does not exist")
                 if "agenda_documents" in sql:
-                    return _FakeResult([("agendas/item1.pdf", "Item 1")])
+                    return _FakeResult([db_row(key="agendas/item1.pdf", label="Item 1")])
                 return _FakeResult([])
 
         conn_ok = _FakeConn(fail_unexpected=False)

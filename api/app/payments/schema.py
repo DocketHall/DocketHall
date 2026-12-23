@@ -160,9 +160,10 @@ def _backfill_due_dates(conn) -> None:
         "SELECT id, due_date FROM municipal_bills "
         "WHERE due_date ~ '^[[:space:]]*[0-9]{1,2}[/-][0-9]{1,2}[/-][0-9]{2,4}[[:space:]]*$' FOR UPDATE"
     ).fetchall()
-    for bill_id, raw in rows:
+    for row in rows:
+        bill_id = row["id"]
         try:
-            clean = normalize_date(raw)
+            clean = normalize_date(row["due_date"])
         except ValueError:
             logger.warning("Bill #%s has an unreadable due date and will not receive late fees", bill_id)
             continue
@@ -215,23 +216,23 @@ def load_stripe_row(conn) -> dict:
             "updated_by": "",
             "updated_at": None,
         }
-    cfg = dict(row[3]) if isinstance(row[3], dict) else {}
-    sk = decrypt_secret((row[1] or "").strip())
+    cfg = dict(row["config"]) if isinstance(row["config"], dict) else {}
+    sk = decrypt_secret((row["api_key"] or "").strip())
     wh = decrypt_secret((cfg.get("webhook_secret") or "").strip())
     return {
         "provider": "stripe",
-        "enabled": bool(row[0]),
+        "enabled": bool(row["enabled"]),
         "has_secret_key": bool(sk),
         "secret_key_masked": mask_key(sk),
-        "publishable_key": (row[2] or "").strip(),
+        "publishable_key": (row["project_id"] or "").strip(),
         "has_webhook_secret": bool(wh),
         "webhook_secret_masked": mask_key(wh),
         "currency": (cfg.get("currency") or "usd").lower(),
         "external_payment_url": ext_url,
-        "validated_at": row[4].isoformat() if row[4] else None,
-        "last_status": row[5] or "",
-        "updated_by": row[6] or "",
-        "updated_at": row[7].isoformat() if row[7] else None,
+        "validated_at": row["validated_at"].isoformat() if row["validated_at"] else None,
+        "last_status": row["last_status"] or "",
+        "updated_by": row["updated_by"] or "",
+        "updated_at": row["updated_at"].isoformat() if row["updated_at"] else None,
     }
 
 
@@ -240,12 +241,12 @@ def get_active_stripe_secrets() -> tuple[str, str, str] | None:
         row = conn.execute(
             "SELECT enabled, api_key, config FROM core_integrations WHERE provider = 'stripe'"
         ).fetchone()
-    if not row or not row[0]:
+    if not row or not row["enabled"]:
         return None
-    sk = decrypt_secret((row[1] or "").strip())
+    sk = decrypt_secret((row["api_key"] or "").strip())
     if not sk:
         return None
-    cfg = dict(row[2]) if isinstance(row[2], dict) else {}
+    cfg = dict(row["config"]) if isinstance(row["config"], dict) else {}
     return sk, decrypt_secret((cfg.get("webhook_secret") or "").strip()), (cfg.get("currency") or "usd").lower()
 
 

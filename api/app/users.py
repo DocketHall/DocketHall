@@ -84,27 +84,27 @@ def generate_password(length: int = 14) -> str:
 
 
 def _row_to_user(row) -> dict:
-    explicit = list(row[6]) if len(row) > 6 and row[6] else []
-    email = row[7] if len(row) > 7 and row[7] else ""
-    title = row[8] if len(row) > 8 and row[8] else ""
-    email_verified = bool(row[9]) if len(row) > 9 else False
-    first_name = row[10] if len(row) > 10 and row[10] else ""
-    last_name = row[11] if len(row) > 11 and row[11] else ""
+    explicit = list(row["permissions"]) if row["permissions"] else []
+    email = row["email"] if row["email"] else ""
+    title = row["title"] if row["title"] else ""
+    email_verified = bool(row["email_verified"])
+    first_name = row["first_name"] if row["first_name"] else ""
+    last_name = row["last_name"] if row["last_name"] else ""
     return {
-        "id": row[0],
-        "username": row[1],
-        "role": row[2],
-        "is_active": row[3],
-        "created_at": row[4].isoformat() if row[4] else None,
-        "last_login_at": row[5].isoformat() if row[5] else None,
+        "id": row["id"],
+        "username": row["username"],
+        "role": row["role"],
+        "is_active": row["is_active"],
+        "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+        "last_login_at": row["last_login_at"].isoformat() if row["last_login_at"] else None,
         "permissions": explicit,
-        "effective_permissions": effective_permissions(row[2], explicit),
+        "effective_permissions": effective_permissions(row["role"], explicit),
         "email": email,
         "title": title,
         "email_verified": email_verified,
         "first_name": first_name,
         "last_name": last_name,
-        **({"totp_enabled": bool(row[12])} if len(row) > 12 else {}),
+        **({"totp_enabled": bool(row["totp_enabled"])} if "totp_enabled" in row.keys() else {}),  # noqa: SIM118  # a Row is a tuple
     }
 
 
@@ -136,8 +136,8 @@ def list_users(response: Response, _: dict = Depends(require_admin), limit: Limi
     with pool.connection() as conn:
         rows = conn.execute(
             "SELECT id, username, role, is_active, created_at, last_login_at, permissions, email, title, "
-            "COALESCE(email_verified, FALSE), COALESCE(first_name, ''), COALESCE(last_name, ''), "
-            "COALESCE(totp_enabled, FALSE) "
+            "COALESCE(email_verified, FALSE) AS email_verified, COALESCE(first_name, '') AS first_name, "
+            "COALESCE(last_name, '') AS last_name, COALESCE(totp_enabled, FALSE) AS totp_enabled "
             "FROM users ORDER BY id LIMIT %s OFFSET %s",
             (limit + 1, offset),
         ).fetchall()
@@ -190,7 +190,7 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
                 "INSERT INTO users (username, email, first_name, last_name, title, password_hash, role, permissions, email_verified) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, FALSE) "
                 "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title, "
-                "COALESCE(email_verified, FALSE), COALESCE(first_name, ''), COALESCE(last_name, '')",
+                "COALESCE(email_verified, FALSE) AS email_verified, COALESCE(first_name, '') AS first_name, COALESCE(last_name, '') AS last_name",
                 (
                     username,
                     clean_email,
@@ -203,7 +203,7 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
                 ),
             ).fetchone()
             if clean_email and base_url:
-                pending_verify_email = issue_email_verification_token(conn, row[0], username, clean_email, base_url)
+                pending_verify_email = issue_email_verification_token(conn, row["id"], username, clean_email, base_url)
             if pending_verify_email:
                 mail.send_direct_email(*pending_verify_email, conn=conn)
     except UniqueViolation as exc:
@@ -240,9 +240,9 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
             ).fetchone()
             if not existing:
                 raise HTTPException(status_code=404, detail="User not found")
-            if existing[1] == "admin" and body.role is not None:
+            if existing["role"] == "admin" and body.role is not None:
                 raise HTTPException(status_code=400, detail="Cannot change admin role")
-            if existing[1] == "admin" and body.is_active is False and not any(r[0] != user_id for r in active_admins):
+            if existing["role"] == "admin" and body.is_active is False and not any(r[0] != user_id for r in active_admins):
                 raise HTTPException(status_code=400, detail="Cannot disable the last active administrator")
 
             new_email = checked_email(body.email) if body.email is not None else None
@@ -255,9 +255,9 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
                     ).fetchone()
                     if dup:
                         raise HTTPException(status_code=409, detail="Email address is already registered")
-                if new_email.lower() != (existing[2] or "").strip().lower():
+                if new_email.lower() != (existing["email"] or "").strip().lower():
                     email_changed = True
-                    if existing[1] == "admin" and user_id != admin["id"]:
+                    if existing["role"] == "admin" and user_id != admin["id"]:
                         # A new address could be used to reset the password, which reset_password() refuses.
                         raise HTTPException(
                             status_code=403, detail="Only the administrator can change their own email address"
@@ -265,7 +265,7 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
 
             if body.permissions is not None:
                 perms_param = Jsonb(_validate_permissions(body.permissions))
-            elif body.role is not None and body.role != existing[1]:
+            elif body.role is not None and body.role != existing["role"]:
                 perms_param = Jsonb([])
             else:
                 perms_param = None
@@ -281,7 +281,7 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
                 "last_name = COALESCE(%s, last_name) "
                 "WHERE id = %s "
                 "RETURNING id, username, role, is_active, created_at, last_login_at, permissions, email, title, "
-                "COALESCE(email_verified, FALSE), COALESCE(first_name, ''), COALESCE(last_name, '')",
+                "COALESCE(email_verified, FALSE) AS email_verified, COALESCE(first_name, '') AS first_name, COALESCE(last_name, '') AS last_name",
                 (
                     body.is_active,
                     body.role,
@@ -327,7 +327,7 @@ def reset_password(user_id: int, request: Request, admin: dict = Depends(require
         ).fetchone()
         if not target:
             raise HTTPException(status_code=404, detail="User not found")
-        if target[2] == "admin":
+        if target["role"] == "admin":
             raise HTTPException(status_code=403, detail="Cannot reset an administrator account's password")
         conn.execute(
             "UPDATE users SET password_hash = %s, is_default_password = FALSE WHERE id = %s",
@@ -335,8 +335,8 @@ def reset_password(user_id: int, request: Request, admin: dict = Depends(require
         )
         conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
         conn.execute("DELETE FROM password_reset_tokens WHERE user_id = %s AND used_at IS NULL", (user_id,))
-    record_audit(admin["username"], "user.password_reset", "users", target[0], f"Reset password for '{target[1]}'")
-    return {"id": target[0], "username": target[1], "generated_password": password}
+    record_audit(admin["username"], "user.password_reset", "users", target["id"], f"Reset password for '{target['username']}'")
+    return {"id": target["id"], "username": target["username"], "generated_password": password}
 
 
 @router.post("/{user_id}/send-verification-email")
@@ -353,33 +353,33 @@ def admin_send_verification_email(
 
     with pool.connection() as conn, conn.transaction():
         target = conn.execute(
-            "SELECT id, username, email, is_active, COALESCE(email_verified, FALSE) FROM users WHERE id = %s FOR UPDATE",
+            "SELECT id, username, email, is_active, COALESCE(email_verified, FALSE) AS email_verified FROM users WHERE id = %s FOR UPDATE",
             (user_id,),
         ).fetchone()
         if not target:
             raise HTTPException(status_code=404, detail="User not found")
-        if not target[3]:
+        if not target["is_active"]:
             raise HTTPException(status_code=400, detail="Cannot verify email for a disabled user")
-        target_email = (target[2] or "").strip()
+        target_email = (target["email"] or "").strip()
         if not target_email:
             raise HTTPException(status_code=400, detail="User has no email address configured")
-        if bool(target[4]):
+        if bool(target["email_verified"]):
             return {"ok": True, "already_verified": True, "message": "Email address is already verified."}
         tenant_slug = (tenancy.get_current_tenant_slug() or "default").lower().strip()
-        allowed_acct, _, retry_after = rate_limit.rate_limiter.check("email_verify_account", f"{tenant_slug}:{target[0]}", 3, 3600)
+        allowed_acct, _, retry_after = rate_limit.rate_limiter.check("email_verify_account", f"{tenant_slug}:{target['id']}", 3, 3600)
         if not allowed_acct:
             raise HTTPException(
                 status_code=429,
                 detail="Too many verification emails sent for this user. Please try again later.",
                 headers={"Retry-After": str(retry_after)},
             )
-        email_msg = issue_email_verification_token(conn, target[0], target[1], target_email, base_url)
+        email_msg = issue_email_verification_token(conn, target["id"], target["username"], target_email, base_url)
         record_audit(
             admin["username"],
             "user.email_verification_sent",
             "users",
-            str(target[0]),
-            f"Sent email verification link to '{target[1]}' ({target_email})",
+            str(target["id"]),
+            f"Sent email verification link to '{target['username']}' ({target_email})",
             conn=conn,
         )
         mail.send_direct_email(*email_msg, conn=conn)
@@ -397,8 +397,8 @@ def delete_user(user_id: int, admin: dict = Depends(require_admin_recent_reauth)
         ).fetchone()
         if not target:
             raise HTTPException(status_code=404, detail="User not found")
-        if target[2] == "admin":
+        if target["role"] == "admin":
             raise HTTPException(status_code=400, detail="Cannot delete an administrator account")
         conn.execute("DELETE FROM users WHERE id = %s", (user_id,))
-    record_audit(admin["username"], "user.deleted", "users", user_id, f"Deleted user '{target[1]}'")
+    record_audit(admin["username"], "user.deleted", "users", user_id, f"Deleted user '{target['username']}'")
     return {"deleted": True, "id": user_id}

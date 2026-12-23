@@ -24,6 +24,7 @@ import zipfile
 from datetime import datetime, timedelta, UTC
 
 import pytest
+from tests.support.rows import row
 
 
 @pytest.fixture()
@@ -111,7 +112,7 @@ def test_restore_without_users_matches_people_by_username():
     from app.backup.archive import _map_archived_user_ids
 
     now = datetime.now(UTC)
-    current = [(4, "Clerk", now), (9, "admin", now)]
+    current = [row(id=4, username="Clerk", created_at=now), row(id=9, username="admin", created_at=now)]
     assert _map_archived_user_ids({"user_names": {"1": "admin", "2": "gone", "3": "clerk"}}, current) == {1: 9, 3: 4}
 
 
@@ -119,7 +120,10 @@ def test_older_archive_ids_are_trusted_only_for_accounts_that_existed_then():
     from app.backup.archive import _map_archived_user_ids
 
     now = datetime.now(UTC)
-    current = [(1, "admin", now - timedelta(days=30)), (2, "new.person", now)]
+    current = [
+        row(id=1, username="admin", created_at=now - timedelta(days=30)),
+        row(id=2, username="new.person", created_at=now),
+    ]
     manifest = {"exported_at": (now - timedelta(days=5)).isoformat()}
     assert _map_archived_user_ids(manifest, current) == {1: 1}
     assert _map_archived_user_ids({}, current) == {}

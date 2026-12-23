@@ -81,14 +81,14 @@ def _resolve_bill_mailing_address(conn, bill: dict) -> tuple[dict | None, str]:
             "FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)",
             (acct_num,),
         ).fetchone()
-    paperless = bool(meta.get("paperless_only")) or bool(acct_row and acct_row[5])
+    paperless = bool(meta.get("paperless_only")) or bool(acct_row and acct_row["paperless_only"])
     if paperless:
         return None, "paperless"
-    line1 = (meta.get("mailing_address_line1") or (acct_row[0] if acct_row else "") or "").strip()
-    line2 = (meta.get("mailing_address_line2") or (acct_row[1] if acct_row else "") or "").strip()
-    city = (meta.get("mailing_city") or (acct_row[2] if acct_row else "") or "").strip()
-    state = (meta.get("mailing_state") or (acct_row[3] if acct_row else "") or "").strip()
-    zip_code = (meta.get("mailing_zip") or (acct_row[4] if acct_row else "") or "").strip()
+    line1 = (meta.get("mailing_address_line1") or (acct_row["mailing_address_line1"] if acct_row else "") or "").strip()
+    line2 = (meta.get("mailing_address_line2") or (acct_row["mailing_address_line2"] if acct_row else "") or "").strip()
+    city = (meta.get("mailing_city") or (acct_row["mailing_city"] if acct_row else "") or "").strip()
+    state = (meta.get("mailing_state") or (acct_row["mailing_state"] if acct_row else "") or "").strip()
+    zip_code = (meta.get("mailing_zip") or (acct_row["mailing_zip"] if acct_row else "") or "").strip()
     if not (city and state and zip_code) and line2:
         pc, ps, pz = _parse_city_state_zip(line2)
         city = city or pc
@@ -112,8 +112,8 @@ def _load_print_mail_runtime(conn) -> tuple[bool, str, str, dict]:
     ).fetchone()
     if not row:
         return False, "lob", "", {}
-    cfg = decrypt_config_secrets(row[2] if isinstance(row[2], dict) else {}, ("webhook_secret",))
-    return bool(row[0]), (cfg.get("vendor") or "lob").strip(), decrypt_secret((row[1] or "").strip()), cfg
+    cfg = decrypt_config_secrets(row["config"] if isinstance(row["config"], dict) else {}, ("webhook_secret",))
+    return bool(row["enabled"]), (cfg.get("vendor") or "lob").strip(), decrypt_secret((row["api_key"] or "").strip()), cfg
 
 
 def _send_letter_to_print_mail_api(

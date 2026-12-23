@@ -18,6 +18,7 @@
 import pytest
 from app.payments import stripe_routes
 from fastapi import HTTPException
+from tests.support.rows import row
 
 VERIFIED = {"id": 5, "email": "Pat@Example.com", "email_verified": True, "permissions": []}
 
@@ -29,7 +30,10 @@ def _status(call) -> int:
 
 
 def _bill(bill_type, number="CIT-1", email="pat@example.com"):
-    return (1, number, bill_type, "", "", "$10.00", "unpaid", "", email)
+    return row(
+        id=1, reference_number=number, bill_type=bill_type, account_number="", description="",
+        amount_due="$10.00", payment_status="unpaid", amount_paid="", payer_email=email,
+    )
 
 
 @pytest.fixture()
@@ -77,16 +81,16 @@ def test_a_public_bill_needs_its_own_number(public_cards, number):
 
 def test_a_hidden_payment_card_closes_public_payment_but_not_to_the_owner_or_billing_staff(public_cards):
     public_cards(False)
-    row = _bill("utility")
-    assert _status(lambda: stripe_routes._require_bill_payer(None, row, "CIT-1")) == 404
-    stripe_routes._require_bill_payer(VERIFIED, row, "")
-    stripe_routes._require_bill_payer({"permissions": ["utilities.manage"]}, row, "")
+    bill = _bill("utility")
+    assert _status(lambda: stripe_routes._require_bill_payer(None, bill, "CIT-1")) == 404
+    stripe_routes._require_bill_payer(VERIFIED, bill, "")
+    stripe_routes._require_bill_payer({"permissions": ["utilities.manage"]}, bill, "")
 
 
 def test_other_bill_types_need_the_owner_or_billing_staff(public_cards):
-    row = _bill("license", email="owner@example.com")
-    assert _status(lambda: stripe_routes._require_bill_payer(None, row, "CIT-1")) == 401
-    assert _status(lambda: stripe_routes._require_bill_payer(VERIFIED, row, "CIT-1")) == 403
+    bill = _bill("license", email="owner@example.com")
+    assert _status(lambda: stripe_routes._require_bill_payer(None, bill, "CIT-1")) == 401
+    assert _status(lambda: stripe_routes._require_bill_payer(VERIFIED, bill, "CIT-1")) == 403
 
 
 def test_an_unverified_address_does_not_make_someone_the_owner(public_cards):
@@ -100,12 +104,15 @@ def _calendar(user, row, number):
 
 
 def test_calendar_fees_are_paid_by_number_owner_or_calendar_staff(public_cards):
-    row = (1, "RES-1", "Hall", "", "$5.00", "unpaid", "pat@example.com", "approved")
-    _calendar(None, row, "res-1")
-    assert _status(lambda: _calendar(None, row, "RES-2")) == 404
+    reservation = row(
+        id=1, reference_number="RES-1", facility_name="Hall", event_date="", fee_amount="$5.00",
+        payment_status="unpaid", payer_email="pat@example.com", status="approved",
+    )
+    _calendar(None, reservation, "res-1")
+    assert _status(lambda: _calendar(None, reservation, "RES-2")) == 404
     assert _status(lambda: _calendar(None, None, "RES-1")) == 404
     public_cards(False)
-    assert _status(lambda: _calendar(None, row, "RES-1")) == 404
-    _calendar(VERIFIED, row, "")
-    _calendar({"permissions": ["calendar.manage"]}, row, "")
+    assert _status(lambda: _calendar(None, reservation, "RES-1")) == 404
+    _calendar(VERIFIED, reservation, "")
+    _calendar({"permissions": ["calendar.manage"]}, reservation, "")
     assert _status(lambda: _calendar({"permissions": ["calendar.manage"]}, None, "")) == 404

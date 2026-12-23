@@ -78,26 +78,26 @@ def current_user(request: Request) -> dict | None:
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT u.id, u.username, u.role, u.permissions, u.email, u.is_default_password, u.email_verified, s.expires_at, "
-            "COALESCE(u.first_name, ''), COALESCE(u.last_name, '') "
+            "COALESCE(u.first_name, '') AS first_name, COALESCE(u.last_name, '') AS last_name "
             "FROM sessions s JOIN users u ON u.id = s.user_id "
             "WHERE s.token_hash = %s AND s.expires_at > now() AND u.is_active",
             (session_token_hash(token),),
         ).fetchone()
     if not row:
         return None
-    explicit = list(row[3]) if row[3] else []
-    exp_at = row[7]
+    explicit = list(row["permissions"]) if row["permissions"] else []
+    exp_at = row["expires_at"]
     return {
-        "id": row[0],
-        "username": row[1],
-        "role": row[2],
-        "email": row[4] or "",
-        "first_name": row[8] or "",
-        "last_name": row[9] or "",
-        "is_default_password": bool(row[5]),
-        "email_verified": bool(row[6]),
+        "id": row["id"],
+        "username": row["username"],
+        "role": row["role"],
+        "email": row["email"] or "",
+        "first_name": row["first_name"] or "",
+        "last_name": row["last_name"] or "",
+        "is_default_password": bool(row["is_default_password"]),
+        "email_verified": bool(row["email_verified"]),
         "is_platform_support": False,
-        "permissions": effective_permissions(row[2], explicit),
+        "permissions": effective_permissions(row["role"], explicit),
         "session_expires_at": exp_at.isoformat() if hasattr(exp_at, "isoformat") else None,
     }
 

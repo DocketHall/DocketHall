@@ -188,7 +188,7 @@ def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: d
         ).fetchone()
         if not r:
             raise HTTPException(status_code=404, detail="Account not found")
-    record_audit(user["username"], "utilities.update_account", "utility_account", str(account_id), f"Updated utility account {r[1]}")
+    record_audit(user["username"], "utilities.update_account", "utility_account", str(account_id), f"Updated utility account {r['account_number']}")
     return row_to_account(r)
 
 
@@ -202,18 +202,18 @@ def delete_utility_account(account_id: int, user: dict = Depends(require_utiliti
         ).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Account not found")
-        if existing[1] is not None:
+        if existing["tax_certified_year"] is not None:
             raise HTTPException(status_code=409, detail="Cannot delete a utility account certified to property taxes")
         open_bill = conn.execute(
             "SELECT 1 FROM municipal_bills "
             "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
             "AND payment_status IN ('unpaid', 'partial') LIMIT 1",
-            (existing[0],),
+            (existing["account_number"],),
         ).fetchone()
         if open_bill:
             raise HTTPException(status_code=409, detail="Cannot delete a utility account with unpaid or partial bills")
         conn.execute("DELETE FROM utility_accounts WHERE id = %s", (account_id,))
-    record_audit(user["username"], "utilities.delete_account", "utility_account", str(account_id), f"Deleted utility account {existing[0]}")
+    record_audit(user["username"], "utilities.delete_account", "utility_account", str(account_id), f"Deleted utility account {existing['account_number']}")
     return {"deleted": True}
 
 
@@ -402,8 +402,8 @@ def approve_utility_account(
                 (account_id, acct["meter_id"], acct["meter_id"], acct["service_address"], acct["service_address"]),
             ).fetchone()
             if prior:
-                prior_label = f"{prior[5]} ({', '.join(x for x in (prior[6], prior[7], prior[3] and f'meter {prior[3]}') if x) or 'no customer name'})"
-                closed_prior_balance = float(prior[4] or 0)
+                prior_label = f"{prior['account_number']} ({', '.join(x for x in (prior['customer_name'], prior['service_address'], prior['meter_id'] and f'meter {prior['meter_id']}') if x) or 'no customer name'})"
+                closed_prior_balance = float(prior["previous_balance"] or 0)
                 if closed_prior_balance > 0 and not force_close_with_balance:
                     raise HTTPException(
                         status_code=409,
@@ -420,10 +420,10 @@ def approve_utility_account(
                             "If that customer is staying, correct the application's meter ID or service address first."
                         ),
                     )
-                prev_id = prior[0]
-                carry_read = prior[1]
-                carry_date = prior[2]
-                carry_meter = (prior[3] or "").strip()
+                prev_id = prior["id"]
+                carry_read = prior["last_read_value"]
+                carry_date = prior["last_read_date"]
+                carry_meter = (prior["meter_id"] or "").strip()
                 conn.execute(
                     "UPDATE utility_accounts SET status = 'closed', closed_at = now(), updated_at = now() WHERE id = %s",
                     (prev_id,),

@@ -87,11 +87,11 @@ def _load_o365_config(conn) -> dict:
             "auto_provision": False,
             "default_role": "non_admin_staff",
         }
-    cfg = row[3] if isinstance(row[3], dict) else {}
+    cfg = row["config"] if isinstance(row["config"], dict) else {}
     return {
-        "enabled": bool(row[0]),
-        "client_secret": decrypt_secret(row[1] or ""),
-        "tenant_id": row[2] or "",
+        "enabled": bool(row["enabled"]),
+        "client_secret": decrypt_secret(row["api_key"] or ""),
+        "tenant_id": row["project_id"] or "",
         "client_id": str(cfg.get("client_id") or ""),
         "allowed_domains": str(cfg.get("allowed_domains") or ""),
         "auto_provision": bool(cfg.get("auto_provision", False)),
@@ -429,7 +429,7 @@ def _consume_o365_state(request: Request, code: str, state: str) -> dict:
         ).fetchone()
     if not row:
         raise HTTPException(status_code=400, detail="Expired OIDC state")
-    return {"nonce": row[0], "verifier": row[1], "next": row[2]}
+    return {"nonce": row["nonce"], "verifier": row["verifier"], "next": row["next_url"]}
 
 
 def _verify_o365_code(request: Request, code: str, entry: dict) -> tuple[dict, dict]:
@@ -511,7 +511,7 @@ def _find_o365_user(conn, who: _O365Identity):
             (who.oid,),
         ).fetchone()
         if legacy:
-            conn.execute("UPDATE users SET sso_subject = %s WHERE id = %s AND is_active = TRUE", (who.sso_key, legacy[0]))
+            conn.execute("UPDATE users SET sso_subject = %s WHERE id = %s AND is_active = TRUE", (who.sso_key, legacy["id"]))
             row = legacy
     return row
 
@@ -532,16 +532,16 @@ def _link_o365_user_by_email(conn, who: _O365Identity):
         conn.execute(
             "UPDATE users SET sso_subject = %s "
             "WHERE id = %s AND is_active = TRUE AND (sso_subject = '' OR sso_subject IS NULL)",
-            (who.sso_key, row[0]),
+            (who.sso_key, row["id"]),
         )
         # Anyone can self-register an applicant account, so its old password and sessions
         # end here. The owner can set a new password with a reset email.
         replaced = conn.execute(
             "UPDATE users SET password_hash = %s WHERE id = %s AND role = 'applicant' RETURNING id",
-            (hash_password(secrets.token_urlsafe(32)), row[0]),
+            (hash_password(secrets.token_urlsafe(32)), row["id"]),
         ).fetchone()
         if replaced:
-            conn.execute("DELETE FROM sessions WHERE user_id = %s", (row[0],))
+            conn.execute("DELETE FROM sessions WHERE user_id = %s", (row["id"],))
     return row
 
 
@@ -597,7 +597,7 @@ def _has_totp(conn, user_id: int) -> bool:
         "SELECT totp_enabled, totp_secret FROM users WHERE id = %s",
         (user_id,),
     ).fetchone()
-    return bool(totp_row and totp_row[0] and totp_row[1])
+    return bool(totp_row and totp_row["totp_enabled"] and totp_row["totp_secret"])
 
 
 def _is_fresh_o365_auth(claims: dict) -> bool:
@@ -651,13 +651,13 @@ def o365_login_callback(
             row = _provision_o365_user(conn, cfg, who)
             if isinstance(row, RedirectResponse):
                 return row
-        if not row[2]:
+        if not row["is_active"]:
             raise HTTPException(status_code=403, detail="Account is disabled")
-        if _has_totp(conn, row[0]):
+        if _has_totp(conn, row["id"]):
             return _o365_redirect("/?sso_error=totp_required")
-        session_token = _start_o365_session(conn, row[0], claims)
-        conn.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (row[0],))
-        record_audit(row[1], "auth.login_o365", "user", str(row[0]), f"Microsoft 365 SSO login ({who.email})", conn=conn)
+        session_token = _start_o365_session(conn, row["id"], claims)
+        conn.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (row["id"],))
+        record_audit(row["username"], "auth.login_o365", "user", str(row["id"]), f"Microsoft 365 SSO login ({who.email})", conn=conn)
 
     resp = _o365_redirect(entry["next"])
     resp.set_cookie(

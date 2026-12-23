@@ -39,98 +39,98 @@ _CODIF_INLINE_IMG_RE = re.compile(
 
 _KEY_REF_SPECS: list[tuple[str, str]] = [
     (
-        "SELECT object_key, COALESCE(NULLIF(filename, ''), NULLIF(title, ''), id::text) "
+        "SELECT object_key AS key, COALESCE(NULLIF(filename, ''), NULLIF(title, ''), id::text) AS label "
         "FROM agenda_documents WHERE object_key <> ''",
         "Agenda document: {label}",
     ),
     (
-        "SELECT uploaded_packet_key, id::text FROM agendas WHERE uploaded_packet_key <> ''",
+        "SELECT uploaded_packet_key AS key, id::text AS label FROM agendas WHERE uploaded_packet_key <> ''",
         "Agenda #{label} uploaded packet",
     ),
     (
-        "SELECT uploaded_minutes_key, id::text FROM agendas WHERE uploaded_minutes_key <> ''",
+        "SELECT uploaded_minutes_key AS key, id::text AS label FROM agendas WHERE uploaded_minutes_key <> ''",
         "Agenda #{label} uploaded minutes",
     ),
     (
-        "SELECT object_key, COALESCE(NULLIF(filename, ''), id::text) "
+        "SELECT object_key AS key, COALESCE(NULLIF(filename, ''), id::text) AS label "
         "FROM council_submission_documents WHERE object_key <> ''",
         "Council submission: {label}",
     ),
     (
-        "SELECT city_logo_key, 'city logo' FROM agenda_preferences WHERE city_logo_key <> ''",
+        "SELECT city_logo_key AS key, 'city logo' AS label FROM agenda_preferences WHERE city_logo_key <> ''",
         "Site branding: {label}",
     ),
     (
-        "SELECT hero_image_key, 'hero image' FROM agenda_preferences WHERE hero_image_key <> ''",
+        "SELECT hero_image_key AS key, 'hero image' AS label FROM agenda_preferences WHERE hero_image_key <> ''",
         "Site branding: {label}",
     ),
     (
-        "SELECT object_key, COALESCE(NULLIF(filename, ''), id::text) "
+        "SELECT object_key AS key, COALESCE(NULLIF(filename, ''), id::text) AS label "
         "FROM repository_files WHERE object_key <> ''",
         "Records repository: {label}",
     ),
     (
-        "SELECT fulfillment_object_key, id::text "
+        "SELECT fulfillment_object_key AS key, id::text AS label "
         "FROM public_records_requests WHERE fulfillment_object_key <> ''",
         "FOIA request #{label} fulfillment",
     ),
     (
-        "SELECT attachment_key, id::text FROM city_notices WHERE attachment_key <> ''",
+        "SELECT attachment_key AS key, id::text AS label FROM city_notices WHERE attachment_key <> ''",
         "City notice #{label} attachment",
     ),
     (
-        "SELECT image_key, id::text FROM blog_categories WHERE image_key <> ''",
+        "SELECT image_key AS key, id::text AS label FROM blog_categories WHERE image_key <> ''",
         "Blog category #{label} image",
     ),
     (
-        "SELECT image_key, id::text FROM blog_posts WHERE image_key <> ''",
+        "SELECT image_key AS key, id::text AS label FROM blog_posts WHERE image_key <> ''",
         "Blog post #{label} image",
     ),
     (
-        "SELECT object_key, COALESCE(NULLIF(section_number, ''), id::text) "
+        "SELECT object_key AS key, COALESCE(NULLIF(section_number, ''), id::text) AS label "
         "FROM code_sections WHERE object_key <> ''",
         "City Code §{label} PDF",
     ),
     (
-        "SELECT object_key, COALESCE(NULLIF(filename, ''), NULLIF(title, ''), id::text) "
+        "SELECT object_key AS key, COALESCE(NULLIF(filename, ''), NULLIF(title, ''), id::text) AS label "
         "FROM photo_items WHERE object_key <> ''",
         "Photo gallery: {label}",
     ),
     (
-        "SELECT object_key, ('#' || permit_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)) "
+        "SELECT object_key AS key, ('#' || permit_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)) AS label "
         "FROM permit_documents WHERE object_key <> ''",
         "Permit {label}",
     ),
     (
-        "SELECT coi_object_key, id::text FROM contractor_licenses WHERE coi_object_key <> ''",
+        "SELECT coi_object_key AS key, id::text AS label FROM contractor_licenses WHERE coi_object_key <> ''",
         "Contractor #{label} active COI",
     ),
     (
-        "SELECT object_key, ('#' || contractor_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)) "
+        "SELECT object_key AS key, ('#' || contractor_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)) AS label "
         "FROM contractor_documents WHERE object_key <> ''",
         "Contractor {label}",
     ),
     (
-        "SELECT object_key, ('#' || complaint_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)) "
+        "SELECT object_key AS key, ('#' || complaint_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)) AS label "
         "FROM complaint_documents WHERE object_key <> ''",
         "Complaint {label}",
     ),
     (
-        "SELECT object_key, COALESCE(NULLIF(filename, ''), id::text) "
+        "SELECT object_key AS key, COALESCE(NULLIF(filename, ''), id::text) AS label "
         "FROM property_surveys WHERE object_key <> ''",
         "Property survey: {label}",
     ),
     (
-        "SELECT source_object_key, source_type || ':' || source_id::text "
+        "SELECT source_object_key AS key, source_type || ':' || source_id::text AS label "
         "FROM accessible_html_companions WHERE source_object_key <> ''",
         "Accessible HTML companion: {label}",
     ),
     (
-        "SELECT attachment_key, order_number FROM spot_orders WHERE attachment_key <> ''",
+        "SELECT attachment_key AS key, order_number AS label FROM spot_orders WHERE attachment_key <> ''",
         "Spot reservation {label}",
     ),
     (
-        "SELECT object_key, source_type || ':' || source_id::text "
+        "SELECT object_key AS key, source_type || ':' || source_id::text AS label "
         "FROM pdf_original_versions WHERE object_key <> ''",
         "Original file kept before an accessibility update: {label}",
     ),
@@ -153,8 +153,8 @@ def _collect_referenced_keys(conn) -> tuple[dict[str, list[str]], str]:  # noqa:
         try:
             with conn.transaction():
                 rows = conn.execute(sql_query).fetchall()
-            for key, label in rows:
-                _add_ref(refs, key, fmt.format(label=label))
+            for r in rows:
+                _add_ref(refs, r["key"], fmt.format(label=r["label"]))
         except UndefinedTable:
             logger.debug("Skipping unbootstrapped table in storage ref query %s", sql_query, exc_info=True)
 
@@ -164,7 +164,8 @@ def _collect_referenced_keys(conn) -> tuple[dict[str, list[str]], str]:  # noqa:
             sec_rows = conn.execute(
                 "SELECT id, section_number, body FROM code_sections WHERE body LIKE '%/api/codification/images/%'"
             ).fetchall()
-        for sec_id, sec_num, body in sec_rows:
+        for r in sec_rows:
+            sec_id, sec_num, body = r["id"], r["section_number"], r["body"]
             for img_sec_id, fname in _CODIF_INLINE_IMG_RE.findall(body or ""):
                 raw_key = f"codification/images/{img_sec_id}/{fname}"
                 label = f"City Code §{sec_num or sec_id} inline image"
@@ -180,7 +181,8 @@ def _collect_referenced_keys(conn) -> tuple[dict[str, list[str]], str]:  # noqa:
                 "WHERE previous_body LIKE '%/api/codification/images/%' "
                 "OR new_body LIKE '%/api/codification/images/%'"
             ).fetchall()
-        for sec_id, prev_body, new_body in rev_rows:
+        for r in rev_rows:
+            sec_id, prev_body, new_body = r["section_id"], r["previous_body"], r["new_body"]
             for txt in (prev_body or "", new_body or ""):
                 for img_sec_id, fname in _CODIF_INLINE_IMG_RE.findall(txt):
                     raw_key = f"codification/images/{img_sec_id}/{fname}"

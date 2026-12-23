@@ -301,7 +301,7 @@ def _save_imported_bill(conn, row: dict, checked: _ImportRow, settings: dict, ba
         "UPDATE municipal_bills SET payment_status = 'rolled_over', updated_at = now() "
         "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
         "AND id <> %s AND payment_status IN ('unpaid', 'partial')",
-        (account_number, br[0]),
+        (account_number, br["id"]),
     )
     return bill
 

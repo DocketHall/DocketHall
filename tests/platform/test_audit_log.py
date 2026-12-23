@@ -22,6 +22,7 @@ from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
 from app import audit as audit_mod
+from tests.support.rows import row
 
 
 def test_login_records_auth_login_in_audit_log(admin_client):
@@ -90,7 +91,7 @@ class AuditLogTests(unittest.TestCase):
 
         backup_audits = []
         with patch.object(archive, "require_not_demo_mode"), patch.object(
-            archive.pool, "connection", side_effect=lambda: _pool_of(_SimpleConn((7, None)))
+            archive.pool, "connection", side_effect=lambda: _pool_of(_SimpleConn(row(backup_reminder_days=7, last_backup_at=None)))
         ), patch.object(archive, "record_audit", side_effect=lambda *a, **kw: backup_audits.append(a)):
             archive.update_backup_settings(archive.BackupSettingsIn(reminder_days=7), {"username": "admin"})
         self.assertEqual(len(backup_audits), 1)

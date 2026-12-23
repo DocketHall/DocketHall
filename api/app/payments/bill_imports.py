@@ -162,10 +162,10 @@ async def import_bills_csv(  # noqa: C901, PLR0915
                         (ref,),
                     ).fetchone()
                     if exists:
-                        require_bill_type_permission(user, exists[1])
-                        if (exists[2] or "").strip().lower() in _TERMINAL_BILL_STATUSES:
+                        require_bill_type_permission(user, exists["bill_type"])
+                        if (exists["payment_status"] or "").strip().lower() in _TERMINAL_BILL_STATUSES:
                             skipped += 1
-                            reject(row_label, f"Bill is already {exists[2]} and was not changed")
+                            reject(row_label, f"Bill is already {exists['payment_status']} and was not changed")
                             continue
                     upserted = conn.execute(
                         "INSERT INTO municipal_bills "
@@ -188,8 +188,8 @@ async def import_bills_csv(  # noqa: C901, PLR0915
                         continue
                     if exists:
                         updated += 1
-                        if exists[1] == "utility" and exists[3]:
-                            affected_utility_accounts.add(exists[3])
+                        if exists["bill_type"] == "utility" and exists["account_number"]:
+                            affected_utility_accounts.add(exists["account_number"])
                     else:
                         created += 1
                     if btype == "utility" and acct:
