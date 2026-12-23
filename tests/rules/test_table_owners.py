@@ -31,8 +31,9 @@ PART_OF = {
     "records": "modules/records",
     "webhook_delivery": "webhooks",
 }
-# Created with the agenda tables, before the site's own settings were a feature.
-OWNED_ELSEWHERE = {"agenda_preferences": "site_settings"}
+# The first is created with the agenda tables, before the site's own settings were a feature.
+# The other is made by a migration, because the assistant had it first.
+OWNED_ELSEWHERE = {"agenda_preferences": "site_settings", "permit_ai_reviews": "permits"}
 # These change every feature's tables, because that is their job.
 EXEMPT = {"migrations", "constraints"}
 

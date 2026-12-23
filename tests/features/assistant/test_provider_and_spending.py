@@ -67,7 +67,7 @@ class ProviderAndSpendingTests(unittest.TestCase):
 
     def test_ai_pydantic_models_enforce_bounds(self):
         from app.ai_assistant.models import AiConfigIn, AiPendingActionIn
-        from app.ai_assistant.routes import PermitEvaluateIn
+        from app.modules.permits_reviews import PermitEvaluateIn
         from pydantic import ValidationError
 
         with self.assertRaises(ValidationError):
