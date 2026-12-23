@@ -236,7 +236,7 @@ def _get_str_kw(call: ast.Call, key: str) -> str:
             return kw.value.value
     return ""
 
-def _ast_unauthenticated_routes() -> set[tuple[str, str]]:
+def _ast_unauthenticated_routes() -> set[tuple[str, str]]:  # noqa: C901, PLR0912
     found: set[tuple[str, str]] = set()
     for path in sorted(API_APP.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -363,7 +363,7 @@ class RoutesTests(unittest.TestCase):
             f"Stale entries in PUBLIC_AND_INLINE_AUTH_ROUTES (route removed or now requires auth): {stale}",
         )
 
-    def test_live_app_routes_require_auth_or_are_allowlisted(self):
+    def test_live_app_routes_require_auth_or_are_allowlisted(self):  # noqa: C901
         try:
             from fastapi.routing import APIRoute
         except ImportError:

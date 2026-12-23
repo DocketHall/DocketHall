@@ -270,7 +270,7 @@ def _log_agenda_event(conn, agenda_id: int, action: str, actor: str = "", note: 
     )
 
 
-def _doc_type_label(filename: str, content_type: str = "") -> str:
+def _doc_type_label(filename: str, content_type: str = "") -> str:  # noqa: ARG001
     fname_l = (filename or "").lower()
     if fname_l.endswith(".pdf"):
         return "PDF"

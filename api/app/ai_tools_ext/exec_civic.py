@@ -89,7 +89,7 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     )
 
 
-def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:
+def execute_civic_ext_tool(conn, name: str, args: dict, user: dict, username: str) -> tuple[dict, dict | None] | None:  # noqa: C901, PLR0912, PLR0915
     if name == "delete_agenda_item":
         return delete_agenda_item_tool(args, user)
 

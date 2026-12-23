@@ -301,7 +301,7 @@ def _contractors_with_insurance(conn, contractor_ids: list[int]) -> set[int]:
     return {r[0] for r in rows}
 
 
-def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> list[dict]:
+def _hydrate_permits(conn, rows: list[tuple], include_internal: bool = True) -> list[dict]:  # noqa: C901, PLR0912
     if not rows:
         return []
     ids = [r[0] for r in rows]
@@ -594,7 +594,7 @@ def _compute_statutory_clock(planning_data: dict | None, status: str, today: dat
     }
 
 
-def _clean_planning_data(raw: dict[str, Any] | None) -> dict[str, Any]:
+def _clean_planning_data(raw: dict[str, Any] | None) -> dict[str, Any]:  # noqa: C901
     if not isinstance(raw, dict):
         return {}
     out: dict[str, Any] = {}
@@ -609,7 +609,7 @@ def _clean_planning_data(raw: dict[str, Any] | None) -> dict[str, Any]:
             try:
                 date.fromisoformat(v)
             except ValueError:
-                raise HTTPException(status_code=400, detail=f"{k.replace('_', ' ').title()} must be YYYY-MM-DD")
+                raise HTTPException(status_code=400, detail=f"{k.replace('_', ' ').title()} must be YYYY-MM-DD") from None
         out[k] = v
     out["extended_60_days"] = bool(raw.get("extended_60_days"))
     if raw.get("agenda_backlog_id"):
@@ -683,7 +683,7 @@ def _parse_optional_date(raw: str | None, label: str) -> date | None:
     try:
         return date.fromisoformat(val)
     except ValueError:
-        raise HTTPException(status_code=400, detail=f"{label} must be YYYY-MM-DD")
+        raise HTTPException(status_code=400, detail=f"{label} must be YYYY-MM-DD") from None
 
 
 def _row_to_contractor(r, today: date) -> dict:
@@ -1089,7 +1089,7 @@ def _notify_permit_staff(
         )
 
 
-def build_external_payment_url(base_url: str, permit: dict) -> str:
+def build_external_payment_url(base_url: str, permit: dict) -> str:  # noqa: C901
     """Build an external payment portal URL (with CP Teller query-string pre-fill when applicable)."""
     raw = (base_url or "").strip()
     if not raw:
@@ -1222,7 +1222,7 @@ def _send_permit_payment_request(
     )
 
 
-def compute_permit_ledger_cents(entries) -> dict[str, int]:
+def compute_permit_ledger_cents(entries) -> dict[str, int]:  # noqa: C901
     """Compute permit fee, adjustment, waiver, payment, refund, and escrow totals in integer cents.
 
     Accepts either dicts (keys: entry_type, amount_cents, status) or 3-tuples
@@ -1600,9 +1600,11 @@ def _auto_issue_blocker(conn, permit: dict, type_template: Any) -> str:
     ]
     if waiting:
         return f"Review not finished: {', '.join(waiting)}"
-    if permit["contractor_id"] is None and (permit["contractor_name"] or permit["contractor_license"]):
-        if not _check_contractor_compliance(conn, permit["contractor_license"])["matched"]:
-            return "The contractor is not in the city's contractor registry."
+    if (
+        permit["contractor_id"] is None and (permit["contractor_name"] or permit["contractor_license"])
+        and not _check_contractor_compliance(conn, permit["contractor_license"])["matched"]
+    ):
+        return "The contractor is not in the city's contractor registry."
     return ""
 
 

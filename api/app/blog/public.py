@@ -219,7 +219,7 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
             body.author_name, body.author_email, body.body
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(

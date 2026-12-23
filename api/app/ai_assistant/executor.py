@@ -89,7 +89,7 @@ def _record_ai_tool_audit(conn, name: str, result_obj: dict, action_card: dict |
     record_audit(username, f"ai.{name}", target_type, target_id, summary, conn=conn)
 
 
-def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]:
+def _execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]:  # noqa: C901
     """Execute a validated tool call after enforcing module and permission checks."""
     denied = _check_tool_access(name, user)
     if denied:

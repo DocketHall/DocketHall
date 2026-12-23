@@ -255,7 +255,7 @@ _VALID_FIELD_TYPES = {"text", "textarea", "number", "date", "select", "radio", "
 _MAX_FORM_FIELDS_BYTES = 64 * 1024
 
 
-def _clean_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+def _clean_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]]:  # noqa: C901, PLR0912
     if not isinstance(fields, list):
         return []
     out: list[dict[str, Any]] = []
@@ -308,7 +308,7 @@ def _parse_optional_date(val: str | None) -> date | None:
     try:
         return date.fromisoformat(str(val).strip())
     except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid date format '{val}'; expected YYYY-MM-DD")
+        raise HTTPException(status_code=400, detail=f"Invalid date format '{val}'; expected YYYY-MM-DD") from None
 
 
 def _compute_poll_results(conn, form_id: int, fields: list[dict[str, Any]]) -> dict:
@@ -511,7 +511,7 @@ def _should_send_form_notification(form_id: int) -> bool:
 
 def _voter_key(form_id: int, kind: str, value: str) -> str:
     """Per-poll key that recognises a repeat vote without storing who voted next to the answers."""
-    return hashlib.sha256(f"poll:{form_id}:{kind}:{value}".encode("utf-8")).hexdigest() if value else ""
+    return hashlib.sha256(f"poll:{form_id}:{kind}:{value}".encode()).hexdigest() if value else ""
 
 
 def _mail_is_configured(conn) -> bool:
@@ -547,7 +547,7 @@ def _check_poll_voter(conn, form_id: int, allow_anonymous: bool, user: dict | No
 
 
 @router.post("/public/{form_id}/submit", status_code=201, dependencies=[Depends(require_public_card_enabled("forms"))])
-def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
+def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):  # noqa: C901, PLR0912, PLR0915
     user = current_user(request)
     with pool.connection() as conn, conn.transaction():
         f_row = conn.execute(

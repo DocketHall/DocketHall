@@ -42,6 +42,7 @@ from .helpers import (
     _log_agenda_event,
     _validate_media,
 )
+from datetime import UTC
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -338,7 +339,7 @@ def notify_agenda_finalized(agenda: dict, user: dict, request: Request | None = 
 
 
 @router.patch("/{agenda_id}")
-def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dict = Depends(get_staff_user)):
+def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dict = Depends(get_staff_user)):  # noqa: C901, PLR0912, PLR0915
     with pool.connection() as conn, conn.transaction():
         prev = conn.execute(
             "SELECT status, finalized_at, minutes_status, title, body, meeting_date, meeting_time "
@@ -350,19 +351,17 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
         prev_status, prev_finalized_at, prev_minutes_status = prev[0], prev[1], prev[2]
 
         prefs = _load_preferences(conn) if (body.body is not None or body.status is not None) else None
-        if body.body is not None:
-            # An agenda may keep a body that has since been removed from the preferences.
-            if body.body.strip() != prev[4] and body.body.strip() not in prefs["bodies"]:
-                raise HTTPException(
-                    status_code=400, detail="Body must be one of the configured agenda bodies"
-                )
+        # An agenda may keep a body that has since been removed from the preferences.
+        if body.body is not None and body.body.strip() != prev[4] and body.body.strip() not in prefs["bodies"]:
+            raise HTTPException(
+                status_code=400, detail="Body must be one of the configured agenda bodies"
+            )
         next_status = body.status.strip() if body.status is not None else None
         cat_map = {c["name"]: c for c in prefs["categories"]} if prefs else {}
-        if next_status:
-            if next_status not in cat_map:
-                raise HTTPException(
-                    status_code=400, detail="Category must be one of the configured agenda categories"
-                )
+        if next_status and next_status not in cat_map:
+            raise HTTPException(
+                status_code=400, detail="Category must be one of the configured agenda categories"
+            )
         is_next_final = bool(
             next_status
             and (cat_map.get(next_status, {}).get("warn_on_leave") or next_status.lower().startswith("finalized"))
@@ -394,13 +393,13 @@ def update_agenda(agenda_id: int, body: AgendaPatch, request: Request, user: dic
         set_sched_pub = body.scheduled_publish_at is not None
         sched_pub_dt = None
         if set_sched_pub and body.scheduled_publish_at.strip():
-            from datetime import datetime, timezone
+            from datetime import datetime
             try:
                 sched_pub_dt = datetime.fromisoformat(body.scheduled_publish_at.strip().replace("Z", "+00:00"))
                 if sched_pub_dt.tzinfo is None:
-                    sched_pub_dt = sched_pub_dt.replace(tzinfo=timezone.utc)
+                    sched_pub_dt = sched_pub_dt.replace(tzinfo=UTC)
             except ValueError:
-                raise HTTPException(status_code=400, detail="scheduled_publish_at must be an ISO-8601 date/time")
+                raise HTTPException(status_code=400, detail="scheduled_publish_at must be an ISO-8601 date/time") from None
             _require_image_descriptions(conn, agenda_id)
         new_details = {
             "title": (body.title or "").strip() or prev[3],
@@ -604,7 +603,7 @@ def save_agenda_as_template(
 
 
 @router.delete("/{agenda_id}")
-def delete_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):
+def delete_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):  # noqa: C901, PLR0912
     require_not_demo_mode("Deleting agendas")
     with pool.connection() as conn, conn.transaction():
         ag = conn.execute(

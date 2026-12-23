@@ -388,10 +388,7 @@ def _clean_custom_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, 
         }
         if ftype == "impervious_table":
             raw_rows = raw.get("rows")
-            if isinstance(raw_rows, list):
-                rows = [str(r).strip() for r in raw_rows if str(r).strip()]
-            else:
-                rows = []
+            rows = [str(r).strip() for r in raw_rows if str(r).strip()] if isinstance(raw_rows, list) else []
             item["rows"] = rows or [
                 "Home Footprint",
                 "Garage",
@@ -409,7 +406,7 @@ def _clean_custom_data(data: Any) -> dict[str, Any]:
     return {str(k): v for k, v in data.items() if str(k).strip()}
 
 
-def _validate_custom_data(custom_fields: list[dict[str, Any]], custom_data: dict[str, Any], type_name: str) -> None:
+def _validate_custom_data(custom_fields: list[dict[str, Any]], custom_data: dict[str, Any], type_name: str) -> None:  # noqa: C901
     for f in custom_fields:
         if not f.get("required"):
             continue

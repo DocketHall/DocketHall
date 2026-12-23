@@ -31,7 +31,7 @@ export function InlineEditable({
   title,
   ariaLabel = '',
   className = '',
-  as: Tag = 'span',
+  as: Tag = /** @type {any} */ ('span'), // any element name; `any` keeps the ref assignable
   style = {},
   onSave,
 }) {

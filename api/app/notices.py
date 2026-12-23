@@ -14,7 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """News Flash, Public Notices, Bids/RFPs, and Job Postings module."""
-from datetime import date
+from datetime import date, UTC
+import contextlib
 import hashlib
 import os
 import re
@@ -178,11 +179,11 @@ def _parse_optional_date(val: str | None) -> date | None:
     try:
         return date.fromisoformat(s)
     except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid date format '{s}'; expected YYYY-MM-DD")
+        raise HTTPException(status_code=400, detail=f"Invalid date format '{s}'; expected YYYY-MM-DD") from None
 
 
 def _parse_optional_ts(val: str | None):
-    from datetime import datetime, timezone
+    from datetime import datetime
     if val is None:
         return None
     s = val.strip()
@@ -191,10 +192,10 @@ def _parse_optional_ts(val: str | None):
     try:
         dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
         if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
+            dt = dt.replace(tzinfo=UTC)
         return dt
     except ValueError:
-        raise HTTPException(status_code=400, detail="publish_at must be an ISO-8601 date/time")
+        raise HTTPException(status_code=400, detail="publish_at must be an ISO-8601 date/time") from None
 
 
 def _row_to_notice(r, public_only: bool = False) -> dict:
@@ -356,7 +357,7 @@ def create_notice(
 
 
 @router.patch("/{notice_id}")
-def update_notice(
+def update_notice(  # noqa: C901
     notice_id: int,
     body: NoticePatch,
     request: Request,
@@ -383,9 +384,7 @@ def update_notice(
         new_url = _validate_attachment_url(body.attachment_url) if body.attachment_url is not None else None
         drop_file = bool(prev[2]) and new_url is not None and new_url != _uploaded_attachment_url(notice_id)
         target_published = body.is_published if body.is_published is not None else was_published
-        if target_published:
-            next_sched = None
-        elif clear_pub:
+        if target_published or clear_pub:
             next_sched = None
         elif pub_dt is not None:
             next_sched = pub_dt
@@ -505,10 +504,8 @@ def delete_notice(
         if not row:
             raise HTTPException(status_code=404, detail="Notice not found")
     if row[2]:
-        try:
+        with contextlib.suppress(Exception):
             _storage().remove_object(_bucket(), row[2])
-        except Exception:
-            pass
     record_audit(user["username"], "notice.delete", "city_notices", str(notice_id), f"Deleted notice #{notice_id}: {row[1]}")
     return {"deleted": True, "id": notice_id}
 
@@ -569,7 +566,7 @@ async def upload_notice_attachment(
                 )
         obj_key = tenant_object_key(f"notices/{notice_id}/{uuid.uuid4().hex[:12]}-{orig}")
         public_url = _uploaded_attachment_url(notice_id)
-        with staged_object(_storage(), _bucket(), obj_key, __import__("io").BytesIO(cleaned), length=len(cleaned), content_type=ctype):
+        with staged_object(_storage(), _bucket(), obj_key, __import__("io").BytesIO(cleaned), length=len(cleaned), content_type=ctype):  # noqa: SIM117
             with pool.connection() as conn, conn.transaction():
                 locked = conn.execute(
                     "SELECT attachment_key FROM city_notices WHERE id = %s FOR UPDATE",

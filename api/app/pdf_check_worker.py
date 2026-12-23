@@ -18,6 +18,7 @@
 This file must not import the application: it is started for every check, and it reads untrusted files
 without access to the server's settings or database.
 """
+import contextlib
 import io
 import json
 import logging
@@ -85,7 +86,7 @@ def titles_disagree(title: str, expected: str) -> bool:
     return not ((mine & theirs) - {"committee", "commission", "council", "board"})
 
 
-def analyze_structure(reader: PdfReader) -> dict[str, Any]:
+def analyze_structure(reader: PdfReader) -> dict[str, Any]:  # noqa: C901, PLR0912, PLR0915
     """Walk the tag tree: tagged content count, headings, figures and tables."""
     out: dict[str, Any] = {"content_refs": 0, "headings": 0, "figures": [], "tables": []}
     root = _resolve(reader.trailer.get("/Root")) or {}
@@ -172,7 +173,7 @@ _TOKEN_RE = re.compile(
 )
 
 
-def _has_untagged_content(data: bytes, resources: Any, budget: list[int], depth: int = 0) -> bool:
+def _has_untagged_content(data: bytes, resources: Any, budget: list[int], depth: int = 0) -> bool:  # noqa: C901, PLR0912
     """Whether the stream draws text or images outside both a tagged span and an artifact."""
     budget[0] -= len(data)
     if budget[0] < 0:
@@ -264,7 +265,7 @@ def _page_list(pages: list[int]) -> str:
     return ", ".join(str(lo) if lo == hi else f"{lo}-{hi}" for lo, hi in ranges)
 
 
-def inspect_pdf(
+def inspect_pdf(  # noqa: C901, PLR0912, PLR0915
     pdf_bytes: bytes, filename: str = "", context_note: str = "", expected_title: str = ""
 ) -> dict[str, Any]:
     """Run automatic accessibility checks. Passing them is not conformance: a person still has to review."""
@@ -528,7 +529,7 @@ _A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 _P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
 
 
-def check_office_compliance(raw: bytes, filename: str = "") -> dict[str, Any]:
+def check_office_compliance(raw: bytes, filename: str = "") -> dict[str, Any]:  # noqa: C901, PLR0912, PLR0915
     """Automatic checks for Word, Excel and PowerPoint files: title, language, headings, alt text, table headers."""
     ext = os.path.splitext(filename or "")[1].lower()
     checks: list[dict[str, str]] = []
@@ -681,10 +682,9 @@ def _limit_resources(cpu_seconds: int, memory_bytes: int) -> None:
     import resource
 
     for kind, value in ((resource.RLIMIT_CPU, cpu_seconds), (resource.RLIMIT_AS, memory_bytes)):
-        try:
+        # Not every platform enforces both; the caller's time limit always applies.
+        with contextlib.suppress(OSError, ValueError):
             resource.setrlimit(kind, (value, value))
-        except (OSError, ValueError):
-            pass  # not every platform enforces both; the caller's time limit always applies
 
 
 def main() -> int:

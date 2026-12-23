@@ -126,7 +126,7 @@ def _split_heading_and_body(rest: str) -> tuple[str, str]:
     return (_smart_title(r[:80].rstrip(".:")), r)
 
 
-def _match_heading_for_scheme(block: str, scheme: str) -> tuple[str, str, str] | None:
+def _match_heading_for_scheme(block: str, scheme: str) -> tuple[str, str, str] | None:  # noqa: C901, PLR0912
     """Try matching a block as a child heading under a specific numbering scheme."""
     b = block.strip()
     if not b:
@@ -154,9 +154,11 @@ def _match_heading_for_scheme(block: str, scheme: str) -> tuple[str, str, str] |
         # Reject ordinary prose/decimal values unless heading punctuation/ALL-CAPS/title-case is present
         if rest[0].islower():
             return None
-        if not (_CAPS_ONLY_HEAD_RE.match(rest) or _CAPS_INLINE_HEAD_RE.match(rest) or _PUNCT_HEAD_RE.match(rest)):
-            if len(rest) > 90 or rest.endswith((".", ",")) and "." not in rest[:-1]:
-                return None
+        if (
+            not (_CAPS_ONLY_HEAD_RE.match(rest) or _CAPS_INLINE_HEAD_RE.match(rest) or _PUNCT_HEAD_RE.match(rest))
+            and (len(rest) > 90 or rest.endswith((".", ",")) and "." not in rest[:-1])
+        ):
+            return None
         title, inline = _split_heading_and_body(rest)
         if not title:
             return None
@@ -199,7 +201,7 @@ def _match_heading_for_scheme(block: str, scheme: str) -> tuple[str, str, str] |
     return None
 
 
-def _build_children_for_scheme(
+def _build_children_for_scheme(  # noqa: C901
     paragraphs: list[str],
     scheme: str,
     parent_number: str = "",
@@ -275,11 +277,11 @@ def _build_children_for_scheme(
     return ("\n\n".join(preamble_blocks).strip(), children)
 
 
-def split_section_body_into_children(
+def split_section_body_into_children(  # noqa: C901, PLR0912, PLR0915
     body: str,
     parent_number: str = "",
     line_meta: dict | None = None,
-    toc: list | None = None,
+    toc: list | None = None,  # noqa: ARG001
 ) -> tuple[str, list[dict], str]:
     """Split a monolithic code section body into recursive child sections across common city formats."""
     raw = (body or "").strip()
@@ -368,7 +370,7 @@ def split_section_body_into_children(
     return (raw, [], "")
 
 
-def _detect_multi_section_book(
+def _detect_multi_section_book(  # noqa: C901, PLR0912, PLR0915
     paragraphs: list[str],
     filename: str = "",
     warnings: list[str] | None = None,
@@ -634,7 +636,7 @@ def _placeholder_section_number(raw_bytes: bytes) -> str:
     return f"Unnumbered {hashlib.sha256(raw_bytes).hexdigest()[:8]}"
 
 
-def parse_code_pdf(
+def parse_code_pdf(  # noqa: C901, PLR0912, PLR0915
     raw_bytes: bytes,
     filename: str = "",
     split_children: bool = True,

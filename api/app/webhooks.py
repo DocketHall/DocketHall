@@ -24,7 +24,7 @@ import secrets
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -107,7 +107,7 @@ def _minimize_delivery_payload(envelope: dict) -> dict:
         "timestamp": envelope.get("timestamp", ""),
         "tenant": envelope.get("tenant", ""),
         "data": safe_data,
-        "data_keys": sorted(str(k) for k in raw_data.keys())[:25],
+        "data_keys": sorted(str(k) for k in raw_data)[:25],
     }
 
 
@@ -144,7 +144,7 @@ def _validate_target_url(raw: str) -> str:
     try:
         return validate_public_url(url, resolve_dns=True)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 def _mask_secret(secret: str) -> str:
@@ -208,7 +208,7 @@ def _send_single_delivery(
         sig = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
         headers["X-DocketHall-Signature"] = f"sha256={sig}"
         ts_sig = hmac.new(
-            secret.encode("utf-8"), f"{ts}.".encode("utf-8") + raw_body, hashlib.sha256
+            secret.encode("utf-8"), f"{ts}.".encode() + raw_body, hashlib.sha256
         ).hexdigest()
         headers["X-DocketHall-Signature-V2"] = f"t={ts},v1={ts_sig}"
 
@@ -283,7 +283,7 @@ def _queue_event(conn, event_type: str, data: dict) -> None:
     rows = conn.execute("SELECT id, name, events FROM outbound_webhooks WHERE enabled = TRUE").fetchall()
     envelope = {
         "event": event_type,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
         "tenant": get_current_tenant_slug() or "default",
         "data": data,
     }
@@ -451,7 +451,7 @@ def test_webhook(
             raise HTTPException(status_code=404, detail="Webhook not found")
     envelope = {
         "event": "webhook.test",
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
         "tenant": get_current_tenant_slug() or "default",
         "data": {"webhook_id": row[0], "webhook_name": row[1], "message": "Test delivery from DocketHall"},
     }

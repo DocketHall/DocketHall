@@ -21,7 +21,7 @@ import html
 import logging
 import re
 import unicodedata
-from typing import Iterable, Sequence
+from collections.abc import Iterable, Sequence
 
 logger = logging.getLogger(__name__)
 

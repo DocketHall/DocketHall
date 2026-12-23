@@ -56,6 +56,7 @@ if [ -d .git ]; then
   update_checkout
 fi
 
+# shellcheck disable=SC2329  # run by the trap below
 ensure_api_started() {
   docker compose -f docker-compose.demo.yml start api >/dev/null 2>&1 || true
 }
@@ -82,7 +83,7 @@ else
   docker compose -f docker-compose.demo.yml start api
 fi
 
-for i in $(seq 1 90); do
+for _ in $(seq 1 90); do
   if curl -fsS http://127.0.0.1:8080/api/health >/dev/null 2>&1; then
     echo "Demo reset complete!"
     exit 0

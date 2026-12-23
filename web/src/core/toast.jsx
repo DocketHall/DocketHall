@@ -20,7 +20,11 @@ import { announce } from './announce.js';
 import { ConfirmDialogHost } from './ConfirmDialog.jsx';
 import ReauthDialogHost from './ReauthDialog.jsx';
 
-const ToastContext = createContext(() => {});
+/**
+ * @typedef {(message: string, type?: string | boolean, action?: { label: string, onClick: () => void } | null) => void} ShowToast
+ */
+
+const ToastContext = createContext(/** @type {ShowToast} */ (() => {}));
 
 let nextToastId = 1;
 

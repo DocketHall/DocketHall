@@ -117,7 +117,7 @@ def test_modules_branding_audit_sla_integrations_reads(admin_client):
         assert res.status_code == 200, f"{path} failed: {res.status_code} {res.text}"
 
 
-def test_backup_export_and_import_restores_all_stored_data(admin_client):
+def test_backup_export_and_import_restores_all_stored_data(admin_client):  # noqa: PLR0915
     import io
     import json
     import zipfile
@@ -413,7 +413,7 @@ def test_backup_covers_all_persistent_tables_and_columns(admin_client):
         assert cols == export_map[tname], f"Column mismatch on {tname}: db-backup={cols - export_map[tname]}, backup-db={export_map[tname] - cols}"
 
 
-def test_backup_export_import_preserves_all_object_keys_and_watchers(admin_client):
+def test_backup_export_import_preserves_all_object_keys_and_watchers(admin_client):  # noqa: PLR0915
     """Backup export/import must preserve blog category/post images, uploaded agenda PDFs, and permit watchers."""
     import io
     import json

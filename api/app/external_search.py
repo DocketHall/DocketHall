@@ -87,7 +87,7 @@ def _is_public_ip(ip_str: str) -> bool:
     )
 
 
-def _validate_and_resolve_public_url(
+def _validate_and_resolve_public_url(  # noqa: C901, PLR0912
     raw_url: str,
     *,
     resolve_dns: bool = True,
@@ -118,18 +118,18 @@ def _validate_and_resolve_public_url(
         if "not allowed" in str(exc):
             raise
         if "." not in host:
-            raise ValueError(f"Invalid public hostname: {host}")
+            raise ValueError(f"Invalid public hostname: {host}") from exc
         if resolve_dns:
             try:
                 infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
             except socket.gaierror as gerr:
                 raise ValueError(f"Could not resolve hostname '{host}': {gerr}") from gerr
             if not infos:
-                raise ValueError(f"Could not resolve hostname '{host}'")
+                raise ValueError(f"Could not resolve hostname '{host}'") from exc
             for info in infos:
                 addr = info[4][0]
                 if not _is_public_ip(addr):
-                    raise ValueError(f"Hostname '{host}' resolves to non-public IP {addr}")
+                    raise ValueError(f"Hostname '{host}' resolves to non-public IP {addr}") from exc
                 if pinned_ip is None:
                     pinned_ip = addr
 
@@ -329,7 +329,7 @@ def _score_text(text: str, terms: list[str]) -> int:
     return sum(lower.count(t.lower()) for t in terms if t)
 
 
-def search_external_websites(query: str, configured_urls: list[str], site_filter: str = "") -> dict:
+def search_external_websites(query: str, configured_urls: list[str], site_filter: str = "") -> dict:  # noqa: C901, PLR0912, PLR0915
     """Search configured external websites using WordPress REST search + link/sitemap crawling."""
     terms = [t for t in re.findall(r"[A-Za-z0-9]{2,}", query or "") if t.lower() not in {"the", "and", "for", "what", "when", "where", "how", "are", "with"}][:8]
     if not terms:

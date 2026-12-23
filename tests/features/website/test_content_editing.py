@@ -18,7 +18,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, UTC
 from unittest.mock import patch
 
 import pytest
@@ -136,14 +136,14 @@ def test_public_album_never_uses_a_hidden_cover(admin_client, anon_client):
 
 def test_photo_dates_change_only_when_sent(admin_client):
     aid = _album(admin_client, "Dates")
-    later = (datetime.now(timezone.utc) + timedelta(days=9)).isoformat()
+    later = (datetime.now(UTC) + timedelta(days=9)).isoformat()
     pid = _photo(admin_client, aid, publish_at=later, expires_at="2099-01-01")
     kept = admin_client.patch(f"/api/gallery/photos/{pid}", json={"title": "New"}).json()
     assert kept["expires_at"] == "2099-01-01"
-    assert datetime.fromisoformat(kept["publish_at"]) > datetime.now(timezone.utc)
+    assert datetime.fromisoformat(kept["publish_at"]) > datetime.now(UTC)
     out = admin_client.patch(f"/api/gallery/photos/{pid}", json={"publish_at": None, "expires_at": None}).json()
     assert out["expires_at"] is None
-    assert datetime.fromisoformat(out["publish_at"]) <= datetime.now(timezone.utc) + timedelta(seconds=5)
+    assert datetime.fromisoformat(out["publish_at"]) <= datetime.now(UTC) + timedelta(seconds=5)
 
 
 def test_photo_list_pages(admin_client):

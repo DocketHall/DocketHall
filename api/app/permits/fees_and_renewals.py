@@ -65,7 +65,7 @@ def _lock_mutable_permit(conn, permit_id: int) -> None:
         raise HTTPException(status_code=409, detail="Cannot modify fee ledger on a closed, denied, withdrawn, or expired permit")
 
 
-def _require_mutable_fee_entry(entry_type: str, status: str, payment_method: str, *, action: str) -> None:
+def _require_mutable_fee_entry(entry_type: str, status: str, payment_method: str, *, action: str) -> None:  # noqa: ARG001
     if (payment_method or "").strip().lower() == "stripe":
         raise HTTPException(status_code=409, detail=f"Cannot {action} an online Stripe payment ledger entry")
     if (entry_type or "").strip().lower() in ("payment", "refund"):
@@ -73,7 +73,7 @@ def _require_mutable_fee_entry(entry_type: str, status: str, payment_method: str
 
 
 @router.post("/{permit_id}/fees", status_code=201)
-def add_fee_entry(
+def add_fee_entry(  # noqa: C901
     permit_id: int,
     body: FeeEntryIn,
     request: Request,
@@ -581,9 +581,9 @@ def push_permit_to_agenda_backlog(
                 "RETURNING id",
                 (title, "\n".join(desc_parts), target_body, target_date),
             ).fetchone()
-        except Exception:
+        except Exception as exc:
             logger.warning("Agenda backlog unavailable when pushing permit %s", permit_id, exc_info=True)
-            raise HTTPException(status_code=400, detail="Agenda backlog unavailable")
+            raise HTTPException(status_code=400, detail="Agenda backlog unavailable") from exc
         pd["agenda_backlog_id"] = row[0]
         conn.execute(
             "UPDATE permits SET planning_data = %s::jsonb, updated_at = now() WHERE id = %s",

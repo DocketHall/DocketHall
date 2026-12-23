@@ -166,7 +166,7 @@ class DocumentUploadsTests(unittest.TestCase):
                 validate_document_upload(spoof_name, payload)
             self.assertEqual(ctx.exception.status_code, 400, f"Expected 400 for {spoof_name}")
 
-    def test_orphan_cleanup_on_db_failure_across_upload_endpoints(self):
+    def test_orphan_cleanup_on_db_failure_across_upload_endpoints(self):  # noqa: C901
         from app import notices, records
         from app.agendas import preferences
         from app.blog import routes as blog_routes

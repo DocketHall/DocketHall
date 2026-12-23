@@ -18,7 +18,7 @@
 from __future__ import annotations
 
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -42,7 +42,7 @@ def _post(client, title, **over):
     return res.json()
 
 def _in(**delta):
-    return (datetime.now(timezone.utc) + timedelta(**delta)).isoformat()
+    return (datetime.now(UTC) + timedelta(**delta)).isoformat()
 
 def _make_due(post_id):
     from app.db import pool
@@ -167,7 +167,7 @@ def test_post_stays_up_through_its_last_day_in_the_city(admin_client, anon_clien
 
 class BlogTests(unittest.TestCase):
     def test_row_to_post_public_omits_created_by_and_pending_comment_count(self):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         row = (
             1, 2, "post-slug", "Title", "Lead", "Body", ["news"], "City Comms",
             False, "", False, True, now, None, True, "", "staff_user_1", now, now,

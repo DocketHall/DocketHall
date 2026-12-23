@@ -200,11 +200,7 @@ class LiveMeetingTests(unittest.TestCase):
             def execute(self, q, params=()):
                 s = str(q)
                 res = MagicMock()
-                if "FROM agendas WHERE id = %s" in s:
-                    res.fetchone.return_value = (1,)
-                elif "FROM agenda_items WHERE id = %s AND agenda_id = %s" in s:
-                    res.fetchone.return_value = (1,)
-                elif "COALESCE(MAX(queue_order)" in s:
+                if "FROM agendas WHERE id = %s" in s or "FROM agenda_items WHERE id = %s AND agenda_id = %s" in s or "COALESCE(MAX(queue_order)" in s:
                     res.fetchone.return_value = (1,)
                 elif "INSERT INTO agenda_speakers" in s:
                     res.fetchone.return_value = (55,)

@@ -92,7 +92,7 @@ def _belongs_to_official(conn, name: str, user_id: int | None) -> bool:
     return any(_name_key(n) == key for n in names)
 
 
-def comment_display_name(conn, user: dict, requested: str) -> str:
+def comment_display_name(conn, user: dict, requested: str) -> str:  # noqa: C901
     """Choose the public name for a signed-in commenter. Raises ValueError with a message for the commenter.
 
     The comment stays tied to the account; this only decides what the public page shows.

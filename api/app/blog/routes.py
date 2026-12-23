@@ -16,7 +16,7 @@
 """Municipal Blog categories, rich-text posts, custom header text, RSS feeds, and resident comment moderation."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import io
 import os
 import re
@@ -212,7 +212,7 @@ async def upload_category_image(
     obj_key, orig, ctype, raw = await _upload_validated_image(file, f"blog/categories/{category_id}")
 
     def _store_cat_img() -> dict:
-        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
+        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
             with pool.connection() as conn, conn.transaction():
                 locked = conn.execute(
                     "SELECT image_key FROM blog_categories WHERE id = %s FOR UPDATE",
@@ -354,7 +354,7 @@ def run_scheduled_publishing(request: Request | None = None) -> int:
             "  FOR UPDATE SKIP LOCKED"
             ") UPDATE blog_posts p SET pending_announcement = '' FROM due WHERE p.id = due.id "
             "RETURNING p.id, due.pending_announcement",
-            (datetime.now(timezone.utc),),
+            (datetime.now(UTC),),
         ).fetchall()
         posts = [
             (
@@ -390,10 +390,10 @@ def create_post(
     if not title:
         raise HTTPException(status_code=400, detail="Post title is required")
     tags = normalize_tags(body.tags)
-    pub_dt = _parse_publish_at(body.publish_at) or datetime.now(timezone.utc)
+    pub_dt = _parse_publish_at(body.publish_at) or datetime.now(UTC)
     exp_date = _parse_expires_at(body.expires_at)
     pending = ""
-    if body.is_published and pub_dt > datetime.now(timezone.utc):
+    if body.is_published and pub_dt > datetime.now(UTC):
         pending = "subscribers" if body.notify_subscribers else "staff"
 
     with pool.connection() as conn, conn.transaction():
@@ -448,7 +448,7 @@ def create_post(
 
 
 @router.patch("/posts/{post_id}")
-def update_post(
+def update_post(  # noqa: C901, PLR0912
     post_id: int,
     body: PostPatch,
     request: Request,
@@ -462,7 +462,7 @@ def update_post(
     # no stop date means "never". A date that was not sent stays as it is.
     pub_dt = None
     if "publish_at" in body.model_fields_set:
-        pub_dt = _parse_publish_at(body.publish_at) or datetime.now(timezone.utc)
+        pub_dt = _parse_publish_at(body.publish_at) or datetime.now(UTC)
     set_exp = "expires_at" in body.model_fields_set
     exp_date = _parse_expires_at(body.expires_at)
     tags_json = Jsonb(normalize_tags(body.tags)) if body.tags is not None else None
@@ -593,7 +593,7 @@ async def upload_post_image(
     obj_key, orig, ctype, raw = await _upload_validated_image(file, f"blog/posts/{post_id}")
 
     def _store_post_img() -> dict:
-        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
+        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
             with pool.connection() as conn, conn.transaction():
                 locked = conn.execute(
                     "SELECT image_key FROM blog_posts WHERE id = %s FOR UPDATE",

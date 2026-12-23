@@ -20,6 +20,13 @@ else
   echo "==> [pre-commit] Ruff is not installed; CI will run it."
 fi
 
+if command -v mypy >/dev/null 2>&1; then
+  echo "==> [pre-commit] Python types"
+  mypy
+else
+  echo "==> [pre-commit] mypy is not installed; CI will run it."
+fi
+
 if python3 -c 'import pytest, fastapi, psycopg' >/dev/null 2>&1; then
   echo "==> [pre-commit] Backend tests that need no database"
   python3 -m pytest -m "not db" -q -p no:randomly

@@ -296,7 +296,7 @@ _ALLOWED_BULK_ACTIONS = {"publish", "unpublish", "reformat", "split", "reextract
 MAX_BULK_REEXTRACT_SECTIONS = 50
 
 
-def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
+def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:  # noqa: C901, PLR0912, PLR0915
     action = (body.action or "").strip().lower()
     raw_ids = sorted({int(x) for x in body.section_ids if int(x) > 0})
     if not raw_ids:
@@ -521,4 +521,4 @@ async def bulk_section_action(
     try:
         return await run_in_threadpool(_bulk_section_action_worker, body, user)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

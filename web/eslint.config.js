@@ -72,4 +72,14 @@ export default [
       ],
     },
   },
+  {
+    // Size and complexity limits for production code. Existing offenders are counted
+    // in eslint-suppressions.json; only remove from that file, never add.
+    files: ['src/**/*.{js,jsx}'],
+    ignores: ['src/**/*.test.{js,jsx}', 'src/**/__tests__/**', 'src/test/**'],
+    rules: {
+      'max-lines-per-function': ['error', { max: 200, skipBlankLines: true, skipComments: true, IIFEs: true }],
+      complexity: ['error', 20],
+    },
+  },
 ];

@@ -16,8 +16,8 @@
 """Object storage client: SeaweedFS/S3 via boto3 (default) or local filesystem (STORAGE_BACKEND=local)."""
 from __future__ import annotations
 
-from contextlib import contextmanager
-from datetime import datetime, timezone
+from contextlib import contextmanager, suppress
+from datetime import datetime, UTC
 import logging
 import os
 import shutil
@@ -60,8 +60,7 @@ class S3ObjectResponse:
         return self._body.read() if amt is None or amt < 0 else self._body.read(amt)
 
     def stream(self, amt: int = 32 * 1024):
-        for chunk in self._body.iter_chunks(chunk_size=amt):
-            yield chunk
+        yield from self._body.iter_chunks(chunk_size=amt)
 
     def close(self) -> None:
         self._body.close()
@@ -145,13 +144,13 @@ class LocalStorageClient:
                 out.append(SimpleNamespace(
                     object_name=rel,
                     size=st.st_size,
-                    last_modified=datetime.fromtimestamp(st.st_mtime, tz=timezone.utc),
+                    last_modified=datetime.fromtimestamp(st.st_mtime, tz=UTC),
                 ))
             if not recursive:
                 break
         return out
 
-    def put_object(self, bucket_name: str, object_name: str, data, length: int = -1, content_type: str = "application/octet-stream"):
+    def put_object(self, bucket_name: str, object_name: str, data, length: int = -1, content_type: str = "application/octet-stream"):  # noqa: ARG002
         path = self._resolve(bucket_name, object_name)
         parent_dir = os.path.dirname(path)
         os.makedirs(parent_dir, exist_ok=True)
@@ -171,10 +170,8 @@ class LocalStorageClient:
                 out.flush()
             os.replace(tmp_path, path)
         except Exception:
-            try:
+            with suppress(OSError):
                 os.unlink(tmp_path)
-            except OSError:
-                pass
             raise
 
     def get_object(self, bucket_name: str, object_name: str) -> LocalObjectResponse:
@@ -183,10 +180,8 @@ class LocalStorageClient:
 
     def remove_object(self, bucket_name: str, object_name: str) -> None:
         path = self._resolve(bucket_name, object_name)
-        try:
+        with suppress(FileNotFoundError):
             os.unlink(path)
-        except FileNotFoundError:
-            pass
 
     def copy_object(self, bucket_name: str, object_name: str, source) -> None:
         src_bucket = getattr(source, "bucket_name", bucket_name)
@@ -315,13 +310,11 @@ class BotoS3StorageClient:
                 ))
         return out
 
-    def put_object(self, bucket_name: str, object_name: str, data, length: int = -1, content_type: str = "application/octet-stream"):
+    def put_object(self, bucket_name: str, object_name: str, data, length: int = -1, content_type: str = "application/octet-stream"):  # noqa: ARG002
         self._ensure_bucket(bucket_name)
         if hasattr(data, "seek"):
-            try:
+            with suppress(Exception):
                 data.seek(0)
-            except Exception:
-                pass
         self._client.put_object(
             Bucket=bucket_name,
             Key=object_name,
@@ -600,7 +593,7 @@ _CANONICAL_EXT_MIME: dict[str, str] = {
 }
 
 
-def validate_document_upload(
+def validate_document_upload(  # noqa: C901, PLR0912
     filename: str,
     raw: bytes,
     *,

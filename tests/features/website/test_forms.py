@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import unittest
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from unittest.mock import MagicMock, patch
 
 from app import forms
@@ -212,7 +212,7 @@ class FormsTests(unittest.TestCase):
         ]
         form_row = (1, "test-form", "Test Form", "general", "", fields, True, False, None, True, 0, None, None, "admin", "")
         req = MagicMock()
-        city_today = patch.object(forms, "city_today", return_value=datetime.now(timezone.utc).date())
+        city_today = patch.object(forms, "city_today", return_value=datetime.now(UTC).date())
         city_today.start()
         self.addCleanup(city_today.stop)
         visitor = patch.object(forms, "current_user", return_value=None)
@@ -251,7 +251,7 @@ class FormsTests(unittest.TestCase):
         self.assertEqual(forms._format_response_value({"roof": 1200}), '{"roof": 1200}')
 
         # export_submissions_csv sets nosniff and private, no-store
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         conn_csv = _FakeConn([
             [("Test Form", fields)],
             [(1, "Alice", "a@example.com", {"name": "Alice", "imp": {"roof": 1200}}, "new", now)],

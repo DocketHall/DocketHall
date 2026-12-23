@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import asynccontextmanager, contextmanager, suppress
 import asyncio
 import logging
 import os
@@ -78,10 +78,8 @@ def _advisory_lock(lock_id: int):
                         conn.commit()
                 except Exception:
                     logger.warning("Failed to release advisory lock %s; closing connection", lock_id, exc_info=True)
-                    try:
+                    with suppress(Exception):
                         conn.close()
-                    except Exception:
-                        pass
 
 
 def _run_scheduled_publishing_for_all_tenants() -> None:
@@ -158,7 +156,7 @@ DAILY_JOB_CHECK_SECONDS = 600
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI):  # noqa: ARG001, C901
     _warn_plaintext_managed_secrets()
     body_guard.configure_upload_spool()
     open_pool()
@@ -235,7 +233,7 @@ async def refuse_invalid_request(request: Request, exc: RequestValidationError):
 
 
 @app.exception_handler(DataError)
-async def refuse_unstorable_text(request: Request, exc: DataError):
+async def refuse_unstorable_text(request: Request, exc: DataError):  # noqa: ARG001
     # PostgreSQL holds every character except NUL, in text and in JSON. Any other DataError is a bug, so let it show.
     if "NUL" not in str(exc) and "\\u0000" not in str(exc):
         raise exc
@@ -254,7 +252,7 @@ async def demo_mode_infra_guard_middleware(request: Request, call_next):
 
 
 @app.middleware("http")
-async def origin_csrf_middleware(request: Request, call_next):
+async def origin_csrf_middleware(request: Request, call_next):  # noqa: C901, PLR0912
     if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.url.path not in ("/api/payments/webhook", "/api/utilities/mail-webhook"):
         from urllib.parse import urlparse
 
@@ -308,7 +306,7 @@ def _resolve_request_id(raw: str | None) -> str:
 
 
 @app.middleware("http")
-async def observability_and_rate_limit_middleware(request: Request, call_next):
+async def observability_and_rate_limit_middleware(request: Request, call_next):  # noqa: C901, PLR0912
     req_id = _resolve_request_id(request.headers.get("x-request-id"))
     t0 = time.monotonic()
 

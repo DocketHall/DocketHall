@@ -204,9 +204,11 @@ def _is_boundary_line(line: str, prev_line: str = "") -> bool:
                 if (rest and rest[0].islower()) or (rx == _PREFIXED_SEC_LINE_RE and prev_wrap_ref):
                     return False
             return True
-    if _DOT_OUTLINE_RE.match(line):
-        if not prev or prev.endswith((".", ":", ";", ")", '"', "!", "?")) or len(prev) <= 72:
-            return True
+    if (  # noqa: SIM103
+        _DOT_OUTLINE_RE.match(line)
+        and (not prev or prev.endswith((".", ":", ";", ")", '"', "!", "?")) or len(prev) <= 72)
+    ):
+        return True
     return False
 
 
@@ -472,7 +474,7 @@ def _page_has_only_text(page) -> bool:
         return False
 
 
-def extract_pdf_document(
+def extract_pdf_document(  # noqa: C901, PLR0912, PLR0915
     raw_bytes: bytes,
     enable_ocr: bool = True,
     ocr_slot_held: bool = False,
@@ -611,7 +613,7 @@ def extract_pdf_document(
                                 with tenant_context(tenant_slug, tenant_schema):
                                     return _ocr_page(item[0])
 
-                            def _ocr_page(p_idx: int) -> str:
+                            def _ocr_page(p_idx: int) -> str:  # noqa: C901
                                 img_path = os.path.join(tmpdir, f"page_{p_idx}.png")
                                 with render_lock:
                                     if time.monotonic() >= ocr_deadline:
@@ -704,7 +706,7 @@ def extract_pdf_document(
     }
 
 
-def _strip_page_edges(pages: list[str]) -> list[str]:
+def _strip_page_edges(pages: list[str]) -> list[str]:  # noqa: C901, PLR0912
     cleaned_pages: list[list[str]] = []
     edge_counts: Counter[str] = Counter()
 
@@ -793,7 +795,7 @@ def _repair_ocr_section_numbers(text: str) -> str:
     return repaired
 
 
-def clean_pdf_pages(pages_text: list[str]) -> str:
+def clean_pdf_pages(pages_text: list[str]) -> str:  # noqa: C901, PLR0912, PLR0915
     """Clean extracted PDF pages: strip headers/footers, de-hyphenate, repair OCR numbers, and reflow."""
     if not pages_text:
         return ""
@@ -870,7 +872,7 @@ def clean_pdf_pages(pages_text: list[str]) -> str:
     return "\n\n".join(p if isinstance(p, str) else "\n".join(p) for p in paragraphs)
 
 
-def extract_ordinance_metadata(text: str, filename: str = "") -> dict[str, str]:
+def extract_ordinance_metadata(text: str, filename: str = "") -> dict[str, str]:  # noqa: C901
     """Extract the most recent ordinance reference and ISO effective date from code text or filename."""
     ord_ref = ""
     matches = _ORD_NUM_RE.findall(text or "")

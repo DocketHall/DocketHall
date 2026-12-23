@@ -340,7 +340,7 @@ def _attach_submission_doc_to_item(
 
 
 @router.post("/council/submissions/{sub_id}/documents", status_code=201)
-async def upload_council_submission_document(
+async def upload_council_submission_document(  # noqa: C901, PLR0915
     sub_id: int,
     file: UploadFile = File(...),
     title: str = Form("", max_length=300),
@@ -356,7 +356,7 @@ async def upload_council_submission_document(
     doc_title = title.strip() or os.path.splitext(safe_name)[0].replace("_", " ").strip() or safe_name
     sha = hashlib.sha256(data).hexdigest()
 
-    def _store() -> dict:
+    def _store() -> dict:  # noqa: C901, PLR0912
         with pool.connection() as conn:
             sub = conn.execute(
                 "SELECT submitted_by, status, accepted_agenda_id, accepted_item_id FROM council_submissions WHERE id = %s",
@@ -541,7 +541,7 @@ def decline_council_submission_document(
 
 
 @router.post("/council/submissions/{sub_id}/accept")
-def accept_council_submission(
+def accept_council_submission(  # noqa: C901, PLR0912, PLR0915
     sub_id: int, body: AcceptSubmissionIn, request: Request, user: dict = Depends(get_staff_user)
 ):
     """Accept a pending council submission onto an existing or newly created agenda."""

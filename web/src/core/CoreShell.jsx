@@ -81,6 +81,7 @@ const ADVANCED_SECTIONS = new Set([
 ]);
 
 // Pages that exist only for one module switch. Pages with tabs drop the tab themselves.
+/** @type {Array<[RegExp, string, string]>} [path, module, feature] */
 const FEATURE_PAGES = [
   [/^council$/, 'agendas', 'council_submissions'],
   [/^permits-reports$/, 'permits', 'reports'],
@@ -229,7 +230,10 @@ export default function CoreShell() {
   const lastSectionRef = useRef('');
   const showToast = useToast();
 
-  const applyBranding = useCallback(({ cityTitle, hasLogo, logoVer, demoMode }) => {
+  const applyBranding = useCallback((
+    /** @type {{ cityTitle?: string, hasLogo?: boolean, logoVer?: number, demoMode?: boolean }} */
+    { cityTitle, hasLogo, logoVer, demoMode },
+  ) => {
     const t = (cityTitle || '').trim();
     setBranding(prev => ({
       cityTitle: t,
@@ -632,7 +636,8 @@ export default function CoreShell() {
   const ActiveComponent = resolved?.component;
   const activeSection = resolved?.activeSection || '';
 
-  const activeNavMeta = useMemo(() => {
+  /** @typedef {{ groupLabel: string, itemLabel: string, iconId?: string, section?: string, recordId?: string }} NavMeta */
+  const activeNavMeta = useMemo(/** @returns {NavMeta | null} */ () => {
     if (routeMissing) return { groupLabel: 'Workspace', itemLabel: 'Page not found' };
     // Look in both views: a member page can be opened while the Staff menu is showing.
     const cleanHash = hash.split('?')[0];
@@ -764,7 +769,7 @@ export default function CoreShell() {
             ref={navRef}
             aria-label="Workspace navigation"
             className={mobileNavOpen ? 'mobile-open' : ''}
-            style={{ '--nav-top': `${mobileNavTop}px` }}
+            style={/** @type {import('react').CSSProperties} */ ({ '--nav-top': `${mobileNavTop}px` })}
           >
             {hasStaffView && hasMemberView && (
               <div
@@ -776,7 +781,7 @@ export default function CoreShell() {
                     const nextView = effectiveNavView === 'staff' ? 'member' : 'staff';
                     setNavView(nextView);
                     const buttons = e.currentTarget.querySelectorAll('[role="tab"]');
-                    buttons[nextView === 'staff' ? 0 : 1]?.focus();
+                    /** @type {HTMLElement | undefined} */ (buttons[nextView === 'staff' ? 0 : 1])?.focus();
                   }
                 }}
                 style={{

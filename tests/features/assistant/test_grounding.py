@@ -107,7 +107,7 @@ def test_ai_tool_schema_and_public_allowlist_invariants():
     assert "update_permit_status" not in public_names
 
 
-def test_oakridge_golden_grounding_and_antihallucination_evals(oakridge_eval_seed):
+def test_oakridge_golden_grounding_and_antihallucination_evals(oakridge_eval_seed):  # noqa: C901, PLR0912
     data = oakridge_eval_seed
     cases = data["cases"]
     assert len(cases) >= 30, f"Expected >= 30 golden eval cases, found {len(cases)}"

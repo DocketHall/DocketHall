@@ -39,6 +39,8 @@ const AUDIENCE_LABELS = {
   admin: 'Administrators',
 };
 
+/** @type {{ slug: string, title: string, category: string, audience: string, sort_order: number | string,
+ *   body: string, is_published: boolean }} */
 const EMPTY_FORM = {
   slug: '',
   title: '',

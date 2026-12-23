@@ -16,6 +16,7 @@
 """AI Assistant FastAPI routes and command loop."""
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
 import json
@@ -29,7 +30,8 @@ import threading
 
 _AI_STREAM_EXECUTOR = ThreadPoolExecutor(max_workers=16, thread_name_prefix="ai-stream")
 import time
-from typing import Annotated, Any, Callable, Literal
+from typing import Annotated, Any, Literal
+from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -181,7 +183,7 @@ def get_ai_status(user: dict = Depends(_require_ai_user)):
 
 
 @router.put("/config")
-def save_ai_config(
+def save_ai_config(  # noqa: C901
     body: AiConfigIn,
     user: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),
@@ -348,7 +350,7 @@ def _describe_proposed_action(name: str, args: dict) -> str:
     return f"{title} — {values}" if values else title
 
 
-def _proposed_action_title(name: str, args: dict) -> str:
+def _proposed_action_title(name: str, args: dict) -> str:  # noqa: C901, PLR0912
     a = args or {}
     if name == "create_agenda":
         return f"Create agenda '{a.get('title') or 'Meeting Agenda'}' on {a.get('meeting_date', '')} at {a.get('meeting_time') or '6:30 PM'}"
@@ -447,7 +449,7 @@ def _propose_action(name: str, args: dict, user: dict, pending_actions: list[dic
     return {"ok": True, "status": "pending_confirmation", "proposed": title, "visibility": visibility}
 
 
-def _run_ai_command(
+def _run_ai_command(  # noqa: C901, PLR0912, PLR0915
     prompt: str,
     history: list[dict],
     user: dict,
@@ -819,7 +821,7 @@ _STAFF_AI_STREAM_SEM = threading.Semaphore(8)
 _MAX_SSE_QUEUE_ITEMS = 256
 
 
-def _sse_ai_stream(
+def _sse_ai_stream(  # noqa: C901, PLR0915
     prompt: str,
     hist: list[dict],
     user: dict,
@@ -849,7 +851,7 @@ def _sse_ai_stream(
             except queue.Full:
                 if time.monotonic() >= deadline:
                     cancel_ev.set()
-                    raise TimeoutError("AI SSE stream consumer stalled")
+                    raise TimeoutError("AI SSE stream consumer stalled") from None
 
     def _on_event(ev_name: str, data: dict) -> None:
         _safe_put((ev_name, data))
@@ -877,10 +879,8 @@ def _sse_ai_stream(
             if not cancel_ev.is_set():
                 _safe_put(("error", {"detail": "AI request failed", "status_code": 500}))
         finally:
-            try:
+            with contextlib.suppress(queue.Full):
                 q.put_nowait(None)
-            except queue.Full:
-                pass
             sem.release()
 
     try:

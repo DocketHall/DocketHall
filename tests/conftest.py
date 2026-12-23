@@ -21,6 +21,19 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.database import create_worker_database
+
+
+def pytest_configure(config):
+    """Give each pytest-xdist worker its own database, so parallel tests cannot see each other's rows.
+
+    What stays shared is the server: the dockethall_app login, which every worker prepares
+    the same way, and advisory locks, which PostgreSQL already keeps per database.
+    """
+    worker = getattr(config, "workerinput", {}).get("workerid")
+    if worker and _postgres_configured():
+        os.environ["POSTGRES_DB"] = create_worker_database(worker)
+
 
 def pytest_collection_modifyitems(items):
     """Mark every test that reaches the running app, so `-m "not db"` is the quick, database-free run."""

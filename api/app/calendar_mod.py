@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City Calendar & Configurable Facility Reservations module."""
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, UTC
 import hashlib
 import re
 import secrets
@@ -278,7 +278,7 @@ def _parse_date(val: str, label: str = "Date") -> date:
     try:
         return date.fromisoformat(val.strip())
     except ValueError:
-        raise HTTPException(status_code=400, detail=f"{label} must be YYYY-MM-DD")
+        raise HTTPException(status_code=400, detail=f"{label} must be YYYY-MM-DD") from None
 
 
 # ------------------------------------------------------------------ public endpoints
@@ -291,8 +291,8 @@ def get_public_calendar(month: str = Query("", max_length=16)):
             y, m = int(parts[0]), int(parts[1])
             start_dt = date(y, m, 1)
             end_dt = date(y + 1, 1, 1) if m == 12 else date(y, m + 1, 1)
-        except Exception:
-            raise HTTPException(status_code=400, detail="month must be YYYY-MM")
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail="month must be YYYY-MM") from exc
     else:
         today = city_today()
         start_dt = date(today.year, today.month, 1)
@@ -506,7 +506,7 @@ def download_event_ics(kind: Literal["meeting", "event"], item_id: int):
     if start_clock:
         # Emit UTC instants so the event is correct whatever zone the resident's calendar uses.
         def _utc(local: datetime) -> str:
-            return local.replace(tzinfo=tz).astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            return local.replace(tzinfo=tz).astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
 
         start_local = datetime(ev_date.year, ev_date.month, ev_date.day, *start_clock)
         end_clock = _parse_clock(end_t)
@@ -540,7 +540,7 @@ def download_event_ics(kind: Literal["meeting", "event"], item_id: int):
         "PRODID:-//DocketHall//City Calendar//EN",
         "BEGIN:VEVENT",
         f"UID:{kind}-{item_id}@dockethall",
-        f"DTSTAMP:{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}",
+        f"DTSTAMP:{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}",
         dtstart,
         dtend,
         f"SUMMARY:{_ics_esc(title)}",
@@ -669,7 +669,7 @@ def _send_reservation_received(res: dict, request: Request, *, conn=None) -> Non
 
 
 @rentals_router.post("/reservations/public", status_code=201, dependencies=[Depends(require_public_card_enabled("reservations"))])
-def create_public_reservation(body: PublicReservationIn, request: Request):
+def create_public_reservation(body: PublicReservationIn, request: Request):  # noqa: C901, PLR0912, PLR0915
     name = body.requester_name.strip()
     if not name:
         raise field_error("Your name is required", "requester_name")
@@ -764,7 +764,7 @@ def create_public_reservation(body: PublicReservationIn, request: Request):
                 "unconfirmed" if confirm_by_email else "pending",
                 known,
                 _hash_confirm_token(token) if confirm_by_email else "",
-                datetime.now(timezone.utc) + timedelta(hours=_CONFIRM_LINK_HOURS) if confirm_by_email else None,
+                datetime.now(UTC) + timedelta(hours=_CONFIRM_LINK_HOURS) if confirm_by_email else None,
             ),
         ).fetchone()
         res_id = row[0]
@@ -955,7 +955,7 @@ def create_facility(body: FacilityIn, user: dict = Depends(require_permission("c
                     ),
                 ).fetchone()
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail=f"Facility '{name}' already exists")
+            raise HTTPException(status_code=409, detail=f"Facility '{name}' already exists") from None
     record_audit(user["username"], "calendar.facility_create", "facility", str(row[0]), f"Created facility {name}")
     return _row_to_facility(row)
 
@@ -1009,7 +1009,7 @@ def update_facility(fac_id: int, body: FacilityPatch, user: dict = Depends(requi
                     ),
                 ).fetchone()
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail="A facility with that name already exists")
+            raise HTTPException(status_code=409, detail="A facility with that name already exists") from None
         if not row:
             raise HTTPException(status_code=404, detail="Facility not found")
     record_audit(user["username"], "calendar.facility_update", "facility", str(fac_id), f"Updated facility {row[1]}")
@@ -1222,7 +1222,7 @@ class CalendarEventPatch(BaseModel):
 
 
 @router.patch("/events/{ev_id}")
-def update_calendar_event(ev_id: int, body: CalendarEventPatch, user: dict = Depends(require_permission("calendar.manage"))):
+def update_calendar_event(ev_id: int, body: CalendarEventPatch, user: dict = Depends(require_permission("calendar.manage"))):  # noqa: C901
     require_not_demo_mode("Updating calendar events")
     sets: list[sql.Composable] = []
     params: list = []

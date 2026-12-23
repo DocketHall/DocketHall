@@ -720,7 +720,7 @@ def update_my_contractor_profile(
             ).fetchone()
         except Exception as exc:
             if "unique" in str(exc).lower():
-                raise HTTPException(status_code=409, detail="That license number is already registered")
+                raise HTTPException(status_code=409, detail="That license number is already registered") from exc
             raise
         c = _row_to_contractor(row, city_today(conn))
         if not has_permission(user, "permits.manage"):
@@ -961,7 +961,7 @@ def update_contractor(
                 ),
             ).fetchone()
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail="Contractor license number already exists")
+            raise HTTPException(status_code=409, detail="Contractor license number already exists") from None
         record_audit(user["username"], "permits.contractor_update", "contractor_licenses", str(contractor_id), f"Updated contractor #{contractor_id}", conn=conn)
     return _row_to_contractor(row, city_today())
 
@@ -996,7 +996,7 @@ def delete_contractor(contractor_id: int, user: dict = Depends(require_permissio
     return {"deleted": True, "id": contractor_id}
 
 
-async def _store_contractor_coi_doc(
+async def _store_contractor_coi_doc(  # noqa: C901
     contractor_id: int,
     file: UploadFile,
     doc_category: str,
@@ -1025,7 +1025,7 @@ async def _store_contractor_coi_doc(
                 raise HTTPException(status_code=404, detail="Contractor license not found")
 
         client = _storage()
-        with staged_object(client, _bucket(), obj_key, io.BytesIO(data), length=len(data), content_type=ctype):
+        with staged_object(client, _bucket(), obj_key, io.BytesIO(data), length=len(data), content_type=ctype):  # noqa: SIM117
             with pool.connection() as conn, conn.transaction():
                 locked = conn.execute(
                     "SELECT status FROM contractor_licenses WHERE id = %s FOR UPDATE",

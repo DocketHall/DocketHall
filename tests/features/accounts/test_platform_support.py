@@ -76,7 +76,7 @@ class PlatformSupportTests(unittest.TestCase):
         ):
             key = auth._platform_signing_key()
             expected = hashlib.sha256(
-                f"dockethall-platform-support:{auth._PROCESS_FALLBACK_SIGNING_SECRET}:weak-password".encode("utf-8")
+                f"dockethall-platform-support:{auth._PROCESS_FALLBACK_SIGNING_SECRET}:weak-password".encode()
             ).digest()
             static_pw_only = hashlib.sha256(b"dockethall-platform-support::weak-password").digest()
             self.assertEqual(key, expected)

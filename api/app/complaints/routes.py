@@ -51,7 +51,7 @@ def _same_amount(old: str, new: str) -> bool:
 
 
 @router.patch("/{complaint_id}")
-def update_complaint(
+def update_complaint(  # noqa: C901, PLR0912, PLR0915
     complaint_id: int,
     body: ComplaintPatchIn,
     request: Request,
@@ -108,7 +108,7 @@ def update_complaint(
             if not math.isfinite(cit_val) or cit_val < 0 or cit_val > 1_000_000.0:
                 raise ValueError("out of range")
         except (TypeError, ValueError):
-            raise HTTPException(status_code=400, detail="Invalid citation_amount: must be a non-negative number")
+            raise HTTPException(status_code=400, detail="Invalid citation_amount: must be a non-negative number") from None
         sets.append(sql.SQL("citation_issued_at = COALESCE(citation_issued_at, now())"))
 
     if body.hearing_requested:
@@ -117,73 +117,72 @@ def update_complaint(
             sets.append(sql.SQL("status = 'hearing_requested'"))
 
     params.append(complaint_id)
-    with pool.connection() as conn:
-        with conn.transaction():
-            prev = conn.execute(
-                "SELECT status, citation_amount, final_resolution, investigation_report FROM complaints WHERE id = %s FOR UPDATE",
-                (complaint_id,),
-            ).fetchone()
-            if not prev:
-                raise HTTPException(status_code=404, detail="Complaint not found")
-            row = conn.execute(
-                sql.SQL("UPDATE complaints SET {} WHERE id = %s RETURNING {}").format(
-                    sql.SQL(", ").join(sets), sql.SQL(_SELECT_COLS)
-                ),
-                params,
-            ).fetchone()
-            status_changed = body.status is not None and row[16] != prev[0]
-            # Re-saving the same fine must not reset a bill that has since gained a late fee.
-            if body.citation_amount and body.citation_amount.strip() and not _same_amount(prev[1], body.citation_amount):
-                try:
-                    with conn.transaction():
-                        from ..payments import upsert_citation_bill
-                        upsert_citation_bill(
-                            conn,
-                            complaint_number=row[1],
-                            property_address=row[11] or "",
-                            ordinance_section=row[13] or "",
-                            amount_due=body.citation_amount.strip(),
-                            due_date=row[25] or "",
-                            actor_username=user["username"],
-                        )
-                except Exception:
-                    logger.warning("Failed to upsert citation bill for complaint #%s", complaint_id, exc_info=True)
-            note_parts = []
-            if status_changed:
-                note_parts.append(f"Status set to {row[16]}")
-            if row[28] and row[28] != prev[2]:
-                note_parts.append("Final resolution updated")
-            if row[19] != prev[3]:
-                note_parts.append("Investigation report updated")
-            if body.hearing_requested:
-                note_parts.append("Public hearing requested")
-            if note_parts:
-                conn.execute(
-                    """
-                    INSERT INTO complaint_activity_log (complaint_id, action, actor_username, is_internal, note)
-                    VALUES (%s, 'updated', %s, FALSE, %s)
-                    """,
-                    (complaint_id, user["username"], "; ".join(note_parts)),
-                )
-            record_audit(
-                user["username"],
-                "complaint.updated",
-                "complaints",
-                str(complaint_id),
-                f"Updated complaint {row[1]}" + (f": {'; '.join(note_parts)}" if note_parts else ""),
+    with pool.connection() as conn, conn.transaction():
+        prev = conn.execute(
+            "SELECT status, citation_amount, final_resolution, investigation_report FROM complaints WHERE id = %s FOR UPDATE",
+            (complaint_id,),
+        ).fetchone()
+        if not prev:
+            raise HTTPException(status_code=404, detail="Complaint not found")
+        row = conn.execute(
+            sql.SQL("UPDATE complaints SET {} WHERE id = %s RETURNING {}").format(
+                sql.SQL(", ").join(sets), sql.SQL(_SELECT_COLS)
+            ),
+            params,
+        ).fetchone()
+        status_changed = body.status is not None and row[16] != prev[0]
+        # Re-saving the same fine must not reset a bill that has since gained a late fee.
+        if body.citation_amount and body.citation_amount.strip() and not _same_amount(prev[1], body.citation_amount):
+            try:
+                with conn.transaction():
+                    from ..payments import upsert_citation_bill
+                    upsert_citation_bill(
+                        conn,
+                        complaint_number=row[1],
+                        property_address=row[11] or "",
+                        ordinance_section=row[13] or "",
+                        amount_due=body.citation_amount.strip(),
+                        due_date=row[25] or "",
+                        actor_username=user["username"],
+                    )
+            except Exception:
+                logger.warning("Failed to upsert citation bill for complaint #%s", complaint_id, exc_info=True)
+        note_parts = []
+        if status_changed:
+            note_parts.append(f"Status set to {row[16]}")
+        if row[28] and row[28] != prev[2]:
+            note_parts.append("Final resolution updated")
+        if row[19] != prev[3]:
+            note_parts.append("Investigation report updated")
+        if body.hearing_requested:
+            note_parts.append("Public hearing requested")
+        if note_parts:
+            conn.execute(
+                """
+                INSERT INTO complaint_activity_log (complaint_id, action, actor_username, is_internal, note)
+                VALUES (%s, 'updated', %s, FALSE, %s)
+                """,
+                (complaint_id, user["username"], "; ".join(note_parts)),
+            )
+        record_audit(
+            user["username"],
+            "complaint.updated",
+            "complaints",
+            str(complaint_id),
+            f"Updated complaint {row[1]}" + (f": {'; '.join(note_parts)}" if note_parts else ""),
+            conn=conn,
+        )
+        result = _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
+        if status_changed and row[8]:
+            from ..integrations import send_direct_email
+            send_direct_email(
+                [row[8]],
+                f"[DocketHall] Code Complaint {row[1]} Status Updated: {row[16]}",
+                f"Your complaint {row[1]} status has been updated to: {row[16]}.\n\n{row[28] or ''}".strip(),
+                link_path="/app#my-complaints" if row[5] else "/#complaints",
+                request=request,
                 conn=conn,
             )
-            result = _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
-            if status_changed and row[8]:
-                from ..integrations import send_direct_email
-                send_direct_email(
-                    [row[8]],
-                    f"[DocketHall] Code Complaint {row[1]} Status Updated: {row[16]}",
-                    f"Your complaint {row[1]} status has been updated to: {row[16]}.\n\n{row[28] or ''}".strip(),
-                    link_path="/app#my-complaints" if row[5] else "/#complaints",
-                    request=request,
-                    conn=conn,
-                )
     return result
 
 
@@ -246,61 +245,60 @@ def add_reinspection(
     if outcome not in VALID_REINSPECTION_OUTCOMES:
         raise HTTPException(status_code=400, detail="Invalid reinspection outcome")
     insp_date = body.inspect_date.strip()
-    with pool.connection() as conn:
-        with conn.transaction():
-            today = city_today(conn).isoformat()
-            existing = conn.execute(
-                "SELECT nov_compliance_deadline, reinspection_date FROM complaints WHERE id = %s FOR UPDATE",
+    with pool.connection() as conn, conn.transaction():
+        today = city_today(conn).isoformat()
+        existing = conn.execute(
+            "SELECT nov_compliance_deadline, reinspection_date FROM complaints WHERE id = %s FOR UPDATE",
+            (complaint_id,),
+        ).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Complaint not found")
+        if outcome == "extended":
+            insp_date = _check_extension(insp_date, today, existing[0], existing[1])
+        insp_date = insp_date or today
+        conn.execute(
+            "INSERT INTO complaint_reinspections (complaint_id, inspect_date, inspector, outcome, notes) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (complaint_id, insp_date, body.inspector.strip() or user["username"], outcome, body.notes.strip()),
+        )
+        if outcome == "scheduled":
+            conn.execute(
+                "UPDATE complaints SET reinspection_date = %s, enforcement_stage = 'reinspection', updated_at = now() WHERE id = %s",
+                (insp_date, complaint_id),
+            )
+        elif outcome == "extended":
+            # Move whichever date the case is waiting on; leaving either behind keeps it overdue.
+            conn.execute(
+                "UPDATE complaints SET "
+                "nov_compliance_deadline = CASE WHEN nov_compliance_deadline <> '' THEN %s ELSE '' END, "
+                "reinspection_date = CASE WHEN reinspection_date <> '' AND reinspection_date < %s THEN %s ELSE reinspection_date END, "
+                "updated_at = now() WHERE id = %s",
+                (insp_date, insp_date, insp_date, complaint_id),
+            )
+        elif outcome == "in_compliance" and body.resolve_if_compliant:
+            conn.execute(
+                "UPDATE complaints SET status = 'resolved', enforcement_stage = 'closed', resolved_at = COALESCE(resolved_at, now()), updated_at = now() WHERE id = %s",
                 (complaint_id,),
-            ).fetchone()
-            if not existing:
-                raise HTTPException(status_code=404, detail="Complaint not found")
-            if outcome == "extended":
-                insp_date = _check_extension(insp_date, today, existing[0], existing[1])
-            insp_date = insp_date or today
+            )
+        elif outcome == "non_compliant":
             conn.execute(
-                "INSERT INTO complaint_reinspections (complaint_id, inspect_date, inspector, outcome, notes) "
-                "VALUES (%s, %s, %s, %s, %s)",
-                (complaint_id, insp_date, body.inspector.strip() or user["username"], outcome, body.notes.strip()),
+                "UPDATE complaints SET enforcement_stage = 'reinspection', updated_at = now() WHERE id = %s",
+                (complaint_id,),
             )
-            if outcome == "scheduled":
-                conn.execute(
-                    "UPDATE complaints SET reinspection_date = %s, enforcement_stage = 'reinspection', updated_at = now() WHERE id = %s",
-                    (insp_date, complaint_id),
-                )
-            elif outcome == "extended":
-                # Move whichever date the case is waiting on; leaving either behind keeps it overdue.
-                conn.execute(
-                    "UPDATE complaints SET "
-                    "nov_compliance_deadline = CASE WHEN nov_compliance_deadline <> '' THEN %s ELSE '' END, "
-                    "reinspection_date = CASE WHEN reinspection_date <> '' AND reinspection_date < %s THEN %s ELSE reinspection_date END, "
-                    "updated_at = now() WHERE id = %s",
-                    (insp_date, insp_date, insp_date, complaint_id),
-                )
-            elif outcome == "in_compliance" and body.resolve_if_compliant:
-                conn.execute(
-                    "UPDATE complaints SET status = 'resolved', enforcement_stage = 'closed', resolved_at = COALESCE(resolved_at, now()), updated_at = now() WHERE id = %s",
-                    (complaint_id,),
-                )
-            elif outcome == "non_compliant":
-                conn.execute(
-                    "UPDATE complaints SET enforcement_stage = 'reinspection', updated_at = now() WHERE id = %s",
-                    (complaint_id,),
-                )
-            conn.execute(
-                "INSERT INTO complaint_activity_log (complaint_id, action, actor_username, is_internal, note) "
-                "VALUES (%s, 'reinspection', %s, FALSE, %s)",
-                (complaint_id, user["username"], f"Reinspection ({insp_date}): {outcome.replace('_', ' ')}"),
-            )
-            record_audit(
-                user["username"],
-                "complaint.reinspection_added",
-                "complaints",
-                str(complaint_id),
-                f"Added reinspection ({outcome}) on {insp_date}",
-                conn=conn,
-            )
-            return _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
+        conn.execute(
+            "INSERT INTO complaint_activity_log (complaint_id, action, actor_username, is_internal, note) "
+            "VALUES (%s, 'reinspection', %s, FALSE, %s)",
+            (complaint_id, user["username"], f"Reinspection ({insp_date}): {outcome.replace('_', ' ')}"),
+        )
+        record_audit(
+            user["username"],
+            "complaint.reinspection_added",
+            "complaints",
+            str(complaint_id),
+            f"Added reinspection ({outcome}) on {insp_date}",
+            conn=conn,
+        )
+        return _load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
 
 
 @router.delete("/{complaint_id}/reinspections/{reinsp_id}")

@@ -16,7 +16,7 @@
 """Role-aware pending action items & notification resolution endpoints."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import re
 from typing import Annotated
 
@@ -93,7 +93,7 @@ def _escape_like(value: str) -> str:
 
 
 @router.get("/pending")
-def list_pending_notifications(request: Request):
+def list_pending_notifications(request: Request):  # noqa: C901, PLR0912, PLR0915
     """Return unresolved action items tailored to the signed-in user's role & permissions."""
     user = _require_user(request)
     uid = int(user["id"])
@@ -694,7 +694,7 @@ def list_pending_notifications(request: Request):
                     requests = cur.fetchall()
                     tz = city_timezone(cur)
                     for req_id, doc_title, req_name, due_at, req_status, created_at in requests:
-                        is_overdue = bool(due_at and due_at < datetime.now(timezone.utc))
+                        is_overdue = bool(due_at and due_at < datetime.now(UTC))
                         who = f" from {req_name}" if (req_name or "").strip() else ""
                         due_txt = f" (due {due_at.astimezone(tz).date().isoformat()})" if due_at else ""
                         items.append({

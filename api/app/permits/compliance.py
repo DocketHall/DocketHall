@@ -366,7 +366,7 @@ def _address_match_pattern(address: str) -> str:
 
 
 @router.get("/parcels/profile")
-def get_property_profile(
+def get_property_profile(  # noqa: C901
     parcel_id: str = "",
     address: str = "",
     user: dict = Depends(require_permission("permits.manage")),

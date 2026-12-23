@@ -42,7 +42,7 @@ export default function ReauthDialogHost() {
       setOpen(true);
       fetch('/api/auth/sso-providers', { credentials: 'same-origin' })
         .then((r) => (r.ok ? r.json() : {}))
-        .then((d) => setSsoEnabled(Boolean(d?.o365_enabled)))
+        .then((/** @type {{ o365_enabled?: boolean }} */ d) => setSsoEnabled(Boolean(d?.o365_enabled)))
         .catch(() => {});
     }));
     return () => {

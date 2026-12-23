@@ -269,7 +269,7 @@ def _resolve_o365_tenant_guid(tenant_id: str) -> str:
     return m.group(1).lower()
 
 
-def _verify_rs256_id_token(id_token: str, cfg: dict, expected_nonce: str) -> dict:
+def _verify_rs256_id_token(id_token: str, cfg: dict, expected_nonce: str) -> dict:  # noqa: C901, PLR0912
     parts = id_token.split(".")
     if len(parts) != 3:
         raise ValueError("Malformed id_token")
@@ -348,7 +348,7 @@ def o365_login_start(request: Request, next: str = Query("/app", max_length=512)
     try:
         safe_tid = _validate_o365_tenant_id(cfg["tenant_id"])
     except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid Microsoft 365 Tenant ID configured")
+        raise HTTPException(status_code=400, detail="Invalid Microsoft 365 Tenant ID configured") from None
 
     base = get_app_base_url(request, require_configured=True)
     if not base:
@@ -406,7 +406,7 @@ def o365_reauth_start(
 
 
 @router.get("/api/auth/o365/callback")
-def o365_login_callback(
+def o365_login_callback(  # noqa: C901, PLR0912, PLR0915
     request: Request,
     code: str = Query("", max_length=4096),
     state: str = Query("", max_length=256),
@@ -450,7 +450,7 @@ def o365_login_callback(
         claims = _verify_rs256_id_token(tok.get("id_token", ""), cfg, entry["nonce"])
     except Exception as exc:
         logger.warning("Microsoft 365 verification failed: %s", exc)
-        raise HTTPException(status_code=401, detail="Microsoft 365 verification failed")
+        raise HTTPException(status_code=401, detail="Microsoft 365 verification failed") from exc
 
     verified_email_claim = str(claims.get("email") or "").strip().lower()
     email = (verified_email_claim or str(claims.get("preferred_username") or "")).strip().lower()
@@ -489,30 +489,29 @@ def o365_login_callback(
             if legacy:
                 conn.execute("UPDATE users SET sso_subject = %s WHERE id = %s AND is_active = TRUE", (sso_key, legacy[0]))
                 row = legacy
-        if not row:
-            if verified_email_claim and claim_verified and (not is_multi_tenant_cfg or bool(allowed_raw)):
-                row = conn.execute(
-                    "SELECT id, username, is_active FROM users "
-                    "WHERE LOWER(email) = %s AND email_verified = TRUE "
-                    "AND is_active = TRUE "
-                    "AND (sso_subject = '' OR sso_subject IS NULL) "
-                    "ORDER BY id ASC LIMIT 1 FOR UPDATE",
-                    (verified_email_claim,),
+        if not row and verified_email_claim and claim_verified and (not is_multi_tenant_cfg or bool(allowed_raw)):
+            row = conn.execute(
+                "SELECT id, username, is_active FROM users "
+                "WHERE LOWER(email) = %s AND email_verified = TRUE "
+                "AND is_active = TRUE "
+                "AND (sso_subject = '' OR sso_subject IS NULL) "
+                "ORDER BY id ASC LIMIT 1 FOR UPDATE",
+                (verified_email_claim,),
+            ).fetchone()
+            if row:
+                conn.execute(
+                    "UPDATE users SET sso_subject = %s "
+                    "WHERE id = %s AND is_active = TRUE AND (sso_subject = '' OR sso_subject IS NULL)",
+                    (sso_key, row[0]),
+                )
+                # Anyone can self-register an applicant account, so its old password and sessions
+                # end here. The owner can set a new password with a reset email.
+                replaced = conn.execute(
+                    "UPDATE users SET password_hash = %s WHERE id = %s AND role = 'applicant' RETURNING id",
+                    (hash_password(secrets.token_urlsafe(32)), row[0]),
                 ).fetchone()
-                if row:
-                    conn.execute(
-                        "UPDATE users SET sso_subject = %s "
-                        "WHERE id = %s AND is_active = TRUE AND (sso_subject = '' OR sso_subject IS NULL)",
-                        (sso_key, row[0]),
-                    )
-                    # Anyone can self-register an applicant account, so its old password and sessions
-                    # end here. The owner can set a new password with a reset email.
-                    replaced = conn.execute(
-                        "UPDATE users SET password_hash = %s WHERE id = %s AND role = 'applicant' RETURNING id",
-                        (hash_password(secrets.token_urlsafe(32)), row[0]),
-                    ).fetchone()
-                    if replaced:
-                        conn.execute("DELETE FROM sessions WHERE user_id = %s", (row[0],))
+                if replaced:
+                    conn.execute("DELETE FROM sessions WHERE user_id = %s", (row[0],))
 
         if not row:
             # Without a domain list, guests invited to the directory would become staff here.

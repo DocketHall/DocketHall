@@ -20,7 +20,7 @@ from __future__ import annotations
 import os
 import unittest
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from unittest.mock import MagicMock, patch
 
 from app import auth
@@ -81,7 +81,7 @@ def test_recent_reauth_and_totp_flow(admin_client):
     secret = r_setup.json()["secret"]
     assert r_setup.json()["otpauth_uri"].startswith("otpauth://totp/")
 
-    step = int(datetime.now(timezone.utc).timestamp()) // 30
+    step = int(datetime.now(UTC).timestamp()) // 30
     code = auth._totp_code(secret, step)
 
     # Enable requires valid password + TOTP code

@@ -160,7 +160,7 @@ def _wrap_untrusted(text: object) -> str:
     return f"<untrusted_document_content>\n{safe}\n</untrusted_document_content>"
 
 
-def _check_tool_access(name: str, user: dict) -> str | None:
+def _check_tool_access(name: str, user: dict) -> str | None:  # noqa: C901, PLR0912
     """Return None if user may run tool `name`, otherwise a human-readable denial reason."""
     policy = _TOOL_ACCESS.get(name)
     if policy is None:

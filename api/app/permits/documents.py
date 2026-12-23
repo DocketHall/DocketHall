@@ -74,7 +74,7 @@ def get_permit(
 
 
 @router.post("/{permit_id}/documents", status_code=201)
-async def upload_permit_document(
+async def upload_permit_document(  # noqa: C901, PLR0915
     permit_id: int,
     request: Request,
     file: UploadFile = File(...),
@@ -130,7 +130,7 @@ async def upload_permit_document(
         clean_title = title.strip() or orig_name
         clean_cat = doc_category.strip() or "Other"
 
-        with staged_object(
+        with staged_object(  # noqa: SIM117
             _storage(),
             _bucket(),
             obj_key,
@@ -391,7 +391,7 @@ async def upload_historical_survey(
         try:
             parsed_date = date.fromisoformat(survey_date.strip())
         except ValueError:
-            raise HTTPException(status_code=400, detail="Survey date must be YYYY-MM-DD")
+            raise HTTPException(status_code=400, detail="Survey date must be YYYY-MM-DD") from None
     raw = await file.read(MAX_PERMIT_DOC_BYTES + 1)
     if not raw or len(raw) > MAX_PERMIT_DOC_BYTES:
         raise HTTPException(status_code=400, detail="File is empty or exceeds max size")
@@ -404,7 +404,7 @@ async def upload_historical_survey(
         orig_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "survey.pdf")) or "survey.pdf"
         ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_PERMIT_DOCUMENT_EXTS)
         obj_key = tenant_object_key(f"surveys/{parcel_db_id}/{uuid.uuid4().hex}_{orig_name}")
-        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
+        with staged_object(_storage(), _bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):  # noqa: SIM117
             with pool.connection() as conn:
                 # The parcel may have been deleted while the file was being stored.
                 if not conn.execute("SELECT 1 FROM permit_parcels WHERE id = %s FOR KEY SHARE", (parcel_db_id,)).fetchone():
@@ -636,7 +636,7 @@ def delete_permit_document(
 
 
 @router.get("/{permit_id}/pdf")
-def get_permit_pdf(
+def get_permit_pdf(  # noqa: C901, PLR0912, PLR0915
     permit_id: int,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):

@@ -179,7 +179,7 @@ class RateLimitsTests(unittest.TestCase):
             cfg = (ROOT / "web" / name).read_text(encoding="utf-8")
             self.assertIn("include /etc/nginx/nginx_rate_limits.conf;", cfg)
 
-    def test_public_mutating_routes_covered_by_rate_limit_and_nginx(self) -> None:
+    def test_public_mutating_routes_covered_by_rate_limit_and_nginx(self) -> None:  # noqa: C901
         if str(API_ROOT) not in sys.path:
             pass
         from app.main import app

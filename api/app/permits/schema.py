@@ -489,7 +489,7 @@ def _add_parcel_verified_by(conn) -> None:
     )
 
 
-def bootstrap() -> None:
+def bootstrap() -> None:  # noqa: C901
     with pool.connection() as conn:
         from ..locks import AdvisoryLock
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.PERMITS_SCHEMA,))

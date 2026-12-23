@@ -396,7 +396,7 @@ def _confirm_registration(program_id: int, token: str) -> dict:
 
 
 @router.post("/programs/{program_id}/register", status_code=201, dependencies=[Depends(require_public_card_enabled("reservations"))])
-def register_for_program(program_id: int, body: PublicProgramRegisterIn, request: Request):
+def register_for_program(program_id: int, body: PublicProgramRegisterIn, request: Request):  # noqa: C901, PLR0912, PLR0915
     """Register a participant for a public program (automatically waitlists if full).
 
     A new spot is held for a limited time until it is paid, confirmed from the emailed link, or

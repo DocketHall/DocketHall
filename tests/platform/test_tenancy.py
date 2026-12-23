@@ -154,7 +154,7 @@ def test_unknown_tenant_header_handled_cleanly(anon_client):
 
 
 @pytest.mark.usefixtures("api_client")
-def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_audited(monkeypatch):
+def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_audited(monkeypatch):  # noqa: PLR0915
     """Verify schema-per-tenant isolation for records, permits, SeaweedFS keys, agendas, and audit logs."""
     token = "test-platform-token-isolation"
     monkeypatch.setenv("MULTI_TENANT", "true")

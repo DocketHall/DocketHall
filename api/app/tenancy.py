@@ -18,7 +18,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 import os
 import re
-from typing import Callable
+from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from psycopg import sql
@@ -223,7 +223,7 @@ def _validate_custom_domain(raw: str) -> str:
     return domain
 
 
-def resolve_tenant_for_request(raw_host: str, header_slug: str = "") -> tuple[str, str] | None:
+def resolve_tenant_for_request(raw_host: str, header_slug: str = "") -> tuple[str, str] | None:  # noqa: C901, PLR0912
     if not is_multi_tenant():
         return ("default", "public")
 
@@ -365,21 +365,20 @@ def create_tenant(body: TenantCreateIn):
             raise HTTPException(
                 status_code=409,
                 detail=f"Tenant '{slug}' or domain '{domain}' already exists",
-            )
+            ) from None
 
     try:
         if _bootstrap_schema_cb is not None:
             _bootstrap_schema_cb(slug, schema)
         if display_name:
-            with tenant_context(slug, schema):
-                with pool.connection() as conn:
-                    conn.execute(
-                        "INSERT INTO agenda_preferences (id, city_title) VALUES (1, %s) "
-                        "ON CONFLICT (id) DO UPDATE SET city_title = CASE "
-                        "WHEN agenda_preferences.city_title = '' THEN EXCLUDED.city_title "
-                        "ELSE agenda_preferences.city_title END",
-                        (display_name,),
-                    )
+            with tenant_context(slug, schema), pool.connection() as conn:
+                conn.execute(
+                    "INSERT INTO agenda_preferences (id, city_title) VALUES (1, %s) "
+                    "ON CONFLICT (id) DO UPDATE SET city_title = CASE "
+                    "WHEN agenda_preferences.city_title = '' THEN EXCLUDED.city_title "
+                    "ELSE agenda_preferences.city_title END",
+                    (display_name,),
+                )
     except Exception:
         with raw_connection() as conn:
             conn.execute(
@@ -429,7 +428,7 @@ def update_tenant(slug: str, body: TenantUpdateIn):
                 (new_name, new_dom, new_status, clean_slug),
             )
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail=f"Custom domain '{new_dom}' is already assigned to another tenant")
+            raise HTTPException(status_code=409, detail=f"Custom domain '{new_dom}' is already assigned to another tenant") from None
     record_audit(
         "platform_admin",
         "tenant.update",

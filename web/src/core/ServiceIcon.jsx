@@ -117,6 +117,7 @@ const SECTION_TO_ICON = {
 };
 
 function renderGlyph(id, size) {
+  /** @type {import('react').ComponentPropsWithoutRef<'svg'>} */
   const props = {
     width: size,
     height: size,

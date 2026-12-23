@@ -100,7 +100,7 @@ class BodyGuardMiddleware:
         else:
             self._active.pop(client, None)
 
-    async def __call__(self, scope, receive, send) -> None:
+    async def __call__(self, scope, receive, send) -> None:  # noqa: C901
         if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS"):
             await self.app(scope, receive, send)
             return

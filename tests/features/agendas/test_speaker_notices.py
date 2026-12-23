@@ -16,6 +16,7 @@
 
 """Staff are told when residents sign up to speak, but not once for every resident."""
 
+import contextlib
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
@@ -65,10 +66,8 @@ def test_two_sign_ups_at_once_give_one_notice(clock, monkeypatch):
     class Notices(dict):
         def get(self, *args):
             found = super().get(*args)
-            try:
+            with contextlib.suppress(threading.BrokenBarrierError):
                 both.wait(timeout=1)  # Without a lock, both requests get here before either writes.
-            except threading.BrokenBarrierError:
-                pass
             return found
 
     monkeypatch.setattr(speakers_and_board, "_SPEAKER_NOTIFY_LAST", Notices())
