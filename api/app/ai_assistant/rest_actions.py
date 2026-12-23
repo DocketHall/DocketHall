@@ -52,7 +52,7 @@ from ..permits.models import (
     PermitCreateIn,
     PermitMessageIn,
 )
-from ..agendas.routes import finalize_agenda, notify_agenda_finalized, prewarm_agenda_pdfs
+from ..agendas.routes import finalize_agenda, notify_agenda_finalized
 from ..agendas.backlog import assign_backlog_item_to_agenda
 from ..agendas.council_submissions import (
     AcceptSubmissionIn,
@@ -212,8 +212,6 @@ def _finalize_agenda(args: dict, user: dict) -> tuple[dict, dict | None]:
         agenda, newly_finalized = finalize_agenda(conn, int(args["agenda_id"]), user)
         if newly_finalized:
             notify_agenda_finalized(agenda, user, conn=conn)
-    if newly_finalized:
-        prewarm_agenda_pdfs(agenda["id"])
     verb = "Finalized agenda" if newly_finalized else "Already finalized: agenda"
     return (
         {"ok": True, "agenda_id": agenda["id"], "title": agenda["title"], "status": agenda["status"]},

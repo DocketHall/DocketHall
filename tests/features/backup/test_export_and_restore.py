@@ -378,6 +378,7 @@ def test_backup_covers_all_persistent_tables_and_columns(admin_client):
     from app.db import pool
 
     excluded_ephemeral = {
+        "agenda_packet_queue",  # a packet that is missing is made when somebody opens it
         "core_outbox",  # waiting mail: restoring it would send old messages again
         "sessions",
         "core_help_feedback",  # anonymous counts, not city records

@@ -15,7 +15,8 @@
 
 
 """What agendas add to the shared pages: search, transparency figures and the bell."""
-from ..agendas.notifications import council_proposal_items, public_comment_items, speaker_items
+from ..agendas.notifications import council_proposal_items, missing_packet_items, public_comment_items, speaker_items
+from ..auth.roles import has_permission
 from ..civic_time import CITY_TODAY_SQL
 from ..module_parts import LinkPreview
 from ..notification_items import Bell, table_exists
@@ -89,10 +90,10 @@ def public_figures(conn: Conn) -> list[dict]:
 
 
 def action_items(bell: Bell) -> list[dict]:
-    """Proposals, public comments and speaker sign-ups."""
+    """Packets that could not be made, proposals, public comments and speaker sign-ups."""
     if bell.is_resident:
         return []
-    items: list[dict] = []
+    items: list[dict] = missing_packet_items(bell.cur) if has_permission(bell.user, "agendas.manage") else []
     if (
         table_exists(bell.cur, "council_submissions")
         and is_feature_enabled("agendas", "council_submissions")

@@ -49,6 +49,8 @@ EPHEMERAL_TABLES = {"core_help_feedback",
     "login_lockout_state",
     # Waiting mail and webhooks: restoring them would send old messages again.
     "core_outbox",
+    # Packets waiting to be made: a missing one is made when somebody opens it.
+    "agenda_packet_queue",
 }
 
 _CREATE_TABLE_RE = re.compile(
