@@ -73,7 +73,7 @@ def test_applications_sent_at_the_same_moment_are_counted_too(admin_client, appl
 
 
 def test_applications_can_be_switched_off(applicant_client):
-    sql("UPDATE agenda_preferences SET home_hidden_cards = to_jsonb(ARRAY['utilities']) WHERE id = 1")
+    sql("UPDATE site_settings SET home_hidden_cards = to_jsonb(ARRAY['utilities']) WHERE id = 1")
     assert apply(applicant_client).status_code == 404
     ok(apply(clerk("utilities.manage")), 201)
 

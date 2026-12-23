@@ -131,12 +131,12 @@ Each module or package directly under `api/app/` is in one layer, and may import
 | --- | --- |
 | App | What puts features together: `main.py`, the worker and background loops, `modules/`, the AI assistant, search, notifications, backups |
 | Features | One subject each: `agendas/`, `permits/`, `payments/`, `complaints/`, `blog/` and so on. Two features never import each other in a loop |
-| Services | What features share: `auth/`, `registry.py`, `site_settings/` (city name, logo, colors, home page text), the PDF tools, email, the outbox, webhooks, rate limits |
+| Services | What features share: `auth/`, `registry.py`, `site_settings/` (city name, time zone, logo, colors, alert banner, home page text), the PDF tools, email, the outbox, webhooks, rate limits |
 | Core | What everything uses, such as `db.py`, `tenancy.py`, `storage.py`, `audit.py` and `money.py` |
 
 `tests/rules/test_import_boundaries.py` lists every name by layer and fails on an import that goes up or makes a loop. A new module needs a line there. There are no exceptions: move the shared code down a layer, or have the feature register what the other code needs, as `StoredPdfKind` and `PayableKind` do. That rule covers Python imports only.
 
-**Tables:** a feature may read another feature's tables, but only the owner writes to them. The owner is whichever one creates the table. To change another feature's data, call one of its functions and pass your connection, so that both changes are saved together: `payments/bill_queries.py`, `integration_queries.py` (settings of outside services) and `auth/session_queries.py` are examples. If the owner is a module, use [what it offers](#when-one-module-uses-another). `tests/rules/test_table_owners.py` checks it; `table_writes.txt` lists the few writes that still break the rule. The same test keeps other features from reading the site settings table directly: use `site_settings/queries.py`, such as `load_city_title`.
+**Tables:** a feature may read another feature's tables, but only the owner writes to them. The owner is whichever one creates the table. To change another feature's data, call one of its functions and pass your connection, so that both changes are saved together: `payments/bill_queries.py`, `integration_queries.py` (settings of outside services) and `auth/session_queries.py` are examples. If the owner is a module, use [what it offers](#when-one-module-uses-another). `tests/rules/test_table_owners.py` checks it; `table_writes.txt` lists the few writes that still break the rule. The same test keeps other features from reading the `site_settings` table directly: use `site_settings/queries.py`, such as `load_city_title`.
 
 ### Inside a feature
 
@@ -147,6 +147,8 @@ What the AI assistant can do is listed by each module in `modules/<name>_tools.p
 ## Database changes
 
 The startup SQL of each core feature and module is a frozen baseline. A city runs it until it has recorded the baseline in `schema_migrations`, and never again; `tests/rules/test_schema_baseline.py` fails if it changes. Every later change to a table, including a new one, is a migration: in the module's `migrations` if it has a folder of its own, otherwise in `migrations.py`. A module numbers its own from `0001`, and `schema_migrations` records them as `<module>:0001`. One that changes data can set `repeat_on_restore`, to run again after an older backup is restored. They run after the shared ones, in every city, including those without the module. Add a new table or column to the module's list of backup tables too (`tests/rules/test_database.py` checks this), and if a column is renamed or converted, convert it when an older backup archive is restored.
+
+The table of site settings is made before all others (`site_settings/schema.py`), because setting up the modules reads it. Where it is missing, startup makes it and copies the values an older city kept in `agenda_preferences`; migration 0014 then drops them there. Restoring a backup from before that takes them from the archived agenda settings. `agenda_preferences` holds only the settings of agendas.
 
 The database itself refuses unknown statuses and types, negative amounts and references to missing rows (`constraints.py`, migration 0010). A new status or type needs a migration that widens its rule before any code writes it.
 

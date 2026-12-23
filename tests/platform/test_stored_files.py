@@ -244,8 +244,8 @@ def _post(admin):
 
 # Places that hold one file: (where to upload, table, key column)
 SLOTS = {
-    "logo": (lambda admin: "/api/branding/logo", "agenda_preferences", "city_logo_key"),
-    "home picture": (lambda admin: "/api/branding/hero", "agenda_preferences", "hero_image_key"),
+    "logo": (lambda admin: "/api/branding/logo", "site_settings", "city_logo_key"),
+    "home picture": (lambda admin: "/api/branding/hero", "site_settings", "hero_image_key"),
     "blog category": (_image_of("/api/blog/categories", _category), "blog_categories", "image_key"),
     "blog post": (_image_of("/api/blog/posts", _post), "blog_posts", "image_key"),
     "notice": (lambda admin: KINDS["notice"].upload.format(KINDS["notice"].parent(admin)), "city_notices", "attachment_key"),
@@ -257,7 +257,7 @@ SLOTS = {
 def slot(request, admin_client):
     make, table, key = SLOTS[request.param]
     url = make(admin_client)
-    sql("INSERT INTO agenda_preferences (id) VALUES (1) ON CONFLICT DO NOTHING")
+    sql("INSERT INTO site_settings (id) VALUES (1) ON CONFLICT DO NOTHING")
     row = sql(f"SELECT max(id) FROM {table}")[0]
     return url, table, key, row
 
@@ -347,7 +347,7 @@ def test_every_file_of_a_city_is_kept_under_its_own_name(api_app, test_storage_d
     with another_city(monkeypatch) as (slug, schema), tenancy.tenant_context(slug, schema):
         admin = browser(**{"X-Tenant-Slug": slug})
         ok(admin.post("/api/login", json={"username": "admin", "password": "admin"}))
-        sql("INSERT INTO agenda_preferences (id) VALUES (1) ON CONFLICT DO NOTHING")
+        sql("INSERT INTO site_settings (id) VALUES (1) ON CONFLICT DO NOTHING")
         for kind in KINDS.values():
             assert kind.send(admin, kind.parent(admin)).status_code in (200, 201)
             assert kind.newest(kind.key).startswith(f"tenants/{slug}/")

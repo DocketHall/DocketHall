@@ -77,8 +77,8 @@ def test_it_works_with_the_reservations_module_off_and_hides_with_its_card(admin
     ok(admin_client.patch("/api/modules/admin/reservations", json={"enabled": False}))
     ok(admin_client.get(MAPS))
     ok(anon_client.get("/api/calendar/spots/public"))
-    sql("INSERT INTO agenda_preferences (id) VALUES (1) ON CONFLICT DO NOTHING")
-    sql("UPDATE agenda_preferences SET home_hidden_cards = '[\"reservations\"]'")
+    sql("INSERT INTO site_settings (id) VALUES (1) ON CONFLICT DO NOTHING")
+    sql("UPDATE site_settings SET home_hidden_cards = '[\"reservations\"]'")
     assert anon_client.get("/api/calendar/spots/public").status_code == 404
 
 

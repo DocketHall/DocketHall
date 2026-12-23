@@ -136,7 +136,7 @@ Move each feature a city can turn off into `api/app/modules/<name>/`, as `module
 - [ ] Website & Communications: blog, notices, directory, forms and pages. Records search reads the directory.
 - [ ] Calendar, with Reservations & Rentals. Both are in `city_calendar/`, as two groups of files; its `__init__.py` lists what the calendar still uses of the rentals. Move each group into its module.
 - [ ] Let one module offer something another may use, and carry on without it: `offers.py` and `registry.find_offer`. Done for agendas adopting into the City Code and archiving to records, permits adding to the agenda backlog, and spots issuing permits. Still to do: complaints cite the City Code, permits read complaints, the calendar shows meetings, and records search reads the directory.
-- [ ] City Code, then Complaints, then Agendas. The site settings are in `agenda_preferences`, which must stay shared.
+- [ ] City Code, then Complaints, then Agendas.
 - [ ] Permits, with Licensing. The largest. `payments/`, `stripe_api.py` and `sign_in/` now ask the module (`fee_lines`, `payment_page`, `email_verified`).
 - [x] Citations, with contests. `payments/` keeps every bill, and asks the module about its type through `CivicModule.bill_kinds`.
 

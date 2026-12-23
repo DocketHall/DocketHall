@@ -31,14 +31,13 @@ PART_OF = {
     "records": "modules/records",
     "webhook_delivery": "webhooks",
 }
-# The first is created with the agenda tables, before the site's own settings were a feature.
-# The other is made by a migration, because the assistant had it first.
-OWNED_ELSEWHERE = {"agenda_preferences": "site_settings", "permit_ai_reviews": "permits"}
+# Made by a migration, because the assistant had it first.
+OWNED_ELSEWHERE = {"permit_ai_reviews": "permits"}
 # These change every feature's tables, because that is their job.
 EXEMPT = {"migrations", "constraints"}
 
-# The agenda settings share the site's table. Core code cannot import the feature. Backups copy whole tables.
-READS_SITE_SETTINGS = {"site_settings", "agendas", "civic_time", "backup", *EXEMPT}
+# Core code cannot import the site settings. Backups look for stored files in every table.
+READS_SITE_SETTINGS = {"site_settings", "civic_time", "backup"}
 
 CREATE = re.compile(r"CREATE TABLE (?:IF NOT EXISTS )?(?:public\.)?(\w+)")
 WRITE = re.compile(r"\b(?:INSERT INTO|UPDATE|DELETE FROM)\s+(?:ONLY\s+)?(?:public\.)?(\w+)")
@@ -107,6 +106,6 @@ def test_site_settings_are_read_through_their_functions():
     direct = {
         f"\n  {path.relative_to(REPO)}"
         for path, text in _strings()
-        if re.search(r"\bFROM agenda_preferences\b", text) and _feature(path) not in READS_SITE_SETTINGS
+        if re.search(r"\bFROM site_settings\b", text) and _feature(path) not in READS_SITE_SETTINGS
     }
     assert not direct, f"Use a function in site_settings/queries.py, such as load_city_title:{''.join(sorted(direct))}"

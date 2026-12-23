@@ -104,11 +104,11 @@ async def upload_preferences_logo(file: UploadFile, _: dict):  # noqa: C901, PLR
         ):
             with pool.connection() as conn, conn.transaction():
                 old_row = conn.execute(
-                    "SELECT city_logo_key FROM agenda_preferences WHERE id = 1 FOR UPDATE"
+                    "SELECT city_logo_key FROM site_settings WHERE id = 1 FOR UPDATE"
                 ).fetchone()
                 old_key = old_row["city_logo_key"] if old_row else ""
                 conn.execute(
-                    "UPDATE agenda_preferences SET city_logo_key = %s, updated_at = now() WHERE id = 1",
+                    "UPDATE site_settings SET city_logo_key = %s, updated_at = now() WHERE id = 1",
                     (new_key,),
                 )
                 actor = _.get("username", "") if isinstance(_, dict) else ""
@@ -163,11 +163,11 @@ def delete_preferences_logo(user: dict):
     require_not_demo_mode("Deleting city logo")
     with pool.connection() as conn, conn.transaction():
         old_row = conn.execute(
-            "SELECT city_logo_key FROM agenda_preferences WHERE id = 1 FOR UPDATE"
+            "SELECT city_logo_key FROM site_settings WHERE id = 1 FOR UPDATE"
         ).fetchone()
         old_key = old_row["city_logo_key"] if old_row else ""
         conn.execute(
-            "UPDATE agenda_preferences SET city_logo_key = '', updated_at = now() WHERE id = 1"
+            "UPDATE site_settings SET city_logo_key = '', updated_at = now() WHERE id = 1"
         )
         actor = user.get("username", "") if isinstance(user, dict) else ""
         if actor:
@@ -255,11 +255,11 @@ async def upload_preferences_hero(  # noqa: C901, PLR0915
         ):
             with pool.connection() as conn, conn.transaction():
                 old_row = conn.execute(
-                    "SELECT hero_image_key FROM agenda_preferences WHERE id = 1 FOR UPDATE"
+                    "SELECT hero_image_key FROM site_settings WHERE id = 1 FOR UPDATE"
                 ).fetchone()
                 old_key = old_row["hero_image_key"] if old_row else ""
                 conn.execute(
-                    "UPDATE agenda_preferences SET hero_image_key = %s, updated_at = now() WHERE id = 1",
+                    "UPDATE site_settings SET hero_image_key = %s, updated_at = now() WHERE id = 1",
                     (new_key,),
                 )
                 actor = _.get("username", "") if isinstance(_, dict) else ""
@@ -314,11 +314,11 @@ def delete_preferences_hero(user: dict):
     require_not_demo_mode("Deleting hero banner")
     with pool.connection() as conn, conn.transaction():
         old_row = conn.execute(
-            "SELECT hero_image_key FROM agenda_preferences WHERE id = 1 FOR UPDATE"
+            "SELECT hero_image_key FROM site_settings WHERE id = 1 FOR UPDATE"
         ).fetchone()
         old_key = old_row["hero_image_key"] if old_row else ""
         conn.execute(
-            "UPDATE agenda_preferences SET hero_image_key = '', updated_at = now() WHERE id = 1"
+            "UPDATE site_settings SET hero_image_key = '', updated_at = now() WHERE id = 1"
         )
         actor = user.get("username", "") if isinstance(user, dict) else ""
         if actor:

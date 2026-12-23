@@ -1,4 +1,3 @@
-app.agendas.schema -> agenda_preferences
 app.my_account -> users
 app.sign_in.routes -> users
 app.sso -> users

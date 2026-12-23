@@ -34,18 +34,18 @@ def storage(admin_client):
 
 def test_a_scheduled_backup_can_be_restored(admin_client, storage):
     with pool.connection() as conn:
-        conn.execute("UPDATE agenda_preferences SET city_title = 'Before the backup'")
+        conn.execute("UPDATE site_settings SET city_title = 'Before the backup'")
     done = offsite.run_scheduled_offsite_backup()
     assert done["ran"] and storage.names() == {done["object_key"]}
     archive = storage.read(done["object_key"])
     assert len(archive) == done["size_bytes"]
     assert zipfile.ZipFile(io.BytesIO(archive)).testzip() is None
     with pool.connection() as conn:
-        conn.execute("UPDATE agenda_preferences SET city_title = 'Changed later'")
+        conn.execute("UPDATE site_settings SET city_title = 'Changed later'")
     res = admin_client.post("/api/backup/import", files={"file": ("b.zip", archive, "application/zip")})
     assert res.status_code == 200, res.text
     with pool.connection() as conn:
-        assert conn.execute("SELECT city_title FROM agenda_preferences").fetchone() == ("Before the backup",)
+        assert conn.execute("SELECT city_title FROM site_settings").fetchone() == ("Before the backup",)
 
 
 def test_only_the_oldest_backups_of_this_city_are_removed(storage):

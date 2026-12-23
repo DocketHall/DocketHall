@@ -13,14 +13,11 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Reads and writes the site settings.
-
-They share one row with the agenda settings, in a table named ``agenda_preferences`` for historical reasons.
-"""
+"""Reads and writes the site settings."""
 from __future__ import annotations
 
 from psycopg import sql
-from ..rows import Conn, Row, returned_row
+from ..rows import Conn, Row
 
 DEFAULT_THEME_COLORS = {
     "theme_primary": "#2563eb",
@@ -42,7 +39,7 @@ def load_site_settings(conn: Conn) -> dict:
         "       directory_url, directory_label, home_heading, home_intro_body, "
         "       home_blog_enabled, home_blog_count, home_blog_style, home_blog_position, home_blog_heading, "
         "       home_hidden_cards "
-        "FROM agenda_preferences WHERE id = 1"
+        "FROM site_settings WHERE id = 1"
     ).fetchone()
     if not row:
         return {
@@ -116,15 +113,21 @@ def load_site_settings(conn: Conn) -> dict:
 
 def load_city_title(conn: Conn) -> str:
     """The city's name as residents see it, or "" when it is not set."""
-    row = conn.execute("SELECT city_title FROM agenda_preferences WHERE id = 1").fetchone()
+    row = conn.execute("SELECT city_title FROM site_settings WHERE id = 1").fetchone()
     return (row["city_title"] or "").strip() if row else ""
+
+
+def load_city_name(conn: Conn) -> str:
+    """The name printed on agendas and other documents, or "" when it is not set."""
+    row = conn.execute("SELECT city_name FROM site_settings WHERE id = 1").fetchone()
+    return row["city_name"] if row else ""
 
 
 def load_city_title_or_name(conn: Conn) -> str:
     """The city's title or, without one, the name printed on its agendas."""
     row = conn.execute(
         "SELECT COALESCE(NULLIF(trim(city_title), ''), NULLIF(trim(city_name), ''), '') AS title "
-        "FROM agenda_preferences WHERE id = 1"
+        "FROM site_settings WHERE id = 1"
     ).fetchone()
     return row["title"] if row else ""
 
@@ -132,46 +135,45 @@ def load_city_title_or_name(conn: Conn) -> str:
 def set_first_city_title(conn: Conn, title: str) -> None:
     """Name a new city, unless it already has a title."""
     conn.execute(
-        "INSERT INTO agenda_preferences (id, city_title) VALUES (1, %s) "
+        "INSERT INTO site_settings (id, city_title) VALUES (1, %s) "
         "ON CONFLICT (id) DO UPDATE SET city_title = CASE "
-        "WHEN agenda_preferences.city_title = '' THEN EXCLUDED.city_title "
-        "ELSE agenda_preferences.city_title END",
+        "WHEN site_settings.city_title = '' THEN EXCLUDED.city_title "
+        "ELSE site_settings.city_title END",
         (title,),
     )
 
 
 def hidden_home_cards(conn: Conn) -> list:
     """The service cards left off the public home page, as saved."""
-    row = conn.execute("SELECT home_hidden_cards FROM agenda_preferences WHERE id = 1").fetchone()
+    row = conn.execute("SELECT home_hidden_cards FROM site_settings WHERE id = 1").fetchone()
     return (row[0] or []) if row else []
 
 
 def hide_card_with(conn: Conn, card: str, other: str) -> None:
     """Where the ``other`` card is hidden on the home page, hide ``card`` too."""
-    if returned_row(conn.execute("SELECT to_regclass('agenda_preferences')"))[0]:
-        conn.execute(
-            "UPDATE agenda_preferences SET home_hidden_cards = home_hidden_cards || to_jsonb(ARRAY[%(card)s::text]) "
-            "WHERE home_hidden_cards ? %(other)s AND NOT home_hidden_cards ? %(card)s",
-            {"card": card, "other": other},
-        )
+    conn.execute(
+        "UPDATE site_settings SET home_hidden_cards = home_hidden_cards || to_jsonb(ARRAY[%(card)s::text]) "
+        "WHERE home_hidden_cards ? %(other)s AND NOT home_hidden_cards ? %(card)s",
+        {"card": card, "other": other},
+    )
 
 
 def load_backup_reminder(conn: Conn) -> Row | None:
     return conn.execute(
-        "SELECT backup_reminder_days, last_backup_at FROM agenda_preferences WHERE id = 1"
+        "SELECT backup_reminder_days, last_backup_at FROM site_settings WHERE id = 1"
     ).fetchone()
 
 
 def save_preference_columns(conn: Conn, updates: dict) -> None:
     """Write only the named columns. Keys come from the request models, never from raw input."""
-    conn.execute("INSERT INTO agenda_preferences (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+    conn.execute("INSERT INTO site_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
     if updates:
         assignments = sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(col)) for col in updates)
         conn.execute(
-            sql.SQL("UPDATE agenda_preferences SET {}, updated_at = now() WHERE id = 1").format(assignments),
+            sql.SQL("UPDATE site_settings SET {}, updated_at = now() WHERE id = 1").format(assignments),
             tuple(updates.values()),
         )
 
 
 def record_backup_time(conn: Conn) -> None:
-    conn.execute("UPDATE agenda_preferences SET last_backup_at = now() WHERE id = 1")
+    conn.execute("UPDATE site_settings SET last_backup_at = now() WHERE id = 1")

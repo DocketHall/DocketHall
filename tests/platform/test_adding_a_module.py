@@ -164,10 +164,10 @@ def test_its_public_page_and_search_results_close_with_it(admin_client, anon_cli
         return pages, found
 
     assert shown() == ([("garden_plots", "Garden Plots")], ["Rose Lane"])
-    sql("INSERT INTO agenda_preferences (id) VALUES (1) ON CONFLICT DO NOTHING")
-    sql("UPDATE agenda_preferences SET home_hidden_cards = '[\"garden_plots\"]'")
+    sql("INSERT INTO site_settings (id) VALUES (1) ON CONFLICT DO NOTHING")
+    sql("UPDATE site_settings SET home_hidden_cards = '[\"garden_plots\"]'")
     assert shown()[1] == []
-    sql("UPDATE agenda_preferences SET home_hidden_cards = '[]'")
+    sql("UPDATE site_settings SET home_hidden_cards = '[]'")
     ok(admin_client.patch(SWITCH, json={"enabled": False}))
     assert shown() == ([], [])
 
@@ -266,8 +266,8 @@ def test_links_to_it_are_previewed_until_it_is_hidden(garden_plots, anon_client,
     monkeypatch.setattr(garden_plots, "link_previews", {"garden_plots": preview})
     assert "<h1>Plot 7 — " in anon_client.get("/api/public/share-card?path=/garden_plots/7").text
     assert "Plot 8" not in anon_client.get("/api/public/share-card?path=/garden_plots/8").text
-    sql("INSERT INTO agenda_preferences (id) VALUES (1) ON CONFLICT DO NOTHING")
-    sql("UPDATE agenda_preferences SET home_hidden_cards = '[\"garden_plots\"]'")
+    sql("INSERT INTO site_settings (id) VALUES (1) ON CONFLICT DO NOTHING")
+    sql("UPDATE site_settings SET home_hidden_cards = '[\"garden_plots\"]'")
     assert "Plot 7" not in anon_client.get("/api/public/share-card?path=/garden_plots/7").text
 
 

@@ -492,7 +492,7 @@ class TenancyTests(unittest.TestCase):
                 return super().execute(query, params)
 
         conn1 = _TrackingConn([None, None])  # slug exists? None; INSERT; CREATE SCHEMA
-        conn2 = _TrackingConn([])            # agenda_preferences
+        conn2 = _TrackingConn([])            # site_settings
         conn3 = _TrackingConn([])            # UPDATE status = 'active'
         conns = [conn1, conn3]
 

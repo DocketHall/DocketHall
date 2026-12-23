@@ -25,6 +25,7 @@ from ..auth.config import require_not_demo_mode
 
 from ..db import pool
 from .helpers import load_preferences, get_staff_user
+from .queries import save_agenda_settings
 from .models import (
     AgendaPreferencesIn,
     DocTemplateIn,
@@ -80,7 +81,9 @@ def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff
                         status_code=400,
                         detail=f'Cannot remove category "{cat_name}" while {count} agenda(s) are assigned to it',
                     )
-        save_preference_columns(conn, updates)
+        if "city_name" in updates:
+            save_preference_columns(conn, {"city_name": updates.pop("city_name")})
+        save_agenda_settings(conn, updates)
         actor = user.get("username", "") if isinstance(user, dict) else ""
         if actor:
             record_audit(

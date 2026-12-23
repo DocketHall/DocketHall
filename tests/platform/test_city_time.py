@@ -36,13 +36,13 @@ def test_city_today_uses_the_configured_time_zone(api_client, monkeypatch):
     monkeypatch.setenv("CITY_TIMEZONE", "UTC")
     assert civic_time.city_today() == dt.date(2026, 12, 22)
     with pool.connection() as conn:
-        conn.execute("INSERT INTO agenda_preferences (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
-        conn.execute("UPDATE agenda_preferences SET city_timezone = 'America/Denver' WHERE id = 1")
+        conn.execute("INSERT INTO site_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+        conn.execute("UPDATE site_settings SET city_timezone = 'America/Denver' WHERE id = 1")
     try:
         assert civic_time.city_today() == dt.date(2026, 12, 21)
     finally:
         with pool.connection() as conn:
-            conn.execute("UPDATE agenda_preferences SET city_timezone = '' WHERE id = 1")
+            conn.execute("UPDATE site_settings SET city_timezone = '' WHERE id = 1")
 
 
 def test_invalid_time_zones_are_rejected():
@@ -55,10 +55,10 @@ def test_sql_and_python_agree_on_the_city_date(api_client):
     from app.db import pool
 
     with pool.connection() as conn:
-        conn.execute("INSERT INTO agenda_preferences (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
+        conn.execute("INSERT INTO site_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
         try:
             for zone in ("", "Pacific/Kiritimati", "Pacific/Pago_Pago"):  # always on different dates
-                conn.execute("UPDATE agenda_preferences SET city_timezone = %s WHERE id = 1", (zone,))
+                conn.execute("UPDATE site_settings SET city_timezone = %s WHERE id = 1", (zone,))
                 assert conn.execute(f"SELECT {civic_time.CITY_TODAY_SQL}").fetchone()[0] == civic_time.city_today(conn)
         finally:
-            conn.execute("UPDATE agenda_preferences SET city_timezone = '' WHERE id = 1")
+            conn.execute("UPDATE site_settings SET city_timezone = '' WHERE id = 1")

@@ -76,8 +76,8 @@ ALWAYS_OPEN = """
 
 
 def hide(*cards):
-    sql("INSERT INTO agenda_preferences (id) VALUES (1) ON CONFLICT DO NOTHING")
-    sql("UPDATE agenda_preferences SET home_hidden_cards = to_jsonb(%s::text[])", list(cards))
+    sql("INSERT INTO site_settings (id) VALUES (1) ON CONFLICT DO NOTHING")
+    sql("UPDATE site_settings SET home_hidden_cards = to_jsonb(%s::text[])", list(cards))
 
 
 def all_cards():
