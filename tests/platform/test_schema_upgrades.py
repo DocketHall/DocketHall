@@ -18,8 +18,9 @@ import pytest
 
 from app import migrations, registry, tenancy
 from app.db import pool
+from app.site_settings import schema as site_settings_schema
 from app.startup import bootstrap_tenant_schema
-from tests.support.backup import download_archive, rebuild, restore, rows
+from tests.support.backup import download_archive, rebuild, restore, rows, without_table
 from tests.support.payments import ok, sql
 
 SLUG, SCHEMA = "upgrade", "tenant_upgrade"
@@ -43,6 +44,17 @@ def older_city(api_client):
     with pytest.MonkeyPatch.context() as older:
         older.setattr(migrations, "MIGRATIONS", tuple(m for m in migrations.MIGRATIONS if m.version < migrations.BASELINE_VERSION))
         bootstrap_tenant_schema(SLUG, SCHEMA)
+
+
+@pytest.fixture()
+def city_with_shared_settings(api_client):
+    """A city from before migration 0013, which keeps the site settings in agenda_preferences."""
+    with pool.connection() as conn:
+        conn.execute(f"CREATE SCHEMA {SCHEMA}")
+    with pytest.MonkeyPatch.context() as older:
+        older.setattr(migrations, "MIGRATIONS", tuple(m for m in migrations.MIGRATIONS if m.version < "0013"))
+        bootstrap_tenant_schema(SLUG, SCHEMA)
+    _query("DROP TABLE site_settings")
 
 
 def test_a_new_install_has_every_migration(api_client):
@@ -154,3 +166,116 @@ def test_an_archive_with_text_amounts_restores_as_cents(admin_client):
     res = restore(admin_client, rebuild(current, tables={t: as_before(t) for t in ("municipal_bills", "billing_automation_settings")}))
     assert res.status_code == 200, res.text
     assert sql("SELECT amount_due_cents, amount_paid_cents FROM municipal_bills WHERE id = %s", made["id"]) == (123450, None)
+
+
+AGENDA_SETTINGS = {
+    "id", "include_item_cover_sheets", "include_page_numbers", "meeting_location", "meeting_time", "other_notes",
+    "footer_disclosures", "bodies", "sections", "categories", "posting_notice_hours", "updated_at",
+}
+
+
+def _columns(table):
+    return {name for (name,) in _query(
+        "SELECT column_name FROM information_schema.columns WHERE table_schema = %s AND table_name = %s", SCHEMA, table
+    )}
+
+
+def test_a_new_city_has_its_own_site_settings(api_client):
+    sql("UPDATE site_settings SET city_title = 'First city'")
+    with pool.connection() as conn:
+        conn.execute(f"CREATE SCHEMA {SCHEMA}")
+    bootstrap_tenant_schema(SLUG, SCHEMA)
+    assert _query("SELECT id, city_title, home_hidden_cards FROM site_settings") == [(1, "", [])]
+    assert _columns("agenda_preferences") == AGENDA_SETTINGS
+
+
+def test_site_settings_move_to_their_own_table_once(city_with_shared_settings):
+    _query(
+        "UPDATE agenda_preferences SET city_title = 'Oakridge', city_name = 'City of Oakridge', "
+        "city_timezone = 'America/Denver', city_logo_key = 'logo.png', backup_reminder_days = 9, last_backup_at = '2026-01-02', "
+        "alert_enabled = TRUE, home_blog_count = 7, home_hidden_cards = '[\"permits\"]', meeting_location = 'Town Hall'"
+    )
+    bootstrap_tenant_schema(SLUG, SCHEMA)
+    moved = (
+        "SELECT city_title, city_name, city_timezone, city_logo_key, backup_reminder_days, last_backup_at IS NOT NULL, "
+        "alert_enabled, home_blog_count, home_hidden_cards FROM site_settings"
+    )
+    kept = ("City of Oakridge", "America/Denver", "logo.png", 9, True, True, 7, ["permits"])
+    assert _query(moved) == [("Oakridge", *kept)]
+    assert _query("SELECT meeting_location FROM agenda_preferences") == [("Town Hall",)]
+    assert _columns("agenda_preferences") == AGENDA_SETTINGS
+
+    _query("UPDATE site_settings SET city_title = 'Renamed'")
+    bootstrap_tenant_schema(SLUG, SCHEMA)
+    assert _query(moved) == [("Renamed", *kept)]
+    assert _columns("agenda_preferences") == AGENDA_SETTINGS
+
+
+def test_an_upgrade_that_stopped_half_way_does_not_copy_the_site_settings_again(city_with_shared_settings):
+    _query("UPDATE agenda_preferences SET city_title = 'Oakridge'")
+    with tenancy.tenant_context(SLUG, SCHEMA):
+        site_settings_schema.bootstrap()
+    _query("UPDATE site_settings SET city_title = 'Renamed'")
+    bootstrap_tenant_schema(SLUG, SCHEMA)
+    assert _query("SELECT city_title FROM site_settings") == [("Renamed",)]
+
+
+def test_site_settings_move_from_a_city_older_than_the_baseline(older_city):
+    _query("DROP TABLE site_settings")
+    _query("ALTER TABLE agenda_preferences DROP COLUMN home_hidden_cards")
+    _query("UPDATE agenda_preferences SET city_title = 'Oakridge'")
+    bootstrap_tenant_schema(SLUG, SCHEMA)
+    assert _query("SELECT city_title, home_hidden_cards FROM site_settings") == [("Oakridge", [])]
+    assert _columns("agenda_preferences") == AGENDA_SETTINGS
+
+
+def test_a_card_hidden_before_the_move_also_hides_a_module_split_off_in_the_same_upgrade(city_with_shared_settings):
+    _query("UPDATE agenda_preferences SET home_hidden_cards = '[\"calendar\"]'")
+    _query("DELETE FROM core_modules WHERE module_id = 'reservations'")
+    bootstrap_tenant_schema(SLUG, SCHEMA)
+    assert _query("SELECT home_hidden_cards FROM site_settings") == [(["calendar", "reservations"],)]
+
+
+SAVED_SETTINGS = "SELECT city_title, city_name, city_timezone, alert_enabled, home_hidden_cards FROM site_settings"
+
+
+@pytest.fixture()
+def saved_settings(admin_client):
+    sql(
+        "UPDATE site_settings SET city_title = 'Oakridge', city_name = 'City of Oakridge', "
+        "city_timezone = 'America/Denver', alert_enabled = TRUE, home_hidden_cards = '[\"permits\"]'"
+    )
+    sql("UPDATE agenda_preferences SET meeting_location = 'Town Hall'")
+    archive = download_archive(admin_client)
+    sql("UPDATE site_settings SET city_title = 'Later', city_name = '', city_timezone = '', alert_enabled = FALSE, home_hidden_cards = '[]'")
+    sql("UPDATE agenda_preferences SET meeting_location = ''")
+    return archive
+
+
+def _assert_settings_are_back():
+    assert tuple(sql(SAVED_SETTINGS)) == ("Oakridge", "City of Oakridge", "America/Denver", True, ["permits"])
+    assert sql("SELECT meeting_location FROM agenda_preferences") == ("Town Hall",)
+
+
+def test_an_archive_restores_the_site_settings(admin_client, saved_settings):
+    res = restore(admin_client, saved_settings)
+    assert res.status_code == 200, res.text
+    _assert_settings_are_back()
+
+
+def test_an_archive_from_before_the_move_restores_the_site_settings(admin_client, saved_settings):
+    together = [{**rows(saved_settings, "site_settings")[0], **rows(saved_settings, "agenda_preferences")[0]}]
+    older = without_table(rebuild(saved_settings, tables={"agenda_preferences": together}), "site_settings")
+    res = restore(admin_client, older)
+    assert res.status_code == 200, res.text
+    _assert_settings_are_back()
+
+
+def test_the_city_name_on_the_agenda_settings_screen_is_a_site_setting(admin_client):
+    ok(admin_client.put("/api/agendas/preferences", json={"city_name": " City of Oakridge ", "meeting_location": "Town Hall"}))
+    shown = ok(admin_client.get("/api/agendas/preferences"))
+    assert (shown["city_name"], shown["meeting_location"]) == ("City of Oakridge", "Town Hall")
+    ok(admin_client.put("/api/agendas/preferences", json={"meeting_location": "Library"}))
+    assert sql("SELECT city_name FROM site_settings") == ("City of Oakridge",)
+    assert sql("SELECT meeting_location FROM agenda_preferences") == ("Library",)
+    assert "city_name" not in ok(admin_client.get("/api/branding"))
